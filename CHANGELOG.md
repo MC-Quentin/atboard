@@ -2,12 +2,6 @@
 
 Ce qui change d'une version à l'autre, la plus récente en tête. Le numéro est celui du fichier `VERSION`.
 
-## À venir
-
-- Le suivi de `main` et l'installation constatent quand git, lancé dans l'arbre principal, travaille en fait dans un autre dossier
-  (un `core.worktree` resté dans sa configuration) : ils le disent, avec le remède, et ne touchent à rien.
-- L'outil et ses tests n'héritent plus d'un dépôt imposé par l'environnement (`GIT_DIR`, `GIT_WORK_TREE`…).
-
 ## 0.1.0 — 2026-12-21
 
 Première version publique. L'outil est extrait d'un outil interne en service quotidien ; l'installation de cette
