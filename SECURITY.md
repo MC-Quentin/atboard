@@ -1,6 +1,6 @@
 # Sécurité
 
-atboard lance des agents qui exécutent du code sur la machine où il est installé. Une faille y coûte cher : merci de
+Atboard lance des agents qui exécutent du code sur la machine où il est installé. Une faille y coûte cher : merci de
 la signaler avant d'en parler en public.
 
 ## Signaler une faille
@@ -47,7 +47,7 @@ Ces points sont voulus, et dits dans la documentation. Ils restent des limites �
   (`js/installation.js`) et ce qui tourne sur la machine (`/traitements.json`).
 - **Un module du projet** tourne avec les droits de l'outil : c'est du code que le propriétaire a choisi de brancher.
 - **Ce que fait un agent** dans son worktree (ce qu'il lit, écrit, pousse sur GitHub) relève de Claude Code, de ses
-  autorisations et du compte connecté par `gh`, pas d'atboard.
+  autorisations et du compte connecté par `gh`, pas d'Atboard.
 
 Une idée pour durcir l'un de ces points est la bienvenue, dans un ticket ordinaire.
 

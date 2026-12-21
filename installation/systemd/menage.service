@@ -1,5 +1,5 @@
 [Unit]
-Description=atboard (@PREFIXE@) — retire les worktrees de tâche fusionnés, fermés ou vides
+Description=Atboard (@PREFIXE@) — retire les worktrees de tâche fusionnés, fermés ou vides
 Documentation=file://@OUTIL@/MODE_EMPLOI.md
 
 [Service]

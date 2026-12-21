@@ -98,7 +98,7 @@ document.addEventListener('keydown', (e) => {
 
 // L'onglet et l'en-tête portent le nom du projet. Sortir (le formulaire au bas de la page) ne se propose que si la page a sa
 // propre porte : aucun écouteur ne s'en mêle, c'est une navigation.
-document.title = PROJET ? `atboard · ${PROJET}` : 'atboard';
+document.title = PROJET ? `Atboard · ${PROJET}` : 'Atboard';
 $('#projet').textContent = PROJET ? `.${PROJET}` : '';
 $('.brand').setAttribute('aria-label', `DEV ${PROJET}`.trim());
 $('#pied').hidden = ACCES.mode !== 'proprietaire';

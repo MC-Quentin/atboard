@@ -1,4 +1,4 @@
-# Les réglages d'UNE installation d'atboard : un projet, sur une machine.
+# Les réglages d'UNE installation d'Atboard : un projet, sur une machine.
 #
 # À copier dans /etc/atboard/<nom>.toml (un fichier par projet), puis :
 #     sudo ./install.sh --config /etc/atboard/<nom>.toml --a-blanc      dit ce qui serait fait, sans rien écrire
@@ -17,7 +17,7 @@
 
 [projet]
 nom = "Projet"                # le nom que la page affiche
-depot = "/srv/projet"         # l'arbre principal du dépôt git du projet, sur `main` : atboard le ramène sur origin/main
+depot = "/srv/projet"         # l'arbre principal du dépôt git du projet, sur `main` : Atboard le ramène sur origin/main
 domaine = "example.org"       # la page est TOUJOURS à https://dev.<domaine> ; son DNS et son certificat sont à ta charge
 # Où naissent les worktrees des tâches, un dossier par tâche.
 #worktrees = "/srv/projet-worktrees"
@@ -26,7 +26,7 @@ domaine = "example.org"       # la page est TOUJOURS à https://dev.<domaine> ; 
 
 # Un compte = un abonnement à Claude et le dossier où Claude Code range ce qui est à lui. Le premier est le compte par
 # défaut ; son nom (une minuscule, puis des minuscules ou des chiffres ; pas « codex ») est celui que la page affiche.
-# On s'y connecte SOI-MÊME, une fois : `claude`, puis /login. atboard ne lit ni ne garde aucun identifiant.
+# On s'y connecte SOI-MÊME, une fois : `claude`, puis /login. Atboard ne lit ni ne garde aucun identifiant.
 [comptes.principal]
 # Le dossier de Claude Code pour ce compte (CLAUDE_CONFIG_DIR). Le premier compte prend celui que Claude Code choisit
 # seul ; les suivants, <domicile>/.claude-<nom>.
@@ -85,7 +85,7 @@ domaine = "example.org"       # la page est TOUJOURS à https://dev.<domaine> ; 
 #   "proprietaire" : UN mot de passe, celui de l'installation, choisi sur la machine par `atboard acces` (seule son
 #                    empreinte est gardée) ; qui l'a est le propriétaire, et il n'y a personne d'autre. Avec une app
 #                    servie (`[apercu] main`), la même session la garde.
-#   "delegue"      : la session du navigateur est celle du PROJET, que son serveur vérifie à chaque demande (ce qu'atboard
+#   "delegue"      : la session du navigateur est celle du PROJET, que son serveur vérifie à chaque demande (ce qu'Atboard
 #                    lui demande et ce qu'il doit répondre : atboard/versions/acces.py). L'app du projet, elle, n'est
 #                    alors gardée que par les réseaux de la page et par sa propre connexion.
 #mode = "proprietaire"
@@ -120,7 +120,7 @@ domaine = "example.org"       # la page est TOUJOURS à https://dev.<domaine> ; 
 # les traite comme ses adresses de bouclage, qui en sont toujours.
 #machine = []
 # Une feuille de style à toi, servie après celles de la page : tes couleurs (les variables de page/styles/base.css,
-# `:root{--accent:…}`). Vide : celles d'atboard.
+# `:root{--accent:…}`). Vide : celles d'Atboard.
 #style = ""
 # Le certificat et la clé de dev.<domaine>, pour nginx (`install.sh --nginx`). Vides : ceux que Let's Encrypt (certbot)
 # range dans /etc/letsencrypt/live/dev.<domaine>/ (fullchain.pem, privkey.pem).
@@ -183,11 +183,11 @@ domaine = "example.org"       # la page est TOUJOURS à https://dev.<domaine> ; 
 #consignes = ""
 
 [outil]
-# Pour un projet dont le DÉPÔT décrit sa propre installation d'atboard (ses réglages, ses modules, un installateur qui
+# Pour un projet dont le DÉPÔT décrit sa propre installation d'Atboard (ses réglages, ses modules, un installateur qui
 # fixe la version à poser). `chemins` : une expression régulière sur les chemins de ce dépôt, lue depuis le DÉBUT du
 # chemin (« outil/ ») ; une fusion qui y touche se met en service au geste du propriétaire, par `installer`, un
 # programme de ce dépôt (« outil/install.sh », lancé depuis l'arbre principal avec ATBOARD_CONFIG ; il peut appeler
-# l'install.sh d'atboard). Vides : la page ne suit pas l'installation, et install.sh n'en note rien.
+# l'install.sh d'Atboard). Vides : la page ne suit pas l'installation, et install.sh n'en note rien.
 #chemins = ""
 #installer = ""
 

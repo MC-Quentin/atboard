@@ -1,5 +1,5 @@
 [Unit]
-Description=atboard (@PREFIXE@) — @DEPOT@ suit origin/main après chaque fusion de PR
+Description=Atboard (@PREFIXE@) — @DEPOT@ suit origin/main après chaque fusion de PR
 Documentation=file://@OUTIL@/MODE_EMPLOI.md
 Wants=network-online.target
 After=network-online.target

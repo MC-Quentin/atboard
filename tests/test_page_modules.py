@@ -79,7 +79,7 @@ class Modules(unittest.TestCase):
 
     def test_la_marque_est_celle_de_l_outil_et_le_nom_celui_du_projet(self):
         html = lire("page/index.html")
-        self.assertIn("<title>atboard</title>", html)  # complété par le nom du projet, que la page tient de l'installation
+        self.assertIn("<title>Atboard</title>", html)  # complété par le nom du projet, que la page tient de l'installation
         self.assertRegex(html, r'<h1 class="brand"[^>]*><svg viewBox="0 0 32 32"')
         self.assertIn('<span id="projet"></span>', html)
         self.assertLess(max(map(len, html.splitlines())), 1000)  # une petite marque dessinée, pas un logo collé

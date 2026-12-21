@@ -1,5 +1,5 @@
 [Unit]
-Description=atboard (@PREFIXE@) — relecture de nuit, par Codex, des commits arrivés sur main sans PR (facultatif)
+Description=Atboard (@PREFIXE@) — relecture de nuit, par Codex, des commits arrivés sur main sans PR (facultatif)
 Documentation=file://@OUTIL@/atboard/discord/README.md
 Wants=network-online.target
 After=network-online.target

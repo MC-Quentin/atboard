@@ -1,5 +1,5 @@
 [Unit]
-Description=atboard (@PREFIXE@) — bilan du jour des tâches et des PR, dans Discord (facultatif)
+Description=Atboard (@PREFIXE@) — bilan du jour des tâches et des PR, dans Discord (facultatif)
 Documentation=file://@OUTIL@/atboard/discord/README.md
 Wants=network-online.target
 After=network-online.target

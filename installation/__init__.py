@@ -1,4 +1,4 @@
-"""L'installation d'atboard sur une machine, pour un projet : `install.sh` et `essai.sh` n'en sont que l'entrée.
+"""L'installation d'Atboard sur une machine, pour un projet : `install.sh` et `essai.sh` n'en sont que l'entrée.
 
     reglages.exemple.toml   tous les réglages d'une installation, avec leur valeur par défaut
     COMPATIBILITE           les versions des programmes avec lesquelles cette version a été essayée

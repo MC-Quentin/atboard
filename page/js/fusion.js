@@ -29,7 +29,7 @@ export function openMerge(name, tete) {
       ${APERCU && (need.rendu || prev) ? `<li>Aperçu ouvert<b style="color:${prev ? 'var(--ok)' : 'var(--muted)'}">${prev ? '✓' : '—'}</b></li>` : ''}
       ${b.non_poussee ? '<li>Commits non poussés<b style="color:var(--wait)">restent hors de main</b></li>' : ''}
       ${APERCU && (need.hors || []).length ? `<li>Hors de l'aperçu<b style="color:var(--wait)">${esc(need.hors.join(', '))}</b></li>` : ''}
-      ${OUTIL && need.installe ? '<li>atboard<b>installé après la fusion</b></li>' : ''}
+      ${OUTIL && need.installe ? '<li>Atboard<b>installé après la fusion</b></li>' : ''}
       ${RISQUE || p.fichiers != null ? `<li>${RISQUE ? `<span class="chip ${risk[0]}">${risk[1]}</span>` : 'Changement'}<b>${p.fichiers != null ? plural(num(p.fichiers), 'fichier') : ''}</b></li>` : ''}
     </ul>
     <div class="actions">${blocked ? '' : `<button class="btn ${need.accord ? 'ko' : ''}" id="m-go" data-pr="${num(p.numero)}" data-tete="${esc(p.tete)}" data-regarde="${need.rendu ? 1 : ''}" data-accord="${need.accord ? 1 : ''}" data-installer="${OUTIL && need.installe ? 1 : ''}">${ICON.merge}${gestes(need)}</button>`}
@@ -48,7 +48,7 @@ export async function doMerge(btn) {
   merging = null;
   if (!r || !r.ok) return fail(`Pas fusionnée : ${(r && r.body.erreur) || 'service injoignable'}`);
   closeSheet();
-  const suite = { lancee: 'installation en cours', ratee: 'installation pas partie', attente: 'atboard à installer' }[r.body.installation] || 'main se met à jour';
+  const suite = { lancee: 'installation en cours', ratee: 'installation pas partie', attente: 'Atboard à installer' }[r.body.installation] || 'main se met à jour';
   toast(`#${btn.dataset.pr} fusionnée · ${suite}${r.body.conversation ? ' · conversation close' : ''}`);
   schedule(2500);
 }

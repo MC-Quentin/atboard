@@ -1,4 +1,4 @@
-# Comment atboard fonctionne
+# Comment Atboard fonctionne
 
 Ce document dit ce qui tourne sur la machine, ce que l'outil y écrit, et ce qu'il lit de Claude Code. Il sert à
 comprendre une installation, à la surveiller, et à savoir quoi retirer si on la défait.
@@ -8,7 +8,7 @@ défaut, `atboard`.
 
 ## Le principe
 
-atboard n'est pas un agent, et il n'en contient pas. Il fait travailler des programmes officiels, installés et
+Atboard n'est pas un agent, et il n'en contient pas. Il fait travailler des programmes officiels, installés et
 connectés par toi :
 
 - **Claude Code** (`claude`) : chaque tâche est une session de ce programme, lancée dans un terminal caché (tmux),

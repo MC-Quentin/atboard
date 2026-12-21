@@ -32,9 +32,9 @@ class Installation(unittest.TestCase):
         return self.vus[cle]
 
     def test_l_onglet_et_l_en_tete_portent_le_nom_du_projet(self):
-        self.assertEqual((self.voir()["titre"], self.voir()["marque"]), ("atboard · Projet", ["DEV Projet", "DEV.Projet"]))
-        self.assertEqual((self.voir(self.SEUL)["titre"], self.voir(self.SEUL)["marque"]), ("atboard · Mon appli", ["DEV Mon appli", "DEV.Mon appli"]))
-        self.assertEqual((self.voir({"projet": ""})["titre"], self.voir({"projet": ""})["marque"]), ("atboard", ["DEV", "DEV"]))
+        self.assertEqual((self.voir()["titre"], self.voir()["marque"]), ("Atboard · Projet", ["DEV Projet", "DEV.Projet"]))
+        self.assertEqual((self.voir(self.SEUL)["titre"], self.voir(self.SEUL)["marque"]), ("Atboard · Mon appli", ["DEV Mon appli", "DEV.Mon appli"]))
+        self.assertEqual((self.voir({"projet": ""})["titre"], self.voir({"projet": ""})["marque"]), ("Atboard", ["DEV", "DEV"]))
 
     def test_le_nom_devient_un_menu_quand_la_page_a_plusieurs_projets(self):
         self.assertEqual(self.voir()["projets"], None)  # un seul : pas de menu
@@ -94,7 +94,7 @@ class Installation(unittest.TestCase):
         self.assertEqual(self.voir({"modules": {"captures": True}})["onglets"], ["conversation", "images", "details"])
 
     def test_la_carte_de_l_outil_ne_se_montre_que_s_il_s_installe_d_ici(self):
-        self.assertRegex(self.voir()["outil"], "^atboard ?Version du 19 déc., 14:59 en service ?Fusionnée, pas encore installée.*Installer$")
+        self.assertRegex(self.voir()["outil"], "^Atboard ?Version du 19 déc., 14:59 en service ?Fusionnée, pas encore installée.*Installer$")
         self.assertEqual(self.voir({"modules": {"outil": False}})["outil"], "")
 
     def test_le_risque_ne_se_montre_que_si_les_pr_en_portent_l_etiquette(self):

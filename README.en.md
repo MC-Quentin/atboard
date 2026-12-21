@@ -1,9 +1,9 @@
-# atboard
+# Atboard
 
-atboard is a self-hosted dashboard for putting coding agents (Claude Code, Codex) to work on a git repository.
+Atboard is a self-hosted dashboard for putting coding agents (Claude Code, Codex) to work on a git repository.
 
 Its rule: **one task = one worktree = one branch = one pull request**. You write an instruction on a web page;
-atboard opens a worktree of your repository and starts Claude Code in it, with your own account. You follow the
+Atboard opens a worktree of your repository and starts Claude Code in it, with your own account. You follow the
 conversation from your phone or your computer, answer the agent's questions, look at its pull request and its CI,
 and you are the one who merges.
 
@@ -21,27 +21,27 @@ This is version 0.1, published early.
 - The installer (`install.sh`: systemd, nginx) has only been run **in dry-run mode** and by the tests. The first
   real installation is still to be done: expect defects, and please report them.
 
-atboard was extracted from an internal tool in daily use by its first user.
+Atboard was extracted from an internal tool in daily use by its first user.
 
 ## How it works, honestly
 
-atboard is not an agent. It starts the **official** Claude Code program in a hidden terminal (tmux), with the
+Atboard is not an agent. It starts the **official** Claude Code program in a hidden terminal (tmux), with the
 account **you** logged in yourself, reads the logs Claude Code writes, and talks to GitHub through `gh`.
 
 This first version drives Claude Code **through its terminal**, so it is tied to specific versions, listed in
 `installation/COMPATIBILITE` (Claude Code 2.1.353, Codex CLI 0.177.4, tmux 3.3a, git 2.39, gh 2.108). The installer
-warns when your versions differ and blocks nothing. **A Claude Code update can break atboard.** The planned next
+warns when your versions differ and blocks nothing. **A Claude Code update can break Atboard.** The planned next
 step goes through Claude Code's documented interface instead.
 
 ## Accounts and terms of use
 
-atboard is not a product of Anthropic or of OpenAI, and is not affiliated with either.
+Atboard is not a product of Anthropic or of OpenAI, and is not affiliated with either.
 
 - **It reads, stores and transmits no credential of your accounts** (Claude, ChatGPT, GitHub). You log in
   yourself, in the official programs: `claude` then `/login`; `codex login`; `gh auth login`. The only secret it
   reads is optional: the Discord bot token, if you put one on the machine yourself.
 - **One installation serves one person and their own accounts.** Do not lend your subscription: anyone else who
-  wants to use atboard installs their own instance, with their own accounts.
+  wants to use Atboard installs their own instance, with their own accounts.
 - **You remain bound by the terms of your subscription.** For Claude Code, Anthropic states them on this page.
   Read it before installing: <https://code.claude.com/docs/en/legal-and-compliance>
 

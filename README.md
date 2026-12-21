@@ -1,14 +1,14 @@
-# atboard
+# Atboard
 
-atboard est un tableau de bord auto-hébergé pour faire travailler des agents de code (Claude Code, Codex) sur un
+Atboard est un tableau de bord auto-hébergé pour faire travailler des agents de code (Claude Code, Codex) sur un
 dépôt git.
 
-Sa règle : **une tâche = un worktree = une branche = une PR**. Tu écris une consigne sur une page ; atboard ouvre un
+Sa règle : **une tâche = un worktree = une branche = une PR**. Tu écris une consigne sur une page ; Atboard ouvre un
 worktree de ton dépôt et y lance Claude Code, avec ton compte. Tu suis la conversation depuis ton téléphone ou ton
 ordinateur, tu réponds aux questions de l'agent, tu regardes sa PR et sa CI, et c'est toi qui fusionnes. Plusieurs
 tâches avancent en même temps, chacune dans son dossier, sans se marcher dessus.
 
-atboard est un logiciel libre (licence MIT), écrit en Python avec sa seule bibliothèque standard. Il s'installe sur
+Atboard est un logiciel libre (licence MIT), écrit en Python avec sa seule bibliothèque standard. Il s'installe sur
 ta machine, pour ton projet, avec tes comptes.
 
 *English: [README.en.md](README.en.md). L'interface et la documentation sont en français.*
@@ -44,7 +44,7 @@ Le détail de chaque geste : [MODE_EMPLOI.md](MODE_EMPLOI.md).
 
 ## Comment ça marche, honnêtement
 
-atboard n'est pas un agent. Il lance le programme **officiel** Claude Code dans un terminal caché (tmux), avec le
+Atboard n'est pas un agent. Il lance le programme **officiel** Claude Code dans un terminal caché (tmux), avec le
 compte que **tu** as connecté toi-même. Il lit les journaux que Claude Code écrit, tape dans son terminal ce que tu
 écris sur la page, et parle à GitHub par `gh`.
 
@@ -70,14 +70,14 @@ Ce qui tourne, ce que l'outil écrit et ce qu'il lit : [docs/fonctionnement.md](
 
 ## Comptes et conditions d'utilisation
 
-atboard n'est un produit ni d'Anthropic, ni d'OpenAI, et n'a aucun lien avec ces sociétés.
+Atboard n'est un produit ni d'Anthropic, ni d'OpenAI, et n'a aucun lien avec ces sociétés.
 
 - **Il ne lit, ne garde et ne transmet aucun identifiant de tes comptes** (Claude, ChatGPT, GitHub). Tu te connectes
   toi-même, dans les programmes officiels : `claude` puis `/login` ; `codex login` ; `gh auth login`. L'outil dit
   seulement à Claude Code quel dossier de compte prendre. Le seul secret qu'il lit est facultatif : le jeton du bot
   Discord, si tu en poses un toi-même sur la machine.
 - **Une installation sert une personne et ses comptes.** On ne prête pas son abonnement : qui veut se servir
-  d'atboard installe sa propre instance, avec ses propres comptes.
+  d'Atboard installe sa propre instance, avec ses propres comptes.
 - **Tu restes tenu par les conditions de ton abonnement.** Pour Claude Code, Anthropic les donne sur cette page.
   Lis-la avant d'installer : <https://code.claude.com/docs/en/legal-and-compliance>
 
@@ -140,7 +140,7 @@ codex login       # facultatif
 Un second compte Claude se connecte dans son propre dossier : `CLAUDE_CONFIG_DIR=<son dossier> claude`, puis `/login`
 (voir `[comptes.<nom>]` dans [docs/reglages.md](docs/reglages.md)).
 
-**2. Clone atboard.**
+**2. Clone Atboard.**
 
 ```bash
 git clone <adresse de ce dépôt> atboard
@@ -220,7 +220,7 @@ Discord. Aucun identifiant ne s'y écrit. Tous les réglages, un par un : [docs/
 
 ## Les modules
 
-atboard ne sait rien de ton projet. Ce qu'il te faut en plus s'écrit dans un module : un paquet Python de ton dépôt,
+Atboard ne sait rien de ton projet. Ce qu'il te faut en plus s'écrit dans un module : un paquet Python de ton dépôt,
 qui ajoute une commande, complète les données de la page, ou fournit l'aperçu d'un commit. Un exemple testé est dans
 `exemples/module_exemple/`. Le guide : [docs/modules.md](docs/modules.md).
 

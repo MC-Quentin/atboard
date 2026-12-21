@@ -1,5 +1,5 @@
 [Unit]
-Description=atboard (@PREFIXE@) — sessions à la demande depuis l'app Claude, chacune dans son worktree (compte %i)
+Description=Atboard (@PREFIXE@) — sessions à la demande depuis l'app Claude, chacune dans son worktree (compte %i)
 Documentation=file://@OUTIL@/MODE_EMPLOI.md
 Wants=network-online.target
 After=network-online.target

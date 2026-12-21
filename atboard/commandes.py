@@ -1,4 +1,4 @@
-"""atboard — les tâches des agents d'un projet : une tâche = un worktree = une branche = une PR.
+"""Atboard — les tâches des agents d'un projet : une tâche = un worktree = une branche = une PR.
 
   atboard tache "<consigne>" [--titre T] [--description D] [--nom N] [--compte C] [--modele M] [--effort E] [--joindre F]…
                                   lance une session Claude dans un worktree neuf, visible dans l'app Claude sous le nom de

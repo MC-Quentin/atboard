@@ -24,7 +24,7 @@ Pour voir tourner la commande sans rien installer, donne-lui les réglages des t
 ATBOARD_CONFIG=tests/config.toml python3 bin/atboard aide
 ```
 
-Sur une machine où atboard est installé, `./essai.sh` sert la page de ton clone à côté de celle en service, sur un
+Sur une machine où Atboard est installé, `./essai.sh` sert la page de ton clone à côté de celle en service, sur un
 autre port (9443 par défaut), et s'arrête seul au bout de 12 heures. Attention : ses données et ses actions sont les
 vraies. `./essai.sh --a-blanc` dit ce qui serait lancé, sans rien changer.
 

@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""L'installation d'atboard pour un projet, étape par étape : ce que lance `install.sh`.
+"""L'installation d'Atboard pour un projet, étape par étape : ce que lance `install.sh`.
 
     ATBOARD_CONFIG=/etc/atboard/<nom>.toml python3 installation/installer.py [--nginx] [--a-blanc]
 
@@ -277,7 +277,7 @@ def _rappels(m, avec_nginx):
 
 def installer(m, avec_nginx=False):
     """Les constats, puis les gestes. 0 ; 1 si une installation à blanc a vu de quoi arrêter la vraie. Lève `Echec`."""
-    m.sortie(f"atboard {reglages.VERSION} — l'installation « {reglages.PREFIXE} » du projet {reglages.PROJET} ({os.path.abspath(reglages.CONFIG)})")
+    m.sortie(f"Atboard {reglages.VERSION} — l'installation « {reglages.PREFIXE} » du projet {reglages.PROJET} ({os.path.abspath(reglages.CONFIG)})")
     if m.a_blanc:
         m.sortie("À BLANC : rien n'est écrit, rien n'est lancé. « · » : ce qui serait fait.")
     m.titre("Ce qu'il faut à la machine")
@@ -302,12 +302,12 @@ def installer(m, avec_nginx=False):
     if manques:
         m.sortie(f"\n✗ {len(manques)} chose(s) à régler d'abord (les « ✗ » plus haut) : la vraie installation s'arrêterait avant de rien changer.")
         return 1
-    m.sortie("\nÀ blanc : rien n'a été changé." if m.a_blanc else f"\nInstallé : atboard {reglages.VERSION}, {reglages.ADRESSE_PAGE}.")
+    m.sortie("\nÀ blanc : rien n'a été changé." if m.a_blanc else f"\nInstallé : Atboard {reglages.VERSION}, {reglages.ADRESSE_PAGE}.")
     return 0
 
 
 def main(argv=None):
-    p = argparse.ArgumentParser(prog="install.sh", description="Installe atboard pour un projet (les réglages : --config).", add_help=False)
+    p = argparse.ArgumentParser(prog="install.sh", description="Installe Atboard pour un projet (les réglages : --config).", add_help=False)
     p.add_argument("--nginx", action="store_true")
     p.add_argument("--a-blanc", action="store_true")
     a = p.parse_args(argv)

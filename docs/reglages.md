@@ -1,6 +1,6 @@
 # Les réglages d'une installation
 
-Une installation d'atboard, c'est **un projet sur une machine**, décrit par **un fichier de réglages** au format TOML.
+Une installation d'Atboard, c'est **un projet sur une machine**, décrit par **un fichier de réglages** au format TOML.
 Le modèle est `installation/reglages.exemple.toml` : il contient tous les réglages, chacun à sa valeur par défaut.
 Ce document les reprend un par un, section par section.
 
@@ -50,8 +50,8 @@ domaine = "example.org"
 
 ## `[projet]`
 
-- `nom` (défaut `"Projet"`) : le nom que la page affiche (« DEV.<nom> » en tête, « atboard · <nom> » dans l'onglet).
-- `depot` (défaut `"/srv/projet"`) : l'arbre principal du dépôt git du projet, sur `main`. atboard le ramène sur
+- `nom` (défaut `"Projet"`) : le nom que la page affiche (« DEV.<nom> » en tête, « Atboard · <nom> » dans l'onglet).
+- `depot` (défaut `"/srv/projet"`) : l'arbre principal du dépôt git du projet, sur `main`. Atboard le ramène sur
   `origin/main` toutes les deux minutes.
 - `domaine` (défaut vide) : la page est **toujours** à `https://dev.<domaine>`. Le DNS de ce nom et son certificat
   sont à ta charge. Sans domaine, la page n'a que `localhost` pour adresse.
@@ -207,7 +207,7 @@ Une relecture se demande aussi depuis GitHub, par une étiquette `relire:<relect
 
 ## `[outil]`
 
-Pour un projet dont le **dépôt** décrit sa propre installation d'atboard.
+Pour un projet dont le **dépôt** décrit sa propre installation d'Atboard.
 
 - `chemins` (défaut vide) : une expression régulière sur les chemins de ce dépôt, lue depuis le début (`"outil/"`).
   Une fusion qui y touche se met en service au geste du propriétaire, depuis la page.

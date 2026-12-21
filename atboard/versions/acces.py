@@ -185,8 +185,8 @@ def _page(code, dit="", formulaire=True, extra=None):
     page = (
         '<!doctype html>\n<html lang="fr">\n<head>\n<meta charset="utf-8">\n'
         '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\n<meta name="robots" content="noindex, nofollow">\n'
-        f'<title>Connexion — atboard</title>\n<link rel="icon" href="data:,">\n<style>{STYLE}</style>\n</head>\n<body>\n<main>\n'
-        f"<h1>atboard <span>· {html.escape(reglages.PROJET)}</span></h1>\n{corps}\n</main>\n</body>\n</html>\n"
+        f'<title>Connexion — Atboard</title>\n<link rel="icon" href="data:,">\n<style>{STYLE}</style>\n</head>\n<body>\n<main>\n'
+        f"<h1>Atboard <span>· {html.escape(reglages.PROJET)}</span></h1>\n{corps}\n</main>\n</body>\n</html>\n"
     )
     # « same-origin », pas « no-referrer » : le navigateur enverrait alors `Origin: null` avec le formulaire, que le service refuse.
     entetes = {"Content-Security-Policy": POLITIQUE, "X-Frame-Options": "DENY", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "same-origin"}

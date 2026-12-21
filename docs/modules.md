@@ -1,6 +1,6 @@
 # Écrire un module pour ton projet
 
-atboard ne sait rien de ton projet : ni comment on le construit, ni comment on le sert, ni ce qu'une version veut dire
+Atboard ne sait rien de ton projet : ni comment on le construit, ni comment on le sert, ni ce qu'une version veut dire
 chez toi. Ce qu'il te faut en plus, tu l'écris dans un **module** : un paquet Python de ton dépôt, que l'outil charge
 sans le connaître.
 
@@ -51,7 +51,7 @@ def brancher():
     modules.brancher("donnees", jalons.completer)
 ```
 
-Pour l'essayer sans rien installer, depuis le dossier d'atboard, avec un fichier de réglages d'essai :
+Pour l'essayer sans rien installer, depuis le dossier d'Atboard, avec un fichier de réglages d'essai :
 
 ```toml
 [projet]
@@ -203,7 +203,7 @@ Deux capacités existent. Les déclarer ne suffit pas : chacune a son protocole,
 - **`captures`**. Le module prend les images et les range par `images.ranger` et `images.ecrire_index`, dans un dossier
   par tâche. L'outil les borne, les montre et les efface avec le worktree.
 
-atboard ne fournit ni l'un ni l'autre : sans module qui les apporte, la page n'en montre rien.
+Atboard ne fournit ni l'un ni l'autre : sans module qui les apporte, la page n'en montre rien.
 
 ## Ce que la page montre de ce qu'un module ajoute
 
