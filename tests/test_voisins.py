@@ -129,6 +129,16 @@ class Deux(unittest.TestCase):
             self.assertIn(attendu, dit)  # l'accès et l'adresse sont ceux de la page, pas « ailleurs.example.net »
         self.assertIsNone(page.fichier(adresse.replace("/page/~autre/", "/page/~atboard/")))
 
+    def test_ses_unites_se_rendent_sans_adresse_a_lui(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fait = subprocess.run([sys.executable, "-B", f"{OUTIL}/installation/rendre.py", "--sortie", f"{tmp}/r"], capture_output=True, text=True,
+                                  env={**os.environ, "ATBOARD_CONFIG": f"{self.tmp}/etc/autre.toml"})  # fmt: skip
+            self.assertEqual((fait.returncode, fait.stderr), (0, ""))
+            with open(f"{tmp}/r/systemd/autre-versions.service", encoding="utf-8") as f:
+                unite = f.read()
+        self.assertIn(f"ATBOARD_CONFIG={self.tmp}/etc/autre.toml", unite)
+        self.assertIn("EnvironmentFile=-/etc/atboard-versions.env", unite)  # qui est le propriétaire : ce que dit la page
+
     def test_une_action_va_au_projet_nomme_et_a_lui_seul(self):
         brouillon = json.dumps({"id": "0123456789abcdef", "version": 0, "texte": "Pour l'autre", "titre": "", "compte": "principal", "reglages": {}, "fichiers": [], "cle": "c" * 12})
         code, garde = self.dit("POST", "/__versions/brouillon?projet=autre", brouillon, Origin=ORIGINE)
