@@ -99,26 +99,31 @@ class Tenue(unittest.TestCase):
     def repondre(self, demande, reponse, vue=None, nom="route"):
         return attentes.repondre(nom, demande["id"], vue or demande["empreinte"], reponse)
 
+    def ecrit(self, rang=0):
+        """Ce que le crochet a rendu. Son fil répond à la page, ferme la demande, PUIS le note ici : il s'attend."""
+        self.attendre(lambda: len(self.rendu) > rang)
+        return self.rendu[rang]
+
     def test_autoriser_une_fois(self):
         d = self.demander()
         self.assertIsNone(self.repondre(d, OUI))
-        self.assertEqual(dit(self.rendu[0]), {"behavior": "allow"})  # ni règle, ni changement de mode, ni commande modifiée
+        self.assertEqual(dit(self.ecrit()), {"behavior": "allow"})  # ni règle, ni changement de mode, ni commande modifiée
         self.attendre(lambda: attentes.de("route") == [])
         self.assertEqual(os.listdir(reglages.ATTENTES), [])
 
     def test_refuser_avec_un_mot(self):
         self.assertIsNone(self.repondre(self.demander(), {**NON, "mot": "garde le dossier\x1b[2J"}))
-        self.assertEqual(dit(self.rendu[0])["behavior"], "deny")
-        self.assertTrue(dit(self.rendu[0])["message"].endswith("the user said:\ngarde le dossier[2J"))
+        self.assertEqual(dit(self.ecrit())["behavior"], "deny")
+        self.assertTrue(dit(self.ecrit())["message"].endswith("the user said:\ngarde le dossier[2J"))
         d = self.demander(ident="t2")
         self.assertEqual(self.repondre(d, {**NON, "mot": "x" * 4001}), attentes.INCOMPLETE)
         self.assertIsNone(self.repondre(d, NON))
-        self.assertTrue(dit(self.rendu[1])["message"].endswith("STOP what you are doing and wait for the user to tell you how to proceed."))
+        self.assertTrue(dit(self.ecrit(1))["message"].endswith("STOP what you are doing and wait for the user to tell you how to proceed."))
 
     def test_l_agent_recoit_exactement_la_reponse(self):
         d = self.demander("AskUserQuestion", {"questions": QUESTIONS})
         self.assertIsNone(self.repondre(d, {"reponses": [{"choix": [], "autre": "Vert « sapin »\nmais clair"}, {"choix": [2, 0], "autre": "et la montre"}]}))
-        self.assertEqual(dit(self.rendu[0]), {"behavior": "allow", "updatedInput": {"questions": QUESTIONS, "answers": {
+        self.assertEqual(dit(self.ecrit()), {"behavior": "allow", "updatedInput": {"questions": QUESTIONS, "answers": {
             "Quelle couleur ?": "Vert « sapin »\nmais clair", "Quels écrans ?": "iPhone, Mac, et la montre"}}})  # fmt: skip
 
     def test_une_reponse_incomplete_ne_repond_a_rien(self):
@@ -169,7 +174,7 @@ class Tenue(unittest.TestCase):
         self.statut = "busy"  # « Yes » au dialogue : la commande tourne, le journal n'en dit encore rien
         self.attendre(lambda: attentes.de("route") == [])
         self.assertEqual(self.repondre(d, OUI), attentes.PASSEE)
-        self.assertEqual(self.rendu, [None])
+        self.assertEqual(([self.ecrit()], len(self.rendu)), ([None], 1))
 
     def test_un_resultat_au_journal_la_ferme_meme_si_une_autre_attend(self):
         a, b = self.demander(entree={"command": "a"}, ident="ta"), self.demander(entree={"command": "b"}, ident="tb")
@@ -215,6 +220,7 @@ class Tenue(unittest.TestCase):
             fil.start()
         for fil in fils:
             fil.join(5)
+        self.assertIsNotNone(self.ecrit())
         self.assertEqual((vus.count(None), len(vus), len(self.rendu)), (1, 3, 1))
 
     def test_un_sous_agent_et_un_plan_se_repondent_dans_l_app(self):
