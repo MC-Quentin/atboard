@@ -25,7 +25,7 @@ domaine = "example.org"       # la page est TOUJOURS à https://dev.<domaine> ; 
 #github = ""
 
 # Un compte = un abonnement à Claude et le dossier où Claude Code range ce qui est à lui. Le premier est le compte par
-# défaut ; son nom (une minuscule, puis des minuscules ou des chiffres ; pas « codex ») est celui que la page affiche.
+# défaut ; son nom (une minuscule, puis des minuscules ou des chiffres ; pas « codex » ni « github ») est celui que la page affiche.
 # On s'y connecte SOI-MÊME, une fois : `claude`, puis /login. Atboard ne lit ni ne garde aucun identifiant.
 [comptes.principal]
 # Le dossier de Claude Code pour ce compte (CLAUDE_CONFIG_DIR). Le premier compte prend celui que Claude Code choisit

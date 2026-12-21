@@ -264,6 +264,7 @@ def _rappels(m, avec_nginx):
     if reglages.CODEX_ACTIF:
         m.dit("· Codex (facultatif) : `codex login`")
     m.dit("· GitHub : `gh auth login`")
+    m.dit("  ou, une fois la page ouverte : son bouton « Réglages » les connecte sans terminal")
     if reglages.ACCES_MODE == "proprietaire" and not reglages.CHEZ:
         m.dit(f"· le mot de passe de la page : `{os.path.basename(reglages.ATBOARD)} acces` (personne n'entre tant qu'il n'est pas choisi ; la même commande le change)")
     m.titre("À savoir")

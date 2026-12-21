@@ -81,6 +81,10 @@ Le propriétaire seulement :
                                   relecture de cette tête qui bloque, et ce qu'elle exige (merge_requirements) ; la conversation
                                   de la tâche se ferme ensuite (`atboard clore`) ; une PR qui change l'installation de l'outil
                                   la met en service, si le bouton le disait (`installer`)
+  GET  /__versions/connexions     les comptes Claude, ChatGPT et GitHub : connectés ou non (connexions.py)
+  GET  /__versions/connexions/<compte>   où en est la connexion qu'on y fait
+  POST /__versions/connecter      {"compte", puis rien, "code" ou "annuler": true} : lance le programme officiel de ce compte
+                                  et rend son lien ; lui passe le code recollé ; ou l'abandonne
   POST /__versions/installer      met en service l'installation que décrit main (outil/installer.py), dans une unité à part
 
 Les routes des modules du projet (`modules.route`, socle/modules.py) : cherchées quand aucune de celles-ci ne répond, et gardées
@@ -112,14 +116,14 @@ from atboard import conversations
 from atboard.captures import images
 from atboard.outil import version
 from atboard.socle import commun, modules, reglages, serveur, voisins
-from atboard.versions import acces, apercus, donnees, echanges, fusion, historique, installation, lancer, page
+from atboard.versions import acces, apercus, connexions, donnees, echanges, fusion, historique, installation, lancer, page
 
 SOCKET = reglages.SOCKET_PAGE
 MAX_BODY = 64 * 1024
 TYPES_IMAGE = {"jpg": "image/jpeg", "png": "image/png", "webp": "image/webp", "gif": "image/gif"}
 ACTIONS = ("choisir", "voir", "arreter")  # une session suffit, sauf `au_proprietaire`
 FONT_TRAVAILLER = ("voir", "arreter")  # celles-là lancent ou arrêtent quelque chose sur la machine
-DU_PROPRIETAIRE = ("tache", "ecrire", "repondre", "interrompre", "brouillon", "brouillon-retirer", "corriger", "relire", "fusionner", "installer")
+DU_PROPRIETAIRE = ("tache", "ecrire", "repondre", "interrompre", "brouillon", "brouillon-retirer", "corriger", "relire", "fusionner", "installer", "connecter")
 POINT_RE = re.compile(r"^[A-Za-z]{1,3}\d{1,4}$")  # la référence d'un point de relecture : R12
 AU_PROPRIETAIRE, SANS_PROPRIETAIRE = "réservé au compte du propriétaire", "compte du propriétaire non déclaré"
 INCONNU = (404, {"erreur": "inconnu"})
@@ -312,6 +316,10 @@ class Handler(serveur.Reponses):
                 return self.send_lu(echanges.read_actions, *(route[8:].split("/") + [""])[:3]) if proprietaire else self.send(*reserve)
             if route.startswith("image/"):
                 return self.send_image(*(route[6:].split("/") + [""])[:2]) if proprietaire else self.send(*reserve)
+            if route == "connexions" or route.startswith("connexions/"):
+                if not proprietaire:
+                    return self.send(*reserve)
+                return self.send(200, {"connexion": connexions.suivre(route[11:])} if route[11:] else {"comptes": connexions.tous()})
             if route == "brouillons" or route.startswith(("jointe/", "commandes/")):
                 if not proprietaire:
                     return self.send(*reserve)
@@ -471,6 +479,12 @@ class Handler(serveur.Reponses):
             if route == "fusionner":
                 suite, err = fusion.merge_pr(*(data.get(key) for key in ("pr", "tete", "regarde", "accord", "installer")))
                 return self.send(400, {"erreur": err}) if err else self.send(200, {"etat": "fusionnee", **suite})
+            if route == "connecter":  # le code recollé n'est redit nulle part : ni dans une réponse, ni au journal
+                try:
+                    fait = connexions.demander(str(data.get("compte") or ""), code=str(data["code"]) if data.get("code") else None, annuler=data.get("annuler") is True)
+                except ValueError as exc:
+                    return self.send(400, {"erreur": str(exc)})
+                return self.send(202, {"connexion": fait})
             if route == "installer":
                 err = installation.demander()
                 return self.send(400, {"erreur": err}) if err else self.send(202, {"etat": "lancee"})

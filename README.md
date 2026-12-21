@@ -73,8 +73,9 @@ Ce qui tourne, ce que l'outil écrit et ce qu'il lit : [docs/fonctionnement.md](
 Atboard n'est un produit ni d'Anthropic, ni d'OpenAI, et n'a aucun lien avec ces sociétés.
 
 - **Il ne lit, ne garde et ne transmet aucun identifiant de tes comptes** (Claude, ChatGPT, GitHub). Tu te connectes
-  toi-même, dans les programmes officiels : `claude` puis `/login` ; `codex login` ; `gh auth login`. L'outil dit
-  seulement à Claude Code quel dossier de compte prendre. Le seul secret qu'il lit est facultatif : le jeton du bot
+  toi-même, dans les programmes officiels : `claude` puis `/login` ; `codex login` ; `gh auth login`. La page peut les
+  lancer pour toi (« Réglages ») : elle montre le lien et le code qu'ils donnent, et c'est eux qui rangent la
+  connexion. L'outil dit seulement à Claude Code quel dossier de compte prendre. Le seul secret qu'il lit est facultatif : le jeton du bot
   Discord, si tu en poses un toi-même sur la machine.
 - **Une installation sert une personne et ses comptes.** On ne prête pas son abonnement : qui veut se servir
   d'Atboard installe sa propre instance, avec ses propres comptes.

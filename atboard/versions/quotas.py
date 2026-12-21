@@ -113,6 +113,11 @@ def avec_codex():
     return bool(reglages.CODEX_ACTIF and systeme.codex())
 
 
+def redemander():
+    """Un compte vient de se connecter : le prochain relevé n'attend pas son tour."""
+    _essai["quand"] = None
+
+
 def refresh_quotas():
     """Les comptes l'un après l'autre (chaque outil prend quelques centaines de Mio), au plus toutes les 10 min, échec
     compris ; un appel manqué laisse le dernier relevé, avec sa date."""
