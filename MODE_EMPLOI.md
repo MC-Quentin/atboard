@@ -282,6 +282,7 @@ journalctl -u atboard-versions.service -n 50
 | « Page indisponible » | le service de la page ne répond pas : `systemctl status atboard-versions.service` |
 | « GitHub injoignable : PR, CI et relectures inconnues » | `gh auth status`, dans le compte qui fait tourner l'outil |
 | une tâche ne part pas | la raison est dite sur la page et dans le terminal |
+| « Workspace trust not yet accepted » | ouvre `claude` une fois dans l'arbre principal, avec ce compte, et accepte de faire confiance au dossier |
 | la préparation d'un worktree échoue | `/var/lib/atboard-taches/logs/<nom>.preparation.log`, puis `atboard deps` |
 | l'app Claude ne voit plus la machine | `journalctl -u atboard-rc@<compte>.service` |
 | un minuteur ne fait rien | `journalctl -u atboard-suivi-pr.service` (ou `sync-main`, `jetons`, `menage`) |

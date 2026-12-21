@@ -197,7 +197,7 @@ cle = "{self.tmp}/cle.pem"
                         f"· {self.tmp}/pose/bin/atboard → {self.tmp}/pose/lib/courant/bin/atboard", "· systemctl restart essai-test-versions.service essai-test-traitements.service",
                         "· systemctl reload nginx", "· systemctl enable --now essai-test-sync-main.timer essai-test-suivi-pr.timer essai-test-jetons.timer essai-test-menage.timer",
                         f"· {self.tmp}/pose/etat/ (0700)", f"· {self.tmp}/depot/.claude/settings.json", f"· {self.tmp}/depot/.git/hooks/pre-push", "· systemctl enable essai-test-rc@principal.service",
-                        "`claude`, puis /login", "`codex login`", "`gh auth login`", "`atboard acces`", "https://dev.example.org", "systemctl enable --now essai-test-brief.timer"):  # fmt: skip
+                        "claude` ; accepte de faire confiance au dossier, puis /login", "`codex login`", "`gh auth login`", "`atboard acces`", "https://dev.example.org", "systemctl enable --now essai-test-brief.timer"):  # fmt: skip
             self.assertIn(attendu, sortie)
         self.assertTrue(sortie.rstrip().endswith("À blanc : rien n'a été changé."), sortie[-300:])
         # `[projet] github` manque : lu dans l'adresse d'`origin` et DIT, sans rien réécrire ; ni le jeton de l'adresse ni celui de `gh` ne paraissent.
