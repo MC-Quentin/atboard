@@ -6,6 +6,7 @@ Ce qui change d'une version à l'autre, la plus récente en tête. Le numéro es
 
 - Plusieurs projets sur une page (`[page] chez`) : le nom du projet devient un menu, chaque projet garde son installation, et
   la commande d'une version installée trouve ses réglages quel que soit le dossier courant.
+- L'outil s'écrit « Atboard » partout où on le lit. La commande, le paquet, les dossiers et les réglages ne changent pas.
 - `capacite = 0` : un compte sans serveur Remote Control pour ce projet.
 - `[pr] controle` : une commande du projet lit ce que l'outil publie sur GitHub, et peut l'empêcher.
 - Le suivi de `main` et l'installation constatent quand git, lancé dans l'arbre principal, travaille en fait dans un autre dossier
