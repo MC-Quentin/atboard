@@ -12,6 +12,11 @@ from datetime import datetime, timezone
 
 from atboard.socle import reglages
 
+# Lancé d'un crochet git, ou d'une session qui les a posées, l'outil hériterait de ces variables, et chacun de ses `git` regarderait
+# LEUR dépôt au lieu du dossier où il le lance. Ici, avant tout git. Les autres GIT_* (l'auteur, ssh, la configuration) restent.
+DEPOT_IMPOSE = ("GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_NAMESPACE", "GIT_PREFIX")
+for _nom in DEPOT_IMPOSE:
+    os.environ.pop(_nom, None)
 
 _CITE = re.compile(r"(?<![\w/.@-])atboard(?![\w/.@-])")  # le mot seul : ni un chemin, ni un fichier, ni une unité, ni un paquet
 

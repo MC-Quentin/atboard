@@ -68,6 +68,13 @@ def est_un_depot(m):
     return m.sonder(["git", "-C", m.ici(reglages.MAIN), "rev-parse", "--git-dir"], delai=20)[0] == 0
 
 
+def detourne(m):
+    """Le dossier où git travaille quand on le lance dans `[projet] depot`, si ce n'est pas celui-là ; None sinon."""
+    code, sortie, _ = m.sonder(["git", "-C", m.ici(reglages.MAIN), "rev-parse", "--show-toplevel"], delai=20)
+    vu = sortie.strip()
+    return None if code == 0 and os.path.realpath(vu) == os.path.realpath(m.ici(reglages.MAIN)) else vu or "un dossier qui n'existe plus"
+
+
 def depot_github(m):
     """« compte/depot », lu dans l'adresse d'`origin` du dépôt du projet ; None si elle ne mène pas à GitHub. Rien d'autre
     de cette adresse n'est repris ni dit : elle peut porter un jeton."""
@@ -194,6 +201,8 @@ def verifier(m, avec_nginx=False):
         vus.append((BLOQUE, f"le groupe « {reglages.SOCKET_GROUP} » n'existe pas : c'est à lui que les sockets de la page s'ouvrent (celui de nginx ; `[machine] groupe_socket`)"))
     if not est_un_depot(m):
         vus.append((BLOQUE, f"`[projet] depot` : {reglages.MAIN} n'est pas un dépôt git — clone le projet d'abord"))
+    elif ailleurs := detourne(m):
+        vus.append((BLOQUE, f"`[projet] depot` : dans {reglages.MAIN}, git travaille en fait dans {ailleurs} — regarde `git config --local core.worktree`"))
     try:
         rendre.unites()
     except rendre.Erreur as exc:

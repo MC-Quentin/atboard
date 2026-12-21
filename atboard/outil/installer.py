@@ -36,6 +36,8 @@ def commit_de(pr):
 
 def suivre_main(pr):
     """L'arbre principal = main, la fusion de cette PR comprise. Il reste tenu : il ne bouge pas pendant qu'on l'installe."""
+    if ailleurs := depot.detourne():  # sinon la fusion « n'arriverait pas », et la vraie raison ne se dirait nulle part
+        raise Rate(f"{ailleurs} ; rien n'est touché")
     fin, commit = time.monotonic() + ARRIVEE, None
     while True:
         synchro.avancer()

@@ -15,6 +15,12 @@ for _cle in ("ATBOARD_PAGE_ORIGINE", "ATBOARD_APP_ORIGINE", "ATBOARD_PROPRIETAIR
     os.environ.pop(_cle, None)
 
 
+# Un test qui crée un dépôt n'hérite d'aucune variable de git : avec GIT_DIR et GIT_WORK_TREE, son `git init` écrirait dans la
+# configuration d'un vrai dépôt, et son commit irait sur la branche en cours (tests/test_isolement.py).
+for _cle in [_nom for _nom in os.environ if _nom.startswith("GIT_")]:
+    del os.environ[_cle]
+
+
 def lire(chemin):
     """Le texte d'un fichier du dépôt."""
     with open(os.path.join(DEPOT, chemin), encoding="utf-8") as f:

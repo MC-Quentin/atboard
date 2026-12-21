@@ -25,6 +25,23 @@ def essayer(*args, cwd, texte=True):
     return done.stdout if done.returncode == 0 else None
 
 
+def detourne():
+    """Pourquoi git, lancé dans l'arbre principal, ne travaille pas dans cet arbre ; None s'il y travaille. Un `core.worktree` resté
+    dans sa configuration (un `git init` lancé avec GIT_DIR et GIT_WORK_TREE y suffit) lui en fait regarder un autre : tout ce qu'il
+    dirait de l'arbre principal serait faux, et ce qu'il y ferait irait ailleurs."""
+    try:
+        vu = essayer("rev-parse", "--show-toplevel", cwd=reglages.MAIN)
+    except OSError:  # le dossier n'existe pas
+        vu = None
+    if vu is None:
+        return f"{reglages.MAIN} n'est pas un dépôt que git sait lire (un `core.worktree` qui mène à un dossier disparu y suffit)"
+    if os.path.realpath(vu.strip()) == os.path.realpath(reglages.MAIN):
+        return None
+    impose = (essayer("config", "--local", "--get", "core.worktree", cwd=reglages.MAIN) or "").strip()
+    remede = " : `core.worktree` est resté dans sa configuration, `git config --local --unset core.worktree` l'en retire" if impose else ""
+    return f"dans {reglages.MAIN}, git travaille en fait dans {vu.strip()}{remede}"
+
+
 def has_commit(sha):
     return bool(reglages.SHA_RE.match(sha or "")) and git("cat-file", "-t", sha, check=False, timeout=10) == "commit"
 
