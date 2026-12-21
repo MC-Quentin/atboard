@@ -7,7 +7,8 @@ Ce document les reprend un par un, section par section.
 ## Le fichier
 
 - Il se range dans `/etc/atboard/<nom>.toml`, un fichier par projet. La commande `atboard` le cherche là : s'il n'y en
-  a qu'un, c'est lui ; s'il y en a plusieurs, c'est celui dont le dépôt ou les worktrees contiennent le dossier
+  a qu'un, c'est lui ; s'il y en a plusieurs, c'est le sien (une version installée appartient à une
+  installation) ; et pour un code lancé depuis un dépôt, celui dont le dépôt ou les worktrees contiennent le dossier
   courant. Si rien ne tranche, la commande s'arrête et le dit. `ATBOARD_CONFIG=/etc/atboard/<nom>.toml` devant une
   commande choisit sans chercher.
 - **Seul le début est à remplir** : `[projet]`, et un compte. Tout le reste a une valeur par défaut.
@@ -44,7 +45,8 @@ domaine = "example.org"
 - `prefixe` (défaut `"atboard"`) : le nom que portent les unités de systemd (`atboard-versions.service`…), les
   dossiers d'état et les verrous de cette installation. Une minuscule, puis des minuscules, des chiffres ou des tirets
   (31 caractères au plus). Un second projet sur la même machine a son fichier, un **autre** préfixe, et sa propre
-  commande (`[outils] commande`) : les deux installations ne partagent alors rien, et l'installation le vérifie.
+  commande (`[outils] commande`) : les deux installations ne partagent alors rien, et l'installation le vérifie. Sans
+  domaine à lui, il se montre dans la page du premier (`[page] chez`).
 
 ## `[projet]`
 
@@ -69,6 +71,8 @@ premier : `CLAUDE_CONFIG_DIR=<son dossier> claude`).
 - `dossier` : le dossier de Claude Code pour ce compte (`CLAUDE_CONFIG_DIR`). Défaut : `<domicile>/.claude` pour le
   premier compte, `<domicile>/.claude-<nom>` pour les suivants.
 - `capacite` (défaut `2`) : combien de sessions ce compte ouvre à la fois depuis l'app Claude, de 1 à 32.
+  `0` : aucune. Ce compte n'a alors pas de serveur Remote Control pour ce projet ; ses tâches se lancent de la page ou
+  par la commande. Deux projets sur une petite machine : un seul garde ses serveurs, et leurs sessions ne s'ajoutent pas.
 - `modeles` (défaut `["opus", "sonnet", "haiku"]`) : les modèles que ce compte accepte, le premier d'abord. Ce sont
   des alias : chacun suit la dernière version de sa famille.
 - `nom` (défaut : le nom de la table, avec une majuscule) : le nom affiché.
@@ -139,6 +143,10 @@ Le reste ne sert qu'au mode « delegue ». Ce que l'outil demande au serveur du 
 
 ## `[page]`
 
+- `chez` (défaut vide) : montrer ce projet dans la page d'un autre, installé sur la même machine. C'est le chemin des
+  réglages de celui qui a la page (`"/etc/atboard/mon-projet.toml"`), et sa page propose alors de choisir le projet. Le
+  domaine, l'accès, le propriétaire et nginx sont ceux de cette page-là : ce que ce fichier-ci en dirait n'est pas lu, et
+  `--nginx` est refusé. Comment les deux se parlent : [fonctionnement.md](fonctionnement.md), « Plusieurs projets ».
 - `reseaux` (défaut `["100.64.0.0/10", "fd7a:115c:a1e0::/48", "127.0.0.1", "::1"]`) : les réseaux d'où la page se
   laisse ouvrir. Par défaut : les plages d'un réseau privé (celles de Tailscale) et la machine elle-même. La page
   lance des agents qui exécutent du code : ne l'ouvre pas à tout Internet.
@@ -176,6 +184,9 @@ voir [modules.md](modules.md).
   rendu.
 - `hors_apercu` (défaut `{}`) : les dossiers de tête que l'aperçu ne lance pas, et le nom qu'on leur donne :
   `{ api = "API" }`.
+- `controle` (défaut `[]`) : la commande qui contrôle ce que l'outil **publie** sur GitHub, le commentaire d'une
+  relecture. Elle reçoit le texte sur son entrée. Si elle rend un autre code que 0, ou si elle ne se lance pas, rien
+  n'est publié et la relecture échoue en le disant. Utile à un dépôt public tenu à côté d'un projet privé.
 
 ## `[worktree]`
 

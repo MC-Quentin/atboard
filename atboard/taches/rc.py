@@ -67,6 +67,8 @@ def main(argv):
     if not argv or argv[0].startswith("-") or argv[1:] not in ([], ["start"], ["stop"]):
         commun.die("usage : atboard-rc <compte> start|stop", qui=QUI)
     compte = systeme.exiger_compte(argv[0], qui=QUI)
+    if argv[1:] != ["stop"] and not reglages.RC_CAPACITY[compte]:
+        commun.die(f"« {compte} » n'a pas de serveur ici (`[comptes.{compte}] capacite = 0`)", qui=QUI)
     os.makedirs(reglages.RC_DIR, mode=0o700, exist_ok=True)
     if argv[1:] == ["stop"]:
         return arreter(compte)

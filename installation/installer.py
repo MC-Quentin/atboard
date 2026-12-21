@@ -173,6 +173,11 @@ def _minuteurs(m, e):
     m.lancer(["systemctl", "enable", "--now", *minuteurs], "les minuteurs ne s'activent pas")
     for compte, dossier in reglages.PROFILS.items():
         serveur = reglages.RC_UNITE.format(compte)
+        if not reglages.RC_CAPACITY[compte]:  # pas de sessions depuis l'app Claude ici ; celui d'avant ce réglage s'arrête
+            if m.sonder(["systemctl", "is-enabled", "--quiet", serveur], delai=20)[0] == 0:
+                m.lancer(["systemctl", "disable", "--now", serveur], "", tolere=True)
+            m.dit(f"le compte « {compte} » n'a pas de serveur ici (`capacite = 0`)")
+            continue
         e.actives.append(serveur)
         m.lancer(["systemctl", "enable", serveur], f"le serveur du compte « {compte} » ne s'active pas")
         if not m.existe(dossier):  # jamais connecté sur cette machine : il redémarrerait en boucle
@@ -259,10 +264,10 @@ def _rappels(m, avec_nginx):
     if reglages.CODEX_ACTIF:
         m.dit("· Codex (facultatif) : `codex login`")
     m.dit("· GitHub : `gh auth login`")
-    if reglages.ACCES_MODE == "proprietaire":
+    if reglages.ACCES_MODE == "proprietaire" and not reglages.CHEZ:
         m.dit(f"· le mot de passe de la page : `{os.path.basename(reglages.ATBOARD)} acces` (personne n'entre tant qu'il n'est pas choisi ; la même commande le change)")
     m.titre("À savoir")
-    m.dit(f"· la page : {reglages.ADRESSE_PAGE}" + ("" if avec_nginx else " — nginx n'a pas été touché : `--nginx` rend, vérifie et pose sa configuration"))
+    m.dit(f"· la page : {reglages.ADRESSE_PAGE}" + ("" if avec_nginx else f" — celle de {reglages.CHEZ}, où l'on choisit le projet : ni adresse, ni nginx, ni accès à régler ici" if reglages.CHEZ else " — nginx n'a pas été touché : `--nginx` rend, vérifie et pose sa configuration"))
     m.dit("· posés, pas activés (ils parlent dans Discord, ou font relire Codex) : " + ", ".join(f"`systemctl enable --now {unite(nom)}.timer`" for nom in A_LA_DEMANDE))
     plafond = (m.lire(f"{reglages.CGROUPS}/{reglages.SLICE}/memory.max") or "max").strip()
     if plafond == "max":

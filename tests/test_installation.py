@@ -530,7 +530,7 @@ class Prerequis(Banc):
         """Une autre installation de la machine (un autre fichier de /etc/atboard) qui aurait le même préfixe, le même dépôt ou la
         même commande : rien ne s'installe. Avec son préfixe à elle : rien à dire, sa commande par défaut porte son préfixe."""
         moi = prerequis.ressources(reglages.CONFIG)
-        self.assertEqual(set(moi), set(prerequis.A_SOI))
+        self.assertEqual(set(moi), {*prerequis.A_SOI, "CHEZ"})
         ecrit(self.ici(f"{reglages.DOSSIER_CONFIG}/jumelle.toml"), lire("tests/config.toml"))
         ecrit(self.ici(f"{reglages.DOSSIER_CONFIG}/voisine.toml"), 'prefixe = "voisine"\n[projet]\ndepot = "/srv/voisine"\ndomaine = "example.net"\n')
         ecrit(self.ici(f"{reglages.DOSSIER_CONFIG}/bonne.toml"), 'prefixe = "bonne"\n[projet]\ndepot = "/srv/bonne"\ndomaine = "example.com"\n[outils]\ncommande = "/usr/local/bin/bonne"\n')
@@ -541,7 +541,7 @@ class Prerequis(Banc):
         self.assertEqual(prerequis.ressources(self.ici(f"{reglages.DOSSIER_CONFIG}/voisine.toml"))["ATBOARD"], "/usr/local/bin/atboard-voisine")
         self.assertEqual({niveau for niveau, texte in vus if "cassee" not in texte}, {prerequis.BLOQUE})
         autre = prerequis.ressources(self.ici(f"{reglages.DOSSIER_CONFIG}/bonne.toml"))
-        self.assertEqual({nom for nom in moi if moi[nom] == autre[nom]}, set())
+        self.assertEqual({nom for nom in prerequis.A_SOI if moi[nom] == autre[nom]}, set())
 
     def test_des_reglages_lus_hors_du_dossier_commun_arretent_la_vraie_installation(self):
         """La commande `atboard`, tapée dans un terminal, ne les trouverait pas : à blanc, c'est dit sans arrêter."""

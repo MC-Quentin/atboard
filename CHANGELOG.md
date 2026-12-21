@@ -4,6 +4,10 @@ Ce qui change d'une version à l'autre, la plus récente en tête. Le numéro es
 
 ## À venir
 
+- Plusieurs projets sur une page (`[page] chez`) : le nom du projet devient un menu, chaque projet garde son installation, et
+  la commande d'une version installée trouve ses réglages quel que soit le dossier courant.
+- `capacite = 0` : un compte sans serveur Remote Control pour ce projet.
+- `[pr] controle` : une commande du projet lit ce que l'outil publie sur GitHub, et peut l'empêcher.
 - Le suivi de `main` et l'installation constatent quand git, lancé dans l'arbre principal, travaille en fait dans un autre dossier
   (un `core.worktree` resté dans sa configuration) : ils le disent, avec le remède, et ne touchent à rien.
 - L'outil et ses tests n'héritent plus d'un dépôt imposé par l'environnement (`GIT_DIR`, `GIT_WORK_TREE`…).

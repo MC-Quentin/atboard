@@ -6,14 +6,14 @@ import { AP, asked, askedMin, D, poserAP, poserAsked, poserD } from './etat.js';
 import { closeSheet } from './fiche.js';
 import { refreshTraitements } from './machine.js';
 import { enInstallation } from './outil.js';
-import { ACCES, APP, cle } from './reglages.js';
+import { ACCES, APP, cle, vers } from './reglages.js';
 
 let loading = false;
 let timer = null, lues = 0; // lues : la dernière réponse entière
 export let lastSeen = Number(localStorage.getItem(cle('versions-vu'))) || 0;
 
 export async function api(path, opts) {
-  const r = await fetch('/__versions/' + path, { cache: 'no-store', credentials: 'same-origin', ...opts });
+  const r = await fetch(vers('/__versions/' + path), { cache: 'no-store', credentials: 'same-origin', ...opts });
   let body = null;
   try { body = await r.json(); } catch { /* vide */ }
   return { status: r.status, ok: r.ok, body: body || {} };

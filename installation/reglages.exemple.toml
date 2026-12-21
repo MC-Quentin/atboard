@@ -12,7 +12,7 @@
 # Le préfixe de l'installation : le nom que portent ses unités systemd (atboard-versions.service…), ses dossiers d'état
 # et ses verrous. Un second projet sur la même machine a son fichier à lui et un AUTRE préfixe (une minuscule, puis des
 # minuscules, des chiffres ou des tirets) : les deux installations ne partagent alors rien. Il lui faut aussi sa
-# commande : `[outils] commande`.
+# commande : `[outils] commande` ; et, sans domaine à lui, il se montre dans la page du premier : `[page] chez`.
 #prefixe = "atboard"
 
 [projet]
@@ -31,7 +31,8 @@ domaine = "example.org"       # la page est TOUJOURS à https://dev.<domaine> ; 
 # Le dossier de Claude Code pour ce compte (CLAUDE_CONFIG_DIR). Le premier compte prend celui que Claude Code choisit
 # seul ; les suivants, <domicile>/.claude-<nom>.
 #dossier = "/root/.claude"
-# Combien de sessions ce compte ouvre à la fois depuis l'app Claude (de 1 à 32).
+# Combien de sessions ce compte ouvre à la fois depuis l'app Claude (de 1 à 32). 0 : aucune, il n'a pas de serveur ici ; ses
+# tâches se lancent de la page ou par la commande.
 #capacite = 2
 # Les modèles que ce compte accepte, le premier d'abord : des alias, chacun suit la dernière version de sa famille.
 #modeles = ["opus", "sonnet", "haiku"]
@@ -106,6 +107,10 @@ domaine = "example.org"       # la page est TOUJOURS à https://dev.<domaine> ; 
 #proprietaire = ""
 
 [page]
+# Montrer ce projet dans la page d'un autre, installé sur la même machine : le fichier de réglages de celui qui a la page
+# (« /etc/atboard/<nom>.toml »). On y choisit alors le projet. Le domaine, l'accès et nginx sont ceux de cette page ; ce que ce
+# fichier-ci en dirait n'est pas lu. Vide : ce projet a sa page à lui.
+#chez = ""
 # Les réseaux d'où la page se laisse ouvrir (nginx : `allow …; deny all;`). Par défaut : les plages d'un réseau privé
 # (celles de Tailscale) et la machine elle-même. La page lance des agents qui exécutent du code : ne l'ouvre pas à tout Internet.
 # Ce qui tourne sur la machine (/traitements.json) se lit de ces réseaux SANS session. Avec une app servie
@@ -153,6 +158,9 @@ domaine = "example.org"       # la page est TOUJOURS à https://dev.<domaine> ; 
 #sans_rendu = '(\.md$|\.(test|spec)\.[cm]?[jt]sx?$|/__tests__/)'
 # Les dossiers de tête que l'aperçu ne lance pas, et le nom qu'on leur donne : { api = "API" }.
 #hors_apercu = {}
+# Une commande qui contrôle ce que l'outil PUBLIE sur GitHub (le commentaire d'une relecture) : elle reçoit le texte sur son entrée.
+# Un autre code que 0, ou une commande qui ne se lance pas, et rien n'est publié. Vide : aucun contrôle.
+#controle = []
 
 [worktree]
 # Les fichiers locaux du dépôt principal, jamais versionnés, reliés dans chaque worktree neuf : [".env"].
