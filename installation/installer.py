@@ -260,7 +260,8 @@ def _rappels(m, avec_nginx):
     for compte in reglages.PROFILS:
         dossier = reglages.PROFILS[compte]
         avec = "" if dossier == reglages.CLAUDE_NATIF else f"CLAUDE_CONFIG_DIR={dossier} "
-        m.dit(f"· Claude Code, compte « {compte} » : `{avec}claude`, puis /login")
+        m.dit(f"· Claude Code, compte « {compte} » : `cd {reglages.MAIN} && {avec}claude` ; accepte de faire confiance au dossier, puis /login s'il n'est pas connecté")
+    m.dit("  Claude Code demande cette confiance une fois par dossier et par compte : sans elle, aucune tâche ne part")
     if reglages.CODEX_ACTIF:
         m.dit("· Codex (facultatif) : `codex login`")
     m.dit("· GitHub : `gh auth login`")
