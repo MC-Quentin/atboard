@@ -1,0 +1,302 @@
+# Mode d'emploi
+
+L'usage d'atboard au quotidien, geste par geste. L'installation est dans le [README](README.md) ; les réglages, dans
+[docs/reglages.md](docs/reglages.md).
+
+Presque tout se fait depuis la page, `https://dev.<domaine>`. La commande `atboard` fait les mêmes gestes depuis un
+terminal de la machine ; `atboard aide` les liste. En v0.1, elle se lance en root. Les noms d'unités et de dossiers sont
+écrits ici pour le préfixe par défaut, `atboard`.
+
+La règle qui tient tout : **une tâche = un worktree = une branche = une PR**.
+
+Avec l'accès par mot de passe, la page demande celui que tu as choisi par `atboard acces`. Une session dure trente
+jours sur cet appareil ; « Se déconnecter » est tout en bas de la page.
+
+## Lancer une tâche
+
+**Depuis la page.** Le bouton « Tâche », en haut, ouvre une fiche :
+
+- le titre est facultatif : l'agent le précisera. Sans titre, le nom de la tâche et de sa branche est tiré de la
+  première phrase de la consigne ;
+- avec plusieurs comptes, tu choisis celui qui travaille ; la fiche dit ce qu'il lui reste de quota ;
+- le message est la consigne (de 10 à 12 000 caractères) ; tu peux y joindre des fichiers ;
+- le modèle et l'effort de réflexion se choisissent sous le message ; sans choix, ceux du compte ;
+- trois départs rapides ajoutent une phrase à la consigne : « Plan d'abord », « Enquête », « Retouches ».
+
+Si ce que tu écris ressemble à une tâche ou à une PR déjà ouverte, la fiche propose de lui écrire plutôt. Une fiche
+commencée est gardée en brouillon sur la machine : tu la retrouves depuis un autre appareil.
+
+**Depuis un terminal.**
+
+```bash
+atboard tache "Corrige le tri de la liste des clients" --titre "Tri de la liste des clients"
+```
+
+Les options : `--titre`, `--description`, `--nom`, `--compte`, `--modele`, `--effort`, et `--joindre <fichier>`, qui se
+répète.
+
+**Depuis l'app Claude.** Chaque compte a sur la machine un serveur Remote Control de Claude Code : dans l'app Claude de
+ce compte, tu ouvres une session sur la machine. Elle part elle aussi dans son propre worktree, et la page la montre.
+Elle ne se pilote pas depuis la page : voir plus bas.
+
+**Ce qui se passe alors.** atboard lance Claude Code dans un terminal caché. Claude Code demande un worktree : l'outil
+le crée dans le dossier des worktrees, sur une branche `tache/<nom>` partie d'`origin/main`, y relie les fichiers de
+`[worktree] liens` et lance la commande de `[worktree] preparer`. À ta consigne, l'outil ajoute un paragraphe qui dit
+à l'agent ses règles : travailler sur sa branche, jamais sur `main` ; ouvrir une PR en brouillon, puis la passer
+prête ; attendre la CI par `atboard pr-attendre` ; te laisser fusionner ; dire d'abord ce qu'il change par
+`atboard decrire`. Les règles que ton projet se donne passent avant celles-là.
+
+## La suivre
+
+La page montre une carte par tâche en cours : à gauche sur un grand écran, au-dessus de l'historique sur un téléphone.
+Une carte dit qui la porte, son titre, où en est l'agent et où en est sa PR.
+
+| Ce que dit la carte | Ce que cela veut dire |
+| --- | --- |
+| « Agent qui démarre » | la session se lance, son worktree se prépare |
+| « Agent au travail » | il travaille |
+| « Attend ses sous-agents », « Attend une commande » | il attend la fin de ce qu'il a lancé |
+| « Attend ta réponse », « Attend ton autorisation » | il t'attend : la carte montre sa demande |
+| « Agent disponible » | il a fini son tour |
+| « Agent arrêté » | sa session est fermée ; lui écrire la rouvre |
+| « Agent ailleurs » | la branche n'a pas de worktree sur cette machine : elle vient d'ailleurs |
+
+Toucher une carte ouvre sa fiche, avec jusqu'à quatre onglets : « Conversation » (les messages, ce que l'agent a fait
+entre deux, ses sous-agents), « Points » (ce qu'une relecture ou la CI ont relevé), « Images » (si un module du projet
+en prend) et « Détails ». L'historique montre les commits, les branches et les fusions ; un champ y cherche.
+
+Depuis un terminal :
+
+```bash
+atboard taches            # l'état de chaque tâche : branche, PR, CI, relecture, session
+atboard taches --json     # la même chose, pour un script
+```
+
+Une tâche se désigne par son nom, un bout de son nom s'il n'y en a qu'une, sa branche ou le numéro de sa PR.
+
+## Lui écrire
+
+Dans l'onglet « Conversation », la saisie du bas envoie un message à l'agent.
+
+- Sous le message, des réponses rapides remplissent la saisie, que tu relis avant d'envoyer : « Où en es-tu ? »,
+  « Ouvrir la PR », « Terminer », « Faire le point »… Elles changent selon l'état de la tâche.
+- « / » propose ce qui se lance dans la session : `/compact`, et les skills qu'elle a annoncés.
+- Le modèle et l'effort se changent pour cette session. Un autre modèle relit toute la conversation ; un autre effort
+  ne le fait pas.
+- Fichiers joints : images (jpg, png, webp, gif ; 4 Mo), PDF, texte, CSV, JSON, `.gz`, `.zip` (25 Mo). Quatre images
+  et quatre autres fichiers par message. L'agent les lit par leur chemin ; rien n'est ouvert ni décompressé par
+  l'outil.
+
+Écrire à une tâche dont la session est arrêtée la rouvre avec ce message.
+
+```bash
+atboard ecrire tri-de-la-liste --consigne "Ajoute un test pour le cas vide." --joindre /tmp/capture.png
+```
+
+## Répondre à une question ou à une autorisation
+
+Quand Claude Code pose une question à choix ou demande une autorisation, la demande s'affiche au-dessus de la saisie,
+en entier : tout ce qui serait lancé ou écrit, sans résumé.
+
+- **Question** : tu coches, tu peux ajouter ta propre réponse, puis « Répondre ».
+- **Autorisation** : « Autoriser une fois » ou « Refuser », avec « Un mot pour l'agent » si tu veux lui dire pourquoi.
+
+Ce qu'il faut savoir :
+
+- La même demande s'affiche aussi dans l'app Claude. La première réponse l'emporte.
+- Une demande apparue depuis moins de 0,6 seconde ne réagit pas encore : un toucher parti trop tôt n'autorise rien.
+- La demande d'un sous-agent et la validation d'un plan ne se répondent pas depuis la page : réponds dans l'app Claude.
+- Aucune commande `atboard` ne répond à une demande : c'est un geste du propriétaire, sur la page.
+
+## L'interrompre
+
+Quand l'agent travaille et que la saisie est vide, le bouton d'envoi devient « Arrêter ». Il fait ce que fait la touche
+Échap dans le terminal de Claude Code : le tour en cours s'arrête, la conversation reste. Si l'agent attend ses
+sous-agents, ce sont eux qui s'arrêtent.
+
+```bash
+atboard interrompre tri-de-la-liste
+```
+
+## La fermer, la reprendre
+
+```bash
+atboard clore tri-de-la-liste           # ferme la session si l'agent attend ; worktree et journal restent
+atboard reprendre tri-de-la-liste       # rouvre sa dernière conversation
+atboard reprendre tri-de-la-liste --consigne "Reprends où tu en étais." --compte second
+```
+
+Depuis la page, écrire à une tâche arrêtée suffit. Une conversation reprise garde son modèle ; l'outil lui repasse
+l'effort de sa dernière réponse. Après la fusion de sa PR, la conversation d'une tâche se ferme seule.
+
+## Les sessions ouvertes depuis l'app Claude
+
+La page les montre comme les autres, avec leur branche et leur PR, mais ne peut ni leur écrire, ni répondre à leurs
+demandes, ni les interrompre : à la place de la saisie, elle propose « Répondre dans l'app Claude ». Seules les
+sessions lancées par `atboard tache` ou reprises par `atboard reprendre` se pilotent depuis la page. Une fois une
+telle session terminée, écrire à sa tâche depuis la page la rouvre dans le terminal caché : elle se pilote alors d'ici.
+
+## La PR, la CI, la fusion
+
+L'agent pousse sa branche et ouvre sa PR en brouillon. Quand il a fini, il la passe prête (`gh pr ready`) et attend la
+CI (`atboard pr-attendre`). La carte suit les étapes : d'abord Agent, Commits, PR, Fusion ; une fois la PR prête, CI,
+Relecture, Fusion (et Aperçu, si un module de ton projet en fournit un).
+
+**La CI.** Nomme le contrôle de ta CI dans `[pr] ci_requise` : tant qu'il n'a pas réussi, la PR n'est pas verte. Sans
+ce réglage, une PR prête qui n'a encore aucun contrôle passe pour verte.
+
+**Le risque.** Si ta CI pose une étiquette `risque:faible`, `risque:moyen` ou `risque:eleve` (`[pr] risque_etiquete`),
+la carte la montre et la fusion l'attend. Sinon toute PR vaut `[pr] risque_defaut`.
+
+**La fusion est ton geste.** Aucun agent, aucun minuteur ne fusionne. « Fusionner » ouvre une fiche qui redit la CI,
+la relecture et le risque, puis revérifie tout sur GitHub à l'instant. Elle refuse si :
+
+- la PR est fermée, en brouillon, ou ne vise pas `main` ;
+- la PR a changé depuis que tu l'as regardée ;
+- la CI n'est pas verte ;
+- une relecture de cette version a des points bloquants ;
+- le niveau de risque est inconnu ;
+- ton accord explicite manque : risque élevé, ou risque moyen pour ce que l'aperçu ne montre pas
+  (`[pr] hors_apercu`). Le bouton devient alors « Donner mon accord et fusionner » ;
+- le code du site change (`[pr] site`) dans une PR qui n'est pas de risque faible, un aperçu est proposé, et tu ne
+  l'as pas ouvert. Le bouton dit alors ce que tu attestes : « Rendu vérifié, fusionner ». L'agent peut déclarer que
+  rien ne se voit (`atboard se-voit non "<raison>"`) : l'aperçu n'est alors plus exigé, et la fiche montre sa raison.
+
+La fusion écrase la branche en **un** commit sur `main` (`gh pr merge --squash`). Ensuite l'arbre principal du projet
+suit `main`, la conversation de la tâche se ferme, et le ménage de la nuit retire son worktree.
+
+L'aperçu d'un commit n'existe que si un module de ton projet le fournit ([docs/modules.md](docs/modules.md)) : sans
+lui, rien n'en dépend.
+
+Pour les agents, `atboard pr-attendre [N°]` attend la CI (25 minutes au plus), puis la résume avec la dernière
+relecture. Il rend 0 si la CI est verte et sans point bloquant, 1 sinon, 2 sans PR prête, 3 si le délai est dépassé.
+
+## Demander une relecture
+
+Une relecture ne part jamais seule : elle se demande. Trois façons :
+
+- sur la page, onglet « Points » : « Relire avec », puis le relecteur ;
+- `atboard relire <N° de PR> [--avec codex|<compte>]` ;
+- sur GitHub, l'étiquette `relire:<relecteur>` (à créer une fois à la main dans le dépôt).
+
+Un relecteur est Codex, s'il est installé, ou Claude sur l'un de tes comptes. Il relit en lecture seule, dans un
+worktree à part, trente minutes au plus. Il écrit **un** commentaire sur la PR, mis à jour à chaque tour, et pose
+l'étiquette `relecture:ok` ou `relecture:bloquant`. Ses points sont numérotés (R1, R2…) et classés : bloquant,
+important, mineur. Une relecture qui en suit une autre ne lit que ce qui a changé.
+
+Dans l'onglet « Points », « Corriger » envoie les points choisis à l'agent ; « Citer » les joint à ton message. L'agent
+marque ce qu'il corrige (`atboard corrige <N°> R1 R2`) ; la page le montre en attendant la relecture suivante.
+
+Une relecture consomme le quota du relecteur. Quand ce quota est épuisé, le relecteur est mis en pause jusqu'à sa
+remise à zéro. Ton projet ajoute ses propres consignes de relecture par `[relecture] consignes`.
+
+## La consommation
+
+Le bandeau du haut montre un carré par compte : la part de la semaine déjà prise, ses sessions ouvertes, sa limite
+des 5 heures. Le toucher déroule ses limites, ce qu'il a consommé sur 24 heures et sur 7 jours, modèle par modèle,
+et ses tâches en cours. Chaque tâche garde ses propres chiffres.
+
+```bash
+atboard jetons
+```
+
+Deux choses à ne pas confondre :
+
+- les **limites** viennent du programme de chaque compte, qui les connaît ;
+- le **coût** est un « équivalent API » : les jetons lus dans les journaux, multipliés par les prix publics de l'API.
+  Ce n'est pas une facture, et un abonnement ne se paie pas ainsi. Un modèle dont le prix n'est pas dans la table de
+  l'outil compte pour ses jetons seulement ; Codex aussi.
+
+Le carré de la machine dit « Calme », « Chargée » ou « Saturée », et déroule ce qui y tourne.
+
+## Le ménage
+
+Chaque nuit, à 4 h 30, l'outil retire les worktrees dont la PR est fusionnée ou fermée, et ceux qui sont restés vides
+deux jours. Il garde toujours une tâche dont la session tourne, et tout worktree qui a un fichier modifié ou un
+commit jamais poussé.
+
+```bash
+atboard menage          # à blanc : dit ce qui serait retiré, et pourquoi le reste est gardé
+atboard menage --oui    # le fait
+atboard deps            # dans un worktree : refait sa préparation, après un changement de dépendances
+```
+
+## Le verrou des traitements lourds
+
+Sur une machine d'agents, deux compilations à la fois suffisent à tout étouffer. atboard propose un **protocole** :
+ce qui pèse (build, tests, contrôle de types) passe l'un après l'autre, derrière un verrou, et la page montre qui le
+tient, qui attend, et ce qui vient de finir. L'outil ne lance rien lui-même sous ce verrou : c'est aux scripts de ton
+projet de le suivre, et à tes consignes de dire aux agents de passer par ces scripts.
+
+Un script fait quatre choses, dans l'ordre :
+
+```bash
+#!/usr/bin/env bash
+VERROU=/run/lock/atboard-heavy.lock
+DETENTEUR=/run/lock/atboard-heavy.holder
+JOURNAL=/var/lib/atboard-taches/traitements.jsonl
+LIBELLE="tests : app"
+
+exec 9>>"$VERROU"                                   # 1. attendre son tour
+flock 9
+printf '%s\t%s\t%s\n' "$$" "$(date -u +%H:%M:%S)" "$LIBELLE" > "$DETENTEUR.$$"
+mv "$DETENTEUR.$$" "$DETENTEUR"                     # 2. s'annoncer, d'un seul geste
+DEBUT=$(stat -c %Y "$DETENTEUR")
+
+npm test; CODE=$?                                   # 3. travailler, le verrou gardé
+
+printf '{"pid": %s, "debut": %s, "fin": %s, "quoi": "%s", "dossier": "%s", "code": %s}\n' \
+  "$$" "$DEBUT" "$(date +%s)" "$LIBELLE" "$PWD" "$CODE" >> "$JOURNAL"   # 4. noter sa fin
+exit "$CODE"
+```
+
+- Le verrou est un `flock` exclusif et **bloquant** : c'est le noyau qui dit qui attend.
+- L'annonce est une ligne, `pid<TAB>heure UTC<TAB>libellé`, écrite à côté puis renommée. Le fichier ne s'efface jamais.
+- Le **libellé** s'affiche sur la page, coupé à 40 caractères, et se lit **sans session** : jamais un secret, jamais
+  les mots d'une consigne. Garde le même d'une fois à l'autre : la page apprend ainsi sa durée habituelle. La forme
+  « genre : précision » est reconnue pour les genres `build`, `tests`, `types`, `lint` et `dependances`.
+- Le `code` est un code de sortie : 0 réussi, 137 tué par son plafond de mémoire, 75 rien lancé faute de mémoire,
+  128 et plus coupé ; pour des tests, 5 veut dire qu'aucun n'a tourné. Sans cette dernière ligne, l'outil note le
+  traitement lui-même, sans son résultat.
+
+La page signale « hors verrou » un build, des tests, un contrôle de types ou un lint qui tournent à côté. Le protocole
+entier est écrit en tête d'`atboard/machine/lourdes.py`.
+
+## Quand quelque chose ne marche pas
+
+Commence par l'état d'ensemble :
+
+```bash
+atboard taches
+systemctl status atboard-versions.service atboard-traitements.service 'atboard-rc@*'
+systemctl list-timers 'atboard-*'
+journalctl -u atboard-versions.service -n 50
+```
+
+| Ce que tu vois | Où regarder |
+| --- | --- |
+| « Session introuvable » | ton appareil n'est pas dans les réseaux de `[page] reseaux` |
+| « Session expirée » | reconnecte-toi ; mot de passe oublié : `atboard acces` en choisit un autre |
+| « Accès réservé au propriétaire » | accès délégué : ton compte n'a pas le droit d'ouvrir la page (`[acces] role`) |
+| « API injoignable », « Service indisponible » | la session ne se vérifie pas : voir `[acces] routes` |
+| « Page indisponible » | le service de la page ne répond pas : `systemctl status atboard-versions.service` |
+| « GitHub injoignable : PR, CI et relectures inconnues » | `gh auth status`, dans le compte qui fait tourner l'outil |
+| une tâche ne part pas | la raison est dite sur la page et dans le terminal |
+| la préparation d'un worktree échoue | `/var/lib/atboard-taches/logs/<nom>.preparation.log`, puis `atboard deps` |
+| l'app Claude ne voit plus la machine | `journalctl -u atboard-rc@<compte>.service` |
+| un minuteur ne fait rien | `journalctl -u atboard-suivi-pr.service` (ou `sync-main`, `jetons`, `menage`) |
+| tout semble décalé après une mise à jour de Claude Code | voir ci-dessous |
+
+Pour voir le terminal d'une tâche tel que Claude Code le dessine :
+
+```bash
+tmux -S /run/atboard-taches/tmux.sock attach -t <tâche>      # Ctrl-b puis d pour en sortir
+tmux -S /run/atboard-rc/<compte>.sock capture-pane -p        # l'écran du serveur d'un compte
+```
+
+Attention : dans le premier, ce que tu tapes va à l'agent.
+
+**Après une mise à jour de Claude Code.** atboard lit l'écran et les journaux de Claude Code : une nouvelle version
+peut changer ce qu'il y trouve. `./install.sh --config /etc/atboard/<nom>.toml --a-blanc` compare les versions de la
+machine à celles avec lesquelles l'outil a été essayé (`installation/COMPATIBILITE`) et prévient, sans rien changer.
+Si la page se met à mal lire les conversations ou si les messages ne partent plus, c'est la première piste.

@@ -1,0 +1,326 @@
+#!/usr/bin/python3
+"""L'installation d'atboard pour un projet, étape par étape : ce que lance `install.sh`.
+
+    ATBOARD_CONFIG=/etc/atboard/<nom>.toml python3 installation/installer.py [--nginx] [--a-blanc]
+
+Dans l'ordre : ce qu'il faut à la machine (prerequis.py) ; avec `--nginx`, sa configuration, vérifiée AVANT tout le reste
+(la page et nginx vont ensemble : sockets, adresses) ; le code, d'un bloc dans un dossier daté, essayé, puis le lien
+`courant` basculé d'un geste — une commande en route finit avec la version qu'elle a lue ; les unités ; la page et le relevé
+de la machine redémarrés, qui doivent RÉPONDRE ; les crochets du dépôt du projet ; les minuteurs et les serveurs des comptes.
+
+Tout ou rien : au premier échec, ce qui a été remplacé est remis et l'ancienne version reprend. La dernière ligne,
+« ✗ … ; … », dit pourquoi, et dans quel état est la machine (atboard/outil/installer.py la relit). Relançable : ce qui est
+déjà en place n'est pas refait. Les trois dernières versions restent sur la machine.
+
+Aucun identifiant n'est lu ni écrit : chacun connecte lui-même ses comptes, et la fin le rappelle.
+"""
+
+import argparse
+import contextlib
+import os
+import re
+import signal
+import socket
+import sys
+import time
+
+ICI = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.dirname(ICI))
+
+from atboard.socle import reglages  # noqa: E402
+from installation import crochets, machine, prerequis, rendre  # noqa: E402
+
+# Où systemd et nginx lisent ce qu'on leur pose : les dossiers du système, les mêmes pour toutes les installations.
+SYSTEMD, NGINX = "/etc/systemd/system", "/etc/nginx"
+CODE = ("bin", "atboard", "page", "installation", "VERSION", "LICENSE")  # ce qui fait une version de l'outil
+# Sa documentation, quand elle est là, avec ce que ses liens nomment.
+EN_PLUS = ("README.md", "README.en.md", "MODE_EMPLOI.md", "CHANGELOG.md", "CONTRIBUTING.md", "SECURITY.md", "docs", "exemples")
+DATEE = re.compile(r"^\d{8}-\d{6}")
+GARDEES = 3
+MINUTEURS = ("sync-main", "suivi-pr", "jetons", "menage")  # activés ici
+A_LA_DEMANDE = ("brief", "bilan", "relecture")  # posés ; ils parlent dans Discord, ou font relire Codex : au propriétaire de les activer
+REPONSE = 10  # secondes laissées à un service redémarré pour répondre
+PAGE, RELEVE = reglages.PAGE_UNITE, reglages.MACHINE_UNITE
+
+
+class Echec(Exception):
+    """L'installation s'arrête : pourquoi, et dans quel état elle laisse la machine."""
+
+    def __init__(self, raison, etat):
+        super().__init__(raison)
+        self.raison, self.etat = raison, etat
+
+
+class Etat:
+    """Ce qu'une installation en route a déjà changé : de quoi revenir en arrière."""
+
+    def __init__(self, m):
+        self.avant = m.existe(f"{reglages.INSTALLATION}/courant")  # une version était en service
+        self.unites = False  # des unités ont été posées : systemd doit les relire
+        self.relance = False  # la page et le relevé ont été redémarrés
+        self.recharge = False  # nginx a été rechargé avec la nouvelle configuration
+        self.actives = []  # ce que cette installation a activé
+
+
+def unite(nom):
+    return f"{reglages.PREFIXE}-{nom}"
+
+
+def repond(chemin, adresse, delai=REPONSE):
+    """Le service derrière cette socket répond-il ? « Démarré » ne suffit pas : il peut mourir aussitôt."""
+    fin = time.monotonic() + delai
+    while True:
+        try:
+            with contextlib.closing(socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)) as s:
+                s.settimeout(2)
+                s.connect(chemin)
+                s.sendall(f"GET {adresse} HTTP/1.0\r\nHost: localhost\r\n\r\n".encode())
+                if s.recv(64).split(b" ")[1:2] == [b"200"]:
+                    return True
+        except OSError:
+            pass
+        if time.monotonic() >= fin:
+            return False
+        time.sleep(0.5)
+
+
+def site_nginx(m):
+    """(le fichier de cette installation chez nginx, le lien qui l'active ou None) : la disposition de Debian si elle est là."""
+    if m.existe(f"{NGINX}/sites-available") and m.existe(f"{NGINX}/sites-enabled"):
+        return f"{NGINX}/sites-available/{rendre.site()}", f"{NGINX}/sites-enabled/{rendre.site()}"
+    return f"{NGINX}/conf.d/{rendre.site()}", None
+
+
+# ── Les étapes ─────────────────────────────────────────────────────────────────────────────────
+
+
+def _nginx(m, e):
+    """D'abord : si nginx refuse la configuration, l'ancienne est remise et RIEN d'autre n'est installé. Il n'est rechargé
+    qu'une fois la page en place."""
+    m.titre("nginx")
+    fichier, lien = site_nginx(m)
+    change = m.ecrire(fichier, rendre.nginx())
+    change = bool(lien and m.lien(lien, fichier)) or change
+    if not change:
+        return m.dit("sa configuration est déjà celle-là")
+    code, sortie, erreur = m.lancer(["nginx", "-t"], "nginx -t", tolere=True)
+    if code != 0:
+        m.sortie((erreur or sortie).rstrip())
+        fautes = re.findall(r"\[emerg\] (?:\d+#\d+: )?(.*)", erreur or sortie)
+        raise machine.Refus("nginx refuse la nouvelle configuration" + (f" ({fautes[0][:300]})" if fautes else ""))
+
+
+def _code(m, e):
+    """Le code, d'un bloc, essayé avant d'être mis en service ; puis ses liens, et les dossiers de l'état."""
+    datee = f"{reglages.INSTALLATION}/{time.strftime('%Y%m%d-%H%M%S')}-{reglages.VERSION or 'sans-version'}"
+    version = next(v for v in (datee, *(f"{datee}-{n}" for n in range(2, 100))) if not m.existe(v))  # deux fois dans la même seconde
+    m.titre(f"La version {os.path.basename(version)}")
+    m.dossier(reglages.INSTALLATION)
+    m.copier(reglages.OUTIL, [nom for nom in (*CODE, *EN_PLUS) if os.path.exists(f"{reglages.OUTIL}/{nom}")], version)
+    for nom, texte in rendre.pages().items():  # les pages de secours que nginx sert lui-même
+        m.ecrire(f"{version}/pages/{nom}", texte)
+    reelle = m.ici(version)
+    m.lancer([rendre.PYTHON, "-m", "compileall", "-q", f"{reelle}/atboard"], "le code ne se compile pas")
+    m.lancer([f"{reelle}/bin/atboard", "--help"], "la commande `atboard` de cette version ne se lance pas (ses réglages, ses modules ?)", muet=True)
+    m.lancer([rendre.PYTHON, "-c", "from atboard.machine import service; from atboard.versions import service"],
+             "les services de cette version ne se chargent pas", cwd=reelle)  # fmt: skip
+    m.lien(f"{reglages.INSTALLATION}/courant", version)
+    commande, cible = reglages.ATBOARD, f"{reglages.INSTALLATION}/courant/bin/atboard"
+    ailleurs = os.readlink(m.ici(commande)) if os.path.islink(m.ici(commande)) else ""
+    if ailleurs and not ailleurs.startswith(m.ici(reglages.INSTALLATION) + "/"):
+        raise machine.Refus(f"{commande} mène ailleurs ({ailleurs}) : une autre installation s'en sert — donne la sienne à celle-ci (`[outils] commande`)")
+    m.lien(commande, cible)
+    m.dossier(reglages.LIBEXEC)
+    for lanceur in sorted(os.listdir(f"{reglages.OUTIL}/bin")):
+        if lanceur != "atboard":
+            m.lien(f"{reglages.LIBEXEC}/{lanceur}", f"{reglages.INSTALLATION}/courant/bin/{lanceur}")
+    m.dossier(reglages.STATE, 0o700)
+    m.dossier(reglages.STATE_DISCORD, 0o700)
+    if not m.existe(reglages.WT_ROOT):  # celui du projet : s'il est là, ses droits sont les siens
+        m.dossier(reglages.WT_ROOT)
+
+
+def _unites(m, e):
+    m.titre("Les unités de systemd")
+    e.unites = True
+    poses = [m.ecrire(f"{SYSTEMD}/{nom}", texte) for nom, texte in rendre.unites().items()]
+    if not any(poses):
+        m.dit("elles sont déjà celles-là")
+    m.lancer(["systemctl", "daemon-reload"], "systemd ne relit pas ses unités")
+
+
+def _services(m, e):
+    """La page et le relevé de la machine, redémarrés avec la nouvelle version, et qui doivent répondre."""
+    m.titre("La page et le relevé de la machine")
+    e.actives += [PAGE, RELEVE]
+    m.lancer(["systemctl", "enable", PAGE, RELEVE], "systemd n'active pas la page")
+    e.relance = True
+    m.lancer(["systemctl", "restart", PAGE, RELEVE], "la page ne redémarre pas")
+    if not m.a_blanc and not _repondent(m):
+        raise machine.Refus(f"la nouvelle page ne répond pas après son redémarrage (journalctl -u {PAGE} -u {RELEVE})")
+
+
+def _repondent(m):
+    return repond(m.ici(reglages.SOCKET_PAGE), "/") and repond(m.ici(reglages.SOCKET_MACHINE), "/traitements.json")
+
+
+def _minuteurs(m, e):
+    """Les minuteurs, et un serveur Remote Control par compte : démarré seulement s'il ne tourne pas, le relancer
+    fermerait les sessions ouvertes depuis l'app Claude."""
+    m.titre("Les minuteurs et les serveurs des comptes")
+    minuteurs = [unite(f"{nom}.timer") for nom in MINUTEURS]
+    e.actives += minuteurs
+    m.lancer(["systemctl", "enable", "--now", *minuteurs], "les minuteurs ne s'activent pas")
+    for compte, dossier in reglages.PROFILS.items():
+        serveur = reglages.RC_UNITE.format(compte)
+        e.actives.append(serveur)
+        m.lancer(["systemctl", "enable", serveur], f"le serveur du compte « {compte} » ne s'active pas")
+        if not m.existe(dossier):  # jamais connecté sur cette machine : il redémarrerait en boucle
+            m.dit(f"⚠ le compte « {compte} » n'a pas encore son dossier ({dossier}) : connecte-le, puis `systemctl start {serveur}`")
+        elif m.a_blanc:
+            m.geste(f"systemctl start {serveur} (s'il ne tourne pas déjà)")
+        elif m.sonder(["systemctl", "is-active", "--quiet", serveur], delai=20)[0] != 0:
+            if m.lancer(["systemctl", "start", serveur], "", tolere=True)[0] != 0:
+                m.dit(f"⚠ le serveur du compte « {compte} » ne démarre pas : journalctl -u {serveur}")
+
+
+def _menage(m):
+    """Les versions d'avant les trois dernières. À la toute fin : plus aucun service ne les lit, et rien ne reviendra dessus."""
+    ici = m.ici(reglages.INSTALLATION)
+    datees = sorted(nom for nom in (os.listdir(ici) if os.path.isdir(ici) else []) if DATEE.match(nom) and os.path.isdir(f"{ici}/{nom}"))
+    en_service = os.path.basename(os.path.realpath(f"{ici}/courant"))
+    gardees = GARDEES - 1 if m.a_blanc else GARDEES  # à blanc, la version neuve n'est pas sur le disque : elle compte quand même
+    for nom in datees[: max(0, len(datees) - gardees)]:
+        if nom != en_service:
+            m.retirer(f"{reglages.INSTALLATION}/{nom}")
+
+
+def _revenir(m, e):
+    """Remet la machine comme avant, et dit dans quel état elle est."""
+    if not e.avant and e.actives:  # une première installation : rien à remettre en service, tout à arrêter
+        m.lancer(["systemctl", "disable", "--now", *dict.fromkeys(e.actives)], "", tolere=True)
+    m.defaire()
+    if e.unites:
+        m.lancer(["systemctl", "daemon-reload"], "", tolere=True)
+    if e.recharge:  # il a pris la nouvelle configuration : l'ancienne est revenue à sa place
+        m.lancer(["systemctl", "reload", "nginx"], "", tolere=True)
+    if not e.relance and not e.actives:
+        return "rien n'est changé"
+    if not e.avant:
+        return "rien n'est installé"
+    if e.relance and not (m.lancer(["systemctl", "restart", PAGE, RELEVE], "", tolere=True)[0] == 0 and (m.a_blanc or _repondent(m))):
+        return f"⚠ l'ancienne version ne repart pas non plus : journalctl -u {PAGE}"
+    return "l'ancienne version est toujours en service"
+
+
+def poser(m, avec_nginx=False, fichiers=()):
+    """Les gestes, dans l'ordre. Au premier qui échoue, tout revient : lève `Echec`."""
+    e = Etat(m)
+    try:
+        if avec_nginx:
+            _nginx(m, e)
+        _code(m, e)
+        _unites(m, e)
+        _services(m, e)
+        if avec_nginx:
+            e.recharge = True
+            m.lancer(["systemctl", "reload", "nginx"], "nginx ne se recharge pas")
+        m.titre("Les crochets du dépôt du projet")
+        if not crochets.poser(m, fichiers):
+            m.dit("ils sont déjà en place" if fichiers else "aucun n'est posé")
+        _minuteurs(m, e)
+    except BaseException as exc:  # un arrêt en route compris (Ctrl-C, SIGTERM) : remettre aussi
+        raison = str(exc) if isinstance(exc, (machine.Refus, rendre.Erreur)) else f"arrêtée en route ({type(exc).__name__}{f' : {exc}' if str(exc) else ''})"
+        raise Echec(raison, _revenir(m, e)) from None
+    _menage(m)
+
+
+# ── Ce qu'on dit ───────────────────────────────────────────────────────────────────────────────
+
+
+def _github(m):
+    """`[projet] github` manque : ce que dit l'adresse d'`origin`, sans réécrire les réglages."""
+    if reglages.DEPOT_GITHUB:
+        return
+    trouve = prerequis.depot_github(m)
+    if trouve:
+        m.dit(f"· `[projet] github` manque : `origin` mène à « {trouve} », que `gh` prendra de lui-même. Pour le fixer : github = \"{trouve}\" dans [projet].")
+    else:
+        m.dit(f"{prerequis.ATTENTION} `[projet] github` manque, et l'adresse d'`origin` n'est pas celle d'un dépôt GitHub : les PR ne se liront pas.")
+
+
+def _rappels(m, avec_nginx):
+    """Ce qui reste au propriétaire : ses comptes, que personne d'autre ne peut connecter, et ce que l'installation n'active pas."""
+    m.titre("À faire toi-même : l'installation ne lit ni ne pose aucun identifiant")
+    for compte in reglages.PROFILS:
+        dossier = reglages.PROFILS[compte]
+        avec = "" if dossier == reglages.CLAUDE_NATIF else f"CLAUDE_CONFIG_DIR={dossier} "
+        m.dit(f"· Claude Code, compte « {compte} » : `{avec}claude`, puis /login")
+    if reglages.CODEX_ACTIF:
+        m.dit("· Codex (facultatif) : `codex login`")
+    m.dit("· GitHub : `gh auth login`")
+    if reglages.ACCES_MODE == "proprietaire":
+        m.dit(f"· le mot de passe de la page : `{os.path.basename(reglages.ATBOARD)} acces` (personne n'entre tant qu'il n'est pas choisi ; la même commande le change)")
+    m.titre("À savoir")
+    m.dit(f"· la page : {reglages.ADRESSE_PAGE}" + ("" if avec_nginx else " — nginx n'a pas été touché : `--nginx` rend, vérifie et pose sa configuration"))
+    m.dit("· posés, pas activés (ils parlent dans Discord, ou font relire Codex) : " + ", ".join(f"`systemctl enable --now {unite(nom)}.timer`" for nom in A_LA_DEMANDE))
+    plafond = (m.lire(f"{reglages.CGROUPS}/{reglages.SLICE}/memory.max") or "max").strip()
+    if plafond == "max":
+        m.dit(f"· {reglages.SLICE} n'a pas de plafond de mémoire : `systemctl set-property {reglages.SLICE} MemoryHigh=… MemoryMax=…` garde la machine debout quand les agents s'emballent")
+    m.dit(f"· l'état : `{os.path.basename(reglages.ATBOARD)} taches` ; `systemctl status {PAGE} {RELEVE} '{reglages.RC_UNITE.format('*')}'`")
+
+
+def installer(m, avec_nginx=False):
+    """Les constats, puis les gestes. 0 ; 1 si une installation à blanc a vu de quoi arrêter la vraie. Lève `Echec`."""
+    m.sortie(f"atboard {reglages.VERSION} — l'installation « {reglages.PREFIXE} » du projet {reglages.PROJET} ({os.path.abspath(reglages.CONFIG)})")
+    if m.a_blanc:
+        m.sortie("À BLANC : rien n'est écrit, rien n'est lancé. « · » : ce qui serait fait.")
+    m.titre("Ce qu'il faut à la machine")
+    constats = prerequis.verifier(m, avec_nginx)
+    for niveau, texte in constats:
+        m.dit(f"{niveau} {texte}")
+    _github(m)
+    manques = [texte for niveau, texte in constats if niveau == prerequis.BLOQUE]
+    fichiers, notes = [], []
+    try:
+        if prerequis.est_un_depot(m):  # sinon c'est déjà dit
+            fichiers, notes = crochets.prevoir(m)
+    except machine.Refus as exc:
+        manques.append(str(exc))
+        m.dit(f"{prerequis.BLOQUE} {exc}")
+    for note in notes:
+        m.dit(f"{prerequis.ATTENTION} {note}")
+    if manques and not m.a_blanc:
+        raise Echec(manques[0] if len(manques) == 1 else f"{len(manques)} choses manquent (les « ✗ » plus haut)", "rien n'est changé")
+    poser(m, avec_nginx, fichiers)
+    _rappels(m, avec_nginx)
+    if manques:
+        m.sortie(f"\n✗ {len(manques)} chose(s) à régler d'abord (les « ✗ » plus haut) : la vraie installation s'arrêterait avant de rien changer.")
+        return 1
+    m.sortie("\nÀ blanc : rien n'a été changé." if m.a_blanc else f"\nInstallé : atboard {reglages.VERSION}, {reglages.ADRESSE_PAGE}.")
+    return 0
+
+
+def main(argv=None):
+    p = argparse.ArgumentParser(prog="install.sh", description="Installe atboard pour un projet (les réglages : --config).", add_help=False)
+    p.add_argument("--nginx", action="store_true")
+    p.add_argument("--a-blanc", action="store_true")
+    a = p.parse_args(argv)
+    os.umask(0o022)  # ce qui est posé se lit de nginx et des agents, quel que soit le réglage du terminal
+    if not reglages.CONFIG:
+        print(f"✗ aucun fichier de réglages (`--config {reglages.DOSSIER_CONFIG}/<nom>.toml`) ; rien n'est changé.", file=sys.stderr)
+        return 2
+    if not a.a_blanc and os.geteuid() != 0:
+        print("✗ à lancer en root (`sudo`) : l'outil pose des unités, des liens et ses dossiers ; rien n'est changé.", file=sys.stderr)
+        return 1
+    for signe in (signal.SIGTERM, signal.SIGHUP):
+        signal.signal(signe, lambda numero, _: sys.exit(128 + numero))  # arrêté en route : `poser` remet tout avant de sortir
+    try:
+        return installer(machine.Machine(a_blanc=a.a_blanc), a.nginx)
+    except Echec as exc:
+        print(f"✗ {exc.raison} ; {exc.etat}.", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

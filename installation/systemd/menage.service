@@ -1,0 +1,12 @@
+[Unit]
+Description=atboard (@PREFIXE@) — retire les worktrees de tâche fusionnés, fermés ou vides
+Documentation=file://@OUTIL@/MODE_EMPLOI.md
+
+[Service]
+Type=oneshot
+User=root
+Environment=HOME=@DOMICILE@
+Environment=ATBOARD_CONFIG=@CONFIG@
+ExecStart=@COMMANDE@ menage --oui
+TimeoutStartSec=15min
+Nice=10

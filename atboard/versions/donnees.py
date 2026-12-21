@@ -1,0 +1,222 @@
+"""Tout ce que la page montre, en un seul objet : /__versions/donnees.
+
+Le noyau y met ce que tout projet a : son dépôt, ses branches, leurs PR, les tâches et les comptes. Ce qu'un projet a en
+propre, un de ses modules l'ajoute (socle/modules.py) : `donnees` reçoit l'objet entier une fois bâti, `carte` celle de chaque
+branche. La page tient une clé absente pour vide. Ce qu'un module ajoute là va à TOUTE session admise, pas au seul propriétaire.
+"""
+
+import json
+import re
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
+
+from atboard.jetons import releve
+from atboard.pr import github, regles, rendu
+from atboard.socle import commun, depot, modules, reglages, systeme
+from atboard.versions import cartes, gardees, historique, quotas
+
+SQUASH_RE = re.compile(r"\(#(\d+)\)$")
+SESSION_URL_RE = re.compile(r"^https://claude\.ai/code/session_[A-Za-z0-9]+$")
+
+
+def count_unpushed(local, *known):
+    """Combien de commits de cette branche locale GitHub n'a pas : ni sur main, ni sous la tête déjà poussée. Un commit amendé
+    ou rebasé en est un, même si la branche a divergé au lieu d'avancer."""
+    return int(depot.brut("rev-list", "--count", local, *(f"^{sha}" for sha in known if sha), timeout=20))
+
+
+def reste_a_pousser(local, pushed, main_sha, summary):
+    """Ce que cette branche a de plus ici que sur GitHub, tant qu'elle n'est pas close."""
+    if not local or local == pushed or summary and summary["etat"] != "OPEN":
+        return 0
+    return count_unpushed(local, main_sha, pushed)
+
+
+def adresse_du_depot():
+    """L'adresse du dépôt sur GitHub : celui des réglages, sinon celui que dit `origin` ; None si ce n'en est pas un."""
+    nom = reglages.DEPOT_GITHUB
+    if not nom:
+        trouve = re.search(r"github\.com[:/]([^/]+/[^/.]+)", depot.brut("remote", "get-url", "origin", check=False).strip())
+        nom = trouve.group(1) if trouve else ""
+    return f"https://github.com/{nom}" if nom else None
+
+
+def build_data():
+    quota = threading.Thread(target=quotas.refresh_quotas, daemon=True)
+    quota.start()
+    with ThreadPoolExecutor(2) as pool:  # le réseau, tout ensemble
+        asked = [pool.submit(f) for f in (github.refresh_remote, github.github_prs)]
+    remote, prs = (a.result() for a in asked)
+    main_sha = depot.brut("rev-parse", "origin/main").strip()
+    local_main = depot.brut("rev-parse", "main").strip()
+    by_branch = {}
+    for pr in prs or []:
+        if not pr.get("isCrossRepository"):  # la branche d'un fork porte parfois le nom d'une des nôtres
+            by_branch.setdefault(pr["headRefName"], pr)  # la plus récente d'abord
+    procs, codex_busy = systeme.processes()
+    wts = cartes.worktree_info(procs)
+
+    raw = depot.brut("for-each-ref", f"--format=%(refname){historique.SEP}%(objectname){historique.SEP}%(committerdate:unix)", "refs/heads", "refs/remotes/origin")
+    refs = {}
+    for line in raw.split("\n"):  # pas splitlines : un nom de branche peut contenir U+2028
+        if not line:
+            continue
+        ref, sha, when = line.split(historique.SEP)
+        if ref.startswith("refs/heads/"):
+            name, side = ref[11:], "local"
+        else:
+            name, side = ref[20:], "distant"
+            if name == "HEAD" or name.startswith("pr/") or (remote is not None and name not in remote):
+                continue
+        if name == "main":
+            continue
+        entry = refs.setdefault(name, {"nom": name})
+        entry[side] = sha
+        entry["date"] = max(entry.get("date", 0), int(when))
+
+    # PR ouverte dont la branche n'est pas chez nous (fork, référence pas encore reçue) : sa tête, demandée à GitHub.
+    for pr in prs or []:
+        if pr["state"] == "OPEN" and (pr.get("isCrossRepository") or pr["headRefName"] not in refs):
+            oid = github.fetch_pr_head(pr)
+            if oid:
+                name = f"{pr['headRefName']} (#{pr['number']})"
+                refs[name] = {"nom": name, "distant": oid, "date": int(depot.brut("log", "-1", "--format=%ct", oid, timeout=10).strip())}
+                by_branch[name] = pr
+
+    branches = []
+    tips = [main_sha]
+    for name, entry in refs.items():
+        local, distant = entry.get("local"), entry.get("distant")
+        pr = by_branch.get(name)
+        summary = cartes.pr_summary(pr) if pr else None
+        head = distant or local
+        pushed = distant
+        local_ahead = stale = False
+        if local and local != head:
+            local_ahead = depot.est_ancetre(head, local)
+        if summary and summary["etat"] == "OPEN":
+            # La tête de la PR : ce que la CI, la relecture et la fusion voient (jamais des commits locaux).
+            oid = github.fetch_pr_head(pr)
+            if oid:
+                head = pushed = oid
+                files = github.pr_files(oid)
+                summary["risque"] = regles.risk_of(pr, files)
+                summary["exige"] = regles.merge_requirements(summary["risque"], files, rendu.examiner(pr, oid))
+            else:  # introuvable pour l'instant : jamais l'ancien commit sous la CI et la relecture du nouveau
+                stale = True
+                summary.update(ci="attente", relecture=None, apercu_ouvert=False, tete=None)
+            cartes.tenir_corrections(summary, wts.get(name))
+        elif local_ahead and prs is not None:  # GitHub muet : il y a peut-être une PR, on garde ce qui est poussé
+            head = local  # pas de PR : le travail local compte, poussé ou non
+        behind, ahead = map(int, depot.brut("rev-list", "--left-right", "--count", f"{main_sha}...{head}", timeout=20).split())
+        age_days = (time.time() - entry["date"]) / 86400
+        if summary and summary["etat"] == "OPEN":
+            kind = "active"
+        elif summary and summary["etat"] == "MERGED":
+            kind = "fusionnee"
+        elif summary and summary["etat"] == "CLOSED":
+            kind = "fermee" if ahead else "dans_main"
+        elif name in wts:
+            kind = "active"  # tâche en cours, même sans commit
+        elif ahead == 0:
+            kind = "dans_main"
+        elif name.startswith("release/"):
+            kind = "livraison"  # une branche de livraison reste à sa place, même ancienne
+        elif name.startswith("tache/") and age_days < 14:
+            kind = "active"
+        else:
+            kind = "dormante"
+        a_pousser = reste_a_pousser(local, pushed, main_sha, summary)
+        item = {
+            "nom": name, "tete": head[:12], "perimee": stale, "date": entry["date"], "type": kind,
+            "avance": ahead, "retard": behind,
+            "locale": bool(local), "poussee": bool(distant),
+            "non_poussee": bool(a_pousser and pushed), "a_pousser": a_pousser,
+            "pr": summary, "tache": wts.get(name), "compte": cartes.compte_de(name, pr, wts.get(name)),
+        }  # fmt: skip
+        modules.appeler("carte", item, name, wts.get(name))
+        branches.append(item)
+        if ahead > 0 and kind in ("active", "dormante", "livraison", "fermee"):
+            tips.append(head)
+
+    closed = github.closed_prs(prs)
+    tips += [pr["headRefOid"] for pr in closed]
+    fmt = historique.SEP.join(["%H", "%P", "%ct", "%s", "%(trailers:key=Claude-Session,valueonly,separator=%x2C)"])
+    log_out = depot.brut("log", "--date-order", f"--format={fmt}", *dict.fromkeys(tips), timeout=60)
+    commits = []
+    for line in log_out.split("\n"):
+        parts = line.split(historique.SEP)
+        if len(parts) < 4:
+            continue
+        sha, parents, when, subject = parts[:4]
+        item = {"s": sha[:12], "p": [p[:12] for p in parents.split()], "t": int(when), "m": subject}
+        m = SQUASH_RE.search(subject)
+        if m:
+            item["pr"] = int(m.group(1))
+        url = parts[4].split(",")[0].strip() if len(parts) > 4 else ""
+        if SESSION_URL_RE.match(url):
+            item["c"] = url  # la conversation Claude qui a écrit ce commit
+        commits.append(item)
+    on_main = historique.reach(main_sha[:12], {c["s"]: c["p"] for c in commits})
+    quota.join(3)  # prêt depuis longtemps d'ordinaire ; en retard, il servira au prochain relevé
+
+    merged = {}
+    for pr in prs or []:
+        if pr["state"] == "MERGED":
+            merged[pr["number"]] = {"numero": pr["number"], "titre": pr["title"], "branche": pr["headRefName"],
+                                    "url": pr["url"], "ajouts": pr.get("additions"), "retraits": pr.get("deletions"),
+                                    "fichiers": pr.get("changedFiles"), "auteur": (pr.get("author") or {}).get("login")}  # fmt: skip
+
+    donnees = {
+        "genere": int(time.time()),
+        "github": prs is not None,
+        "depot": adresse_du_depot(),
+        "main": {"tete": main_sha[:12], "locale": local_main[:12], "date": int(depot.brut("log", "-1", "--format=%ct", main_sha).strip())},
+        "branches": sorted(branches, key=lambda b: -b["date"]),
+        "passees": historique.past_prs(closed, commits, on_main, releve.lire()),  # avant `commits` : pose leur `f`
+        "commits": commits,
+        "fusions": merged,
+        "agents": cartes.agents_info(procs, codex_busy),
+    }
+    du_noyau = set(donnees)
+    modules.appeler("donnees", donnees)
+    for cle in set(donnees) - du_noyau:  # ce qu'un module ajoute et qui ne s'écrit pas en JSON ne prive pas la page de tout le reste
+        try:
+            json.dumps(donnees[cle])
+        except (TypeError, ValueError) as exc:
+            commun.dire(f"module (donnees) : « {cle} » écartée : {type(exc).__name__}")
+            del donnees[cle]
+    return donnees
+
+
+def _recompute():
+    try:
+        body = json.dumps(build_data(), ensure_ascii=False, separators=(",", ":")).encode()
+        with gardees._payload_lock:
+            gardees._payload.update(body=body, at=time.monotonic())
+    except Exception as exc:  # noqa: BLE001  la page garde les dernières données ; le journal dit pourquoi
+        commun.dire(f"donnees : {type(exc).__name__} : {exc}")
+    finally:
+        with gardees._payload_lock:
+            gardees._payload["busy"] = False
+
+
+def data_payload():
+    """Les données, tout de suite : la dernière version calculée (la page la redemande vite si elle a plus
+    d'une minute), recalculée en arrière-plan au plus toutes les 30 s (fetch de GitHub + gh : ≈ 4 s)."""
+    with gardees._payload_lock:
+        body, age, busy = gardees._payload["body"], time.monotonic() - gardees._payload["at"], gardees._payload["busy"]
+        start = age > 30 and not busy
+        if start:
+            gardees._payload["busy"] = True
+    if body is None:
+        if start:
+            _recompute()
+        else:
+            while gardees._payload["busy"]:
+                time.sleep(0.2)
+        return gardees._payload["body"] or b"{}"
+    if start:
+        threading.Thread(target=_recompute, daemon=True).start()
+    return body

@@ -1,0 +1,32 @@
+"""Quand le propriétaire a-t-il demandé autre chose ? Ce qui dit si un point confié à l'agent est encore entre ses mains."""
+
+import re
+
+from atboard.conversations import transcription
+
+POINT = re.compile(r"\[réf\. \w+\]")  # la page le met à chaque point qu'elle confie (page/js/reponses.js)
+MESSAGE = re.compile(rb'"type": ?"user"')
+_LUS = {}  # {journal: [octets lus, heure de la dernière autre demande]}
+
+
+def autre_demande(chemin):
+    """L'heure du dernier message du propriétaire qui a ouvert un tour sans confier de point ; 0 s'il n'y en a pas. Un message envoyé
+    pendant que l'agent travaille s'ajoute à son tour, il n'en ouvre pas. Le journal n'est lu qu'une fois, puis au fil de l'eau."""
+    trouve = transcription.journal(chemin)
+    if not trouve:
+        return 0
+    lu = _LUS.setdefault(trouve[1], [0, 0])
+    if trouve[3] < lu[0]:
+        lu[:] = [0, 0]
+    with open(trouve[1], "rb") as f:
+        f.seek(lu[0])
+        for ligne in f:
+            if not ligne.endswith(b"\n"):  # en cours d'écriture : la prochaine fois
+                break
+            lu[0] += len(ligne)
+            if not MESSAGE.search(ligne) or b'"tool_result"' in ligne:
+                continue
+            faits = transcription.lire_faits(ligne)
+            if ("tour", "travaille") in faits:
+                lu[1] = max([lu[1], *(x[1] for x in faits if x[0] == "moi" and not POINT.search(x[3]))])
+    return lu[1]

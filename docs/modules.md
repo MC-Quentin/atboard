@@ -1,0 +1,242 @@
+# Écrire un module pour ton projet
+
+atboard ne sait rien de ton projet : ni comment on le construit, ni comment on le sert, ni ce qu'une version veut dire
+chez toi. Ce qu'il te faut en plus, tu l'écris dans un **module** : un paquet Python de ton dépôt, que l'outil charge
+sans le connaître.
+
+Un module peut :
+
+- ajouter une commande `atboard <nom>` ;
+- compléter les données que la page reçoit ;
+- agir quand un worktree est créé ou retiré, et au ménage de la nuit ;
+- répondre à une adresse du service de la page ;
+- déclarer une capacité (servir un commit à l'essai, tenir des images avant/après), que la page montre alors.
+
+Tout passe par un seul fichier de l'outil, `atboard/socle/modules.py`. Ce document le décrit en entier.
+
+## Avant d'en écrire un
+
+- Un module tourne **dans les programmes de l'outil, avec leurs droits** : en v0.1, ceux de root. Il se relit comme
+  le reste de ton projet. Le fichier de réglages qui le nomme ne doit pouvoir être modifié que par root :
+  l'installation prévient quand ce n'est pas le cas.
+- Il s'écrit pour le Python de l'outil, `/usr/bin/python3` (3.11 ou plus). L'outil n'apporte que la bibliothèque
+  standard : ce que ton module importe d'autre doit être installé pour ce Python-là.
+- De l'outil, un module importe `atboard.socle.modules` et, pour lire les réglages de l'installation,
+  `atboard.socle.reglages`. Le reste d'`atboard/` est l'intérieur de l'outil : en v0.1, il peut changer d'une version
+  à l'autre sans prévenir.
+
+## Le plus petit module : `exemples/module_exemple/`
+
+Deux fichiers, une commande et une donnée.
+
+| Fichier | Ce qu'il fait |
+| --- | --- |
+| `exemples/module_exemple/__init__.py` | `brancher()` : déclare la commande et le point de branchement |
+| `exemples/module_exemple/jalons.py` | lit les étiquettes (tags) du dépôt du projet |
+
+- `atboard jalons` liste les étiquettes du dépôt et le commit que chacune désigne.
+- La page reçoit la clé `jalons` : dans son historique, elle tire un trait au-dessus de chacun de ces commits, avec le
+  nom de l'étiquette.
+
+Ce qui le relie à l'outil tient en quelques lignes :
+
+```python
+from atboard.socle import modules
+
+from . import jalons
+
+
+def brancher():
+    modules.commande("jalons", "module_exemple.jalons:cmd_jalons", "les étiquettes (tags) du projet et leur commit")
+    modules.brancher("donnees", jalons.completer)
+```
+
+Pour l'essayer sans rien installer, depuis le dossier d'atboard, avec un fichier de réglages d'essai :
+
+```toml
+[projet]
+nom = "Mon projet"
+depot = "/chemin/vers/un/depot/git"
+
+[modules]
+chemins = ["/chemin/vers/atboard/exemples"]
+noms = ["module_exemple"]
+```
+
+```bash
+ATBOARD_CONFIG=/chemin/vers/essai.toml python3 bin/atboard aide      # la commande est listée à la fin
+ATBOARD_CONFIG=/chemin/vers/essai.toml python3 bin/atboard jalons
+```
+
+`tests/test_exemple.py` fait la même chose dans un dépôt inventé, et vérifie ce que la page recevrait :
+
+```bash
+python3 -m unittest tests.test_exemple
+```
+
+## Brancher un module
+
+Dans le fichier de réglages de l'installation ([reglages.md](reglages.md), section `[modules]`) :
+
+```toml
+[modules]
+chemins = ["/srv/projet/outil"]     # le dossier qui CONTIENT le paquet, pas le paquet lui-même
+noms = ["mon_module"]               # les paquets à importer, dans cet ordre
+```
+
+- Le module vit d'ordinaire dans le dépôt du projet. `chemins` désigne alors un dossier de son **arbre principal**
+  (`[projet] depot`), que l'outil garde sur `origin/main` : c'est le code de `main` qui tourne, jamais celui d'une
+  branche de tâche.
+- Chaque dossier de `chemins` passe en tête du chemin de Python. Donne à ton paquet un nom qui n'est celui d'aucun
+  module de Python : il le cacherait à tout l'outil.
+- Chaque programme de l'outil charge les modules **une fois, à son démarrage** : il importe chaque paquet de `noms` et
+  appelle sa fonction `brancher()`. Une commande `atboard …` voit donc un changement tout de suite. Le service de la
+  page, lui, garde le code qu'il a chargé : redémarre-le pour qu'il le relise
+  (`systemctl restart atboard-versions.service`, en root et au préfixe de ton installation).
+- `brancher()` déclare, et ne fait rien d'autre : toute commande la traverse, même `atboard taches`.
+
+Si le dépôt de ton projet porte sa propre installation de l'outil (réglage `[outil]`), la fusion d'une PR qui touche
+aux chemins suivis se met en service depuis la page, au geste « Installer » : c'est la façon prévue de livrer un
+module modifié.
+
+## L'interface, en entier
+
+### Une commande : `modules.commande(nom, chemin, aide="")`
+
+```python
+modules.commande("jalons", "module_exemple.jalons:cmd_jalons", "les étiquettes (tags) du projet et leur commit")
+```
+
+- `nom` : ce qu'on tape après `atboard`. Une commande de l'outil qui porte le même nom l'emporte.
+- `chemin` : « paquet.module:fonction », en entier. Le fichier n'est importé que si quelqu'un tape la commande.
+- `aide` : sa ligne dans `atboard aide`, sous « Commandes des modules du projet : ».
+
+La fonction reçoit la liste de ce qui suit le nom de la commande et rend un code de sortie (rien vaut 0). Une
+`RuntimeError` qu'elle lève devient « atboard : <message> » et le code 1.
+
+### Un point de branchement : `modules.brancher(point, fonction)`
+
+Cinq points existent. Un autre nom lève `ValueError`.
+
+| Point | La fonction reçoit | Quand, et dans quel programme |
+| --- | --- | --- |
+| `"donnees"` | `(donnees)` | le service de la page vient de bâtir ses données (toutes les 30 s au plus) |
+| `"carte"` | `(carte, branche, tache)` | au même moment, une fois par branche du dépôt |
+| `"worktree_cree"` | `(chemin)` | un worktree de tâche vient d'être créé et préparé (crochet de Claude Code) |
+| `"worktree_retire"` | `(nom)` | un worktree de tâche vient d'être retiré (crochet, ou ménage) |
+| `"menage"` | `()` | à la fin de `atboard menage --oui`, chaque nuit |
+
+Ce qu'il faut savoir de chacun :
+
+- **`donnees`** reçoit l'objet entier que la page lira, avec les clés de l'outil : `genere`, `github`, `depot`,
+  `main`, `branches`, `passees`, `commits`, `fusions`, `agents`. La fonction y ajoute les siennes. Le service pose
+  ensuite `apercu`, `moi`, `modeles`, `outil` et `page` : ne prends pas ces noms. Ce que tu ajoutes doit se dire en
+  JSON : une clé ajoutée qui ne s'y écrit pas est écartée, et le journal du service la nomme. Si tu changes une clé
+  de l'outil en quelque chose qui ne s'écrit pas, les données ne se renouvellent plus et la page garde les
+  dernières. Et tout cela va à **toute session admise**, pas au seul propriétaire : rien de secret.
+- **`carte`** reçoit la carte d'une branche (un dictionnaire : `nom`, `tete`, `type`, `pr`, `tache`, `compte`…), le nom
+  de la branche, et sa tâche (`None` si la branche n'en a pas).
+- **`worktree_cree`** tourne dans le crochet de création, que Claude Code attend : un module lent retarde le départ
+  de la session. La sortie de ce crochet est le chemin du worktree, et rien d'autre : ce qu'un module y écrit, lui ou
+  une commande qu'il lance, est envoyé à la sortie d'erreur.
+- **`worktree_retire`** reçoit le nom de la tâche, une fois son dossier parti : de quoi effacer ce que le module
+  gardait pour elle.
+- **`menage`** : pour ce que le module garde de son côté et que rien d'autre ne retirerait. Il n'est pas appelé par
+  un ménage à blanc (`atboard menage` sans `--oui`).
+
+Les fonctions d'un même point sont appelées dans l'ordre où elles ont été branchées.
+
+### Une adresse du service de la page : `modules.route(methode, adresse, fonction, origine="page")`
+
+```python
+modules.route("POST", "/__vue/photo", recevoir, origine="app")
+```
+
+- `methode` : `"GET"` ou `"POST"`, les deux que le service sait recevoir.
+- `adresse` : le chemin exact. S'il finit par « / », il vaut pour tout ce qui commence ainsi. Les adresses de la page
+  elle-même passent d'abord : un module ne les remplace pas.
+- `origine` dit d'où la demande doit venir. Le service la garde **avant** d'appeler la fonction. Une autre valeur
+  lève `ValueError`.
+
+| Origine | Ce que le service exige avant d'appeler la fonction |
+| --- | --- |
+| `"page"` | en lecture : une session. En écriture : l'origine de la page, une session, et le propriétaire |
+| `"app"` | l'app du projet, à son origine à elle, et une session ; pas forcément le propriétaire |
+
+Une route `"app"` n'existe que si le projet sert une app (`[apercu] main`) : sinon elle répond 404. Depuis l'app,
+nginx ne relaie au service que les adresses qui commencent par `/__vue/` : une route `"app"` s'y range. nginx y pose
+l'en-tête `X-Atboard-Vue`, que lui seul peut dire : ce que ce navigateur regarde. Le service refuse une route
+`"app"` qui n'en porte pas. La fonction vérifie elle-même ce qui lui est propre.
+
+Un refus de cette garde arrive avant la fonction, en JSON : `{"erreur": …}`. Sur une route `"page"`, c'est un code
+que la page sait lire (`origine`, ou le verdict de la session). Sur une route `"app"`, ce sont des mots, parce que
+l'app du projet affiche souvent ce qu'elle reçoit : « Session expirée » (401), « Demande refusée » (403),
+« Demande impossible » (503, la session n'a pas pu être vérifiée).
+
+La fonction est appelée ainsi : `fonction(handler, chemin)`.
+
+| Ce qu'elle a | Ce que c'est |
+| --- | --- |
+| `handler.compte` | qui demande (une chaîne vide : un compte sans identifiant) |
+| `handler.proprietaire` | vrai si c'est le propriétaire |
+| `handler.vue` | route `"app"` : « main », ou « apercu.<adresse> » ; vide à l'adresse de la page |
+| `handler.read_body(limite)` | le corps entier (64 Kio au plus par défaut) ; `None` s'il est trop long, déjà refusé |
+| `handler.corps()` | le corps, à lire au fil de l'eau |
+| `handler.send(code, corps)` | la réponse : un dictionnaire ou une liste (dits en JSON), un texte, des octets |
+
+nginx borne aussi les corps : 64 Kio à l'adresse de la page, 1 Mio depuis l'app. Une exception qui échappe à la
+fonction devient un 500 `{"erreur": "module du projet"}` : seul son type va au journal, jamais son message.
+
+### Une capacité : `modules.declarer(capacite)`
+
+Deux capacités existent. Les déclarer ne suffit pas : chacune a son protocole, écrit dans un fichier de l'outil.
+
+| Capacité | Ce que la page montre alors | Le protocole que le module suit |
+| --- | --- | --- |
+| `"apercu"` | « Voir » : un commit servi à l'essai | `atboard/apercu/etat.py` |
+| `"captures"` | l'onglet « Images » d'une tâche | `atboard/captures/images.py` |
+
+- **`apercu`**. Le module apporte la commande `atboard apercu` (`atboard apercu <sha> --detache` prépare et sert ce
+  commit, `atboard apercu stop` l'éteint) et dit où il en est par `etat.ecrire(...)`. La page ne propose « Voir » que si
+  la capacité est déclarée **et** que `[apercu] main` est réglé. Les règles de fusion en tiennent compte : elles
+  n'attendent qu'on ait regardé un aperçu que si la page en propose un.
+- **`captures`**. Le module prend les images et les range par `images.ranger` et `images.ecrire_index`, dans un dossier
+  par tâche. L'outil les borne, les montre et les efface avec le worktree.
+
+atboard ne fournit ni l'un ni l'autre : sans module qui les apporte, la page n'en montre rien.
+
+## Ce que la page montre de ce qu'un module ajoute
+
+C'est la limite la plus nette de la v0.1. La page ne lit que deux clés ajoutées par un module au point `donnees` :
+
+| Clé | Forme | Ce que la page en fait |
+| --- | --- | --- |
+| `jalons` | `{commit: [texte, …]}` | un trait au-dessus de ce commit, dans l'historique, avec ces textes |
+| `livraisons` | `[{composant, version, sha, date}, …]` | « <composant> <version> en production <jour> », de même |
+
+Un commit s'y écrit sur ses 12 premiers caractères, comme dans `commits[].s` ; `date` est une heure Unix, en secondes.
+
+Le reste part bien vers le navigateur, mais la page ne l'affiche pas : ni une autre clé de `donnees`, ni ce qu'un
+module ajoute à une carte par le point `carte`. Un module ne peut pas non plus ajouter de bouton, d'onglet ni de
+script à la page. Une installation peut seulement changer ses couleurs (`[page] style`).
+
+## Quand un module échoue
+
+Un module ne fait pas tomber l'outil. Ce qui lui arrive est dit sur la sortie d'erreur du programme : le terminal
+pour une commande, le journal de l'unité pour un service (`journalctl -u atboard-versions.service`).
+
+| Ce qui échoue | Ce qui est dit | Ce qui se passe |
+| --- | --- | --- |
+| l'import, ou `brancher()` | `module « nom » pas chargé : Type : message` | l'outil continue sans lui |
+| une fonction branchée | `module (point) : Type : message` | les autres sont appelées quand même |
+| la fonction d'une route | `module du projet, '/adresse' : Type` | le navigateur reçoit un 500 |
+
+Le service de la page charge les modules dès son démarrage : un module qui ne se charge pas s'y voit tout de suite,
+pas à la première demande.
+
+## Tester son module
+
+`tests/test_exemple.py` montre la façon la plus sûre. Les réglages, et donc les modules, sont lus une fois par
+programme : chaque cas lance la vraie commande dans un processus neuf, avec `ATBOARD_CONFIG` qui désigne un fichier de
+réglages écrit pour le test et un dépôt git créé dans un dossier temporaire. Rien de la machine n'est lu, et rien
+n'a besoin d'être installé.

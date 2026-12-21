@@ -1,0 +1,41 @@
+"""La conversation d'une tâche : la lire dans le journal de Claude Code, écrire à l'agent, la fermer.
+
+    resume(chemin, vivante)          état, cache encore chaud, question posée (appelé toutes les 30 s par tâche)
+    lire(chemin, vivante, limite)    la même chose et les messages
+    autre_demande(chemin)            quand le propriétaire a demandé autre chose que des points à corriger
+    envoyer(nom, message)            écrit dans la session vivante (tmux caché) ; None, ou l'erreur
+    regler(nom, modele, effort)      change le modèle et la réflexion de la session vivante ; None, ou l'erreur
+    commandes(chemin), commande_de(chemin, texte), commander(nom, commande)   ce qui se lance par « /nom », et le lancer
+    joindre(place, flux, octets, origine), joindre_fichier(place, chemin)   ranger un fichier joint ; place : une tâche, ou BROUILLON
+    chemins_joints(place, noms), avec_jointes(place, message, noms), ouvrir_jointe(place, nom)   le retrouver, le nommer à l'agent
+    brouillons.lister(), brouillons.enregistrer(data), brouillons.retirer(marque), brouillons.envoyes(cle)   ce qui s'écrit pour une tâche pas encore lancée
+    attentes.de(nom), attentes.repondre(nom, ident, empreinte, reponse)   ce que Claude Code attend de lui (question, autorisation), y répondre
+    lire_sous_agent(chemin, ident, vivante), actions(chemin, message, vivante, ident)   ce que font ses sous-agents ; ce qu'il a fait entre deux messages
+    interrompre(nom, chemin)         arrête l'agent, ou ses sous-agents quand eux seuls travaillent ; (ce qui s'est arrêté, erreur)
+    joignable(nom), fermer(nom, attente)
+    libre(nom)                       la session prendrait-elle un message maintenant (ni dialogue ouvert, ni brouillon) ?
+    presenter(registre, chemin), titrer(texte), extrait_pr(corps)   les mots d'une carte, avant même sa PR
+
+`chemin` = le worktree de la tâche, `nom` = la tâche (et sa session tmux). Les autres sujets n'importent que ce module-ci ;
+dedans, chaque fichier lit seul.
+"""
+
+from atboard.conversations import attentes, brouillons
+from atboard.conversations.arret import interrompre
+from atboard.conversations.demandes import autre_demande
+from atboard.conversations.etat import actions, lire, lire_sous_agent, resume
+from atboard.conversations.fermeture import fermer
+from atboard.conversations.jointes import (
+    BROUILLON, OCTETS_FICHIER, avec_jointes, chemins_joints, effacer_jointes, joindre, joindre_fichier, menage_jointes, oublier_brouillon, ouvrir_jointe, rapatrier,
+)  # fmt: skip
+from atboard.conversations.transcription import journal
+from atboard.conversations.presentation import extrait_pr, presenter, titrer
+from atboard.conversations.selecteur import regler
+from atboard.conversations.session import commander, envoyer, joignable, libre, propre
+from atboard.conversations.skills import commande_de, commandes
+
+__all__ = [
+    "BROUILLON", "OCTETS_FICHIER", "actions", "attentes", "autre_demande", "avec_jointes", "brouillons", "chemins_joints", "commande_de", "commander", "commandes", "effacer_jointes", "envoyer",
+    "extrait_pr", "fermer", "interrompre", "joignable", "joindre", "joindre_fichier", "journal", "libre", "lire", "lire_sous_agent", "menage_jointes", "oublier_brouillon",
+    "ouvrir_jointe", "presenter", "propre", "rapatrier", "regler", "resume", "titrer",
+]  # fmt: skip

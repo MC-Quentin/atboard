@@ -1,0 +1,90 @@
+// Ce que la page montre selon l'installation : ses comptes, ce qu'elle a branché, comment on y entre (page_faux.cjs). Chaque
+// parcours règle INSTALLATION avant que la page ne la lise : `modules` et `acces` se complètent, toute autre clé remplace la
+// sienne ; `ajouts` n'est pas un réglage : les données portent alors ce qu'un module du projet y ajoute (versions, livraisons).
+// Rend en JSON ce que la page montre. Lancé par test_page_modules.py : parcours, réglage (JSON), code du service.
+const path = require('path'), { finir, ouvrir, rendre, souffle } = require('./page_faux.cjs'), projet = require('./page_donnees.cjs');
+const page = path.resolve(process.argv[2]), [parcours, reglage = '{}', code = '200'] = process.argv.slice(3), appels = [];
+const A = `tache/${projet.A}`, B = `tache/${projet.B}`;
+let donnees = null, reponse = [200, {}]; // reponse : ce que le service répond à qui demande ou éteint un aperçu ; null : il se tait
+// L'heure est celle des données : les âges et « aujourd'hui » en partent.
+const Vraie = Date;
+globalThis.Date = class extends Vraie { constructor(...x) { super(...(x.length ? x : [projet.T * 1000])); } static now() { return projet.T * 1000; } };
+
+function regler(I) {
+  const { modules = {}, acces = {}, ajouts, ...reste } = JSON.parse(reglage);
+  Object.assign(I, reste);
+  Object.assign(I.modules, modules);
+  Object.assign(I.acces, acces);
+}
+// Un service d'accord avec son installation : le travail d'un compte qu'elle n'a pas va à son compte par défaut, Codex éteint
+// ne dit rien, un compte sans rien d'ouvert est là quand même ; et il n'exige un rendu regardé que s'il sait servir un aperçu
+// (pr/regles.py : `a_un_apercu`).
+function accorder(d, I) {
+  const connu = (c) => (c === 'codex' ? I.codex.actif : c in I.comptes), vers = (c) => (c && c !== 'codex' && !connu(c) ? I.compte_defaut : c);
+  const { app, modules } = I, apercu = !!(app && modules.apercu);
+  d.branches = d.branches.filter((b) => b.compte !== 'codex' || connu('codex'));
+  for (const b of d.branches) {
+    b.compte = vers(b.compte);
+    if (b.pr && !apercu) b.pr.exige.rendu = false;
+    if (b.tache) Object.assign(b.tache, { compte: vers(b.tache.compte) }, { conversation: { ...b.tache.conversation, compte: vers(b.tache.conversation.compte), etat: 'attend', detail: null } });
+  }
+  for (const boite of [d.agents.comptes, d.agents.quotas]) for (const c of Object.keys(boite)) if (!connu(c)) delete boite[c];
+  for (const [c, x] of Object.entries(I.comptes)) d.agents.comptes[c] ||= { sessions: 0, capacite: x.capacite, serveur: false };
+  d.outil = { etat: 'attente', date: projet.T - 7200, fusions: [{ numero: 42, titre: 'feat(liste): le panneau des filtres se range sous la recherche (#42)' }] };
+  return Object.assign(d, JSON.parse(reglage).ajouts ? projet.ajouts() : {});
+}
+const repondre = (url, opts) => {
+  appels.push([(opts && opts.method) || 'GET', url]);
+  if (/\/(voir|arreter)$/.test(url)) return reponse ? rendre(reponse[1], reponse[0]) : Promise.reject(new Error('réseau'));
+  if (url.endsWith('/donnees')) return rendre(code === '200' ? donnees : {}, Number(code));
+  return rendre(url === '/traitements.json' ? projet.traitements() : url.includes('/conversation/') ? projet.echanges() : {});
+};
+
+finir(async () => {
+  const { window, $, clic, module } = await ouvrir(page, repondre, { installation: (I) => { regler(I); donnees = accorder(projet.comptes(), I); } }), { document } = window;
+  const dit = (el) => (el ? el.textContent.replace(/[\s\u00a0\u202f]+/g, ' ').trim() : null), tous = (s, el = document) => [...el.querySelectorAll(s)];
+  const liens = (s) => tous(s).map((a) => [dit(a), a.getAttribute('href')]);
+  const tete = { titre: document.title, marque: [$('.brand').getAttribute('aria-label'), dit($('.brand > span'))], pied: !$('#pied').hidden };
+  // Ce qui se montre à qui n'entre pas, ou quand le service ne répond pas.
+  const ecran = () => ({ ...tete, dit: dit($('#state h1')), liens: liens('#state a'), mot: dit($('#state p')), boutons: tous('#state button').map(dit), contenu: !$('#content').hidden, tache: !$('#new-task').hidden });
+  if (parcours === 'ecran') return ecran();
+  if (parcours === 'sortir') { // « Se déconnecter » est un formulaire : la page ne retient pas le toucher et n'appelle rien elle-même
+    const sortie = $('#pied'), bouton = sortie.querySelector('button'), avant = appels.length;
+    const libre = bouton.dispatchEvent(new window.Event('click', { bubbles: true, cancelable: true }));
+    await souffle();
+    return { ...tete, forme: [sortie.tagName, sortie.getAttribute('method'), sortie.getAttribute('action')], bouton: [bouton.getAttribute('type'), dit(bouton)], libre, appels: appels.slice(avant), ou: window.location.href };
+  }
+  if (parcours === 'reserve') { // l'aperçu devant un service qui le garde au propriétaire (403), qui refuse pour une autre raison, puis qui se tait
+    const voir = `.card[data-branch="${B}"] [data-voir]`, poster = async (s, r) => { reponse = r; $('#toast').innerHTML = ''; await clic(s); return { toast: dit($('#toast')), apercu: dit($('#apercu')), retenu: window.sessionStorage.getItem('atboard-voir') }; };
+    const vu = { voir: await poster(voir, [403, { erreur: 'réservé au compte du propriétaire' }]), autre: await poster(voir, [409, { erreur: 'un aperçu se prépare déjà' }]), muet: await poster(voir, null) };
+    donnees.apercu = { etat: 'pret', sha: projet.sha('b1').padEnd(40, '0'), libelle: 'Une étape plus tôt', adresse: 'b1', branche: null };
+    await clic('#refresh');
+    await souffle(20);
+    vu.arreter = await poster('#apercu [data-act="stop"]', [403, { erreur: 'réservé au compte du propriétaire' }]);
+    vu.eteint = await poster('#apercu [data-act="stop"]', [200, {}]);
+    return { ...vu, appels: appels.filter(([methode]) => methode === 'POST').map(([, url]) => url) };
+  }
+  // Le portrait : le bandeau, la carte de main, les cartes des tâches, puis les fiches ouvertes une à une.
+  const { closeSheet, openBranch } = await module('fiche'), carte = (c) => ({ compte: dit(c.querySelector('.marque')), teinte: c.querySelector('.marque') && c.querySelector('.marque').className.replace('marque', '').trim(),
+    etapes: tous('.avance li', c).map(dit), puces: tous('.chips .chip', c).map(dit), boutons: tous('.actions .btn', c).map(dit).filter(Boolean) });
+  const vu = { ...tete, carres: tous('#agents .agent').map((x) => [x.dataset.compte || '', dit(x.querySelector('.marque')), x.querySelector('.marque') ? x.querySelector('.marque').className.replace('marque', '').trim() : '']),
+    colonnes: $('#agents').style.getPropertyValue('--n'), main: liens('#main-card a'), cartes: Object.fromEntries(tous('#encours .card[data-branch]').map((c) => [c.dataset.branch, carte(c)])),
+    autres: tous('#encours details.others .btn').map(dit), apercu: dit($('#apercu')), outil: dit($('#outil')), historique: tous('#graph .row').length, traits: tous('#graph .trait').map(dit) };
+  await clic('#new-task');
+  vu.neuve = { comptes: tous('[data-account]').map((x) => [x.dataset.account, dit(x.firstChild), x.getAttribute('aria-pressed')]), reglage: [$('#c-modele').value, $('#c-effort').value],
+    modeles: [...$('#c-modele').options].map((o) => o.value), efforts: [...$('#c-effort').options].map((o) => [o.value, dit(o)]) };
+  closeSheet();
+  openBranch(A);
+  await souffle();
+  vu.onglets = tous('#sheet-tabs [data-onglet]').map((x) => x.dataset.onglet);
+  openBranch(B, 'points');
+  await souffle();
+  vu.relire = tous('#sheet-body [data-relire]').map((x) => [x.dataset.relire, dit(x.querySelector('span'))]);
+  vu.releve = dit($('#sheet-body .from')) || dit($('#sheet-body .kicker'));
+  closeSheet();
+  if ($(`.card[data-branch="${B}"] [data-merge]`)) {
+    await clic(`.card[data-branch="${B}"] [data-merge]`);
+    vu.fusion = { lignes: tous('#sheet-body .checks li').map(dit), boutons: tous('#sheet-body .actions .btn').map(dit), atteste: $('#m-go') && { ...$('#m-go').dataset } };
+  }
+  return vu;
+});

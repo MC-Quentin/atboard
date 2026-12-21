@@ -1,0 +1,241 @@
+"""Le journal de Claude Code, réduit à quelques faits : qui a parlé, quand, sur quel modèle.
+
+C'est le format interne de Claude Code, qui change d'une version à l'autre : une entrée inconnue ou illisible est passée,
+jamais une erreur."""
+
+import datetime as dt
+import json
+import os
+import re
+
+from atboard.conversations import attentes, contenu
+from atboard.socle import reglages
+
+BLOC = 1 << 20  # lu depuis la fin du fichier, puis ×4 tant que rien n'est trouvé
+PASTED = re.compile(r"</?pasted_content\b[^>]*>\n?")
+INJECTE = re.compile(
+    r"<(system-reminder|task-notification|ide_[a-z_]+|artifact-[a-z-]+|local-command-[a-z]+)\b[^>]*>.*?</\1>\s*", re.S)  # fmt: skip
+EN_COURS_DE_TOUR = re.compile(
+    r"^(?:<system-reminder>\s*)?The user sent a new message while you were working:\n(.*?)"
+    r"(?:\n\n(?:This is how Claude Code|IMPORTANT:).*)?(?:\s*</system-reminder>)?$", re.S)  # fmt: skip
+COMMANDE = re.compile(r"<command-name>(.*?)</command-name>(?:.*?<command-args>(.*?)</command-args>)?", re.S)
+FOND_FINI = re.compile(r"<task-id>([\w-]+)</task-id>.*?<status>\w+</status>", re.S)  # une commande ou un sous-agent d'arrière-plan
+RAPPORT = "SubagentHandback"  # l'outil par lequel un sous-agent rend son dernier message
+REGLAGE_CLI = ("/model", "/effort")  # tapées par `regler` : un réglage, pas un message
+
+# Ce qu'ajoutent `atboard tache`, `atboard reprendre` et `en_message` autour des mots du propriétaire (taches/lancement.py) :
+# devant, UN paragraphe qui commence par « Tu reprends la tâche « », quelle qu'en soit la suite ; derrière, une parenthèse.
+ATBOARD_AVANT = re.compile(r"^(?:Tu reprends la tâche « [^\n]*\n\n)?(?:Consigne :\n)?")
+ATBOARD_APRES = re.compile(r"\n\n\(Tâche « [^»]+ », lancée par `[\w.-]+ tache`\..*$", re.S)
+
+# Durée de vie du cache de prompt, remise à zéro à chaque appel au modèle.
+CACHE_LONG, CACHE_COURT = 3600, 300
+
+
+def journal(chemin):
+    """(compte, fichier, mtime_ns, taille) de la conversation la plus récente du worktree, ou None."""
+    dossier = re.sub(r"[^A-Za-z0-9]", "-", chemin.rstrip("/"))
+    trouves = []
+    for compte, profil in reglages.PROFILS.items():
+        try:
+            with os.scandir(f"{profil}/projects/{dossier}") as entrees:
+                for e in entrees:
+                    if e.name.endswith(".jsonl") and e.is_file():
+                        s = e.stat()
+                        trouves.append((s.st_mtime_ns, s.st_size, compte, e.path))
+        except OSError:
+            continue
+    if not trouves:
+        return None
+    mtime, taille, compte, fichier = max(trouves)
+    return compte, fichier, mtime, taille
+
+
+_DEBUTS = {}  # {fichier: heure de sa première entrée} : elle ne change plus
+
+
+def debut(fichier):
+    """Quand cette conversation a commencé ; None tant que rien n'y est daté."""
+    if fichier not in _DEBUTS:
+        with open(fichier, "rb") as f:
+            for ligne in f.read(BLOC).split(b"\n"):
+                try:
+                    t = _epoch(json.loads(ligne).get("timestamp"))
+                except (ValueError, AttributeError):
+                    continue
+                if t:
+                    _DEBUTS[fichier] = int(t)
+                    break
+    return _DEBUTS.get(fichier)
+
+
+def _epoch(horodate):
+    try:
+        return dt.datetime.fromisoformat(horodate.replace("Z", "+00:00")).timestamp()
+    except (AttributeError, ValueError):
+        return 0.0
+
+
+def textes(contenu):
+    """Le texte d'un message (str ou blocs) ; « (image) » s'il n'a que des images."""
+    if isinstance(contenu, str):
+        return contenu
+    blocs = [b for b in contenu or [] if isinstance(b, dict)]
+    texte = "\n".join(b.get("text") or "" for b in blocs if b.get("type") == "text")
+    return texte if texte.strip() or not any(b.get("type") == "image" for b in blocs) else "(image)"
+
+
+def humain(texte):
+    """Les mots du propriétaire, sans ce que Claude Code, l'éditeur ou `atboard` mettent autour ('' : rien de lui)."""
+    texte = texte.strip()
+    en_cours = EN_COURS_DE_TOUR.match(texte)
+    if en_cours:
+        texte = en_cours.group(1)
+    if texte.startswith("<command-"):  # « /compact », un skill : ce qu'il a lancé se voit ; un réglage, non
+        c = COMMANDE.search(texte)
+        return f"{c.group(1)} {c.group(2) or ''}".strip() if c and c.group(1) not in REGLAGE_CLI else ""
+    texte = PASTED.sub("", INJECTE.sub("", texte)).strip()
+    return ATBOARD_APRES.sub("", ATBOARD_AVANT.sub("", texte, count=1)).strip()
+
+
+def _reponse(b, fait):
+    """[[question, réponse]] : ce que le propriétaire a répondu à une demande de Claude Code, lu dans le résultat qu'en a eu l'agent."""
+    donnees = fait.get("answers")
+    if isinstance(donnees, dict):
+        return [[str(q), str(a)] for q, a in donnees.items()]
+    dit = textes(b.get("content"))
+    if not b.get("is_error") or not dit.startswith(attentes.REFUS):
+        return []
+    mot = dit.partition(attentes.SUITE[True])[2].partition("\n\nNote: The user's next message")[0].strip()
+    return [["Refusé", mot]] if mot or dit == attentes.REFUS + attentes.SUITE[False] else []
+
+
+def _reduire(e, laterale=False):
+    """Une entrée du journal → les quelques faits utiles, en petits tuples (le journal entier pèse trop en mémoire). `laterale` : le
+    journal d'un sous-agent, dont toutes les entrées sont marquées ainsi."""
+    genre = e.get("type")
+    if bool(e.get("isSidechain")) != laterale:
+        return
+    t, uid = _epoch(e.get("timestamp")), e.get("uuid")
+    origine = e.get("origin") if isinstance(e.get("origin"), dict) else {}
+
+    if genre == "assistant":
+        m = e["message"]
+        if m.get("model") == "<synthetic>":  # écrit par le CLI (quota épuisé, erreur de l'API), pas par l'agent
+            if e.get("isApiErrorMessage"):
+                yield "note", t, uid, textes(m.get("content")).strip()
+            yield ("tour", "attend")
+            return
+        u = m.get("usage") or {}
+        ecrit, lu = u.get("cache_creation_input_tokens") or 0, u.get("cache_read_input_tokens") or 0
+        yield "modele", m.get("model"), e.get("effort"), ecrit + lu + (u.get("input_tokens") or 0)
+        if ecrit or lu:
+            long = ((u.get("cache_creation") or {}).get("ephemeral_1h_input_tokens") or 0) > 0
+            yield "appel", t, m.get("id"), (CACHE_LONG if long else CACHE_COURT) if ecrit else None
+        yield "tour", "attend" if m.get("stop_reason") in ("end_turn", "stop_sequence", "max_tokens", "refusal") else "travaille"
+        for b in m.get("content") or []:
+            if b.get("type") == "text" and (b.get("text") or "").strip():
+                yield "agent", t, uid, b["text"].strip(), m.get("id")
+            elif b.get("type") == "tool_use":
+                entree = b.get("input") or {}
+                if b.get("name") == RAPPORT:
+                    yield "agent", t, uid, str(entree.get("message") or "").strip(), None
+                    continue
+                yield "outil", t, b.get("id"), contenu.libelle(b.get("name"), entree)
+                if b.get("name") == "TaskStop":
+                    yield "fond_arret", b.get("id"), entree.get("task_id")
+                if b.get("name") == "AskUserQuestion":
+                    questions = (b.get("input") or {}).get("questions") or []
+                    yield "demande", b.get("id"), " ".join(q.get("question") or "" for q in questions).strip(), questions
+
+    elif genre == "user":
+        if e.get("isCompactSummary"):
+            return
+        dit = e["message"].get("content")
+        rendus = [b for b in dit if b.get("type") == "tool_result"] if isinstance(dit, list) else []
+        if rendus:
+            fait = e.get("toolUseResult") if isinstance(e.get("toolUseResult"), dict) else {}
+            yield ("rendu", [b.get("tool_use_id") for b in rendus], [b.get("tool_use_id") for b in rendus if b.get("is_error")],
+                   fait.get("backgroundTaskId"), fait.get("agentId"))  # fmt: skip
+            if reponses := [x for b in rendus for x in _reponse(b, fait)]:
+                yield "reponse", t, uid, reponses
+            return
+        texte = textes(dit).strip()
+        if fini := FOND_FINI.search(texte) if texte.startswith("<task-notification>") else None:
+            yield "fond_fini", fini[1]
+        if texte.startswith("[Request interrupted"):
+            yield "note", t, uid, "Interrompu"
+            yield "tour", "attend"
+        elif e.get("isMeta") or origine.get("kind", "human") != "human":
+            if origine or e.get("promptSource"):  # notification de tâche, autre agent : l'agent se remet au travail
+                yield "tour", "travaille"
+        else:
+            # Une commande que le CLI exécute lui-même (« /compact », écrite sans origine) se montre, mais ne demande rien à
+            # l'agent : aucune réponse ne viendrait rendre la session au repos. Un skill, lui, ouvre un tour (origine humaine).
+            locale = texte.startswith("<command-") and not origine
+            texte = humain(texte)
+            if texte:
+                yield "moi", t, uid, texte
+                if not locale:
+                    yield "tour", "travaille"
+
+    elif genre == "attachment":  # un message envoyé pendant que l'agent travaille entre ainsi dans le tour
+        a = e.get("attachment") or {}
+        if not laterale and a.get("type") == "queued_command" and (a.get("origin") or {}).get("kind") == "human":
+            texte = humain(textes(a.get("prompt")))
+            if texte:
+                yield "moi", _epoch(a.get("timestamp")) or t, uid, texte
+
+    elif genre == "queue-operation":
+        yield "file", e.get("operation"), t, e.get("content")
+        if fini := FOND_FINI.search(e.get("content") or ""):
+            yield "fond_fini", fini[1]
+
+    elif genre == "system":
+        sorte = e.get("subtype")
+        if sorte == "turn_duration":
+            # Tour fini, mais des sous-agents travaillent encore et le réveilleront : il n'attend personne.
+            yield ("tour", "travaille", "sous_agents") if e.get("pendingBackgroundAgentCount") else ("tour", "attend")
+            yield "fin", t
+        elif sorte == "compact_boundary":
+            yield "compaction", t, uid
+        elif sorte == "bridge_status" and e.get("url"):
+            yield "url", e["url"]
+
+    elif genre == "bridge-session" and str(e.get("bridgeSessionId") or "").startswith("cse_"):
+        yield "url", "https://claude.ai/code/session_" + e["bridgeSessionId"][4:]
+
+
+# Les plus grosses entrées ne portent rien d'utile : les reconnaître coûte moins que les décoder.
+LOURDES = tuple(b'{"type":"%s"' % g for g in (b"api-request", b"call-started", b"data-flow", b"file-history", b"last-prompt"))
+
+
+def lire_faits(octets, laterale=False):
+    faits = []
+    for ligne in octets.split(b"\n"):
+        if not ligne or ligne.startswith(LOURDES) or (b'"type":"attachment"' in ligne and b'"queued_command"' not in ligne):
+            continue
+        try:
+            faits.extend(_reduire(json.loads(ligne), laterale))
+        except (ValueError, TypeError, KeyError, AttributeError, RecursionError):
+            continue
+    return faits
+
+
+def remonter(fichier, taille, assez, plafond, laterale=False):
+    """Les faits du journal, lus depuis la FIN par blocs jusqu'à `assez(faits)`. Rend (faits, tout le journal lu ?)."""
+    faits, fin, bloc = [], taille, BLOC
+    with open(fichier, "rb") as f:
+        while fin > 0:
+            debut = max(0, fin - bloc)
+            f.seek(debut)
+            octets = f.read(fin - debut)
+            coupe = octets.find(b"\n") + 1 if debut else 0  # la première ligne est entamée : pour le bloc d'avant
+            bloc *= 4
+            if debut and (not coupe or debut + coupe >= fin):
+                continue  # une ligne plus longue que le bloc
+            faits[:0] = lire_faits(octets[coupe:], laterale)
+            fin = debut + coupe
+            if assez(faits) or taille - fin >= plafond:
+                break
+    return faits, fin == 0

@@ -1,0 +1,95 @@
+// Les réponses rapides, et les messages qu'elles écrivent.
+import { esc, num } from './base.js';
+import { aFaire, attentesDe, blockingOf, branchByName, canWrite, convOf, sessionLive } from './branches.js';
+import { noter } from './brouillons.js';
+import { confier } from './points.js';
+import { D } from './etat.js';
+import { F, openBranch } from './fiche.js';
+import { cotes, drafts, ecrireDans } from './saisie.js';
+import { COMMANDE } from './reglages.js';
+import { departDe } from './taches.js';
+import { plural } from './textes.js';
+
+// Pour l'agent : le nom du point, où, quoi, et la référence dont `atboard corrige` a besoin.
+const pointLine = (x) => `${x.titre} (${x.g})${x.ou ? ` — ${x.ou}` : ''}${x.texte && x.texte !== x.titre ? ` : ${x.texte}` : ''}${x.url ? ` — ${x.url}` : ''}${x.ref ? ` [réf. ${x.ref}]` : ''}`;
+
+export function fixMessage(b, pts) {
+  const r = b.pr.relecture || {}, old = pts.some((x) => x.vieux);
+  return `Corrige ${pts.length > 1 ? `ces ${pts.length} points` : 'ce point'} de la PR #${num(b.pr.numero)}, UNE fois :\n\n${pts.map((x) => '- ' + pointLine(x)).join('\n')}\n\n` +
+    (old ? `Ils ont été relevés sur une version précédente${r.sha ? ` (${r.sha.slice(0, 8)})` : ''} : vérifie d'abord lesquels sont déjà corrigés. ` : '') +
+    (pts.some((x) => x.ref) ? `Marque chaque point réglé, ou qui l'était déjà : ${COMMANDE} corrige ${num(b.pr.numero)} <réf>… ` : '') +
+    `Pousse, attends la CI (${COMMANDE} pr-attendre), puis résume-moi ce qui reste, en nommant les points par leur titre (jamais par leur référence). Ne demande pas de nouvelle relecture.`;
+}
+export const quoteMessage = (pts, text) => (pts.length ? pts.map((x) => '> ' + pointLine(x)).join('\n') + '\n\n' : '') + text;
+
+// Réponses rapides : ce que l'état de CETTE tâche appelle, la plus utile d'abord. `fix` joint les points relevés.
+// Chacune dit à l'agent ce qui est attendu et comment répondre ; elle se relit dans la saisie avant de partir.
+const BILAN = "Termine par trois choses, en clair : ce que tu as changé, ce que je dois regarder (où, quels gestes) et ce que tu n'as pas pu vérifier.";
+
+function repliesFor(b) {
+  const p = b.pr, c = convOf(b) || {}, out = [], live = c.etat === 'travaille', open = p && p.etat === 'OPEN';
+  const pts = aFaire(b), ko = blockingOf(pts), add = (label, text, fix) => out.push({ label, text, fix });
+  if (c.question) {
+    add('Oui, vas-y', 'Oui, vas-y.');
+    add('Non', "Non, ne le fais pas. Propose-moi autre chose en deux phrases, sans rien modifier.");
+    add('Choisis pour moi', "Prends l'option que tu recommandes et continue. Dis-moi en une ligne laquelle, et pourquoi.");
+    add('Explique-moi', "Avant que je décide : explique-moi simplement ce que ça change pour moi, ce que ça risque et ce que tu me conseilles. Cinq lignes au plus, sans rien modifier.");
+  }
+  if (open && ko.length) add(ko.length > 1 ? `Corriger les ${ko.length} bloquants` : `Corriger ${ko[0].id.startsWith('ci:') ? 'la CI' : ko[0].id === 'conflit' ? 'le conflit' : 'le bloquant'}`, '', ko);
+  else if (open && pts.length) add(`Corriger ${plural(pts.length, 'point')}`, '', pts);
+  if (b.avance && !p && D.github) add('Ouvrir la PR', `Pousse ta branche et ouvre la PR en brouillon. Si le travail est fini, vérifie-le, passe-la en prête et attends la CI. ${BILAN}`);
+  if (open && p.brouillon) add('Terminer', `Finis la tâche : termine ce qui reste, vérifie-le (les vérifications du projet, les tests des fichiers touchés), reprends main si ta branche a du retard, pousse, passe la PR en prête et attends la CI (${COMMANDE} pr-attendre), que tu corriges si elle échoue. ${BILAN}`);
+  if (b.non_poussee && !live) add('Pousser', "Pousse tes commits, puis dis-moi en deux phrases ce qu'ils changent.");
+  if (open && !p.conflit && num(b.retard) >= 20) add('Reprendre main', "Ta branche a du retard sur main : fusionne origin/main dedans (pas de rebase), règle les conflits, relance les vérifications des fichiers touchés et pousse. Dis-moi ensuite ce que main change pour ta tâche, s'il y a quelque chose.");
+  if (open && !p.brouillon && p.ci === 'ok' && !pts.length) {
+    add('Que regarder ?', "Avant que je fusionne : dis-moi quoi regarder, où (l'adresse ou l'écran) et avec quels gestes, puis ce que tu n'as pas pu vérifier. Dix lignes au plus.");
+    add('Relis-toi', "Relis ton diff contre main comme un relecteur exigeant : bugs, cas limites, règles de CLAUDE.md. Sans sous-agent. Corrige ce qui est sûr, pousse, attends la CI, puis liste-moi ce que tu as corrigé et ce qui reste à décider.");
+  }
+  // Le contexte se remplit : le résumer maintenant, plutôt qu'au milieu d'une action.
+  if (sessionLive(b) && c.joignable && num(c.fenetre) && num(c.contexte) / c.fenetre >= 0.75) add('Résumer', '/compact');
+  if (live) {
+    add('Où en es-tu ?', "Où en es-tu ? Trois lignes : ce qui est fait, ce que tu fais, ce qui reste. Puis continue.");
+    add('Arrête-toi', "Arrête-toi dès que l'action en cours est finie, sans rien lancer d'autre. Dis-moi où tu en es et ce qui reste.");
+  } else if (!c.question) {
+    if (c.etat === 'arretee' && (!p || (open && p.brouillon))) add('Reprendre', "Reprends la tâche où elle s'est arrêtée : dis-moi en deux lignes où tu en étais, puis continue jusqu'au bout.");
+    add('Faire le point', "Fais le point sans rien modifier : ce qui est fait, ce qui reste, ce qui bloque et ce que tu attends de moi. Dix lignes au plus.");
+  }
+  return out.slice(0, 5);
+}
+
+// Départs rapides d'une nouvelle tâche : une phrase au bout de la consigne, qui se relit avant de partir. Une à la fois.
+const DEPARTS = [
+  ["Plan d'abord", "Avant d'écrire du code, propose-moi un plan : ce que tu changes, où, ce que ça risque. Quinze lignes au plus, puis attends mon accord."],
+  ['Enquête', "Enquête seulement : ne modifie rien, n'ouvre pas de PR. Dis-moi la cause, ce qui le prouve et ce que tu proposes."],
+  ['Retouches', "Ce sont de petites retouches : une seule PR pour l'ensemble, sans élargir le sujet."]
+];
+export const sansDepart = (texte) => DEPARTS.reduce((t, [, phrase]) => t.replace(phrase, ''), texte || '').replace(/\n{3,}/g, '\n\n').trim(); // les mots du propriétaire
+
+export function avecDepart(texte) { // la phrase toujours à la fin : le titre et le nom de la tâche se tirent du début
+  const [, phrase] = DEPARTS.find(([, p]) => (texte || '').includes(p)) || [];
+  return phrase ? `${sansDepart(texte)}\n\n${phrase}` : (texte || '').trim();
+}
+
+export function basculerDepart(k) {
+  const nom = F.nom, reste = sansDepart(drafts[nom]), phrase = DEPARTS[k][1], mis = (drafts[nom] || '').includes(phrase);
+  ecrireDans(mis ? reste : `${reste}\n\n${phrase}`, reste.length); // le curseur reste au bout de ses mots à lui
+  noter(nom);
+}
+
+export function quickHtml(b, fiche) { // sur la carte, « Corriger » a déjà son bouton ; dans la fiche, après elles : ce qui se lance par « / »
+  if (!canWrite(b) || departDe(b) || attentesDe(b).length) return ''; // pas encore parlé ; ou une demande ouverte, qui prendrait le message
+  if (b.neuve) return `<div class="quick">${DEPARTS.map(([nom, texte], k) => `<button data-depart="${k}" aria-pressed="${(drafts[b.nom] || '').includes(texte)}">${nom}</button>`).join('')}</div>`;
+  return `<div class="quick">${repliesFor(b).map((r, k) => !fiche && r.fix ? '' : `<button data-quick="${k}" data-nom="${esc(b.nom)}">${esc(r.label)}</button>`).join('')}${fiche && F && (F.cmds || []).length ? '<button class="autre" data-slash>Commandes</button>' : ''}</div>`;
+}
+
+// Une réponse rapide remplit la saisie (elle se relit avant de partir) ; « Corriger … » joint les points et part.
+export function quick(nom, k) {
+  const b = branchByName(nom), r = b && repliesFor(b)[k];
+  if (!r) return;
+  if (!F || F.nom !== nom || F.onglet !== 'conversation') openBranch(nom, r.fix ? 'points' : 'conversation');
+  if (r.fix) return confier(b, r.fix);
+  if (r.text.startsWith('/')) return ecrireDans(r.text); // une commande part seule : le message en préparation est mis de côté
+  const d = (drafts[nom] || '').trim(), commande = d.startsWith('/'), avant = commande ? (cotes[nom] || '').trim() : d;
+  if (commande) delete cotes[nom]; // la réponse prend la place de la commande en préparation, à la suite du message gardé
+  ecrireDans(avant ? `${avant}\n${r.text}` : r.text);
+}

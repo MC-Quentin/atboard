@@ -1,0 +1,27 @@
+[Unit]
+Description=atboard (@PREFIXE@) — la page de @HOTE@ : les branches du projet, ses PR, ses agents
+Documentation=file://@OUTIL@/MODE_EMPLOI.md
+After=network-online.target
+
+[Service]
+Type=simple
+User=root
+Environment=HOME=@DOMICILE@
+Environment=ATBOARD_CONFIG=@CONFIG@
+# Accès « delegue » : l'identifiant du propriétaire peut se donner ici plutôt que dans les réglages, quand leur fichier
+# se lit de tous (ATBOARD_PROPRIETAIRE_ID=<identifiant>, dans un fichier en 0600). Absent : `[acces] proprietaire`.
+EnvironmentFile=-@PAGE_ENV@
+# Écoute la socket @SOCKET_PAGE@ : le service la crée pour le groupe @GROUPE@, celui de nginx, et pour lui seul.
+RuntimeDirectory=@RUN_PAGE@
+RuntimeDirectoryMode=0711
+ExecStart=@PYTHON@ @LIBEXEC@/atboard-versions
+# PAS dans @TRANCHE@ : freinée avec les agents, la page se tairait pendant la saturation qu'il faut justement voir.
+# Ce qu'elle lance pour les agents y entre (atboard/versions/lancer.py).
+Slice=system.slice
+MemoryMax=300M
+Nice=5
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

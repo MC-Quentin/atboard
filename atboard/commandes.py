@@ -1,0 +1,132 @@
+"""atboard — les tâches des agents d'un projet : une tâche = un worktree = une branche = une PR.
+
+  atboard tache "<consigne>" [--titre T] [--description D] [--nom N] [--compte C] [--modele M] [--effort E] [--joindre F]…
+                                  lance une session Claude dans un worktree neuf, visible dans l'app Claude sous le nom de
+                                  la tâche ; --joindre : un fichier de cette machine (image, PDF, texte, .gz, .zip ; 25 Mo),
+                                  que l'agent lit par son chemin
+  atboard decrire "<titre>" ["<description>"] [--tache N]
+                                  (agents) ce que la tâche change, en clair : sa carte le montre jusqu'à l'ouverture de sa PR
+                                  (défaut : la tâche de ce worktree)
+  atboard se-voit non "<raison>" [--tache N]
+                                  (agents) du code du site change, mais rien ne se voit : l'aperçu n'est plus exigé pour
+                                  fusionner, la page montre la raison. Vaut pour ce commit : à refaire si le code du site
+                                  change ensuite ; sans effet si une capture montre un changement ; `oui` la reprend
+  atboard taches [--json]         état de chaque tâche : branche, PR, CI, relecture, session, aperçu
+  atboard reprendre <nom> [--compte …] [--consigne "…"] [--modele M] [--effort E]
+                                  rouvre la dernière conversation de la tâche, visible dans l'app (avec un message pour
+                                  l'agent si --consigne) ; compte : celui de la conversation la plus récente ; modèle et
+                                  réflexion : ceux de sa dernière réponse
+  atboard ecrire <nom> [--consigne "…"] [--modele M] [--effort E] [--joindre F]…
+                                  écrit à l'agent, que sa session tourne (message glissé dans sa saisie) ou non
+                                  (conversation rouverte avec ce message) ; un autre modèle relit toute la conversation
+                                  (cache perdu), une autre réflexion garde le cache
+  atboard interrompre <nom>       arrête l'agent en plein travail, comme Échap ; s'il attend ses sous-agents, les arrête, eux
+  atboard clore <nom> [--attendre <s>]
+                                  ferme la conversation si l'agent attend (s'il travaille : réessaie pendant <s> secondes) ;
+                                  worktree et journal restent, `reprendre` la rouvre
+  atboard pr-attendre [N° de PR]  (agents) attend la CI de la PR, puis la résume avec la dernière relecture
+  atboard relire <N° de PR> [--avec codex|<compte>]
+                                  demande une relecture : par Codex ou par Claude, sur le quota du compte choisi
+  atboard corrige <N° de PR> <réf>…
+                                  (agents) marque des points de la relecture comme corrigés (R40 R41…) : la page les montre
+                                  ainsi en attendant une relecture ; --en-cours en les commençant (la page le fait quand on
+                                  y touche « Corriger ») ; --annuler les remet ouverts
+  atboard jetons                  ce que chaque compte (24 h, 7 jours) et chaque tâche ont consommé, en jetons et en coût
+                                  équivalent API ; relève d'abord ce qui s'est ajouté (minuteur, 2 min)
+  atboard deps [nom]              refait la préparation du worktree (ses dépendances), après un changement de paquets
+  atboard menage [--oui]          retire les worktrees dont la PR est fusionnée ou fermée (à blanc sans --oui)
+  atboard sync-main               (minuteur) ramène le dépôt principal sur origin/main sans toucher au travail en cours
+  atboard acces                   choisit le mot de passe de la page (mode d'accès « proprietaire ») ; rien n'en est gardé
+                                  que son empreinte
+  atboard installer [--pr N]      (la page seulement, au geste du propriétaire) met en service l'installation que décrit
+                                  le dépôt du projet
+
+Crochets de Claude Code (.claude/settings.json du dépôt principal) :
+  atboard hook-create             WorktreeCreate : worktree de la tâche, branche tache/<nom> depuis origin/main, fichiers
+                                  locaux reliés, dépendances
+  atboard hook-remove             WorktreeRemove : refuse s'il reste du travail non poussé
+Et dans les sessions qu'`atboard` lance (--settings) :
+  atboard hook-demande <nom>      PermissionRequest : la question ou l'autorisation que Claude demande, tenue pour la page ;
+                                  c'est elle qui y répond, au geste du propriétaire : aucune commande ne le fait
+
+Les modules du projet ajoutent leurs commandes (réglages : `[modules]`) ; elles sont listées à la suite.
+Mode d'emploi : MODE_EMPLOI.md. Guide du code : README.md — ne pas éditer la copie installée.
+"""
+
+import importlib
+import re
+import sys
+
+from atboard.socle import commun, modules, reglages
+
+# Chaque commande → la fonction qui la fait, chargée à l'usage : `atboard taches` ne lit pas le code des captures.
+COMMANDES = {
+    "tache": "taches.lancement:cmd_tache",
+    "reprendre": "taches.lancement:cmd_reprendre",
+    "ecrire": "taches.lancement:cmd_ecrire",
+    "interrompre": "taches.lancement:cmd_interrompre",
+    "clore": "taches.lancement:cmd_clore",
+    "taches": "taches.liste:cmd_taches",
+    "decrire": "taches.liste:cmd_decrire",
+    "se-voit": "taches.liste:cmd_se_voit",
+    "jetons": "jetons.releve:cmd_jetons",
+    "deps": "taches.worktrees:cmd_deps",
+    "menage": "taches.menage:cmd_menage",
+    "sync-main": "taches.synchro:cmd_sync_main",
+    "installer": "outil.installer:cmd_installer",
+    "acces": "versions.mot_de_passe:cmd_acces",
+    "hook-create": "taches.worktrees:cmd_hook_create",
+    "hook-remove": "taches.worktrees:cmd_hook_remove",
+    "hook-demande": "taches.attente:cmd_hook_demande",
+    "pr-attendre": "pr.attendre:cmd_pr_attendre",
+    "relire": "relecture.commandes:cmd_relire",
+    "corrige": "relecture.commandes:cmd_corrige",
+}
+ACCENTS = {"décrire": "decrire", "écrire": "ecrire", "aperçu": "apercu", "ménage": "menage"}
+
+
+def trouver(nom):
+    """La fonction de cette commande : une de l'outil, sinon une d'un module du projet (un chemin « paquet.module:fonction » entier)."""
+    nom = ACCENTS.get(nom, nom)
+    chemin = COMMANDES.get(nom)
+    if chemin:
+        module, _, fonction = chemin.partition(":")
+        return getattr(importlib.import_module(f"atboard.{module}"), fonction)
+    ajoutee = modules.commandes().get(nom)
+    if not ajoutee:
+        return None
+    module, _, fonction = ajoutee[0].partition(":")
+    return getattr(importlib.import_module(module), fonction)
+
+
+def aide():
+    """L'aide de l'outil, suivie des commandes qu'ajoutent les modules du projet."""
+    ajoutees = modules.commandes()
+    if not ajoutees:
+        return _au_nom(__doc__)
+    lignes = [f"  atboard {nom:<25}{texte}" for nom, (_, texte) in sorted(ajoutees.items())]
+    return _au_nom(__doc__ + "\nCommandes des modules du projet :\n" + "\n".join(lignes) + "\n")
+
+
+def _au_nom(texte):
+    """Cette aide, la commande dite par son nom sur cette installation, ses colonnes gardées : un nom plus court ou plus long
+    que « atboard » décalerait la description de chaque commande par rapport aux lignes qui la continuent."""
+    ecart = len("atboard") - len(reglages.NOM)
+    return commun.nommer(re.sub(r"(?m)^(  atboard (?:\S| (?! ))+)( {2,})(?=\S)", lambda m: m.group(1) + " " * max(2, len(m.group(2)) + ecart), texte))
+
+
+def main():
+    argv = sys.argv[1:]
+    try:
+        commande = trouver(argv[0]) if argv else None
+    except (ImportError, AttributeError) as exc:  # la commande d'un module du projet, déclarée sous un chemin qui ne mène à rien
+        commun.die(f"la commande « {argv[0]} » ne se charge pas : {type(exc).__name__} : {exc}", 1)
+    if not commande:
+        print(aide())
+        return 0 if not argv or argv[0] in ("-h", "--help", "aide") else 2
+    try:
+        return commande(argv[1:]) or 0
+    except KeyboardInterrupt:
+        return 130
+    except RuntimeError as exc:
+        commun.die(str(exc), 1)

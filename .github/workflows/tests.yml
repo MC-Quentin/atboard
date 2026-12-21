@@ -1,0 +1,36 @@
+# Les tests de l'outil, à chaque poussée et sur chaque PR. Aucun ne touche à la machine : ni systemd, ni nginx, ni compte.
+name: Tests
+
+on:
+  push:
+  pull_request:
+
+# Lire le dépôt, rien d'autre : ce passage n'écrit ni étiquette, ni commentaire, ni paquet.
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: Python ${{ matrix.python }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      # La page est en modules ES, sans construction : Node ne sert qu'à ses tests.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: python -m unittest discover -s tests -t .

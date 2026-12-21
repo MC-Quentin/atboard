@@ -1,0 +1,14 @@
+[Unit]
+Description=atboard (@PREFIXE@) — @DEPOT@ suit origin/main après chaque fusion de PR
+Documentation=file://@OUTIL@/MODE_EMPLOI.md
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=root
+Environment=HOME=@DOMICILE@
+Environment=ATBOARD_CONFIG=@CONFIG@
+ExecStart=@COMMANDE@ sync-main
+TimeoutStartSec=5min
+Nice=5

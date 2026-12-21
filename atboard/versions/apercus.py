@@ -1,0 +1,77 @@
+"""L'aperçu vu de la page : le préparer, le choisir pour ce navigateur, retenir qu'il a été ouvert.
+
+L'outil ne sert aucun commit lui-même : un module du projet le fait, s'il déclare la capacité « apercu » et apporte la
+commande `atboard apercu` (socle/modules.py ; le protocole : apercu/etat.py). Sans lui, il n'y a pas d'aperçu : l'état dit
+« aucun », la page n'en montre rien, et ces routes le répondent sans rien lancer."""
+
+import threading
+import time
+
+from atboard.apercu import etat
+from atboard.socle import commun, depot, modules, reglages
+from atboard.versions import gardees, lancer
+
+# Les commits dont le propriétaire a ouvert l'aperçu prêt : {sha: date}. L'ouvrir n'est pas l'avoir vu : il l'atteste
+# lui-même en fusionnant (« Rendu vérifié, fusionner »).
+OUVERTS = reglages.STATE + "/apercus-ouverts.json"
+VUE = reglages.TEMOIN_VUE  # le choix de ce navigateur (installation/nginx.conf)
+SANS = "ce projet n'a pas d'aperçu"
+
+
+def disponible():
+    """Un module du projet sait-il servir un commit à l'essai ?"""
+    return "apercu" in modules.capacites()
+
+
+def constater():
+    """L'état de l'aperçu, pour la page. Sans module qui en serve : « aucun », quoi qu'il reste d'écrit."""
+    return etat.constater() if disponible() else {"etat": "aucun"}
+
+
+def previews_opened():
+    return commun.lire_json(OUVERTS)
+
+
+_seen_lock = threading.Lock()
+
+
+def mark_opened(sha):
+    with _seen_lock:
+        seen = previews_opened()
+        seen[sha] = int(time.time())
+        commun.ecrire_json(OUVERTS, dict(sorted(seen.items(), key=lambda kv: kv[1])[-300:]), indent=None)
+    gardees.expire_payload()
+
+
+def choose_preview(sha, proprietaire):
+    """(cookie, erreur) : ce navigateur regarde l'aperçu de CE commit, s'il est toujours celui qui est servi."""
+    if not disponible():
+        return None, SANS
+    state = etat.constater()
+    if not sha or state.get("sha") != sha:
+        return None, "cet aperçu a été remplacé"
+    ready = state.get("etat") == "pret"
+    if not (ready or state.get("servi")) or not reglages.ADRESSE_RE.match(state.get("adresse") or ""):
+        return None, "cet aperçu n'est pas prêt"
+    if ready and proprietaire:
+        mark_opened(sha)
+    return f"{VUE}=apercu.{state['adresse']}; Path=/; Max-Age=14400; Secure; HttpOnly; SameSite=Lax", None
+
+
+def start_preview(sha):
+    """(sha complet, erreur) : demande au module du projet de préparer l'aperçu de ce commit."""
+    if not disponible():
+        return None, SANS
+    if not depot.has_commit(sha):
+        return None, "commit inconnu"
+    full = depot.git("rev-parse", sha, timeout=10)
+    code, out, err = lancer.run_atboard("apercu", full, "--detache")
+    if code != 0:
+        return None, (err or out)[-300:] or "lancement refusé"
+    return full, None
+
+
+def stop_preview():
+    """Éteint l'aperçu. Sans module qui en serve, il n'y a rien à éteindre."""
+    if disponible():
+        lancer.run_atboard("apercu", "stop")

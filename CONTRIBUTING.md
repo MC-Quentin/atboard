@@ -1,0 +1,63 @@
+# Contribuer
+
+Merci de ton intérêt. Ce qui aide le plus aujourd'hui : le récit d'une première installation réelle, avec ce qui a
+coincé. Une faille de sécurité ne se signale pas ici, mais en privé : [SECURITY.md](SECURITY.md).
+
+## Lancer les tests
+
+```bash
+python3 -m unittest discover -s tests -t .
+```
+
+Il faut Python 3.11 ou plus, et git. Les tests de la page tournent dans Node et sont sautés s'il est absent : installe
+Node pour les jouer. Aucun test ne touche à la machine : ni systemd, ni nginx, ni compte. Un seul fichier :
+
+```bash
+python3 -m unittest tests.test_exemple
+```
+
+La CI du dépôt joue la même suite sous Python 3.11 et 3.13, avec Node 22.
+
+Pour voir tourner la commande sans rien installer, donne-lui les réglages des tests :
+
+```bash
+ATBOARD_CONFIG=tests/config.toml python3 bin/atboard aide
+```
+
+Sur une machine où atboard est installé, `./essai.sh` sert la page de ton clone à côté de celle en service, sur un
+autre port (9443 par défaut), et s'arrête seul au bout de 12 heures. Attention : ses données et ses actions sont les
+vraies. `./essai.sh --a-blanc` dit ce qui serait lancé, sans rien changer.
+
+## Les règles du code
+
+- **La bibliothèque standard de Python, et elle seule.** Aucune dépendance à installer. La page est en modules ES
+  servis tels quels, sans construction : Node ne sert qu'à ses tests.
+- **En français** : le code, les commentaires, les messages, la documentation.
+- **Des fichiers courts**, qu'on lit en entier : 600 lignes au plus, un test le vérifie.
+- **Un sujet par dossier**, et des dépendances à sens unique. Le socle (`atboard/socle/`) n'importe rien d'autre de
+  l'outil. Le tableau qui fait foi est `DEPEND`, dans `tests/test_architecture.py` : un nouveau lien entre deux sujets
+  s'y déclare.
+- **Un commentaire dit pourquoi**, pas ce que fait la ligne.
+- **Rien d'un projet particulier.** Ce qui est propre à un projet va dans ses réglages ou dans un module
+  ([docs/modules.md](docs/modules.md)), pas dans l'outil. Dans les exemples : `example.org`, « Mon projet », les
+  comptes `principal` et `second`.
+- **Jamais un identifiant**, ni dans le code, ni dans un test, ni dans un exemple.
+- **Un réglage neuf** s'écrit à trois endroits : `atboard/socle/reglages.py`, `installation/reglages.exemple.toml`
+  (un test compare les deux) et [docs/reglages.md](docs/reglages.md). Une commande neuve : `atboard/commandes.py`,
+  son aide comprise.
+
+## Ouvrir une PR
+
+- Une PR, un sujet. Petite, elle se relit.
+- Les tests passent, et ce que tu changes a son test.
+- Dis ce que tu as vérifié, et comment : la suite de tests, une installation à blanc, une vraie machine. Dis aussi
+  ce que tu n'as pas pu vérifier.
+- Si le changement se voit ou se règle, mets à jour la documentation dans la même PR.
+- Ce qui touche à l'accès, à nginx ou aux unités systemd demande une explication de ce qui change pour la sécurité.
+
+## Signaler un défaut
+
+Ouvre un ticket sur le dépôt, avec : la version (`VERSION`), celles de Claude Code, de tmux, de git et de `gh`, ce
+que tu as fait, ce que tu attendais, ce qui s'est passé. Les lignes utiles des journaux aident
+(`journalctl -u atboard-versions.service`). Relis-les avant de les coller : elles peuvent nommer tes tâches et ton
+projet.

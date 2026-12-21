@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#f5f3ef" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#121110" media="(prefers-color-scheme: dark)">
+<title>atboard</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231264f0'/%3E%3Cg fill='%23fff'%3E%3Crect x='7' y='8' width='5' height='16' rx='1.5'/%3E%3Crect x='13.5' y='8' width='5' height='11' rx='1.5'/%3E%3Crect x='20' y='8' width='5' height='7' rx='1.5'/%3E%3C/g%3E%3C/svg%3E">
+<!-- La page de l'outil : servie par le service des versions (atboard/versions/service.py), js/ et styles/ tels quels, un fichier
+     par sujet (README.md). Ce qu'elle sait de l'installation (le projet, ses comptes, ce qui est branché) : js/installation.js,
+     écrit par le service (atboard/socle/declaration.py) ; le titre de l'onglet et le nom dans l'en-tête en viennent (main.js).
+     Données : /__versions/donnees, /__versions/conversation/<tâche> ; /traitements.json (atboard/machine/, service à part) ;
+     actions : /__versions/{voir,arreter,choisir,tache,ecrire,repondre,interrompre,relire,fusionner,installer} ;
+     l'app du projet, s'il en sert une, est à une autre origine (APP) ; le choix de ce navigateur : /__vue/main, ou `choisir`
+     pour un aperçu ; l'accès : /__vue/connexion et /__vue/deconnexion (la porte de la page), ou la connexion du projet. -->
+<link rel="stylesheet" href="styles/base.css">
+<link rel="stylesheet" href="styles/cartes.css">
+<link rel="stylesheet" href="styles/machine.css">
+<link rel="stylesheet" href="styles/arbre.css">
+<link rel="stylesheet" href="styles/fiche.css">
+<link rel="stylesheet" href="styles/comptes.css">
+<link rel="stylesheet" href="styles/conversation.css">
+<link rel="stylesheet" href="styles/attente.css">
+<link rel="stylesheet" href="styles/activite.css">
+<link rel="stylesheet" href="styles/points.css">
+<link rel="stylesheet" href="styles/images.css">
+<link rel="stylesheet" href="styles/projet.css">
+<!-- Tous les modules d'un coup : sans cette liste, le navigateur les découvrirait un étage à la fois (tests/test_page_modules.py la tient). -->
+<link rel="modulepreload" href="js/activite.js">
+<link rel="modulepreload" href="js/apercu.js">
+<link rel="modulepreload" href="js/arbre.js">
+<link rel="modulepreload" href="js/attente.js">
+<link rel="modulepreload" href="js/base.js">
+<link rel="modulepreload" href="js/branches.js">
+<link rel="modulepreload" href="js/brouillons.js">
+<link rel="modulepreload" href="js/cartes.js">
+<link rel="modulepreload" href="js/comptes.js">
+<link rel="modulepreload" href="js/conso.js">
+<link rel="modulepreload" href="js/conversation.js">
+<link rel="modulepreload" href="js/etat.js">
+<link rel="modulepreload" href="js/fiche.js">
+<link rel="modulepreload" href="js/fusion.js">
+<link rel="modulepreload" href="js/icones.js">
+<link rel="modulepreload" href="js/images.js">
+<link rel="modulepreload" href="js/installation.js">
+<link rel="modulepreload" href="js/jointes.js">
+<link rel="modulepreload" href="js/machine.js">
+<link rel="modulepreload" href="js/markdown.js">
+<link rel="modulepreload" href="js/modele.js">
+<link rel="modulepreload" href="js/outil.js">
+<link rel="modulepreload" href="js/points.js">
+<link rel="modulepreload" href="js/reglages.js">
+<link rel="modulepreload" href="js/reponses.js">
+<link rel="modulepreload" href="js/reseau.js">
+<link rel="modulepreload" href="js/saisie.js">
+<link rel="modulepreload" href="js/sujets.js">
+<link rel="modulepreload" href="js/taches.js">
+<link rel="modulepreload" href="js/textes.js">
+<link rel="modulepreload" href="js/trace.js">
+<script type="module" src="js/main.js"></script>
+</head>
+<body>
+<header class="top">
+  <h1 class="brand" aria-label="DEV"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="var(--dev)"/><g fill="var(--bg)"><rect x="7" y="8" width="5" height="16" rx="1.5"/><rect x="13.5" y="8" width="5" height="11" rx="1.5"/><rect x="20" y="8" width="5" height="7" rx="1.5"/></g></svg><span aria-hidden="true"><i>DEV</i><span id="projet"></span></span></h1>
+  <button class="btn" id="new-task" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg>Tâche</button>
+  <button class="icon-btn" id="refresh" aria-label="Actualiser"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg></button>
+</header>
+<div id="avant"><div id="bandeau"><div class="agents" id="agents"></div><div id="compte"></div><div id="machine"></div></div></div>
+<div id="state"><div class="state"><h1 style="color:var(--muted);font-weight:500">Chargement…</h1></div></div>
+<div class="wrap" id="content" hidden>
+<div id="avis" role="status"></div>
+  <div class="side">
+    <div id="apercu"></div>
+    <div id="main-card"></div>
+    <div id="outil"></div>
+    <section id="encours"></section>
+  </div>
+  <section class="hist">
+    <h2>Historique <small id="hist-count"></small></h2>
+    <div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input id="q" type="search" placeholder="Rechercher" autocomplete="off" enterkeyhint="search" aria-label="Rechercher dans l'historique">
+      <button class="icon-btn" id="q-clear" aria-label="Effacer" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
+    <div id="repere" hidden><div id="mise"></div><div class="ici" aria-hidden="true"></div></div>
+    <div id="graph" role="list"></div>
+    <div id="more"></div>
+    <!-- Sortir : un vrai formulaire. Le service ferme la session, efface le cookie et renvoie à sa porte ; montré par main.js
+         si la page a sa propre porte (ailleurs, cette adresse n'existe pas). -->
+    <form class="pied" id="pied" method="post" action="/__vue/deconnexion" hidden><button type="submit">Se déconnecter</button></form>
+  </section>
+</div>
+<div id="sheet-root" hidden>
+  <div class="backdrop" data-close></div>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title" tabindex="-1">
+    <div class="handle" data-close></div>
+    <div class="sheet-head"><div class="grow" id="sheet-head"></div>
+      <button class="icon-btn" data-close aria-label="Fermer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
+    <div class="tabs" id="sheet-tabs"></div>
+    <div class="sheet-body" id="sheet-body"></div>
+    <div class="sheet-err" id="sheet-err" role="alert" hidden></div>
+    <div class="sheet-foot" id="sheet-foot"></div>
+  </div>
+</div>
+<dialog id="visio" aria-labelledby="visio-titre" tabindex="-1"></dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>

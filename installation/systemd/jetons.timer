@@ -1,0 +1,10 @@
+[Unit]
+Description=atboard (@PREFIXE@) — relevé des jetons (toutes les 2 min)
+
+[Timer]
+OnBootSec=2min
+OnUnitInactiveSec=2min
+AccuracySec=20s
+
+[Install]
+WantedBy=timers.target

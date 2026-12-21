@@ -1,0 +1,10 @@
+[Unit]
+Description=atboard (@PREFIXE@) — suivi des PR (toutes les 3 min)
+
+[Timer]
+OnBootSec=3min
+OnUnitInactiveSec=3min
+AccuracySec=20s
+
+[Install]
+WantedBy=timers.target

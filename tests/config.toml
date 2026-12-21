@@ -1,0 +1,58 @@
+# Les réglages des tests : une installation inventée, deux comptes. Aucun test ne lit ceux de la machine.
+prefixe = "atboard"
+
+[projet]
+nom = "Projet"
+depot = "/srv/projet"
+worktrees = "/srv/projet-worktrees"
+github = "exemple/projet"
+domaine = "example.org"
+
+[machine]
+domicile = "/root"
+
+[outils]
+claude = "/root/.local/bin/claude"
+# Un Codex « installé » qui ne fait rien : la page des tests est la même sur toute machine.
+codex = "true"
+
+[comptes.principal]
+dossier = "/root/.claude"
+capacite = 4
+modeles = ["fable", "opus", "sonnet", "haiku"]
+abonnement = "Claude Max"
+defaut = { modele = "opus", effort = "xhigh" }
+
+[comptes.second]
+dossier = "/root/.claude-second"
+capacite = 2
+modeles = ["opus", "sonnet", "haiku"]
+abonnement = "Claude Pro"
+defaut = { modele = "opus", effort = "medium" }
+
+[codex]
+abonnement = "ChatGPT Plus"
+
+[pr]
+ci_requise = "Vérifications"
+ci_controles = ["Vérifications", "Tests et construction"]
+risque_etiquete = true
+site = "^(app/|packages/|package(-lock)?\\.json$)"
+hors_apercu = { api = "API", admin = "administration", docs = "documentation" }
+
+[acces]
+mode = "delegue"
+routes = [["::1", 5173, "/api/auth/me"]]
+role = "admin"
+
+[outil]
+chemins = "^(outil/|infra/nginx\\.conf$)(?!.*\\.md$)"
+installer = "outil/install.sh"
+
+[worktree]
+liens = [".env", "app/.env"]
+# Vide : aucun test ne doit lancer pour de bon la préparation d'un worktree (ceux qui la testent la remplacent).
+preparer = []
+
+[apercu]
+main = "http://127.0.0.1:5173"

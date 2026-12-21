@@ -1,0 +1,122 @@
+"""Le service de la machine — ce qui tourne, pour quelle tâche, et si la machine étouffe.
+
+  GET /traitements.json   (à l'adresse de la page, sans session : nginx ne l'ouvre qu'aux réseaux de la page)
+
+Lu par la page, et par qui veut le même état ailleurs (un widget). Format (v = 1), heures en secondes (epoch) :
+
+    v, t            1, et maintenant
+    machine         mesurée à l'instant : etat (calme, chargee, saturee), cause (plafond_agents, memoire, processeur ou null),
+                    attente_memoire_pct, charge, coeurs, memoire_mo, dispo_mo, swap_mo, agents_mo, agents_frein_mo
+    releve          l'heure des listes qui suivent ; en retard : la machine peine à se lire ; null : pas encore lues
+    taches          une entrée par tâche qui a une session ouverte ou un traitement : groupe, tache, branche, titre, pr, compte,
+                    agent (travaille, attend ou null), depuis, mo, jetons
+    en_cours        les traitements, chacun à sa tâche par `groupe` : genre, nom, ou (machine, github), etat, depuis, verrou
+                    (false : lancé à côté du verrou des traitements lourds), mo, cpu_s, habitude_s, long
+    attente         ceux qui attendent : le verrou, ou une place dans la CI
+    termines        les derniers finis : genre, nom, ou, debut, fin, duree_s, resultat (ok, echec, memoire, coupe, vide ou null)
+    github_releve   l'heure du dernier relevé de GitHub
+
+Un titre est celui de la PR, sinon le titre déclaré de la tâche, sinon son nom : jamais un mot de la consigne.
+
+Il doit répondre PENDANT une saturation : c'est là qu'on en a besoin. Donc : un service à part, HORS de la tranche des agents
+(reglages.SLICE) que le noyau freine avec eux, sans swap ; tout se lit dans /proc et les cgroups, aucune commande n'est lancée
+pour répondre ; l'état de la machine se mesure à chaque demande, et une liste des traitements qui traîne laisse place à la
+précédente, avec son heure.
+Il ne charge pas ce qu'il observe : une mesure seulement quand on la demande (gardée 3 s), GitHub au plus une fois par
+minute et seulement si quelqu'un regarde. Sans demande, un seul geste : lire toutes les 20 s qui tient le verrou des
+traitements lourds (machine/lourdes.py), pour noter la durée de ceux qui ne la notent pas eux-mêmes (plus courts, ils
+peuvent manquer).
+"""
+
+import json
+import threading
+import time
+
+from atboard.jetons import releve
+from atboard.machine import agents, autres, lourdes, mesure, processus, rattachement, releve_github, termines
+from atboard.socle import commun, reglages, serveur
+
+NOM = reglages.MACHINE_UNITE.removesuffix(".service")
+CHEMIN = "/traitements.json"
+GARDE = 3  # une mesure sert pendant 3 s
+TERMINES = 8
+
+
+def construire():
+    """La liste de ce qui tourne. Elle lit les processus un à un : l'un d'eux, parti en swap, peut la faire attendre."""
+    now = time.time()
+    procs = processus.processus()
+    fils = processus.enfants(procs)
+    tient, pris = lourdes.tache_lourde(procs, fils)
+    ci_cours, ci_file, ci_finies = autres.passes_ci(releve_github._github["runs"])
+    par_pr = autres.relecteurs(procs, fils)
+    relisent = set().union(*par_pr.values())
+    cours = [*([tient] if tient else []), *autres.hors_verrou(procs, fils, pris | relisent), *autres.conteneurs(), *autres.relectures(procs, par_pr), *autres.apercu(), *ci_cours]
+    attente = lourdes.en_attente(procs, fils, pris) + ci_file
+    ouvertes = agents.sessions(procs, fils, ailleurs=relisent)
+    taches = agents.par_tache(ouvertes, cours + attente, procs, releve.lire())
+    finis = termines.lire_finis()
+    termines.juger(cours, termines.habitudes(finis), now)
+    recents = [{**{k: x[k] for k in x if k != "dossier"}, **rattachement.appartenance(x["dossier"])} for x in finis[:TERMINES]]
+    return {
+        "releve": int(now),
+        "taches": taches,
+        "en_cours": cours,
+        "attente": attente,
+        "termines": sorted(recents + ci_finies, key=lambda x: -x["fin"])[:TERMINES],
+        "github_releve": releve_github._github["releve"],
+    }
+
+
+VIDE = {"releve": None, "taches": [], "en_cours": [], "attente": [], "termines": [], "github_releve": None}
+_mesure = {"liste": VIDE, "quand": -GARDE, "cours": None, "debut": 0.0}
+_mesure_lock = threading.Lock()
+
+
+def _mesurer(fini):
+    try:
+        _mesure.update(liste=construire(), quand=time.monotonic())
+    except Exception as exc:  # noqa: BLE001  la dernière liste reste servie, avec son heure ; le journal dit pourquoi
+        commun.dire(f"mesure : {type(exc).__name__} : {exc}")
+    finally:
+        _mesure["cours"] = None
+        fini.set()
+
+
+def reponse():
+    """L'état de la machine, mesuré à CHAQUE demande (quelques fichiers du noyau, rien qui puisse attendre), et la liste du
+    moment, ou la dernière si celle-ci tarde plus de 2 s : `releve` dit son heure. Une liste bloquée ne fige donc jamais
+    l'état sur « calme »."""
+    releve_github.demander_github()
+    with _mesure_lock:
+        now, fini = time.monotonic(), _mesure["cours"]
+        if fini is None and now - _mesure["quand"] >= GARDE:
+            fini = _mesure["cours"] = threading.Event()
+            _mesure["debut"] = now
+            threading.Thread(target=_mesurer, args=(fini,), daemon=True).start()
+    if fini:
+        fini.wait(max(0.0, _mesure["debut"] + 2 - now))
+    return json.dumps({"v": 1, "t": int(time.time()), "machine": mesure.machine(), **_mesure["liste"]}, ensure_ascii=False, separators=(",", ":")).encode()
+
+
+class Handler(serveur.Reponses):
+    server_version = NOM
+
+    def do_GET(self):
+        if self.path.split("?", 1)[0] != CHEMIN:
+            return self.send(404, b'{"erreur":"inconnu"}')
+        try:
+            corps = reponse()
+        except Exception as exc:  # noqa: BLE001
+            commun.dire(f"réponse : {type(exc).__name__} : {exc}")
+            return self.send(503, b'{"erreur":"mesure impossible"}')
+        return self.send(200, corps)
+
+    def send(self, status, corps):
+        self.emettre(status, {"Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "Content-Length": str(len(corps))}, corps)
+
+
+def main():
+    threading.Thread(target=termines.veiller, daemon=True).start()
+    commun.dire(f"{NOM} : {reglages.SOCKET_MACHINE}")
+    serveur.ServeurUnix(reglages.SOCKET_MACHINE, Handler).serve_forever()

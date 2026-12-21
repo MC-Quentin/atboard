@@ -1,0 +1,118 @@
+"""Les crochets posés dans le dépôt du projet, sans écraser ce qui s'y trouve.
+
+    .claude/settings.json    WorktreeCreate, WorktreeRemove : une session de Claude Code qui demande un worktree (l'app
+                             Claude, `atboard tache`) le reçoit de l'outil (atboard/taches/worktrees.py)
+    <git>/hooks/pre-push     le worktree d'une tâche ne pousse jamais `main` (installation/pre-push)
+
+`.claude/settings.json` est-il un fichier VERSIONNÉ du projet ? L'outil n'y touche pas : y écrire les chemins de cette
+machine arrêterait l'arbre principal à la première fusion qui le modifie. Les crochets vont alors dans
+`.claude/settings.local.json`, que Claude Code lit de la même façon. Les autres réglages et les autres crochets restent.
+"""
+
+import json
+import os
+import shlex
+
+from atboard.socle import reglages
+from installation import machine
+
+ICI = os.path.dirname(os.path.abspath(__file__))
+MARQUE = "# atboard:pre-push"
+ATTENTION = "⚠"
+# Le crochet de création attend la préparation du worktree (`[worktree] delai`) : il lui laisse ce temps, et une marge.
+MARGE, RETRAIT = 60, 120
+CROCHETS = {"WorktreeCreate": "hook-create", "WorktreeRemove": "hook-remove"}
+
+
+def commande(action):
+    """Ce que lance Claude Code : la commande de CETTE installation, avec ses réglages (deux installations, deux fichiers)."""
+    return f"ATBOARD_CONFIG={shlex.quote(os.path.abspath(reglages.CONFIG))} {shlex.quote(reglages.ATBOARD)} {action}"
+
+
+def _a_nous(crochet, action):
+    """Ce crochet est-il celui d'une installation de l'outil (celle-ci, à cette adresse ou à une autre) ?"""
+    try:
+        mots = shlex.split(str(crochet.get("command") or "")) if isinstance(crochet, dict) else []
+    except ValueError:
+        return False
+    while mots and "=" in mots[0] and not mots[0].startswith("/"):
+        mots.pop(0)  # VARIABLE=valeur
+    return len(mots) == 2 and mots[1] == action and (mots[0] == reglages.ATBOARD or "atboard" in os.path.basename(mots[0]))
+
+
+def fusionner(donnees):
+    """Les réglages de Claude Code avec nos deux crochets, à jour, et tout le reste tel quel : (réglages, avertissements)."""
+    if not isinstance(donnees, dict) or not isinstance(donnees.get("hooks", {}), dict):
+        raise machine.Refus("ce fichier n'a pas la forme des réglages de Claude Code")
+    delais = {"hook-create": reglages.WT_PREPARER_DELAI + MARGE, "hook-remove": RETRAIT}
+    crochets, notes = dict(donnees.get("hooks") or {}), []
+    for evenement, action in CROCHETS.items():
+        groupes = crochets.get(evenement) or []
+        if not isinstance(groupes, list):
+            raise machine.Refus(f"ses crochets « {evenement} » ne sont pas une liste")
+        gardes = []
+        for groupe in groupes:
+            if not isinstance(groupe, dict) or not isinstance(groupe.get("hooks"), list):
+                gardes.append(groupe)
+                continue
+            autres = [c for c in groupe["hooks"] if not _a_nous(c, action)]
+            if autres:
+                gardes.append({**groupe, "hooks": autres})
+        if gardes:
+            notes.append(f"un autre crochet « {evenement} » est déjà là : il est gardé, et Claude Code lancera les deux")
+        crochets[evenement] = [*gardes, {"hooks": [{"type": "command", "command": commande(action), "timeout": delais[action]}]}]
+    return {**donnees, "hooks": crochets}, notes
+
+
+def _git(m, *args):
+    code, sortie, _ = m.sonder(["git", "-C", m.ici(reglages.MAIN), *args], delai=20)
+    return sortie.strip() if code == 0 else None
+
+
+def _reglages_de_claude(m):
+    """(chemin, texte, droits) du fichier où vont les crochets, et ce qu'il faut en dire."""
+    suivis = [nom for nom in ("settings.json", "settings.local.json") if _git(m, "ls-files", "--error-unmatch", "--", f".claude/{nom}") is not None]
+    if len(suivis) == 2:
+        raise machine.Refus(f"{reglages.MAIN}/.claude/settings.json et settings.local.json sont tous deux versionnés : l'outil n'écrit pas dans un fichier du projet")
+    nom = "settings.local.json" if suivis else "settings.json"
+    chemin, notes = f"{reglages.MAIN}/.claude/{nom}", []
+    if suivis:
+        notes.append(f".claude/settings.json est versionné : les crochets vont dans .claude/{nom}, propre à cette machine")
+    ecrit = m.lire(chemin)
+    try:
+        donnees = json.loads(ecrit) if ecrit and ecrit.strip() else {}
+        donnees, plus = fusionner(donnees)
+    except ValueError:
+        raise machine.Refus(f"{chemin} n'est pas du JSON : corrige-le (l'outil n'écrase pas ce qu'il ne sait pas relire)") from None
+    except machine.Refus as exc:
+        raise machine.Refus(f"{chemin} : {exc}") from None
+    return (chemin, json.dumps(donnees, ensure_ascii=False, indent=2) + "\n", 0o644), notes + plus
+
+
+def _pre_push(m):
+    """(chemin, texte, droits) du garde-fou, ou None s'il ne se pose pas, et pourquoi."""
+    ailleurs = _git(m, "config", "--get", "core.hooksPath")
+    if ailleurs:
+        return None, [f"le dépôt range ses crochets git ailleurs (core.hooksPath = {ailleurs}) : le garde-fou « pre-push » n'est pas posé"]
+    commun = _git(m, "rev-parse", "--git-common-dir")  # « .git », ou le dépôt dont celui-ci est un worktree
+    if not commun:
+        raise machine.Refus(f"{reglages.MAIN} n'est pas un dépôt git")
+    chemin = os.path.normpath(os.path.join(reglages.MAIN, commun.removeprefix(m.racine) if m.racine else commun)) + "/hooks/pre-push"
+    en_place = m.lire(chemin)
+    if en_place is not None and MARQUE not in en_place:
+        return None, [f"un autre crochet est déjà là ({chemin}) : il est gardé, et le garde-fou « pre-push » n'est pas posé"]
+    with open(f"{ICI}/pre-push", encoding="utf-8") as f:
+        return (chemin, f.read(), 0o755), []
+
+
+def prevoir(m):
+    """Ce qui sera posé dans le dépôt du projet, sans rien y poser : ([(chemin, texte, droits)], avertissements). Lève
+    `machine.Refus` si un fichier qui s'y trouve ne peut pas être repris : rien n'est alors installé."""
+    reglages_de_claude, notes = _reglages_de_claude(m)
+    garde_fou, plus = _pre_push(m)
+    return [reglages_de_claude, *([garde_fou] if garde_fou else [])], notes + plus
+
+
+def poser(m, fichiers):
+    """Vrai si quelque chose a changé."""
+    return any([m.ecrire(chemin, texte, droits) for chemin, texte, droits in fichiers])

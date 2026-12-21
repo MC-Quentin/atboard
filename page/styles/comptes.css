@@ -1,0 +1,82 @@
+/* Qui consomme quoi : la marque d'un compte, la tête d'une carte, le détail d'un compte. */
+.marque{flex:none;display:inline-flex;align-items:center;justify-content:center;height:18px;padding:0 6px;border-radius:6px;font-size:11px;font-weight:700;line-height:1;letter-spacing:.01em;color:#fff;background:var(--grey)}
+/* Un compte se reconnaît à son rang dans l'installation (conso.js) : six teintes, puis elles reviennent */
+.marque.c1{background:var(--compte-1)}.marque.c2{background:var(--compte-2)}.marque.c3{background:var(--compte-3)}.marque.c4{background:var(--compte-4)}.marque.c5{background:var(--compte-5)}.marque.c6{background:var(--compte-6)}
+.marque.codex{background:var(--codex);color:var(--on-codex)}
+.marque.eteinte{background:transparent;color:var(--muted);box-shadow:inset 0 0 0 1.5px var(--grey)}
+/* Dans un carré, un nom long se coupe au lieu de pousser son pourcentage dehors */
+.agent .marque{display:block;flex:0 1 auto;min-width:0;line-height:18px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media (max-width:430px){.agent .marque{height:17px;padding:0 5px;font-size:10.5px;line-height:17px}}
+@media (max-width:385px){.agent .marque{padding:0 3px;font-size:10px}.agent[data-compte] .s svg{display:none}} /* « 5 h : 100 % » en entier */
+.kicker .marque{margin-right:6px;vertical-align:1px}
+.pr .l .marque{margin-left:6px}.pr .l .marque:first-child{margin-left:0}
+/* La tête d'une carte */
+.porte{display:flex;align-items:center;gap:8px;min-width:0;margin-bottom:7px;font-size:13px;line-height:20px;color:var(--muted);font-variant-numeric:tabular-nums}
+.porte .qui{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.porte .conso{position:relative;flex:none;margin:0;padding:0;border:0;background:none;font:inherit;color:inherit;white-space:nowrap;cursor:pointer}
+.porte .conso::before{content:"";position:absolute;inset:-12px -16px -12px -8px} /* 44 px à toucher */
+.porte .conso b{font-weight:600;color:var(--text)}
+.porte .conso:focus-visible,.rang:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
+/* Le détail d'un compte, sous son carré : l'essentiel, puis la suite au chevron */
+#compte{background:var(--surface);border-radius:var(--r);box-shadow:var(--shadow);margin:0 0 10px;padding:0 16px;overflow:hidden}
+#compte:empty{display:none}
+#compte .bloc:first-child{margin-top:14px}
+.totaux{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.totaux div{padding:9px 12px;border-radius:12px;background:var(--surface-2);font-variant-numeric:tabular-nums}
+.totaux b{display:block;font-size:19px;font-weight:700;line-height:1.3}
+.totaux small{font-size:12px;color:var(--muted)}
+.suite{display:grid;place-items:center;width:calc(100% + 32px);min-height:44px;margin:4px -16px 0;padding:0;border:0;background:none;color:var(--muted);cursor:pointer}
+.suite svg{width:20px;height:20px;transition:transform .2s}
+.suite[aria-expanded="true"] svg{transform:rotate(180deg)}
+.suite:active{background:var(--surface-2)}
+.suite:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+/* Les erreurs d'une PR, sous ses quatre étapes */
+.bilan{display:flex;align-items:center;gap:14px;width:100%;min-height:44px;margin:4px 0 -8px;padding:0;border:0;background:none;text-align:left;font-size:13px;font-weight:600;cursor:pointer;font-variant-numeric:tabular-nums}
+.bilan span{--c:var(--muted);display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.bilan span::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c)}
+.bilan .ko{--c:var(--ko);color:var(--ko)}.bilan .wait{--c:var(--wait)}
+.bilan .now::before{background:none;box-shadow:inset 0 0 0 2px var(--accent);animation:beat 1.4s ease-in-out infinite}
+.bilan .ok{--c:var(--ok);color:var(--muted);font-weight:500}
+.bilan svg{width:12px;height:12px;margin-left:auto;color:var(--muted)}
+.bilan:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
+/* Ce que montrent la fiche d'une tâche et le détail d'un compte */
+.bloc{margin-top:20px}
+.bloc h4{display:flex;align-items:baseline;gap:8px;margin:0 0 6px;font-size:15px;font-weight:600}
+.bloc h4 small{margin-left:auto;font-size:12px;font-weight:500;color:var(--muted)}
+.bloc.vieux .limite{opacity:.55}
+.bloc .usage{padding:8px 0 4px}
+.somme{display:flex;align-items:baseline;gap:8px;font-variant-numeric:tabular-nums}
+.somme b{font-size:20px;font-weight:700}
+.somme span{font-size:13px;color:var(--muted)}
+.limite{--c:var(--accent);display:grid;grid-template-columns:1fr auto;column-gap:10px;padding:8px 0;font-size:14px;line-height:1.35;font-variant-numeric:tabular-nums}
+.limite>b{text-align:right}
+.limite.wait{--c:var(--wait)}.limite.ko{--c:var(--ko)}
+.limite.wait b{color:var(--wait)}.limite.ko b{color:var(--ko)}
+.limite small{font-size:12px;line-height:1.5;color:var(--muted)}
+.limite small.alerte{font-weight:600;color:var(--wait)}
+.limite.ko small.alerte{color:var(--ko)}
+.limite small:nth-of-type(even){text-align:right}
+.jauge{position:relative;grid-column:1/-1;height:6px;margin:8px 0 7px;border-radius:3px;background:var(--line)}
+/* Où l'on en est dans le temps de la fenêtre : un trait sur la barre, le même devant son chiffre */
+.jauge u{position:absolute;top:-4px;bottom:-4px;width:2px;margin-left:-1px;border-radius:1px;background:var(--text);box-shadow:0 0 0 2px var(--surface)}
+.limite .temps::before{content:"";display:inline-block;width:2px;height:10px;margin-right:6px;border-radius:1px;background:var(--text);vertical-align:-1px}
+.jauge i{display:block;height:100%;border-radius:3px;background:var(--c)}
+.conso-table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+.conso-table th,.conso-table td{padding:8px 0 8px 10px;border-top:1px solid var(--line);text-align:right;vertical-align:baseline;white-space:nowrap}
+.conso-table th[scope="row"]{padding-left:0;text-align:left;font-weight:500;white-space:normal}
+.conso-table th .marque{margin-right:7px;vertical-align:1px}
+.conso-table thead th,.conso-table thead td{padding-top:0;border-top:0;font-size:12px;font-weight:500;color:var(--muted)}
+.conso-table b{font-weight:600}
+.conso-table small{display:block;font-size:12px;color:var(--muted)}
+.rang{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:7px 0;border:0;border-top:1px solid var(--line);background:none;text-align:left;font-size:14px;line-height:1.35}
+h4+.rang{border-top:0}
+button.rang{cursor:pointer}
+button.rang:active{background:var(--surface-2)}
+.rang .dot{color:var(--grey)}
+.rang .dot.now{color:var(--ok)}.rang .dot.wait{color:var(--wait)}
+.rang .grow{flex:1;min-width:0}
+.rang .grow b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rang small{color:var(--muted);font-size:12px}
+.rang .fin{flex:none;text-align:right;font-variant-numeric:tabular-nums}
+.rang .fin b,.rang .fin small{display:block}
+.rang .fin b{font-weight:600}

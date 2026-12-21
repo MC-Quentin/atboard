@@ -1,0 +1,17 @@
+[Unit]
+Description=atboard (@PREFIXE@) — ce que chaque compte et chaque tâche ont consommé
+Documentation=file://@OUTIL@/MODE_EMPLOI.md
+
+[Service]
+Type=oneshot
+User=root
+Environment=HOME=@DOMICILE@
+Environment=ATBOARD_CONFIG=@CONFIG@
+# Ne lit que ce qui s'est ajouté aux journaux (une fraction de seconde) ; le premier passage les lit en entier.
+ExecStart=@COMMANDE@ jetons
+StandardOutput=null
+Slice=@TRANCHE@
+MemoryMax=300M
+Nice=10
+IOSchedulingClass=idle
+TimeoutStartSec=30min

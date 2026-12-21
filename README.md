@@ -1,0 +1,291 @@
+# atboard
+
+atboard est un tableau de bord auto-hébergé pour faire travailler des agents de code (Claude Code, Codex) sur un
+dépôt git.
+
+Sa règle : **une tâche = un worktree = une branche = une PR**. Tu écris une consigne sur une page ; atboard ouvre un
+worktree de ton dépôt et y lance Claude Code, avec ton compte. Tu suis la conversation depuis ton téléphone ou ton
+ordinateur, tu réponds aux questions de l'agent, tu regardes sa PR et sa CI, et c'est toi qui fusionnes. Plusieurs
+tâches avancent en même temps, chacune dans son dossier, sans se marcher dessus.
+
+atboard est un logiciel libre (licence MIT), écrit en Python avec sa seule bibliothèque standard. Il s'installe sur
+ta machine, pour ton projet, avec tes comptes.
+
+*English: [README.en.md](README.en.md). L'interface et la documentation sont en français.*
+
+## État
+
+C'est une version 0.1, publiée tôt. Ce qui est vérifié, et ce qui ne l'est pas :
+
+- La suite de tests passe : plus de 700 tests, `python3 -m unittest discover -s tests -t .`, une à deux minutes.
+- Le service de la page a été lancé pour de vrai sur une installation d'essai : page servie, connexion par mot de
+  passe, données, déconnexion.
+- L'installation (`install.sh` : systemd, nginx) n'a été jouée **qu'à blanc** et par les tests. La première
+  installation réelle reste à faire : attends-toi à des défauts, et signale-les.
+
+L'outil est extrait d'un outil interne, en service quotidien chez son premier utilisateur. Ce qui lui était propre
+en a été retiré ; ce dépôt n'a pas encore vécu ailleurs.
+
+## Ce que montre la page
+
+- **Un bandeau** : un carré par compte (la part de la semaine déjà prise, ses sessions, sa limite des 5 heures), un
+  pour Codex s'il est là, un pour la machine (calme, chargée ou saturée, et ce qui y tourne).
+- **Les cartes des tâches en cours** : qui la porte, où en est l'agent, où en est sa PR.
+- **L'historique** : l'arbre des commits, avec les branches en cours, les PR fusionnées ou fermées, et une recherche.
+- **La conversation avec chaque agent** : ses messages, ce qu'il a fait entre deux, ses sous-agents. Tu lui écris,
+  tu joins des fichiers, tu l'interromps. Ses **questions** et ses **demandes d'autorisation** se répondent depuis
+  la page.
+- **Les PR et leur CI**, puis la **fusion, à ton geste** : la page revérifie tout sur GitHub avant de fusionner.
+- **La relecture à la demande** : par Codex ou par Claude, en lecture seule ; ses points se confient à l'agent.
+- **La consommation**, par compte et par tâche : les jetons, et un coût « équivalent API » qui n'est pas une facture.
+- **Discord**, facultatif : les annonces de l'outil dans les salons de ton choix.
+
+Le détail de chaque geste : [MODE_EMPLOI.md](MODE_EMPLOI.md).
+
+## Comment ça marche, honnêtement
+
+atboard n'est pas un agent. Il lance le programme **officiel** Claude Code dans un terminal caché (tmux), avec le
+compte que **tu** as connecté toi-même. Il lit les journaux que Claude Code écrit, tape dans son terminal ce que tu
+écris sur la page, et parle à GitHub par `gh`.
+
+Cette première version pilote donc Claude Code **par son terminal**. C'est sa principale fragilité : elle dépend de
+ce que Claude Code affiche et écrit, qui n'est pas une interface promise. Elle a été essayée avec ces versions
+(`installation/COMPATIBILITE`) :
+
+| Programme | Version essayée |
+| --- | --- |
+| Claude Code | 2.1.353 |
+| Codex CLI (facultatif) | 0.177.4 |
+| tmux | 3.3a |
+| git | 2.39 |
+| gh (GitHub CLI) | 2.108 |
+
+Une version courte vaut pour toutes celles qui commencent ainsi : « 2.39 » couvre 2.39.5. L'installation compare ces
+versions à celles de ta machine et **prévient** quand elles diffèrent, sans rien bloquer. **Une mise à jour de Claude
+Code peut casser l'outil** : la lecture des conversations, l'envoi des messages, les réponses aux demandes.
+
+L'étape suivante, prévue, passe par l'interface documentée de Claude Code plutôt que par son terminal.
+
+Ce qui tourne, ce que l'outil écrit et ce qu'il lit : [docs/fonctionnement.md](docs/fonctionnement.md).
+
+## Comptes et conditions d'utilisation
+
+atboard n'est un produit ni d'Anthropic, ni d'OpenAI, et n'a aucun lien avec ces sociétés.
+
+- **Il ne lit, ne garde et ne transmet aucun identifiant de tes comptes** (Claude, ChatGPT, GitHub). Tu te connectes
+  toi-même, dans les programmes officiels : `claude` puis `/login` ; `codex login` ; `gh auth login`. L'outil dit
+  seulement à Claude Code quel dossier de compte prendre. Le seul secret qu'il lit est facultatif : le jeton du bot
+  Discord, si tu en poses un toi-même sur la machine.
+- **Une installation sert une personne et ses comptes.** On ne prête pas son abonnement : qui veut se servir
+  d'atboard installe sa propre instance, avec ses propres comptes.
+- **Tu restes tenu par les conditions de ton abonnement.** Pour Claude Code, Anthropic les donne sur cette page.
+  Lis-la avant d'installer : <https://code.claude.com/docs/en/legal-and-compliance>
+
+## Sécurité
+
+Cette page lance des agents qui **exécutent du code sur ta machine**. Qui s'y connecte en propriétaire peut y faire
+tourner ce qu'il veut. Prends donc toutes ces précautions.
+
+1. **Jamais ouverte à tout Internet.** nginx ne sert la page qu'aux réseaux de `[page] reseaux`. Par défaut : les
+   plages d'un réseau privé (celles de Tailscale) et la machine elle-même. Un réseau privé est conseillé.
+2. **Une session pour les données et pour les actions.** Soit un mot de passe, choisi sur la machine par
+   `atboard acces` (12 caractères au moins ; seule son empreinte est gardée ; personne n'entre tant qu'il n'est pas
+   choisi). Soit la session de ton projet, que son serveur vérifie à chaque demande (`[acces] mode = "delegue"`).
+3. **Trois gardes dans le service**, pour chaque action : l'origine (elle vient de l'adresse de la page, pas d'un
+   autre site), la session (relue à chaque demande, lecture comprise), le propriétaire (lui seul lance, écrit, répond,
+   fusionne, installe).
+4. **Une machine dédiée, de préférence.** **La v0.1 tourne en root** : le service de la page, les minuteurs, et les
+   agents eux-mêmes. Un agent peut donc lire et modifier tout ce qui est sur la machine, et agir sur GitHub avec le
+   compte que tu as connecté par `gh`. N'y laisse rien qu'un agent ne doit pas voir.
+
+Ce qui se lit **sans session**, depuis les réseaux autorisés seulement :
+
+- la page elle-même, sans aucune donnée ;
+- ses réglages d'affichage (`js/installation.js`) : la version de l'outil, le nom du projet et de la machine, les
+  noms des comptes et de leurs abonnements, leurs modèles, ce qui est branché ;
+- ce qui tourne sur la machine (`/traitements.json`) : les tâches en cours par leur nom et leur titre, la mémoire,
+  les traitements. Le texte des consignes et des conversations n'y est pas. Mais le nom d'une tâche lancée sans
+  titre est tiré des premiers mots de sa consigne : donne un titre quand ces mots ne doivent pas se lire ainsi.
+
+Les données du projet, les conversations et toutes les actions exigent une session.
+
+Si l'outil sert aussi l'app de ton projet (`[apercu] main`), elle s'ouvre à une **autre origine** : le code d'un commit
+ne peut ni lire la page, ni déclencher ses actions. Une faille se signale en privé : [SECURITY.md](SECURITY.md).
+
+## Ce qu'il faut
+
+- Une machine **Linux avec systemd**, où tu es root.
+- **Python 3.11** ou plus, à `/usr/bin/python3`. Rien d'autre à installer pour Python.
+- **git**, **tmux**, la **GitHub CLI** (`gh`) et **nginx**. Si le groupe de nginx n'est pas `www-data` sur ta
+  distribution, dis-le dans `[machine] groupe_socket`.
+- **Claude Code**, et un abonnement à Claude auquel tu te connectes toi-même.
+- Facultatif : **Codex CLI** et son abonnement, pour faire relire des PR par Codex.
+- **Ton projet** : un dépôt hébergé sur GitHub, cloné sur la machine, dont la branche principale s'appelle `main`.
+- **Un nom de domaine**, pour l'adresse de la page (plus bas).
+
+## Installer, pas à pas
+
+La v0.1 tourne en root : tout ce qui suit se fait dans une session root (`sudo -i`). C'est là que l'outil cherchera
+tes connexions.
+
+**1. Connecte les programmes, toi-même.** L'installation s'arrête si `gh` n'est pas connecté ou si Claude Code est
+introuvable.
+
+```bash
+claude            # puis /login, puis quitte
+gh auth login
+codex login       # facultatif
+```
+
+Un second compte Claude se connecte dans son propre dossier : `CLAUDE_CONFIG_DIR=<son dossier> claude`, puis `/login`
+(voir `[comptes.<nom>]` dans [docs/reglages.md](docs/reglages.md)).
+
+**2. Clone atboard.**
+
+```bash
+git clone <adresse de ce dépôt> atboard
+cd atboard
+```
+
+**3. Écris les réglages de ton installation**, à partir du modèle. Seul le début est à remplir : le nom du projet,
+le chemin de son dépôt sur la machine, son domaine.
+
+```bash
+mkdir -p /etc/atboard
+cp installation/reglages.exemple.toml /etc/atboard/mon-projet.toml
+```
+
+**4. Regarde ce que l'installation ferait.** Le mode à blanc ne change rien. Il dit ce qui manque à la machine et
+chaque geste prévu. Une ligne marquée d'une croix arrêterait la vraie installation ; un avertissement est à lire.
+
+```bash
+./install.sh --config /etc/atboard/mon-projet.toml --nginx --a-blanc
+```
+
+**5. Installe.** C'est tout ou rien : au premier échec, la machine revient comme avant et la dernière ligne dit
+pourquoi. Sans `--nginx`, tout est posé sauf la configuration de nginx, et la page n'est pas servie.
+
+```bash
+./install.sh --config /etc/atboard/mon-projet.toml --nginx
+```
+
+**6. Choisis le mot de passe de la page.** Il se tape sur la machine, jamais sur la ligne de commande.
+
+```bash
+atboard acces
+```
+
+**7. Ouvre `https://dev.<domaine>`** depuis un appareil de tes réseaux autorisés.
+
+À la fin, l'installation rappelle ce qui te reste à faire. Deux choses à ne pas oublier :
+
+- un compte connecté **après** l'installation a besoin que son serveur soit démarré :
+  `systemctl start atboard-rc@<compte>.service` ;
+- pose un plafond de mémoire à la tranche des agents, pour que la machine reste debout quand ils s'emballent :
+  `systemctl set-property agents.slice MemoryHigh=… MemoryMax=…`.
+
+**Mettre à jour** : `git pull` dans le clone, puis la même commande `./install.sh`. Les trois dernières versions
+restent sur la machine.
+
+## L'adresse de la page
+
+La règle est simple : la page d'un projet est **toujours** au sous-domaine `dev.` de son domaine. Avec
+`domaine = "example.org"`, c'est `https://dev.example.org`. Deux choses sont à ta charge :
+
+- **le DNS** : un enregistrement pour `dev.<domaine>`, qui mène à la machine. Si la page ne s'ouvre que depuis ton
+  réseau privé, c'est l'adresse de la machine dans ce réseau ;
+- **le certificat** de `dev.<domaine>`, à obtenir **avant** `install.sh --nginx`, qui s'arrête s'il manque. Par
+  défaut, l'outil prend celui que Let's Encrypt (certbot) range dans `/etc/letsencrypt/live/dev.<domaine>/`. Un autre
+  se nomme par `[page] certificat` et `cle`.
+
+nginx écoute sur le port 443 pour la page. Le port 80 renvoie vers https et sert le dossier que certbot utilise pour
+renouveler un certificat. Si l'outil sert l'app de ton projet, elle est sur un second port (8443 par défaut).
+
+## Les réglages, en bref
+
+Une installation, c'est un fichier : `/etc/atboard/<nom>.toml`. Le minimum :
+
+```toml
+[projet]
+nom = "Mon projet"
+depot = "/srv/mon-projet"
+domaine = "example.org"
+
+[comptes.principal]
+```
+
+Tu y règles aussi les comptes et leurs modèles, qui ouvre la page, le contrôle de ta CI qu'une fusion attend
+(`[pr] ci_requise` : à nommer dès que tu as une CI), la commande qui prépare un worktree neuf (`[worktree] preparer`),
+Discord. Aucun identifiant ne s'y écrit. Tous les réglages, un par un : [docs/reglages.md](docs/reglages.md).
+
+## Les modules
+
+atboard ne sait rien de ton projet. Ce qu'il te faut en plus s'écrit dans un module : un paquet Python de ton dépôt,
+qui ajoute une commande, complète les données de la page, ou fournit l'aperçu d'un commit. Un exemple testé est dans
+`exemples/module_exemple/`. Le guide : [docs/modules.md](docs/modules.md).
+
+## Les limites de la v0.1
+
+- **Linux, systemd et nginx** seulement.
+- **Tout tourne en root**, les agents compris.
+- **GitHub seulement**, par `gh`, et une branche principale nommée `main`.
+- **Claude Code piloté par son terminal** : lié à des versions précises (plus haut).
+- **Codex ne fait que relire** : il ne porte pas de tâche.
+- **Interface et documentation en français.**
+- **Ni aperçu ni captures génériques** : montrer un commit à l'essai, ou des images avant/après, demande un module
+  écrit pour ton projet.
+- **La page ne s'étend pas** : un module lui apporte des données, pas de bouton ni d'écran.
+- **Pas de désinstallation** : ce qu'il faut retirer est listé dans [docs/fonctionnement.md](docs/fonctionnement.md).
+- **Le coût affiché est une estimation**, d'après une table de prix écrite dans le code.
+
+Ce qui est prévu, sans date :
+
+- un pilote par l'interface documentée de Claude Code ;
+- un pilote Codex, pour qu'il porte des tâches lui aussi ;
+- un aperçu et des captures génériques ;
+- tourner sans root.
+
+## La carte du code
+
+Un sujet par dossier, des fichiers qu'on lit en entier (600 lignes au plus), des dépendances à sens unique. Le tableau
+qui fait foi est dans `tests/test_architecture.py`.
+
+| Dossier | Ce qu'il porte |
+| --- | --- |
+| `atboard/socle/` | ce dont tous les sujets ont besoin : réglages, modules, git, système. Il n'importe rien d'autre |
+| `atboard/taches/` | les tâches : une tâche = un worktree = une session = une PR |
+| `atboard/conversations/` | la conversation d'une tâche : la lire dans le journal de Claude Code, écrire à l'agent |
+| `atboard/pr/` | les PR : GitHub, leurs règles, leur suivi |
+| `atboard/relecture/` | les relectures de PR, à la demande du propriétaire |
+| `atboard/versions/` | le service de la page : ce qu'elle lit, ce qu'elle fait faire |
+| `atboard/machine/` | ce qui tourne sur la machine (`/traitements.json`) |
+| `atboard/jetons/` | ce que consomment les comptes : le prix des modèles, la lecture des journaux, le relevé |
+| `atboard/outil/` | l'installation de l'outil que décrit le dépôt du projet, mise en service à ton geste |
+| `atboard/apercu/` | l'état de l'aperçu d'un commit : le protocole que suit un module du projet |
+| `atboard/captures/` | les images avant/après d'une tâche : le registre que remplit un module du projet |
+| `atboard/discord/` | Discord, facultatif : les annonces, le point quotidien, la consommation |
+| `atboard/commandes.py` | la commande `atboard` : chaque commande, et la fonction qui la fait |
+
+| Autour | Ce qu'il porte |
+| --- | --- |
+| `bin/` | les quatre lanceurs : la commande, la page, le relevé de la machine, les serveurs des comptes |
+| `page/` | la page : `index.html`, puis `js/` et `styles/`, un fichier par sujet, servis sans construction |
+| `installation/` | l'installation : ce qu'il faut à la machine, les unités, nginx, l'exemple de réglages |
+| `install.sh`, `essai.sh` | installer ; servir la page d'un dossier à l'essai, à côté de celle en service |
+| `exemples/` | un module de projet, le plus petit qui serve |
+| `docs/` | les réglages, les modules, le fonctionnement |
+| `tests/` | les tests |
+
+## Les tests
+
+```bash
+python3 -m unittest discover -s tests -t .
+```
+
+Aucun test ne touche à la machine : ni systemd, ni nginx, ni compte. Ceux de la page tournent dans Node et sont
+sautés s'il est absent. Pour contribuer : [CONTRIBUTING.md](CONTRIBUTING.md). Ce qui change d'une version à l'autre :
+[CHANGELOG.md](CHANGELOG.md).
+
+## Licence
+
+MIT : voir [LICENSE](LICENSE).

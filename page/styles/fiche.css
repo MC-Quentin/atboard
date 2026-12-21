@@ -1,0 +1,48 @@
+/* La fiche qui monte du bas, et l'erreur qu'elle garde affichée. */
+/* Fiche : en bas sur téléphone, à droite sur ordinateur */
+/* --vue-h, --vue-t : la partie de l'écran que le clavier de l'iPhone laisse voir (posées tant qu'un champ a le focus) */
+#sheet-root{position:fixed;left:0;right:0;top:var(--vue-t,0);height:var(--vue-h,100dvh);z-index:20;container:fiche/size}
+/* Le fond et la fiche débordent de la partie visible : la barre d'adresse et le clavier de Safari sont translucides. */
+.backdrop{position:absolute;inset:-100vh 0;background:rgba(0,0,0,.38);opacity:0;transition:opacity .22s;touch-action:none}
+.sheet::after{content:"";position:absolute;left:0;right:0;top:100%;height:100vh;background:var(--surface)}
+.sheet{position:absolute;left:0;right:0;bottom:0;margin:0 auto;max-width:640px;max-height:min(92%,calc(100% - env(safe-area-inset-top) - 6px));display:flex;flex-direction:column;
+  background:var(--surface);border-radius:22px 22px 0 0;box-shadow:0 -8px 40px rgba(0,0,0,.18);transform:translateY(100%);transition:transform .28s cubic-bezier(.2,.8,.2,1)}
+@media (min-width:1024px){
+  .sheet{left:auto;top:0;padding-top:env(safe-area-inset-top);width:480px;max-width:none;max-height:none;border-radius:22px 0 0 22px;transform:translateX(100%)}
+  .sheet.large{width:min(640px,50vw)}
+  .handle{visibility:hidden}
+}
+#sheet-root.open .backdrop{opacity:1}
+#sheet-root.open .sheet{transform:none}
+.sheet:focus{outline:none}
+.handle{width:38px;height:5px;border-radius:3px;background:var(--line);margin:8px auto 2px;flex:none}
+.sheet-head{display:flex;align-items:flex-start;gap:8px;padding:6px 10px 0 18px;flex:none}
+.sheet-head .grow{flex:1;min-width:0;padding-top:8px}
+.kicker{font-size:12px;color:var(--muted);font-weight:500}
+.sheet h3{font-size:18px;line-height:1.3;margin:3px 0 0}
+.sheet-body{flex:0 99999 auto;min-height:0;overflow:auto;padding:4px 18px calc(20px + env(safe-area-inset-bottom));overscroll-behavior:contain}
+.sheet .actions .btn{flex:1 1 calc(50% - 4px)}
+.sheet.large .sheet-body{flex:1 1 0}
+.sheet-foot{flex:0 1 auto;min-height:0;display:flex;flex-direction:column;overflow:hidden auto;padding:10px 14px calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--line);background:var(--surface)}
+.sheet-foot:empty{display:none}
+/* Une erreur reste affichée jusqu'à ce qu'on la ferme ou qu'on recommence */
+.sheet-err{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 14px 8px;padding:8px 4px 8px 13px;border-radius:12px;font-size:14px;line-height:1.35;
+  background:color-mix(in srgb,var(--ko) 13%,var(--surface));color:color-mix(in srgb,var(--ko) 75%,var(--text))}
+.sheet-err span{flex:1;min-width:0;overflow-wrap:anywhere}
+.sheet-err .btn{order:1;flex:1 0 calc(100% - 9px);margin:2px 9px 5px 0}
+.sheet-err button:not(.btn){flex:none;width:36px;height:36px;border:0;background:none;color:inherit;font-size:20px;line-height:1;cursor:pointer}
+.tourne{display:inline-block;width:13px;height:13px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;animation:spin .8s linear infinite;flex:none}
+.sheet-body:has(+.sheet-foot:not(:empty)){padding-bottom:12px}
+.sheet-foot .actions{margin:0}
+.tabs{margin:10px 18px 2px;flex:none}
+.tabs:empty{display:none}
+.tabs .seg{margin-top:0}
+.tabs .seg button{flex-direction:row;gap:5px;min-height:36px}
+@media (max-width:1023px){
+  html.fige{overflow:hidden}
+  .sheet.large{height:100%;max-height:calc(100% - env(safe-area-inset-top) - 6px)}
+  .sheet.large .kicker{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .sheet[data-vue="conversation"] h3{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+}
+/* Téléphone : la fiche prend l'écran, rien de la page ne se voit derrière */
+@media (max-width:640px),(max-height:500px){#sheet-root:has(.large) .backdrop,#sheet-root.clavier .backdrop{background:color-mix(in srgb,#000 38%,var(--bg))}}

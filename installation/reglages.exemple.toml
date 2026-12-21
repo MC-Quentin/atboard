@@ -1,0 +1,213 @@
+# Les réglages d'UNE installation d'atboard : un projet, sur une machine.
+#
+# À copier dans /etc/atboard/<nom>.toml (un fichier par projet), puis :
+#     sudo ./install.sh --config /etc/atboard/<nom>.toml --a-blanc      dit ce qui serait fait, sans rien écrire
+#     sudo ./install.sh --config /etc/atboard/<nom>.toml [--nginx]
+#
+# Seul le début est à remplir. Chaque ligne « #cle = valeur » montre la valeur par défaut d'un réglage : n'enlève son
+# « # » que pour la changer. Les valeurs qui dépendent du préfixe ou du compte de la machine sont écrites ici pour le
+# préfixe « atboard » et un outil qui tourne sous root (/root). Une valeur du mauvais type est ignorée : le réglage
+# garde alors sa valeur par défaut. Aucun identifiant de connexion ne s'écrit dans ce fichier.
+
+# Le préfixe de l'installation : le nom que portent ses unités systemd (atboard-versions.service…), ses dossiers d'état
+# et ses verrous. Un second projet sur la même machine a son fichier à lui et un AUTRE préfixe (une minuscule, puis des
+# minuscules, des chiffres ou des tirets) : les deux installations ne partagent alors rien. Il lui faut aussi sa
+# commande : `[outils] commande`.
+#prefixe = "atboard"
+
+[projet]
+nom = "Projet"                # le nom que la page affiche
+depot = "/srv/projet"         # l'arbre principal du dépôt git du projet, sur `main` : atboard le ramène sur origin/main
+domaine = "example.org"       # la page est TOUJOURS à https://dev.<domaine> ; son DNS et son certificat sont à ta charge
+# Où naissent les worktrees des tâches, un dossier par tâche.
+#worktrees = "/srv/projet-worktrees"
+# « compte/depot » sur GitHub. Vide : `gh` le lit dans l'adresse d'`origin`, et install.sh dit ce qu'il y trouve.
+#github = ""
+
+# Un compte = un abonnement à Claude et le dossier où Claude Code range ce qui est à lui. Le premier est le compte par
+# défaut ; son nom (une minuscule, puis des minuscules ou des chiffres ; pas « codex ») est celui que la page affiche.
+# On s'y connecte SOI-MÊME, une fois : `claude`, puis /login. atboard ne lit ni ne garde aucun identifiant.
+[comptes.principal]
+# Le dossier de Claude Code pour ce compte (CLAUDE_CONFIG_DIR). Le premier compte prend celui que Claude Code choisit
+# seul ; les suivants, <domicile>/.claude-<nom>.
+#dossier = "/root/.claude"
+# Combien de sessions ce compte ouvre à la fois depuis l'app Claude (de 1 à 32).
+#capacite = 2
+# Les modèles que ce compte accepte, le premier d'abord : des alias, chacun suit la dernière version de sa famille.
+#modeles = ["opus", "sonnet", "haiku"]
+#nom = "Principal"            # le nom affiché
+#abonnement = "Claude"        # ce que la page en dit : « Claude Max », « Claude Pro »…
+# Ce qu'une tâche prend sans choix : le modèle (défaut : le premier de `modeles`) et l'effort de réflexion
+# (low, medium, high, xhigh, max).
+#defaut = { modele = "opus", effort = "high" }
+
+# Un second compte (un autre abonnement) : une autre table, un autre dossier, où l'on se connecte de la même façon
+# (`CLAUDE_CONFIG_DIR=/root/.claude-second claude`, puis /login).
+#   [comptes.second]
+#   capacite = 2
+
+[machine]
+# Le dossier personnel du compte qui fait tourner l'outil : Claude Code et Codex y rangent leurs journaux.
+#domicile = "/root"
+# Le groupe de nginx : lui seul joint les sockets de la page et du relevé de la machine.
+#groupe_socket = "www-data"
+# La tranche de systemd où vit tout ce que lancent les agents. C'est à elle qu'on pose un plafond de mémoire
+# (`systemctl set-property agents.slice MemoryHigh=… MemoryMax=…`) : la page et le relevé de la machine restent dehors,
+# pour répondre quand les agents saturent.
+#tranche = "agents.slice"
+# Le nom du carré de la machine dans le bandeau de la page : court (« VPS », « Serveur »).
+#nom = "Machine"
+# Le fuseau des minuteurs à heure fixe (le ménage de la nuit, le point quotidien) : « Europe/Paris ». Vide : l'heure de
+# la machine.
+#fuseau = ""
+# Les scripts du projet qui passent par le verrou des traitements lourds (atboard/machine/lourdes.py), par leur nom de
+# programme, et le libellé que la page montre tant qu'ils ATTENDENT leur tour : { "mes-tests.sh" = "tests : app" }.
+# Le verrou pris, c'est leur annonce qui compte.
+#scripts = {}
+
+[outils]
+# Le programme de Claude Code. Vide : celui du PATH, sinon <domicile>/.local/bin/claude.
+#claude = ""
+# Le programme de Codex. Vide : celui du PATH, sinon le plus récent des endroits où il se pose d'habitude.
+#codex = ""
+# La commande `atboard` de cette installation : un lien vers la version en service. Une seconde installation sur la
+# même machine prend la sienne (« /usr/local/bin/atboard-<préfixe> ») : install.sh refuse de reprendre celle d'une autre.
+#commande = "/usr/local/bin/atboard"
+
+[codex]
+#actif = true                 # Codex relit des PR et son quota se montre, s'il est installé (`codex login`, par toi)
+#abonnement = "ChatGPT"       # ce que la page en dit
+#sessions = "/root/.codex/sessions"   # où Codex range ses journaux
+
+[acces]
+# Qui ouvre la page.
+#   "proprietaire" : UN mot de passe, celui de l'installation, choisi sur la machine par `atboard acces` (seule son
+#                    empreinte est gardée) ; qui l'a est le propriétaire, et il n'y a personne d'autre. Avec une app
+#                    servie (`[apercu] main`), la même session la garde.
+#   "delegue"      : la session du navigateur est celle du PROJET, que son serveur vérifie à chaque demande (ce qu'atboard
+#                    lui demande et ce qu'il doit répondre : atboard/versions/acces.py). L'app du projet, elle, n'est
+#                    alors gardée que par les réseaux de la page et par sa propre connexion.
+#mode = "proprietaire"
+#fichier = "/etc/atboard/atboard.acces"   # mode « proprietaire » : l'empreinte du mot de passe (0600)
+# Le reste ne sert qu'au mode « delegue ».
+# À qui demander, dans l'ordre : [hôte, port, chemin], en HTTP, sur la machine ou son réseau privé, jamais par Internet.
+#   routes = [["127.0.0.1", 3000, "/api/me"]]
+#routes = []
+#hote = "dev.example.org"     # le nom d'hôte présenté au serveur du projet (défaut : celui de la page)
+#temoin = "session"           # le cookie du projet qui porte sa session
+#role = ""                    # le rôle qui ouvre la page ; vide : tout compte connecté
+# L'adresse où l'on se connecte au projet : la page y renvoie quand la session manque. Avec une app servie par l'outil
+# (`[apercu] main`), « https://dev.<domaine>:8443/__vue/main » ramène d'abord ce navigateur sur main : on ne saisit
+# jamais son mot de passe dans le code d'un aperçu.
+#connexion = ""
+# L'identifiant (`userId`) du compte du propriétaire chez le projet : lui seul lance, écrit, fusionne. Vide : personne.
+# Si ce fichier de réglages est versionné avec le projet, il s'écrit plutôt hors de lui : une ligne
+# « ATBOARD_PROPRIETAIRE_ID=… » dans /etc/atboard-versions.env (/etc/<préfixe>-versions.env), que lit le service de la page.
+#proprietaire = ""
+
+[page]
+# Les réseaux d'où la page se laisse ouvrir (nginx : `allow …; deny all;`). Par défaut : les plages d'un réseau privé
+# (celles de Tailscale) et la machine elle-même. La page lance des agents qui exécutent du code : ne l'ouvre pas à tout Internet.
+# Ce qui tourne sur la machine (/traitements.json) se lit de ces réseaux SANS session. Avec une app servie
+# (`[apercu] main`), ni données ni actions ne passent depuis la machine elle-même.
+#reseaux = ["100.64.0.0/10", "fd7a:115c:a1e0::/48", "127.0.0.1", "::1"]
+# Les adresses de la machine elle-même sur ces réseaux (son adresse dans le réseau privé) : avec une app servie, nginx
+# les traite comme ses adresses de bouclage, qui en sont toujours.
+#machine = []
+# Une feuille de style à toi, servie après celles de la page : tes couleurs (les variables de page/styles/base.css,
+# `:root{--accent:…}`). Vide : celles d'atboard.
+#style = ""
+# Le certificat et la clé de dev.<domaine>, pour nginx (`install.sh --nginx`). Vides : ceux que Let's Encrypt (certbot)
+# range dans /etc/letsencrypt/live/dev.<domaine>/ (fullchain.pem, privkey.pem).
+#certificat = ""
+#cle = ""
+
+[apercu]
+# L'app du projet, s'il en sert une : l'adresse locale où son serveur de développement sert `main`
+# (« http://127.0.0.1:5173 »). Elle s'ouvre alors à une AUTRE origine que la page, https://dev.<domaine>:<port> : le code
+# d'un commit ne peut ni lire la page ni déclencher ses actions. Vide : rien à ouvrir, la page n'en propose rien.
+# L'aperçu d'un commit (« Voir »), lui, demande en plus un module du projet qui sait le servir et déclare la capacité
+# « apercu » (atboard/socle/modules.py) : sans les deux, la page ne le propose pas et aucune fusion ne l'attend. nginx
+# relaie cet aperçu à l'adresse que le module a donnée (127.a.b.c), au port `port_local`.
+#main = ""
+#port = 8443
+# Le port où écoute le serveur de l'aperçu d'un commit, à son adresse 127.a.b.c. 0 : le même port que `main`.
+#port_local = 0
+
+[pr]
+# Le contrôle de la CI qui tourne sur toute PR prête : tant qu'il n'a pas réussi, rien n'a été vérifié. À nommer dès
+# que le projet a une CI : vide, une PR prête qui n'a encore aucun contrôle passe pour verte, et se fusionnerait pendant
+# que GitHub tarde à créer les siens.
+#ci_requise = ""
+# Les contrôles attendus, dans l'ordre où la CI les passe (défaut : `ci_requise` seul, s'il est réglé).
+#ci_controles = []
+# Vrai : la CI du projet pose sur chaque PR une étiquette « risque:faible », « risque:moyen » ou « risque:eleve », et la
+# fusion l'attend. Faux : toute PR vaut `risque_defaut`.
+#risque_etiquete = false
+#risque_defaut = "moyen"
+# Ce qui se VOIT dans l'aperçu : une expression régulière sur les chemins des fichiers du site, lue depuis le DÉBUT du
+# chemin (« (app/|packages/) » ; « .*\.css$ » pour une fin). Vide : le projet n'a pas de site. Une fusion n'attend qu'on
+# ait regardé l'aperçu que si la page le propose (`[apercu]`) et que la PR touche à ces chemins.
+#site = ""
+# Parmi eux, ce qui ne change aucun rendu.
+#sans_rendu = '(\.md$|\.(test|spec)\.[cm]?[jt]sx?$|/__tests__/)'
+# Les dossiers de tête que l'aperçu ne lance pas, et le nom qu'on leur donne : { api = "API" }.
+#hors_apercu = {}
+
+[worktree]
+# Les fichiers locaux du dépôt principal, jamais versionnés, reliés dans chaque worktree neuf : [".env"].
+#liens = []
+# La commande qui prépare un worktree neuf (ses dépendances), lancée dans son dossier : ["npm", "ci"]. Vide : rien.
+#preparer = []
+#path = ""                    # ce qu'on ajoute en tête du PATH de cette commande (le Node ou le Python du projet)
+# Son enveloppe dans la tranche des agents : sa mémoire et son échange au plus (des tailles de systemd), et sa durée au
+# plus, en secondes. Le crochet que pose install.sh dans le dépôt lui laisse ce temps, plus une minute.
+#memoire = "2G"
+#echange = "256M"
+#delai = 600
+
+[relecture]
+# Une relecture se demande par `atboard relire <n° de PR>`, depuis la page, ou depuis GitHub par une étiquette
+# « relire:<relecteur> » (« relire:codex », « relire:principal »…) : ces étiquettes se créent à la main dans le dépôt
+# GitHub, l'outil ne les crée pas.
+# Ce que le projet ajoute aux consignes du relecteur (ses règles, son modèle de menace) : un fichier texte de son dépôt,
+# chemin relatif, lu au commit relu.
+#consignes = ""
+
+[outil]
+# Pour un projet dont le DÉPÔT décrit sa propre installation d'atboard (ses réglages, ses modules, un installateur qui
+# fixe la version à poser). `chemins` : une expression régulière sur les chemins de ce dépôt, lue depuis le DÉBUT du
+# chemin (« outil/ ») ; une fusion qui y touche se met en service au geste du propriétaire, par `installer`, un
+# programme de ce dépôt (« outil/install.sh », lancé depuis l'arbre principal avec ATBOARD_CONFIG ; il peut appeler
+# l'install.sh d'atboard). Vides : la page ne suit pas l'installation, et install.sh n'en note rien.
+#chemins = ""
+#installer = ""
+
+[modules]
+# Ce que le projet ajoute à l'outil (atboard/socle/modules.py) : des dossiers à ajouter au chemin de Python, et les noms
+# des paquets à y charger au démarrage. Ce code tourne avec les droits de l'outil.
+#chemins = []
+#noms = []
+
+[discord]
+# Facultatif (atboard/discord/README.md) : sans salon ni jeton, rien n'est publié et rien n'échoue.
+#serveur = ""                 # l'identifiant du serveur
+# clé = identifiant du salon : { taches = "…", alertes = "…", brief = "…", relecture = "…", idees = "…" }, ou une
+# table [discord.salons].
+#salons = {}
+#env = "/etc/atboard/atboard.discord.env"   # DISCORD_BOT_TOKEN=…, lisible du seul compte de l'outil
+
+[chemins]
+# Où l'outil se pose et ce qu'il écrit. Presque tout porte le préfixe : rien à régler pour une seconde installation.
+#installation = "/usr/local/lib/atboard-dev"      # les versions installées ; le lien `courant` mène à celle en service
+#libexec = "/usr/local/libexec/atboard"           # les lanceurs, là où les unités les cherchent
+#etat = "/var/lib/atboard-taches"                 # les tâches, les relectures, les fichiers joints, les sessions (0700)
+#etat_discord = "/var/lib/atboard-discord"        # ce que les automatismes de Discord retiennent
+#sessions = "/run/atboard-taches"                 # le tmux caché des sessions, ce qu'elles attendent du propriétaire
+#rc = "/run/atboard-rc"                           # les serveurs Remote Control, un par compte
+#apercu = "/run/atboard-apercu.json"              # l'état de l'aperçu, écrit par le module du projet qui le sert
+#apercu_actif = "/run/atboard-apercu-actif"       # le témoin de l'aperçu servi, que lit nginx
+#verrou = "/run/lock/atboard-heavy.lock"          # le verrou des traitements lourds
+# Deux dossiers de la machine, que le préfixe ne change pas.
+#relectures = "/var/tmp"                          # où une relecture pose son worktree, le temps de relire
+#docker = "/var/lib/docker"                       # le `data-root` de Docker, lu pour dire ce qui tourne sur la machine

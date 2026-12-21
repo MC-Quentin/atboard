@@ -1,0 +1,14 @@
+[Unit]
+Description=atboard (@PREFIXE@) — bilan du jour des tâches et des PR, dans Discord (facultatif)
+Documentation=file://@OUTIL@/atboard/discord/README.md
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=root
+Environment=HOME=@DOMICILE@
+Environment=ATBOARD_CONFIG=@CONFIG@
+WorkingDirectory=@OUTIL@
+ExecStart=@PYTHON@ -m atboard.pr.suivi --bilan
+TimeoutStartSec=5min

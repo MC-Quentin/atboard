@@ -1,0 +1,191 @@
+{
+ "historique": [
+  "feat(liste): le panneau des filtres se range sous la recherche (#42)",
+  "fix(liste): le tri revient à l'ordre d'origine au troisième clic (#41)",
+  "feat(rapports): onglet Semaine, jour par jour (#39)",
+  "docs: décisions de la semaine",
+  "perf(liste): moitié moins de lignes dessinées hors écran (#38)",
+  "feat(notes): répondre à une note depuis la liste (#37)",
+  "chore: version 1.4.1",
+  "fix(api): recherche d'un nom sans accent (#36)",
+  "feat(admin): page Journal (#35)",
+  "refactor(liste): une seule horloge d'animation (#34)",
+  "feat(import): fichiers CSV par glisser-déposer (#33)",
+  "chore: version 1.4.0",
+  "fix(liste): filtre gardé au retour (#32)",
+  "feat(compte): inscription en une page (#31)",
+  "fix(compte): le courriel de bienvenue part une seule fois (#30)",
+  "feat(factures): numéro de facture dans le nom du PDF (#29)",
+  "fix(factures): total arrondi au centime (#28)",
+  "feat(clients): fiche d'un client avec ses dernières commandes (#27)",
+  "fix(clients): le téléphone accepte les espaces (#26)",
+  "test(api): les erreurs 404 ont un corps JSON",
+  "feat(api): limite de requêtes par compte (#25)",
+  "fix(api): délai de réponse des recherches longues (#24)",
+  "docs(api): exemples pour chaque route",
+  "feat(commandes): suivi d'une commande par étapes (#23)",
+  "fix(commandes): une commande annulée ne compte plus dans le total (#22)",
+  "perf(api): cache des pays et des devises (#21)",
+  "chore: version 1.3.2",
+  "feat(admin): journal des connexions (#20)",
+  "fix(admin): un rôle retiré prend effet tout de suite (#19)",
+  "feat(rapports): chiffre d'affaires par mois (#18)",
+  "fix(rapports): le mois en cours s'arrête à aujourd'hui (#17)",
+  "refactor(api): une seule fonction pour les dates",
+  "feat(produits): photo d'un produit, recadrée au carré (#16)",
+  "fix(produits): le stock ne descend plus sous zéro (#15)",
+  "feat(produits): catégories sur deux niveaux (#14)",
+  "ci: les tests tournent sur chaque PR",
+  "feat(compte): changer d'adresse avec confirmation (#13)",
+  "feat(compte): mot de passe de douze caractères au moins",
+  "fix(compte): le mot de passe accepte les espaces",
+  "feat(admin): forcer le changement de mot de passe",
+  "docs: règles des mots de passe",
+  "fix(compte): déconnexion sur tous les appareils (#12)",
+  "chore: version 1.3.1",
+  "feat(devis): transformer un devis en facture (#11)",
+  "fix(devis): la remise s'applique avant la taxe (#10)",
+  "feat(devis): modèle de devis par défaut (#9)",
+  "docs: guide d'installation",
+  "feat(paiements): relance automatique des impayés (#8)",
+  "fix(paiements): un paiement partiel reste visible (#7)",
+  "perf(rapports): les totaux se calculent en base (#6)",
+  "feat(accueil): les trois chiffres du jour (#5)",
+  "fix(accueil): le graphique tient sur un petit écran (#4)",
+  "chore: version 1.3.0",
+  "feat(stock): alerte quand un produit passe sous son seuil (#3)",
+  "fix(stock): l'inventaire garde les quantités saisies (#2)",
+  "feat(socle): premier écran, comptes et produits (#1)"
+ ],
+ "titres": {
+  "tache/export-csv": [
+   "Export CSV de la liste",
+   "La liste s'exporte en CSV, avec les filtres en cours."
+  ],
+  "tache/tri-colonnes": [
+   "Tri : un clic sur l'en-tête trie la colonne",
+   "Le premier clic trie, le second inverse l'ordre."
+  ],
+  "tache/delai-de-frappe": [
+   "Recherche moins nerveuse à la frappe",
+   "La recherche attend la fin de la frappe."
+  ],
+  "tache/theme-sombre": [
+   "Thème sombre pour les tableaux de bord",
+   "Les graphiques et les cartes suivent le thème du système."
+  ],
+  "tache/notifications-courriel": [
+   "Notifications par courriel regroupées",
+   "Un seul courriel par jour résume les alertes."
+  ],
+  "tache/import-contacts": [
+   "Import des contacts depuis un fichier vCard",
+   "Les doublons sont fusionnés à l'import."
+  ],
+  "tache/mot-de-passe-oublie": [
+   "Mot de passe oublié : lien valable une heure",
+   "Le lien de réinitialisation expire après une heure."
+  ],
+  "tache/pagination-factures": [
+   "Pagination de la liste des factures",
+   "Cinquante factures par page, la suite au défilement."
+  ],
+  "tache/sauvegarde-nocturne": [
+   "Sauvegarde nocturne de la base",
+   "La base est copiée chaque nuit, sept copies gardées."
+  ],
+  "tache/traduction-anglais": [
+   "Traduction de l'interface en anglais",
+   "Les libellés passent par un fichier de langue."
+  ],
+  "tache/calendrier-semaine": [
+   "Vue semaine du calendrier",
+   "Les rendez-vous s'affichent sur sept jours."
+  ],
+  "codex/pieces-jointes": [
+   "Pièces jointes dans les commentaires",
+   "Un commentaire accepte des images et des PDF."
+  ]
+ },
+ "proches": [
+  [
+   "Le fichier CSV exporté depuis la liste perd les filtres que j'avais choisis.",
+   "tache/export-csv"
+  ],
+  [
+   "Le tri d'une colonne ne s'inverse pas au second clic sur son en-tête.",
+   "tache/tri-colonnes"
+  ],
+  [
+   "La recherche part à chaque lettre, elle devrait attendre la fin de la frappe.",
+   "tache/delai-de-frappe"
+  ],
+  [
+   "Les graphiques du tableau de bord restent clairs quand le thème sombre est choisi.",
+   "tache/theme-sombre"
+  ],
+  [
+   "Je reçois dix courriels de notification par jour, un seul qui résume les alertes suffirait.",
+   "tache/notifications-courriel"
+  ],
+  [
+   "L'import d'un fichier vCard crée des contacts en double.",
+   "tache/import-contacts"
+  ],
+  [
+   "Le lien du mot de passe oublié ne marche plus au bout d'une heure, c'est trop court.",
+   "tache/mot-de-passe-oublie"
+  ],
+  [
+   "La liste des factures devrait charger la page suivante au défilement, pas d'un coup.",
+   "tache/pagination-factures"
+  ],
+  [
+   "En thème sombre, les chiffres des tableaux sont illisibles.",
+   "tache/theme-sombre"
+  ],
+  [
+   "Les contacts importés d'un fichier perdent leur numéro.",
+   "tache/import-contacts"
+  ],
+  [
+   "Le calendrier de la semaine oublie les rendez-vous de sept heures.",
+   "tache/calendrier-semaine"
+  ]
+ ],
+ "manques": [
+  "Dans un commentaire, je voudrais joindre aussi des fichiers audio, pas seulement des PDF.",
+  "Vérifie chaque matin que la copie de la veille se restaure vraiment.",
+  "Traduis aussi les libellés des boutons en anglais."
+ ],
+ "etrangers": [
+  "La recherche ne trouve pas les clients dont le nom porte un tiret.",
+  "Ajoute le numéro de TVA sur la fiche d'un fournisseur.",
+  "Le site est lent dans Firefox quand j'ouvre la page des commandes.",
+  "Passe la page d'accueil en deux colonnes sur une tablette.",
+  "Le bouton Enregistrer reste gris après une erreur de saisie.",
+  "Écris un test pour le calcul de la remise sur un devis.",
+  "Mets à jour les dépendances et dis-moi ce qui casse.",
+  "Pourquoi la CI met-elle dix minutes depuis hier ?",
+  "Le total d'une commande ne compte pas les frais de port.",
+  "Ajoute un export PDF des devis.",
+  "La liste des clients ne se charge pas sur mon téléphone.",
+  "Le calendrier ne montre pas les jours fériés.",
+  "Range les produits par catégorie dans le menu.",
+  "Un client supprimé reste dans les rapports du mois.",
+  "Renomme la colonne « Montant » en « Total TTC » dans les rapports.",
+  "L'adresse de livraison n'est pas reprise sur la facture.",
+  "Analyse ce journal d'erreurs.",
+  "Le graphique du chiffre d'affaires s'arrête en novembre.",
+  "Supprime le vieux module de statistiques, plus personne ne s'en sert.",
+  "Fais une relecture de la sécurité des routes de l'API.",
+  "Le stock d'un produit passe en négatif après un retour.",
+  "Regarde pourquoi la page Journal est vide depuis ce matin.",
+  "Au bout d'une heure sans rien faire, on me redemande mon mot de passe.",
+  "La sauvegarde d'un brouillon de facture échoue quand la base est occupée.",
+  "Exporte la liste des factures impayées en PDF chaque lundi.",
+  "Le rapport du mois compte deux fois les commandes annulées puis rétablies. Je l'ai vu sur trois clients : le total affiché dépasse la somme des lignes, et l'écart est toujours le montant d'une commande rétablie. Regarde d'abord comment le total est calculé en base, puis si l'annulation retire bien la ligne. Ne change rien au calcul des taxes, qui est juste. Quand c'est trouvé, écris un essai qui le montre. Et au passage : l'export CSV de la liste perd ses filtres.",
+  "Corrige le tri",
+  "Autre chose."
+ ]
+}

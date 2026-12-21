@@ -1,0 +1,130 @@
+"""Les processus, et ce que chacun fait vraiment : un `node …/vitest.mjs` est « Tests »."""
+
+import os
+import re
+import time
+
+from atboard.machine import mesure
+from atboard.socle import commun
+
+HZ = os.sysconf("SC_CLK_TCK")
+PAGE_OCTETS = os.sysconf("SC_PAGE_SIZE")
+
+
+class Processus:
+    __slots__ = ("pid", "ppid", "nom", "debut", "cpu", "mo", "argv", "cgroup", "tics")
+
+    def __init__(self, pid, ppid, nom, debut, cpu, mo, argv, cgroup, tics=0):
+        self.pid, self.ppid, self.nom, self.debut, self.tics = pid, ppid, nom, debut, tics
+        self.cpu, self.mo, self.argv, self.cgroup = cpu, mo, argv, cgroup
+
+
+_argv = {}  # (pid, démarrage, nom) → argv : relire la ligne de commande d'un processus parti en swap peut attendre
+
+
+def processus():
+    """{pid: Processus}, sans les fils du noyau."""
+    global _argv
+    uptime = float((commun.lire("/proc/uptime").split() or ["0"])[0])
+    boot, out, vus = time.time() - uptime, {}, {}
+    for entry in os.listdir("/proc"):
+        if not entry.isdigit():
+            continue
+        head, _, tail = commun.lire(f"/proc/{entry}/stat").rpartition(")")
+        fields = tail.split()
+        if len(fields) < 22 or fields[1] == "2" or entry == "2":
+            continue
+        pid, nom = int(entry), head.partition("(")[2]
+        key = (pid, fields[19], nom)
+        argv = _argv.get(key)
+        if argv is None:
+            argv = [a for a in commun.lire(f"/proc/{entry}/cmdline").split("\0") if a]
+        vus[key] = argv
+        size = commun.lire(f"/proc/{entry}/statm").split()
+        private = (int(size[1]) - int(size[2])) * PAGE_OCTETS if len(size) > 2 else 0
+        out[pid] = Processus(pid, int(fields[1]), nom, boot + int(fields[19]) / HZ, sum(map(int, fields[11:15])) / HZ,
+                             private / mesure.MO, argv, commun.lire(f"/proc/{entry}/cgroup").strip().partition("::")[2], int(fields[19]))  # fmt: skip
+    _argv = vus
+    return out
+
+
+def enfants(procs):
+    out = {}
+    for p in procs.values():
+        out.setdefault(p.ppid, []).append(p.pid)
+    return out
+
+
+def arbre(pid, fils):
+    """Ce processus et tous ses descendants."""
+    out, todo = [], [pid]
+    while todo:
+        current = todo.pop()
+        out.append(current)
+        todo.extend(fils.get(current, ()))
+    return out
+
+
+AVEC_VALEUR = {"-r", "--require", "--import", "--loader", "--experimental-loader", "-C", "--conditions"}
+
+
+def programme(argv):
+    """(nom, arguments) de ce qui tourne vraiment : `node --max-old… /x/node_modules/vitest/vitest.mjs --run` → vitest.
+    Un shell qui cite une commande, ou `node -e`, n'est pas cette commande."""
+    if len(argv) == 1 and " " in argv[0]:  # npm réécrit son titre en une seule chaîne : « npm ci --prefer-offline »
+        argv = argv[0].split()
+    if not argv:
+        return None, []
+    nom, reste = os.path.basename(argv[0]), list(argv[1:])
+    if nom in ("node", "nodejs", "bun", "bash", "sh", "env") or re.fullmatch(r"python[\d.]*", nom):
+        while reste and reste[0].startswith("-"):
+            option = reste.pop(0)
+            if option in ("-c", "-e", "--eval", "-p", "--print", "-"):
+                return None, []
+            if option in AVEC_VALEUR and reste:
+                reste.pop(0)
+        if not reste:
+            return None, []
+        chemin = reste.pop(0)
+        nom = os.path.basename(chemin)
+        if "/node_modules/" in chemin and "/.bin/" not in chemin:
+            paquet = chemin.rsplit("/node_modules/", 1)[1].split("/")
+            nom = "/".join(paquet[:2]) if paquet[0].startswith("@") else paquet[0]
+            if nom == "typescript":  # tsc, ou tsserver : le serveur permanent d'un éditeur n'est pas une passe de types
+                nom = os.path.basename(chemin).removesuffix(".js").lstrip("_")
+            if nom == "npm" and os.path.basename(chemin).startswith("npx"):
+                nom = "npx"
+    return nom, reste
+
+
+def outil(nom, args):
+    """(genre, titre) d'un programme lourd, ou None."""
+    if nom in ("svelte-check", "tsc"):
+        return "types", "Types"
+    if nom == "vitest":
+        return "tests", "Tests"
+    if nom == "eslint":
+        return "lint", "ESLint"
+    if nom == "vite":
+        if not args or args[0] != "build":
+            return "serveur", "Serveur Vite"
+        return "build", "Build"
+    if nom in ("npm", "npx"):
+        words = [a for a in args if not a.startswith("-")]
+        if nom == "npx" or words[:1] in (["exec"], ["x"]):
+            words = words if nom == "npx" else words[1:]
+            return outil(words[0].rsplit("@", 1)[0] if words[0].rfind("@") > 0 else words[0], words[1:]) if words else None
+        if words[:1] and words[0] in ("ci", "install", "i"):
+            return "dependances", "Dépendances"
+        if words[:1] == ["test"] or words[:1] == ["run"] and words[1:] and words[1].startswith("test"):
+            return "tests", "Tests"
+        if words[:1] == ["run"] and words[1:] and words[1].startswith("build"):
+            return "build", "Build"
+        return None
+    if re.fullmatch(r"(google-)?chrom(e|ium)(-browser|-headless-shell)?|headless_shell|firefox(-esr)?", nom or ""):
+        return "captures", "Captures d'écran"
+    return None
+
+
+def est_agent(nom, args):
+    return nom in ("claude", "codex", "@openai/codex") or (nom or "").startswith("codex-")

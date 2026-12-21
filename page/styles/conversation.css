@@ -1,0 +1,153 @@
+/* La conversation et la saisie. */
+/* Conversation */
+.conv{display:flex;flex-direction:column;gap:8px;padding:10px 0 4px;min-height:100%;justify-content:flex-end}
+.conv .when{align-self:center;font-size:11px;font-weight:600;color:var(--muted);padding:8px 0 2px}
+.conv .note{align-self:center;font-size:12px;color:var(--muted)}
+.bulle{max-width:88%;font-size:15px;line-height:1.45;overflow-wrap:anywhere}
+.bulle.moi{align-self:flex-end;padding:9px 13px;border-radius:18px 18px 5px 18px;background:color-mix(in srgb,var(--accent) 26%,var(--surface))}
+.bulle.agent{display:block;align-self:flex-start;max-width:100%;padding:2px 0;border-radius:0;background:none;box-shadow:none}
+.bulle.envoi{opacity:.6}
+.bulle .vues{display:flex;flex-wrap:wrap;gap:6px}
+.bulle .vues+*,.bulle .pieces+.md{margin-top:6px}
+.pieces{display:flex;flex-direction:column;align-items:flex-start;gap:6px}
+.piece{display:flex;align-items:center;gap:7px;max-width:100%;min-height:44px;padding:4px 12px 4px 9px;border-radius:12px;background:color-mix(in srgb,var(--surface) 62%,transparent);font-size:14px;line-height:1.25;text-decoration:none}
+.piece svg{flex:none;width:20px;height:20px;color:var(--accent-ink)}
+.piece b,.fichier b{display:flex;min-width:0;font-weight:600;white-space:pre}
+.piece b span:first-child,.fichier b span:first-child{overflow:hidden;text-overflow:ellipsis}
+.piece small{flex:none;font-size:12px;color:var(--muted);white-space:nowrap}
+a.piece:active{filter:brightness(.94)}
+a.piece:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.vue{display:block;width:112px;height:112px;padding:0;border:0;border-radius:10px;overflow:hidden;background:var(--surface-2);cursor:zoom-in}
+.vue img{display:block;width:100%;height:100%;object-fit:cover}
+.vue.grande{width:100%;height:auto;cursor:zoom-out}
+.vue.grande img{height:auto;object-fit:contain}
+.vue:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.bulle.repli .md{max-height:13em;overflow:hidden;-webkit-mask-image:linear-gradient(#000 70%,transparent);mask-image:linear-gradient(#000 70%,transparent)}
+.bulle .suite{border:0;background:none;padding:4px 0;min-height:32px;color:var(--accent-ink);font-size:13px;font-weight:600;cursor:pointer}
+.md>*{margin:0 0 8px}.md>*:last-child{margin-bottom:0}
+.md ul,.md ol{padding-left:20px}.md li{margin:2px 0}.md li>ul,.md li>ol{margin:2px 0 0}
+.md del{color:var(--muted)}
+.md .h{font-weight:700;margin-top:12px}
+.md code{font:.86em var(--mono);background:var(--surface-2);border-radius:5px;padding:1px 4px}
+.md pre{font:12px/1.5 var(--mono);background:var(--surface-2);border-radius:10px;padding:9px 11px;overflow:auto}
+.md blockquote{border-left:3px solid var(--line);padding-left:10px;color:var(--muted)}
+.md .tab{overflow:auto}.md table{border-collapse:collapse;font-size:13px}
+.md th,.md td{text-align:left;vertical-align:top;padding:5px 10px 5px 0;border-bottom:1px solid var(--line)}
+.md a{color:var(--accent-ink)}
+.travail i{width:6px;height:6px;border-radius:50%;background:var(--muted);animation:beat 1.2s ease-in-out infinite}
+.travail i:nth-child(2){animation-delay:.2s}.travail i:nth-child(3){animation-delay:.4s}
+/* Saisie */
+.sheet-foot>*{flex:none}
+.sheet-foot .quick{margin:0 -14px 8px;padding:0 14px}
+.cites{display:flex;flex-direction:column;gap:4px;margin-bottom:8px;max-height:96px;overflow:auto}
+.cites div{display:flex;align-items:center;gap:6px;font-size:12px;padding-left:9px;border-left:3px solid var(--accent);color:var(--muted)}
+.cites span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cites b{color:var(--text)}
+.cites button{border:0;background:none;width:32px;height:28px;cursor:pointer;color:var(--muted);font-size:18px;line-height:1}
+.garde{display:flex;align-items:center;gap:6px;width:100%;min-height:44px;margin-bottom:4px;padding:0 0 0 9px;border:0;border-left:3px solid var(--accent);background:none;color:var(--muted);font:inherit;font-size:12px;text-align:left;cursor:pointer}
+.garde b{flex:none;color:var(--text)}
+.garde span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.write{display:flex;flex-direction:column;border-radius:22px;background:var(--surface-2)}
+.sheet-foot .write{flex:0 1 auto;min-height:0}
+.write:has(textarea:focus),.depose .write{box-shadow:inset 0 0 0 2px var(--accent)}
+.depose .write{background:color-mix(in srgb,var(--accent) 16%,var(--surface-2))}
+/* Au-delà de quelques lignes, le texte défile DANS la saisie : un tiers de ce qui se voit, clavier compris */
+.write textarea{display:block;flex:0 1 auto;width:100%;min-height:37px;max-height:34vh;max-height:34cqh;border:0;background:none;padding:11px 16px 4px;font-size:16px;line-height:22px;resize:none;outline:none;overscroll-behavior:contain}
+.write .bas{flex:none;display:flex;align-items:center;padding:0 5px 5px}
+.write .bas .vide{flex:1 1 0;min-width:0}
+.write .send{flex:none;width:44px;height:44px;border:0;border-radius:50%;background:var(--accent);color:var(--on-accent);display:grid;place-items:center;cursor:pointer}
+.write .send svg{width:20px;height:20px}
+.write .send[disabled]{opacity:.4}
+/* Sous la saisie : joindre un fichier, le modèle et la réflexion du prochain message (deux listes), la place prise dans le contexte */
+.joint{position:relative;flex:none;width:44px;height:44px;display:grid;place-items:center;border-radius:50%;color:var(--muted);cursor:pointer}
+.joint svg{width:22px;height:22px}
+.joint input{position:absolute;inset:0;width:100%;height:100%;opacity:0;pointer-events:none}
+.joint:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:-4px}
+.choix{display:flex;flex:0 1 auto;min-width:0}
+.choisi{position:relative;display:inline-flex;align-items:center;gap:3px;flex:0 1 auto;min-width:0;min-height:44px;padding:0 6px;font-size:13px;font-weight:600;color:var(--muted)}
+.choisi span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.choisi svg{flex:none;width:12px;height:12px}
+.choisi select{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;border:0;opacity:0;font-size:16px;cursor:pointer;-webkit-appearance:none;appearance:none}
+.choisi.neuf{color:var(--accent-ink)}
+.choisi:has(select:focus-visible){outline:2px solid var(--accent);outline-offset:-4px;border-radius:14px}
+.choisi .court{display:none}
+.choix .choisi:first-child{flex-shrink:0}
+@media (max-width:359px){.choix .choisi{padding:0 5px;font-size:12px}.choix .choisi svg{display:none}.choisi:has(.court) .long{display:none}.choisi .court{display:inline}}
+.ctx{flex:none;width:44px;height:44px;display:grid;place-items:center;padding:0;border:0;background:none;color:var(--muted);cursor:pointer}
+.ctx svg{width:22px;height:22px;transform:rotate(-90deg)}
+.ctx circle{fill:none;stroke-width:3}
+.ctx .fond{stroke:color-mix(in srgb,var(--muted) 28%,transparent)}
+.ctx .plein{stroke:currentColor;stroke-linecap:round}
+.ctx.wait{color:var(--wait)}.ctx.ko{color:var(--ko)}
+.ctx:focus-visible{outline:2px solid var(--accent);outline-offset:-6px;border-radius:50%}
+.cout{margin:0 4px 8px;font-size:13px;line-height:18px;color:var(--muted)}
+.cout.wait{color:color-mix(in srgb,var(--wait) 80%,var(--text))}
+/* Les fichiers du prochain message, et ce qui se lance par « / » */
+.jointes{display:flex;gap:8px;margin-bottom:8px;overflow-x:auto;scrollbar-width:none}
+.jointes>div{position:relative;flex:none;width:72px;height:72px;border-radius:12px;overflow:hidden;background:var(--surface-2)}
+.jointes img{display:block;width:100%;height:100%;object-fit:cover}
+.jointes .attente img{opacity:.45}
+.jointes>.fichier{display:flex;align-items:center;gap:8px;width:auto;max-width:232px;padding:0 34px 0 11px}
+.jointes .fichier svg{flex:none;width:22px;height:22px;color:var(--accent-ink)}
+.jointes .fichier div{display:flex;flex-direction:column;gap:2px;min-width:0}
+.jointes .fichier b{font-size:13px;line-height:1.25}
+.jointes .fichier small{display:flex;align-items:center;gap:5px;font-size:12px;color:var(--muted);white-space:nowrap}
+.jointes .fichier .tourne{width:11px;height:11px}
+.jointes button{position:absolute;top:0;right:0;width:44px;height:44px;padding:0 0 18px 18px;border:0;background:none;cursor:pointer}
+.jointes button::before{content:"×";display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:rgba(0,0,0,.6);color:#fff;font-size:16px;line-height:1}
+.cmds{display:flex;flex-direction:column;flex:0 1 auto;min-height:0;max-height:min(40cqh,232px);overflow:auto;overscroll-behavior:contain;margin-bottom:8px;border-radius:14px;background:var(--surface-2)}
+.cmds button{flex:none;display:flex;flex-direction:column;justify-content:center;gap:1px;min-height:44px;padding:6px 14px;border:0;border-top:1px solid var(--line);background:none;text-align:left;cursor:pointer}
+.cmds button:first-child{border-top:0}
+.cmds b{font-size:14px;font-weight:600}
+.cmds span{max-width:100%;font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cmds button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.quick button.autre{background:var(--surface-2);color:var(--muted)}
+/* Une tâche pas encore lancée : son titre se tape à sa place, les comptes à celle des onglets */
+#t-titre{display:block;width:100%;min-height:44px;margin:-6px 0;padding:0;border:0;border-radius:0;background:none;font:inherit;outline:none;text-overflow:ellipsis}
+#t-titre::placeholder{color:var(--text);opacity:1}
+#t-titre:focus::placeholder{color:var(--muted)}
+.tabs .comptes button{flex-direction:column;gap:1px;min-height:44px}
+.comptes small{font-variant-numeric:tabular-nums}
+.comptes small.wait{color:var(--wait)}.comptes small.ko{color:var(--ko)}.comptes small.vieux{opacity:.6}
+.conv>.chip{align-self:center}
+.brouillons{display:flex;flex-direction:column;width:100%}
+.brouillons h4{margin:0 0 4px;font-size:13px;font-weight:600;color:var(--muted)}
+.brouillon,.sujet{display:flex;align-items:center;min-width:0}
+.brouillon{border-top:1px solid var(--line)}
+.brouillon button,.sujet button{min-height:44px;border:0;background:none;text-align:left;cursor:pointer}
+.brouillon button:first-child{display:flex;flex-direction:column;justify-content:center;flex:1;gap:1px;min-width:0;min-height:56px;padding:6px 0}
+.brouillon b,.brouillon span,.sujet span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.brouillon b{max-width:100%;font-size:15px;font-weight:600}
+.brouillon span{font-size:12px;color:var(--muted)}
+.brouillon button:last-child,.sujet button:last-child{flex:none;width:44px;padding:0;margin-right:-10px;text-align:center;color:var(--muted);font-size:20px;line-height:1}
+.sujet{margin-bottom:8px;border-radius:12px;background:color-mix(in srgb,var(--accent) 14%,var(--surface))}
+.sujet button:first-child{display:flex;align-items:center;gap:8px;flex:1;min-width:0;padding:0 0 0 12px;font-size:13px}
+.sujet b{flex:none;color:var(--accent-ink)}
+.sujet button:last-child{margin-right:0}
+.brouillon button:focus-visible,.sujet button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;border-radius:10px}
+.quick button[aria-pressed="true"]{background:var(--accent);color:var(--on-accent)}
+/* Peu de hauteur (clavier ouvert, téléphone couché) : une ligne de titre, le reste aux messages et à la saisie */
+@container fiche (max-height:560px){
+  .handle,.sheet-head .kicker,.sheet-head .chips{display:none}
+  .sheet-head{align-items:center;padding-top:2px}
+  .sheet-head .grow{padding-top:0}
+  .sheet h3,.sheet[data-vue="conversation"] h3{margin:0;font-size:16px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .sheet-err{max-height:72px;overflow:auto}
+  .tabs{margin-top:0}
+  .clavier .sheet:not(.neuve) .tabs,.clavier .sheet:not(.neuve) .sheet-foot:has(textarea:not(:placeholder-shown)) .quick{display:none}
+  .clavier .neuve:has(#c-msg:not(:placeholder-shown)) .brouillons{display:none}
+  .clavier .cites{max-height:42px}
+  .clavier .sheet:has(.cites,.jointes,.garde,.sujet,.sheet-err:not([hidden])) .write textarea{max-height:24cqh}
+  .clavier .cmds{max-height:26cqh}
+  .clavier .jointes>div{height:48px}
+  .clavier .jointes>div:not(.fichier){width:48px}
+}
+.clavier .sheet-foot{padding-top:8px;padding-bottom:8px}
+body:has(.clavier) #toast{bottom:auto;top:calc(env(safe-area-inset-top) + 56px)}
+/* Téléphone couché, clavier ouvert : la saisie sur une ligne */
+@container fiche (max-height:260px){
+  .clavier .sheet-head,.clavier .sheet .tabs,.clavier .quick,.clavier .choix,.clavier .ctx,.clavier .joint,.clavier .jointes,.clavier .cmds,.clavier .garde,.clavier .sujet{display:none}
+  .clavier .write{flex-direction:row;align-items:flex-end}
+  .clavier .write textarea{flex:1 1 auto;min-height:44px;max-height:66px;padding:11px 16px}
+  .clavier .write .bas{padding:0 5px 5px 0}
+}

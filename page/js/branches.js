@@ -1,0 +1,93 @@
+// Ce qu'on sait d'une branche : sa tâche, sa conversation, ses points, si elle peut se fusionner.
+import { L } from './arbre.js';
+import { num } from './base.js';
+import { AP, D } from './etat.js';
+import { ICON } from './icones.js';
+import { APERCU, GRAVITE, RISK } from './reglages.js';
+import { short } from './textes.js';
+
+// { nom: branche } que le projet ne montre pas : un brouillon de nouvelle tâche (`neuve`, brouillons.js), une tâche qui démarre
+// (taches.js). Des branches comme les autres pour la fiche et la saisie.
+export const provisoires = {};
+export const branchByName = (n) => D.branches.find((b) => b.nom === n) || provisoires[n];
+export const sessionLive = (b) => !!(b.tache && b.tache.session);
+export const proprio = () => !!(D && D.moi && D.moi.proprietaire);
+export const convOf = (b) => (b && b.tache && b.tache.conversation) || null;
+export const attentesDe = (b) => (convOf(b) || {}).attentes || []; // ce que Claude Code attend de lui : questions à choix, autorisations (attente.js)
+
+// Écrire à l'agent : une session arrêtée se rouvre ; une session vivante doit être de celles que la machine peut joindre.
+export const canWrite = (b) => !!(proprio() && b && b.tache && (!sessionLive(b) || (convOf(b) && convOf(b).joignable)));
+
+export function urlOf(b) { // la conversation dans l'app Claude
+  const c = convOf(b);
+  if (c && c.url) return c.url;
+  if (L) for (const r of L.rows) if (r.owner === b.nom && r.c.c) return r.c.c;
+  return null;
+}
+
+// Où en est l'agent, dit à UN endroit : l'étape et la pastille d'une carte, la fiche, le détail d'un compte.
+// [couleur, en un mot, en entier, précision]
+export function agentDe(b) {
+  const c = convOf(b), t = b.tache, vif = sessionLive(b);
+  if (!t) return ['off', 'Ailleurs', 'Agent ailleurs', 'Branche sans worktree sur cette machine'];
+  if (!vif && !(t.cree && Date.now() / 1000 - t.cree < 180)) return ['off', 'Arrêté', 'Agent arrêté'];
+  if (!vif || !c) return ['now', 'Démarre', 'Agent qui démarre'];
+  const d = attentesDe(b)[0], genre = d ? d.genre : c.detail;
+  if (genre === 'autorisation') return ['wait', 'Autorisation', 'Attend ton autorisation', d && d.repondable ? '' : "À donner dans l'app Claude"];
+  if (genre === 'question' || c.question) return ['wait', 'Question', 'Attend ta réponse'];
+  if (c.detail === 'sous_agents') return ['now', 'Délègue', 'Attend ses sous-agents'];
+  if (c.detail === 'arriere_plan') return ['now', 'Patiente', 'Attend une commande', 'Une commande tourne encore : il reprendra seul'];
+  return c.etat === 'attend' ? ['ok', 'En pause', 'Agent disponible'] : ['now', 'Travaille', 'Agent au travail'];
+}
+// Depuis quand dure la conversation en cours : une autre a pu prendre le relais de celle du lancement.
+export const neeLe = (b) => (convOf(b) || {}).debut || (b.tache || {}).cree;
+// Son tour n'est pas fini : il travaille, reprendra seul, ou reste au milieu, à attendre une autorisation ou un choix.
+export const auTravail = (b) => { const c = convOf(b); return !!(sessionLive(b) && c && (c.etat === 'travaille' || c.detail)); };
+
+export function mergeable(b) { // la relecture est facultative : seule une relecture de CETTE version qui bloque empêche
+  const p = b.pr;
+  return !!(proprio() && p && p.etat === 'OPEN' && !p.brouillon && p.base === 'main' && p.tete && p.exige && RISK[p.risque] && p.ci === 'ok' && !p.conflit &&
+    !(p.relecture && p.relecture.a_jour && p.relecture.bloquantes));
+}
+
+// Ce que l'agent a déclaré du rendu : « Se voit : non », et pourquoi ; ou pourquoi sa déclaration ne compte pas.
+export function voitDe(p) {
+  const x = (APERCU && p && p.etat === 'OPEN' && p.exige) || {}; // sans aperçu, rien ne demande à être vu
+  return x.invisible ? { compte: true, texte: `Non, ${x.invisible}` } : x.ecartee ? { compte: false, texte: `«\u00a0Non\u00a0» écarté : ${x.ecartee}` } : null;
+}
+
+// Ce qui a été relevé sur une PR ouverte : contrôles en échec, conflit, remarques de la relecture. `fait` : corrigé. `encours` :
+// l'agent y travaille. La CI et le conflit sont à lui dès qu'il travaille (sa règle) ; une remarque, quand elle lui est confiée.
+export function pointsOf(b) {
+  const p = b && b.pr, out = [];
+  if (!p || p.etat !== 'OPEN') return out;
+  const travaille = auTravail(b);
+  for (const c of p.echecs || []) out.push({ id: 'ci:' + c.nom, g: 'bloquant', titre: `CI en échec : ${c.nom}`, url: c.url, encours: travaille });
+  for (const c of p.echecs_passes || []) out.push({ id: 'ci:' + c.nom, g: 'bloquant', titre: `CI en échec : ${c.nom}`, fait: c.corrige, encours: !c.corrige });
+  if (p.conflit) out.push({ id: 'conflit', g: 'bloquant', titre: 'La branche est en conflit avec main', encours: travaille });
+  const r = p.relecture;
+  ((r && r.remarques) || []).forEach((m, k) => out.push({ id: String(m.id || 'r' + k), g: GRAVITE[m.gravite] ? m.gravite : 'mineur', ref: m.id, titre: m.titre || m.texte || '', ou: m.ou || '', texte: m.texte || '', vieux: !r.a_jour, fait: !!m.corrige, encours: !!m.en_cours && travaille }));
+  return out;
+}
+export const openOf = (b) => pointsOf(b).filter((x) => !x.fait); // ceux que l'agent n'a pas encore marqués corrigés
+export const aFaire = (b) => openOf(b).filter((x) => !x.encours); // ceux que personne n'a en main
+export const blockingOf = (pts) => pts.filter((x) => x.g === 'bloquant');
+export const isPreviewed = (sha) => !!(APERCU && AP && AP.etat === 'pret' && AP.sha && AP.sha.startsWith(sha));
+
+export function labelOf(sha) {
+  const b = D.branches.find((x) => x.tete === sha && x.type !== 'dans_main');
+  if (b) return (b.pr ? `#${num(b.pr.numero)} · ` : '') + short(b.nom);
+  return sha.slice(0, 7);
+}
+
+// Cache encore chaud : reprendre maintenant relit la conversation à un dixième du prix.
+export function warmChip(b) {
+  const c = convOf(b), left = c && c.etat !== 'travaille' && c.chaud_jusqua ? c.chaud_jusqua - Date.now() / 1000 : 0;
+  return left > 0 ? `<span class="chip chaud" data-chaud="${num(c.chaud_jusqua)}" title="Cache de la conversation encore chaud">${ICON.flame}<span>${Math.ceil(left / 60)} min</span></span>` : '';
+}
+
+setInterval(() => document.querySelectorAll('[data-chaud]').forEach((el) => {
+  const left = el.dataset.chaud - Date.now() / 1000;
+  if (left <= 0) el.remove();
+  else el.lastElementChild.textContent = `${Math.ceil(left / 60)} min`;
+}), 10000);

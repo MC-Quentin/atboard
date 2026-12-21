@@ -1,0 +1,10 @@
+[Unit]
+Description=atboard (@PREFIXE@) — @DEPOT@ suit origin/main (toutes les 2 min)
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=2min
+AccuracySec=15s
+
+[Install]
+WantedBy=timers.target

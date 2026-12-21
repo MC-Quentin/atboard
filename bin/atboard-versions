@@ -1,0 +1,12 @@
+#!/usr/bin/python3
+"""Le service de la page (atboard/versions/service.py)."""
+
+import os
+import sys
+
+# Le code de CE dossier : le dépôt, ou la version installée vers laquelle mène le lien posé à l'installation.
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.realpath(__file__))))
+
+from atboard.versions import service  # noqa: E402
+
+service.main()

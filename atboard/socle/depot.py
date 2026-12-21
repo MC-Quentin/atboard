@@ -1,0 +1,76 @@
+"""Le dépôt : git, GitHub par `gh`, les worktrees des tâches."""
+
+import json
+import os
+import subprocess
+
+from atboard.socle import commun, reglages
+
+
+def git(*args, cwd=None, check=True, timeout=120):
+    return commun.run(["git", *args], cwd=cwd, check=check, timeout=timeout)
+
+
+def brut(*args, timeout=60, check=True):
+    """Ce que git écrit, blancs compris : une sortie découpée par champs peut finir par un champ vide."""
+    return commun.run(["git", *args], check=check, timeout=timeout, brut=True)
+
+
+def essayer(*args, cwd, texte=True):
+    """Ce que dit git, ou None : refusé, ou trop long (GitHub muet n'empêche pas une capture)."""
+    try:
+        done = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=texte, timeout=30)
+    except subprocess.TimeoutExpired:
+        return None
+    return done.stdout if done.returncode == 0 else None
+
+
+def has_commit(sha):
+    return bool(reglages.SHA_RE.match(sha or "")) and git("cat-file", "-t", sha, check=False, timeout=10) == "commit"
+
+
+def est_ancetre(ancien, recent):
+    """`recent` contient-il déjà ce commit ?"""
+    return commun.run(["git", "merge-base", "--is-ancestor", ancien, recent], check=False, quiet=True, timeout=10).returncode == 0
+
+
+def gh_json(*args, timeout=90):
+    return json.loads(commun.sh("gh", *args, timeout=timeout) or "null")
+
+
+def gh(*args, timeout=40):
+    """Comme gh_json, mais None si GitHub ne répond pas : une page ou un relevé s'en passe, le journal dit pourquoi."""
+    try:
+        return gh_json(*args, timeout=timeout)
+    except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
+        commun.dire(f"gh : {str(exc)[-200:] if isinstance(exc, RuntimeError) else type(exc).__name__}")
+    return None
+
+
+def worktrees():
+    """[{chemin, branche, nom}] des worktrees de tâche (sous `reglages.WT_RACINES`)."""
+    out, cur = [], {}
+    for line in git("worktree", "list", "--porcelain").splitlines() + [""]:
+        if not line:
+            if cur.get("worktree", "").startswith(reglages.WT_PREFIXES) and not os.path.basename(cur["worktree"]).startswith("_"):
+                path = cur["worktree"]
+                out.append({"chemin": path, "nom": os.path.basename(path),
+                            "branche": cur.get("branch", "").removeprefix("refs/heads/") or None})  # fmt: skip
+            cur = {}
+            continue
+        key, _, value = line.partition(" ")
+        cur[key] = value or True
+    return out
+
+
+def sans_worktree(racine, dossiers):
+    """Les dossiers de `racine` (un par tâche) dont la tâche n'a plus de worktree. Le disque fait foi, pas une liste : vide
+    ou fausse, elle effacerait les images de tout le monde. Aucun dossier de worktrees visible : rien."""
+    if not os.path.isdir(racine) or not os.path.isdir(dossiers[0]):
+        return []
+    return sorted(t for t in os.listdir(racine) if not any(os.path.isdir(os.path.join(d, t)) for d in dossiers))
+
+
+def depot_gh():
+    """Ce qui dit à `gh` de quel dépôt on parle : celui des réglages. Vide : il le lit lui-même là où on le lance."""
+    return ["--repo", reglages.DEPOT_GITHUB] if reglages.DEPOT_GITHUB else []

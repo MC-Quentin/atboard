@@ -1,0 +1,19 @@
+[Unit]
+Description=atboard (@PREFIXE@) — point quotidien du projet, dans Discord (facultatif)
+Documentation=file://@OUTIL@/atboard/discord/README.md
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=root
+Environment=HOME=@DOMICILE@
+Environment=ATBOARD_CONFIG=@CONFIG@
+Environment=PATH=@CHEMIN@
+WorkingDirectory=@OUTIL@
+ExecStart=@PYTHON@ -m atboard.discord.brief
+# Dans l'enveloppe mémoire de tous les agents, au plus bas.
+Slice=@TRANCHE@
+Nice=10
+IOSchedulingClass=idle
+TimeoutStartSec=15min

@@ -1,0 +1,123 @@
+"""Les modules d'un projet : ce qu'il ajoute à l'outil sans que l'outil le connaisse.
+
+Un module est un paquet Python du dépôt du projet, nommé dans ses réglages (`[modules]` : `chemins`, `noms`). Chargé au
+démarrage de chaque programme de l'outil, il a une fonction `brancher()` qui déclare ce qu'il apporte :
+
+    modules.commande("carte", "mon_module.carte:cmd_carte", "une ligne d'aide")   une commande `atboard carte`
+    modules.brancher("donnees", fonction)       fonction(donnees) complète ce que la page reçoit du projet
+    modules.brancher("carte", fonction)         fonction(carte, branche, tache) complète la carte d'une branche
+    modules.brancher("menage", fonction)        fonction() au ménage de la nuit
+    modules.brancher("worktree_cree", fonction)     fonction(chemin) après la création d'un worktree
+    modules.brancher("worktree_retire", fonction)   fonction(nom) après son retrait
+    modules.route("POST", "/__vue/photo", fonction, origine="app")
+                                                fonction(handler, chemin) répond à cette adresse du service de la page ; une
+                                                adresse qui finit par « / » vaut pour tout ce qui commence ainsi. `origine` dit
+                                                d'où la requête doit venir, et le service la garde AVANT d'appeler la fonction :
+                                                « page » (défaut) : comme les routes de la page (une session ; en écriture,
+                                                l'origine de la page et le propriétaire) ; « app » : depuis l'app du projet, à
+                                                son origine à elle (une session, l'origine de l'app, jamais un autre site) — la
+                                                fonction vérifie ce qui lui est propre
+                                                Depuis l'app, nginx ne relaie au service que les adresses « /__vue/… » : une
+                                                route « app » s'y range. Il y dit, lui seul, ce que ce navigateur regarde
+                                                (l'en-tête `X-Atboard-Vue`), et le service refuse une route « app » qui n'en vient
+                                                pas : sa fonction le lit dans handler.vue (« main », ou « apercu.<adresse> »).
+                                                La fonction trouve qui demande dans handler.compte et handler.proprietaire,
+                                                lit le corps par handler.read_body(limite) ou handler.corps(), répond par
+                                                handler.send(code, corps) (versions/service.py)
+    modules.declarer("apercu")                  ce que le projet sait faire en plus, et que la page montre alors : « apercu »
+                                                (servir un commit à l'essai), « captures » (des images avant/après)
+
+Dans le crochet de création d'un worktree, ce qu'un module écrit sur sa sortie va à la sortie d'erreur : celle du crochet
+est le chemin du worktree, et rien d'autre.
+
+Un module qui échoue ne casse pas l'outil : son erreur est dite, et l'outil continue sans ce qu'il apportait.
+"""
+
+import importlib
+import sys
+
+from atboard.socle import commun, reglages
+
+POINTS = ("donnees", "carte", "menage", "worktree_cree", "worktree_retire")
+_branches = {point: [] for point in POINTS}
+_commandes = {}  # nom → (« module:fonction », aide)
+_routes = []  # (méthode, adresse, fonction, origine)
+ORIGINES = ("page", "app")
+_capacites = set()
+CAPACITES = ("apercu", "captures")
+_charges = False
+
+
+def commande(nom, chemin, aide=""):
+    _commandes[nom] = (chemin, aide)
+
+
+def brancher(point, fonction):
+    if point not in _branches:
+        raise ValueError(f"point inconnu : {point}")
+    _branches[point].append(fonction)
+
+
+def declarer(capacite):
+    if capacite not in CAPACITES:
+        raise ValueError(f"capacité inconnue : {capacite}")
+    _capacites.add(capacite)
+
+
+def capacites():
+    """Ce que les modules du projet ont déclaré savoir faire."""
+    charger()
+    return frozenset(_capacites)
+
+
+def route(methode, adresse, fonction, origine="page"):
+    if origine not in ORIGINES:
+        raise ValueError(f"origine inconnue : {origine}")
+    _routes.append((methode.upper(), adresse, fonction, origine))
+
+
+def charger():
+    """Importe les modules du projet, une fois. Rien n'est chargé sans réglage : les tests et un outil nu n'en ont pas."""
+    global _charges
+    if _charges:
+        return
+    _charges = True
+    for chemin in reglages.MODULES_CHEMINS:
+        if chemin not in sys.path:
+            sys.path.insert(0, chemin)
+    for nom in reglages.MODULES_NOMS:
+        try:
+            importlib.import_module(nom).brancher()
+        except Exception as exc:  # noqa: BLE001  le module d'un projet ne doit jamais empêcher l'outil de démarrer
+            commun.dire(f"module « {nom} » pas chargé : {type(exc).__name__} : {exc}")
+
+
+def commandes():
+    """{nom: (« module:fonction », aide)} des commandes qu'ajoutent les modules."""
+    charger()
+    return dict(_commandes)
+
+
+def appeler(point, *args):
+    """Appelle ce que les modules ont branché là ; l'échec de l'un est dit et n'arrête pas les autres."""
+    charger()
+    for fonction in _branches[point]:
+        try:
+            fonction(*args)
+        except Exception as exc:  # noqa: BLE001
+            commun.dire(f"module ({point}) : {type(exc).__name__} : {exc}")
+
+
+def trouver_route(methode, chemin):
+    """(fonction, origine) de ce qu'un module a branché sur cette adresse, ou None. C'est au service de garder la route
+    selon son origine avant d'appeler la fonction."""
+    charger()
+    for m, adresse, fonction, origine in _routes:
+        if m == methode and (chemin == adresse or adresse.endswith("/") and chemin.startswith(adresse)):
+            return fonction, origine
+    return None
+
+
+def branches(point):
+    charger()
+    return bool(_branches[point])

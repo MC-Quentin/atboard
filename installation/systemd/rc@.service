@@ -1,0 +1,22 @@
+[Unit]
+Description=atboard (@PREFIXE@) — sessions à la demande depuis l'app Claude, chacune dans son worktree (compte %i)
+Documentation=file://@OUTIL@/MODE_EMPLOI.md
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=forking
+User=root
+Environment=HOME=@DOMICILE@
+Environment=ATBOARD_CONFIG=@CONFIG@
+PIDFile=@RC_DIR@/%i.pid
+ExecStart=@LIBEXEC@/atboard-rc %i start
+ExecStop=@LIBEXEC@/atboard-rc %i stop
+# Toutes les sessions qu'il ouvre vivent dans l'enveloppe mémoire des agents.
+Slice=@TRANCHE@
+Restart=always
+RestartSec=30
+TimeoutStopSec=30
+
+[Install]
+WantedBy=multi-user.target

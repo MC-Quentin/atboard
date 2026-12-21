@@ -1,0 +1,109 @@
+// Le départ : un seul écouteur pour tous les boutons de la page, puis la première demande.
+import { deroulerFaites, deroulerFinis, ouvrirSousAgent } from './activite.js';
+import { arreter, ouvrirApercu, voir } from './apercu.js';
+import { L, mettreEnAvant, quitterMise, unfold } from './arbre.js';
+import { decider } from './attente.js';
+import { $, toast, unfail } from './base.js';
+import { branchByName } from './branches.js';
+import { annulerSuppression, confierBrouillon, ecarter, reprendre, reprendreBrouillons, supprimer } from './brouillons.js';
+import { deroulerCompte, deroulerSuite } from './comptes.js';
+import { renderConv } from './conversation.js';
+import { AP } from './etat.js';
+import { F, openBranch, openCommit, renderFiche } from './fiche.js';
+import { doMerge, openMerge } from './fusion.js';
+import { ouvrirCapture } from './images.js';
+import { deroulerMachine, montrerJetons, refreshTraitements } from './machine.js';
+import { citer, corriger, doRelire, renderPointsFoot } from './points.js';
+import { installer } from './outil.js';
+import { retirer } from './jointes.js';
+import { basculerDepart, quick } from './reponses.js';
+import { ACCES, PROJET } from './reglages.js';
+import { schedule, tick } from './reseau.js';
+import { ecrireDans, envoyerSansChanger, renderComposer, reprendreCote, toucherEnvoi } from './saisie.js';
+import { choisirCompte, openNewTask, reprendreDeparts } from './taches.js';
+
+document.addEventListener('click', (e) => {
+  const t = e.target;
+  const pick = (sel) => t.closest(sel);
+  let el;
+  if ((el = pick('[data-voir]'))) { e.preventDefault(); e.stopPropagation(); return voir(el.dataset.voir); }
+  if ((el = pick('[data-ouvrir]'))) { e.stopPropagation(); return ouvrirApercu(el.dataset.ouvrir); }
+  if ((el = pick('[data-merge]'))) { e.stopPropagation(); return openMerge(el.dataset.merge, el.dataset.tete); }
+  if ((el = pick('[data-capture]'))) return ouvrirCapture(el.dataset.nom, el.dataset.capture, el.dataset.mode, el.dataset.etat);
+  if ((el = pick('[data-quick]'))) return quick(el.dataset.nom, +el.dataset.quick);
+  if ((el = pick('[data-onglet]'))) {
+    if (el.dataset.nom) return openBranch(el.dataset.nom, el.dataset.onglet);
+    if (F && F.onglet !== el.dataset.onglet) { F.onglet = el.dataset.onglet; renderFiche(); $('#sheet-tabs [aria-pressed="true"]')?.focus(); }
+    return;
+  }
+  if ((el = pick('[data-corriger]'))) return corriger(el.dataset.corriger);
+  if ((el = pick('[data-citer]'))) return citer(el.dataset.citer);
+  if ((el = pick('[data-decite]'))) { F.cites.delete(el.dataset.decite); return renderComposer(branchByName(F.nom)); }
+  if ((el = pick('[data-suite]'))) { F.deplie.add(el.dataset.suite); return renderConv(); }
+  if ((el = pick('[data-relire]'))) return doRelire(el);
+  if ((el = pick('[data-point],[data-cocher]')) && !pick('a')) {
+    const id = el.dataset.point || el.dataset.cocher;
+    if (F.sel.has(id)) F.sel.delete(id); else F.sel.add(id);
+    document.querySelectorAll('[data-point]').forEach((x) => { x.checked = F.sel.has(x.dataset.point); });
+    return renderPointsFoot(branchByName(F.nom));
+  }
+  if ((el = pick('[data-account]'))) return choisirCompte(el.dataset.account);
+  if ((el = pick('#m-go'))) return doMerge(el);
+  if ((el = pick('[data-decide]'))) return decider(el, el.dataset.decide);
+  if ((el = pick('#c-send'))) return toucherEnvoi(el);
+  if ((el = pick('[data-faites]'))) return deroulerFaites(el.dataset.faites);
+  if ((el = pick('[data-sous-agent]'))) return ouvrirSousAgent(el.dataset.sousAgent);
+  if (pick('[data-finis]')) return deroulerFinis();
+  if ((el = pick('#c-ctx'))) return toast(el.dataset.dit);
+  if ((el = pick('[data-cmd]'))) return ecrireDans(`/${el.dataset.cmd} `);
+  if (pick('[data-slash]')) return ecrireDans('/');
+  if (pick('[data-reprend]')) return reprendreCote();
+  if ((el = pick('[data-brouillon]'))) return reprendre(el.dataset.brouillon);
+  if ((el = pick('[data-jeter]'))) return supprimer(el.dataset.jeter);
+  if ((el = pick('[data-confier]'))) return confierBrouillon(el.dataset.confier);
+  if ((el = pick('[data-ecarter]'))) return ecarter(el.dataset.ecarter);
+  if ((el = pick('[data-depart]'))) return basculerDepart(+el.dataset.depart);
+  if ((el = pick('[data-retire]'))) return retirer(el.dataset.retire);
+  if ((el = pick('[data-agrandir]'))) {
+    const cle = el.dataset.agrandir;
+    if (F.grandes.has(cle)) F.grandes.delete(cle); else F.grandes.add(cle);
+    return el.classList.toggle('grande', F.grandes.has(cle));
+  }
+  if ((el = pick('#new-task')) || (el = pick('[data-act="task"]'))) return openNewTask();
+  if ((el = pick('[data-compte]'))) return deroulerCompte(el.dataset.compte);
+  if (pick('[data-act="suite"]')) return deroulerSuite();
+  if (pick('[data-act="machine"]')) return deroulerMachine();
+  if ((el = pick('[data-jetons]'))) return montrerJetons(el.dataset.jetons);
+  if (pick('[data-act="recharger"]')) return schedule(0);
+  if ((el = pick('[data-act="stop"]'))) return arreter();
+  if ((el = pick('[data-act="installer"]'))) return installer(el);
+  if (pick('[data-act="neuve"]')) return location.reload();
+  if ((el = pick('[data-act="err"]'))) return unfail();
+  if (pick('[data-act="annuler-brouillon"]')) return annulerSuppression();
+  if (pick('[data-act="sans-reglage"]')) return envoyerSansChanger();
+  if ((el = pick('[data-act="mise"]'))) return quitterMise();
+  if ((el = pick('[data-mise]'))) return mettreEnAvant(el.dataset.mise, el.matches('.row') ? el : null);
+  if ((el = pick('[data-fiche]'))) { const i = L.rows.findIndex((x) => x.c.s === el.dataset.fiche); return i < 0 ? undefined : openCommit(i); } // la fusion d'une PR dépliée
+  if ((el = pick('[data-pli]'))) return unfold(el.dataset.pli);
+  if ((el = pick('[data-act="retry"]'))) return voir(AP.sha.slice(0, 12));
+  if (pick('a')) return;
+  if ((el = pick('.row[data-i],.trait[data-i]'))) return openCommit(+el.dataset.i);
+  if ((el = pick('[data-branch]'))) return openBranch(el.dataset.branch);
+});
+
+document.addEventListener('keydown', (e) => {
+  const row = e.target.closest && e.target.closest('.row[data-i],.trait[data-i]');
+  if (row && e.target === row && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); if (row.dataset.mise) mettreEnAvant(row.dataset.mise, row, true); else openCommit(+row.dataset.i); }
+});
+
+// L'onglet et l'en-tête portent le nom du projet. Sortir (le formulaire au bas de la page) ne se propose que si la page a sa
+// propre porte : aucun écouteur ne s'en mêle, c'est une navigation.
+document.title = PROJET ? `atboard · ${PROJET}` : 'atboard';
+$('#projet').textContent = PROJET ? `.${PROJET}` : '';
+$('.brand').setAttribute('aria-label', `DEV ${PROJET}`.trim());
+$('#pied').hidden = ACCES.mode !== 'proprietaire';
+
+reprendreBrouillons();
+reprendreDeparts();
+refreshTraitements();
+tick();

@@ -1,0 +1,98 @@
+"""Ce que montre la carte d'une branche : sa PR, sa tâche, sa conversation ; et l'occupation des comptes."""
+
+
+from atboard import conversations
+from atboard.captures import images
+from atboard.jetons import releve
+from atboard.pr import regles
+from atboard.relecture import points
+from atboard.socle import commun, depot, reglages, systeme
+from atboard.taches import registre
+from atboard.versions import apercus, quotas
+
+
+def pr_summary(pr):
+    ouverte = pr["state"] == "OPEN"  # close, elle n'attend plus aucun contrôle
+    notes = (commun.lire_json(reglages.SUIVI).get(str(pr["number"])) or {}).get("echecs") or [] if ouverte else []
+    return {
+        "numero": pr["number"], "titre": pr["title"], "description": conversations.extrait_pr(pr.get("body")), "etat": pr["state"], "brouillon": pr["isDraft"],
+        "url": pr["url"], "ci": regles.ci_state(pr) if ouverte else "aucune", "risque": regles.risk_of(pr), "relecture": points.review_of(pr),
+        "relecture_demande": points.review_request(pr["number"]) if ouverte else None, "controles": regles.ci_steps(pr) if ouverte else [],
+        "fork": bool(pr.get("isCrossRepository")), "tete": pr.get("headRefOid"), "base": pr.get("baseRefName"), "apercu_ouvert": pr.get("headRefOid") in apercus.previews_opened(),
+        "auteur": (pr.get("author") or {}).get("login"), "maj": pr.get("updatedAt"), "fusion": pr.get("mergedAt"),
+        "ajouts": pr.get("additions"), "retraits": pr.get("deletions"), "fichiers": pr.get("changedFiles"),
+        "echecs": regles.failed_checks(pr) if ouverte else [], "echecs_passes": regles.echecs_passes(pr, notes), "conflit": ouverte and pr.get("mergeable") == "CONFLICTING",
+    }  # fmt: skip
+
+
+def conversation_of(name, path, session):
+    """Où en est la conversation d'une tâche, pour sa carte. Un journal illisible ne prive pas la page du reste, et son
+    contenu ne va pas au journal du service."""
+    try:
+        found = conversations.resume(path, session)
+        return {**found, "joignable": bool(conversations.joignable(name))} if found else None
+    except Exception as exc:  # noqa: BLE001
+        commun.dire(f"conversation de {name} : {type(exc).__name__}")
+        return None
+
+
+def agents_info(procs, codex_busy):
+    """Sessions de tâche par compte, relecture Codex en cours (s'il sert ici), quotas."""
+    in_tasks = [(d, acc) for d, acc, argv in procs if d.startswith(reglages.WT_PREFIXES) and "remote-control" not in argv[1:2]]
+    comptes = {acc: {"sessions": sum(1 for _, a in in_tasks if a == acc), "capacite": cap,
+                     "serveur": systeme.peuple(reglages.RC_UNITE.format(acc))} for acc, cap in reglages.RC_CAPACITY.items()}  # fmt: skip
+    if reglages.CODEX_ACTIF:
+        comptes["codex"] = {"occupe": codex_busy}
+    consommes = releve.lire().get("comptes", {})
+    for acc, compte in comptes.items():
+        compte["conso"] = consommes.get(acc)
+    return {"comptes": comptes, "quotas": quotas.quotas()}
+
+
+def task_worktrees():
+    """[(nom, dossier, branche)] des worktrees de tâche qui ont une branche."""
+    return [(w["nom"], w["chemin"], w["branche"]) for w in depot.worktrees() if w["branche"]]
+
+
+def named(name, path, reg):
+    """(titre, description) d'une tâche, pour sa carte : elle dit ce qu'elle change avant même sa PR."""
+    try:
+        return conversations.presenter(reg, path)
+    except Exception as exc:  # noqa: BLE001  un journal illisible ne prive pas la page du reste
+        commun.dire(f"titre de {name} : {type(exc).__name__}")
+        return None, None
+
+
+def tenir_corrections(summary, task):
+    """Un point confié à l'agent est « en correction » jusqu'à ce que le propriétaire lui demande autre chose : sans cela, un point
+    laissé de côté le redeviendrait à chaque tour suivant."""
+    remarques = (summary.get("relecture") or {}).get("remarques") or []
+    path = next((p for n, p, _ in task_worktrees() if n == task["nom"]), None) if task and any(r["en_cours"] for r in remarques) else None
+    autre = conversations.autre_demande(path) if path else 0
+    for r in remarques:
+        r["en_cours"] = bool(path and r["en_cours"] and r["en_cours"] > autre)
+
+
+def compte_de(name, pr, task):
+    """Le compte qui porte une branche : celui de la conversation en cours, à défaut celui du lancement ; sans worktree ici, Codex
+    s'il l'a poussée (sa branche commence par « codex/ », ou sa PR est de son application) et s'il sert ici ; None si on ne sait pas."""
+    if task:
+        return (task.get("conversation") or {}).get("compte") or task.get("compte")
+    author = ((pr or {}).get("author") or {}).get("login") or ""
+    return "codex" if reglages.CODEX_ACTIF and (name.startswith("codex/") or "codex" in author.lower()) else None
+
+
+def worktree_info(procs):
+    """{branche: {nom, compte, session, conversation, jetons}} des worktrees de tâche."""
+    out, resume = {}, releve.lire()
+    for name, path, branch in task_worktrees():
+        reg = registre.reg_read(name)
+        alive = systeme.session_alive(path, procs)
+        titre, description = named(name, path, reg)
+        jetons = releve.de_tache(resume, name)
+        out[branch] = {"nom": name, "titre": titre, "description": description, "jetons": jetons,
+                       "cree": commun.epoch(reg.get("cree")) or (jetons or {}).get("debut"),
+                       "compte": reg.get("compte"), "session": alive,
+                       "conversation": conversation_of(name, path, alive),
+                       "captures": images.presenter(name)}  # fmt: skip
+    return out
