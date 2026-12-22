@@ -69,7 +69,8 @@ prête ; attendre la CI par `atboard pr-attendre` ; te laisser fusionner ; dire 
 
 ## La suivre
 
-La page montre une carte par tâche en cours : à gauche sur un grand écran, au-dessus de l'historique sur un téléphone.
+La page montre une carte par tâche en cours : à gauche de l'historique sur un ordinateur, au-dessus sur un téléphone. Cet
+ordre se change ([organiser la page](#organiser-la-page)).
 Une carte dit qui la porte, son titre, où en est l'agent et où en est sa PR.
 
 | Ce que dit la carte | Ce que cela veut dire |
@@ -229,6 +230,21 @@ marque ce qu'il corrige (`atboard corrige <N°> R1 R2`) ; la page le montre en a
 
 Une relecture consomme le quota du relecteur. Quand ce quota est épuisé, le relecteur est mis en pause jusqu'à sa
 remise à zéro. Ton projet ajoute ses propres consignes de relecture par `[relecture] consignes`.
+
+## Organiser la page
+
+La page est une grille, sur toute la largeur de l'écran : quatre colonnes sur un téléphone, huit sur une tablette, douze sur un
+ordinateur. Chaque compte, la machine, `main`, Atboard, l'aperçu, les tâches en cours et l'historique y ont leur case. Une
+petite (P) prend une colonne, une moyenne (M) deux, une grande (G) quatre, une très grande (XL) huit ; sa hauteur suit ce
+qu'elle montre.
+
+« Réglages », puis « Organiser » :
+
+- toucher P, M, G ou XL change la taille d'une case ; seules celles où elle reste lisible sont proposées ;
+- tirer sa poignée le déplace, à la souris ou au doigt ; au clavier, les flèches, une fois la poignée atteinte ;
+- « Par défaut » reprend le rangement d'origine ; « Terminé », ou Échap, rend la page.
+
+Le rangement est gardé dans ce navigateur, un par sorte d'écran : celui de l'ordinateur ne change pas celui du téléphone.
 
 ## La consommation
 

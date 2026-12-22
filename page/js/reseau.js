@@ -4,6 +4,7 @@ import { $, esc } from './base.js';
 import { render, renderAgents } from './cartes.js';
 import { AP, asked, askedMin, D, poserAP, poserAsked, poserD } from './etat.js';
 import { closeSheet } from './fiche.js';
+import { loger } from './grille.js';
 import { refreshTraitements } from './machine.js';
 import { enInstallation } from './outil.js';
 import { ACCES, APP, cle, vers } from './reglages.js';
@@ -36,7 +37,7 @@ async function refreshData() {
     $('#content').hidden = false;
     $('#new-task').hidden = false;
     $('#reglages').hidden = !(D.moi && D.moi.proprietaire);
-    if ($('#avant').firstChild) { $('.side').prepend($('#bandeau')); $('#avant').hidden = true; }
+    loger();
     render();
     checkPending();
   } catch {
@@ -100,7 +101,7 @@ export function showState(status) {
   if (status === 401 || status === 403) closeSheet();
   $('#content').hidden = true;
   $('#new-task').hidden = $('#reglages').hidden = true;
-  $('#avant').append($('#bandeau'));
+  loger();
   renderAgents();
   $('#avant').hidden = status === 401 || status === 403;
   const retry = `<button class="btn" data-act="recharger">Réessayer</button> ${versMain('sec')}`;

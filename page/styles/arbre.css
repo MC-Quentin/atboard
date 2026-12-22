@@ -1,12 +1,12 @@
 /* L'historique : recherche, arbre, repère collé en haut. */
 /* Recherche */
-.search{position:relative;margin:0 0 10px}
-.search input{width:100%;height:44px;border:0;border-radius:12px;background:var(--surface);box-shadow:var(--shadow),inset 0 0 0 1px var(--line);padding:0 40px 0 38px;font-size:16px;outline:none}
-.search input:focus{box-shadow:var(--shadow),inset 0 0 0 2px var(--accent)}
+.search{position:relative}
+.search input{width:100%;height:44px;border:0;border-radius:12px;background:var(--surface-2);padding:0 40px 0 38px;font-size:16px;outline:none}
+.search input:focus{box-shadow:inset 0 0 0 2px var(--accent)}
 .search svg{position:absolute;left:12px;top:13px;width:18px;height:18px;color:var(--muted)}
 .search button{position:absolute;right:2px;top:0}
 /* Arbre */
-#graph{background:var(--surface);border-radius:var(--r);box-shadow:var(--shadow);overflow:hidden}
+#graph{border-radius:0 0 var(--r) var(--r);overflow:hidden}
 .row{display:flex;align-items:center;height:52px;cursor:pointer;-webkit-tap-highlight-color:transparent}
 @media (hover:hover){.row:hover{background:var(--surface-2)}}
 .row:active,.row:focus-visible{background:var(--surface-2);outline:none}
@@ -31,14 +31,14 @@ button.tag,.quoi{position:relative;border:0;font-family:inherit;cursor:pointer}
 .meta2 .nb{display:inline-flex;align-items:center;gap:3px}
 .meta2 .nb svg{width:12px;height:12px;transition:transform .15s}
 .row[aria-expanded="true"] .nb svg{transform:rotate(180deg)}
-@media (max-width:599px){.quoi .dans{display:none}}
+@container widget (max-width:599px){.quoi .dans{display:none}}
 button.tag::before,.quoi::before{content:"";position:absolute;inset:-9px -5px} /* au doigt : plus haut que l'étiquette */
 @media (hover:hover){button.tag:hover,.quoi:hover{text-decoration:underline}}
 .day{display:flex;align-items:flex-end;height:36px}
 /* Le repère collé en haut : la date et les versions de ce qu'on lit ; au-dessus, la PR mise en avant */
-#repere{position:sticky;top:calc(env(safe-area-inset-top) + var(--top));z-index:4;margin-bottom:-36px;background:var(--surface);
-  border-radius:var(--r) var(--r) 0 0;overflow:hidden}
-#repere.colle{border-radius:0;box-shadow:0 1px 0 var(--line),0 6px 14px -10px rgba(0,0,0,.35)}
+#repere{position:sticky;top:calc(env(safe-area-inset-top) + var(--top));z-index:4;margin-bottom:-36px;background:var(--surface);overflow:hidden}
+.boite #repere{top:0}
+#repere.colle{box-shadow:0 1px 0 var(--line),0 6px 14px -10px rgba(0,0,0,.35)}
 #repere .ici{display:flex;align-items:center;gap:12px;height:36px;padding:0 14px;font-size:12px;white-space:nowrap}
 #repere .ici b{flex:none;font-weight:600;color:var(--muted)}
 #repere.colle .ici b{color:var(--text)}
