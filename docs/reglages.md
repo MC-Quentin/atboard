@@ -61,25 +61,42 @@ domaine = "example.org"
 
 ## `[comptes.<nom>]`
 
-Un compte, c'est un abonnement à Claude et le dossier où Claude Code range ce qui est à lui. Une table par compte ;
-la première est le compte par défaut. Le nom est une minuscule suivie de minuscules ou de chiffres (21 caractères au
-plus), et jamais `codex` ni `github`. Sans aucune table, l'installation a un seul compte, `principal`.
+Un compte, c'est un abonnement chez l'un des quatre connecteurs et le dossier où le programme de son éditeur range ce qui
+est à lui. Autant de comptes que tu veux par connecteur. Le premier compte Claude est le compte par défaut. Le nom de la
+table est une minuscule suivie de minuscules ou de chiffres (21 caractères au plus), et jamais `codex` ni `github`. Sans
+aucune table, l'installation a un seul compte, `principal`.
 
-On se connecte **soi-même** à chaque compte, une fois : depuis la page (« Réglages », en haut), ou sur la machine par
-`claude`, puis `/login` (pour un autre compte que le premier : `CLAUDE_CONFIG_DIR=<son dossier> claude`).
+| `connecteur` | Le programme | Son dossier | Se connecter sur la machine |
+| --- | --- | --- | --- |
+| `"claude"` | Claude Code (`claude`) | `CLAUDE_CONFIG_DIR`, `~/.claude` | `claude`, puis `/login` |
+| `"chatgpt"` | Codex (`codex`) | `CODEX_HOME`, `~/.codex` | `codex login` |
+| `"mistral"` | Vibe (`vibe`) | `VIBE_HOME`, `~/.vibe` | `vibe --setup` |
+| `"gemini"` | Antigravity (`agy`) | `HOME`, `~/.gemini` | `agy login` |
 
-- `dossier` : le dossier de Claude Code pour ce compte (`CLAUDE_CONFIG_DIR`). Défaut : `<domicile>/.claude` pour le
-  premier compte, `<domicile>/.claude-<nom>` pour les suivants.
-- `capacite` (défaut `2`) : combien de sessions ce compte ouvre à la fois depuis l'app Claude, de 1 à 32.
+Un compte s'ajoute aussi dans la page (« Réglages », « Comptes ») : il n'est alors pas dans ce fichier, mais dans
+`comptes.json`, dans l'état de l'installation qui a la page, et vaut pour tous ses projets. On se connecte **soi-même** à
+chaque compte, une fois : depuis la page, ou sur la machine (pour un autre compte que le premier, le dossier devant :
+`CLAUDE_CONFIG_DIR=<son dossier> claude`).
+
+- `connecteur` (défaut `"claude"`) : l'un des quatre du tableau.
+- `sigle` (défaut : tiré du nom) : trois lettres ou chiffres au plus, ce que la page montre partout où la place manque.
+  Deux comptes n'ont jamais le même. Celui choisi dans la page passe devant celui-ci.
+- `dossier` : le dossier du programme pour ce compte. Défaut : le dossier du programme pour le premier compte de ce
+  connecteur, le même suivi de `-<nom>` pour les autres (`<domicile>/.claude-<nom>`).
+- `autonomie` (défaut `"prudente"`) : hors de Claude, ce que l'agent fait sans demander. Ces programmes n'ont personne à qui
+  poser une question pendant qu'ils travaillent ici. `"prudente"` : leur mode qui juge chaque action et refuse ce qui est
+  risqué. `"totale"` : sans aucune garde, pour une machine qui n'a rien d'autre à protéger.
+- `capacite` (défaut `2`) : Claude seulement ; combien de sessions ce compte ouvre à la fois depuis l'app Claude, de 1 à 32.
   `0` : aucune. Ce compte n'a alors pas de serveur Remote Control pour ce projet ; ses tâches se lancent de la page ou
   par la commande. Deux projets sur une petite machine : un seul garde ses serveurs, et leurs sessions ne s'ajoutent pas.
-- `modeles` (défaut `["opus", "sonnet", "haiku"]`) : les modèles que ce compte accepte, le premier d'abord. Ce sont
-  des alias : chacun suit la dernière version de sa famille.
+- `modeles` (défaut `["opus", "sonnet", "haiku"]` pour Claude, vide ailleurs) : les modèles que ce compte accepte, le
+  premier d'abord. Ceux de Claude sont des alias : chacun suit la dernière version de sa famille. Vide : Codex dit les
+  siens ; Vibe et Antigravity prennent le leur, et la page n'en propose pas.
 - `nom` (défaut : le nom de la table, avec une majuscule) : le nom affiché.
-- `abonnement` (défaut `"Claude"`) : ce que la page en dit (« Claude Max », « Claude Pro »…). C'est un libellé :
+- `abonnement` (défaut : le nom du connecteur) : ce que la page en dit (« Claude Max », « Claude Pro »…). C'est un libellé :
   l'outil ne vérifie pas l'abonnement.
-- `defaut` (défaut `{ modele = <le premier de modeles>, effort = "high" }`) : ce qu'une tâche prend sans choix. Les
-  efforts de réflexion : `low`, `medium`, `high`, `xhigh`, `max`.
+- `defaut` (défaut `{ modele = <le premier de modeles>, effort = "high" }` pour Claude ; ailleurs, ce que le programme prend
+  de lui-même) : ce qu'une tâche prend sans choix. Les efforts de réflexion : `low`, `medium`, `high`, `xhigh`, `max`.
 
 ## `[machine]`
 
@@ -102,6 +119,7 @@ On se connecte **soi-même** à chaque compte, une fois : depuis la page (« Ré
 
 - `claude` (défaut vide) : le programme de Claude Code. Vide : celui du `PATH`, sinon `<domicile>/.local/bin/claude`.
 - `codex` (défaut vide) : le programme de Codex. Vide : celui du `PATH`, sinon là où il se pose d'habitude.
+- `vibe`, `agy` (défaut vides) : de même pour Vibe et Antigravity.
 - `commande` (défaut `"/usr/local/bin/atboard"`) : la commande de cette installation, un lien vers la version en
   service. Avec un autre préfixe, le défaut devient `/usr/local/bin/atboard-<préfixe>`. Son nom est celui que disent
   l'aide, les messages de l'outil et ce qu'il écrit aux agents : avec `/usr/local/bin/atboard-jeu`, ils lisent
@@ -109,9 +127,12 @@ On se connecte **soi-même** à chaque compte, une fois : depuis la page (« Ré
 
 ## `[codex]`
 
-Codex est facultatif. S'il est installé et connecté par toi (« Réglages » de la page, ou `codex login`), il relit des PR et son quota se montre.
+Le compte ChatGPT que Codex tient déjà dans `~/.codex`, nommé `codex` : il est là sans rien régler. Il est facultatif :
+Codex installé et connecté par toi (« Réglages » de la page, ou `codex login`), il prend des tâches, relit des PR, et son
+quota se montre. Un autre compte ChatGPT est un compte comme les autres (`[comptes.<nom>]`, `connecteur = "chatgpt"`).
 
-- `actif` (défaut `true`) : `false` retire Codex de la page et des relecteurs.
+- `actif` (défaut `true`) : `false` retire ce compte.
+- `modeles` (défaut `[]`), `autonomie` (défaut `"prudente"`) : comme pour un compte, plus haut.
 - `abonnement` (défaut `"ChatGPT"`) : ce que la page en dit.
 - `sessions` (défaut `"<domicile>/.codex/sessions"`) : où Codex range ses journaux.
 
@@ -215,6 +236,11 @@ Pour un projet dont le **dépôt** décrit sa propre installation d'Atboard.
   principal avec `ATBOARD_CONFIG`.
 
 Vides : la page ne suit pas l'installation.
+
+- `depot` (défaut vide) : le dépôt GitHub d'Atboard (`compte/depot`) où la page cherche une version plus récente que
+  celle qui tourne. Vide : celui du clone d'où `install.sh` a été lancé. Un autre installateur note lui-même ce qu'il a
+  posé, dans `source.json` à la racine de la version : `{"depot": "compte/depot", "commit": "<les 40 caractères>"}`. Sans ce
+  fichier, la page dit qu'elle ne sait pas.
 
 ## `[modules]`
 
