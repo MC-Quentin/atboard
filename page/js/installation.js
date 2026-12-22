@@ -10,9 +10,41 @@ export const INSTALLATION = {
   "prefixe": "atboard",
   "commande": "atboard",
   "app": "https://dev.example.org:8443",
+  "connecteurs": {
+    "claude": {
+      "nom": "Claude",
+      "agent": "Claude Code",
+      "programme": "claude",
+      "installer": "https://code.claude.com/docs",
+      "pret": true
+    },
+    "chatgpt": {
+      "nom": "ChatGPT",
+      "agent": "Codex",
+      "programme": "codex",
+      "installer": "https://developers.openai.com/codex",
+      "pret": true
+    },
+    "mistral": {
+      "nom": "Mistral",
+      "agent": "Vibe",
+      "programme": "vibe",
+      "installer": "https://docs.mistral.ai/mistral-vibe",
+      "pret": true
+    },
+    "gemini": {
+      "nom": "Gemini",
+      "agent": "Antigravity",
+      "programme": "agy",
+      "installer": "https://antigravity.google/docs",
+      "pret": true
+    }
+  },
   "comptes": {
     "principal": {
       "nom": "Principal",
+      "sigle": "Pri",
+      "connecteur": "claude",
       "abonnement": "Claude Max",
       "modeles": [
         "fable",
@@ -24,10 +56,13 @@ export const INSTALLATION = {
         "modele": "opus",
         "effort": "xhigh"
       },
-      "capacite": 4
+      "capacite": 4,
+      "pret": true
     },
     "second": {
       "nom": "Second",
+      "sigle": "Sec",
+      "connecteur": "claude",
       "abonnement": "Claude Pro",
       "modeles": [
         "opus",
@@ -38,19 +73,32 @@ export const INSTALLATION = {
         "modele": "opus",
         "effort": "medium"
       },
-      "capacite": 2
+      "capacite": 2,
+      "pret": true
+    },
+    "codex": {
+      "nom": "ChatGPT",
+      "sigle": "GPT",
+      "connecteur": "chatgpt",
+      "abonnement": "ChatGPT Plus",
+      "modeles": [
+        "gpt-6-sol",
+        "gpt-6-luna"
+      ],
+      "defaut": {
+        "modele": "",
+        "effort": ""
+      },
+      "capacite": 0,
+      "pret": true
     }
   },
   "compte_defaut": "principal",
-  "codex": {
-    "actif": true,
-    "abonnement": "ChatGPT Plus"
-  },
-  "relecteurs": {
-    "codex": "Codex",
-    "principal": "Principal",
-    "second": "Second"
-  },
+  "relecteurs": [
+    "codex",
+    "principal",
+    "second"
+  ],
   "efforts": [
     "low",
     "medium",

@@ -14,7 +14,8 @@ import { ICON } from './icones.js';
 import { machineTile, renderMachine, seul } from './machine.js';
 import { reelTexte } from './modele.js';
 import { renderOutil } from './outil.js';
-import { APERCU, APP, CODEX, COMPTES, relecteur, RISK, RISQUE } from './reglages.js';
+import { renderPastille } from './parametres.js';
+import { APERCU, APP, COMPTES, connecteurDe, CONNECTEURS, estClaude, PRETS, relecteur, RISK, RISQUE } from './reglages.js';
 import { quickHtml } from './reponses.js';
 import { age, descOf, fullDate, hhmm, jetons, parseSubj, plural, rel, short, titleOf } from './textes.js';
 
@@ -24,6 +25,7 @@ export function render() {
   renderApercu();
   renderMain();
   renderOutil();
+  renderPastille();
   renderGraph();
   renderBranches();
   refreshFiche();
@@ -59,11 +61,12 @@ export function renderAgents() {
   const five = (k) => (q[k] && q[k].fenetre != null ? `5 h : ${Math.round(num(q[k].fenetre))}\u202f%` : '');
   const tile = (cls, k, vit, v, sub) => `<button class="agent ${cls}" data-compte="${k}" aria-expanded="${k === compteOuvert()}" aria-controls="compte"><span class="k">${marque(k, vit ? '' : 'eteinte')}${week(k)}</span><span class="v">${v}</span><span class="s"><span>${sub}</span>${ICON.bas}</span></button>`;
   for (const acc of COMPTES) { // ceux de l'installation, dans son ordre
-    const x = c[acc];
-    montrerCarre(`compte-${acc}`, !x ? '' : tile('', acc, x.serveur || !x.capacite, x.capacite ? `${num(x.sessions)}/${num(x.capacite)}` : num(x.sessions), five(acc) || 'sessions'));
+    const x = c[acc], limites = q[acc], plein = !!limites && (num(limites.fenetre) >= 100 || num(limites.semaine) >= 100), pret = PRETS.includes(acc);
+    montrerCarre(`compte-${acc}`, !x ? '' : estClaude(acc)
+      ? tile('', acc, x.serveur || !x.capacite, x.capacite ? `${num(x.sessions)}/${num(x.capacite)}` : num(x.sessions), five(acc) || 'sessions')
+      // Les autres n'ont ni places ni serveur : ce qu'ils font, ou ce qui les en empêche.
+      : tile(plein ? 'hot' : '', acc, pret, num(x.sessions) || (x.occupe ? 'relit' : plein ? 'épuisé' : pret ? 'libre' : '—'), five(acc) || (num(x.sessions) ? 'sessions' : esc((CONNECTEURS[connecteurDe(acc)] || {}).nom))));
   }
-  const cx = q.codex, busy = !!(c.codex && c.codex.occupe), full = !!cx && (num(cx.fenetre) >= 100 || num(cx.semaine) >= 100);
-  if (CODEX) montrerCarre('compte-codex', seul() ? '' : tile(full ? 'hot' : '', 'codex', cx, busy ? 'relit' : full ? 'épuisé' : cx ? 'libre' : '—', five('codex') || 'quota'));
   montrerCarre('machine', machineTile());
   renderCompte();
   renderMachine();

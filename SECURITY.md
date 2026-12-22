@@ -24,7 +24,7 @@ Seule la dernière version publiée reçoit des corrections.
 - Lire des données du projet ou une conversation, ou déclencher une action, **sans session**.
 - Atteindre la page ou ses données **depuis un réseau qui n'est pas autorisé** (`[page] reseaux`).
 - En accès délégué, **agir sans être le propriétaire** : lancer une tâche, écrire à un agent, répondre à une demande,
-  fusionner, installer.
+  fusionner, installer, ajouter un compte ou un projet.
 - **Depuis un autre site** ouvert dans le même navigateur, ou depuis le code d'un commit servi à l'adresse de l'app :
   lire la page ou lui faire faire une action.
 - Faire exécuter du code **hors de la session d'un agent** par un texte que l'outil reçoit : un nom de tâche, un

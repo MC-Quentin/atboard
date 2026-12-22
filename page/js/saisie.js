@@ -8,14 +8,14 @@ import { F, place, renderFiche } from './fiche.js';
 import { ICON } from './icones.js';
 import { enPieces, jointesDe, jointesHtml } from './jointes.js';
 import {
-  anneau, aRegler, choisiHtml, choix, compteDe, coutDe, dite, doutes, modelesDe, montre, nomModele, optionsEffort, optionsModele, poser,
-  reglageDe
+  anneau, aRegler, choisiHtml, choix, compteDe, court, coutDe, dite, doutes, modelesDe, montre, nomModele, optionsCompte, optionsEffort,
+  optionsModele, poser, reglageDe
 } from './modele.js';
-import { EFFORTS } from './reglages.js';
+import { DEFAUTS, EFFORTS, estClaude, NOMS, PRETS, SIGLES } from './reglages.js';
 import { quickHtml, quoteMessage } from './reponses.js';
 import { post, schedule } from './reseau.js';
 import { lancerTache, renvoyee } from './taches.js';
-import { cap, titleOf } from './textes.js';
+import { titleOf } from './textes.js';
 
 export const drafts = {}; // ce qui est écrit et pas envoyé, par branche
 
@@ -104,18 +104,20 @@ async function arreterAgent(btn) {
   schedule(5000);
 }
 
-// Les deux listes et l'anneau. Une liste ouverte ne se refait pas sous le doigt : seul un choix (force) la met à jour.
+// Les listes (le compte, le modèle, la réflexion) et l'anneau. Une liste ouverte ne se refait pas sous le doigt : seul un choix (force) la met à jour.
 function renderReglage(b, force) {
-  const box = $('#c-choix'), compte = compteDe(b), c = dite(b), x = reglageDe(b), offre = modelesDe(compte);
-  const reel = montre(b) || {}; // mis en avant : ce qu'aucune réponse ne montre encore, demandé ou déjà posé
+  const box = $('#c-choix'), ici = compteDe(b), x = reglageDe(b), compte = x.compte || ici, c = x.compte ? {} : dite(b), offre = modelesDe(compte);
+  const libre = !estClaude(compte), passe = !b.neuve && PRETS.some((a) => a !== ici); // passe : un autre compte peut prendre la suite
+  const reel = x.compte ? DEFAUTS[compte] || {} : montre(b) || {}; // mis en avant : ce qu'aucune réponse ne montre encore, demandé ou déjà posé
   const chaud = !!(c.modele && c.chaud_jusqua > Date.now() / 1000), dedans = box.contains(document.activeElement);
-  const sig = JSON.stringify([offre, x.modele, x.effort, c.modele, c.effort, chaud && Math.round(num(c.contexte) / 1e4)]);
-  box.hidden = !offre.length;
-  if (offre.length && sig !== box.dataset.sig && (force || !dedans)) {
+  const sig = JSON.stringify([compte, passe, offre, x.modele, x.effort, c.modele, c.effort, chaud && Math.round(num(c.contexte) / 1e4)]);
+  box.hidden = !offre.length && !libre && !passe;
+  if (!box.hidden && sig !== box.dataset.sig && (force || !dedans)) {
     const actif = dedans ? document.activeElement.id : '';
     box.dataset.sig = sig;
-    box.innerHTML = choisiHtml('c-modele', 'modele', x.modele === reel.modele && c.modele ? nomModele(c.modele) : cap(x.modele), cap(x.modele), optionsModele(offre, x, c, chaud), x.modele !== reel.modele) +
-      choisiHtml('c-effort', 'effort', EFFORTS[x.effort] || 'Réflexion', '', optionsEffort(x), x.effort !== reel.effort);
+    box.innerHTML = (passe ? choisiHtml('c-compte', 'compte', SIGLES[compte] || compte, '', optionsCompte(compte, ici), !!x.compte) : '') +
+      (offre.length ? choisiHtml('c-modele', 'modele', x.modele === reel.modele && c.modele ? nomModele(c.modele) : court(x.modele), x.modele ? court(x.modele) : 'Défaut', optionsModele(offre, x, c, chaud, libre), x.modele !== reel.modele) : '') +
+      (offre.length || libre ? choisiHtml('c-effort', 'effort', EFFORTS[x.effort] || 'Réflexion', '', optionsEffort(x), x.effort !== reel.effort) : '');
     if (actif && matchMedia('(pointer:fine)').matches) $('#' + actif).focus({ preventScroll: true });
   }
   const a = anneau(c), ctx = $('#c-ctx');
@@ -175,8 +177,10 @@ function grow() {
 function choisir(cle, valeur) { // pour le prochain message
   const b = F && branchByName(F.nom);
   if (!b) return;
-  const { modele, effort } = reglageDe(b);
-  choix[b.nom] = { modele, effort, [cle]: valeur };
+  const { modele, effort, compte } = reglageDe(b);
+  if (cle !== 'compte') choix[b.nom] = { modele, effort, ...(compte ? { compte } : {}), [cle]: valeur === 'defaut' ? '' : valeur };
+  else if (valeur === compteDe(b)) delete choix[b.nom];
+  else choix[b.nom] = { modele: '', effort: '', ...DEFAUTS[valeur], compte: valeur };
   if (b.neuve) noter(b.nom);
   renderComposer(b, true);
 }
@@ -223,7 +227,8 @@ function sendDraft() {
   if (b.neuve) return lancerTache(b);
   const cites = pointsOf(b).filter((x) => F.cites.has(x.id)), text = t.value.trim(), jointes = jointesDe(b.nom).slice();
   if (jointes.some((i) => !i.nom)) return toast('Fichier en cours d’envoi');
-  if (!text && !cites.length && !jointes.length) return aRegler(reglageDe(b)) && sessionLive(b) ? regler(b) : toast('Message vide');
+  const passe = reglageDe(b).compte;
+  if (!text && !cites.length && !jointes.length) return passe ? toast(`Dis à ${NOMS[passe]} quoi faire`) : aRegler(reglageDe(b)) && sessionLive(b) ? regler(b) : toast('Message vide');
   envoyer(b, quoteMessage(cites, text), { texte: t.value, cites: new Set(F.cites), jointes });
 }
 

@@ -14,6 +14,7 @@
     interrompre(nom, chemin)         arrête l'agent, ou ses sous-agents quand eux seuls travaillent ; (ce qui s'est arrêté, erreur)
     joignable(nom), fermer(nom, attente)
     libre(nom)                       la session prendrait-elle un message maintenant (ni dialogue ouvert, ni brouillon) ?
+    recit(chemin, consigne)          ce qui s'est dit avant, pour l'agent d'un autre compte qui prend la suite
     presenter(registre, chemin), titrer(texte), extrait_pr(corps)   les mots d'une carte, avant même sa PR
 
 `chemin` = le worktree de la tâche, `nom` = la tâche (et sa session tmux). Les autres sujets n'importent que ce module-ci ;
@@ -28,6 +29,7 @@ from atboard.conversations.fermeture import fermer
 from atboard.conversations.jointes import (
     BROUILLON, OCTETS_FICHIER, avec_jointes, chemins_joints, effacer_jointes, joindre, joindre_fichier, menage_jointes, oublier_brouillon, ouvrir_jointe, rapatrier,
 )  # fmt: skip
+from atboard.conversations.passation import recit
 from atboard.conversations.transcription import journal
 from atboard.conversations.presentation import extrait_pr, presenter, titrer
 from atboard.conversations.selecteur import regler
@@ -37,5 +39,5 @@ from atboard.conversations.skills import commande_de, commandes
 __all__ = [
     "BROUILLON", "OCTETS_FICHIER", "actions", "attentes", "autre_demande", "avec_jointes", "brouillons", "chemins_joints", "commande_de", "commander", "commandes", "effacer_jointes", "envoyer",
     "extrait_pr", "fermer", "interrompre", "joignable", "joindre", "joindre_fichier", "journal", "libre", "lire", "lire_sous_agent", "menage_jointes", "oublier_brouillon",
-    "ouvrir_jointe", "presenter", "propre", "rapatrier", "regler", "resume", "titrer",
+    "ouvrir_jointe", "presenter", "propre", "rapatrier", "recit", "regler", "resume", "titrer",
 ]  # fmt: skip

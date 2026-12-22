@@ -4,7 +4,7 @@ const page = path.resolve(process.argv[2]), parcours = process.argv[3], envois =
 const comptes = [
   { id: 'principal', genre: 'claude', nom: 'Principal', connecte: true, qui: 'moi@example.org', offre: 'max', fin: 4102444800, coupe: false, en_cours: null },
   { id: 'second', genre: 'claude', nom: 'Second', connecte: false, qui: null, offre: null, fin: null, coupe: false, en_cours: null },
-  { id: 'codex', genre: 'codex', nom: 'ChatGPT', connecte: true, offre: 'ChatGPT', coupe: true, en_cours: null },
+  { id: 'codex', genre: 'chatgpt', nom: 'ChatGPT', connecte: true, offre: 'ChatGPT', coupe: true, en_cours: null },
   { id: 'github', genre: 'github', nom: 'GitHub', connecte: true, qui: 'moi', coupe: false, en_cours: null }];
 const LIENS = { second: ['https://claude.ai/oauth/authorize?a=1&b=2', null, true], codex: ['https://auth.openai.com/codex/device', 'F3K9-GQPDO', false] };
 let cours = {};

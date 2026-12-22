@@ -60,7 +60,7 @@ def apercu():
 
 
 def relecteurs(procs, fils, lu=rattachement.cwd):
-    """{numéro de PR: ses processus} : une relecture (Codex ou Claude) tourne dans son worktree à elle, nommé par la PR."""
+    """{numéro de PR: ses processus} : une relecture tourne dans son worktree à elle, nommé par la PR."""
     out = {}
     for pid in procs:
         if m := RELECTURE_DOSSIER.match(lu(pid) or ""):
@@ -75,7 +75,7 @@ def relectures(procs, par_pr):
         data, numero = commun.lire_json(path), mesure.entier(os.path.basename(path).split(".")[0])
         quand = commun.epoch(data.get("quand"))
         if data.get("etat") == "en_cours" and quand and time.time() - quand < 2400:
-            etats[numero] = quand, reglages.NOMS_COMPTES.get(data.get("relecteur"), "Codex")
+            etats[numero] = quand, reglages.NOMS_COMPTES.get(data.get("relecteur") or "codex", "Codex")
     out = []
     for numero in {**etats, **par_pr}:
         pids = sorted(par_pr.get(numero, ()))

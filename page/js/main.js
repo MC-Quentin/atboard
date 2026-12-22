@@ -7,7 +7,7 @@ import { $, esc, go, toast, unfail } from './base.js';
 import { branchByName } from './branches.js';
 import { annulerSuppression, confierBrouillon, ecarter, reprendre, reprendreBrouillons, supprimer } from './brouillons.js';
 import { deroulerCompte, deroulerSuite } from './comptes.js';
-import { abandonner, confirmer, copierCode, ouvrirReglages, recoller, seConnecter } from './connexions.js';
+import { abandonner, confirmer, copierCode, recoller, seConnecter } from './connexions.js';
 import { renderConv } from './conversation.js';
 import { AP } from './etat.js';
 import { closeSheet, F, openBranch, openCommit, renderFiche } from './fiche.js';
@@ -15,6 +15,7 @@ import { doMerge, openMerge } from './fusion.js';
 import { organiser, rangerFini, reprendreOrigine, tailler } from './grille.js';
 import { ouvrirCapture } from './images.js';
 import { deroulerMachine, montrerJetons, refreshTraitements } from './machine.js';
+import { ouvrirReglages, regler, reprendreReglages } from './parametres.js';
 import { citer, corriger, doRelire, renderPointsFoot } from './points.js';
 import { installer } from './outil.js';
 import { retirer } from './jointes.js';
@@ -73,6 +74,7 @@ document.addEventListener('click', (e) => {
   }
   if ((el = pick('#new-task')) || (el = pick('[data-act="task"]'))) return openNewTask();
   if (pick('#reglages')) return ouvrirReglages();
+  if ((el = pick('[data-regler]'))) return regler(el);
   if (pick('[data-act="organiser"]')) { closeSheet(); return organiser(); }
   if ((el = pick('[data-vers]'))) return tailler(el.dataset.de, el.dataset.vers);
   if (pick('[data-act="origine"]')) return reprendreOrigine();
@@ -127,4 +129,5 @@ if (PROJETS.length > 1) {
 reprendreBrouillons();
 reprendreDeparts();
 refreshTraitements();
+reprendreReglages();
 tick();

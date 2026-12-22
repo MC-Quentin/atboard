@@ -6,7 +6,8 @@ from atboard.captures import images
 from atboard.jetons import releve
 from atboard.pr import regles
 from atboard.relecture import points
-from atboard.socle import commun, depot, reglages, systeme
+from atboard.socle import commun, connecteurs, depot, reglages, systeme
+from atboard.socle import comptes as socle_comptes
 from atboard.taches import registre
 from atboard.versions import apercus, quotas
 
@@ -37,12 +38,12 @@ def conversation_of(name, path, session):
 
 
 def agents_info(procs, codex_busy):
-    """Sessions de tâche par compte, relecture Codex en cours (s'il sert ici), quotas."""
+    """Sessions de tâche par compte, relecture Codex en cours (s'il sert ici), quotas. Un serveur Remote Control n'existe que chez Claude."""
     in_tasks = [(d, acc) for d, acc, argv in procs if d.startswith(reglages.WT_PREFIXES) and "remote-control" not in argv[1:2]]
     comptes = {acc: {"sessions": sum(1 for _, a in in_tasks if a == acc), "capacite": cap,
                      "serveur": systeme.peuple(reglages.RC_UNITE.format(acc))} for acc, cap in reglages.RC_CAPACITY.items()}  # fmt: skip
-    if reglages.CODEX_ACTIF:
-        comptes["codex"] = {"occupe": codex_busy}
+    for acc in socle_comptes.autres():
+        comptes[acc] = {"sessions": sum(1 for _, a in in_tasks if a == acc), "occupe": codex_busy and acc == connecteurs.CODEX}
     consommes = releve.lire().get("comptes", {})
     for acc, compte in comptes.items():
         compte["conso"] = consommes.get(acc)

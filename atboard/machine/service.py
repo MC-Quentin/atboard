@@ -103,6 +103,7 @@ class Handler(serveur.Reponses):
     server_version = NOM
 
     def do_GET(self):
+        reglages.rafraichir()  # un compte ajouté dans la page depuis le démarrage
         if voisins.relayer(self, "traitements"):
             return None
         if self.path.split("?", 1)[0] != CHEMIN:

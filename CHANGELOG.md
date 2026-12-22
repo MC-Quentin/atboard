@@ -4,13 +4,26 @@ Ce qui change d'une version à l'autre, la plus récente en tête. Le numéro es
 
 ## À venir
 
+- Quatre connecteurs d'agents : Claude (Claude Code), ChatGPT (Codex), Mistral (Vibe) et Gemini (Antigravity), avec autant de
+  comptes que l'on veut par connecteur. Chaque compte lance une tâche, y écrit, la reprend, et relit une PR. Vibe et Antigravity
+  n'ont été essayés que devant de faux programmes, d'après leur documentation.
+- Un sigle de trois caractères au plus par compte, montré partout où son nom ne tient pas.
+- Une tâche passe d'un compte à un autre depuis la page (ou `atboard reprendre --compte`) : une conversation neuve, sur le même travail.
+- « Réglages » a quatre volets. **Comptes** : en ajouter, les nommer, les connecter, les retirer. **Utilisation** : ce que chaque
+  compte a consommé jour par jour, sur 7, 30 ou 90 jours, par les tâches, par les relectures, et hors de l'outil. **Projets** :
+  en ajouter un par son dépôt GitHub, en retirer un (`atboard projet`). **Version** : celle qui tourne, si elle est à jour, et
+  l'état de ses services ; une pastille sur le bouton annonce une version plus récente.
+- Le compte par défaut est le premier écrit dans les réglages, quel que soit son connecteur.
+- Réglages neufs : `[comptes.<nom>] connecteur`, `sigle` et `autonomie`, `[codex] modeles` et `autonomie`, `[outils] vibe` et `agy`,
+  `[outil] depot`.
+- La page nomme « ChatGPT » le compte que tient Codex, jusqu'ici « Codex ».
 - La page est une grille, sur toute la largeur de l'écran : quatre colonnes sur un téléphone, huit sur une tablette, douze sur
   un ordinateur. Chaque compte, la machine et chaque bloc y ont leur case, de petite à très grande. « Réglages », puis
   « Organiser », en change la taille et la place ; chaque sorte d'écran garde son rangement.
 - Sur un ordinateur, les tâches en cours se lisent sur deux colonnes, et l'historique défile dans sa case.
 - Plusieurs projets sur une page (`[page] chez`) : le nom du projet devient un menu, chaque projet garde son installation, et
   la commande d'une version installée trouve ses réglages quel que soit le dossier courant.
-- « Réglages », en haut de la page : l'état de chaque compte Claude, ChatGPT et GitHub, et s'y connecter sans ouvrir de
+- « Réglages », en haut de la page : l'état de chaque compte et de GitHub, et s'y connecter sans ouvrir de
   terminal. Le programme officiel de chacun fait la connexion ; l'outil n'en lit ni n'en garde l'identifiant.
 - L'outil s'écrit « Atboard » partout où on le lit. La commande, le paquet, les dossiers et les réglages ne changent pas.
 - `capacite = 0` : un compte sans serveur Remote Control pour ce projet.

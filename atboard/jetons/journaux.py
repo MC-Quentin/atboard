@@ -1,5 +1,8 @@
-"""Ce que disent les journaux : ceux des conversations de Claude Code (un dossier par compte) et de Codex, celui des automatismes
+"""Ce que disent les journaux : ceux des conversations (un dossier par compte), ceux que Codex tient lui-même, celui des automatismes
 (le point quotidien, les relectures).
+
+Une conversation de Codex a deux journaux : le sien, et celui que l'outil écrit pour la page (atboard/moteurs/). Ses jetons ne se
+lisent que dans le sien, qui compte aussi ce qui s'est fait hors de l'outil. Vibe et Antigravity n'ont que celui de l'outil.
 
 Leur format est interne à ces outils : une ligne inconnue ou illisible est passée, jamais une erreur."""
 
@@ -9,7 +12,7 @@ import re
 from typing import NamedTuple
 
 from atboard.jetons import prix
-from atboard.socle import commun, reglages
+from atboard.socle import commun, comptes, connecteurs, reglages
 
 
 class Appel(NamedTuple):
@@ -79,8 +82,10 @@ def appel_codex(ligne, suivi):
 
 
 def conversations():
-    """Les journaux de Claude Code de chaque compte de l'installation (`reglages.PROFILS`), sous-agents compris."""
-    for compte, profil in reglages.PROFILS.items():
+    """Les journaux des conversations de chaque compte de l'installation, sous-agents compris ; ceux de ChatGPT sont chez Codex."""
+    for compte, profil in comptes.journaux().items():
+        if comptes.connecteur(compte) == connecteurs.CHATGPT:
+            continue
         racine = f"{profil}/projects"
         for dossier, _, noms in os.walk(racine):
             morceaux = os.path.relpath(dossier, racine).split("/")
@@ -96,17 +101,26 @@ def conversations():
 
 
 def sessions_codex():
-    """Les journaux de Codex, s'il sert dans cette installation : sans lui, ce dossier n'est pas lu."""
-    if not reglages.CODEX_ACTIF:
-        return
-    for dossier, _, noms in os.walk(reglages.SESSIONS_CODEX):
-        for nom in noms:
-            if nom.endswith(".jsonl"):
-                try:
-                    s = os.stat(f"{dossier}/{nom}")
-                except OSError:
-                    continue
-                yield Journal(f"{dossier}/{nom}", "codex", "", nom[:-6], s.st_size, s.st_mtime)
+    """Les journaux de Codex, pour chaque compte ChatGPT : sans aucun dans cette installation, rien n'est lu. Le dossier où l'agent
+    travaillait n'est pas dans leur chemin : `dossier_codex`."""
+    for compte in comptes.de(connecteurs.CHATGPT):
+        for dossier, _, noms in os.walk(comptes.sessions_codex(compte)):
+            for nom in noms:
+                if nom.endswith(".jsonl"):
+                    try:
+                        s = os.stat(f"{dossier}/{nom}")
+                    except OSError:
+                        continue
+                    yield Journal(f"{dossier}/{nom}", compte, "", nom[:-6], s.st_size, s.st_mtime)
+
+
+def dossier_codex(chemin):
+    """Où travaillait l'agent de ce journal de Codex, dit comme Claude Code nomme ses dossiers ; « » : il ne le dit pas."""
+    try:
+        with open(chemin, "rb") as f:
+            return re.sub(r"[^A-Za-z0-9]", "-", json.loads(f.readline())["payload"]["cwd"])
+    except (OSError, ValueError, TypeError, KeyError):
+        return ""
 
 
 def lignes(chemin):
@@ -135,7 +149,7 @@ def _par_modele(modeles):
 def automatismes():
     """[(tache, compte, quand, appels)] des passages sans conversation enregistrée : le point quotidien (« brief »), les
     relectures. Le compte est celui que dit la ligne ; sans lui, une relecture est à son relecteur (Codex, s'il n'est pas dit),
-    le point quotidien au compte par défaut. Il peut ne plus être de l'installation : à qui lit de le ranger."""
+    le point quotidien au premier compte Claude. Il peut ne plus être de l'installation : à qui lit de le ranger."""
     try:
         with open(reglages.JOURNAL_DISCORD, encoding="utf-8", errors="replace") as f:
             lignes = f.readlines()
@@ -145,7 +159,7 @@ def automatismes():
         try:
             e = json.loads(ligne)
             tache, quand, appels = e["tache"], _quand(e["quand"]), []
-            compte = e.get("compte") or (reglages.COMPTE_DEFAUT if tache == "brief" else e.get("relecteur") or "codex")
+            compte = e.get("compte") or (reglages.COMPTE_CLAUDE if tache == "brief" else e.get("relecteur") or "codex")
             if e.get("modeles"):
                 appels = [Appel(None, quand, t, n) for t, n in _par_modele(e["modeles"])]
             elif tache != "brief":
@@ -154,7 +168,7 @@ def automatismes():
                         appels += [Appel(None, quand, t, n) for t, n in _par_modele(j["modeles"])]
                         continue
                     lus, relus = j.get("input_tokens", 0), j.get("cached_input_tokens", 0)  # Codex compte les relus dans les lus
-                    appels.append(Appel(None, quand, RELECTURE, [lus - (relus if compte == "codex" else 0), 0, 0, relus, j.get("output_tokens", 0)]))
+                    appels.append(Appel(None, quand, RELECTURE, [lus - (relus if comptes.connecteur(compte) == connecteurs.CHATGPT else 0), 0, 0, relus, j.get("output_tokens", 0)]))
         except (ValueError, TypeError, KeyError, AttributeError):
             continue
         yield tache, compte, quand, appels

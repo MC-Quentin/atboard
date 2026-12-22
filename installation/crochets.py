@@ -64,19 +64,50 @@ def fusionner(donnees):
     return {**donnees, "hooks": crochets}, notes
 
 
+def sans_les_notres(donnees):
+    """Ces réglages de Claude Code sans nos deux crochets, et sans ce qu'ils laisseraient de vide."""
+    if not isinstance(donnees, dict) or not isinstance(donnees.get("hooks"), dict):
+        return donnees
+    crochets = dict(donnees["hooks"])
+    for evenement, action in CROCHETS.items():
+        if not isinstance(crochets.get(evenement), list):
+            continue
+        gardes = []
+        for groupe in crochets.pop(evenement):
+            siens = groupe.get("hooks") if isinstance(groupe, dict) else None
+            autres = [c for c in siens if not _a_nous(c, action)] if isinstance(siens, list) else None
+            if autres is None or autres == siens:
+                gardes.append(groupe)
+            elif autres:
+                gardes.append({**groupe, "hooks": autres})
+        if gardes:
+            crochets[evenement] = gardes
+    reste = {k: v for k, v in donnees.items() if k != "hooks"}
+    return {**reste, "hooks": crochets} if crochets else reste
+
+
 def _git(m, *args):
     code, sortie, _ = m.sonder(["git", "-C", m.ici(reglages.MAIN), *args], delai=20)
     return sortie.strip() if code == 0 else None
 
 
+def mene_dehors(m):
+    """Le dépôt a-t-il fait de son `.claude` un lien vers un autre endroit de la machine ? Root écrirait là où un projet l'a décidé.
+    Un lien que le propriétaire a posé lui-même n'est pas versionné : celui-là se suit."""
+    lien, racine = m.ici(f"{reglages.MAIN}/.claude"), os.path.realpath(m.ici(reglages.MAIN))
+    return os.path.islink(lien) and _git(m, "ls-files", "--error-unmatch", "--", ".claude") is not None and not os.path.realpath(lien).startswith(racine + "/")
+
+
 def _reglages_de_claude(m):
     """(chemin, texte, droits) du fichier où vont les crochets, et ce qu'il faut en dire."""
+    if mene_dehors(m):
+        raise machine.Refus(f"{reglages.MAIN}/.claude est un lien versionné qui sort du dépôt : l'outil n'écrit pas là où un projet le mène")
     suivis = [nom for nom in ("settings.json", "settings.local.json") if _git(m, "ls-files", "--error-unmatch", "--", f".claude/{nom}") is not None]
     if len(suivis) == 2:
         raise machine.Refus(f"{reglages.MAIN}/.claude/settings.json et settings.local.json sont tous deux versionnés : l'outil n'écrit pas dans un fichier du projet")
-    nom = "settings.local.json" if suivis else "settings.json"
+    nom = "settings.local.json" if "settings.json" in suivis else "settings.json"
     chemin, notes = f"{reglages.MAIN}/.claude/{nom}", []
-    if suivis:
+    if nom != "settings.json":
         notes.append(f".claude/settings.json est versionné : les crochets vont dans .claude/{nom}, propre à cette machine")
     ecrit = m.lire(chemin)
     try:
@@ -89,15 +120,28 @@ def _reglages_de_claude(m):
     return (chemin, json.dumps(donnees, ensure_ascii=False, indent=2) + "\n", 0o644), notes + plus
 
 
+def _chemin_pre_push(m):
+    commun = _git(m, "rev-parse", "--git-common-dir")  # « .git », ou le dépôt dont celui-ci est un worktree
+    if not commun:
+        raise machine.Refus(f"{reglages.MAIN} n'est pas un dépôt git")
+    return os.path.normpath(os.path.join(reglages.MAIN, commun.removeprefix(m.racine) if m.racine else commun)) + "/hooks/pre-push"
+
+
+def garde_fou_pose(m):
+    """Où est notre garde-fou, ou None : pas posé, ou le crochet d'un autre."""
+    try:
+        chemin = _chemin_pre_push(m)
+    except machine.Refus:
+        return None
+    return chemin if MARQUE in (m.lire(chemin) or "") else None
+
+
 def _pre_push(m):
     """(chemin, texte, droits) du garde-fou, ou None s'il ne se pose pas, et pourquoi."""
     ailleurs = _git(m, "config", "--get", "core.hooksPath")
     if ailleurs:
         return None, [f"le dépôt range ses crochets git ailleurs (core.hooksPath = {ailleurs}) : le garde-fou « pre-push » n'est pas posé"]
-    commun = _git(m, "rev-parse", "--git-common-dir")  # « .git », ou le dépôt dont celui-ci est un worktree
-    if not commun:
-        raise machine.Refus(f"{reglages.MAIN} n'est pas un dépôt git")
-    chemin = os.path.normpath(os.path.join(reglages.MAIN, commun.removeprefix(m.racine) if m.racine else commun)) + "/hooks/pre-push"
+    chemin = _chemin_pre_push(m)
     en_place = m.lire(chemin)
     if en_place is not None and MARQUE not in en_place:
         return None, [f"un autre crochet est déjà là ({chemin}) : il est gardé, et le garde-fou « pre-push » n'est pas posé"]

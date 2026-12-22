@@ -5,6 +5,7 @@ import re
 import subprocess
 
 from atboard.conversations import dialogue, session
+from atboard.moteurs import boite
 from atboard.socle import reglages
 
 # Par l'écran `/model`, touche « s » : la session seule. Écrit d'un trait (`/model fable`, `/effort max`), le choix deviendrait
@@ -48,6 +49,8 @@ def regler(nom, modele=None, effort=None):
         return None
     if not session.joignable(nom):
         return session.HORS_TMUX
+    if boite.tenue(nom):
+        return boite.regler(nom, modele, effort)
     try:
         with session.verrou(nom):
             return _regler(nom, modele, effort)

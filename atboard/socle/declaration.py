@@ -5,22 +5,25 @@ de la page le remplace par ceux de l'installation (versions/page.py)."""
 
 import json
 
-from atboard.socle import modules, reglages, systeme, voisins
+from atboard.socle import comptes, connecteurs, modules, reglages, systeme, voisins
 
 
 def pour_la_page():
-    comptes = {
+    pret = {voulu: bool(systeme.programme(voulu)) for voulu in connecteurs.CONNECTEURS if voulu != connecteurs.CLAUDE}
+    dits = {
         nom: {
             "nom": reglages.NOMS_COMPTES[nom],
+            "sigle": reglages.SIGLES[nom],
+            "connecteur": comptes.connecteur(nom),
             "abonnement": reglages.ABONNEMENTS[nom],
-            "modeles": list(reglages.MODELES[nom]),
+            "modeles": list(comptes.modeles(nom)),
             "defaut": reglages.DEFAUTS_COMPTES[nom],
-            "capacite": reglages.RC_CAPACITY[nom],
+            "capacite": reglages.RC_CAPACITY.get(nom, 0),
+            "pret": pret.get(comptes.connecteur(nom), True),  # son programme est sur la machine : sinon la page ne lui propose rien
         }
-        for nom in reglages.PROFILS
+        for nom in comptes.tous()
     }
     capacites = modules.capacites()
-    codex = reglages.CODEX_ACTIF and bool(systeme.codex())  # réglé ET installé : la page ne propose pas un relecteur absent
     return {
         "version": reglages.VERSION,
         "projet": reglages.PROJET,
@@ -34,10 +37,11 @@ def pour_la_page():
         "commande": reglages.NOM,
         # L'app du projet (main, ou l'aperçu d'un commit), à son origine à elle ; vide : rien à ouvrir.
         "app": reglages.APP_SERVIE if reglages.APP_MAIN else "",
-        "comptes": comptes,
+        "connecteurs": {voulu: {"nom": c.nom, "agent": c.agent, "programme": c.programme, "installer": c.installer, "pret": pret.get(voulu, True)} for voulu, c in connecteurs.CONNECTEURS.items()},
+        "comptes": dits,
         "compte_defaut": reglages.COMPTE_DEFAUT,
-        "codex": {"actif": codex, "abonnement": reglages.ABONNEMENTS["codex"]},
-        "relecteurs": {**({"codex": "Codex"} if codex else {}), **{nom: reglages.NOMS_COMPTES[nom] for nom in reglages.PROFILS}},
+        # Dans l'ordre où l'outil les prend sans choix (reglages.RELECTEURS), et ceux-là seulement qui peuvent relire ici.
+        "relecteurs": [nom for nom in reglages.RELECTEURS if nom in dits and dits[nom]["pret"]],
         "efforts": list(reglages.EFFORTS),
         "risque_etiquete": reglages.RISQUE_ETIQUETE,
         "acces": {"mode": reglages.ACCES_MODE, "connexion": reglages.ACCES_CONNEXION},

@@ -1,15 +1,19 @@
-// Les réglages : les comptes que l'outil fait travailler (Claude, ChatGPT, GitHub), et s'y connecter. Le programme officiel de
-// chacun fait la connexion ; la page montre le lien et le code qu'il donne, et lui passe celui que Claude demande de recoller.
+// Le volet « Comptes » des réglages : ceux que l'outil fait travailler, rangés par connecteur (Claude, ChatGPT, Mistral, Gemini),
+// et GitHub. En ajouter, les nommer, s'y connecter. Le programme officiel de chacun fait la connexion ; la page montre le lien et
+// le code qu'il donne, et lui passe celui qu'il demande de recoller. Mistral se connecte dans un terminal : la page dit la commande.
 import { $, busy, esc, fail, toast } from './base.js';
-import { openSheet } from './fiche.js';
+import { marque } from './conso.js';
 import { ICON } from './icones.js';
+import { recharger, refaire } from './parametres.js';
+import { CONNECTEURS } from './reglages.js';
 import { api, post } from './reseau.js';
 import { cap, dayMonth } from './textes.js';
 
-const CHEZ = { claude: 'Claude', codex: 'ChatGPT', github: 'GitHub' };
+const GITHUB = 'github', chez = (x) => (x.genre === GITHUB ? 'GitHub' : (CONNECTEURS[x.genre] || {}).nom || x.genre);
 const SUIVI = 2000, BIENTOT = 7 * 86400; // ms entre deux regards sur une connexion en cours ; s avant une fin qui se dit
 
 let lus = null, demande = '', suivi = null; // les comptes ; celui dont on demande confirmation ; le prochain regard
+let fiche = ''; // celui qu'on nomme : son identifiant, « + » et son connecteur pour un de plus, « - » et lui quand on demande s'il part vraiment
 const ouverts = () => $('#connexions');
 const compte = (id) => (lus || []).find((x) => x.id === id);
 const enCours = (x) => x.en_cours && ['depart', 'attente', 'verifie'].includes(x.en_cours.etat);
@@ -17,38 +21,59 @@ const enCours = (x) => x.en_cours && ['depart', 'attente', 'verifie'].includes(x
 function etatDe(x) { // [le point, le mot]
   if (x.absent) return ['gris', 'Programme absent de la machine'];
   if (x.inconnu) return ['gris', 'État inconnu'];
-  if (!x.connecte) return ['ko', 'Pas connecté'];
+  if (!x.connecte) return ['ko', x.commande ? 'Pas connecté : à faire dans un terminal' : 'Pas connecté'];
   const fin = x.fin && x.fin - Date.now() / 1000 < BIENTOT ? `expire le ${dayMonth(x.fin)}` : '';
   return ['', [x.genre === 'claude' ? `Claude ${cap(x.offre || '')}`.trim() : x.offre === 'clé d\'API' ? 'Connecté par une clé d\'API' : x.qui ? '' : 'Connecté', x.qui, fin].filter(Boolean).join(' · ')];
 }
 
-const lien = (c, x, cls = '') => `<a class="btn ${cls}" href="${esc(c.lien)}" target="_blank" rel="noopener noreferrer">Ouvrir ${CHEZ[x.genre]} ${ICON.ext}</a>`;
+const lien = (c, x, cls = '') => `<a class="btn ${cls}" href="${esc(c.lien)}" target="_blank" rel="noopener noreferrer">Ouvrir ${esc(chez(x))} ${ICON.ext}</a>`;
 const annuler = (x) => `<button class="btn sec" data-abandonner="${esc(x.id)}">Annuler</button>`;
 const attend = (mot) => `<div class="suivi" role="status"><span class="tourne"></span>${mot}</div>`;
 
 function pasDe(x) { // ce qu'il reste à faire pour ce compte
   const c = x.en_cours;
-  if (demande === x.id) return `<div class="pas"><p>La connexion actuelle à ${CHEZ[x.genre]} s'efface dès le départ.</p><div class="actions"><button class="btn" data-confirmer="${esc(x.id)}">Continuer</button>${annuler(x)}</div></div>`;
-  if (!c) return '';
+  if (demande === x.id) return `<div class="pas"><p>La connexion actuelle à ${esc(chez(x))} s'efface dès le départ.</p><div class="actions"><button class="btn" data-confirmer="${esc(x.id)}">Continuer</button>${annuler(x)}</div></div>`;
+  if (!c) return x.commande && !x.connecte && !x.absent ? `<div class="pas"><p>Sur la machine, dans un terminal :</p><div class="court"><code>${esc(x.commande)}</code><button class="btn sec sm" data-copier="${esc(x.commande)}">Copier</button></div></div>` : '';
   if (c.etat === 'ratee') return `<div class="pas refus" role="alert">${esc(c.erreur)}</div>`;
   if (c.etat === 'depart') return `<div class="pas">${attend('Demande du lien')}<div class="actions">${annuler(x)}</div></div>`;
   if (c.etat === 'verifie') return `<div class="pas">${attend('Vérification')}</div>`;
   if (c.etat !== 'attente') return '';
-  if (c.a_recoller) return `<div class="pas"><p>Le compte ouvert dans ton navigateur sera connecté. Claude te donne ensuite un code à coller ici.</p>${lien(c, x)}
-    <input id="recolle" aria-label="Code donné par Claude" placeholder="Code" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done">
+  if (c.a_recoller) return `<div class="pas"><p>Le compte ouvert dans ton navigateur sera connecté. ${esc(chez(x))} te donne ensuite un code à coller ici.</p>${lien(c, x)}
+    <input id="recolle" aria-label="Code donné par ${esc(chez(x))}" placeholder="Code" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done">
     <div class="actions"><button class="btn" data-recoller="${esc(x.id)}">Valider</button>${annuler(x)}</div></div>`;
-  return `<div class="pas"><p>Copie ce code, puis donne-le à ${CHEZ[x.genre]}.</p><div class="court"><b>${esc(c.code)}</b><button class="btn sec sm" data-copier="${esc(c.code)}">Copier</button></div>
+  return `<div class="pas"><p>Copie ce code, puis donne-le à ${esc(chez(x))}.</p><div class="court"><b>${esc(c.code)}</b><button class="btn sec sm" data-copier="${esc(c.code)}">Copier</button></div>
     ${lien(c, x)}${attend('En attente de ta confirmation')}<div class="actions">${annuler(x)}</div></div>`;
+}
+
+// Nommer un compte : son nom, et le sigle qui le montre partout. Un compte de plus se connecte ensuite, comme les autres.
+function ficheHtml(cle, x) {
+  if (fiche === `-${cle}`) return `<div class="pas"><p>${esc(x.nom)} quitte la page, avec ses conversations. Son dossier reste sur la machine, connecté comme il l'est.</p><div class="actions"><button class="btn ko" data-regler="compte-retirer" data-id="${esc(cle)}">Retirer</button><button class="btn sec" data-regler="compte-fermer">Annuler</button></div></div>`;
+  if (fiche !== cle) return '';
+  return `<div class="pas"><div class="champs"><label>Nom<input id="r-nom-${esc(cle)}" maxlength="40" value="${esc(x.nom || '')}" autocomplete="off" enterkeyhint="next"></label>
+      <label class="bref">Sigle<input id="r-sigle-${esc(cle)}" maxlength="3" value="${esc(x.sigle || '')}" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done"></label></div>
+    <div class="actions"><button class="btn" data-regler="compte-garder" data-id="${esc(cle)}">${x.nom ? 'Enregistrer' : 'Ajouter'}</button><button class="btn sec" data-regler="compte-fermer">Annuler</button></div>
+    ${x.retirable ? `<button class="retirer" data-regler="compte-ouvrir" data-id="-${esc(cle)}">Retirer ce compte</button>` : ''}</div>`;
+}
+
+function raccordHtml(x) {
+  const [point, mot] = etatDe(x), libre = !x.absent && !x.commande && !enCours(x) && demande !== x.id && ![x.id, `-${x.id}`].includes(fiche);
+  return `<div class="raccord"><div class="rang"><span class="dot ${point}"></span>${marque(x.id)}<span class="grow"><b>${esc(x.nom)}</b><small class="${point === 'ko' ? 'ko' : ''}">${esc(mot)}</small></span>
+      ${x.genre === GITHUB ? '' : `<button class="icon-btn" data-regler="compte-ouvrir" data-id="${esc(x.id)}" aria-label="Renommer ${esc(x.nom)}">${ICON.crayon}</button>`}
+      ${libre ? `<button class="btn ${x.connecte ? 'sec ' : ''}sm" data-connecter="${esc(x.id)}">${x.connecte ? 'Reconnecter' : 'Connecter'}</button>` : ''}</div>${ficheHtml(x.id, x)}${fiche === x.id ? '' : pasDe(x)}</div>`;
+}
+
+function connecteurHtml([genre, c]) { // un connecteur, ses comptes, et de quoi en relier un de plus
+  const plus = c.pret === false ? `<a class="relier" href="${esc(c.installer)}" target="_blank" rel="noopener noreferrer">${esc(c.agent)} n'est pas sur la machine ${ICON.ext}</a>`
+    : fiche === `+${genre}` ? ficheHtml(fiche, {}) : `<button class="relier" data-regler="compte-ouvrir" data-id="+${esc(genre)}">${ICON.plus}Ajouter un compte</button>`;
+  return `<section class="bloc"><h4>${esc(c.nom)}<small>${esc(c.agent)}</small></h4>${lus.filter((x) => x.genre === genre).map(raccordHtml).join('')}${plus}</section>`;
 }
 
 function rendre() {
   if (!ouverts()) return;
-  const h = !lus ? attend('Lecture des comptes') : lus.map((x) => {
-    const [point, mot] = etatDe(x), libre = !x.absent && !enCours(x) && demande !== x.id;
-    return `<div class="raccord"><div class="rang"><span class="dot ${point}"></span><span class="grow"><b>${esc(x.nom)}</b><small class="${point === 'ko' ? 'ko' : ''}">${esc(mot)}</small></span>
-      ${libre ? `<button class="btn ${x.connecte ? 'sec ' : ''}sm" data-connecter="${esc(x.id)}">${x.connecte ? 'Reconnecter' : 'Connecter'}</button>` : ''}</div>${pasDe(x)}</div>`;
-  }).join('');
-  if (h !== rendre.html) ouverts().innerHTML = rendre.html = h; // le code qu'on est en train de coller n'est pas effacé
+  const github = (lus || []).filter((x) => x.genre === GITHUB);
+  const h = !lus ? attend('Lecture des comptes')
+    : Object.entries(CONNECTEURS).map(connecteurHtml).join('') + (github.length ? `<section class="bloc"><h4>GitHub<small>les dépôts et leurs PR</small></h4>${github.map(raccordHtml).join('')}</section>` : '');
+  if (h !== rendre.html) refaire(ouverts(), rendre.html = h); // le code qu'on est en train de coller n'est pas effacé
 }
 
 async function lire() {
@@ -60,13 +85,47 @@ async function lire() {
   regarder();
 }
 
-export function ouvrirReglages() {
-  demande = rendre.html = '';
-  openSheet('<div class="kicker">Réglages</div><h3 id="sheet-title">Comptes connectés</h3>', `<div id="connexions"></div>
-    <section class="bloc"><h4>Affichage</h4><div class="rang"><span class="grow"><b>Organiser la page</b><small>Taille et place des blocs, sur cet écran</small></span><button class="btn sec sm" data-act="organiser">Organiser</button></div></section>`);
+export function montrerComptes(corps) { // le volet s'ouvre (parametres.js)
+  demande = fiche = rendre.html = '';
+  corps.innerHTML = `<div id="connexions"></div>
+    <section class="bloc"><h4>Affichage</h4><div class="rang"><span class="grow"><b>Organiser la page</b><small>Taille et place des blocs, sur cet écran</small></span><button class="btn sec sm" data-act="organiser">Organiser</button></div></section>`;
   rendre();
   lire();
 }
+
+export function ouvrirCompte(btn) {
+  fiche = btn.dataset.id;
+  rendre();
+  $(`[id="r-nom-${CSS.escape(fiche)}"]`)?.focus({ preventScroll: true });
+}
+
+export function fermerCompte() {
+  fiche = '';
+  rendre();
+}
+
+export async function garderCompte(btn) {
+  const { id } = btn.dataset, neuf = id.startsWith('+'), [nom, sigle] = ['nom', 'sigle'].map((k) => $(`[id="r-${k}-${CSS.escape(id)}"]`).value.trim());
+  const r = await busy(btn, neuf ? 'Ajout' : 'Enregistrement', () => post('compte', { nom, sigle, ...(neuf ? { connecteur: id.slice(1) } : { id }) }).catch(() => null));
+  if (!r || !r.ok) return fail((r && r.body.erreur) || 'Service injoignable');
+  recharger('comptes'); // les comptes sont dans ce que la page a chargé : elle le relit
+}
+
+export async function retirerCompte(btn) {
+  const r = await busy(btn, 'Retrait', () => post('compte', { retirer: btn.dataset.id }).catch(() => null));
+  if (!r || !r.ok) return fail((r && r.body.erreur) || 'Service injoignable');
+  recharger('comptes');
+}
+
+// Le sigle se propose d'après le nom, tant qu'on n'y a pas touché : « Compte perso 1 » → « Cp1 ».
+const initiales = (nom) => { const mots = nom.match(/[\p{L}\p{N}]+/gu) || []; return (mots.length > 1 ? mots.map((m) => m[0]).join('') : mots[0] || '').slice(0, 3); };
+document.addEventListener('input', (e) => {
+  const cle = /^r-(nom|sigle)-(\+.+)$/.exec(e.target.id || '');
+  if (!cle) return;
+  const sigle = $(`[id="r-sigle-${CSS.escape(cle[2])}"]`);
+  if (cle[1] === 'sigle') sigle.dataset.choisi = sigle.value ? '1' : '';
+  else if (!sigle.dataset.choisi) sigle.value = initiales(e.target.value);
+});
 
 // Tant qu'une connexion attend, la page regarde où elle en est ; fiche fermée, elle s'arrête, et reprend à la prochaine ouverture.
 function regarder() {
@@ -127,4 +186,8 @@ export async function copierCode(code) {
   try { await window.navigator.clipboard.writeText(code); toast('Code copié'); } catch { toast('Copie impossible : sélectionne le code'); }
 }
 
-document.addEventListener('keydown', (e) => { if (e.target.id === 'recolle' && e.key === 'Enter') { e.preventDefault(); $('[data-recoller]')?.click(); } });
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter' || e.isComposing) return;
+  const geste = e.target.id === 'recolle' ? '[data-recoller]' : /^r-(nom|sigle)-/.test(e.target.id || '') ? '[data-regler="compte-garder"]' : '';
+  if (geste) { e.preventDefault(); $(geste)?.click(); }
+});

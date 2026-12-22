@@ -31,8 +31,9 @@ DELAI = 240  # une fusion attend GitHub : autant que nginx
 D_UNE_CONNEXION = {"connection", "keep-alive", "proxy-connection", "te", "trailer", "transfer-encoding", "upgrade", "expect", "date", "server"}
 
 
-def _reglages_lus():
-    for chemin in sorted(glob.glob(f"{reglages.DOSSIER_CONFIG}/*.toml")):
+def reglages_lus(dossier=None):
+    """(chemin, contenu) de chaque installation de la machine ; `dossier` : ceux d'ailleurs, comme les projets retirés."""
+    for chemin in sorted(glob.glob(f"{dossier or reglages.DOSSIER_CONFIG}/*.toml")):
         with contextlib.suppress(OSError, tomllib.TOMLDecodeError):  # un fichier cassé ne prive pas la page des autres projets
             with open(chemin, "rb") as f:
                 yield os.path.realpath(chemin), tomllib.load(f)
@@ -45,7 +46,7 @@ def projets():
         return []
     porte = os.path.realpath(reglages.CHEZ or reglages.CONFIG)
     trouves = []
-    for chemin, contenu in _reglages_lus():
+    for chemin, contenu in reglages_lus():
         page, projet = reglages.table(contenu, "page"), reglages.table(contenu, "projet")
         chez = page.get("chez")
         if chemin == porte or isinstance(chez, str) and chez and os.path.realpath(chez) == porte:

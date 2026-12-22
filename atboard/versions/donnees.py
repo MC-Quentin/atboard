@@ -12,6 +12,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 
 from atboard.jetons import releve
+from atboard.outil import nouveaute
 from atboard.pr import github, regles, rendu
 from atboard.socle import commun, depot, modules, reglages, systeme
 from atboard.versions import cartes, gardees, historique, quotas
@@ -178,6 +179,7 @@ def build_data():
         "commits": commits,
         "fusions": merged,
         "agents": cartes.agents_info(procs, codex_busy),
+        "nouveaute": nouveaute.constater()["etat"] == "nouvelle",  # le détail : la route « outil »
     }
     du_noyau = set(donnees)
     modules.appeler("donnees", donnees)

@@ -6,7 +6,7 @@ import re
 import time
 
 from atboard.conversations import attentes, contenu, fil, presentation, sous_agents, transcription
-from atboard.socle import commun, reglages, systeme
+from atboard.socle import commun, comptes, reglages, systeme
 
 PLAFOND_RESUME = 16 << 20
 PLAFOND_LIRE = 20 << 20
@@ -66,7 +66,7 @@ def _etat(faits):
             _, t, m, d = f
             if m is None or m != dernier_appel:  # une réponse = plusieurs entrées : l'appel date de la première
                 appel, dernier_appel = t, m
-            duree, coupe = d or duree, False
+            duree, coupe = duree if d is None else d, False
         elif genre == "modele":
             _, modele, effort, jetons = f
             contexte = jetons or contexte
@@ -81,7 +81,7 @@ def _etat(faits):
         question = commun.court(presentation.allege(demande[1]), 400) or None if demande else _question(texte or "")
     action = list(lancees.values())[-1] if tour == "travaille" and lancees else None
     return {"tour": tour, "delegue": delegue, "action": {"texte": action[1], "t": int(action[0])} if action else None, "fonds": list(fonds.values()), "texte": texte, "question": question, "choix": demande and demande[2], "url": url, "dernier": dernier,
-            "chaud": appel + duree if appel and not coupe else None, "appel": bool(appel or coupe), "reponse": appel,
+            "chaud": appel + duree if appel and duree and not coupe else None, "appel": bool(appel or coupe), "reponse": appel,
             "modele": modele, "effort": effort if effort in reglages.EFFORTS else None, "contexte": contexte}  # fmt: skip
 
 
@@ -121,7 +121,7 @@ def _dit(chemin, compte, debut, mtime, s, vivante, fichier, entieres=False):
         "modele": s["modele"],
         "effort": s["effort"],
         "contexte": s["contexte"],
-        "fenetre": fenetre(compte, s["modele"]) if s["modele"] else None,
+        "fenetre": fenetre(compte, s["modele"]) if s["modele"] and comptes.est_claude(compte) else None,
         # Quand le modèle a répondu pour la dernière fois : un réglage posé depuis n'est encore montré par aucune réponse.
         "reponse": round(s["reponse"], 3) if s.get("reponse") else None,
     }
@@ -138,7 +138,7 @@ _REGLAGES = {}  # {compte: (date du fichier, ce qu'il dit de la fenêtre)}
 
 
 def _reglages(compte):
-    fichier = os.path.join(reglages.PROFILS.get(compte) or reglages.PROFILS[reglages.COMPTE_DEFAUT], "settings.json")
+    fichier = os.path.join(reglages.PROFILS.get(compte) or reglages.PROFILS[reglages.COMPTE_CLAUDE], "settings.json")
     try:
         date = os.stat(fichier).st_mtime_ns
     except OSError:

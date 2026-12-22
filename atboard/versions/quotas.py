@@ -1,7 +1,7 @@
 """Ce qu'il reste à chaque compte, demandé à son propre outil (`claude /usage`, `codex app-server`), sans un jeton.
 
-Un quota par compte de l'installation (`reglages.PROFILS`) ; celui de Codex seulement s'il sert ici (`reglages.CODEX_ACTIF`)
-et s'il est installé sur la machine."""
+Un quota par compte Claude (`reglages.PROFILS`) et par compte ChatGPT, si Codex est installé sur la machine. Vibe et Antigravity ne
+disent pas le leur : rien ne s'en montre."""
 
 import json
 import os
@@ -11,23 +11,24 @@ import subprocess
 import time
 from datetime import datetime, timedelta, timezone
 
-from atboard.socle import commun, reglages, systeme
+from atboard.socle import commun, comptes, connecteurs, reglages, systeme
 from atboard.versions import gardees
 
 UNITE = f"{reglages.PREFIXE}-quota-{{}}"  # .format(compte) : chaque relevé dans son unité
-QUOTA_UNIT = UNITE.format("codex")
 
 
-def read_codex_limits(limit=15):
-    """Les fenêtres de quota de Codex, demandées à `codex app-server` (aucun jeton consommé). Dans sa propre unité : ses
+def read_codex_limits(limit=15, compte=connecteurs.CODEX):
+    """Les fenêtres de quota de ce compte ChatGPT, demandées à `codex app-server` (aucun jeton consommé). Dans sa propre unité : ses
     100 Mio tiendraient mal dans les 300 du service, et systemd l'arrête à l'échéance quoi qu'il arrive. La réponse porte
     l'identifiant du compte : elle ne va jamais au journal."""
     codex = systeme.codex()
     if not codex:
         return None
-    cmd = ["systemd-run", f"--unit={QUOTA_UNIT}", "--collect", "--quiet", "--pipe", "--wait", f"--slice={reglages.SLICE}",
+    unite = UNITE.format(compte)
+    cmd = ["systemd-run", f"--unit={unite}", "--collect", "--quiet", "--pipe", "--wait", f"--slice={reglages.SLICE}",
            "-p", f"RuntimeMaxSec={limit}", "-p", "MemoryMax=300M", f"--setenv=HOME={reglages.DOMICILE}",
-           f"--setenv=PATH={os.path.dirname(codex)}:/usr/local/bin:/usr/bin:/bin", codex, "app-server"]  # fmt: skip
+           f"--setenv=PATH={os.path.dirname(codex)}:/usr/local/bin:/usr/bin:/bin",
+           *(f"--setenv={k}={v}" for k, v in systeme.variables(compte).items()), codex, "app-server"]  # fmt: skip
     proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, bufsize=0)
     send = lambda message: proc.stdin.write(json.dumps(message).encode() + b"\n")  # noqa: E731
     end, pending = time.monotonic() + limit, b""
@@ -50,7 +51,7 @@ def read_codex_limits(limit=15):
         try:
             proc.wait(5)
         except subprocess.TimeoutExpired:
-            subprocess.run(["systemctl", "stop", QUOTA_UNIT], capture_output=True, timeout=20)
+            subprocess.run(["systemctl", "stop", unite], capture_output=True, timeout=20)
             proc.kill()
             proc.wait()
         proc.stdout.close()
@@ -108,9 +109,10 @@ _releves = {}  # {compte: dernier relevé demandé à son outil}
 _essai = {"quand": None}
 
 
-def avec_codex():
-    """Le quota de Codex se relève-t-il ici ? S'il sert (réglage), et s'il est sur la machine : sinon rien n'est demandé, ni dit."""
-    return bool(reglages.CODEX_ACTIF and systeme.codex())
+def chez_codex():
+    """Les comptes ChatGPT dont le quota se relève : aucun si Codex n'est pas sur la machine, rien n'est alors demandé, ni dit."""
+    siens = comptes.de(connecteurs.CHATGPT)
+    return siens if siens and systeme.codex() else []
 
 
 def redemander():
@@ -125,7 +127,7 @@ def refresh_quotas():
     if reglages.ESSAI or _essai["quand"] is not None and now - _essai["quand"] < 600:  # à l'essai : la page en service les relève déjà
         return
     _essai["quand"] = now
-    for name, read in (*((("codex", lambda: codex_quota(read_codex_limits() or {}, time.time())),) if avec_codex() else ()),
+    for name, read in (*((acc, lambda acc=acc: codex_quota(read_codex_limits(compte=acc) or {}, time.time())) for acc in chez_codex()),
                        *((acc, lambda acc=acc: claude_usage(read_claude_usage(acc), time.time())) for acc in reglages.PROFILS)):  # fmt: skip
         try:
             found = read()
@@ -163,7 +165,7 @@ def quotas():
     """{compte: relevé}, sans les fenêtres remises à zéro depuis : leur ancien chiffre ne vaut plus rien. Une fenêtre de 5 h
     qui n'a pas encore de fin n'est pas entamée : 0 %, vrai tant que le relevé a moins de 5 h."""
     now, out = time.time(), {}
-    for name in (*(("codex",) if reglages.CODEX_ACTIF else ()), *reglages.PROFILS):
+    for name in (*comptes.de(connecteurs.CHATGPT), *reglages.PROFILS):
         found = _releves.get(name) or (claude_quota(name) if name in reglages.PROFILS else None)
         if not found:
             continue

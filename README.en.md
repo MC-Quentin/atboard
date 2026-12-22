@@ -1,9 +1,11 @@
 # Atboard
 
-Atboard is a self-hosted dashboard for putting coding agents (Claude Code, Codex) to work on a git repository.
+Atboard is a self-hosted dashboard for putting coding agents (Claude Code, Codex, Vibe, Antigravity) to work
+on a git repository.
 
 Its rule: **one task = one worktree = one branch = one pull request**. You write an instruction on a web page;
-Atboard opens a worktree of your repository and starts Claude Code in it, with your own account. You follow the
+Atboard opens a worktree of your repository and starts the agent of the account you picked: Claude, ChatGPT,
+Mistral or Gemini. You follow the
 conversation from your phone or your computer, answer the agent's questions, look at its pull request and its CI,
 and you are the one who merges.
 
@@ -18,6 +20,8 @@ This is version 0.1, published early.
 
 - The test suite passes: more than 700 tests, `python3 -m unittest discover -s tests -t .`, one to two minutes.
 - The page service has been run for real on a trial installation: page served, password login, data, logout.
+- A task has been carried out for real by Claude Code and by Codex. **Vibe (Mistral) and Antigravity (Gemini) have only been
+  tried against fake programs**, written from their documentation.
 - The installer (`install.sh`: systemd, nginx) has only been run **in dry-run mode** and by the tests. The first
   real installation is still to be done: expect defects, and please report them.
 
@@ -25,8 +29,9 @@ Atboard was extracted from an internal tool in daily use by its first user.
 
 ## How it works, honestly
 
-Atboard is not an agent. It starts the **official** Claude Code program in a hidden terminal (tmux), with the
-account **you** logged in yourself, reads the logs Claude Code writes, and talks to GitHub through `gh`.
+Atboard is not an agent. It starts the **official** program of each connector in a hidden terminal (tmux), with the
+account **you** logged in yourself, and talks to GitHub through `gh`. Claude Code is driven through its terminal and its
+logs; Codex, Vibe and Antigravity are run one message at a time, in their headless mode.
 
 This first version drives Claude Code **through its terminal**, so it is tied to specific versions, listed in
 `installation/COMPATIBILITE` (Claude Code 2.1.353, Codex CLI 0.177.4, tmux 3.3a, git 2.39, gh 2.108). The installer
@@ -35,10 +40,10 @@ step goes through Claude Code's documented interface instead.
 
 ## Accounts and terms of use
 
-Atboard is not a product of Anthropic or of OpenAI, and is not affiliated with either.
+Atboard is not a product of Anthropic, OpenAI, Mistral AI or Google, and is not affiliated with any of them.
 
-- **It reads, stores and transmits no credential of your accounts** (Claude, ChatGPT, GitHub). You log in
-  yourself, in the official programs: `claude` then `/login`; `codex login`; `gh auth login`. The only secret it
+- **It reads, stores and transmits no credential of your accounts** (Claude, ChatGPT, Mistral, Gemini, GitHub). You log
+  in yourself, in the official programs: `claude` then `/login`; `codex login`; `vibe --setup`; `agy login`; `gh auth login`. The only secret it
   reads is optional: the Discord bot token, if you put one on the machine yourself.
 - **One installation serves one person and their own accounts.** Do not lend your subscription: anyone else who
   wants to use Atboard installs their own instance, with their own accounts.
@@ -69,7 +74,8 @@ Report a vulnerability privately: [SECURITY.md](SECURITY.md).
 - A **Linux machine with systemd**, where you are root.
 - **Python 3.11** or later at `/usr/bin/python3`; no Python package to install.
 - **git**, **tmux**, the **GitHub CLI** (`gh`) and **nginx**.
-- **Claude Code**, and a Claude subscription you log in to yourself. Optionally the **Codex CLI**, for reviews.
+- **Claude Code**, and a Claude subscription you log in to yourself. Optionally the **Codex CLI** (ChatGPT), **Vibe**
+  (Mistral) and **Antigravity** (Gemini), as many accounts of each as you own.
 - **Your project**: a repository hosted on GitHub, cloned on the machine, whose main branch is called `main`.
 - **A domain name**. The page is always served at `https://dev.<domain>`: its DNS record and its TLS certificate
   are yours to provide, and the certificate must exist before you install with `--nginx`.
@@ -93,10 +99,10 @@ Between the second and the third, edit the settings file: only the beginning has
 ## Limits of 0.1
 
 Linux with systemd and nginx only; everything runs as root; GitHub only, with a main branch called `main`; Claude
-Code is driven through its terminal; Codex only reviews; the interface is in French; there is no generic preview of
+Code is driven through its terminal; Vibe and Antigravity have never been run for real; the interface is in French; there is no generic preview of
 a commit and no generic screenshots yet (a module written for your project provides them).
 
-Planned, with no date: a driver through Claude Code's documented interface, a Codex driver for tasks, a generic
+Planned, with no date: a driver through Claude Code's documented interface, a generic
 preview and screenshots, running without root.
 
 ## Where to read next

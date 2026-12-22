@@ -6,7 +6,7 @@
 
 Le script relève les faits sur la machine : les commits du jour, les tâches des agents et leurs PR, les idées du salon
 « idees », la dernière relecture de nuit, la mémoire et le disque, les quotas des comptes, la consommation de la veille
-(conso.py). Claude (le compte par défaut de l'installation, sans outil, hors du projet pour ne pas charger son contexte) ne
+(conso.py). Claude (le premier compte Claude de l'installation, sans outil, hors du projet pour ne pas charger son contexte) ne
 fait que les mettre en forme ; s'il échoue, les faits partent tels quels. Sans salon « brief » ou sans jeton, rien n'est
 rédigé ni publié : aucun jeton n'est dépensé pour un texte que personne ne lirait.
 """
@@ -149,12 +149,12 @@ Sections, dans cet ordre (omets une section vide) :
 5. **Machine** : mémoire disponible, disque, processus tués faute de mémoire si la donnée existe ; une ligne.
 6. **Quotas** : part de la semaine utilisée par chaque compte, avec la date du relevé ; une ligne.
 7. **Consommation d'hier** (donnée consommation_hier) : une ligne par compte Claude (coût équivalent API arrondi au dollar,
-   modèle le plus coûteux) ; puis, si reprises_a_froid dépasse 0, leur nombre et leur coût ; puis, si la donnée existe, une ligne
-   Codex (jetons d'entrée en millions, dont cache, et les relectures)."""
+   modèle le plus coûteux) ; puis, si reprises_a_froid dépasse 0, leur nombre et leur coût ; puis, si la donnée `autres` existe, une
+   ligne par compte (ses jetons traités, sans coût) ; puis, si la donnée existe, une ligne Codex (jetons d'entrée en millions, dont cache, et les relectures)."""
 
 
 def rediger(faits):
-    compte = reglages.COMPTE_DEFAUT
+    compte = reglages.COMPTE_CLAUDE
     modele = 'sonnet' if 'sonnet' in reglages.MODELES[compte] else reglages.DEFAUTS_COMPTES[compte]['modele']  # mettre en forme : le moins cher suffit
     os.makedirs(STATE, exist_ok=True)
     debut = time.time()

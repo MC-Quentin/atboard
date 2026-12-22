@@ -1,8 +1,8 @@
 """Atboard — les tâches des agents d'un projet : une tâche = un worktree = une branche = une PR.
 
   atboard tache "<consigne>" [--titre T] [--description D] [--nom N] [--compte C] [--modele M] [--effort E] [--joindre F]…
-                                  lance une session Claude dans un worktree neuf, visible dans l'app Claude sous le nom de
-                                  la tâche ; --joindre : un fichier de cette machine (image, PDF, texte, .gz, .zip ; 25 Mo),
+                                  lance un agent dans un worktree neuf, sur le compte choisi (Claude, ChatGPT, Mistral ou
+                                  Gemini) ; celui de Claude se suit aussi dans l'app Claude, sous le nom de la tâche ; --joindre : un fichier de cette machine (image, PDF, texte, .gz, .zip ; 25 Mo),
                                   que l'agent lit par son chemin
   atboard decrire "<titre>" ["<description>"] [--tache N]
                                   (agents) ce que la tâche change, en clair : sa carte le montre jusqu'à l'ouverture de sa PR
@@ -15,7 +15,8 @@
   atboard reprendre <nom> [--compte …] [--consigne "…"] [--modele M] [--effort E]
                                   rouvre la dernière conversation de la tâche, visible dans l'app (avec un message pour
                                   l'agent si --consigne) ; compte : celui de la conversation la plus récente ; modèle et
-                                  réflexion : ceux de sa dernière réponse
+                                  réflexion : ceux de sa dernière réponse ; un autre compte reprend la tâche, pas la
+                                  conversation
   atboard ecrire <nom> [--consigne "…"] [--modele M] [--effort E] [--joindre F]…
                                   écrit à l'agent, que sa session tourne (message glissé dans sa saisie) ou non
                                   (conversation rouverte avec ce message) ; un autre modèle relit toute la conversation
@@ -25,8 +26,8 @@
                                   ferme la conversation si l'agent attend (s'il travaille : réessaie pendant <s> secondes) ;
                                   worktree et journal restent, `reprendre` la rouvre
   atboard pr-attendre [N° de PR]  (agents) attend la CI de la PR, puis la résume avec la dernière relecture
-  atboard relire <N° de PR> [--avec codex|<compte>]
-                                  demande une relecture : par Codex ou par Claude, sur le quota du compte choisi
+  atboard relire <N° de PR> [--avec <compte>]
+                                  demande une relecture, sur le quota du compte choisi (codex : le compte ChatGPT de ~/.codex)
   atboard corrige <N° de PR> <réf>…
                                   (agents) marque des points de la relecture comme corrigés (R40 R41…) : la page les montre
                                   ainsi en attendant une relecture ; --en-cours en les commençant (la page le fait quand on
@@ -35,6 +36,11 @@
                                   équivalent API ; relève d'abord ce qui s'est ajouté (minuteur, 2 min)
   atboard deps [nom]              refait la préparation du worktree (ses dépendances), après un changement de paquets
   atboard menage [--oui]          retire les worktrees dont la PR est fusionnée ou fermée (à blanc sans --oui)
+  atboard projet ajouter <compte/depot> [--nom N] [--dossier D]
+                                  montre un dépôt GitHub de plus dans cette page : le clone s'il n'est pas là, écrit ses
+                                  réglages, installe l'outil pour lui ; c'est ce que font les réglages de la page
+  atboard projet retirer <préfixe>
+                                  retire un projet ajouté ainsi ; son dépôt, ses worktrees et son état restent
   atboard sync-main               (minuteur) ramène le dépôt principal sur origin/main sans toucher au travail en cours
   atboard acces                   choisit le mot de passe de la page (mode d'accès « proprietaire ») ; rien n'en est gardé
                                   que son empreinte
@@ -48,6 +54,10 @@ Crochets de Claude Code (.claude/settings.json du dépôt principal) :
 Et dans les sessions qu'`atboard` lance (--settings) :
   atboard hook-demande <nom>      PermissionRequest : la question ou l'autorisation que Claude demande, tenue pour la page ;
                                   c'est elle qui y répond, au geste du propriétaire : aucune commande ne le fait
+
+Et la session d'un agent autre que Claude, qu'`atboard` lance dans le même tmux caché :
+  atboard session-agent <nom> <compte>
+                                  attend un message, lance un tour de Codex, de Vibe ou d'Antigravity, range ce qu'il dit
 
 Les modules du projet ajoutent leurs commandes (réglages : `[modules]`) ; elles sont listées à la suite.
 Mode d'emploi : MODE_EMPLOI.md. Guide du code : README.md — ne pas éditer la copie installée.
@@ -75,9 +85,11 @@ COMMANDES = {
     "sync-main": "taches.synchro:cmd_sync_main",
     "installer": "outil.installer:cmd_installer",
     "acces": "versions.mot_de_passe:cmd_acces",
+    "projet": "outil.projets:cmd_projet",
     "hook-create": "taches.worktrees:cmd_hook_create",
     "hook-remove": "taches.worktrees:cmd_hook_remove",
     "hook-demande": "taches.attente:cmd_hook_demande",
+    "session-agent": "moteurs.tour:cmd_session_agent",
     "pr-attendre": "pr.attendre:cmd_pr_attendre",
     "relire": "relecture.commandes:cmd_relire",
     "corrige": "relecture.commandes:cmd_corrige",

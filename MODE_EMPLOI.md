@@ -14,14 +14,21 @@ jours sur cet appareil ; « Se déconnecter » est tout en bas de la page.
 
 ## Connecter ses comptes
 
-Le bouton « Réglages », en haut de la page (au propriétaire seul), dit où en est chaque compte Claude, ChatGPT et GitHub.
+Le bouton « Réglages », en haut de la page (au propriétaire seul), s'ouvre sur « Comptes » : les tiens, rangés par
+connecteur (Claude, ChatGPT, Mistral, Gemini), et GitHub. « Ajouter un compte » en relie un de plus, autant que tu en as par
+connecteur. Un compte a un nom et un **sigle** de trois lettres ou chiffres au plus (« Compte perso 1 », « Cp1 ») : c'est le sigle que
+montrent les carrés, les cartes et les fiches. Le crayon les change, ou retire un compte que la page a ajouté ; son dossier
+reste sur la machine.
+
 « Connecter » lance le programme officiel de ce compte sur la machine ; la page montre ce qu'il demande.
 
 - **Claude** : ouvre le lien, connecte-toi, puis colle sur la page le code qu'il te donne. Le compte connecté est celui
   que ton navigateur a ouvert : avec deux abonnements, vérifie lequel.
+- **Gemini** : de même, le lien puis le code à coller.
+- **Mistral** : Vibe ne se connecte que dans un terminal ; la page donne la commande à y lancer.
 - **ChatGPT et GitHub** : copie le code court, ouvre le lien, donne-le. La page voit seule que c'est fait.
 
-Le lien vaut un quart d'heure. Abandonner ne change rien pour Claude ni pour GitHub ; Codex, lui, efface sa connexion dès
+Le lien vaut un quart d'heure. Abandonner ne change rien, sauf pour ChatGPT : Codex efface sa connexion dès
 qu'on en demande une autre, et la page le dit avant. Si ChatGPT refuse le code, autorise la connexion par code dans les
 réglages de sécurité de ton compte ChatGPT.
 
@@ -31,9 +38,10 @@ réglages de sécurité de ton compte ChatGPT.
 
 - le titre est facultatif : l'agent le précisera. Sans titre, le nom de la tâche et de sa branche est tiré de la
   première phrase de la consigne ;
-- avec plusieurs comptes, tu choisis celui qui travaille ; la fiche dit ce qu'il lui reste de quota ;
+- avec plusieurs comptes, tu choisis celui qui travaille, quel que soit son connecteur ; la fiche dit ce qu'il lui reste de quota ;
 - le message est la consigne (de 10 à 12 000 caractères) ; tu peux y joindre des fichiers ;
-- le modèle et l'effort de réflexion se choisissent sous le message ; sans choix, ceux du compte ;
+- le modèle et l'effort de réflexion se choisissent sous le message ; sans choix, ceux du compte, ou ceux que
+  son programme prend de lui-même ;
 - trois départs rapides ajoutent une phrase à la consigne : « Plan d'abord », « Enquête », « Retouches ».
 
 Si ce que tu écris ressemble à une tâche ou à une PR déjà ouverte, la fiche propose de lui écrire plutôt. Une fiche
@@ -48,7 +56,7 @@ atboard tache "Corrige le tri de la liste des clients" --titre "Tri de la liste 
 Les options : `--titre`, `--description`, `--nom`, `--compte`, `--modele`, `--effort`, et `--joindre <fichier>`, qui se
 répète.
 
-**Depuis l'app Claude.** Chaque compte a sur la machine un serveur Remote Control de Claude Code : dans l'app Claude de
+**Depuis l'app Claude.** Chaque compte Claude a sur la machine un serveur Remote Control de Claude Code : dans l'app Claude de
 ce compte, tu ouvres une session sur la machine. Elle part elle aussi dans son propre worktree, et la page la montre.
 Elle ne se pilote pas depuis la page : voir plus bas.
 
@@ -143,6 +151,27 @@ atboard reprendre tri-de-la-liste --consigne "Reprends où tu en étais." --comp
 Depuis la page, écrire à une tâche arrêtée suffit. Une conversation reprise garde son modèle ; l'outil lui repasse
 l'effort de sa dernière réponse. Après la fusion de sa PR, la conversation d'une tâche se ferme seule.
 
+## Changer de compte en cours de route
+
+Sous la saisie d'une tâche, la première liste est son compte. En choisir un autre, puis écrire : il prend la suite, dans le
+même worktree et sur la même branche. C'est une conversation neuve : l'outil lui donne la consigne de départ, les derniers
+échanges et ton message ; l'ancienne reste dans son journal. Revenir au premier compte en commence une neuve aussi : son
+ancien fil ignore ce qui s'est fait depuis. L'agent d'avant doit avoir fini son tour, ou être arrêté.
+
+## Avec un compte ChatGPT, Mistral ou Gemini
+
+Les gestes sont les mêmes : lancer, écrire, arrêter, reprendre, faire relire. Ce qui diffère tient à leurs programmes, que
+l'outil lance un message à la fois :
+
+- l'agent ne pose pas de question en cours de route et ne demande pas d'autorisation : son programme juge lui-même ce qu'il
+  peut lancer, et refuse le reste (`autonomie`, dans [docs/reglages.md](docs/reglages.md)) ;
+- un message envoyé pendant qu'il travaille attend la fin de son tour, puis part avec le modèle choisi au moment de l'envoi. Si la
+  session se coupe entre-temps, il part à la reprise ;
+- ses commandes « / », sa place dans le contexte et l'app de son éditeur ne se montrent pas ici ;
+- le compte ChatGPT montre ses limites ; Mistral et Gemini n'en donnent pas à l'outil.
+
+Vibe et Antigravity n'ont encore été essayés que devant de faux programmes : commence par une petite tâche.
+
 ## Les sessions ouvertes depuis l'app Claude
 
 La page les montre comme les autres, avec leur branche et leur PR, mais ne peut ni leur écrire, ni répondre à leurs
@@ -193,7 +222,7 @@ Une relecture ne part jamais seule : elle se demande. Trois façons :
 - `atboard relire <N° de PR> [--avec codex|<compte>]` ;
 - sur GitHub, l'étiquette `relire:<relecteur>` (à créer une fois à la main dans le dépôt).
 
-Un relecteur est Codex, s'il est installé, ou Claude sur l'un de tes comptes. Il relit en lecture seule, dans un
+Un relecteur est l'un de tes comptes, quel que soit son connecteur (`codex` : le compte ChatGPT de `~/.codex`). Il relit en lecture seule, dans un
 worktree à part, trente minutes au plus. Il écrit **un** commentaire sur la PR, mis à jour à chaque tour, et pose
 l'étiquette `relecture:ok` ou `relecture:bloquant`. Ses points sont numérotés (R1, R2…) et classés : bloquant,
 important, mineur. Une relecture qui en suit une autre ne lit que ce qui a changé.
@@ -211,7 +240,7 @@ ordinateur. Chaque compte, la machine, `main`, Atboard, l'aperçu, les tâches e
 petite (P) prend une colonne, une moyenne (M) deux, une grande (G) quatre, une très grande (XL) huit ; sa hauteur suit ce
 qu'elle montre.
 
-« Réglages », puis « Organiser » :
+« Réglages », « Comptes », puis « Organiser », en bas :
 
 - toucher P, M, G ou XL change la taille d'une case ; seules celles où elle reste lisible sont proposées ;
 - tirer sa poignée le déplace, à la souris ou au doigt ; au clavier, les flèches, une fois la poignée atteinte ;
@@ -234,9 +263,39 @@ Deux choses à ne pas confondre :
 - les **limites** viennent du programme de chaque compte, qui les connaît ;
 - le **coût** est un « équivalent API » : les jetons lus dans les journaux, multipliés par les prix publics de l'API.
   Ce n'est pas une facture, et un abonnement ne se paie pas ainsi. Un modèle dont le prix n'est pas dans la table de
-  l'outil compte pour ses jetons seulement ; Codex aussi.
+  l'outil compte pour ses jetons seulement ; les comptes ChatGPT, Mistral et Gemini aussi.
+
+**Dans le temps** : « Réglages », « Utilisation ». Un graphe par compte, sur 7, 30 ou 90 jours, et trois parts par jour : les
+tâches, les relectures et points, et le reste, fait avec ce compte en dehors de l'outil. Toucher un jour en donne le détail ;
+« Chiffres » les donne tous. L'outil garde ces jours quatre cents jours ; avant la première mise en service, il n'a que ce
+que les journaux des programmes portent encore.
 
 Le carré de la machine dit « Calme », « Chargée » ou « Saturée », et déroule ce qui y tourne.
+
+## Les projets de la page
+
+« Réglages », « Projets » : ceux que montre cette page. En ajouter un demande son dépôt GitHub (`compte/depot`, ou son
+adresse), dont la branche principale s'appelle `main`. L'outil le clone à côté de celui de ce projet, ou prend le clone qui y est déjà,
+écrit ses réglages avec tes comptes, et pose ses services ; la page se recharge alors, et le menu du nom du projet le propose. Il
+naît sans session depuis l'app Claude (`capacite = 0`) : c'est un réglage de son fichier, comme sa CI (`[pr] ci_requise`).
+
+Claude Code demande une fois par compte de faire confiance à un dossier : ouvre `claude` dans le dépôt du nouveau projet avant
+sa première tâche.
+
+« Retirer » arrête ses services et le sort de la page. Son dépôt, ses worktrees et son historique restent, et ses réglages sont
+mis de côté dans `/etc/atboard/retires/` : ajouté de nouveau, le même dépôt retrouve son historique ; un autre n'en hérite jamais. La page ne retire que ce qu'elle a ajouté : un projet que tu as réglé à la main se
+retire à la main.
+
+```bash
+atboard projet ajouter exemple/mon-projet --nom "Mon projet"
+atboard projet retirer mon-projet
+```
+
+## La version de l'outil
+
+« Réglages », « Version » dit celle qui tourne, si une plus récente existe, ce qu'elle apporte, la commande à lancer pour la mettre en service, et
+l'état de chaque service. Une pastille sur le bouton « Réglages » l'annonce. L'outil demande à GitHub une fois par heure ; il ne se
+met jamais à jour seul.
 
 ## Le ménage
 
@@ -312,6 +371,8 @@ journalctl -u atboard-versions.service -n 50
 | « GitHub injoignable : PR, CI et relectures inconnues » | « Réglages », en haut de la page : GitHub y est-il connecté ? |
 | une tâche ne part pas | la raison est dite sur la page et dans le terminal |
 | « Workspace trust not yet accepted » | ouvre `claude` une fois dans l'arbre principal, avec ce compte, et accepte de faire confiance au dossier |
+| « Vibe n'est pas sur la machine » (ou un autre) | installe ce programme, suis le lien ; la page le voit au chargement suivant |
+| « Impossible de savoir s'il y en a une plus récente » | GitHub muet, ou un outil posé par un autre installateur, qui n'a pas noté son commit (`[outil] depot`, dans [docs/reglages.md](docs/reglages.md)) |
 | « Your login expires in … » | renouvelle la connexion de ce compte : « Réglages », en haut de la page, ou `claude` puis `/login` avec ce compte |
 | la préparation d'un worktree échoue | `/var/lib/atboard-taches/logs/<nom>.preparation.log`, puis `atboard deps` |
 | l'app Claude ne voit plus la machine | `journalctl -u atboard-rc@<compte>.service` |

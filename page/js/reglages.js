@@ -8,7 +8,8 @@ export const RISK = { faible: ['', 'Risque faible'], moyen: ['wait', 'Risque moy
 export const GRAVITE = { bloquant: ['ko', 'Bloquant'], important: ['wait', 'Important'], mineur: ['', 'Mineur'] };
 const REFLEXION = { low: 'Faible', medium: 'Moyenne', high: 'Élevée', xhigh: 'Très élevée', max: 'Max' }; // la réflexion (`--effort`), en clair
 
-const I = INSTALLATION, comptes = I.comptes || {}, modules = I.modules || {}, codex = I.codex || {}, { app } = I;
+const I = INSTALLATION, comptes = I.comptes || {}, modules = I.modules || {}, { app } = I;
+export const VERSION = I.version || '';
 export const PROJET = I.projet || '';
 export const PROJETS = I.projets || []; // plusieurs projets sur cette page : [{ id, nom }], celui qui a l'adresse en tête
 // L'adresse d'un projet, et celle d'une demande au service : celui qui n'a pas la page se nomme à chaque fois (socle/voisins.py).
@@ -20,16 +21,23 @@ export const COMMANDE = I.commande || 'atboard'; // la commande de l'outil sur c
 // Le nom de ce que le navigateur garde pour la page (brouillons, dernier commit vu…) : au préfixe de l'installation.
 export const cle = (nom) => `${ICI}-${nom}`;
 export const APP = app || ''; // l'app (main ou aperçu) ; cette page a sa propre origine. Vide : l'installation n'en sert pas
-// Les comptes, dans l'ordre de l'installation. Aucun nom n'est particulier : ce qui distingue un compte à l'écran est son rang.
+// Les connecteurs (Claude, ChatGPT, Mistral, Gemini) : { id: { nom, agent, programme, installer, pret } }, dans l'ordre où ils se montrent.
+export const CONNECTEURS = I.connecteurs || {};
+// Les comptes, dans l'ordre de l'installation. Aucun nom n'est particulier : ce qui distingue un compte à l'écran est son sigle, et
+// la teinte de son rang.
 export const COMPTES = Object.keys(comptes);
-export const COMPTE_DEFAUT = I.compte_defaut in comptes ? I.compte_defaut : COMPTES[0] || '';
-export const CODEX = !!codex.actif; // sans lui : ni son carré, ni son détail, ni sa relecture
-export const NOMS = { ...Object.fromEntries(COMPTES.map((c) => [c, comptes[c].nom || c])), ...(CODEX ? { codex: 'Codex' } : {}) };
-export const RANGS = Object.fromEntries(COMPTES.map((c, i) => [c, i + 1]));
-export const RELECTEURS = I.relecteurs || {};
+export const connecteurDe = (c) => (comptes[c] || {}).connecteur || (c === 'codex' ? 'chatgpt' : 'claude');
+export const estClaude = (c) => connecteurDe(c) === 'claude'; // lui seul dit le prix de ses jetons, son contexte et son cache
+const prets = COMPTES.filter((c) => comptes[c].pret !== false);
+export const PRETS = prets.length ? prets : COMPTES; // ceux à qui confier du travail : leur programme est sur la machine
+export const COMPTE_DEFAUT = PRETS.includes(I.compte_defaut) ? I.compte_defaut : PRETS[0] || '';
+export const NOMS = Object.fromEntries(COMPTES.map((c) => [c, comptes[c].nom || c]));
+export const SIGLES = Object.fromEntries(COMPTES.map((c) => [c, comptes[c].sigle || NOMS[c].slice(0, 3)]));
+export const RANGS = Object.fromEntries(COMPTES.filter((c) => c !== 'codex').map((c, i) => [c, i + 1]));
+export const RELECTEURS = (I.relecteurs || []).filter((c) => PRETS.includes(c)); // à qui demander une relecture
 // Qui a relu, par son nom ; une relecture d'avant qu'on note qui : Codex. Un relecteur sorti des réglages garde son identifiant.
-export const relecteur = (k) => RELECTEURS[k || 'codex'] || (k && k !== 'codex' ? k : 'Codex');
-export const ABONNEMENTS = { ...Object.fromEntries(COMPTES.map((c) => [c, comptes[c].abonnement || ''])), ...(CODEX ? { codex: codex.abonnement || '' } : {}) };
+export const relecteur = (k) => NOMS[k || 'codex'] || (k && k !== 'codex' ? k : 'Codex');
+export const ABONNEMENTS = Object.fromEntries(COMPTES.map((c) => [c, comptes[c].abonnement || '']));
 export const EFFORTS = Object.fromEntries((I.efforts || []).map((e) => [e, REFLEXION[e] || e]));
 export const DEFAUTS = Object.fromEntries(COMPTES.map((c) => [c, comptes[c].defaut || {}])); // sans choix, ce que le compte ferait
 export const MODELES = Object.fromEntries(COMPTES.map((c) => [c, comptes[c].modeles || []]));

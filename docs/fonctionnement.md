@@ -11,16 +11,19 @@ défaut, `atboard`.
 Atboard n'est pas un agent, et il n'en contient pas. Il fait travailler des programmes officiels, installés et
 connectés par toi :
 
-- **Claude Code** (`claude`) : chaque tâche est une session de ce programme, lancée dans un terminal caché (tmux),
+- **Claude Code** (`claude`), pour un compte Claude : chaque tâche est une session de ce programme, lancée dans un terminal caché (tmux),
   dans un worktree du dépôt du projet, avec le compte que tu as connecté toi-même ;
 - **GitHub CLI** (`gh`) : les PR, leur CI, leurs étiquettes et la fusion passent par lui ;
-- **Codex** (`codex`), facultatif : il relit des PR, en lecture seule.
+- **Codex** (`codex`), **Vibe** (`vibe`) et **Antigravity** (`agy`), facultatifs, pour un compte ChatGPT, Mistral ou Gemini :
+  chaque message est un lancement de ce programme, sans écran ; l'outil tient la conversation d'un lancement à l'autre.
+
+Chacun de ces comptes peut aussi relire une PR, en lecture seule.
 
 Le trajet d'un geste fait sur la page :
 
 ```text
 navigateur ──https──> nginx ──socket Unix──> service de la page ──> commande `atboard`
-                                                                      ├─> tmux caché ──> Claude Code
+                                                                      ├─> tmux caché ──> Claude Code, ou `atboard session-agent` ──> Codex, Vibe, Antigravity
                                                                       ├─> git (worktrees, branches)
                                                                       └─> gh (PR, CI, fusion)
 ```
@@ -86,7 +89,8 @@ Ces unités naissent d'un geste et disparaissent quand elles ont fini.
 - Le **tmux caché des tâches** (`/run/atboard-taches/tmux.sock`) : une fenêtre par tâche lancée par `atboard tache` ou
   reprise par `atboard reprendre`. Il vit dans la tranche des agents (`agents.slice`).
 - Ce que la page fait faire passe par la commande `atboard`, dans une unité passagère : `atboard-lance-…`,
-  `atboard-reprise-…`, `atboard-clore-…`, `atboard-installation`.
+  `atboard-reprise-…`, `atboard-clore-…`, `atboard-installation`. Un projet qui s'ajoute ou se retire : `atboard-projet-…`, hors
+  de la tranche des agents, car il pose des services.
 - Les quotas sont demandés au programme de chaque compte, dans une unité `atboard-quota-<compte>`, au plus toutes les
   dix minutes et sans dépenser de jeton.
 - Une relecture pose un worktree détaché dans `/var/tmp`, le temps de relire (trente minutes au plus).
@@ -106,6 +110,13 @@ Une autre s'y montre par `[page] chez`, et le nom du projet, dans l'en-tête, de
   verrou des traitements lourds, les dossiers des comptes. Rien d'autre, et l'installation le vérifie.
 - La version en service du premier doit connaître cette façon de faire : l'installation du second le vérifie aussi, et dit
   de la mettre à jour d'abord.
+
+**Ajouter un projet depuis la page** fait, avec les droits de l'outil, ce que ferait `install.sh` : `gh` clone le dépôt, l'outil
+écrit `/etc/atboard/<préfixe>.toml` (les comptes de la page, `capacite = 0`) et lance `installation/installer.py` pour lui. Un échec
+retire ce fichier et garde le clone. Le préfixe n'est à aucune installation, présente ou passée : l'état d'un projet retiré reste sous
+le sien. Un dépôt dont `.claude` est un lien versionné vers le reste de la machine est refusé. Le retrait lance
+`installation/retirer.py`, qui remet tout, services compris, s'il échoue en route. Les deux sont réservés au propriétaire, et refusés à une
+page à l'essai. Les comptes ajoutés dans la page (`comptes.json`) valent pour tous ses projets.
 
 ### La page, une grille de widgets
 
@@ -177,6 +188,9 @@ Presque tout est dans le dossier d'état, `/var/lib/atboard-taches/` :
 | --- | --- |
 | `taches/<nom>.json` | la fiche d'une tâche : sa consigne (500 caractères), son compte, son titre |
 | `departs/`, `brouillons/` | une tâche entre sa demande et son premier message ; les brouillons de la page |
+| `comptes.json` | les comptes ajoutés ou renommés dans la page (connecteur, dossier, nom, sigle), le nom de ceux qu'elle a retirés ; jamais un identifiant |
+| `agents/<compte>/` | les conversations des comptes ChatGPT, Mistral et Gemini, sous la forme de celles de Claude Code |
+| `projets.json` | où en est le dernier projet ajouté ou retiré |
 | `jointes/<tâche>/` | les fichiers joints aux messages |
 | `captures/<tâche>/` | les images d'une tâche, si un module du projet en prend |
 | `relecture/` | les relectures de chaque PR, leurs demandes, les relecteurs en pause |
@@ -242,12 +256,36 @@ seulement à Claude Code quel dossier prendre (`CLAUDE_CONFIG_DIR`), et retire `
 des sessions qu'il lance. Du fichier `.claude.json`, il ne retient que le quota. Le seul secret qu'il lit est le jeton
 du bot Discord, si tu en as posé un (`[discord] env`).
 
-De Codex, s'il est actif, l'outil lit les journaux de `<domicile>/.codex/sessions` (les jetons) et demande le quota
-à son programme (`codex app-server`). Une relecture le lance en lecture seule (`codex exec --sandbox read-only`).
+## Ce que l'outil fait de Codex, Vibe et Antigravity
+
+`atboard session-agent` est la session d'une tâche confiée à l'un d'eux. Elle vit dans le tmux caché, lance le programme pour
+chaque message, traduit ce qu'il écrit, et range la conversation dans l'état de l'outil. Les messages qui attendent leur tour y sont
+aussi, chacun avec son modèle : une session coupée les laisse à la suivante. Arrêter l'agent arrête ce programme et
+tout ce qu'il avait lancé.
+
+| Programme | Comment il est lancé | Son compte | Ce que l'outil en lit |
+| --- | --- | --- | --- |
+| Codex | `codex exec --json`, puis `resume <fil>` | `CODEX_HOME` | ses journaux (jetons), ses modèles, ses limites (`codex app-server`) |
+| Vibe | `vibe -p … --output streaming`, puis `--resume` | `VIBE_HOME` | ce qu'il écrit et son bilan ; si `.env` existe, jamais ce qu'il contient |
+| Antigravity | `agy -p … --output-format stream-json`, puis `--conversation` | `HOME` | ce qu'il écrit |
+
+Personne n'est là pour répondre à une autorisation : `autonomie = "prudente"` (le défaut) prend le mode de chaque programme qui
+juge lui-même et refuse ce qui est risqué ; `"totale"` lève ses gardes. Une relecture les lance en lecture seule. Vibe et
+Antigravity n'ont été essayés que devant de faux programmes, d'après leur documentation.
+
+## La version de l'outil
+
+`install.sh` note dans la version qu'il pose d'où elle vient (`source.json` : le dépôt, le commit). Une fois par heure, le service
+de la page compare ce commit à la branche `main` de ce dépôt, par `gh`. Rien d'autre n'en part, et rien ne se met à jour seul.
 
 ## Défaire une installation
 
-Il n'existe pas encore de commande de désinstallation. Ce qu'il faut retirer est ce que ce document vient de nommer :
+Un projet ajouté depuis la page se retire d'où il vient (`atboard projet retirer`). Pour un autre,
+`ATBOARD_CONFIG=/etc/atboard/<nom>.toml python3 installation/retirer.py --a-blanc` dit ce qui partirait, et la même commande sans
+`--a-blanc` le fait : ses services, ses unités, sa commande et ses crochets s'en vont, ses réglages sont mis de côté.
+L'installation qui a la page d'autres projets ne se retire qu'après eux.
+
+Il n'existe pas de désinstallation complète. Ce qu'il faut retirer est ce que ce document vient de nommer :
 arrêter et désactiver les unités `atboard-*`, puis retirer leurs fichiers, le lien de la commande, le dossier des
 versions, les lanceurs, la configuration de nginx, les deux dossiers d'état et, dans le dépôt du projet, les deux
 crochets de Claude Code et le crochet `pre-push`. Les worktrees et les branches des tâches restent où ils sont : c'est

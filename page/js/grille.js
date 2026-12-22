@@ -3,7 +3,7 @@
 // Ajouter un widget : sa <section class="widget"> dans index.html et sa ligne dans WIDGETS. Il écrit dans son `.corps` ; vide, sa
 // case disparaît. Il s'adapte à la largeur de SA case (`@container widget`), jamais à celle de l'écran.
 import { $, esc, toast } from './base.js';
-import { CODEX, COMPTES, NOM_MACHINE, NOMS, OUTIL, cle } from './reglages.js';
+import { COMPTES, NOM_MACHINE, NOMS, OUTIL, cle } from './reglages.js';
 
 // Une taille est un nombre de colonnes. La hauteur suit le contenu, arrondie aux lignes de la grille.
 const TAILLES = { p: [1, 'P', 'Petit'], m: [2, 'M', 'Moyen'], g: [4, 'G', 'Grand'], x: [8, 'XL', 'Très grand'] };
@@ -12,7 +12,7 @@ const BLOC = 4;
 
 // Les carrés : un par compte de l'installation, puis la machine. D'origine ils remplissent leurs rangées, quatre par rangée ; ceux
 // qui restent s'élargissent. Un carré est petit sur un téléphone, moyen ailleurs : partout, le quart d'une rangée des tâches.
-const AGENTS = [...COMPTES, ...(CODEX ? ['codex'] : [])], CARRES = [...AGENTS.map((c) => [`compte-${c}`, NOMS[c]]), ['machine', NOM_MACHINE]];
+const CARRES = [...COMPTES.map((c) => [`compte-${c}`, NOMS[c]]), ['machine', NOM_MACHINE]];
 const reste = ['', 'ppmmm', 'mm', 'ppm'][CARRES.length % 4].slice(-CARRES.length);
 const carre = (i) => { const t = reste[i - CARRES.length + reste.length] || 'p'; return t + { p: 'mm', m: 'gg' }[t]; };
 
@@ -29,7 +29,7 @@ const LONGS = ['encours', 'historique']; // des listes, qui défilent dans leur 
 const LIGNE = 36, ECART = 12, MINI = 8; // celles de grille.css, en pixels ; sous MINI lignes, une liste ne se lit plus
 const MARGE = 20; // sous la dernière case, quand la page tient dans l'écran
 
-$('#grille').insertAdjacentHTML('afterbegin', AGENTS.map((c) => `<section class="widget plein" data-widget="compte-${esc(c)}" aria-label="${esc(NOMS[c])}"><div class="corps"></div></section>`).join(''));
+$('#grille').insertAdjacentHTML('afterbegin', COMPTES.map((c) => `<section class="widget plein" data-widget="compte-${esc(c)}" aria-label="${esc(NOMS[c])}"><div class="corps"></div></section>`).join(''));
 
 const ecran = () => (window.innerWidth >= 1024 ? 'ordinateur' : window.innerWidth >= 640 ? 'tablette' : 'telephone');
 const caseDe = (id) => $(`[data-widget="${id}"]`);

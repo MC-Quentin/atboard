@@ -45,7 +45,7 @@ class Origine(unittest.TestCase):
     def test_un_widget_a_sa_section_et_sa_ligne(self):
         """Une section sans ligne resterait hors du rangement ; une ligne sans section casserait la page."""
         declares = re.findall(r"^  (\w+): \['([^']+)', '([pmgx]+)', (.+?)\],?(?: //.*)?$", lire("page/js/grille.js"), re.M)
-        carres = [["compte-principal", "Principal"], ["compte-second", "Second"], ["compte-codex", "Codex"], ["machine", "Machine"]]
+        carres = [["compte-principal", "Principal"], ["compte-second", "Second"], ["compte-codex", "ChatGPT"], ["machine", "Machine"]]
         self.assertEqual([*carres, *([nom, titre] for nom, titre, _, _ in declares)], jouer("origine", ORDINATEUR)["widgets"])
         for nom, _, tailles, origine in declares:
             for trois in re.findall(r"'([pmgx]+)'", origine):

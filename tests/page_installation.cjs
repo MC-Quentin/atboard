@@ -20,7 +20,7 @@ function regler(I) {
 // ne dit rien, un compte sans rien d'ouvert est là quand même ; et il n'exige un rendu regardé que s'il sait servir un aperçu
 // (pr/regles.py : `a_un_apercu`).
 function accorder(d, I) {
-  const connu = (c) => (c === 'codex' ? I.codex.actif : c in I.comptes), vers = (c) => (c && c !== 'codex' && !connu(c) ? I.compte_defaut : c);
+  const connu = (c) => c in I.comptes, vers = (c) => (c && c !== 'codex' && !connu(c) ? I.compte_defaut : c);
   const { app, modules } = I, apercu = !!(app && modules.apercu);
   d.branches = d.branches.filter((b) => b.compte !== 'codex' || connu('codex'));
   for (const b of d.branches) {

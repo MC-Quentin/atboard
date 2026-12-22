@@ -1,16 +1,17 @@
 // Qui consomme quoi : la marque d'un compte, des jetons et leur coût équivalent API, leur répartition.
 import { esc, num } from './base.js';
 import { nomModele } from './modele.js';
-import { RANGS } from './reglages.js';
-import { accountName, dollars, jetons, plural } from './textes.js';
+import { NOMS as COMPTES, RANGS, SIGLES } from './reglages.js';
+import { dollars, jetons, plural } from './textes.js';
 
 const SORTES = [['cache', 'Cache relu'], ['nouveaux', 'Nouveaux'], ['ecrits', 'Écrits']];
 const NOMS = { relecture: 'Relectures', inconnu: 'Modèle inconnu' }; // ce que les journaux ne disent pas
 
-// La même partout : les carrés du haut, les cartes, les fiches, la machine. Sa couleur tient au RANG du compte dans
+// Le sigle du compte, le même partout : les carrés du haut, les cartes, les fiches, la machine ; son nom au survol et pour un
+// lecteur d'écran. Sa couleur tient au RANG du compte dans
 // l'installation, jamais à son nom : six teintes (comptes.css), puis elles reviennent.
 const teinte = (compte) => (RANGS[compte] ? `c${((RANGS[compte] - 1) % 6) + 1}` : compte === 'codex' ? 'codex' : '');
-export const marque = (compte, plus = '') => (accountName(compte) ? `<span class="marque ${teinte(compte)} ${plus}">${esc(accountName(compte))}</span>` : '');
+export const marque = (compte, plus = '') => (SIGLES[compte] ? `<span class="marque ${teinte(compte)} ${plus}" role="img" title="${esc(COMPTES[compte])}" aria-label="${esc(COMPTES[compte])}">${esc(SIGLES[compte])}</span>` : '');
 export const nomDuModele = (id) => NOMS[id] || nomModele(id);
 // Un prix inconnu se dit ; une somme dont une part l'est ne donne que son minimum.
 export const coutTexte = (j) => (j.cout == null ? 'coût inconnu' : (j.sans_prix || []).length ? `> ${dollars(j.cout)}` : dollars(j.cout));

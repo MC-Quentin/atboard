@@ -1,4 +1,7 @@
-"""Une session Claude dans un worktree : la lancer, la reprendre, lui écrire, la fermer."""
+"""La session d'un agent dans un worktree : la lancer, la reprendre, lui écrire, la fermer.
+
+Claude Code crée le worktree lui-même (par le crochet de l'outil) et tient sa session. Pour les autres programmes, l'outil crée le
+worktree, et la session est la sienne (atboard/moteurs/)."""
 
 import argparse
 import os
@@ -10,8 +13,9 @@ import time
 
 from atboard import conversations
 from atboard.discord import annonces
+from atboard.moteurs import ecriture, tour
 from atboard.pr import github
-from atboard.socle import commun, reglages, systeme
+from atboard.socle import commun, comptes, connecteurs, reglages, systeme
 from atboard.taches import attente, depart, registre, trouver, worktrees
 
 
@@ -34,9 +38,9 @@ def reglage_args(p, fichiers=False):
 
 def reglage(account, modele, effort):
     """Les options de `claude` pour ce modèle et cette réflexion ; s'arrête si le compte n'accepte pas ce modèle."""
-    connus = reglages.MODELES[account]
-    if modele and not modele.startswith("claude-") and modele not in connus:
-        commun.die(f"modèle « {modele} » refusé sur {reglages.NOMS_COMPTES[account]} : {', '.join(connus)}.")
+    connus = comptes.modeles(account)
+    if modele and modele not in connus and not (modele.startswith("claude-") if comptes.est_claude(account) else not connus):
+        commun.die(f"modèle « {modele} » refusé sur {comptes.nom(account)} : {', '.join(connus)}.")
     return (["--model", modele] if modele else []) + (["--effort", effort] if effort else [])
 
 
@@ -45,8 +49,11 @@ def launch_hidden(name, cwd, command, account):
     os.makedirs(reglages.SOCK_DIR, mode=0o700, exist_ok=True)
     line = " ".join(shlex.quote(c) for c in command)
     # Le compte : le dossier de Claude Code que son propriétaire a connecté, et rien de celui qu'aurait le tmux déjà lancé.
-    dossier = systeme.dossier_claude(account)
+    # Une session d'agent d'un autre programme choisit elle-même son dossier, à chaque tour (systeme.env_agent).
+    dossier = systeme.dossier_claude(account) if comptes.est_claude(account) else None
     env_prefix = "env -u ANTHROPIC_API_KEY -u CLAUDE_CONFIG_DIR " + (f"CLAUDE_CONFIG_DIR={shlex.quote(dossier)} " if dossier else "")
+    if not comptes.est_claude(account) and reglages.CONFIG:
+        env_prefix += f"ATBOARD_CONFIG={shlex.quote(os.path.abspath(reglages.CONFIG))} "
     # Par un fichier : tmux refuse une commande de plus de 12 Ko environ (mesuré), une consigne en fait jusqu'à 48.
     script = f"{reglages.SOCK_DIR}/{name}.lancement"
     with open(os.open(script, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="utf-8", errors="surrogateescape") as f:
@@ -59,7 +66,7 @@ def launch_hidden(name, cwd, command, account):
         # --description : par défaut la commande entière, dont les lignes d'une consigne cassent le fichier de l'unité.
         base = ["systemd-run", "--scope", "--quiet", "--collect", f"--slice={reglages.SLICE}", f"--description={reglages.PREFIXE} — sessions des tâches", *base]
     try:
-        commun.run(base, timeout=30, env=systeme.claude_env(account))
+        commun.run(base, timeout=30, env=systeme.claude_env(account) if comptes.est_claude(account) else systeme.env_neutre())
     except Exception:
         os.unlink(script)
         raise
@@ -101,6 +108,38 @@ def avec_fichiers(name, message, chemins):
     return texte
 
 
+def exiger_programme(account):
+    connu = connecteurs.CONNECTEURS[comptes.connecteur(account)]
+    if not systeme.pret(account):
+        raise Echec(f"{connu.agent} n'est pas installé sur cette machine ({connu.installer})")
+
+
+def lancer_agent(name, path, account, message, modele=None, effort=None, neuve=True):
+    """La session d'un agent autre que Claude, dans ce worktree qui existe déjà ; elle commence par ce message."""
+    exiger_programme(account)
+    os.makedirs(reglages.SOCK_DIR, mode=0o700, exist_ok=True)
+    tour.preparer(name, message, modele or "", effort or "")
+    atboard = reglages.ATBOARD if reglages.INSTALLE else reglages.COMMANDE
+    launch_hidden(name, path, [atboard, systeme.SESSION_AGENT, name, account, *(["--neuve"] if neuve else [])], account)
+
+
+def lancer_tache(name, prompt, account, modele, effort):
+    """Le worktree et la session d'une tâche neuve ; rend le worktree. Echec, ou l'erreur de git, si elle n'est pas partie."""
+    if comptes.est_claude(account):
+        launch_hidden(name, reglages.MAIN, [reglages.CLAUDE, "-w", name, "--remote-control", name, "-n", name, *attente.reglage_session(name), *reglage(account, modele, effort), prompt], account)
+        return attendre_worktree(name)
+    exiger_programme(account)  # avant le worktree : rien ne reste d'une tâche qui ne peut pas partir
+    path, branch = worktrees.create_worktree(name)
+    registre.reg_write(name, {"nom": name, "chemin": path, "branche": branch, "cree": commun.now_iso(), "compte": account})
+    lancer_agent(name, path, account, prompt, modele, effort)
+    return path
+
+
+def suivre_ou(name, account):
+    """Où se lit la conversation de cette tâche."""
+    return f"app Claude › Code › session « {name} »" if comptes.est_claude(account) else reglages.ADRESSE_PAGE
+
+
 def attendre_worktree(name, delai=120):
     """Le worktree que crée la session. Echec si elle s'arrête avant, avec ce qu'elle a écrit."""
     path, cible, fin = f"{reglages.WT_ROOT}/{name}", f"={name}:", time.monotonic() + delai
@@ -129,24 +168,25 @@ def renoncer(name, raison):
 commande = commun.commande  # la commande de l'outil, telle qu'un agent doit l'écrire
 
 
-def accueil(name):
+def accueil(name, account=reglages.COMPTE_DEFAUT):
     """Ce que l'outil ajoute à la consigne d'une tâche neuve : ses règles à lui (une tâche = une branche = une PR), rien du
     projet, dont il ne suppose ni les règles ni les commandes. Son début, jusqu'au premier point, est ce que la conversation
     reconnaît pour ne montrer que les mots du propriétaire (conversations/transcription.py) : seul le nom de la commande y
     varie d'une installation à l'autre."""
     atboard = commande()
+    regles = "" if comptes.est_claude(account) else tour.REGLES
     return (
         f"(Tâche « {name} », lancée par `{reglages.NOM} tache`. Tu travailles dans ton worktree, sur la branche tache/{name} du projet : "
         "commite et pousse sur cette branche, jamais sur main (git push -u origin HEAD) ; ouvre sa PR (gh pr create --draft tant "
         f"que ce n'est pas fini, gh pr ready ensuite), puis attends sa CI ({atboard} pr-attendre). Le propriétaire fusionne, jamais "
-        "toi. Les règles que le projet se donne passent avant celles-ci. Pour commencer, dis ce que tu changes : "
+        f"toi. {regles}Les règles que le projet se donne passent avant celles-ci. Pour commencer, dis ce que tu changes : "
         f"{atboard} decrire \"<titre précis>\" \"<une phrase>\".)"
     )
 
 
 def contexte(name, branch, pr, path):
     """Ce que l'outil dit, avant la consigne, à une session neuve qui reprend une tâche déjà commencée. Un seul paragraphe, qui
-    commence par `Tu reprends la tâche «` : la conversation le retire de même."""
+    commence par `Tu reprends la tâche «` : la conversation le retire de même, avec les échanges d'avant qui le suivent."""
     where = f"branche {branch}" + (f", PR #{pr['number']}" if pr else "")
     look = (f"gh pr view {pr['number']} --comments, puis {commande()} pr-attendre {pr['number']}" if pr
             else "git log origin/main..HEAD et git status")  # fmt: skip
@@ -163,18 +203,17 @@ def cmd_tache(argv):
     p.add_argument("--nom")
     p.add_argument("--reserve", action="store_true", help=argparse.SUPPRESS)  # la page a déjà retenu ce --nom (reserver)
     p.add_argument("--brouillon", help=argparse.SUPPRESS)  # <id>:<version>, celui de la page dont elle part : retiré une fois la tâche là
-    p.add_argument("--compte", default=reglages.COMPTE_DEFAUT, help=f"un de : {', '.join(reglages.PROFILS)}")
+    p.add_argument("--compte", default=reglages.COMPTE_DEFAUT, help=f"un de : {', '.join(comptes.tous())}")
     reglage_args(p, fichiers=True)
     a = p.parse_args(argv)
     systeme.exiger_compte(a.compte)
-    options = reglage(a.compte, a.modele, a.effort)
+    reglage(a.compte, a.modele, a.effort)
     consigne = " ".join(a.consigne).strip()
     titre = " ".join((a.titre or "").split()) or conversations.titrer(consigne)[0]
     name = a.nom if a.reserve and a.nom else reserver(commun.slug(a.nom) if a.nom else nom_de(consigne, titre))
     try:
-        prompt = f"{as_prompt(avec_fichiers(name, consigne, a.joindre))}\n\n{accueil(name)}"
-        launch_hidden(name, reglages.MAIN, [reglages.CLAUDE, "-w", name, "--remote-control", name, "-n", name, *attente.reglage_session(name), *options, prompt], a.compte)
-        path = attendre_worktree(name)
+        prompt = f"{as_prompt(avec_fichiers(name, consigne, a.joindre))}\n\n{accueil(name, a.compte)}"
+        path = lancer_tache(name, prompt, a.compte, a.modele, a.effort)
     except (Echec, RuntimeError, OSError, subprocess.SubprocessError) as exc:
         renoncer(name, str(exc))
         annonces.publish("taches", f"✗ Tâche « {name} » non lancée ({reglages.NOMS_COMPTES[a.compte]}) : {commun.court(str(exc), 200)}")
@@ -186,7 +225,7 @@ def cmd_tache(argv):
     declare = {k: x.strip() for k, x in (("titre", a.titre), ("description", a.description)) if x and x.strip()}
     registre.reg_write(name, {"nom": name, "consigne": consigne[:500], "compte": a.compte, "lancee_par": "atboard tache", **declare})
     resume = titre or (consigne if len(consigne) <= 160 else consigne[:157] + "…")
-    msg = f"▶ Tâche « {name} » lancée ({reglages.NOMS_COMPTES[a.compte]}) : {resume}\nSuivre : app Claude › Code › session « {name} »."
+    msg = f"▶ Tâche « {name} » lancée ({reglages.NOMS_COMPTES[a.compte]}) : {resume}\nSuivre : {suivre_ou(name, a.compte)}."
     annonces.publish("taches", msg)
     print(msg)
     print(f"Worktree : {path} · branche tache/{name}")
@@ -196,7 +235,7 @@ def cmd_tache(argv):
 def cmd_reprendre(argv):
     p = argparse.ArgumentParser(prog=commun.nommer("\1"))
     p.add_argument("nom")
-    p.add_argument("--compte", help=f"un de : {', '.join(reglages.PROFILS)} ; sinon celui de sa dernière conversation")
+    p.add_argument("--compte", help=f"un de : {', '.join(comptes.tous())} ; sinon celui de sa dernière conversation")
     p.add_argument("--consigne")
     reglage_args(p)
     a = p.parse_args(argv)
@@ -207,7 +246,7 @@ def cmd_reprendre(argv):
         commun.die(f"la PR #{wt['pr']['number']} n'a pas de worktree ici.")
     path, name = wt["chemin"], wt["nom"]
     if systeme.session_alive(path):
-        print(f"La session de « {name} » tourne déjà : app Claude › Code › session « {name} ».")
+        print(f"La session de « {name} » tourne déjà : {suivre_ou(name, (conversations.journal(path) or [reglages.COMPTE_DEFAUT])[0])}.")
         return 0
     if depart.en_route(name):
         commun.die(depart.EN_ROUTE, 1)
@@ -222,26 +261,38 @@ def cmd_reprendre(argv):
     if not effort and found and found[0] == account:
         effort = (conversations.resume(path, False) or {}).get("effort")
     options = reglage(account, a.modele, effort)
+    # Un autre compte prend la suite : sa conversation commence ici, même s'il en a déjà eu une. Elle en est restée à ce qu'il savait.
+    ailleurs = bool(found) and found[0] != account
     tmux("kill-session", "-t", f"={name}", check=False)
     consigne = (a.consigne or "").strip()
     # Les conversations sont rangées par dossier : une session née ailleurs (dans le dépôt principal) n'a rien à continuer
     # ici → une session neuve dans le worktree, avec le contexte de la tâche.
-    project = f"{reglages.PROFILS[account]}/projects/{re.sub(r'[^A-Za-z0-9]', '-', path)}"
-    has_conversation = not manque and os.path.isdir(project) and any(f.endswith(".jsonl") for f in os.listdir(project))
+    if comptes.est_claude(account):
+        project = f"{reglages.PROFILS[account]}/projects/{re.sub(r'[^A-Za-z0-9]', '-', path)}"
+        has_conversation = not manque and not ailleurs and os.path.isdir(project) and any(f.endswith(".jsonl") for f in os.listdir(project))
+    else:
+        has_conversation = not manque and not ailleurs and bool(ecriture.derniere(account, path)[0])
     if has_conversation:
         command = [reglages.CLAUDE, "--continue", "--remote-control", name, "-n", name, *attente.reglage_session(name), *options] + ([as_prompt(consigne)] if consigne else [])
     else:
         branch = wt.get("branche") or ""
         pr = github.prs().get(branch) if branch else None
-        prompt = f"{contexte(name, branch, pr, path)}\n\n" + (consigne or "Fais le point en quelques lignes, ne modifie rien et ne pousse rien, puis attends ma consigne.")
+        avant = conversations.recit(path, registre.reg_read(name).get("consigne"))
+        prompt = "\n".join(x for x in (contexte(name, branch, pr, path), avant) if x) + "\n\n" + (consigne or "Fais le point en quelques lignes, ne modifie rien et ne pousse rien, puis attends ma consigne.")
         command = [reglages.CLAUDE, "--remote-control", name, "-n", name, *attente.reglage_session(name), *options, prompt]
     if manque and consigne:
         depart.rouvrir(name)
-    launch_hidden(name, path, command, account)
+    if comptes.est_claude(account):
+        launch_hidden(name, path, command, account)
+    else:
+        try:
+            lancer_agent(name, path, account, consigne if has_conversation else prompt, a.modele, effort, neuve=not has_conversation)
+        except Echec as exc:
+            commun.die(str(exc), 1)
     if consigne:
         resume = consigne if len(consigne) <= 160 else consigne[:157] + "…"
         annonces.publish("taches", f"↻ Tâche « {name} » reprise ({reglages.NOMS_COMPTES[account]}) : {resume}")
-    print(f"« {name} » reprise ({account}) : app Claude › Code › session « {name} ».")
+    print(f"« {name} » reprise ({account}) : {suivre_ou(name, account)}.")
     return 0
 
 

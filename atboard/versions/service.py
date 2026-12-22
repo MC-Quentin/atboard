@@ -64,9 +64,9 @@ Le propriétaire seulement :
                                   409 et celui d'ici s'il a changé sur un autre appareil depuis `version` ;
                                   "partie" et sa tâche si cet envoi (`cle`) est déjà parti
   POST /__versions/brouillon-retirer   {"id", "version"} : 409 et celui d'ici, gardé, s'il a changé depuis
-  POST /__versions/ecrire         {"tache", "message", "modele", "effort", "fichiers"} : écrit dans la session vivante d'une
+  POST /__versions/ecrire         {"tache", "message", "modele", "effort", "fichiers", "compte"} : écrit dans la session vivante d'une
                                   tâche, ou rouvre sa session arrêtée avec ce message (vide : la rouvrir seulement) ;
-                                  modele et effort (facultatifs) la règlent d'abord, pour elle seule ; fichiers = les noms
+                                  modele et effort (facultatifs) la règlent d'abord, pour elle seule ; compte : un autre prend la suite ; fichiers = les noms
                                   rendus par « joindre » ; « /nom … » lance une commande ou un skill de la session.
                                   Refus avec "sans_reglage" : le réglage seul a échoué, le message passerait sans lui
   POST /__versions/repondre       {"tache", "id", "empreinte", puis "decision": oui|non et "mot", ou "reponses": [{"choix": [rangs], "autre"}, …]} :
@@ -81,10 +81,16 @@ Le propriétaire seulement :
                                   relecture de cette tête qui bloque, et ce qu'elle exige (merge_requirements) ; la conversation
                                   de la tâche se ferme ensuite (`atboard clore`) ; une PR qui change l'installation de l'outil
                                   la met en service, si le bouton le disait (`installer`)
-  GET  /__versions/connexions     les comptes Claude, ChatGPT et GitHub : connectés ou non (connexions.py)
+  GET  /__versions/connexions     les comptes de l'installation et GitHub : connectés ou non (connexions.py)
   GET  /__versions/connexions/<compte>   où en est la connexion qu'on y fait
   POST /__versions/connecter      {"compte", puis rien, "code" ou "annuler": true} : lance le programme officiel de ce compte
                                   et rend son lien ; lui passe le code recollé ; ou l'abandonne
+  POST /__versions/compte         {"connecteur", "nom", "sigle"} : ajoute un compte ; avec "id", le renomme ; {"retirer": id} : retire
+                                  un compte ajouté ici (parametres.py)
+  GET  /__versions/usage          ce que chaque compte a consommé, jour par jour (jetons/releve.py)
+  GET  /__versions/projets        les projets de la page, et où en est le dernier geste (outil/projets.py)
+  POST /__versions/projet         {"github", "nom"} : ajoute ce dépôt aux projets de la page ; {"retirer": préfixe} : en retire un
+  GET  /__versions/outil          la version de l'outil, s'il y en a une plus récente, et ses services (outil/nouveaute.py)
   POST /__versions/installer      met en service l'installation que décrit main (outil/installer.py), dans une unité à part
 
 Les routes des modules du projet (`modules.route`, socle/modules.py) : cherchées quand aucune de celles-ci ne répond, et gardées
@@ -115,15 +121,16 @@ import urllib.parse
 from atboard import conversations
 from atboard.captures import images
 from atboard.outil import version
-from atboard.socle import commun, modules, reglages, serveur, voisins
-from atboard.versions import acces, apercus, connexions, donnees, echanges, fusion, historique, installation, lancer, page
+from atboard.socle import commun, comptes, modules, reglages, serveur, voisins
+from atboard.versions import acces, apercus, connexions, donnees, echanges, fusion, historique, installation, lancer, page, parametres
 
 SOCKET = reglages.SOCKET_PAGE
+PARAMETRES = {"usage": parametres.usage, "projets": parametres.les_projets, "outil": parametres.outil}  # ce que lisent les réglages de la page
 MAX_BODY = 64 * 1024
 TYPES_IMAGE = {"jpg": "image/jpeg", "png": "image/png", "webp": "image/webp", "gif": "image/gif"}
 ACTIONS = ("choisir", "voir", "arreter")  # une session suffit, sauf `au_proprietaire`
 FONT_TRAVAILLER = ("voir", "arreter")  # celles-là lancent ou arrêtent quelque chose sur la machine
-DU_PROPRIETAIRE = ("tache", "ecrire", "repondre", "interrompre", "brouillon", "brouillon-retirer", "corriger", "relire", "fusionner", "installer", "connecter")
+DU_PROPRIETAIRE = ("tache", "ecrire", "repondre", "interrompre", "brouillon", "brouillon-retirer", "corriger", "relire", "fusionner", "installer", "connecter", "compte", "projet")
 POINT_RE = re.compile(r"^[A-Za-z]{1,3}\d{1,4}$")  # la référence d'un point de relecture : R12
 AU_PROPRIETAIRE, SANS_PROPRIETAIRE = "réservé au compte du propriétaire", "compte du propriétaire non déclaré"
 INCONNU = (404, {"erreur": "inconnu"})
@@ -270,6 +277,7 @@ class Handler(serveur.Reponses):
     def do_GET(self):
         if voisins.relayer(self, "versions"):
             return None
+        reglages.rafraichir()  # un compte ajouté d'ici ou d'un autre projet de la page
         path = self.path_only()
         if path in ("/", "/__versions", "/__versions/"):
             try:
@@ -296,7 +304,7 @@ class Handler(serveur.Reponses):
                 payload = json.loads(body)
                 payload["apercu"] = apercus.constater()
                 payload["moi"] = {"vue": acces.cookie_value(self.headers.get("Cookie"), apercus.VUE) or None, "proprietaire": proprietaire}
-                payload["modeles"] = reglages.MODELES
+                payload["modeles"] = {compte: comptes.modeles(compte) for compte in comptes.tous()}
                 payload["outil"], payload["page"] = version.constater(), page.contenu()[0]
                 if not proprietaire:  # ce que le propriétaire et l'agent se disent n'est qu'à lui
                     for branch in payload.get("branches") or []:
@@ -320,6 +328,8 @@ class Handler(serveur.Reponses):
                 if not proprietaire:
                     return self.send(*reserve)
                 return self.send(200, {"connexion": connexions.suivre(route[11:])} if route[11:] else {"comptes": connexions.tous()})
+            if route in PARAMETRES:
+                return self.send(200, PARAMETRES[route]()) if proprietaire else self.send(*reserve)
             if route == "brouillons" or route.startswith(("jointe/", "commandes/")):
                 if not proprietaire:
                     return self.send(*reserve)
@@ -404,6 +414,7 @@ class Handler(serveur.Reponses):
     def do_POST(self):
         if voisins.relayer(self, "versions"):
             return None
+        reglages.rafraichir()
         path = self.path_only()
         if path in (acces.CONNEXION, acces.DECONNEXION) and reglages.ACCES_MODE == "proprietaire":
             return self.session(path)
@@ -453,7 +464,7 @@ class Handler(serveur.Reponses):
                 garde = conversations.brouillons.retirer(f"{data.get('id')}:{data.get('version')}")
                 return self.send(409, {"erreur": "modifié ailleurs", "brouillon": garde}) if garde else self.send(200, {"etat": "retire"})
             if route == "ecrire":
-                etat, err = echanges.write_to_task(*(str(data.get(key) or "") for key in ("tache", "message", "modele", "effort")), fichiers=noms)
+                etat, err = echanges.write_to_task(*(str(data.get(key) or "") for key in ("tache", "message", "modele", "effort")), fichiers=noms, compte=str(data.get("compte") or ""))
                 # `t` : l'heure d'ici, celle du journal. La page y compare l'heure des réponses, pour savoir si l'une d'elles a pu
                 # partir après le réglage qu'elle vient de poser.
                 return self.send(400, {"erreur": err, **({"sans_reglage": True} if etat else {})}) if err else self.send(202, {"etat": etat, "t": round(time.time(), 3)})
@@ -485,6 +496,15 @@ class Handler(serveur.Reponses):
                 except ValueError as exc:
                     return self.send(400, {"erreur": str(exc)})
                 return self.send(202, {"connexion": fait})
+            if route == "compte":
+                try:
+                    fait = parametres.retirer_compte(str(data["retirer"])) if data.get("retirer") else parametres.regler_compte(data)
+                except ValueError as exc:
+                    return self.send(400, {"erreur": str(exc)})
+                return self.send(200, {"compte": fait})
+            if route == "projet":
+                err = parametres.changer_projet(data)
+                return self.send(400, {"erreur": err}) if err else self.send(202, {"etat": "en_cours"})
             if route == "installer":
                 err = installation.demander()
                 return self.send(400, {"erreur": err}) if err else self.send(202, {"etat": "lancee"})

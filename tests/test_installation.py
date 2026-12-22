@@ -324,7 +324,7 @@ class Poser(Banc):
         self.poser(nginx=True)
         version = self.ici(f"{reglages.INSTALLATION}/{self.en_service()}")
         self.assertEqual(os.readlink(self.ici(f"{reglages.INSTALLATION}/courant")), version)
-        self.assertEqual(set(os.listdir(version)) - set(installer.EN_PLUS), {*installer.CODE, "pages"})  # la documentation suit, quand elle est là
+        self.assertEqual(set(os.listdir(version)) - set(installer.EN_PLUS), {*installer.CODE, installer.SOURCE, "pages"})  # la documentation suit, quand elle est là
         self.assertEqual({nom: stat.S_IMODE(os.stat(f"{version}/bin/{nom}").st_mode) for nom in os.listdir(version + "/bin")}, dict.fromkeys(os.listdir(f"{OUTIL}/bin"), 0o755))
         self.assertEqual((glob.glob(f"{version}/**/__pycache__", recursive=True), sorted(os.listdir(f"{version}/pages"))), ([], sorted(rendre.pages())))
         self.assertEqual(os.readlink(self.ici(reglages.ATBOARD)), self.ici(f"{reglages.INSTALLATION}/courant/bin/atboard"))

@@ -4,7 +4,7 @@ import json
 import re
 
 from atboard.conversations import presentation, transcription
-from atboard.socle import commun
+from atboard.socle import commun, comptes
 
 # Les skills de LA session : Claude Code les annonce à l'agent au début du journal (« skill_listing »), avec leur
 # description. Ceux que servent des connecteurs (MCP) sont laissés : leur description vient d'ailleurs. Devant, les
@@ -50,6 +50,8 @@ def _skills(fichier, taille):
 def commandes(chemin):
     """[{nom, description}] : ce que « /nom » lance dans la session de cette tâche, le plus courant d'abord."""
     trouve = transcription.journal(chemin)
+    if trouve and not comptes.est_claude(trouve[0]):  # les autres programmes n'en ont pas qui se lancent d'ici
+        return []
     skills = _skills(trouve[1], trouve[3]) if trouve else []
     devant = [s for s in skills if s[0] in EN_FRANCAIS]
     suite = [*COMMANDES_CLI, *devant, *(s for s in skills if s[0] not in EN_FRANCAIS)]

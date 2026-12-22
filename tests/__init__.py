@@ -10,6 +10,7 @@ NGINX = "installation/nginx.conf"
 NODE = shutil.which("node")  # absent : les tests de la page dans Node sont sautés
 # Avant tout import de l'outil : les réglages d'une installation inventée, jamais ceux de la machine.
 os.environ["ATBOARD_CONFIG"] = os.path.join(OUTIL, "tests", "config.toml")
+os.environ["ATBOARD_COMPTES"] = ""  # ni les comptes que sa page y aurait ajoutés
 for _cle in ("ATBOARD_PAGE_ORIGINE", "ATBOARD_APP_ORIGINE", "ATBOARD_PROPRIETAIRE_ID", "ATBOARD_COMMANDE", "ATBOARD_VERSIONS_SOCKET",
              "ATBOARD_TRAITEMENTS_SOCKET", "ATBOARD_TRAITEMENTS_JOURNAL", "HEAVY_LOCK"):
     os.environ.pop(_cle, None)

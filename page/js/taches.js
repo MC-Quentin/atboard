@@ -4,11 +4,12 @@ import { $, esc, fail, num, toast, unfail } from './base.js';
 import { changerCompte, fiches, lu, ouvrirNeuf, partir, revenir } from './brouillons.js';
 import { proprio, provisoires } from './branches.js';
 import { niveau, VIEUX } from './comptes.js';
+import { marque } from './conso.js';
 import { D } from './etat.js';
 import { F, openBranch, renderFiche } from './fiche.js';
 import { dejaRange, enPieces, jointesDe } from './jointes.js';
 import { modelesDe, poser, reglageDe } from './modele.js';
-import { COMPTES, cle } from './reglages.js';
+import { cle, estClaude, PRETS } from './reglages.js';
 import { avecDepart, sansDepart } from './reponses.js';
 import { api, post, schedule } from './reseau.js';
 import { drafts } from './saisie.js';
@@ -30,12 +31,12 @@ function resteHtml(q) {
 export function teteNeuve(b) {
   if (!$('#t-titre')) $('#sheet-head').innerHTML = `<h3 id="sheet-title" aria-label="Nouvelle tâche"><input id="t-titre" maxlength="90" placeholder="Nouvelle tâche" aria-label="Titre" autocomplete="off" enterkeyhint="next" value="${esc(fiches[b.nom] ? fiches[b.nom].titre : '')}"></h3>`;
   const quotas = (D.agents && D.agents.quotas) || {};
-  $('#sheet-tabs').innerHTML = COMPTES.length < 2 ? '' : `<div class="seg comptes" role="group" aria-label="Compte">${COMPTES.map((c) =>
-    `<button aria-pressed="${c === b.tache.compte}" data-account="${esc(c)}">${esc(accountName(c))}${resteHtml(quotas[c])}</button>`).join('')}</div>`;
+  $('#sheet-tabs').innerHTML = PRETS.length < 2 ? '' : `<div class="seg comptes${PRETS.length > 3 ? ' rangees' : ''}" role="group" aria-label="Compte">${PRETS.map((c) =>
+    `<button aria-pressed="${c === b.tache.compte}" data-account="${esc(c)}">${PRETS.length > 3 ? marque(c) : esc(accountName(c))}${resteHtml(quotas[c])}</button>`).join('')}</div>`;
 }
 
 export function choisirCompte(c) {
-  if (!F || !fiches[F.nom] || !COMPTES.includes(c)) return;
+  if (!F || !fiches[F.nom] || !PRETS.includes(c)) return;
   changerCompte(F.nom, c);
   teteNeuve(provisoires[F.nom]);
 }
@@ -75,7 +76,8 @@ export async function lancerTache(b) {
   if (sansDepart(texte).length < 10) return fail(sansDepart(texte) ? 'Consigne trop courte' : 'Consigne vide');
   if (texte.length > 12000) return fail('Consigne trop longue : 12 000 caractères au plus');
   unfail();
-  const { modele, effort } = reglageDe(b), regle = modelesDe(b.tache.compte).length ? { modele, effort } : {};
+  const { modele, effort } = reglageDe(b), regle = estClaude(b.tache.compte) ? (modelesDe(b.tache.compte).length ? { modele, effort } : {})
+    : { ...(modele ? { modele } : {}), ...(effort ? { effort } : {}) }; // rien de choisi : le programme prend le sien
   const envoi = { texte, ...enPieces(liste), t: Date.now(), avant: new Set() }, d = { ...partir(b.nom), texte, nom: b.nom, tache: '', t: Date.now() / 1000, envoi };
   d.titre = d.titre.trim();
   d.dit = d.titre;
@@ -104,7 +106,7 @@ function suivre(d, tache, r, regle, ici) { // le service a retenu son nom
   d.dit = r.body.titre || d.dit;
   annoncer(d);
   garderDeparts();
-  if (regle.modele) poser(provisoires[brancheDe(d)], { ...regle, demande: regle }, r);
+  if (regle.modele || regle.effort) poser(provisoires[brancheDe(d)], { ...regle, demande: regle }, r);
   drafts[brancheDe(d)] = drafts[d.nom]; // la suite, déjà commencée pendant l'envoi
   if (ici) { // la même fiche, sans la quitter : elle devient la conversation de la tâche
     Object.assign(F, { nom: brancheDe(d), tache: d.tache, conv: { messages: [], etat: 'demarre', etape: 'worktree', t: d.t, tache: d.tache } });

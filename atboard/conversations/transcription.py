@@ -9,7 +9,7 @@ import os
 import re
 
 from atboard.conversations import attentes, contenu
-from atboard.socle import reglages
+from atboard.socle import comptes
 
 BLOC = 1 << 20  # lu depuis la fin du fichier, puis ×4 tant que rien n'est trouvé
 PASTED = re.compile(r"</?pasted_content\b[^>]*>\n?")
@@ -24,19 +24,20 @@ RAPPORT = "SubagentHandback"  # l'outil par lequel un sous-agent rend son dernie
 REGLAGE_CLI = ("/model", "/effort")  # tapées par `regler` : un réglage, pas un message
 
 # Ce qu'ajoutent `atboard tache`, `atboard reprendre` et `en_message` autour des mots du propriétaire (taches/lancement.py) :
-# devant, UN paragraphe qui commence par « Tu reprends la tâche « », quelle qu'en soit la suite ; derrière, une parenthèse.
-ATBOARD_AVANT = re.compile(r"^(?:Tu reprends la tâche « [^\n]*\n\n)?(?:Consigne :\n)?")
+# devant, UN paragraphe qui commence par « Tu reprends la tâche « », quelle qu'en soit la suite, et ce qui s'est dit avant
+# (passation.py) ; derrière, une parenthèse.
+ATBOARD_AVANT = re.compile(r"^(?:Tu reprends la tâche « [^\n]*\n(?:<echanges>\n(?s:.*?)\n</echanges>\n)?\n)?(?:Consigne :\n)?")
 ATBOARD_APRES = re.compile(r"\n\n\(Tâche « [^»]+ », lancée par `[\w.-]+ tache`\..*$", re.S)
 
 # Durée de vie du cache de prompt, remise à zéro à chaque appel au modèle.
 CACHE_LONG, CACHE_COURT = 3600, 300
 
 
-def journal(chemin):
-    """(compte, fichier, mtime_ns, taille) de la conversation la plus récente du worktree, ou None."""
+def journaux(chemin):
+    """[(mtime_ns, taille, compte, fichier)] de toutes les conversations du worktree, celles de chaque compte."""
     dossier = re.sub(r"[^A-Za-z0-9]", "-", chemin.rstrip("/"))
     trouves = []
-    for compte, profil in reglages.PROFILS.items():
+    for compte, profil in comptes.journaux().items():
         try:
             with os.scandir(f"{profil}/projects/{dossier}") as entrees:
                 for e in entrees:
@@ -45,6 +46,12 @@ def journal(chemin):
                         trouves.append((s.st_mtime_ns, s.st_size, compte, e.path))
         except OSError:
             continue
+    return trouves
+
+
+def journal(chemin):
+    """(compte, fichier, mtime_ns, taille) de la conversation la plus récente du worktree, ou None."""
+    trouves = journaux(chemin)
     if not trouves:
         return None
     mtime, taille, compte, fichier = max(trouves)
@@ -128,7 +135,12 @@ def _reduire(e, laterale=False):
             return
         u = m.get("usage") or {}
         ecrit, lu = u.get("cache_creation_input_tokens") or 0, u.get("cache_read_input_tokens") or 0
-        yield "modele", m.get("model"), e.get("effort"), ecrit + lu + (u.get("input_tokens") or 0)
+        if e.get("moteur"):  # un autre programme que Claude Code (atboard/moteurs/) : ni cache à garder chaud, ni contexte à montrer
+            yield "modele", m.get("model"), e.get("effort"), 0
+            yield "appel", t, m.get("id"), 0
+            ecrit = lu = 0
+        else:
+            yield "modele", m.get("model"), e.get("effort"), ecrit + lu + (u.get("input_tokens") or 0)
         if ecrit or lu:
             long = ((u.get("cache_creation") or {}).get("ephemeral_1h_input_tokens") or 0) > 0
             yield "appel", t, m.get("id"), (CACHE_LONG if long else CACHE_COURT) if ecrit else None

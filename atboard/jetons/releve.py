@@ -4,8 +4,10 @@ Les journaux pèsent plus de 1 Go sur 7 jours, et Claude Code les efface au bout
 toutes les 2 min) les lit, dans la tranche des agents, et garde les totaux sur disque. Les services ne lisent que le résumé
 (`lire`), quelques Ko.
 
-Les comptes sont ceux de l'installation (`reglages.PROFILS`), et « codex » s'il y sert (`reglages.CODEX_ACTIF`). Seuls leurs
-journaux de conversation sont lus : jamais un identifiant de compte.
+Les comptes sont ceux de l'installation. Seuls leurs journaux de conversation sont lus : jamais un identifiant de compte.
+
+Chaque compte garde aussi ses jours (`jours`), bien après que ses journaux sont effacés : ce que ses tâches ont pris, ce qu'ont pris
+les relectures et le point quotidien, et ce qui s'est fait hors de l'outil avec le même compte sur cette machine.
 
 Une tâche garde ses chiffres pour toujours, sa PR fusionnée et son worktree retiré compris : la page dit ce qu'une PR terminée a
 coûté. Le résumé les tient conversation par conversation, à leurs dates : un nom qui ressert (« retouches ») ne mélange pas deux
@@ -19,12 +21,14 @@ import subprocess
 import time
 
 from atboard.jetons import journaux, prix
-from atboard.socle import commun, depot, reglages
+from atboard.socle import commun, comptes, connecteurs, depot, reglages
 
 VERSION = 2  # change avec la forme du relevé : un relevé d'une autre version se refait en entier
 TRANCHE = 300  # la consommation d'un compte se range par 5 min : une fenêtre glissante se trompe d'autant, au plus
 FENETRES = {"jour": 86400, "semaine": 7 * 86400}
 JOURS = 8  # hors d'une tâche, un journal plus vieux ne compte dans aucune fenêtre
+JOURS_GARDES, JOURS_DITS = 400, 90  # l'histoire d'un compte : ce qui en est gardé, ce qu'en dit le résumé
+TACHES, AUTOMATES, AILLEURS = PARTS = ("taches", "relectures", "autres")
 
 
 def _etat():
@@ -39,7 +43,45 @@ def _neuve(j, tache):
     return {"compte": j.compte, "tache": tache, "conversation": j.conversation, "lu": 0, "debut": None, "fin": None, "tarifs": {}, "tranches": {}, "ids": [], "suivi": {}}
 
 
-def _lire_suite(j, fiche, vus):
+def _appel(j, ligne, suivi):
+    return journaux.appel_codex(ligne, suivi) if comptes.connecteur(j.compte) == connecteurs.CHATGPT else journaux.appel_claude(ligne)
+
+
+def _jour(quand):
+    return time.strftime("%Y-%m-%d", time.localtime(quand))
+
+
+def _au_jour(jours, compte, tache, appel, quand):
+    part = jours.setdefault(compte, {}).setdefault(_jour(quand), {}).setdefault(TACHES if tache else AILLEURS, {})
+    prix.ajouter(part, appel.tarif, appel.nombres)
+
+
+def _semer(fiches, now):
+    """Les jours d'avant qu'on les garde : tout ce que disent les journaux encore là, une fois. De ce que `_suivre` va lire ensuite, il
+    ne compte que les appels d'après sa borne : ceux d'avant se comptent ici, ou une vieille conversation reprise perdrait ses débuts."""
+    jours, vus, vieux = {}, set(), now - JOURS * 86400
+    for j in sorted((*journaux.conversations(), *journaux.sessions_codex()), key=lambda x: x.mtime):
+        fiche, lu, suivi = fiches.get(j.chemin), 0, {}
+        reecrit = bool(fiche) and j.taille < fiche["lu"]  # `_suivre` le relira du début
+        fin = fiche["lu"] if fiche and not reecrit else 0
+        borne = max(vieux, (fiche["fin"] if reecrit else fiche.get("deja")) or 0) if fiche else vieux
+        tache = fiche["tache"] if fiche else journaux.tache_de(j.dossier or journaux.dossier_codex(j.chemin))
+        try:
+            for ligne in journaux.lignes(j.chemin):
+                lu += len(ligne)
+                appel = _appel(j, ligne, suivi)
+                if not appel or appel.ident and appel.ident in vus:
+                    continue
+                quand = appel.quand or j.mtime
+                if lu <= fin or quand <= borne:
+                    vus.add(appel.ident)
+                    _au_jour(jours, j.compte, tache, appel, quand)
+        except OSError as exc:
+            commun.dire(f"jetons : {type(exc).__name__}")
+    return jours
+
+
+def _lire_suite(j, fiche, vus, jours, vieux):
     """Compte ce qui s'est ajouté au journal depuis la dernière fois. Une ligne en cours d'écriture attend la suivante."""
     with open(j.chemin, "rb") as f:
         f.seek(fiche["lu"])
@@ -47,7 +89,7 @@ def _lire_suite(j, fiche, vus):
             if not ligne.endswith(b"\n"):
                 break
             fiche["lu"] += len(ligne)
-            appel = journaux.appel_codex(ligne, fiche["suivi"]) if j.compte == "codex" else journaux.appel_claude(ligne)
+            appel = _appel(j, ligne, fiche["suivi"])
             if not appel:
                 continue
             if appel.ident:
@@ -60,20 +102,27 @@ def _lire_suite(j, fiche, vus):
             fiche["debut"], fiche["fin"] = min(fiche["debut"] or quand, quand), max(fiche["fin"] or quand, quand)
             prix.ajouter(fiche["tarifs"], appel.tarif, appel.nombres)
             prix.ajouter(fiche["tranches"].setdefault(str(int(quand // TRANCHE)), {}), appel.tarif, appel.nombres)
+            # Un journal oublié puis rouvert, ou réécrit, se relit du début : ses jours d'avant sont déjà comptés.
+            if quand > max(vieux, fiche.get("deja") or 0):
+                _au_jour(jours, j.compte, fiche["tache"], appel, quand)
 
 
-def _suivre(fiches, now):
+def _suivre(fiches, jours, now):
     """Met les fiches à jour ; dit si quelque chose a changé."""
     vieux, a_lire, presents, change = now - JOURS * 86400, [], set(), False
     for j in (*journaux.conversations(), *journaux.sessions_codex()):
-        tache = journaux.tache_de(j.dossier)
+        fiche = fiches.get(j.chemin)
+        if j.dossier:
+            tache = journaux.tache_de(j.dossier)
+        else:  # Codex : dans le journal même, lu une seule fois
+            tache = fiche["tache"] if fiche else journaux.tache_de(journaux.dossier_codex(j.chemin)) if j.mtime >= vieux else None
         if not tache and j.mtime < vieux:
             continue
         presents.add(j.chemin)
-        fiche = fiches.get(j.chemin)
         if not fiche or j.taille < fiche["lu"]:  # inconnu, ou réécrit plus court
-            fiche = fiches[j.chemin] = _neuve(j, tache)
+            fiche = fiches[j.chemin] = {**_neuve(j, tache), **({"deja": fiche["fin"]} if fiche else {})}
         elif fiche["compte"] != j.compte:  # le compte a changé de nom dans les réglages : ce journal est toujours le sien
+            _renommer(jours, fiche["compte"], j.compte)
             fiche["compte"], change = j.compte, True
         if j.taille > fiche["lu"]:
             a_lire.append((j, fiche))
@@ -87,7 +136,7 @@ def _suivre(fiches, now):
     vus = {i for f in fiches.values() for i in f["ids"]}
     for j, fiche in sorted(a_lire, key=lambda x: x[0].mtime):
         try:
-            _lire_suite(j, fiche, vus)
+            _lire_suite(j, fiche, vus, jours, vieux)
             change = True
         except OSError as exc:
             commun.dire(f"jetons : {type(exc).__name__}")
@@ -95,7 +144,35 @@ def _suivre(fiches, now):
     for fiche in fiches.values():
         for k in [k for k in fiche["tranches"] if int(k) < borne]:
             del fiche["tranches"][k]
+    ancien = _jour(now - JOURS_GARDES * 86400)
+    for siens in jours.values():
+        for jour in [x for x in siens if x < ancien]:
+            del siens[jour]
     return change
+
+
+def _renommer(jours, avant, apres):
+    """Les jours d'un compte suivent son nouveau nom."""
+    for jour, parts in jours.pop(avant, {}).items():
+        for part, tarifs in parts.items():
+            for t, n in tarifs.items():
+                prix.ajouter(jours.setdefault(apres, {}).setdefault(jour, {}).setdefault(part, {}), t, n)
+
+
+def _histoire(jours, now):
+    """{compte: {jour: {part: [jetons, coût]}}} des derniers jours ; un coût inconnu est None. Les automatismes ont leur propre
+    journal, relu en entier à chaque fois."""
+    premier, sommes = _jour(now - (JOURS_DITS - 1) * 86400), {c: {} for c in comptes.tous()}
+    for compte, siens in jours.items():
+        for jour, parts in siens.items():
+            if compte in sommes and jour >= premier:
+                sommes[compte][jour] = dict(parts)
+    for _, compte, quand, appels in journaux.automatismes():
+        if compte in sommes and _jour(quand) >= premier:
+            for a in appels:
+                prix.ajouter(sommes[compte].setdefault(_jour(quand), {}).setdefault(AUTOMATES, {}), a.tarif, a.nombres)
+    dit = lambda tarifs: [(b := prix.bilan(tarifs))["traites"], b["cout"]]  # noqa: E731
+    return {c: {jour: {p: dit(siens[jour][p]) for p in PARTS if p in siens[jour]} for jour in sorted(siens)} for c, siens in sommes.items()}
 
 
 def _branches(connues):
@@ -113,7 +190,7 @@ def _branches(connues):
 
 def _comptes(fiches, now):
     """{compte: {jour, semaine}} : le total et chaque modèle, sur les dernières 24 h et les 7 derniers jours."""
-    sommes = {c: {f: {} for f in FENETRES} for c in (*reglages.PROFILS, *(("codex",) if reglages.CODEX_ACTIF else ()))}
+    sommes = {c: {f: {} for f in FENETRES} for c in comptes.tous()}
 
     def compter(compte, fin, tarif, n):
         for fenetre, duree in FENETRES.items():
@@ -141,16 +218,16 @@ def _conversations(fiches):
     return sorted(out.values(), key=lambda c: c["debut"])
 
 
-def resumer(fiches, branches, now):
+def resumer(fiches, branches, jours, now):
     taches, autres = {}, {}
     for f in fiches.values():
         if f["tache"] and f["tarifs"]:
             taches.setdefault(f["tache"], []).append(f)
-        elif f["compte"] != "codex":
+        elif comptes.connecteur(f["compte"]) != connecteurs.CHATGPT:
             for t, n in f["tarifs"].items():
                 prix.ajouter(autres.setdefault(f["conversation"], {}), t, n)
     return {"v": VERSION, "releve": int(now), "taches": {t: _conversations(x) for t, x in taches.items()}, "branches": branches,
-            "conversations": {c: prix.bilan(x) for c, x in autres.items()}, "comptes": _comptes(fiches.values(), now)}  # fmt: skip
+            "conversations": {c: prix.bilan(x) for c, x in autres.items()}, "comptes": _comptes(fiches.values(), now), "jours": _histoire(jours, now)}  # fmt: skip
 
 
 def relever():
@@ -158,19 +235,23 @@ def relever():
     os.makedirs(reglages.JETONS, mode=0o755, exist_ok=True)
     with commun.verrou(reglages.JETONS):
         now, etat = time.time(), commun.lire_json(_etat())
-        fiches = etat.get("fichiers") if etat.get("v") == VERSION else None
-        fiches = fiches if isinstance(fiches, dict) else {}
-        avant = etat.get("branches") or {} if fiches else {}
+        etat = etat if etat.get("v") == VERSION else {}
+        fiches = etat.get("fichiers")
+        fiches = fiches if isinstance(fiches, dict) else {}  # vide n'est pas neuf : les jours restent quand le dernier journal part
+        avant = etat.get("branches") or {}
         branches = _branches(avant)
-        if _suivre(fiches, now) or branches != avant:
-            commun.ecrire_json(_etat(), {"v": VERSION, "fichiers": fiches, "branches": branches}, indent=None)
-        resume = resumer(fiches, branches, now)
+        jours, semes = etat.get("jours"), False
+        if not isinstance(jours, dict):  # la forme du relevé ne change pas pour eux : il perdrait les tâches dont les journaux sont partis
+            jours, semes = _semer(fiches, now), True
+        if _suivre(fiches, jours, now) or branches != avant or semes and jours:
+            commun.ecrire_json(_etat(), {"v": VERSION, "fichiers": fiches, "branches": branches, "jours": jours}, indent=None)
+        resume = resumer(fiches, branches, jours, now)
         commun.ecrire_json(_resume(), resume, indent=None)
     return resume
 
 
 def lire():
-    """Le dernier résumé : {releve, taches, branches, conversations (hors d'une tâche), comptes} ; vide tant qu'aucun relevé n'est
+    """Le dernier résumé : {releve, taches, branches, conversations (hors d'une tâche), comptes, jours} ; vide tant qu'aucun relevé n'est
     passé. Une tâche s'y lit par `de_tache` ou `de_pr`."""
     resume = commun.lire_json(_resume())
     return resume if resume.get("v") == VERSION else {}

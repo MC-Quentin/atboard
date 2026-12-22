@@ -1,10 +1,10 @@
 # Atboard
 
-Atboard est un tableau de bord auto-hébergé pour faire travailler des agents de code (Claude Code, Codex) sur un
-dépôt git.
+Atboard est un tableau de bord auto-hébergé pour faire travailler des agents de code (Claude Code, Codex,
+Vibe, Antigravity) sur un dépôt git.
 
 Sa règle : **une tâche = un worktree = une branche = une PR**. Tu écris une consigne sur une page ; Atboard ouvre un
-worktree de ton dépôt et y lance Claude Code, avec ton compte. Tu suis la conversation depuis ton téléphone ou ton
+worktree de ton dépôt et y lance l'agent du compte que tu choisis : Claude, ChatGPT, Mistral ou Gemini. Tu suis la conversation depuis ton téléphone ou ton
 ordinateur, tu réponds aux questions de l'agent, tu regardes sa PR et sa CI, et c'est toi qui fusionnes. Plusieurs
 tâches avancent en même temps, chacune dans son dossier, sans se marcher dessus.
 
@@ -20,6 +20,8 @@ C'est une version 0.1, publiée tôt. Ce qui est vérifié, et ce qui ne l'est p
 - La suite de tests passe : plus de 700 tests, `python3 -m unittest discover -s tests -t .`, une à deux minutes.
 - Le service de la page a été lancé pour de vrai sur une installation d'essai : page servie, connexion par mot de
   passe, données, déconnexion.
+- Une tâche a été menée pour de vrai par Claude Code et par Codex. **Vibe (Mistral) et Antigravity (Gemini) n'ont été essayés que
+  devant de faux programmes**, d'après leur documentation : attends-toi à des écarts.
 - L'installation (`install.sh` : systemd, nginx) n'a été jouée **qu'à blanc** et par les tests. La première
   installation réelle reste à faire : attends-toi à des défauts, et signale-les.
 
@@ -30,27 +32,32 @@ en a été retiré ; ce dépôt n'a pas encore vécu ailleurs.
 
 - **Une grille** : chaque compte, la machine et chaque bloc de la page y prennent une case, de petite à très grande.
   « Organiser » les déplace et change leur taille ; un téléphone, une tablette et un ordinateur gardent chacun leur rangement.
-- **Un bandeau** : un carré par compte (la part de la semaine déjà prise, ses sessions, sa limite des 5 heures), un
-  pour Codex s'il est là, un pour la machine (calme, chargée ou saturée, et ce qui y tourne).
+- **Un bandeau** : un carré par compte, avec son sigle (la part de la semaine déjà prise, ses sessions, sa limite des
+  5 heures), et un pour la machine (calme, chargée ou saturée, et ce qui y tourne).
 - **Les cartes des tâches en cours** : qui la porte, où en est l'agent, où en est sa PR.
 - **L'historique** : l'arbre des commits, avec les branches en cours, les PR fusionnées ou fermées, et une recherche.
 - **La conversation avec chaque agent** : ses messages, ce qu'il a fait entre deux, ses sous-agents. Tu lui écris,
   tu joins des fichiers, tu l'interromps. Ses **questions** et ses **demandes d'autorisation** se répondent depuis
   la page.
 - **Les PR et leur CI**, puis la **fusion, à ton geste** : la page revérifie tout sur GitHub avant de fusionner.
-- **La relecture à la demande** : par Codex ou par Claude, en lecture seule ; ses points se confient à l'agent.
-- **La consommation**, par compte et par tâche : les jetons, et un coût « équivalent API » qui n'est pas une facture.
+- **La relecture à la demande** : par n'importe lequel de tes comptes, en lecture seule ; ses points se confient à l'agent.
+- **La consommation**, par compte, par tâche et jour par jour : les jetons, et pour Claude un coût « équivalent API » qui
+  n'est pas une facture.
+- **Les réglages** : tes comptes, les projets que montre la page, la version de l'outil et l'état de ses services.
 - **Discord**, facultatif : les annonces de l'outil dans les salons de ton choix.
 
 Le détail de chaque geste : [MODE_EMPLOI.md](MODE_EMPLOI.md).
 
 ## Comment ça marche, honnêtement
 
-Atboard n'est pas un agent. Il lance le programme **officiel** Claude Code dans un terminal caché (tmux), avec le
-compte que **tu** as connecté toi-même. Il lit les journaux que Claude Code écrit, tape dans son terminal ce que tu
-écris sur la page, et parle à GitHub par `gh`.
+Atboard n'est pas un agent. Il lance le programme **officiel** de chaque connecteur dans un terminal caché (tmux), avec
+le compte que **tu** as connecté toi-même, et parle à GitHub par `gh`.
 
-Cette première version pilote donc Claude Code **par son terminal**. C'est sa principale fragilité : elle dépend de
+- **Claude Code** : l'outil lit les journaux qu'il écrit, et tape dans son terminal ce que tu écris sur la page.
+- **Codex, Vibe et Antigravity** : l'outil les lance un message à la fois, par leur mode sans écran, et garde lui-même la
+  conversation. Ils ne posent donc pas de question en cours de route, et n'ont pas de session dans l'app de leur éditeur.
+
+Cette première version pilote Claude Code **par son terminal**. C'est sa principale fragilité : elle dépend de
 ce que Claude Code affiche et écrit, qui n'est pas une interface promise. Elle a été essayée avec ces versions
 (`installation/COMPATIBILITE`) :
 
@@ -62,6 +69,8 @@ ce que Claude Code affiche et écrit, qui n'est pas une interface promise. Elle 
 | git | 2.39 |
 | gh (GitHub CLI) | 2.108 |
 
+Vibe et Antigravity n'y sont pas : aucune version n'en a encore été essayée ici.
+
 Une version courte vaut pour toutes celles qui commencent ainsi : « 2.39 » couvre 2.39.5. L'installation compare ces
 versions à celles de ta machine et **prévient** quand elles diffèrent, sans rien bloquer. **Une mise à jour de Claude
 Code peut casser l'outil** : la lecture des conversations, l'envoi des messages, les réponses aux demandes.
@@ -72,12 +81,13 @@ Ce qui tourne, ce que l'outil écrit et ce qu'il lit : [docs/fonctionnement.md](
 
 ## Comptes et conditions d'utilisation
 
-Atboard n'est un produit ni d'Anthropic, ni d'OpenAI, et n'a aucun lien avec ces sociétés.
+Atboard n'est un produit ni d'Anthropic, ni d'OpenAI, ni de Mistral AI, ni de Google, et n'a aucun lien avec ces sociétés.
 
-- **Il ne lit, ne garde et ne transmet aucun identifiant de tes comptes** (Claude, ChatGPT, GitHub). Tu te connectes
-  toi-même, dans les programmes officiels : `claude` puis `/login` ; `codex login` ; `gh auth login`. La page peut les
+- **Il ne lit, ne garde et ne transmet aucun identifiant de tes comptes** (Claude, ChatGPT, Mistral, Gemini, GitHub). Tu te connectes
+  toi-même, dans les programmes officiels : `claude` puis `/login` ; `codex login` ; `vibe --setup` ; `agy login` ; `gh auth login`. La page peut les
   lancer pour toi (« Réglages ») : elle montre le lien et le code qu'ils donnent, et c'est eux qui rangent la
-  connexion. L'outil dit seulement à Claude Code quel dossier de compte prendre. Le seul secret qu'il lit est facultatif : le jeton du bot
+  connexion (sauf Vibe, qui se connecte dans un terminal). L'outil dit seulement à chaque programme quel dossier de compte
+  prendre. Le seul secret qu'il lit est facultatif : le jeton du bot
   Discord, si tu en poses un toi-même sur la machine.
 - **Une installation sert une personne et ses comptes.** On ne prête pas son abonnement : qui veut se servir
   d'Atboard installe sa propre instance, avec ses propres comptes.
@@ -96,7 +106,7 @@ tourner ce qu'il veut. Prends donc toutes ces précautions.
    choisi). Soit la session de ton projet, que son serveur vérifie à chaque demande (`[acces] mode = "delegue"`).
 3. **Trois gardes dans le service**, pour chaque action : l'origine (elle vient de l'adresse de la page, pas d'un
    autre site), la session (relue à chaque demande, lecture comprise), le propriétaire (lui seul lance, écrit, répond,
-   fusionne, installe).
+   fusionne, installe, ajoute un compte ou un projet).
 4. **Une machine dédiée, de préférence.** **La v0.1 tourne en root** : le service de la page, les minuteurs, et les
    agents eux-mêmes. Un agent peut donc lire et modifier tout ce qui est sur la machine, et agir sur GitHub avec le
    compte que tu as connecté par `gh`. N'y laisse rien qu'un agent ne doit pas voir.
@@ -122,7 +132,7 @@ ne peut ni lire la page, ni déclencher ses actions. Une faille se signale en pr
 - **git**, **tmux**, la **GitHub CLI** (`gh`) et **nginx**. Si le groupe de nginx n'est pas `www-data` sur ta
   distribution, dis-le dans `[machine] groupe_socket`.
 - **Claude Code**, et un abonnement à Claude auquel tu te connectes toi-même.
-- Facultatif : **Codex CLI** et son abonnement, pour faire relire des PR par Codex.
+- Facultatif : **Codex CLI** (ChatGPT), **Vibe** (Mistral), **Antigravity** (Gemini), et l'abonnement de chacun.
 - **Ton projet** : un dépôt hébergé sur GitHub, cloné sur la machine, dont la branche principale s'appelle `main`.
 - **Un nom de domaine**, pour l'adresse de la page (plus bas).
 
@@ -140,8 +150,8 @@ gh auth login
 codex login       # facultatif
 ```
 
-Un second compte Claude se connecte dans son propre dossier : `CLAUDE_CONFIG_DIR=<son dossier> claude`, puis `/login`
-(voir `[comptes.<nom>]` dans [docs/reglages.md](docs/reglages.md)).
+Les autres comptes s'ajoutent et se connectent ensuite depuis la page (« Réglages », « Comptes »), ou dans le fichier de
+réglages (`[comptes.<nom>]` dans [docs/reglages.md](docs/reglages.md)).
 
 **2. Clone Atboard.**
 
@@ -188,7 +198,8 @@ atboard acces
   `systemctl set-property agents.slice MemoryHigh=… MemoryMax=…`.
 
 **Mettre à jour** : `git pull` dans le clone, puis la même commande `./install.sh`. Les trois dernières versions
-restent sur la machine.
+restent sur la machine. La page dit quand une version plus récente existe : une pastille sur « Réglages », et la commande
+à lancer dans son volet « Version ».
 
 ## L'adresse de la page
 
@@ -233,18 +244,18 @@ qui ajoute une commande, complète les données de la page, ou fournit l'aperçu
 - **Tout tourne en root**, les agents compris.
 - **GitHub seulement**, par `gh`, et une branche principale nommée `main`.
 - **Claude Code piloté par son terminal** : lié à des versions précises (plus haut).
-- **Codex ne fait que relire** : il ne porte pas de tâche.
+- **Vibe et Antigravity, jamais essayés pour de vrai** (plus haut) ; Vibe se connecte dans un terminal.
 - **Interface et documentation en français.**
 - **Ni aperçu ni captures génériques** : montrer un commit à l'essai, ou des images avant/après, demande un module
   écrit pour ton projet.
 - **La page ne s'étend pas** : un module lui apporte des données, pas de bouton ni d'écran.
-- **Pas de désinstallation** : ce qu'il faut retirer est listé dans [docs/fonctionnement.md](docs/fonctionnement.md).
+- **Pas de désinstallation complète** : un projet se retire, mais ce qui reste est à retirer à la main (la liste est dans
+  [docs/fonctionnement.md](docs/fonctionnement.md)).
 - **Le coût affiché est une estimation**, d'après une table de prix écrite dans le code.
 
 Ce qui est prévu, sans date :
 
 - un pilote par l'interface documentée de Claude Code ;
-- un pilote Codex, pour qu'il porte des tâches lui aussi ;
 - un aperçu et des captures génériques ;
 - tourner sans root.
 
@@ -257,13 +268,14 @@ qui fait foi est dans `tests/test_architecture.py`.
 | --- | --- |
 | `atboard/socle/` | ce dont tous les sujets ont besoin : réglages, modules, git, système. Il n'importe rien d'autre |
 | `atboard/taches/` | les tâches : une tâche = un worktree = une session = une PR |
-| `atboard/conversations/` | la conversation d'une tâche : la lire dans le journal de Claude Code, écrire à l'agent |
+| `atboard/conversations/` | la conversation d'une tâche : la lire dans son journal, écrire à l'agent |
+| `atboard/moteurs/` | les agents autres que Claude Code : lancer Codex, Vibe, Antigravity, et tenir leur conversation |
 | `atboard/pr/` | les PR : GitHub, leurs règles, leur suivi |
 | `atboard/relecture/` | les relectures de PR, à la demande du propriétaire |
 | `atboard/versions/` | le service de la page : ce qu'elle lit, ce qu'elle fait faire |
 | `atboard/machine/` | ce qui tourne sur la machine (`/traitements.json`) |
 | `atboard/jetons/` | ce que consomment les comptes : le prix des modèles, la lecture des journaux, le relevé |
-| `atboard/outil/` | l'installation de l'outil que décrit le dépôt du projet, mise en service à ton geste |
+| `atboard/outil/` | l'outil lui-même : sa version, ses services, les projets de la page, l'installation que décrit le dépôt du projet |
 | `atboard/apercu/` | l'état de l'aperçu d'un commit : le protocole que suit un module du projet |
 | `atboard/captures/` | les images avant/après d'une tâche : le registre que remplit un module du projet |
 | `atboard/discord/` | Discord, facultatif : les annonces, le point quotidien, la consommation |
