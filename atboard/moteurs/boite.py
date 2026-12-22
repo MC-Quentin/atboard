@@ -1,7 +1,8 @@
 """Parler à la session d'un agent autre que Claude : une boîte par tâche, où l'on dépose un mot et que la session relève.
 
 Claude Code a une zone de saisie dans son terminal ; ces sessions-là n'en ont pas. Un mot est un petit fichier posé d'un geste, dans
-le dossier des sessions (0700) ; il disparaît quand la session l'a pris, et c'est ce qui prouve qu'il est passé."""
+le dossier des sessions (0700) ; il disparaît quand la session l'a pris, et c'est ce qui prouve qu'il est passé : elle ne l'ôte
+qu'une fois écrit là où elle le retrouvera."""
 
 import contextlib
 import json
@@ -28,9 +29,9 @@ def tenir(nom, compte):
 
 
 def quitter(nom):
-    for chemin in (_temoin(nom), *(m[0] for m in _mots(nom))):
-        with contextlib.suppress(OSError):
-            os.unlink(chemin)
+    """La session se ferme. Un mot qu'elle n'a pas pris reste : l'ôter dirait à qui l'attend qu'il est passé."""
+    with contextlib.suppress(OSError):
+        os.unlink(_temoin(nom))
     with contextlib.suppress(OSError):
         os.rmdir(_boite(nom))
 
@@ -58,11 +59,19 @@ def deposer(nom, **mot):
     return chemin
 
 
-def relever(nom):
-    """Les mots déposés, dans l'ordre ; ils quittent la boîte."""
+def relever(nom, ranger=None):
+    """Les mots déposés, dans l'ordre ; ils quittent la boîte, chacun après que `ranger` l'a pris. Celui qu'il ne peut pas écrire y
+    reste : qui l'a envoyé apprend qu'il n'est pas passé."""
     out = []
     for chemin, _ in _mots(nom):
-        out.append(commun.lire_json(chemin))
+        mot = commun.lire_json(chemin)
+        try:
+            if mot and ranger:
+                ranger(mot)
+        except OSError as exc:
+            commun.dire(f"{nom} : un message n'a pas pu être rangé ({type(exc).__name__})")
+            break
+        out.append(mot)
         with contextlib.suppress(OSError):
             os.unlink(chemin)
     return [m for m in out if m]

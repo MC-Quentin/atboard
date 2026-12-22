@@ -186,7 +186,7 @@ def accueil(name, account=reglages.COMPTE_DEFAUT):
 
 def contexte(name, branch, pr, path):
     """Ce que l'outil dit, avant la consigne, à une session neuve qui reprend une tâche déjà commencée. Un seul paragraphe, qui
-    commence par `Tu reprends la tâche «` : la conversation le retire de même."""
+    commence par `Tu reprends la tâche «` : la conversation le retire de même, avec les échanges d'avant qui le suivent."""
     where = f"branche {branch}" + (f", PR #{pr['number']}" if pr else "")
     look = (f"gh pr view {pr['number']} --comments, puis {commande()} pr-attendre {pr['number']}" if pr
             else "git log origin/main..HEAD et git status")  # fmt: skip
@@ -261,24 +261,24 @@ def cmd_reprendre(argv):
     if not effort and found and found[0] == account:
         effort = (conversations.resume(path, False) or {}).get("effort")
     options = reglage(account, a.modele, effort)
-    ailleurs = found and found[0] != account  # un autre compte prend la suite : sa conversation commence ici
+    # Un autre compte prend la suite : sa conversation commence ici, même s'il en a déjà eu une. Elle en est restée à ce qu'il savait.
+    ailleurs = bool(found) and found[0] != account
     tmux("kill-session", "-t", f"={name}", check=False)
     consigne = (a.consigne or "").strip()
     # Les conversations sont rangées par dossier : une session née ailleurs (dans le dépôt principal) n'a rien à continuer
     # ici → une session neuve dans le worktree, avec le contexte de la tâche.
     if comptes.est_claude(account):
         project = f"{reglages.PROFILS[account]}/projects/{re.sub(r'[^A-Za-z0-9]', '-', path)}"
-        has_conversation = not manque and os.path.isdir(project) and any(f.endswith(".jsonl") for f in os.listdir(project))
+        has_conversation = not manque and not ailleurs and os.path.isdir(project) and any(f.endswith(".jsonl") for f in os.listdir(project))
     else:
-        has_conversation = not manque and bool(ecriture.derniere(account, path)[0])
-    if has_conversation and ailleurs:  # il y a travaillé avant : ce qui s'est fait depuis lui manque
-        consigne = f"{contexte(name, wt.get('branche') or '', None, path)}\n\n{consigne}" if consigne else ""
+        has_conversation = not manque and not ailleurs and bool(ecriture.derniere(account, path)[0])
     if has_conversation:
         command = [reglages.CLAUDE, "--continue", "--remote-control", name, "-n", name, *attente.reglage_session(name), *options] + ([as_prompt(consigne)] if consigne else [])
     else:
         branch = wt.get("branche") or ""
         pr = github.prs().get(branch) if branch else None
-        prompt = f"{contexte(name, branch, pr, path)}\n\n" + (consigne or "Fais le point en quelques lignes, ne modifie rien et ne pousse rien, puis attends ma consigne.")
+        avant = conversations.recit(path, registre.reg_read(name).get("consigne"))
+        prompt = "\n".join(x for x in (contexte(name, branch, pr, path), avant) if x) + "\n\n" + (consigne or "Fais le point en quelques lignes, ne modifie rien et ne pousse rien, puis attends ma consigne.")
         command = [reglages.CLAUDE, "--remote-control", name, "-n", name, *attente.reglage_session(name), *options, prompt]
     if manque and consigne:
         depart.rouvrir(name)

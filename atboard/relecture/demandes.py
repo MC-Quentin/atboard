@@ -27,13 +27,14 @@ def heure(t):
 
 def demandes(prs):
     """{n° de PR: relecteur} : fichiers de demande (`atboard relire`) et étiquettes relire:<relecteur> (posées depuis GitHub).
-    Un relecteur : une clé de `reglages.RELECTEURS` (« codex », ou le nom d'un compte)."""
+    Un relecteur : une clé de `reglages.RELECTEURS` (« codex », ou le nom d'un compte). Celui d'un fichier peut être parti depuis : la
+    page montre sa demande et n'en prend pas d'autre, il faut donc y répondre. Une étiquette inconnue est au projet."""
     out = {}
     for pr in prs:
         if pr["state"] != "OPEN":
             continue
         d = commun.lire_json(f"{reglages.DEMANDES}/{pr['number']}.json")
-        if d and d.get("relecteur") in reglages.RELECTEURS:
+        if d.get("relecteur"):
             out[pr["number"]] = d["relecteur"]
         for l in pr.get("labels") or []:
             if l["name"].startswith("relire:") and l["name"][7:] in reglages.RELECTEURS:
@@ -60,9 +61,11 @@ def relectures(prs, suivi):
     for pr in prs:
         n = pr["number"]
         relecteur = voulues.get(n)
-        if not relecteur or pauses.get(relecteur, 0) > now:
+        if not relecteur or relecteur in reglages.RELECTEURS and pauses.get(relecteur, 0) > now:
             continue
         try:
+            if relecteur not in reglages.RELECTEURS:
+                raise RuntimeError("ce compte n'est plus de l'installation : demande-la à un autre")
             etape(n, "en_cours", relecteur=relecteur)
             passe.relire(pr, relecteur)
             demande_traitee(n, relecteur)
@@ -75,7 +78,7 @@ def relectures(prs, suivi):
         except Exception as exc:  # une relecture ratée ne se retente pas en boucle : une alerte, demande retirée
             demande_traitee(n, relecteur)
             etape(n, "echec", relecteur=relecteur, erreur=str(exc)[:300])
-            annonces.dire("alertes", f"Relecture de la PR #{n} ({reglages.RELECTEURS[relecteur]}) impossible : {str(exc)[:400]}")
+            annonces.dire("alertes", f"Relecture de la PR #{n} ({reglages.RELECTEURS.get(relecteur, relecteur)}) impossible : {str(exc)[:400]}")
         return
 
 

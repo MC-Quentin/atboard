@@ -13,7 +13,7 @@ import unittest
 from unittest import mock
 
 from atboard.conversations import brouillons, etat, jointes, presentation, session
-from atboard.socle import reglages
+from atboard.socle import comptes, reglages
 from tests import NGINX, lire
 from tests.faux_session import CHEMIN, Faux
 
@@ -282,6 +282,14 @@ class Jointes(Faux):
         self.assertEqual(second["fichiers"], [{"nom": nom, "origine": "relevé.csv", "taille": 3}])
         self.assertEqual((premier["cle"], second["cle"]), ("envoi-1", ""))  # celle d'un envoi sans réponse, pour ne pas le doubler d'ailleurs
         self.assertEqual(second["reglages"], {"second": {"modele": "sonnet", "effort": "max"}})
+
+    def test_le_brouillon_d_un_compte_retire_passe_au_compte_par_defaut(self):
+        """Il occupe une des places : caché, il finirait par empêcher d'en enregistrer un autre, sans qu'on puisse l'effacer."""
+        version = self.garder("a", compte="second")[0]["version"]
+        with mock.patch.object(comptes, "tous", lambda: ("principal",)):
+            self.assertEqual([(b["texte"], b["compte"]) for b in brouillons.lister()], [("Ma demande", reglages.COMPTE_DEFAUT)])
+            brouillons.retirer(f"{'a' * 16}:{version}")
+            self.assertEqual(brouillons.lister(), [])
 
     def test_un_brouillon_refuse(self):
         for champs, err in (({"texte": 3}, "brouillon illisible"), ({"compte": "inconnu"}, "brouillon illisible"), ({"texte": "x" * 20001}, "brouillon trop long"), ({"version": "1"}, "brouillon illisible")):

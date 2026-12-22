@@ -212,9 +212,9 @@ class Releve(Avec_des_journaux):
             self.assertEqual(([*resume["jours"]], garde["jours"]["codex"] != {}), ([*reglages.PROFILS], True))  # ses jours passés l'attendent, sans se montrer
 
     def test_des_comptes_sans_nom_particulier(self):
-        """Trois comptes nommés autrement : le premier des réglages est celui par défaut, et rien ne tient à un nom."""
+        """Trois comptes nommés autrement : le point quotidien d'avant qu'on note le compte est au premier, et rien ne tient à un nom."""
         t, trois = self.tmp.name, ("alpha", "beta", "gamma")
-        with mock.patch.object(reglages, "PROFILS", {c: f"{t}/{c}" for c in trois}), mock.patch.object(reglages, "COMPTE_DEFAUT", "alpha"):
+        with mock.patch.object(reglages, "PROFILS", {c: f"{t}/{c}" for c in trois}), mock.patch.object(reglages, "COMPTE_CLAUDE", "alpha"):
             for rang, compte in enumerate(trois, 1):
                 self.ecrire(f"{compte}/projects/{WT}route/{compte}.jsonl", message(str(rang), self.now - 60, 0, rang))
             un = {OPUS: {"outputTokens": 100}}
@@ -246,6 +246,30 @@ class Releve(Avec_des_journaux):
         self.assertEqual((jours[jour(vieux)]["autres"][0], jours[jour(self.now)]["autres"][0], jours[jour(self.now)]["taches"][0]), (1_000_000, 5, 110))
         self.now += 100 * 86400
         self.assertEqual(releve.relever()["jours"]["principal"], {})  # gardés, plus montrés
+
+    def test_le_premier_releve_compte_aussi_les_debuts_d_une_conversation_reprise(self):
+        """Commencée il y a vingt jours, reprise aujourd'hui : son journal est récent, ses premiers appels ne le sont pas."""
+        jour = lambda t: time.strftime("%Y-%m-%d", time.localtime(t))  # noqa: E731
+        vieux = self.now - 20 * 86400
+        for rang, chemin in enumerate((f"{WT}route/a.jsonl", f"{MAIN}/s.jsonl")):
+            self.ecrire(f"principal/projects/{chemin}", message(f"v{rang}", vieux, 0, 1000) + message(f"n{rang}", self.now, 0, 7))
+        attendu = {jour(vieux): {"taches": [1000, mock.ANY], "autres": [1000, mock.ANY]}, jour(self.now): {"taches": [7, mock.ANY], "autres": [7, mock.ANY]}}
+        for _ in range(2):
+            self.assertEqual(releve.relever()["jours"]["principal"], attendu)
+        # Un relevé d'avant les jours, et un journal qui s'est allongé depuis : ni trou, ni double.
+        garde = f"{reglages.JETONS}/journaux.json"
+        commun.ecrire_json(garde, {k: v for k, v in commun.lire_json(garde).items() if k != "jours"})
+        self.ecrire(f"principal/projects/{MAIN}/s.jsonl", message("n9", self.now, 0, 3), "a")
+        attendu[jour(self.now)]["autres"] = [10, mock.ANY]
+        self.assertEqual(releve.relever()["jours"]["principal"], attendu)
+
+    def test_les_jours_restent_quand_le_dernier_journal_part(self):
+        chemin = self.ecrire(f"principal/projects/{MAIN}/s.jsonl", message("1", self.now, 0, 50))
+        avant = releve.relever()["jours"]["principal"]
+        os.unlink(chemin)
+        for _ in range(3):
+            self.assertEqual((releve.relever()["jours"]["principal"], len(avant)), (avant, 1))
+        self.assertEqual(commun.lire_json(f"{reglages.JETONS}/journaux.json")["fichiers"], {})
 
     def test_un_releve_d_avant_les_jours_les_retrouve_sans_perdre_ses_taches(self):
         chemin = self.ecrire(f"principal/projects/{WT}partie/a.jsonl", message("1", self.now, 100, 10))

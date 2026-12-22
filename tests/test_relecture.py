@@ -286,9 +286,18 @@ class Demande(Projet):
         prs = [{"number": 7, "state": "OPEN"}, {"number": 8, "state": "OPEN", "labels": etiquettes("inconnu", DEFAUT)},
                {"number": 9, "state": "OPEN", "labels": etiquettes("parti")}, {"number": 10, "state": "MERGED", "labels": etiquettes("codex")},
                {"number": 11, "state": "OPEN", "labels": etiquettes("codex")}]  # fmt: skip
-        self.assertEqual(demandes.demandes(prs), {7: AUTRE, 8: DEFAUT, 11: "codex"})
+        self.assertEqual(demandes.demandes(prs), {7: AUTRE, 8: DEFAUT, 9: "parti", 11: "codex"})  # la page montre la demande d'un compte parti : il faut y répondre
         regler(self, RELECTEURS={DEFAUT: reglages.RELECTEURS[DEFAUT]})  # `[codex] actif = false`, un seul compte : les autres ne se demandent plus
-        self.assertEqual(demandes.demandes(prs), {8: DEFAUT})
+        self.assertEqual(demandes.demandes(prs), {7: AUTRE, 8: DEFAUT, 9: "parti"})
+
+    def test_la_demande_d_un_compte_retire_se_termine_en_echec(self):
+        """Laissée en attente, elle désactiverait les autres relecteurs de cette PR pour toujours."""
+        commun.ecrire_json(f"{reglages.DEMANDES}/7.json", {"relecteur": "parti"})
+        commun.ecrire_json(reglages.PAUSES, {"parti": time.time() + 3600})  # son quota épuisé ne la retient pas non plus
+        with mock.patch.object(commun, "run", return_value=""), mock.patch.object(annonces, "dire") as dit, mock.patch.object(annonces, "ESSAI", False):
+            demandes.relectures([{"number": 7, "state": "OPEN"}], {})
+        self.assertEqual((self.demande(), commun.lire_json(f"{reglages.RELECTURE}/7.etat.json")["etat"]), (None, "echec"))
+        self.assertIn("(parti) impossible : ce compte n'est plus de l'installation", dit.call_args.args[1])
 
     def test_une_demande_traitee_retire_son_fichier_et_son_etiquette(self):
         for depot_github, attendu in ((GITHUB, ["--repo", GITHUB]), ("", [])):  # sans réglage : `gh` lit le dépôt du dossier

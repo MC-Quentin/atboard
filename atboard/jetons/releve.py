@@ -57,22 +57,25 @@ def _au_jour(jours, compte, tache, appel, quand):
 
 
 def _semer(fiches, now):
-    """Les jours d'avant qu'on les garde : tout ce que disent les journaux encore là, une fois. Ce que `_suivre` a encore à lire
-    n'en est pas."""
+    """Les jours d'avant qu'on les garde : tout ce que disent les journaux encore là, une fois. De ce que `_suivre` va lire ensuite, il
+    ne compte que les appels d'après sa borne : ceux d'avant se comptent ici, ou une vieille conversation reprise perdrait ses débuts."""
     jours, vus, vieux = {}, set(), now - JOURS * 86400
     for j in sorted((*journaux.conversations(), *journaux.sessions_codex()), key=lambda x: x.mtime):
         fiche, lu, suivi = fiches.get(j.chemin), 0, {}
-        fin = fiche["lu"] if fiche else j.taille if j.mtime < vieux else 0
-        tache = fiche["tache"] if fiche else journaux.tache_de(j.dossier or journaux.dossier_codex(j.chemin)) if fin else None
+        reecrit = bool(fiche) and j.taille < fiche["lu"]  # `_suivre` le relira du début
+        fin = fiche["lu"] if fiche and not reecrit else 0
+        borne = max(vieux, (fiche["fin"] if reecrit else fiche.get("deja")) or 0) if fiche else vieux
+        tache = fiche["tache"] if fiche else journaux.tache_de(j.dossier or journaux.dossier_codex(j.chemin))
         try:
-            for ligne in journaux.lignes(j.chemin) if fin else ():
+            for ligne in journaux.lignes(j.chemin):
                 lu += len(ligne)
-                if lu > fin:
-                    break
                 appel = _appel(j, ligne, suivi)
-                if appel and not (appel.ident and appel.ident in vus):
+                if not appel or appel.ident and appel.ident in vus:
+                    continue
+                quand = appel.quand or j.mtime
+                if lu <= fin or quand <= borne:
                     vus.add(appel.ident)
-                    _au_jour(jours, j.compte, tache, appel, appel.quand or j.mtime)
+                    _au_jour(jours, j.compte, tache, appel, quand)
         except OSError as exc:
             commun.dire(f"jetons : {type(exc).__name__}")
     return jours
@@ -232,11 +235,12 @@ def relever():
     os.makedirs(reglages.JETONS, mode=0o755, exist_ok=True)
     with commun.verrou(reglages.JETONS):
         now, etat = time.time(), commun.lire_json(_etat())
-        fiches = etat.get("fichiers") if etat.get("v") == VERSION else None
-        fiches = fiches if isinstance(fiches, dict) else {}
-        avant = etat.get("branches") or {} if fiches else {}
+        etat = etat if etat.get("v") == VERSION else {}
+        fiches = etat.get("fichiers")
+        fiches = fiches if isinstance(fiches, dict) else {}  # vide n'est pas neuf : les jours restent quand le dernier journal part
+        avant = etat.get("branches") or {}
         branches = _branches(avant)
-        jours, semes = etat.get("jours") if fiches else None, False
+        jours, semes = etat.get("jours"), False
         if not isinstance(jours, dict):  # la forme du relevé ne change pas pour eux : il perdrait les tâches dont les journaux sont partis
             jours, semes = _semer(fiches, now), True
         if _suivre(fiches, jours, now) or branches != avant or semes and jours:

@@ -9,7 +9,7 @@ import os
 import time
 from unittest import mock
 
-from atboard.conversations import demandes, etat, presentation, session, transcription
+from atboard.conversations import demandes, etat, passation, presentation, session, transcription
 from atboard.socle import reglages, systeme
 from atboard.taches import lancement
 from atboard.versions import cartes
@@ -248,6 +248,7 @@ class Lecture(Faux):
             # Ce que l'outil écrit vraiment autour d'une consigne (taches/lancement.py) : changé là-bas, il resterait à l'écran.
             f"{lancement.contexte('t', 'tache/t', None, CHEMIN)}\n\ncorrige": "corrige",
             f"{lancement.contexte('t', 'tache/t', {'number': 7}, CHEMIN)}\n\n- un\n- deux": "- un\n- deux",
+            f"{lancement.contexte('t', 'tache/t', None, CHEMIN)}\n{passation.OUVRE}\nDerniers échanges :\n\n— L'agent :\nDeux pistes.\n{passation.FERME}\n\n- la deuxième\n\nvite": "- la deuxième\n\nvite",
             f"{lancement.as_prompt('- un')}\n\n{lancement.accueil('t')}": "- un",
             session.en_message("/aide"): "/aide",
             "<command-name>/compact</command-name>\n<command-message>compact</command-message>\n<command-args>garde le plan</command-args>": "/compact garde le plan",
@@ -319,7 +320,7 @@ class Fenetre(Faux):
     def test_un_compte_inconnu_prend_celle_du_compte_par_defaut(self):
         """Le premier des réglages, quel que soit son nom : une conversation d'un compte retiré se lit encore."""
         trois = {c: f"{self.tmp}/{c}" for c in ("alpha", "beta", "gamma")}
-        with mock.patch.object(reglages, "PROFILS", trois), mock.patch.object(reglages, "COMPTE_DEFAUT", "alpha"):
+        with mock.patch.object(reglages, "PROFILS", trois), mock.patch.object(reglages, "COMPTE_CLAUDE", "alpha"):
             self.regle("alpha", autoCompactWindow=600_000)
             self.regle("gamma", autoCompactWindow=800_000)
             self.assertEqual([etat.fenetre(c, "claude-opus-5-5") for c in ("alpha", "beta", "gamma", "retire", None)],

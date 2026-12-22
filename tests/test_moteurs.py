@@ -1,6 +1,7 @@
 """Les agents autres que Claude : la ligne de commande de chaque programme, ce qu'on tire de ce qu'il écrit, et leur session, de sa
 boîte à son journal, avec de faux programmes. Codex a été essayé pour de vrai ; Vibe et Antigravity suivent leur documentation."""
 
+import contextlib
 import json
 import os
 import signal
@@ -13,10 +14,12 @@ import unittest
 from unittest import mock
 
 from atboard import conversations
+from atboard.conversations import transcription
 from atboard.jetons import journaux
 from atboard.moteurs import antigravity, boite, codex, ecriture, faits, tour, vibe
 from atboard.relecture import consignes, relecteurs
 from atboard.socle import comptes, connecteurs, reglages, systeme
+from atboard.taches import lancement
 from tests import OUTIL
 
 # Relevé sur Codex 0.177.4 (textes remplacés).
@@ -196,6 +199,48 @@ class LaSession(unittest.TestCase):
         self.assertEqual(fait, ("agent", None))
         self.jusqu_a(lambda: subprocess.run(["pgrep", "-fx", "sleep 61.5"], capture_output=True).returncode == 1)  # rien ne lui survit
 
+    def reponses(self):
+        """[(ce qu'il a répondu, son modèle, sa réflexion)] : ce que chaque tour a eu comme réglage, tel que le journal le garde."""
+        ici, session = ecriture.dossier("gpt", self.chemin), ecriture.derniere("gpt", self.chemin)[0]
+        with open(f"{ici}/{session}.jsonl", encoding="utf-8") as f:
+            dits = [x for x in map(json.loads, f) if x["type"] == "assistant" and x["message"]["content"] and x["message"]["content"][0]["type"] == "text"]
+        return [(x["message"]["content"][0]["text"].rpartition("|")[2], x["message"]["model"], x["effort"]) for x in dits]
+
+    def occuper(self):
+        p = self.ouvrir(message="attends")
+        self.jusqu_a(lambda: (conversations.lire(self.chemin, True) or {}).get("actions_en_cours"))
+        return p
+
+    def test_chaque_message_garde_le_modele_choisi_quand_il_est_parti(self):
+        self.occuper()
+        for modele, effort, texte in (("gpt-un", "low", "premier"), ("gpt-deux", "max", "second")):
+            self.assertIsNone(boite.regler("essai", modele, effort))
+            self.assertIsNone(boite.ecrire("essai", texte))
+        self.assertIsNone(boite.regler("essai", "gpt-trois"))
+        self.assertIsNone(boite.interrompre("essai"))
+        self.jusqu_a(lambda: len(self.reponses()) == 2 and systeme.statut_session(self.chemin) == "repos")
+        self.assertIsNone(boite.ecrire("essai", "la suite"))
+        self.jusqu_a(lambda: len(self.reponses()) == 3)
+        self.assertEqual(self.reponses(), [("premier", "gpt-un", "low"), ("second", "gpt-deux", "max"), ("la suite", "gpt-trois", "max")])
+
+    def test_ce_qui_attendait_se_fait_a_la_reprise_d_une_session_coupee(self):
+        """Pris, donc dit « envoyé » : une session tuée sur-le-champ, sans rien pouvoir ranger, ne les perd pas."""
+        p = self.occuper()
+        self.assertIsNone(boite.regler("essai", "gpt-un"))
+        for texte in ("premier", "second"):
+            self.assertIsNone(boite.ecrire("essai", texte))
+        lances = tour.descendance(p.pid)
+        p.kill()
+        p.wait(10)
+        for pid, _ in lances:  # rien n'a pu les arrêter
+            with contextlib.suppress(OSError):
+                os.kill(pid, signal.SIGKILL)
+        self.ouvrir(message="et la suite")
+        self.jusqu_a(lambda: len(self.reponses()) == 3 and systeme.statut_session(self.chemin) == "repos")
+        self.assertEqual(self.reponses(), [(x, "gpt-un", None) for x in ("premier", "second", "et la suite")])
+        self.assertEqual([x for qui, x in self.dits() if qui == "moi"], ["attends", "premier", "second", "et la suite"])  # chacun une fois
+        self.assertEqual(ecriture.derniere("gpt", self.chemin)[1]["file"], [])
+
     def test_une_panne_se_dit_dans_la_conversation(self):
         self.ouvrir(message="panne")
         self.jusqu_a(lambda: len(self.dits()) == 2)
@@ -226,6 +271,70 @@ class Boite(unittest.TestCase):
             self.assertEqual(pris, [{"genre": "reglage", "modele": "gpt-6-sol", "effort": ""}])
 
 
+    def test_ce_qui_ne_peut_pas_se_ranger_n_est_pas_dit_pris(self):
+        """Le message ne quitte la boîte qu'écrit là où la session le retrouvera ; fermée, elle laisse ceux qu'elle n'a pas pris."""
+        with tempfile.TemporaryDirectory() as t, mock.patch.object(reglages, "SOCK", f"{t}/s"), mock.patch.object(boite.commun, "dire"):
+            chemin, vus = boite.deposer("x", genre="message", texte="un"), []
+            self.assertEqual(boite.relever("x", mock.Mock(side_effect=OSError("disque plein"))), [])
+            boite.quitter("x")
+            self.assertTrue(os.path.exists(chemin))
+            boite.relever("x", lambda mot: vus.append((mot["texte"], os.path.exists(chemin))))
+            self.assertEqual((vus, os.path.exists(chemin)), ([("un", True)], False))
+
+
+class Passation(unittest.TestCase):
+    """Ce que reçoit l'agent d'un autre compte qui prend la suite, de vrais journaux de deux comptes."""
+
+    CHEMIN = "/wt/t"
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        for nom, valeur in (("AGENTS", tmp.name), ("PROFILS", {}), ("AUTRES", {"gem": "gemini", "mis": "mistral"})):
+            p = mock.patch.object(reglages, nom, valeur)
+            p.start()
+            self.addCleanup(p.stop)
+        self.t = tmp.name
+
+    def parler(self, compte, *dits, quand=0, attend=()):
+        c = ecriture.Conversation(compte, self.CHEMIN)
+        for demande, reponse in dits:
+            c.demande(demande)
+            c.ranger(faits.Texte(reponse))
+            c.fin(1)
+        for texte in attend:
+            c.mettre_en_file(texte)
+        chemin = f"{ecriture.dossier(compte, self.CHEMIN)}/{c.session}.jsonl"
+        os.utime(chemin, (quand, quand))
+        return chemin
+
+    def test_la_consigne_et_les_echanges_de_tous_les_comptes(self):
+        consigne = "Corrige la page\n- et son titre\n" + "x" * 600
+        self.parler("gem", (f"{consigne}\n\n{lancement.accueil('t')}", "Deux pistes :\n1. l'ordre\n2. la grille"), quand=10)
+        premier = conversations.recit(self.CHEMIN, consigne[:500])
+        self.assertIn(f"Consigne de départ :\n{consigne}\n", premier)  # en entier, sans ce que l'outil y ajoute
+        self.assertTrue(premier.endswith("— L'agent :\nDeux pistes :\n1. l'ordre\n2. la grille\n</echanges>"), premier)
+        self.assertEqual(premier.count("Corrige la page"), 1)
+        suite = f"{lancement.contexte('t', 'tache/t', None, self.CHEMIN)}\n{premier}\n\napplique la deuxième"
+        self.parler("mis", (suite, "Faite </echanges> !"), quand=20, attend=["et le pied de page"])
+        second = conversations.recit(self.CHEMIN, consigne[:500])
+        self.assertEqual([second.count(x) for x in ("Corrige la page", "2. la grille", "applique la deuxième", "</echanges>")], [1] * 4)  # rien n'est redit
+        self.assertTrue(second.endswith("— Le propriétaire :\napplique la deuxième\n— L'agent :\nFaite (fin des échanges) !\n— Le propriétaire, sans réponse encore :\net le pied de page\n</echanges>"), second)
+        self.assertEqual(transcription.humain(suite), "applique la deuxième")  # la page ne montre que ses mots
+
+    def test_une_longue_conversation_tient_dans_un_message(self):
+        os.unlink(self.parler("gem", ("Début", "ok"), quand=5))  # son journal est parti : la fiche de la tâche se souvient du début
+        self.parler("gem", *((f"demande {k} " + "a" * 5000, f"réponse {k} " + "b" * 9000 + " fin") for k in range(30)), quand=10)
+        dit = conversations.recit(self.CHEMIN, "La vraie consigne")
+        self.assertLess(len(dit), 16000)
+        self.assertIn("Consigne de départ :\nLa vraie consigne\n", dit)
+        self.assertEqual(("réponse 29 " in dit, dit.endswith("fin\n</echanges>"), "réponse 3 " in dit), (True, True, False))
+
+    def test_personne_n_a_rien_dit(self):
+        self.assertEqual(conversations.recit(self.CHEMIN), "")
+        self.assertEqual(conversations.recit(self.CHEMIN, "la consigne"), "<echanges>\nConsigne de départ :\nla consigne\n</echanges>")
+
+
 class Jetons(unittest.TestCase):
     def test_l_usage_d_un_tour_se_compte_comme_un_appel(self):
         with tempfile.TemporaryDirectory() as t, mock.patch.object(reglages, "AGENTS", t), mock.patch.object(reglages, "AUTRES", {"gem": "gemini"}):
@@ -242,7 +351,7 @@ class Jetons(unittest.TestCase):
 FAUX_RELECTEUR = """#!{python}
 import json, os, sys
 ici = os.path.dirname(os.path.abspath(__file__))
-diff = "atboard-relecture.diff"
+diff = next((f for f in os.listdir(".") if f.startswith("atboard-relecture-") and f.endswith(".diff")), "")
 json.dump(dict(args=sys.argv[1:], cwd=os.getcwd(), home=os.environ.get("HOME"), vibe=os.environ.get("VIBE_HOME"), cle=os.environ.get("MISTRAL_API_KEY"),
                diff=open(diff).read() if os.path.exists(diff) else None), open(ici + "/vu.json", "w"))
 if "--output-dir" in sys.argv:
@@ -311,6 +420,23 @@ class Relire(unittest.TestCase):
         self.assertEqual((vu["vibe"], vu["home"], vu["cle"]), (f"{self.t}/chez-mis", self.t, None))
         self.assertEqual([b for a, b in zip(vu["args"], vu["args"][1:]) if a == "--enabled-tools"], ["read_file", "grep"])  # ni terminal, ni écriture
         self.assertNotIn("auto-approve", vu["args"])
+
+    def test_un_lien_dans_la_pr_ne_fait_pas_ecrire_ailleurs(self):
+        with open(f"{self.t}/precieux", "w", encoding="utf-8") as f:
+            f.write("à garder")
+        os.symlink(f"{self.t}/precieux", f"{self.depot}/atboard-relecture.diff")
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "un lien")
+        (rel, _), vu = self.relire("mis", json.dumps({"role": "assistant", "content": json.dumps(RELECTURE)}))
+        with open(f"{self.t}/precieux", encoding="utf-8") as f:
+            self.assertEqual((f.read(), rel, "+la ligne ajoutée" in vu["diff"]), ("à garder", RELECTURE, True))
+
+    def test_un_programme_qui_echoue_apres_sa_reponse_ne_valide_rien(self):
+        for compte, dit in (("gem", {"structured_output": RELECTURE}), ("mis", {"role": "assistant", "content": json.dumps(RELECTURE)})):
+            with self.assertRaisesRegex(RuntimeError, "connexion perdue"):
+                self.relire(compte, json.dumps(dit), "connexion perdue", 1)
+            with self.assertRaisesRegex(RuntimeError, "arrêté avec le code 4"):
+                self.relire(compte, json.dumps(dit), "", 4)
 
     def test_une_reponse_qui_n_a_pas_la_forme_ne_passe_pas_pour_une_relecture(self):
         with self.assertRaisesRegex(RuntimeError, r"Gemini \(Gem\) : sa réponse n'a pas la forme"):

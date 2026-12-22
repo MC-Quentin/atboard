@@ -14,7 +14,7 @@ import re
 import time
 
 from atboard.conversations import jointes
-from atboard.socle import commun, comptes, reglages
+from atboard.socle import commun, comptes, reglages, systeme
 
 ID_RE = re.compile(r"^[0-9a-f]{16}$")
 MARQUE_RE = re.compile(r"^([0-9a-f]{16}):(\d{1,15})$")
@@ -58,8 +58,9 @@ def _montrer(ident, fiche):
 
 
 def _lire(ident):
+    """Celui d'un compte parti reste à son propriétaire : il passe au compte par défaut."""
     fiche = commun.lire_json(_fiche(ident))
-    return fiche if isinstance(fiche.get("texte"), str) and fiche.get("compte") in comptes.tous() else None
+    return {**fiche, "compte": systeme.compte_connu(fiche.get("compte"))} if isinstance(fiche.get("texte"), str) else None
 
 
 def _idents():

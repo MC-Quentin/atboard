@@ -24,16 +24,17 @@ RAPPORT = "SubagentHandback"  # l'outil par lequel un sous-agent rend son dernie
 REGLAGE_CLI = ("/model", "/effort")  # tapées par `regler` : un réglage, pas un message
 
 # Ce qu'ajoutent `atboard tache`, `atboard reprendre` et `en_message` autour des mots du propriétaire (taches/lancement.py) :
-# devant, UN paragraphe qui commence par « Tu reprends la tâche « », quelle qu'en soit la suite ; derrière, une parenthèse.
-ATBOARD_AVANT = re.compile(r"^(?:Tu reprends la tâche « [^\n]*\n\n)?(?:Consigne :\n)?")
+# devant, UN paragraphe qui commence par « Tu reprends la tâche « », quelle qu'en soit la suite, et ce qui s'est dit avant
+# (passation.py) ; derrière, une parenthèse.
+ATBOARD_AVANT = re.compile(r"^(?:Tu reprends la tâche « [^\n]*\n(?:<echanges>\n(?s:.*?)\n</echanges>\n)?\n)?(?:Consigne :\n)?")
 ATBOARD_APRES = re.compile(r"\n\n\(Tâche « [^»]+ », lancée par `[\w.-]+ tache`\..*$", re.S)
 
 # Durée de vie du cache de prompt, remise à zéro à chaque appel au modèle.
 CACHE_LONG, CACHE_COURT = 3600, 300
 
 
-def journal(chemin):
-    """(compte, fichier, mtime_ns, taille) de la conversation la plus récente du worktree, ou None."""
+def journaux(chemin):
+    """[(mtime_ns, taille, compte, fichier)] de toutes les conversations du worktree, celles de chaque compte."""
     dossier = re.sub(r"[^A-Za-z0-9]", "-", chemin.rstrip("/"))
     trouves = []
     for compte, profil in comptes.journaux().items():
@@ -45,6 +46,12 @@ def journal(chemin):
                         trouves.append((s.st_mtime_ns, s.st_size, compte, e.path))
         except OSError:
             continue
+    return trouves
+
+
+def journal(chemin):
+    """(compte, fichier, mtime_ns, taille) de la conversation la plus récente du worktree, ou None."""
+    trouves = journaux(chemin)
     if not trouves:
         return None
     mtime, taille, compte, fichier = max(trouves)

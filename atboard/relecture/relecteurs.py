@@ -121,11 +121,11 @@ def _lancer(compte, commande, dossier):
 
 
 def _rendre(compte, rel, r, erreur, jetons):
-    if valide(rel) and not erreur:
+    if valide(rel) and not erreur and r.returncode == 0:  # une réponse bien formée ne vaut rien d'un programme qui a échoué ensuite
         return rel, [jetons]
     if quota_message(f"{erreur}\n{r.stderr}"):
         raise epuise(compte, f"{erreur}\n{r.stderr}")
-    dit = erreur or (r.stderr.strip()[-300:] if r.returncode else "") or "sa réponse n'a pas la forme demandée"
+    dit = erreur or ((r.stderr.strip()[-300:] or f"arrêté avec le code {r.returncode}") if r.returncode else "sa réponse n'a pas la forme demandée")
     raise RuntimeError(f"{reglages.RELECTEURS.get(compte, compte)} : {dit[:300]}")
 
 
@@ -152,10 +152,11 @@ réponse est un seul objet JSON, sans un mot autour, conforme à ce schéma :
 def lancer_vibe(compte, dossier, prompt, depuis):
     """Vibe n'a ni bac à sable de lecture ni schéma de réponse : seuls ses outils de lecture restent, le diff lui est donné en
     fichier (`depuis` : le commit d'où il part), et la forme de sa réponse est vérifiée ici."""
-    nom = "atboard-relecture.diff"
-    with open(f"{dossier}/{nom}", "w", encoding="utf-8") as f:
+    # Un nom que la PR ne peut pas deviner, et un fichier que personne d'autre n'a créé : un lien qu'elle y aurait mis ferait écrire ailleurs.
+    ouvert, chemin = tempfile.mkstemp(prefix="atboard-relecture-", suffix=".diff", dir=dossier)
+    with open(ouvert, "w", encoding="utf-8") as f:
         f.write(depot.git("diff", f"{depuis}..HEAD", cwd=dossier))
-    demande = prompt + SANS_SHELL.format(diff=nom, schema=json.dumps(consignes.SCHEMA, ensure_ascii=False))
+    demande = prompt + SANS_SHELL.format(diff=os.path.basename(chemin), schema=json.dumps(consignes.SCHEMA, ensure_ascii=False))
     with tempfile.TemporaryDirectory() as sortie:
         r = _lancer(compte, ["-p", demande, "--output", "streaming", "--output-dir", sortie, "--trust", "--workdir", dossier, "--enabled-tools", "read_file", "--enabled-tools", "grep"], dossier)
         lecture = vibe.Lecture(sortie)

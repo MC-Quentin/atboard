@@ -2,7 +2,8 @@
 
     <reglages.AGENTS>/<compte>/projects/<dossier du worktree>/<session>.jsonl   le journal
     <reglages.AGENTS>/<compte>/projects/<dossier du worktree>/<session>.json    la suite : l'identifiant de la conversation chez le
-                                                                                programme, son modèle, sa réflexion
+                                                                                programme, son modèle, sa réflexion, et les
+                                                                                messages pris qui attendent leur tour
     <reglages.AGENTS>/<compte>/sessions/<pid>.json                              la session ouverte : son dossier, son état
 
 Aucun lecteur n'a donc à connaître le programme (conversations/transcription.py, machine/agents.py, socle/systeme.py) : `moteur`,
@@ -43,7 +44,9 @@ class Conversation:
 
     def __init__(self, compte, chemin, session=None, suite=None):
         self.compte, self.chemin, self.session = compte, chemin, session or str(uuid.uuid4())
-        self.suite = {"fil": None, "modele": "", "effort": "", "vu": "", **(suite or {})}  # `modele` : celui qu'on demande ; `vu` : celui qui répond
+        # `modele` et `effort` : ceux du tour ; `vu` : le modèle qui répond ; `choix` : le réglage des prochains messages ; `file` : ceux qui
+        # attendent, chacun avec le réglage qu'il avait en partant.
+        self.suite = {"fil": None, "modele": "", "effort": "", "vu": "", "choix": {}, "file": [], **(suite or {})}
         self.moteur = comptes.connecteur(compte)
         self.ici, self.debut = dossier(compte, chemin), time.time()
         os.makedirs(self.ici, mode=0o700, exist_ok=True)
@@ -64,8 +67,9 @@ class Conversation:
     def retenir(self, **neuf):
         """Ce qu'il faudra pour reprendre cette conversation."""
         if any(self.suite.get(k) != x for k, x in neuf.items()):
-            self.suite.update(neuf)
-            commun.ecrire_json(f"{self.ici}/{self.session}.json", self.suite)
+            suite = {**self.suite, **neuf}
+            commun.ecrire_json(f"{self.ici}/{self.session}.json", suite)
+            self.suite = suite
 
     # ── Le journal ────────────────────────────────────────────────────────────────────────────
 
@@ -88,6 +92,12 @@ class Conversation:
 
     def sortir_de_la_file(self):
         self._ecrire("queue-operation", operation="dequeue")
+
+    def refaire_la_file(self, textes):
+        """Ce qui attend encore, redit : une file d'avant la dernière fin de tour passe pour celle d'une session coupée (conversations/fil.py)."""
+        self._ecrire("queue-operation", operation="popAll")
+        for texte in textes:
+            self.mettre_en_file(texte)
 
     def interrompue(self):
         self._ecrire("user", message={"role": "user", "content": "[Request interrupted by user]"})

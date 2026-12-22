@@ -17,8 +17,9 @@ from atboard import commandes, conversations
 from atboard.apercu import etat
 from atboard.conversations import transcription
 from atboard.discord import annonces
+from atboard.moteurs import ecriture
 from atboard.pr import github
-from atboard.socle import commun, depot, modules, reglages, systeme
+from atboard.socle import commun, connecteurs, depot, modules, reglages, systeme
 from atboard.taches import depart, lancement, liste, menage, registre, trouver, worktrees
 
 
@@ -54,7 +55,7 @@ class Conversations(unittest.TestCase):
 
     def setUp(self):
         self.module = mock.Mock(**{"journal.return_value": None, "envoyer.return_value": None, "joignable.return_value": True,
-                                   "regler.return_value": None, "resume.return_value": None,
+                                   "regler.return_value": None, "resume.return_value": None, "recit.return_value": "",
                                    "avec_jointes.side_effect": lambda nom, texte, noms: (f"{texte} + {noms}" if noms else texte, None)})  # fmt: skip
         self.vivante = self.en_route = False
         self.inscrit, self.prs = "principal", {}  # le compte de sa fiche ; les PR ouvertes
@@ -102,6 +103,26 @@ class Conversations(unittest.TestCase):
         dit = lancement.launch_hidden.call_args.args[2][-1]
         self.assertTrue(dit.startswith(lancement.contexte("t", "tache/t", {"number": 7}, "/w/t") + "\n\nFais le point"))
         self.assertIn("PR #7", dit)
+
+    def test_un_autre_compte_commence_une_conversation_neuve_avec_ce_qui_s_est_dit(self):
+        """Même s'il a déjà travaillé sur la tâche : son ancien fil en est resté à ce qu'il savait alors."""
+        self.module.recit.return_value = "<echanges>\nConsigne de départ :\nun\n</echanges>"
+        with tempfile.TemporaryDirectory() as t, mock.patch.object(reglages, "PROFILS", {c: f"{t}/{c}" for c in reglages.PROFILS}):
+            for compte in reglages.PROFILS:
+                os.makedirs(f"{t}/{compte}/projects/-w-t")
+                open(f"{t}/{compte}/projects/-w-t/avant.jsonl", "w").close()
+            self.module.journal.return_value = ("principal", "/f", 1, 1)
+            self.lance(lancement.cmd_reprendre, "t", "--compte", "second", "--consigne", "applique la deuxième")
+            commande = lancement.launch_hidden.call_args.args[2]
+            self.assertNotIn("--continue", commande)
+            self.assertEqual(commande[-1], f"{lancement.contexte('t', 'tache/t', None, '/w/t')}\n{self.module.recit.return_value}\n\napplique la deuxième")
+            self.lance(lancement.cmd_reprendre, "t", "--consigne", "continue")  # le même compte : sa conversation reprend
+            commande = lancement.launch_hidden.call_args.args[2]
+            self.assertEqual(("--continue" in commande, commande[-1]), (True, "continue"))
+        with mock.patch.object(reglages, "AUTRES", {"gpt": "chatgpt"}), mock.patch.object(reglages, "COMPTES", connecteurs.lire({"principal": {}, "gpt": {"connecteur": "chatgpt"}}, None, {}, "/h")), \
+                mock.patch.object(ecriture, "derniere", return_value=("avant", {})), mock.patch.object(lancement, "lancer_agent") as lance, mock.patch.dict(reglages.NOMS_COMPTES, gpt="Gpt"):  # fmt: skip
+            self.lance(lancement.cmd_reprendre, "t", "--compte", "gpt", "--consigne", "applique la deuxième")
+        self.assertEqual((lance.call_args.kwargs["neuve"], "Consigne de départ" in lance.call_args.args[3]), (True, True))
 
     def test_ecrire(self):
         self.lance(lancement.cmd_ecrire, "t", "--consigne=- corrige")
