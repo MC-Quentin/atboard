@@ -63,10 +63,10 @@ domaine = "example.org"
 
 Un compte, c'est un abonnement à Claude et le dossier où Claude Code range ce qui est à lui. Une table par compte ;
 la première est le compte par défaut. Le nom est une minuscule suivie de minuscules ou de chiffres (21 caractères au
-plus), et jamais `codex`. Sans aucune table, l'installation a un seul compte, `principal`.
+plus), et jamais `codex` ni `github`. Sans aucune table, l'installation a un seul compte, `principal`.
 
-On se connecte **soi-même** à chaque compte, une fois : `claude`, puis `/login` (pour un autre compte que le
-premier : `CLAUDE_CONFIG_DIR=<son dossier> claude`).
+On se connecte **soi-même** à chaque compte, une fois : depuis la page (« Réglages », en haut), ou sur la machine par
+`claude`, puis `/login` (pour un autre compte que le premier : `CLAUDE_CONFIG_DIR=<son dossier> claude`).
 
 - `dossier` : le dossier de Claude Code pour ce compte (`CLAUDE_CONFIG_DIR`). Défaut : `<domicile>/.claude` pour le
   premier compte, `<domicile>/.claude-<nom>` pour les suivants.
@@ -109,7 +109,7 @@ premier : `CLAUDE_CONFIG_DIR=<son dossier> claude`).
 
 ## `[codex]`
 
-Codex est facultatif. S'il est installé et connecté par toi (`codex login`), il relit des PR et son quota se montre.
+Codex est facultatif. S'il est installé et connecté par toi (« Réglages » de la page, ou `codex login`), il relit des PR et son quota se montre.
 
 - `actif` (défaut `true`) : `false` retire Codex de la page et des relecteurs.
 - `abonnement` (défaut `"ChatGPT"`) : ce que la page en dit.

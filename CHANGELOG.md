@@ -6,6 +6,8 @@ Ce qui change d'une version à l'autre, la plus récente en tête. Le numéro es
 
 - Plusieurs projets sur une page (`[page] chez`) : le nom du projet devient un menu, chaque projet garde son installation, et
   la commande d'une version installée trouve ses réglages quel que soit le dossier courant.
+- « Réglages », en haut de la page : l'état de chaque compte Claude, ChatGPT et GitHub, et s'y connecter sans ouvrir de
+  terminal. Le programme officiel de chacun fait la connexion ; l'outil n'en lit ni n'en garde l'identifiant.
 - L'outil s'écrit « Atboard » partout où on le lit. La commande, le paquet, les dossiers et les réglages ne changent pas.
 - `capacite = 0` : un compte sans serveur Remote Control pour ce projet.
 - `[pr] controle` : une commande du projet lit ce que l'outil publie sur GitHub, et peut l'empêcher.

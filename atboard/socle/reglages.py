@@ -154,7 +154,7 @@ DOCKER = _lu("chemins", "docker", "/var/lib/docker").rstrip("/") + "/containers"
 # Un compte = un dossier de Claude Code (CLAUDE_CONFIG_DIR). Le premier est celui par défaut.
 CLAUDE = _lu("outils", "claude", "") or shutil.which("claude") or f"{DOMICILE}/.local/bin/claude"
 CLAUDE_NATIF = f"{DOMICILE}/.claude"  # le dossier que Claude Code prend sans qu'on lui dise rien
-_COMPTES = {nom: reglage for nom, reglage in _section("comptes").items() if isinstance(reglage, dict) and re.fullmatch(r"[a-z][a-z0-9]{0,20}", nom) and nom != "codex"}
+_COMPTES = {nom: reglage for nom, reglage in _section("comptes").items() if isinstance(reglage, dict) and re.fullmatch(r"[a-z][a-z0-9]{0,20}", nom) and nom not in ("codex", "github")}
 _COMPTES = _COMPTES or {"principal": {}}
 PROFILS = {nom: str(c.get("dossier") or (CLAUDE_NATIF if i == 0 else f"{DOMICILE}/.claude-{nom}")).rstrip("/") for i, (nom, c) in enumerate(_COMPTES.items())}
 COMPTE_DEFAUT = next(iter(PROFILS))

@@ -12,9 +12,22 @@ La règle qui tient tout : **une tâche = un worktree = une branche = une PR**.
 Avec l'accès par mot de passe, la page demande celui que tu as choisi par `atboard acces`. Une session dure trente
 jours sur cet appareil ; « Se déconnecter » est tout en bas de la page.
 
+## Connecter ses comptes
+
+Le bouton « Réglages », en haut de la page (au propriétaire seul), dit où en est chaque compte Claude, ChatGPT et GitHub.
+« Connecter » lance le programme officiel de ce compte sur la machine ; la page montre ce qu'il demande.
+
+- **Claude** : ouvre le lien, connecte-toi, puis colle sur la page le code qu'il te donne. Le compte connecté est celui
+  que ton navigateur a ouvert : avec deux abonnements, vérifie lequel.
+- **ChatGPT et GitHub** : copie le code court, ouvre le lien, donne-le. La page voit seule que c'est fait.
+
+Le lien vaut un quart d'heure. Abandonner ne change rien pour Claude ni pour GitHub ; Codex, lui, efface sa connexion dès
+qu'on en demande une autre, et la page le dit avant. Si ChatGPT refuse le code, autorise la connexion par code dans les
+réglages de sécurité de ton compte ChatGPT.
+
 ## Lancer une tâche
 
-**Depuis la page.** Le bouton « Tâche », en haut, ouvre une fiche :
+**Depuis la page.** Le bouton « Tâche », en haut (« + » sur un téléphone), ouvre une fiche :
 
 - le titre est facultatif : l'agent le précisera. Sans titre, le nom de la tâche et de sa branche est tiré de la
   première phrase de la consigne ;
@@ -280,7 +293,7 @@ journalctl -u atboard-versions.service -n 50
 | « Accès réservé au propriétaire » | accès délégué : ton compte n'a pas le droit d'ouvrir la page (`[acces] role`) |
 | « API injoignable », « Service indisponible » | la session ne se vérifie pas : voir `[acces] routes` |
 | « Page indisponible » | le service de la page ne répond pas : `systemctl status atboard-versions.service` |
-| « GitHub injoignable : PR, CI et relectures inconnues » | `gh auth status`, dans le compte qui fait tourner l'outil |
+| « GitHub injoignable : PR, CI et relectures inconnues » | « Réglages », en haut de la page : GitHub y est-il connecté ? |
 | une tâche ne part pas | la raison est dite sur la page et dans le terminal |
 | « Workspace trust not yet accepted » | ouvre `claude` une fois dans l'arbre principal, avec ce compte, et accepte de faire confiance au dossier |
 | la préparation d'un worktree échoue | `/var/lib/atboard-taches/logs/<nom>.preparation.log`, puis `atboard deps` |

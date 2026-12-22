@@ -1,0 +1,17 @@
+/* Les réglages : un compte par rang, et la connexion qu'on y fait dessous. */
+.raccord+.raccord{border-top:1px solid var(--line)}
+.raccord .rang{border-top:0;min-height:60px}
+.raccord .dot{color:var(--ok)}
+.raccord .dot.ko{color:var(--ko)}.raccord .dot.gris{color:var(--grey)}
+.raccord .grow small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.raccord .grow small.ko{color:var(--ko)}
+.raccord .btn{flex:none}
+.pas{margin:0 0 14px;padding:14px;border-radius:14px;background:var(--surface-2);font-size:14px;line-height:1.4}
+.pas p{margin:0 0 10px}
+.pas .court{display:flex;align-items:center;gap:10px;margin:0 0 12px}
+.pas .court b{flex:1;font:600 22px/1.2 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.04em;user-select:all}
+.pas input{width:100%;min-height:46px;margin:12px 0 0;padding:0 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--text);font-size:16px}
+.pas input:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.pas .actions{margin-top:12px}
+.pas .suivi{display:flex;align-items:center;gap:9px;margin:12px 0 0;color:var(--muted)}
+.pas.refus{color:var(--ko)}

@@ -35,6 +35,7 @@ async function refreshData() {
     $('#state').innerHTML = '';
     $('#content').hidden = false;
     $('#new-task').hidden = false;
+    $('#reglages').hidden = !(D.moi && D.moi.proprietaire);
     if ($('#avant').firstChild) { $('.side').prepend($('#bandeau')); $('#avant').hidden = true; }
     render();
     checkPending();
@@ -98,7 +99,7 @@ const versMain = (cls = '') => (APP ? `<a class="btn ${cls}" href="${esc(APP)}/_
 export function showState(status) {
   if (status === 401 || status === 403) closeSheet();
   $('#content').hidden = true;
-  $('#new-task').hidden = true;
+  $('#new-task').hidden = $('#reglages').hidden = true;
   $('#avant').append($('#bandeau'));
   renderAgents();
   $('#avant').hidden = status === 401 || status === 403;

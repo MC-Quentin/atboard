@@ -7,6 +7,7 @@ import { $, esc, go, toast, unfail } from './base.js';
 import { branchByName } from './branches.js';
 import { annulerSuppression, confierBrouillon, ecarter, reprendre, reprendreBrouillons, supprimer } from './brouillons.js';
 import { deroulerCompte, deroulerSuite } from './comptes.js';
+import { abandonner, confirmer, copierCode, ouvrirReglages, recoller, seConnecter } from './connexions.js';
 import { renderConv } from './conversation.js';
 import { AP } from './etat.js';
 import { F, openBranch, openCommit, renderFiche } from './fiche.js';
@@ -70,6 +71,12 @@ document.addEventListener('click', (e) => {
     return el.classList.toggle('grande', F.grandes.has(cle));
   }
   if ((el = pick('#new-task')) || (el = pick('[data-act="task"]'))) return openNewTask();
+  if (pick('#reglages')) return ouvrirReglages();
+  if ((el = pick('[data-connecter]'))) return seConnecter(el.dataset.connecter, el);
+  if ((el = pick('[data-confirmer]'))) return confirmer(el.dataset.confirmer);
+  if ((el = pick('[data-abandonner]'))) return abandonner(el.dataset.abandonner);
+  if ((el = pick('[data-copier]'))) return copierCode(el.dataset.copier);
+  if ((el = pick('[data-recoller]'))) return recoller(el.dataset.recoller, el);
   if ((el = pick('[data-compte]'))) return deroulerCompte(el.dataset.compte);
   if (pick('[data-act="suite"]')) return deroulerSuite();
   if (pick('[data-act="machine"]')) return deroulerMachine();
