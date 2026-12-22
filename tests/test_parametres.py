@@ -1,0 +1,324 @@
+"""Ce que la page règle : les comptes, les projets, la version de l'outil. Aucun vrai compte, aucun appel à GitHub, rien d'installé."""
+
+import base64
+import json
+import os
+import subprocess
+import tempfile
+import unittest
+from unittest import mock
+
+from atboard.outil import nouveaute, projets
+from atboard.socle import commun, comptes, connecteurs, depot, reglages, systeme, voisins
+from atboard.versions import connexions, gardees, lancer, parametres, quotas
+from installation import crochets, installer, retirer
+from tests import OUTIL, lire, test_page
+from tests.test_installation import Banc, ecrit, git
+
+
+class Lire(unittest.TestCase):
+    """socle/connecteurs.py : des réglages aux comptes."""
+
+    def lire(self, ecrits, codex=None, **poses):
+        return connecteurs.lire(ecrits, codex, poses, "/h")
+
+    def test_quatre_connecteurs_et_plusieurs_comptes_chacun(self):
+        c = self.lire({"un": {"nom": "Compte perso 1"}, "deux": {"nom": "Compte perso 2"}, "gpt": {"connecteur": "chatgpt"}, "mis": {"connecteur": "mistral"}, "gem": {"connecteur": "gemini"}, "autre": {"connecteur": "gemini"}}, {})
+        self.assertEqual([(i, x.connecteur, x.dossier) for i, x in c.items()], [
+            ("un", "claude", "/h/.claude"), ("deux", "claude", "/h/.claude-deux"), ("gpt", "chatgpt", "/h/.codex"), ("mis", "mistral", "/h/.vibe"), ("gem", "gemini", "/h/.gemini"), ("autre", "gemini", "/h/.gemini-autre")])  # fmt: skip
+        self.assertEqual([x.sigle for x in c.values()], ["Cp1", "Cp2", "Gp2", "Mis", "Gem", "Aut"])  # « GPT » est au compte de `[codex]`
+        self.assertEqual((c["un"].modeles, c["gpt"].modeles, c["un"].defaut, c["gem"].defaut), (("opus", "sonnet", "haiku"), (), {"modele": "opus", "effort": "high"}, {"modele": "", "effort": ""}))
+
+    def test_un_sigle_a_trois_caracteres_au_plus_et_n_est_qu_a_un_compte(self):
+        self.assertEqual([connecteurs.sigle_valide(s) for s in ("Cp1", "é", "", "Cp12", "M 1", "<b>", None)], [True, True, False, False, False, False, False])
+        c = self.lire({"a": {"nom": "Travail"}, "b": {"nom": "Travaux"}, "d": {"nom": "x", "sigle": "Tra"}})
+        self.assertEqual([x.sigle for x in c.values()], ["Tr2", "Tr3", "Tra"])  # celui qui est choisi passe devant les déduits
+
+    def test_ce_que_la_page_ajoute_passe_apres_le_fichier(self):
+        poses = {"comptes": {"un": {"connecteur": "chatgpt"}, "copie": {"connecteur": "claude", "dossier": "/h/.claude"}, "codex": {"connecteur": "chatgpt"}, "faux": {"connecteur": "autre"},
+                             "neuf": {"connecteur": "claude", "nom": "Neuf", "sigle": "N1", "dossier": "/h/.claude-neuf"}},
+                 "retouches": {"/h/.claude": {"nom": "Renommé", "sigle": "R"}}}  # fmt: skip
+        c = self.lire({"un": {"nom": "Premier"}}, **poses)
+        self.assertEqual([(i, x.nom, x.sigle, x.source) for i, x in c.items()], [("un", "Renommé", "R", "fichier"), ("neuf", "Neuf", "N1", "page")])
+
+    def test_des_reglages_abimes_ne_cassent_rien(self):
+        for poses in ({"comptes": [], "retouches": 3}, {"comptes": {"a": 1, 2: {}}, "retouches": {"/h/.claude": "x"}}):
+            self.assertEqual([*self.lire({}, None, **poses)], ["principal"])
+
+
+class Comptes(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        t = self.tmp.name
+        for objet, nom, valeur in ((reglages, "COMPTES_POSES", f"{t}/comptes.json"), (reglages, "DOMICILE", f"{t}/maison"), (quotas, "redemander", lambda: None), (gardees, "expire_payload", lambda: None),
+                                   (systeme, "processes", lambda: ([], False))):  # fmt: skip
+            p = mock.patch.object(objet, nom, valeur)
+            p.start()
+            self.addCleanup(p.stop)
+        self.addCleanup(self.remettre)
+        for ident, dossier in (("principal", ".claude"), ("second", ".claude-second")):  # dans cette maison-là
+            p = mock.patch.dict(reglages._section("comptes")[ident], dossier=f"{t}/maison/{dossier}")
+            p.start()
+            self.addCleanup(p.stop)
+        reglages.poser_comptes({})
+
+    def remettre(self):
+        os.path.exists(f"{self.tmp.name}/comptes.json") and os.unlink(f"{self.tmp.name}/comptes.json")
+        reglages._POSES = 0
+        reglages.poser_comptes({})
+
+    def test_ajouter_renommer_retirer(self):
+        a = parametres.regler_compte({"connecteur": "claude", "nom": " Compte  perso 2 ", "sigle": "Cp2", "dossier": "/etc"})
+        self.assertEqual((a, comptes.nom(a), reglages.SIGLES[a], reglages.PROFILS[a]), ("cp2", "Compte perso 2", "Cp2", f"{self.tmp.name}/maison/.claude-cp2"))  # le dossier : jamais celui que dit la page
+        self.assertEqual(os.stat(reglages.PROFILS[a]).st_mode & 0o777, 0o700)
+        b = parametres.regler_compte({"connecteur": "mistral", "nom": "Mistral", "sigle": "M"})
+        self.assertEqual((comptes.connecteur(b), comptes.dossier(b), b in reglages.RELECTEURS, reglages.RC_CAPACITY[a]), ("mistral", f"{self.tmp.name}/maison/.vibe", True, 0))
+        self.assertEqual(parametres.regler_compte({"id": "principal", "nom": "Moi", "sigle": "Cp1"}), "principal")  # réglé par le fichier : son nom change quand même
+        self.assertEqual((comptes.nom("principal"), reglages.SIGLES["principal"]), ("Moi", "Cp1"))
+        self.assertNotIn("token", lire(reglages.COMPTES_POSES))
+        parametres.retirer_compte(a)
+        self.assertNotIn(a, comptes.tous())
+        self.assertTrue(os.path.isdir(f"{self.tmp.name}/maison/.claude-cp2"))  # son dossier reste, connecté
+        self.assertEqual(parametres.regler_compte({"connecteur": "claude", "nom": "Encore", "sigle": "cp2"}), a)
+
+    def test_ce_qui_se_refuse(self):
+        for data, dit in (({"connecteur": "claude", "nom": "", "sigle": "A"}, "un nom"), ({"connecteur": "claude", "nom": "A", "sigle": "Abcd"}, "trois lettres"), ({"connecteur": "x", "nom": "A", "sigle": "A"}, "connecteur"),
+                          ({"connecteur": "claude", "nom": "A", "sigle": reglages.SIGLES["second"].upper()}, "déjà le sigle de Second"), ({"id": "personne", "nom": "A", "sigle": "A"}, "compte inconnu")):  # fmt: skip
+            with self.assertRaisesRegex(ValueError, dit):
+                parametres.regler_compte(data)
+        with self.assertRaisesRegex(ValueError, "fichier de l'installation"):
+            parametres.retirer_compte("second")
+        a = parametres.regler_compte({"connecteur": "chatgpt", "nom": "Deux", "sigle": "G2"})
+        with mock.patch.object(systeme, "processes", lambda: ([("/x", a, [])], False)), self.assertRaisesRegex(ValueError, "un agent travaille"):
+            parametres.retirer_compte(a)
+
+    def test_chaque_connecteur_a_sa_facon_de_se_connecter(self):
+        ids = {c: parametres.regler_compte({"connecteur": c, "nom": c, "sigle": f"{c[0]}9"}) for c in ("chatgpt", "mistral", "gemini")}
+        self.assertEqual([connexions.arguments(ids[c]) for c in ("chatgpt", "gemini")], [["login", "--device-auth"], ["login", "--no-browser"]])
+        self.assertEqual(connexions.programme(ids["chatgpt"])[1]["CODEX_HOME"], comptes.dossier(ids["chatgpt"]))
+        self.assertNotIn("VIBE_HOME", connexions.programme(ids["mistral"])[1])  # le premier : le dossier que Vibe prend de lui-même
+        second = parametres.regler_compte({"connecteur": "mistral", "nom": "Encore", "sigle": "m8"})
+        self.assertEqual(connexions.etat(second), {"connecte": False, "commande": f"VIBE_HOME={comptes.dossier(second)} vibe --setup"})
+        ecrit(f"{comptes.dossier(second)}/.env", "x", 0o000)  # sa clé : vue, jamais lue
+        self.assertTrue(connexions.etat(second, frais=True)["connecte"])
+        with self.assertRaisesRegex(ValueError, "terminal"):
+            connexions.demander(second)
+        self.assertEqual({k: v for k, v in connexions.identite(second).items()}, {"nom": "Encore", "sigle": "m8", "retirable": True})
+
+
+class Version(unittest.TestCase):
+    ICI = {"depot": "exemple/atboard", "commit": "a" * 40, "dossier": "/nulle/part", "t": 5}
+
+    def constater(self, compare, source=ICI, version="0.2.0\n"):
+        demandes = []
+
+        def gh(*args, **_):
+            demandes.append(args[1])
+            return compare if "/compare/" in args[1] else {"content": base64.b64encode(version.encode()).decode()}
+
+        with mock.patch.object(nouveaute, "posee", lambda: source), mock.patch.object(depot, "gh", gh), mock.patch.dict(nouveaute._vu, {"cle": None, "jusqua": 0.0, "dit": None}):
+            return nouveaute.constater(), nouveaute.constater(), demandes
+
+    def test_une_version_plus_recente_se_dit_et_ne_se_redemande_pas(self):
+        vu, encore, demandes = self.constater({"status": "ahead", "ahead_by": 2, "sujets": ["Ancien (#1)", "Récent (#2)"]})
+        self.assertEqual((vu["etat"], vu["nombre"], vu["titres"], vu["plus_recente"], vu["commit"]), ("nouvelle", 2, ["Récent", "Ancien"], "0.2.0", "aaaaaaaa"))
+        self.assertEqual((encore, demandes), (vu, [f"repos/exemple/atboard/compare/{'a' * 40}...main", "repos/exemple/atboard/contents/VERSION?ref=main"]))
+
+    def test_a_jour_ou_inconnue(self):
+        self.assertEqual(self.constater({"status": "identical", "ahead_by": 0, "sujets": []})[0]["etat"], "a_jour")
+        self.assertEqual(self.constater(None)[0]["etat"], "inconnu")  # GitHub muet
+        for source in ({}, {"depot": "x; rm", "commit": "a" * 40}, {"depot": "exemple/atboard", "commit": ""}):
+            vu, _, demandes = self.constater({"ahead_by": 1}, source)
+            self.assertEqual((vu["etat"], demandes), ("inconnu", []))
+
+    def test_les_services_et_ce_qui_echoue_derriere_un_minuteur(self):
+        def dit(unite):
+            etat, resultat = ("inactive", "exit-code") if unite.endswith("jetons.service") else ("inactive", "success") if unite.endswith(".service") and "-versions" not in unite and "-traitements" not in unite else ("active", "success")
+            return f"Id={unite}\nLoadState={'not-found' if 'menage' in unite else 'loaded'}\nActiveState={etat}\nResult={resultat}\nActiveEnterTimestamp=@1797000000\n"
+
+        with mock.patch.object(nouveaute.subprocess, "run", lambda cmd, **_: mock.Mock(stdout="\n".join(map(dit, cmd[4:])))):
+            vus = {x["nom"]: (x["etat"], x["depuis"]) for x in nouveaute.services()}
+        self.assertEqual([vus[n] for n in ("Page", "Suivi des PR", "Relevé des jetons", "Ménage", "Sessions de l'app Claude · Principal")], [("ok", 1797000000), ("ok", 1797000000), ("echec", None), ("absent", None), ("arrete", None)])
+
+    def test_l_installateur_note_d_ou_vient_le_code(self):
+        reponses = {"rev-parse --show-toplevel": reglages.OUTIL, "config --get remote.origin.url": "git@github.com:exemple/atboard.git", "rev-parse HEAD": "b" * 40, "status --porcelain": ""}
+        m = mock.Mock(sonder=lambda cmd, **_: (0, reponses[" ".join(cmd[3:])] + "\n", ""))
+        with mock.patch.object(installer.os.path, "realpath", lambda x: x):
+            self.assertEqual(installer.source(m), {"depot": "exemple/atboard", "commit": "b" * 40, "modifie": False, "dossier": reglages.OUTIL})
+        self.assertEqual(installer.source(mock.Mock(sonder=lambda *_, **__: (128, "", ""))), {})  # ni clone, ni version installée
+
+
+class Projets(unittest.TestCase):
+    """Une vraie page, un vrai dossier de réglages ; GitHub et l'installateur sont faux."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        t = self.t = os.path.realpath(self.tmp.name)
+        self.config = f"{t}/conf/porte.toml"
+        ecrit(self.config, f'prefixe = "porte"\n[projet]\nnom = "Porte"\ndepot = "{t}/srv/porte"\ngithub = "exemple/porte"\n[comptes.principal]\ncapacite = 4\nmodeles = ["opus"]\ndefaut = {{ modele = "opus", effort = "low" }}\n[machine]\ntranche = "agents.slice"\nscripts = {{ "a.sh" = "tests" }}\n[outils]\ncodex = "/x/codex"\ncommande = "/x/porte"\n')
+        self.lances, self.vu = [], {"nameWithOwner": "Exemple/Jeu.Neuf", "isEmpty": False, "defaultBranchRef": {"name": "main"}}
+        for objet, nom, valeur in ((reglages, "DOSSIER_CONFIG", f"{t}/conf"), (reglages, "CONFIG", self.config), (reglages, "CHEZ", ""), (reglages, "PREFIXE", "porte"), (reglages, "MAIN", f"{t}/srv/porte"), (reglages, "STATE", f"{t}/etat"),
+                                   (depot, "gh", lambda *_, **__: self.vu), (projets.subprocess, "run", self.lancer), (commun, "dire", lambda *_: None)):  # fmt: skip
+            p = mock.patch.object(objet, nom, valeur)
+            p.start()
+            self.addCleanup(p.stop)
+        self.rendu = mock.Mock(returncode=0, stdout="", stderr="")
+
+    def lancer(self, cmd, **options):
+        self.lances.append((cmd, options))
+        if cmd[:3] == ["gh", "repo", "clone"]:
+            os.makedirs(cmd[4])
+            return mock.Mock(returncode=0, stderr="")
+        return self.rendu
+
+    def commande(self, *argv):
+        with mock.patch("builtins.print"):
+            try:
+                return projets.cmd_projet(list(argv))
+            except SystemExit as exc:
+                return exc.code
+
+    def test_ajouter_un_projet_puis_le_retirer(self):
+        self.assertEqual(self.commande("ajouter", "exemple/jeu.neuf", "--nom", "Jeu"), 0)
+        chemin = f"{self.t}/conf/jeu-neuf.toml"
+        ecrits = projets.voisins.tomllib.loads(lire(chemin))
+        self.assertEqual((ecrits["prefixe"], ecrits["projet"], ecrits["page"]), ("jeu-neuf", {"nom": "Jeu", "depot": f"{self.t}/srv/Jeu.Neuf", "github": "Exemple/Jeu.Neuf"}, {"chez": self.config}))
+        self.assertEqual((ecrits["comptes"], ecrits["outils"]), ({"principal": {"capacite": 0, "modeles": ["opus"], "defaut": {"modele": "opus", "effort": "low"}}}, {"codex": "/x/codex"}))  # sa commande : la sienne
+        self.assertEqual((ecrits["machine"], ecrits["chemins"]), ({"tranche": "agents.slice"}, {"verrou": reglages.VERROU}))  # la même machine : ses scripts à lui, non
+        cmd, options = self.lances[-1]
+        self.assertEqual((cmd[1], options["env"]["ATBOARD_CONFIG"], [k for k in options["env"] if k.startswith("ATBOARD_")]), (f"{OUTIL}/installation/installer.py", chemin, ["ATBOARD_CONFIG"]))
+        self.assertEqual([(p["id"], p["nom"], p["porte"], p["retirable"]) for p in projets.lister()], [("porte", "Porte", True, False), ("jeu-neuf", "Jeu", False, True)])
+        self.assertEqual((projets.en_cours()["etat"], projets.en_cours()["projet"], [x["id"] for x in voisins.projets()]), ("ok", "jeu-neuf", ["porte", "jeu-neuf"]))
+        with mock.patch.object(systeme, "processes", lambda: ([(f"{self.t}/srv/Jeu.Neuf-worktrees/x", "principal", [])], False)):
+            self.assertEqual((self.commande("retirer", "jeu-neuf"), projets.en_cours()["raison"]), (1, "un agent y travaille encore : ferme sa conversation d'abord"))
+        self.assertEqual(self.commande("retirer", "jeu-neuf"), 0)
+        self.assertEqual((self.lances[-1][0][1], self.lances[-1][1]["env"]["ATBOARD_CONFIG"]), (f"{OUTIL}/installation/retirer.py", chemin))
+
+    def test_ce_qui_ne_s_ajoute_pas_ne_laisse_rien(self):
+        avant = os.listdir(f"{self.t}/conf")
+        for github, vu, dit in (("exemple", self.vu, "s'écrit"), ("../x", self.vu, "s'écrit"), ("Exemple/Porte", self.vu, "déjà un projet"), ("a/b", None, "introuvable"), ("a/b", {**self.vu, "isEmpty": True}, "vide"),
+                                ("a/b", {**self.vu, "defaultBranchRef": {"name": "trunk"}}, "« trunk »")):  # fmt: skip
+            self.vu = vu
+            self.assertEqual(self.commande("ajouter", "--", github), 1, github)
+            self.assertIn(dit, projets.en_cours()["raison"])
+        self.assertEqual(self.lances, [])
+        self.vu = {"nameWithOwner": "a/b", "defaultBranchRef": {"name": "main"}}
+        self.rendu = mock.Mock(returncode=1, stdout="", stderr="✗ gh n'est pas connecté ; rien n'est changé.\n")
+        self.assertEqual((self.commande("ajouter", "a/b"), projets.en_cours()["raison"]), (1, "gh n'est pas connecté ; rien n'est changé."))
+        self.assertEqual(os.listdir(f"{self.t}/conf"), avant)
+        os.makedirs(f"{self.t}/srv/c")
+        self.vu = {**self.vu, "nameWithOwner": "a/c"}
+        self.assertEqual((self.commande("ajouter", "a/c"), "n'est pas un clone" in projets.en_cours()["raison"]), (1, True))  # le dossier d'un autre
+
+    def test_la_page_ne_retire_que_ce_qu_elle_a_ajoute(self):
+        ecrit(f"{self.t}/conf/main.toml", f'prefixe = "main"\n[projet]\ndepot = "{self.t}/srv/main"\n[page]\nchez = "{self.config}"\n')
+        self.assertEqual((self.commande("retirer", "main"), self.commande("retirer", "porte"), self.commande("retirer", "inconnu"), self.lances), (1, 1, 1, []))
+        with mock.patch.object(reglages, "INSTALLE", True), mock.patch.object(reglages, "ESSAI", False), mock.patch.object(lancer, "in_unit", lambda *a, **_: self.lances.append(a)):
+            self.assertIn("qu'elle a ajoutés", parametres.changer_projet({"retirer": "main"}))
+            self.assertIn("compte/depot", parametres.changer_projet({"github": "--dossier=/etc"}))
+            self.assertIsNone(parametres.changer_projet({"github": "https://github.com/a/b.git", "nom": "--dossier=/etc"}))
+            self.assertEqual(self.lances[-1][1:], ("projet", "ajouter", "--nom=--dossier=/etc", "--", "a/b"))
+            self.assertIn("déjà en train", parametres.changer_projet({"github": "a/d"}))
+        self.assertIn("à l'essai", parametres.changer_projet({"github": "a/d"}))
+
+    def test_un_geste_mort_en_route_se_dit(self):
+        commun.ecrire_json(f"{reglages.STATE}/projets.json", {"etat": "en_cours", "projet": "x", "t": 5})
+        self.assertEqual(projets.en_cours()["etat"], "echec")
+
+
+class Retirer(Banc):
+    def test_tout_ce_qui_est_pose_part_et_rien_d_autre(self):
+        ecrit(f"{self.depot}/.claude/settings.json", json.dumps({"model": "opus", "hooks": {"Stop": [{"hooks": []}]}}))
+        self.poser()
+        config = f"{reglages.DOSSIER_CONFIG}/second.toml"
+        ecrit(self.ici(config), 'prefixe = "atboard"\n')
+        etat = self.ici(f"{reglages.STATE}/temoin")
+        ecrit(etat, "x")
+        with mock.patch.object(reglages, "CONFIG", config):
+            m = self.machine()
+            self.assertEqual(retirer.retirer(m), 0)
+        self.assertEqual(os.listdir(self.ici(retirer.SYSTEMD)), [])
+        self.assertEqual(json.loads(lire(f"{self.depot}/.claude/settings.json")), {"model": "opus", "hooks": {"Stop": [{"hooks": []}]}})
+        self.assertEqual([os.path.lexists(self.ici(x)) for x in (reglages.ATBOARD, config, f"{reglages.MAIN}/.git/hooks/pre-push")], [False] * 3)
+        self.assertEqual([os.path.exists(self.ici(x)) for x in (f"{reglages.DOSSIER_CONFIG}/retires/second.toml", f"{reglages.STATE}/temoin", f"{reglages.INSTALLATION}/courant")], [True] * 3)
+        self.assertTrue(any(a.startswith("systemctl disable --now ") and "@." not in a for a in self.appels))
+        m.defaire()  # un échec après coup remet tout
+        self.assertEqual([os.path.lexists(self.ici(x)) for x in (reglages.ATBOARD, config)], [True, True])
+
+    def test_celle_qui_a_la_page_d_autres_projets_reste(self):
+        with mock.patch.object(voisins, "projets", lambda: [{"id": "a"}, {"id": "b"}]), self.assertRaisesRegex(retirer.machine.Refus, "retire-les d'abord"):
+            retirer.retirer(self.machine())
+
+    def test_le_crochet_d_un_autre_reste(self):
+        git("commit", "-q", "--allow-empty", "-m", "un", cwd=self.depot)
+        ecrit(f"{self.depot}/.git/hooks/pre-push", "#!/bin/sh\n# à moi\n", 0o755)
+        self.assertIsNone(crochets.garde_fou_pose(self.machine()))
+        a_moi = {"hooks": {"WorktreeCreate": [{"hooks": [{"type": "command", "command": "a-moi"}]}]}}
+        self.assertEqual(crochets.sans_les_notres(a_moi), a_moi)
+
+
+class Routes(test_page.AvecService):
+    """Ce que la page demande au service : au propriétaire seul, et une erreur dite."""
+
+    def test_au_proprietaire_seul(self):
+        for route in ("usage", "projets", "outil"):
+            self.assertEqual(self.ask("GET", route, "autre-admis-0123456789")[0], 403, route)
+        for route in ("compte", "projet"):
+            self.assertEqual(self.post(route, {}, "autre-admis-0123456789"), 403, route)
+            self.assertEqual(self.post(route, {}, origin="https://ailleurs.example.org"), 403, route)
+
+    def test_un_autre_compte_prend_la_suite(self):
+        self.post("ecrire", {"tache": "route", "message": "prends la suite", "compte": "second"})
+        self.assertEqual(self.calls, [("ecrire", "route", "prends la suite", "", "", "second")])
+
+    def test_ce_qu_elles_rendent(self):
+        with mock.patch.object(nouveaute, "constater", lambda: {"etat": "a_jour"}), mock.patch.object(nouveaute, "services", lambda: []):
+            self.assertEqual(self.ask("GET", "outil"), (200, {"etat": "a_jour", "services": [], "par_le_projet": bool(reglages.OUTIL_INSTALLE)}))
+        self.assertEqual(sorted(self.ask("GET", "usage")[1]), ["jour", "jours", "releve"])
+        self.assertEqual(self.ask("GET", "projets")[1]["ici"], reglages.PREFIXE)
+        self.assertEqual([self.post("compte", {"connecteur": "claude", "nom": "A", "sigle": "trop"}), self.post("compte", {"retirer": "principal"}), self.post("projet", {"github": "x"})], [400, 400, 400])
+
+
+class DansLaPage(unittest.TestCase):
+    def voir(self, parcours):
+        fait = subprocess.run(["node", os.path.join(os.path.dirname(__file__), "page_parametres.cjs"), f"{OUTIL}/page", parcours], capture_output=True, text=True, timeout=60)
+        self.assertEqual(fait.returncode, 0, fait.stderr[-2000:])
+        return json.loads(fait.stdout)
+
+    def test_les_comptes_par_connecteur(self):
+        vu = self.voir("comptes")
+        self.assertEqual(vu["pastille"], [True, "Réglages, nouvelle version"])
+        self.assertEqual(vu["blocs"], [["Claude", ["Principal"], "Ajouter un compte"], ["ChatGPT", [], "Ajouter un compte"], ["Mistral", ["Mistral"], "Vibe n'est pas sur la machine"],
+                                       ["Gemini", ["Gemini <b>"], "Ajouter un compte"], ["GitHub", ["GitHub"], None]])  # fmt: skip
+        self.assertEqual((vu["commande"], vu["propose"], vu["garde"]), ("VIBE_HOME=/h/.vibe-mis vibe --setup", "Cp3", "Pri"))
+        self.assertEqual(vu["refus"], ["« Pri » est déjà le sigle de Principal", "Compte perso 4", 0])  # ce qui est tapé reste
+        self.assertEqual((vu["envois"][1], vu["relue"], vu["retire"]), ({"nom": "Compte perso 4", "sigle": "Cp4", "connecteur": "claude"}, [1, "comptes"], {"retirer": "gem"}))
+
+    def test_l_utilisation_jour_par_jour(self):
+        vu = self.voir("usage")
+        self.assertFalse(vu["pastille"])
+        self.assertEqual(vu["trente"][:2], [["Principal", "> 11 $5,5 M jetons", 30, 2], ["Second", None, 0, 0]])
+        self.assertEqual((vu["trente"][3], vu["haut"], vu["quatre"][3]), (["Gemini", "2,0 M", 30, 1], "10 $", 3))
+        self.assertEqual(vu["table"], ["12 janv.2,50 $––", "10 janv.6,00 $2,00 $–"])
+        self.assertTrue(vu["jour"].startswith("2,50 $12 janv."))
+
+    def test_les_projets_et_la_version(self):
+        vu = self.voir("projets")
+        self.assertEqual(vu["rangs"], [["Un", "exemple/un", ["Ouvert ici"]], ["Deux", "exemple/deux", ["Ouvrir", "Retirer"]]])
+        self.assertEqual((vu["pendant"], vu["apres"]), ("Ajout de exemple/trois : quelques minutes", [["projet", {"github": "exemple/trois", "nom": ""}], 1, "projets"]))
+        vu = self.voir("version")
+        self.assertEqual((vu["dit"], vu["titres"], vu["commande"], vu["onglet"], vu["reste"]), ("Nouvelle version : 0.2.0", ["Neuf <i>", "Autre", "et 1 autre"], "cd /srv/atboard && git pull", True, None))
+        self.assertEqual([s.split(" depuis")[0] for s in vu["services"]], ["PageEn marche", "MénageEn échec"])
+
+    def test_une_tache_se_confie_a_chaque_compte(self):
+        vu = self.voir("tache")
+        self.assertEqual(vu["comptes"], ["Sec · Second", "Pri · Principal", "GPT · ChatGPT", "Gem · Gemini"])  # sans celui dont le programme manque
+        self.assertEqual(vu["choisi"], ["Nouvelle conversation avec ChatGPT", ["GPT", "Modèle par défaut", "Réflexion"], ["Modèle par défaut", "GPT-6 Sol", "GPT-6 Luna"]])
+        self.assertEqual((vu["vide"], vu["envoi"]), (["Dis à ChatGPT quoi faire", 0], {"tache": "tri-colonnes", "message": "Finis les tests", "compte": "codex", "modele": "gpt-6-sol"}))
+        self.assertEqual((vu["onglets"][3], vu["gemini"], vu["tache"]), (["gem", "Gem"], [False, "Réflexion"], {"consigne": "Corrige la page des réglages", "compte": "gem", "effort": "high"}))
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -158,7 +158,7 @@ class TetesDesPr(unittest.TestCase):
 class Donnees(unittest.TestCase):
     """Ce que le noyau met dans les données de la page, et ce qu'un module du projet y ajoute (socle/modules.py)."""
 
-    NOYAU = {"genere", "github", "depot", "main", "branches", "passees", "commits", "fusions", "agents"}
+    NOYAU = {"genere", "github", "depot", "main", "branches", "passees", "commits", "fusions", "agents", "nouveaute"}
 
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -175,6 +175,7 @@ class Donnees(unittest.TestCase):
         self.logs = []
         self.tache = {"nom": "x", "compte": "second", "conversation": None}
         for module, name, value in (
+            (donnees.nouveaute, "constater", lambda: {"etat": "a_jour"}),  # sans demander à GitHub
             (reglages, "MAIN", self.local), (quotas, "refresh_quotas", lambda: None), (github, "refresh_remote", lambda: None), (github, "github_prs", lambda: []),
             (systeme, "processes", lambda: ([], False)), (cartes, "worktree_info", lambda procs: {"tache/x": self.tache}),
             (cartes, "agents_info", lambda procs, codex: {"comptes": {}, "quotas": {}}), (donnees.releve, "lire", lambda: {}), (commun, "dire", self.logs.append),
