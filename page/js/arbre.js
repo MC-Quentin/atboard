@@ -11,6 +11,8 @@ import { computeLayout, DAY, graphWidth, lanesSvg, nodeSvg, PAD, PLI, ROW, rowSv
 
 export let L = null; // l'arbre calculé (trace.js)
 let rendered = 0, graphSig = '', query = '';
+// Ce qui défile : la page, ou la case de l'historique quand la grille lui en donne une (grille.js).
+const caseDe = () => $('.widget.boite .defile'), vue = () => caseDe() || document.documentElement;
 export let mise = null; // { cle, set, titre, nom, couleur, ouverts, retour }
 
 // Un commit, sous sa date et son passage de version s'ils changent ; où ils tombent, pour le repère.
@@ -100,7 +102,7 @@ function block(i, w, prev) {
 }
 
 function renderMore(n = 160) {
-  if (!L || query || mise) return;
+  if (!L || query || mise || (rendered && rendered >= L.rows.length)) return;
   const w = graphWidth(), end = Math.min(rendered + n, L.rows.length);
   let h = '';
   for (let i = rendered; i < end; i++) h += block(i, w, i ? i - 1 : null);
@@ -139,7 +141,7 @@ export function mettreEnAvant(cle, ligne, clavier) { // ligne : la ligne d'une P
   if (mise && mise.cle === cle) return quitterMise(ancre);
   const m = miseDe(cle);
   if (!m) return toast('Commits introuvables');
-  const retour = mise ? mise.retour : { y: window.scrollY, n: query ? 160 : rendered };
+  const retour = mise ? mise.retour : { y: vue().scrollTop, n: query ? 160 : rendered };
   closeSheet();
   if (query) { query = $('#q').value = ''; $('#q-clear').hidden = true; }
   mise = { ...m, ouverts: new Set(), retour };
@@ -151,23 +153,24 @@ export function quitterMise(ancre) {
   const { y, n } = mise.retour;
   mise = null;
   drawGraph(Math.max(160, n));
-  if (!caler(ancre)) window.scrollTo({ top: y });
+  if (!caler(ancre)) vue().scrollTo({ top: y });
 }
 
 function caler(ancre) { // d'un dessin de l'arbre au suivant, la ligne touchée ne bouge pas à l'écran
   const el = ancre && document.querySelector(`#graph .row[data-i="${L.rows.findIndex((r) => r.c.s === ancre.s)}"]`);
   if (!el) return false;
-  const manque = window.scrollY + el.getBoundingClientRect().top - ancre.y - (document.documentElement.scrollHeight - window.innerHeight);
+  const v = vue(), manque = v.scrollTop + el.getBoundingClientRect().top - ancre.y - (v.scrollHeight - (caseDe() ? v.clientHeight : window.innerHeight));
   if (manque > 0) $('#graph').style.minHeight = `${$('#graph').offsetHeight + manque}px`; // l'arbre replié autour d'une PR est court : la page garde de quoi défiler
-  window.scrollBy(0, el.getBoundingClientRect().top - ancre.y);
+  v.scrollBy(0, el.getBoundingClientRect().top - ancre.y);
   if (ancre.clavier) el.focus({ preventScroll: true });
   return true;
 }
 
 // Le haut du graphe juste sous le repère collé (sa place au repos se déduit du graphe : collé, il ne la dit plus).
 function scrollToGraph() {
-  const bar = $('#repere');
-  window.scrollTo({ top: window.scrollY + $('#graph').getBoundingClientRect().top + DAY - bar.offsetHeight - (parseFloat(getComputedStyle(bar).top) || 0) });
+  const bar = $('#repere'), v = vue();
+  if (caseDe()) $('[data-widget="historique"]').scrollIntoView({ block: 'nearest' });
+  v.scrollTo({ top: v.scrollTop - (caseDe() ? v.getBoundingClientRect().top : 0) + $('#graph').getBoundingClientRect().top + DAY - bar.offsetHeight - (parseFloat(getComputedStyle(bar).top) || 0) });
 }
 const UNFOLD = 60; // commits dépliés d'un geste
 
@@ -203,7 +206,7 @@ export function unfold(range) {
   for (let i = from; i < Math.min(b, from + UNFOLD); i++) mise.ouverts.add(L.rows[i].c.s);
   const anchor = L.rows[a ? a - 1 : b] || L.rows[b - 1], y = rowTop(anchor);
   drawGraph();
-  window.scrollBy(0, rowTop(anchor) - y);
+  vue().scrollBy(0, rowTop(anchor) - y);
 }
 const rowTop = (r) => { const el = document.querySelector(`.row[data-i="${L.rows.indexOf(r)}"]`); return el ? el.getBoundingClientRect().top : 0; };
 
@@ -227,14 +230,16 @@ let repereVu = '', repereFrame = 0;
 function moveRepere() {
   repereFrame = 0;
   const bar = $('#repere');
+  const v = caseDe();
+  if (v && v.scrollHeight - v.scrollTop - v.clientHeight < 1200) renderMore(); // la marge de l'observateur, plus bas, ne vaut que pour la page
   if (bar.hidden) return;
   const here = $('#repere .ici'), y = here.getBoundingClientRect().top - $('#graph').getBoundingClientRect().top;
   bar.classList.toggle('colle', y > 1);
-  const day = lastAbove(jours, y + DAY / 2) || jours[0], trait = lastAbove(traitsY, y + DAY - TRAIT);
-  const seen = `${day ? dayKey(day.t) : ''}:${trait ? trait.i : -1}:${innerWidth < 600}`;
+  const etroit = $('.hist').clientWidth < 600, day = lastAbove(jours, y + DAY / 2) || jours[0], trait = lastAbove(traitsY, y + DAY - TRAIT);
+  const seen = `${day ? dayKey(day.t) : ''}:${trait ? trait.i : -1}:${etroit}`;
   if (seen === repereVu) return;
   repereVu = seen;
-  here.innerHTML = `<b>${day ? dayLabel(day.t, innerWidth < 600) : ''}</b><span class="passages">${trait ? passagesAt(trait.i).map((x) =>
+  here.innerHTML = `<b>${day ? dayLabel(day.t, etroit) : ''}</b><span class="passages">${trait ? passagesAt(trait.i).map((x) =>
     `<span class="${x.prod ? 'prod' : ''}"><i></i>${esc(x.texte)}</span>`).join('') : ''}</span>`;
 }
 
@@ -247,7 +252,8 @@ function passagesAt(i) {
   }).filter(Boolean).sort((a, b) => b.i - a.i || b.texte.localeCompare(a.texte)); // à égalité : par nom, à rebours
 }
 
-window.addEventListener('scroll', () => { repereFrame = repereFrame || requestAnimationFrame(moveRepere); }, { passive: true });
+// `capture` : ce qui défile dans une case ne remonte pas jusqu'à la fenêtre.
+window.addEventListener('scroll', () => { repereFrame = repereFrame || requestAnimationFrame(moveRepere); }, { passive: true, capture: true });
 window.addEventListener('resize', () => { repereFrame = repereFrame || requestAnimationFrame(moveRepere); });
 
 function haystack(r) {

@@ -27,6 +27,7 @@
 <link rel="stylesheet" href="styles/points.css">
 <link rel="stylesheet" href="styles/images.css">
 <link rel="stylesheet" href="styles/connexions.css">
+<link rel="stylesheet" href="styles/grille.css">
 <link rel="stylesheet" href="styles/projet.css">
 <!-- Tous les modules d'un coup : sans cette liste, le navigateur les découvrirait un étage à la fois (tests/test_page_modules.py la tient). -->
 <link rel="modulepreload" href="js/activite.js">
@@ -44,6 +45,7 @@
 <link rel="modulepreload" href="js/etat.js">
 <link rel="modulepreload" href="js/fiche.js">
 <link rel="modulepreload" href="js/fusion.js">
+<link rel="modulepreload" href="js/grille.js">
 <link rel="modulepreload" href="js/icones.js">
 <link rel="modulepreload" href="js/images.js">
 <link rel="modulepreload" href="js/installation.js">
@@ -71,28 +73,36 @@
   <button class="icon-btn" id="reglages" aria-label="Réglages" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7h-9"/><path d="M14 17H5"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/></svg></button>
   <button class="icon-btn" id="refresh" aria-label="Actualiser"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg></button>
 </header>
-<div id="avant"><div id="bandeau"><div class="agents" id="agents"></div><div id="compte"></div><div id="machine"></div></div></div>
+<!-- La machine et ce que déroule un carré : seuls ici tant que les données manquent, puis dans la grille (js/grille.js, `loger`). -->
+<div id="avant">
+  <section class="widget plein" data-widget="machine" aria-label="Machine"><div class="corps"></div></section>
+  <section class="widget" id="deroule" aria-label="Détail"><div class="corps"><div id="compte"></div><div id="machine"></div></div></section>
+</div>
 <div id="state"><div class="state"><h1 style="color:var(--muted);font-weight:500">Chargement…</h1></div></div>
 <div class="wrap" id="content" hidden>
-<div id="avis" role="status"></div>
-  <div class="side">
-    <div id="apercu"></div>
-    <div id="main-card"></div>
-    <div id="outil"></div>
-    <section id="encours"></section>
+  <div id="avis" role="status"></div>
+  <!-- La grille : une <section> par widget, vide tant qu'il n'a rien à montrer. Ses tailles et sa place d'origine : js/grille.js, qui
+       y ajoute un carré par compte de l'installation. -->
+  <div class="grille" id="grille">
+    <section class="widget plein" data-widget="main" aria-label="main"><div class="corps" id="main-card"></div></section>
+    <section class="widget plein" data-widget="outil" aria-label="Atboard"><div class="corps" id="outil"></div></section>
+    <section class="widget plein" data-widget="apercu" aria-label="Aperçu"><div class="corps" id="apercu"></div></section>
+    <section class="widget" data-widget="encours" aria-label="En cours"><div class="corps" id="encours"></div></section>
+    <section class="widget plein" data-widget="historique" aria-label="Historique"><div class="corps hist">
+      <div class="tete"><h2>Historique <small id="hist-count"></small></h2>
+        <div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <input id="q" type="search" placeholder="Rechercher" autocomplete="off" enterkeyhint="search" aria-label="Rechercher dans l'historique">
+          <button class="icon-btn" id="q-clear" aria-label="Effacer" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div></div>
+      <div class="defile">
+        <div id="repere" hidden><div id="mise"></div><div class="ici" aria-hidden="true"></div></div>
+        <div id="graph" role="list"></div>
+        <div id="more"></div>
+        <!-- Sortir : un vrai formulaire. Le service ferme la session, efface le cookie et renvoie à sa porte ; montré par main.js
+             si la page a sa propre porte (ailleurs, cette adresse n'existe pas). -->
+        <form class="pied" id="pied" method="post" action="/__vue/deconnexion" hidden><button type="submit">Se déconnecter</button></form>
+      </div></div></section>
   </div>
-  <section class="hist">
-    <h2>Historique <small id="hist-count"></small></h2>
-    <div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-      <input id="q" type="search" placeholder="Rechercher" autocomplete="off" enterkeyhint="search" aria-label="Rechercher dans l'historique">
-      <button class="icon-btn" id="q-clear" aria-label="Effacer" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
-    <div id="repere" hidden><div id="mise"></div><div class="ici" aria-hidden="true"></div></div>
-    <div id="graph" role="list"></div>
-    <div id="more"></div>
-    <!-- Sortir : un vrai formulaire. Le service ferme la session, efface le cookie et renvoie à sa porte ; montré par main.js
-         si la page a sa propre porte (ailleurs, cette adresse n'existe pas). -->
-    <form class="pied" id="pied" method="post" action="/__vue/deconnexion" hidden><button type="submit">Se déconnecter</button></form>
-  </section>
+  <div id="rangement" role="toolbar" aria-label="Organiser la page" hidden><button class="btn sec" data-act="origine">Par défaut</button><button class="btn" data-act="range">Terminé</button></div>
 </div>
 <div id="sheet-root" hidden>
   <div class="backdrop" data-close></div>

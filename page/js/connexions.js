@@ -62,7 +62,8 @@ async function lire() {
 
 export function ouvrirReglages() {
   demande = rendre.html = '';
-  openSheet('<div class="kicker">Réglages</div><h3 id="sheet-title">Comptes connectés</h3>', '<div id="connexions"></div>');
+  openSheet('<div class="kicker">Réglages</div><h3 id="sheet-title">Comptes connectés</h3>', `<div id="connexions"></div>
+    <section class="bloc"><h4>Affichage</h4><div class="rang"><span class="grow"><b>Organiser la page</b><small>Taille et place des blocs, sur cet écran</small></span><button class="btn sec sm" data-act="organiser">Organiser</button></div></section>`);
   rendre();
   lire();
 }

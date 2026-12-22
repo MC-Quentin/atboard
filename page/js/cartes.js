@@ -9,6 +9,7 @@ import { coutTexte, marque } from './conso.js';
 import { D } from './etat.js';
 import { refreshFiche } from './fiche.js';
 import { merging } from './fusion.js';
+import { caler } from './grille.js';
 import { ICON } from './icones.js';
 import { machineTile, renderMachine, seul } from './machine.js';
 import { reelTexte } from './modele.js';
@@ -37,6 +38,14 @@ function renderAvis() {
   $('#avis').innerHTML = out.length ? `<div class="chips" style="margin:0 0 12px">${out.map((x) => `<span class="chip wait">${esc(x)}</span>`).join('')}</div>` : '';
 }
 
+const carres = {}; // ce que chacun montre déjà
+function montrerCarre(id, h) {
+  if (carres[id] === h) return;
+  const el = $(`[data-widget="${id}"] .corps`), actif = el.contains(document.activeElement);
+  el.innerHTML = carres[id] = h;
+  if (actif) el.firstElementChild?.focus({ preventScroll: true });
+}
+
 export function renderAgents() {
   const a = (!seul() && D.agents) || {}, c = a.comptes || {}, q = a.quotas || {}, now = Date.now() / 1000;
   // Part de la semaine déjà utilisée ; le reste est dans le détail du compte.
@@ -49,23 +58,16 @@ export function renderAgents() {
   };
   const five = (k) => (q[k] && q[k].fenetre != null ? `5 h : ${Math.round(num(q[k].fenetre))}\u202f%` : '');
   const tile = (cls, k, vit, v, sub) => `<button class="agent ${cls}" data-compte="${k}" aria-expanded="${k === compteOuvert()}" aria-controls="compte"><span class="k">${marque(k, vit ? '' : 'eteinte')}${week(k)}</span><span class="v">${v}</span><span class="s"><span>${sub}</span>${ICON.bas}</span></button>`;
-  let h = '';
   for (const acc of COMPTES) { // ceux de l'installation, dans son ordre
     const x = c[acc];
-    if (x) h += tile('', acc, x.serveur || !x.capacite, x.capacite ? `${num(x.sessions)}/${num(x.capacite)}` : num(x.sessions), five(acc) || 'sessions');
+    montrerCarre(`compte-${acc}`, !x ? '' : tile('', acc, x.serveur || !x.capacite, x.capacite ? `${num(x.sessions)}/${num(x.capacite)}` : num(x.sessions), five(acc) || 'sessions'));
   }
   const cx = q.codex, busy = !!(c.codex && c.codex.occupe), full = !!cx && (num(cx.fenetre) >= 100 || num(cx.semaine) >= 100);
-  if (CODEX && !seul()) h += tile(full ? 'hot' : '', 'codex', cx, busy ? 'relit' : full ? 'épuisé' : cx ? 'libre' : '—', five('codex') || 'quota');
-  h += machineTile();
-  const el = $('#agents'), ou = [...el.children].indexOf(document.activeElement);
-  if (h !== renderAgents.html) {
-    el.innerHTML = renderAgents.html = h;
-    const n = el.children.length; // autant de colonnes que de carrés ; au-delà de quatre, des rangées égales
-    el.style.setProperty('--n', n > 4 ? Math.ceil(n / Math.ceil(n / 4)) : n || 1);
-  }
-  if (ou >= 0) el.children[ou]?.focus({ preventScroll: true });
+  if (CODEX) montrerCarre('compte-codex', seul() ? '' : tile(full ? 'hot' : '', 'codex', cx, busy ? 'relit' : full ? 'épuisé' : cx ? 'libre' : '—', five('codex') || 'quota'));
+  montrerCarre('machine', machineTile());
   renderCompte();
   renderMachine();
+  caler(); // le détail passe sous le carré qu'on vient de toucher
 }
 
 function renderMain() {
@@ -75,7 +77,7 @@ function renderMain() {
   const here = APERCU && D.moi && D.moi.vue === 'main';
   $('#main-card').innerHTML = `<div class="card main-card lane" style="--lane:var(--accent)">
     <div class="grow"><div class="title">main${late ? ' <span class="chip wait" style="vertical-align:2px">synchro en cours</span>' : ''}</div>
-    <div class="meta">${head ? rel(head.t) : ''} · ${esc(s.text)}${here ? ' · ouvert ici' : ''}</div></div>
+    <div class="meta">${head ? rel(head.t) : ''}<span class="reste"> · ${esc(s.text)}${here ? ' · ouvert ici' : ''}</span></div></div>
     ${APP ? `<a class="btn" href="${esc(APP)}/__vue/main">Ouvrir</a>` : ''}</div>`;
 }
 

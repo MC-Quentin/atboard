@@ -107,6 +107,34 @@ Une autre s'y montre par `[page] chez`, et le nom du projet, dans l'en-tête, de
 - La version en service du premier doit connaître cette façon de faire : l'installation du second le vérifie aussi, et dit
   de la mettre à jour d'abord.
 
+### La page, une grille de widgets
+
+Tout ce que la page montre hors des fiches tient dans des widgets, rangés par `page/js/grille.js` et `page/styles/grille.css`.
+
+| Écran | Largeur | Colonnes |
+| --- | --- | --- |
+| téléphone | moins de 640 px | 4 |
+| tablette | de 640 à 1023 px | 8 |
+| ordinateur | 1024 px et plus | 12 |
+
+- Une taille est un nombre de colonnes : petit 1, moyen 2, grand 4, très grand 8. La hauteur est celle du contenu, arrondie à un nombre
+  entier de lignes ; sur un téléphone, elle reste celle du contenu.
+- Sur un ordinateur, les tâches et l'historique défilent dans leur case, qui s'arrête au bas de l'écran. Ailleurs, la page défile.
+- Les carrés (un par compte, puis la machine) sont des widgets comme les autres, ajoutés selon l'installation. D'origine ils
+  sont quatre par rangée ; s'il en reste moins de quatre, ils s'élargissent pour la remplir. Ce qu'un carré déroule s'ouvre
+  sous sa rangée et pousse la suite vers le bas.
+- Le rangement choisi reste dans le navigateur ; le service n'en sait rien.
+
+Ajouter un widget à l'outil :
+
+1. dans `page/index.html`, sa `<section class="widget" data-widget="…" aria-label="…">` avec un `<div class="corps">`, au rang
+   qu'il prend d'origine (`plein` en plus, si sa case est une seule carte) ;
+2. dans `page/js/grille.js`, sa ligne dans `WIDGETS`, au même rang : son nom, ses tailles, celle d'origine sur chaque écran ;
+3. ce qui écrit dans son `.corps`. Vide, sa case disparaît.
+
+Son contenu se règle sur la largeur de sa case (`@container widget (…)`), jamais sur celle de l'écran : le même widget est petit
+sur un grand écran, ou large sur un téléphone. Un rangement déjà gardé reçoit le nouveau à sa place d'origine.
+
 ### nginx
 
 Avec `install.sh --nginx`, l'outil pose `/etc/nginx/sites-available/atboard.conf` et son lien dans `sites-enabled`

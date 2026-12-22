@@ -17,13 +17,13 @@ finir(async () => {
   const vu = { comptes: {} };
   vu.cartes = tous('#encours .card').map((c) => [dit(c.querySelector('.marque')), dit(c.querySelector('.qui')), dit(c.querySelector('.conso')), dit(c.querySelector('.meta'))]);
   for (const compte of ['principal', 'second', 'codex']) {
-    await ouvrir(`#agents [data-compte="${compte}"]`);
+    await ouvrir(`.widget [data-compte="${compte}"]`);
     const corps = document.querySelector('#compte'), court = tous('h4', corps).map((x) => dit(x.firstChild));
     await ouvrir('[data-act="suite"]');
-    vu.comptes[compte] = { court, ouverts: tous('#agents [aria-expanded="true"]').map((x) => x.dataset.compte), limites: tous('.limite', corps).map((x) => [dit(x.querySelector('span')), tous('small', x).map(dit).join(' | ')]),
+    vu.comptes[compte] = { court, ouverts: tous('.agent[aria-expanded="true"]').map((x) => x.dataset.compte), limites: tous('.limite', corps).map((x) => [dit(x.querySelector('span')), tous('small', x).map(dit).join(' | ')]),
       modeles: tous('.conso-table tbody th', corps).map(dit), conso: dit(corps.querySelector('.totaux')) + dit(corps.querySelector('.conso-table')), rangs: tous('.rang .grow b', corps).map(dit) };
   }
-  await ouvrir('#agents [data-compte="codex"]');
+  await ouvrir('.widget [data-compte="codex"]');
   vu.replie = document.querySelector('#compte').innerHTML;
   // Chaque état d'un agent, et d'une erreur, jusqu'à la carte : les données changent, la page se redessine.
   const { D: Pr } = await module('etat'), { render } = await module('cartes');
@@ -64,7 +64,7 @@ finir(async () => {
   vu.fusion = dit(document.querySelector('#sheet-body .somme'));
   // Les cas qu'une seule semaine ne montre pas : le début d'une fenêtre, sa fin, et la fenêtre de 5 h.
   const { D } = await module('etat'), t = donnees.genere, q = D.agents.quotas;
-  const suite = async (compte, limites) => { q[compte] = { releve: t, ...limites }; const carre = `#agents [data-compte="${compte}"]`; if (document.querySelector(carre).getAttribute('aria-expanded') === 'true') await ouvrir(carre); await ouvrir(carre); return dit(tous('#compte .limite small')[2]) || ''; };
+  const suite = async (compte, limites) => { q[compte] = { releve: t, ...limites }; const carre = `.widget [data-compte="${compte}"]`; if (document.querySelector(carre).getAttribute('aria-expanded') === 'true') await ouvrir(carre); await ouvrir(carre); return dit(tous('#compte .limite small')[2]) || ''; };
   vu.rythmes = { 'trop tôt': await suite('principal', { semaine: 9, semaine_fin: t + 6.5 * 86400 }), 'épuisée': await suite('principal', { semaine: 100, semaine_fin: t + 86400 }), '5 h': await suite('principal', { fenetre: 60, fenetre_fin: t + 2.5 * 3600 }) };
   const { coutTexte } = await module('conso');
   vu.couts = [{ cout: null, sans_prix: ['x'] }, { cout: 30.2, sans_prix: ['x'] }, { cout: 30.2, sans_prix: [] }, { cout: 0.001 }].map((x) => coutTexte(x).replace(/\u00a0/g, ' '));

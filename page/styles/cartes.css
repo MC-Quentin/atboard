@@ -10,7 +10,7 @@
 .voit b{font-weight:600;color:var(--text);margin-right:3px}
 .voit.wait{color:var(--wait)}
 /* L'outil lui-même : en service, ou à installer */
-.outil-ligne{display:flex;align-items:center;gap:8px;min-height:36px;margin:-2px 4px 4px;font-size:13px;font-weight:500;color:var(--muted)}
+.outil-ligne{display:flex;flex-wrap:wrap;align-items:center;gap:0 8px;padding:10px 16px;font-size:13px;font-weight:500;color:var(--muted)}
 .outil-ligne .m{font-weight:400}
 .outil-ligne.ok .dot{color:var(--ok)}
 .outil-ligne .btn{margin-left:auto}
