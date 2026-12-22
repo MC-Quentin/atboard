@@ -293,9 +293,27 @@ atboard projet retirer mon-projet
 
 ## La version de l'outil
 
-« Réglages », « Version » dit celle qui tourne, si une plus récente existe, ce qu'elle apporte, la commande à lancer pour la mettre en service, et
-l'état de chaque service. Une pastille sur le bouton « Réglages » l'annonce. L'outil demande à GitHub une fois par heure ; il ne se
-met jamais à jour seul.
+« Réglages », « Version » dit celle qui tourne, si une plus récente est publiée, ce qu'elle apporte, et l'état de chaque service. Une
+pastille sur le bouton « Réglages » l'annonce. L'outil demande à GitHub une fois par heure, et à chaque fois que tu ouvres ce volet.
+
+**S'y mettre.** « Mettre à jour » télécharge la version publiée et l'installe avec tes réglages. La page se tait un instant, puis se
+recharge d'elle-même ; ouverte sur un autre appareil, elle propose « Recharger la page ». Les agents continuent leur travail. Si la
+nouvelle version ne démarre pas, l'ancienne reprend et le volet dit pourquoi. L'outil ne se met jamais à jour seul, et chaque projet de la
+page a sa propre installation : chacun se met à jour depuis son volet. Le bouton manque quand c'est le dépôt du projet qui fixe la
+version (`[outil] chemins`).
+
+**En publier une.** Ce bloc ne se montre que si le compte GitHub de la machine a le droit de pousser dans le dépôt de l'outil. Le bouton
+« Monter une version » dit combien de branches ont été fusionnées depuis la dernière. Tu choisis ensuite son niveau :
+
+| Niveau | Depuis la 0.4.2 | Quand |
+| --- | --- | --- |
+| Corrective | 0.4.3 | des corrections, rien de neuf à apprendre |
+| Classique | 0.5.0 | des nouveautés, rien à refaire |
+| Principale | 1.0.0 | un grand changement |
+
+« Publier » pose l'étiquette de cette version sur `main`, avec la liste de ce qu'elle emporte. Rien n'est ajouté à `main`. Une version ne se
+publie pas tant que les tests de `main` tournent ou s'ils échouent, ni si `main` a bougé depuis que tu regardes. Tant qu'une branche fusionnée
+n'est dans aucune version, personne ne se la voit proposer.
 
 ## Le ménage
 
@@ -373,6 +391,7 @@ journalctl -u atboard-versions.service -n 50
 | « Workspace trust not yet accepted » | ouvre `claude` une fois dans l'arbre principal, avec ce compte, et accepte de faire confiance au dossier |
 | « Vibe n'est pas sur la machine » (ou un autre) | installe ce programme, suis le lien ; la page le voit au chargement suivant |
 | « Impossible de savoir s'il y en a une plus récente » | GitHub muet, ou un outil posé par un autre installateur, qui n'a pas noté son commit (`[outil] depot`, dans [docs/reglages.md](docs/reglages.md)) |
+| « Mise à jour ratée » | la raison est dite dans le volet ; le détail : `journalctl -u 'atboard-mise-a-jour-*'` |
 | « Your login expires in … » | renouvelle la connexion de ce compte : « Réglages », en haut de la page, ou `claude` puis `/login` avec ce compte |
 | la préparation d'un worktree échoue | `/var/lib/atboard-taches/logs/<nom>.preparation.log`, puis `atboard deps` |
 | l'app Claude ne voit plus la machine | `journalctl -u atboard-rc@<compte>.service` |

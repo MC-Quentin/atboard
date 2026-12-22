@@ -1,0 +1,264 @@
+"""Les versions de l'outil : la voir, s'y mettre, en publier une. GitHub est faux ; le dépôt que l'on clone et son installateur sont vrais,
+dans un dossier temporaire. Rien n'est installé, rien n'est publié."""
+
+import os
+import subprocess
+import tempfile
+import unittest
+from unittest import mock
+
+from atboard.outil import installer as installateur
+from atboard.outil import miseajour, nouveaute
+from atboard.socle import commun, depot, gestes, reglages
+from atboard.versions import lancer, parametres, publication
+from installation import installer, machine
+from tests import lire
+from tests.test_installation import ecrit, git
+
+A, B, C = "a" * 40, "b" * 40, "c" * 40
+
+
+class GitHub:
+    """Ce que `gh api` rendrait d'un dépôt de l'outil, une fois passé par `--jq`."""
+
+    def __init__(self, etiquettes, sujets=(), pousse=True, controles=(("completed", "success"),)):
+        self.etiquettes, self.sujets, self.pousse, self.controles, self.demandes = etiquettes, list(sujets), pousse, controles, []
+
+    def __call__(self, *args, **_):
+        route = args[1].removeprefix("repos/exemple/atboard").partition("?")[0]
+        self.demandes.append(route)
+        if self.etiquettes is None:  # muet
+            return None
+        if route == "":
+            return self.pousse
+        if route == "/tags":
+            return [{"nom": nom, "commit": commit} for nom, commit in self.etiquettes.items()]
+        if route.startswith("/compare/"):
+            return {"nombre": len(self.sujets), "tete": C, "sujets": self.sujets}
+        return [{"status": s, "conclusion": c} for s, c in self.controles]
+
+
+class Avec(unittest.TestCase):
+    ICI = {"depot": "exemple/atboard", "commit": A, "version": "0.1.0", "t": 5}
+
+    def remplacer(self, objet, **valeurs):
+        for nom, valeur in valeurs.items():
+            p = mock.patch.object(objet, nom, valeur)
+            p.start()
+            self.addCleanup(p.stop)
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.tmp = os.path.realpath(tmp.name)
+        self.remplacer(reglages, STATE=f"{self.tmp}/etat", MAIN=self.tmp, OUTIL_INSTALLE=None, OUTIL_DEPOT="")
+        self.remplacer(nouveaute, posee=lambda: self.ICI, _vu={"cle": None, "a": 0.0, "dit": None})
+        self.remplacer(commun, dire=lambda *_: None)
+
+    def github(self, *args, **options):
+        faux = GitHub(*args, **options)
+        self.remplacer(depot, gh=faux)
+        return faux
+
+
+class Voir(Avec):
+    def test_la_plus_haute_version_publiee_se_dit_et_ne_se_redemande_pas(self):
+        gh = self.github({"v0.2.0": B, "v0.10.0": C, "v0.9.1": B, "essai": B, "v1.0.0-rc1": B}, ["Ancien (#1)", "Récent (#2)"])
+        vu = nouveaute.constater()
+        self.assertEqual((vu["etat"], vu["version"], vu["nombre"], vu["titres"], vu["plus_recente"], vu["commit"]), ("nouvelle", "0.1.0", 2, ["Récent", "Ancien"], "0.10.0", "aaaaaaaa"))
+        self.assertEqual((nouveaute.constater(), nouveaute.constater(frais=True)), (vu, vu))
+        self.assertEqual(gh.demandes, ["/tags", f"/compare/{A}...v0.10.0"])
+
+    def test_une_branche_fusionnee_ne_se_propose_pas_tant_qu_aucune_version_ne_la_porte(self):
+        self.github({"v0.1.0": A}, ["Fusionnée (#3)"])
+        self.assertEqual(nouveaute.constater()["etat"], "a_jour")
+
+    def test_a_jour_en_avance_ou_inconnue(self):
+        self.github({"v0.1.0": B})  # installée depuis main, plus loin que la dernière publiée
+        self.assertEqual(nouveaute.constater()["etat"], "a_jour")
+        nouveaute.oublier()
+        self.github({})
+        self.assertEqual(nouveaute.constater()["etat"], "a_jour")
+        nouveaute.oublier()
+        self.github(None)
+        self.assertEqual(nouveaute.constater()["etat"], "inconnu")
+        for source in ({}, {"depot": "x; rm", "commit": A}, {"depot": "exemple/atboard", "commit": ""}):
+            nouveaute.oublier()
+            gh = self.github({"v9.0.0": B}, ["x"])
+            self.remplacer(nouveaute, posee=lambda source=source: source)
+            self.assertEqual((nouveaute.constater()["etat"], gh.demandes), ("inconnu", []))
+
+    def test_les_services_et_ce_qui_echoue_derriere_un_minuteur(self):
+        def dit(unite):
+            etat, resultat = ("inactive", "exit-code") if unite.endswith("jetons.service") else ("inactive", "success") if unite.endswith(".service") and "-versions" not in unite and "-traitements" not in unite else ("active", "success")
+            return f"Id={unite}\nLoadState={'not-found' if 'menage' in unite else 'loaded'}\nActiveState={etat}\nResult={resultat}\nActiveEnterTimestamp=@1797000000\n"
+
+        with mock.patch.object(nouveaute.subprocess, "run", lambda cmd, **_: mock.Mock(stdout="\n".join(map(dit, cmd[4:])))):
+            vus = {x["nom"]: (x["etat"], x["depuis"]) for x in nouveaute.services()}
+        self.assertEqual([vus[n] for n in ("Page", "Suivi des PR", "Relevé des jetons", "Ménage", "Sessions de l'app Claude · Principal")], [("ok", 1797000000), ("ok", 1797000000), ("echec", None), ("absent", None), ("arrete", None)])
+
+
+class Numero(unittest.TestCase):
+    def test_git_dit_le_numero_et_ce_qui_s_y_est_ajoute(self):
+        self.assertEqual([depot.numero(x) for x in ("v0.2.0\n", "v0.2.0-3-gabc1234", "v0.2.0-rc1", "", None)], ["0.2.0", "0.2.0+3", "", "", ""])
+
+    def test_l_installateur_note_d_ou_vient_le_code_et_son_numero(self):
+        """Un vrai dépôt, le vrai git, la vraie `Machine` : une réponse de git jetée en route laisserait la page sans rien savoir."""
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(reglages, "OUTIL", os.path.realpath(tmp)):
+            m = machine.Machine(a_blanc=True)
+            self.assertEqual(installer.source(m), {})  # ni clone, ni version installée
+            git("init", "-q", "-b", "main", tmp)
+            git("remote", "add", "origin", "git@github.com:exemple/atboard.git", cwd=tmp)
+            git("commit", "-q", "--allow-empty", "-m", "un", cwd=tmp)
+            git("tag", "v0.2.0", cwd=tmp)
+            commit = git("rev-parse", "HEAD", cwd=tmp)
+            self.assertEqual(installer.source(m), {"depot": "exemple/atboard", "commit": commit, "version": "0.2.0", "modifie": False})
+            git("commit", "-q", "--allow-empty", "-m", "deux", cwd=tmp)
+            self.assertEqual(installer.numero(installer.source(m)), "0.2.0+1")
+        self.assertEqual(installer.numero({}), reglages.VERSION)
+
+
+class MettreAJour(Avec):
+    """Un vrai dépôt étiqueté, un vrai clone, et un install.sh qui note comment on l'appelle."""
+
+    def setUp(self):
+        super().setUp()
+        self.depot, self.journal, self.config = f"{self.tmp}/depot", f"{self.tmp}/journal", f"{self.tmp}/projet.toml"
+        ecrit(self.config, "")
+        self.remplacer(reglages, CONFIG=self.config, INSTALLE=True, ESSAI=False)
+        git("init", "-q", "-b", "main", self.depot)
+        self.un = self.version("0.1.0", "exit 0")
+        self.deux = self.version("0.2.0", f'echo "$* $(git describe --tags) ${{ATBOARD_PAGE_ORIGINE-propre}}" >>{self.journal}; ls -d "$PWD" >>{self.journal}')
+        self.github({"v0.1.0": self.un, "v0.2.0": self.deux}, ["Neuf (#2)"])
+        self.vrai = subprocess.run
+        self.remplacer(miseajour.subprocess, run=self.lancer)
+        self.remplacer(miseajour.commun, lire=lambda *_: f"0::/system.slice/{miseajour.UNITE}-1.service\n")
+
+    def version(self, numero, script):
+        ecrit(f"{self.depot}/install.sh", script + "\n")
+        git("add", ".", cwd=self.depot)
+        git("commit", "-q", "-m", numero, cwd=self.depot)
+        git("tag", f"v{numero}", cwd=self.depot)
+        return git("rev-parse", "HEAD", cwd=self.depot)
+
+    def lancer(self, cmd, **options):
+        if cmd[:3] == ["gh", "repo", "clone"]:
+            self.assertEqual(cmd[3], "exemple/atboard")
+            cmd = ["git", "clone", *cmd[6:], f"file://{self.depot}", cmd[4]]
+        return self.vrai(cmd, **options)
+
+    def commande(self, version):
+        try:
+            return miseajour.cmd_mettre_a_jour([version])
+        except SystemExit as exc:
+            return exc.code
+
+    def test_la_version_choisie_s_installe_avec_les_reglages_d_ici(self):
+        with mock.patch.dict(os.environ, {"ATBOARD_PAGE_ORIGINE": "https://ailleurs"}):
+            self.assertEqual(self.commande("0.2.0"), 0)
+        appel, dossier = lire(self.journal).splitlines()
+        self.assertEqual((appel, os.path.exists(dossier)), (f"--config {self.config} v0.2.0 propre", False))  # le clone ne reste pas
+        self.assertEqual((miseajour.GESTE.dernier()["etat"], miseajour.GESTE.dernier()["version"]), ("ok", "0.2.0"))
+
+    def test_ce_qui_rate_dit_pourquoi_et_n_installe_rien(self):
+        self.version("0.3.0", "echo '✗ claude manque'; echo '✗ 2 choses manquent (les « ✗ » plus haut) ; rien n’est changé.'; exit 1")
+        for version, etiquettes, raison in (("0.9.0", {"v0.2.0": self.deux}, "n'est pas publiée"), ("0.2.0", None, "GitHub ne dit pas"), ("0.2.0", {"v0.2.0": self.un}, "vient de changer de commit"),
+                                            ("0.4.0", {"v0.4.0": A}, "ne se télécharge pas"), ("0.3.0", {"v0.3.0": git("rev-parse", "HEAD", cwd=self.depot)}, "claude manque")):  # fmt: skip
+            self.github(etiquettes)
+            self.assertEqual(self.commande(version), 1, raison)
+            self.assertIn(raison, miseajour.GESTE.dernier()["raison"])
+        self.assertFalse(os.path.exists(self.journal))
+
+    def test_personne_d_autre_que_la_page_ne_la_lance(self):
+        self.remplacer(miseajour.commun, lire=lambda *_: "0::/agents.slice/session.scope\n")
+        self.assertEqual((self.commande("0.2.0"), miseajour.GESTE.dernier()), (2, None))
+
+    def test_la_page_ne_lance_que_la_derniere_et_une_seule_fois(self):
+        lances = []
+        self.remplacer(lancer, in_unit=lambda *a, **k: lances.append((a[1:], k)))
+        self.assertIn("plus la dernière", parametres.mettre_a_jour({"version": "0.1.0"}))
+        self.assertIn("plus la dernière", parametres.mettre_a_jour({}))
+        self.assertIsNone(parametres.mettre_a_jour({"version": "0.2.0"}))
+        self.assertEqual(lances, [(("mettre-a-jour", "0.2.0"), {"tranche": "system.slice"})])
+        self.assertIn("déjà en cours", parametres.mettre_a_jour({"version": "0.2.0"}))
+        for change, dit in (({"ESSAI": True}, "à l'essai"), ({"INSTALLE": False}, "à l'essai"), ({"OUTIL_INSTALLE": nouveaute.ETIQUETTE}, "dépôt du projet")):
+            with mock.patch.multiple(reglages, **change):
+                self.assertIn(dit, parametres.mettre_a_jour({"version": "0.2.0"}))
+
+    def test_pendant_ce_temps_github_n_est_pas_redemande(self):
+        gh = self.github({"v0.2.0": self.deux}, ["Neuf (#2)"])
+        self.remplacer(nouveaute, services=lambda: [])
+        nouveaute.constater()
+        deja = len(gh.demandes)
+        miseajour.GESTE.noter("en_cours", "0.2.0")
+        vu = parametres.outil()
+        self.assertEqual((vu["geste"]["etat"], vu["publication"], len(gh.demandes)), ("en_cours", None, deja))
+
+
+class Gestes(Avec):
+    def test_un_seul_a_la_fois_et_un_mort_se_dit(self):
+        geste = gestes.Geste("essai", "sur")
+        self.assertEqual((geste.dernier(), geste.en_cours()), (None, False))
+        with geste.tenir():
+            commun.ecrire_json(f"{reglages.STATE}/essai.json", {"etat": "en_cours", "sur": "x", "t": 5})
+            self.assertTrue(geste.en_cours())
+            with self.assertRaises(gestes.Occupe), geste.tenir():
+                pass
+        self.assertEqual((geste.dernier()["etat"], geste.en_cours()), ("echec", False))
+
+    def test_la_raison_d_un_installateur_est_celle_qui_dit_quelque_chose(self):
+        self.assertEqual(installateur.raison_de("✗ gh manque\n✗ 2 choses manquent (les « ✗ » plus haut) ; rien n'est changé.\n"), "gh manque")
+        self.assertEqual(installateur.raison_de("un\n✗ nginx refuse ; rien n'est changé.\n"), "nginx refuse ; rien n'est changé")
+
+
+class Publier(Avec):
+    SUJETS = ("Un (#1)", "Deux `x` (#2)")
+
+    def setUp(self):
+        super().setUp()
+        self.lances, self.rendu = [], mock.Mock(returncode=0, stdout="", stderr="")
+        self.remplacer(publication.subprocess, run=lambda cmd, **k: self.lances.append((cmd, k.get("input"))) or self.rendu)
+        self.remplacer(reglages, CONTROLE=())
+
+    def test_ce_qui_attend_et_les_trois_numeros(self):
+        self.github({"v0.1.0": A, "v0.4.2": B}, self.SUJETS)
+        self.assertEqual(publication.constater(), {"derniere": "0.4.2", "nombre": 2, "branches": 2, "titres": ["Deux `x`", "Un"], "commit": C, "tests": "verts",
+                                                   "choix": {"corrective": "0.4.3", "classique": "0.5.0", "principale": "1.0.0"}})  # fmt: skip
+
+    def test_ailleurs_que_chez_qui_tient_l_outil_la_page_n_en_dit_rien(self):
+        for options in ({"pousse": False}, {"pousse": None}):
+            gh = self.github({"v0.1.0": A}, self.SUJETS, **options)
+            self.assertEqual((publication.constater(), gh.demandes), (None, [""]))
+        self.github(None)
+        self.assertIsNone(publication.constater())
+
+    def test_publier_pose_l_etiquette_sur_le_commit_montre(self):
+        self.github({"v0.1.0": A}, self.SUJETS)
+        nouveaute.constater()
+        self.assertEqual(publication.publier({"niveau": "classique", "version": "0.2.0", "commit": C}), ("0.2.0", None))
+        self.assertEqual(self.lances, [(["gh", "release", "create", "v0.2.0", "--repo=exemple/atboard", f"--target={C}", "--title=Atboard 0.2.0", "--notes-file=-"], "- Deux `x` (#2)\n- Un (#1)\n")])
+        self.assertIsNone(nouveaute._vu["cle"])  # sa propre page la propose tout de suite
+
+    def test_ce_qui_se_refuse_ne_publie_rien(self):
+        bonne = {"niveau": "classique", "version": "0.2.0", "commit": C}
+        for data, options, dit in (({**bonne, "niveau": "x"}, {}, "corrective, classique ou principale"), ({**bonne, "version": "0.3.0"}, {}, "a changé"), ({**bonne, "commit": B}, {}, "a changé"), (bonne, {"pousse": False}, "pas le droit"),
+                                   (bonne, {"controles": [("completed", "success"), ("completed", "failure")]}, "échouent"), (bonne, {"controles": [("in_progress", None)]}, "tournent encore")):  # fmt: skip
+            self.github({"v0.1.0": A}, self.SUJETS, **options)
+            numero, err = publication.publier(data)
+            self.assertIsNone(numero)
+            self.assertIn(dit, err)
+        self.github({"v0.1.0": A})
+        self.assertIn("rien n'a été fusionné", publication.publier(bonne)[1])
+        self.assertEqual(self.lances, [])
+
+    def test_le_controle_du_projet_lit_les_notes_et_un_refus_de_github_se_dit(self):
+        self.github({"v0.1.0": A}, self.SUJETS)
+        bonne = {"niveau": "corrective", "version": "0.1.1", "commit": C}
+        with mock.patch.object(reglages, "CONTROLE", ("/bin/false",)), mock.patch.object(publication.passe.subprocess, "run", lambda cmd, **k: mock.Mock(returncode=1)):
+            self.assertIn("contrôle du projet refuse", publication.publier(bonne)[1])
+        self.rendu = mock.Mock(returncode=1, stdout="", stderr="HTTP 422: already_exists\n")
+        self.assertEqual(publication.publier(bonne), (None, "HTTP 422: already_exists"))
+
+
+if __name__ == "__main__":
+    unittest.main()

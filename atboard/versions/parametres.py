@@ -12,9 +12,9 @@ import re
 import time
 
 from atboard.jetons import releve
-from atboard.outil import nouveaute, projets
+from atboard.outil import miseajour, nouveaute, projets
 from atboard.socle import commun, comptes, connecteurs, reglages, systeme
-from atboard.versions import connexions, gardees, lancer, quotas
+from atboard.versions import connexions, gardees, lancer, publication, quotas
 
 COMPTES_MAX = 24
 
@@ -113,15 +113,14 @@ def usage():
 
 
 def les_projets():
-    return {"projets": projets.lister(), "geste": projets.en_cours(), "ici": reglages.PREFIXE}
+    return {"projets": projets.lister(), "geste": projets.GESTE.dernier(), "ici": reglages.PREFIXE}
 
 
 def changer_projet(data):
     """Ajoute ou retire un projet, dans une unité à part : None, ou pourquoi ce n'est pas parti."""
     if reglages.ESSAI or not reglages.INSTALLE:
         return "cette page est à l'essai : un projet s'ajoute depuis celle qui est installée"
-    vu = projets.en_cours()
-    if vu and vu["etat"] == "en_cours":
+    if projets.GESTE.en_cours():
         return "un projet est déjà en train de s'ajouter ou de se retirer"
     if data.get("retirer"):
         cible = str(data["retirer"])
@@ -133,13 +132,34 @@ def changer_projet(data):
         if not projets.DEPOT_RE.fullmatch(cible):
             return "un dépôt GitHub s'écrit « compte/depot »"
         args = ["ajouter", f"--nom={' '.join(str(data.get('nom') or '').split())[:40]}", "--", cible]
-    projets.noter("en_cours", cible)
+    projets.GESTE.noter("en_cours", cible)
     err = lancer.in_unit(f"{reglages.PREFIXE}-projet-{time.time_ns() // 1_000_000}", "projet", *args, tranche="system.slice")
     if err:
-        projets.noter("echec", cible, f"le geste n'est pas parti : {err}")
+        projets.GESTE.noter("echec", cible, f"le geste n'est pas parti : {err}")
     return err
 
 
 def outil():
-    """La version de l'outil, et ce qui tourne."""
-    return {**nouveaute.constater(), "services": nouveaute.services(), "par_le_projet": bool(reglages.OUTIL_INSTALLE)}
+    """La version de l'outil, ce qui tourne, où en est la dernière mise à jour, et ce qui attend d'être publié. Pendant une mise à jour, la
+    page revient toutes les trois secondes : GitHub n'est plus redemandé."""
+    calme = not miseajour.GESTE.en_cours()
+    return {**nouveaute.constater(frais=calme), "services": nouveaute.services(), "par_le_projet": bool(reglages.OUTIL_INSTALLE), "installee": reglages.INSTALLE and not reglages.ESSAI,
+            "geste": miseajour.GESTE.dernier(), "publication": publication.constater() if calme else None}  # fmt: skip
+
+
+def mettre_a_jour(data):
+    """Lance la mise à jour vers la version que la page a montrée, dans une unité à part : None, ou pourquoi ce n'est pas parti."""
+    if reglages.ESSAI or not reglages.INSTALLE:
+        return "cette page est à l'essai : la mise à jour se fait depuis celle qui est installée"
+    if reglages.OUTIL_INSTALLE:
+        return "la version est fixée par le dépôt du projet : c'est là qu'elle se change"
+    if miseajour.GESTE.en_cours():
+        return "une mise à jour est déjà en cours"
+    vu, version = nouveaute.constater(), str(data.get("version") or "")
+    if vu["etat"] != "nouvelle" or version != vu["plus_recente"]:
+        return "ce n'est plus la dernière version : regarde de nouveau"
+    miseajour.GESTE.noter("en_cours", version)
+    err = lancer.in_unit(f"{miseajour.UNITE}-{time.time_ns() // 1_000_000}", "mettre-a-jour", version, tranche="system.slice")
+    if err:
+        miseajour.GESTE.noter("echec", version, f"elle n'est pas partie : {err}")
+    return err

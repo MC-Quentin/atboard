@@ -28,7 +28,7 @@ import time
 ICI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(ICI))
 
-from atboard.socle import comptes, connecteurs, reglages, systeme  # noqa: E402
+from atboard.socle import comptes, connecteurs, depot, reglages, systeme  # noqa: E402
 from installation import crochets, machine, prerequis, rendre  # noqa: E402
 
 # Où systemd et nginx lisent ce qu'on leur pose : les dossiers du système, les mêmes pour toutes les installations.
@@ -94,10 +94,10 @@ def site_nginx(m):
 
 
 def source(m):
-    """D'où vient le code qu'on installe : {depot, commit, modifie, dossier}. D'un clone, git le dit ; d'une version déjà installée
+    """D'où vient le code qu'on installe : {depot, commit, version, modifie}. D'un clone, git le dit ; d'une version déjà installée
     (un projet de plus), ce qu'elle disait d'elle-même. Vide : ni l'un ni l'autre."""
     def git(*args):
-        code, sortie, _ = m.sonder(["git", "-C", reglages.OUTIL, *args], delai=20, muet=True)
+        code, sortie, _ = m.sonder(["git", "-C", reglages.OUTIL, *args], delai=20)
         return sortie.strip() if code == 0 else ""
 
     if git("rev-parse", "--show-toplevel") != os.path.realpath(reglages.OUTIL):
@@ -108,7 +108,12 @@ def source(m):
             return {}
         return dite if isinstance(dite, dict) else {}
     trouve = re.search(r"github\.com[:/]([\w.-]+/[\w.-]+?)(?:\.git)?/?$", git("config", "--get", "remote.origin.url"))
-    return {"depot": trouve[1] if trouve else "", "commit": git("rev-parse", "HEAD"), "modifie": bool(git("status", "--porcelain")), "dossier": reglages.OUTIL}
+    return {"depot": trouve[1] if trouve else "", "commit": git("rev-parse", "HEAD"), "version": depot.numero(git(*depot.DECRIRE)), "modifie": bool(git("status", "--porcelain"))}
+
+
+def numero(vient):
+    """Le numéro de ce qu'on installe : celui que git tire des étiquettes, sinon le fichier du dépôt (un code pris sans git)."""
+    return vient.get("version") or reglages.VERSION
 
 
 # ── Les étapes ─────────────────────────────────────────────────────────────────────────────────
@@ -132,12 +137,14 @@ def _nginx(m, e):
 
 def _code(m, e):
     """Le code, d'un bloc, essayé avant d'être mis en service ; puis ses liens, et les dossiers de l'état."""
-    datee = f"{reglages.INSTALLATION}/{time.strftime('%Y%m%d-%H%M%S')}-{reglages.VERSION or 'sans-version'}"
+    vient = source(m)
+    datee = f"{reglages.INSTALLATION}/{time.strftime('%Y%m%d-%H%M%S')}-{numero(vient) or 'sans-version'}"
     version = next(v for v in (datee, *(f"{datee}-{n}" for n in range(2, 100))) if not m.existe(v))  # deux fois dans la même seconde
     m.titre(f"La version {os.path.basename(version)}")
     m.dossier(reglages.INSTALLATION)
     m.copier(reglages.OUTIL, [nom for nom in (*CODE, *EN_PLUS) if os.path.exists(f"{reglages.OUTIL}/{nom}")], version)
-    m.ecrire(f"{version}/{SOURCE}", json.dumps({**source(m), "t": int(time.time())}, ensure_ascii=False) + "\n")
+    m.ecrire(f"{version}/{SOURCE}", json.dumps({**vient, "t": int(time.time())}, ensure_ascii=False) + "\n")
+    m.ecrire(f"{version}/VERSION", numero(vient) + "\n")
     for nom, texte in rendre.pages().items():  # les pages de secours que nginx sert lui-même
         m.ecrire(f"{version}/pages/{nom}", texte)
     reelle = m.ici(version)
@@ -303,7 +310,7 @@ def _rappels(m, avec_nginx):
 
 def installer(m, avec_nginx=False):
     """Les constats, puis les gestes. 0 ; 1 si une installation à blanc a vu de quoi arrêter la vraie. Lève `Echec`."""
-    m.sortie(f"Atboard {reglages.VERSION} — l'installation « {reglages.PREFIXE} » du projet {reglages.PROJET} ({os.path.abspath(reglages.CONFIG)})")
+    m.sortie(f"Atboard {numero(source(m))} — l'installation « {reglages.PREFIXE} » du projet {reglages.PROJET} ({os.path.abspath(reglages.CONFIG)})")
     if m.a_blanc:
         m.sortie("À BLANC : rien n'est écrit, rien n'est lancé. « · » : ce qui serait fait.")
     m.titre("Ce qu'il faut à la machine")
@@ -328,7 +335,7 @@ def installer(m, avec_nginx=False):
     if manques:
         m.sortie(f"\n✗ {len(manques)} chose(s) à régler d'abord (les « ✗ » plus haut) : la vraie installation s'arrêterait avant de rien changer.")
         return 1
-    m.sortie("\nÀ blanc : rien n'a été changé." if m.a_blanc else f"\nInstallé : Atboard {reglages.VERSION}, {reglages.ADRESSE_PAGE}.")
+    m.sortie("\nÀ blanc : rien n'a été changé." if m.a_blanc else f"\nInstallé : Atboard {numero(source(m))}, {reglages.ADRESSE_PAGE}.")
     return 0
 
 

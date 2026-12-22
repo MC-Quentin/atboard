@@ -90,7 +90,11 @@ Le propriétaire seulement :
   GET  /__versions/usage          ce que chaque compte a consommé, jour par jour (jetons/releve.py)
   GET  /__versions/projets        les projets de la page, et où en est le dernier geste (outil/projets.py)
   POST /__versions/projet         {"github", "nom"} : ajoute ce dépôt aux projets de la page ; {"retirer": préfixe} : en retire un
-  GET  /__versions/outil          la version de l'outil, s'il y en a une plus récente, et ses services (outil/nouveaute.py)
+  GET  /__versions/outil          la version de l'outil, s'il y en a une plus récente, ses services (outil/nouveaute.py), où en est la
+                                  dernière mise à jour, et ce qui attend d'être publié (publication.py)
+  POST /__versions/mettre-a-jour  {"version"} : installe cette version publiée, la dernière (outil/miseajour.py), dans une unité à part
+  POST /__versions/publier        {"niveau", "version", "commit"} : publie ce commit de main sous ce numéro, tels que la page les a
+                                  montrés ; refusé si le compte GitHub de la machine ne tient pas le dépôt de l'outil
   POST /__versions/installer      met en service l'installation que décrit main (outil/installer.py), dans une unité à part
 
 Les routes des modules du projet (`modules.route`, socle/modules.py) : cherchées quand aucune de celles-ci ne répond, et gardées
@@ -120,9 +124,9 @@ import urllib.parse
 
 from atboard import conversations
 from atboard.captures import images
-from atboard.outil import version
+from atboard.outil import miseajour, version
 from atboard.socle import commun, comptes, modules, reglages, serveur, voisins
-from atboard.versions import acces, apercus, connexions, donnees, echanges, fusion, historique, installation, lancer, page, parametres
+from atboard.versions import acces, apercus, connexions, donnees, echanges, fusion, historique, installation, lancer, page, parametres, publication
 
 SOCKET = reglages.SOCKET_PAGE
 PARAMETRES = {"usage": parametres.usage, "projets": parametres.les_projets, "outil": parametres.outil}  # ce que lisent les réglages de la page
@@ -130,7 +134,7 @@ MAX_BODY = 64 * 1024
 TYPES_IMAGE = {"jpg": "image/jpeg", "png": "image/png", "webp": "image/webp", "gif": "image/gif"}
 ACTIONS = ("choisir", "voir", "arreter")  # une session suffit, sauf `au_proprietaire`
 FONT_TRAVAILLER = ("voir", "arreter")  # celles-là lancent ou arrêtent quelque chose sur la machine
-DU_PROPRIETAIRE = ("tache", "ecrire", "repondre", "interrompre", "brouillon", "brouillon-retirer", "corriger", "relire", "fusionner", "installer", "connecter", "compte", "projet")
+DU_PROPRIETAIRE = ("tache", "ecrire", "repondre", "interrompre", "brouillon", "brouillon-retirer", "corriger", "relire", "fusionner", "installer", "connecter", "compte", "projet", "mettre-a-jour", "publier")
 POINT_RE = re.compile(r"^[A-Za-z]{1,3}\d{1,4}$")  # la référence d'un point de relecture : R12
 AU_PROPRIETAIRE, SANS_PROPRIETAIRE = "réservé au compte du propriétaire", "compte du propriétaire non déclaré"
 INCONNU = (404, {"erreur": "inconnu"})
@@ -306,6 +310,8 @@ class Handler(serveur.Reponses):
                 payload["moi"] = {"vue": acces.cookie_value(self.headers.get("Cookie"), apercus.VUE) or None, "proprietaire": proprietaire}
                 payload["modeles"] = {compte: comptes.modeles(compte) for compte in comptes.tous()}
                 payload["outil"], payload["page"] = version.constater(), page.contenu()[0]
+                # Une mise à jour en route : la page va se taire un instant, ce n'est pas une panne. Le numéro dit ensuite à celle qui est ouverte de se recharger.
+                payload["mise_a_jour"], payload["version"] = miseajour.GESTE.en_cours(), reglages.VERSION
                 if not proprietaire:  # ce que le propriétaire et l'agent se disent n'est qu'à lui
                     for branch in payload.get("branches") or []:
                         task = branch.get("tache") or {}
@@ -505,6 +511,12 @@ class Handler(serveur.Reponses):
             if route == "projet":
                 err = parametres.changer_projet(data)
                 return self.send(400, {"erreur": err}) if err else self.send(202, {"etat": "en_cours"})
+            if route == "mettre-a-jour":
+                err = parametres.mettre_a_jour(data)
+                return self.send(400, {"erreur": err}) if err else self.send(202, {"etat": "en_cours"})
+            if route == "publier":
+                numero, err = publication.publier(data)
+                return self.send(400, {"erreur": err}) if err else self.send(200, {"version": numero})
             if route == "installer":
                 err = installation.demander()
                 return self.send(400, {"erreur": err}) if err else self.send(202, {"etat": "lancee"})

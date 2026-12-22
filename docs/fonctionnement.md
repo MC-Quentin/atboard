@@ -89,8 +89,8 @@ Ces unités naissent d'un geste et disparaissent quand elles ont fini.
 - Le **tmux caché des tâches** (`/run/atboard-taches/tmux.sock`) : une fenêtre par tâche lancée par `atboard tache` ou
   reprise par `atboard reprendre`. Il vit dans la tranche des agents (`agents.slice`).
 - Ce que la page fait faire passe par la commande `atboard`, dans une unité passagère : `atboard-lance-…`,
-  `atboard-reprise-…`, `atboard-clore-…`, `atboard-installation`. Un projet qui s'ajoute ou se retire : `atboard-projet-…`, hors
-  de la tranche des agents, car il pose des services.
+  `atboard-reprise-…`, `atboard-clore-…`, `atboard-installation`. Un projet qui s'ajoute ou se retire : `atboard-projet-…`, et
+  une mise à jour de l'outil : `atboard-mise-a-jour-…`, hors de la tranche des agents, car ils posent des services.
 - Les quotas sont demandés au programme de chaque compte, dans une unité `atboard-quota-<compte>`, au plus toutes les
   dix minutes et sans dépenser de jeton.
 - Une relecture pose un worktree détaché dans `/var/tmp`, le temps de relire (trente minutes au plus).
@@ -191,6 +191,7 @@ Presque tout est dans le dossier d'état, `/var/lib/atboard-taches/` :
 | `comptes.json` | les comptes ajoutés ou renommés dans la page (connecteur, dossier, nom, sigle), le nom de ceux qu'elle a retirés ; jamais un identifiant |
 | `agents/<compte>/` | les conversations des comptes ChatGPT, Mistral et Gemini, sous la forme de celles de Claude Code |
 | `projets.json` | où en est le dernier projet ajouté ou retiré |
+| `mise-a-jour.json` | où en est la dernière mise à jour de l'outil |
 | `jointes/<tâche>/` | les fichiers joints aux messages |
 | `captures/<tâche>/` | les images d'une tâche, si un module du projet en prend |
 | `relecture/` | les relectures de chaque PR, leurs demandes, les relecteurs en pause |
@@ -275,8 +276,18 @@ Antigravity n'ont été essayés que devant de faux programmes, d'après leur do
 
 ## La version de l'outil
 
-`install.sh` note dans la version qu'il pose d'où elle vient (`source.json` : le dépôt, le commit). Une fois par heure, le service
-de la page compare ce commit à la branche `main` de ce dépôt, par `gh`. Rien d'autre n'en part, et rien ne se met à jour seul.
+Une version est une étiquette `vX.Y.Z` du dépôt de l'outil. `install.sh` note dans ce qu'il pose d'où cela vient (`source.json` : le dépôt, le
+commit, le numéro ; « 0.2.0+3 » : trois commits après la 0.2.0). Une fois par heure, et quand on ouvre le volet « Version », le service de la
+page compare ce commit à l'étiquette la plus haute, par `gh`. Rien d'autre n'en part, et rien ne se met à jour seul.
+
+**« Mettre à jour »** (`atboard/outil/miseajour.py`) est au propriétaire seul, et ne prend que la dernière version, celle que la page a
+montrée. Dans une unité à part, il clone l'étiquette par `gh` dans un dossier temporaire, vérifie que le clone est au commit que GitHub
+annonce pour elle, puis lance son `install.sh` avec les réglages de cette installation, sans `--nginx`. Le clone de la première installation ne
+sert pas. Aucune commande ne le fait depuis un terminal ou la session d'un agent : `atboard mettre-a-jour` refuse hors de cette unité.
+
+**« Publier »** (`atboard/versions/publication.py`) crée une « release » de GitHub par `gh`, avec le compte de la machine : l'étiquette, sur
+le commit de `main` que la page a montré, et les titres de ce qu'elle emporte, relus d'abord par `[pr] controle`. Tout est redemandé à
+GitHub au moment du geste : le droit de pousser, le numéro, le commit, les tests de `main`.
 
 ## Défaire une installation
 

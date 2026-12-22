@@ -1,6 +1,5 @@
 """Ce que la page règle : les comptes, les projets, la version de l'outil. Aucun vrai compte, aucun appel à GitHub, rien d'installé."""
 
-import base64
 import json
 import os
 import shutil
@@ -10,9 +9,9 @@ import threading
 import unittest
 from unittest import mock
 
-from atboard.outil import nouveaute, projets
+from atboard.outil import miseajour, nouveaute, projets
 from atboard.socle import commun, comptes, connecteurs, depot, reglages, systeme, voisins
-from atboard.versions import connexions, gardees, lancer, parametres, quotas
+from atboard.versions import apercus, connexions, donnees, gardees, lancer, page, parametres, publication, quotas
 from installation import crochets, installer, retirer
 from tests import NODE, OUTIL, lire, test_page
 from tests.test_installation import Banc, contenu, ecrit, git
@@ -133,48 +132,6 @@ class Comptes(unittest.TestCase):
         self.assertEqual({k: v for k, v in connexions.identite(second).items()}, {"nom": "Encore", "sigle": "m8", "retirable": True})
 
 
-class Version(unittest.TestCase):
-    ICI = {"depot": "exemple/atboard", "commit": "a" * 40, "dossier": "/nulle/part", "t": 5}
-
-    def constater(self, compare, source=ICI, version="0.2.0\n"):
-        demandes = []
-
-        def gh(*args, **_):
-            demandes.append(args[1])
-            return compare if "/compare/" in args[1] else {"content": base64.b64encode(version.encode()).decode()}
-
-        with mock.patch.object(nouveaute, "posee", lambda: source), mock.patch.object(depot, "gh", gh), mock.patch.dict(nouveaute._vu, {"cle": None, "jusqua": 0.0, "dit": None}):
-            return nouveaute.constater(), nouveaute.constater(), demandes
-
-    def test_une_version_plus_recente_se_dit_et_ne_se_redemande_pas(self):
-        vu, encore, demandes = self.constater({"status": "ahead", "ahead_by": 2, "sujets": ["Ancien (#1)", "Récent (#2)"]})
-        self.assertEqual((vu["etat"], vu["nombre"], vu["titres"], vu["plus_recente"], vu["commit"]), ("nouvelle", 2, ["Récent", "Ancien"], "0.2.0", "aaaaaaaa"))
-        self.assertEqual((encore, demandes), (vu, [f"repos/exemple/atboard/compare/{'a' * 40}...main", "repos/exemple/atboard/contents/VERSION?ref=main"]))
-
-    def test_a_jour_ou_inconnue(self):
-        self.assertEqual(self.constater({"status": "identical", "ahead_by": 0, "sujets": []})[0]["etat"], "a_jour")
-        self.assertEqual(self.constater(None)[0]["etat"], "inconnu")  # GitHub muet
-        for source in ({}, {"depot": "x; rm", "commit": "a" * 40}, {"depot": "exemple/atboard", "commit": ""}):
-            vu, _, demandes = self.constater({"ahead_by": 1}, source)
-            self.assertEqual((vu["etat"], demandes), ("inconnu", []))
-
-    def test_les_services_et_ce_qui_echoue_derriere_un_minuteur(self):
-        def dit(unite):
-            etat, resultat = ("inactive", "exit-code") if unite.endswith("jetons.service") else ("inactive", "success") if unite.endswith(".service") and "-versions" not in unite and "-traitements" not in unite else ("active", "success")
-            return f"Id={unite}\nLoadState={'not-found' if 'menage' in unite else 'loaded'}\nActiveState={etat}\nResult={resultat}\nActiveEnterTimestamp=@1797000000\n"
-
-        with mock.patch.object(nouveaute.subprocess, "run", lambda cmd, **_: mock.Mock(stdout="\n".join(map(dit, cmd[4:])))):
-            vus = {x["nom"]: (x["etat"], x["depuis"]) for x in nouveaute.services()}
-        self.assertEqual([vus[n] for n in ("Page", "Suivi des PR", "Relevé des jetons", "Ménage", "Sessions de l'app Claude · Principal")], [("ok", 1797000000), ("ok", 1797000000), ("echec", None), ("absent", None), ("arrete", None)])
-
-    def test_l_installateur_note_d_ou_vient_le_code(self):
-        reponses = {"rev-parse --show-toplevel": reglages.OUTIL, "config --get remote.origin.url": "git@github.com:exemple/atboard.git", "rev-parse HEAD": "b" * 40, "status --porcelain": ""}
-        m = mock.Mock(sonder=lambda cmd, **_: (0, reponses[" ".join(cmd[3:])] + "\n", ""))
-        with mock.patch.object(installer.os.path, "realpath", lambda x: x):
-            self.assertEqual(installer.source(m), {"depot": "exemple/atboard", "commit": "b" * 40, "modifie": False, "dossier": reglages.OUTIL})
-        self.assertEqual(installer.source(mock.Mock(sonder=lambda *_, **__: (128, "", ""))), {})  # ni clone, ni version installée
-
-
 class Projets(unittest.TestCase):
     """Une vraie page, un vrai dossier de réglages ; GitHub et l'installateur sont faux."""
 
@@ -217,9 +174,9 @@ class Projets(unittest.TestCase):
         cmd, options = self.lances[-1]
         self.assertEqual((cmd[1], options["env"]["ATBOARD_CONFIG"], [k for k in options["env"] if k.startswith("ATBOARD_")]), (f"{OUTIL}/installation/installer.py", chemin, ["ATBOARD_CONFIG"]))
         self.assertEqual([(p["id"], p["nom"], p["porte"], p["retirable"]) for p in projets.lister()], [("porte", "Porte", True, False), ("jeu-neuf", "Jeu", False, True)])
-        self.assertEqual((projets.en_cours()["etat"], projets.en_cours()["projet"], [x["id"] for x in voisins.projets()]), ("ok", "jeu-neuf", ["porte", "jeu-neuf"]))
+        self.assertEqual((projets.GESTE.dernier()["etat"], projets.GESTE.dernier()["projet"], [x["id"] for x in voisins.projets()]), ("ok", "jeu-neuf", ["porte", "jeu-neuf"]))
         with mock.patch.object(systeme, "processes", lambda: ([(f"{self.t}/srv/Jeu.Neuf-worktrees/x", "principal", [])], False)):
-            self.assertEqual((self.commande("retirer", "jeu-neuf"), projets.en_cours()["raison"]), (1, "un agent y travaille encore : ferme sa conversation d'abord"))
+            self.assertEqual((self.commande("retirer", "jeu-neuf"), projets.GESTE.dernier()["raison"]), (1, "un agent y travaille encore : ferme sa conversation d'abord"))
         self.assertEqual(self.commande("retirer", "jeu-neuf"), 0)
         self.assertEqual((self.lances[-1][0][1], self.lances[-1][1]["env"]["ATBOARD_CONFIG"]), (f"{OUTIL}/installation/retirer.py", chemin))
 
@@ -246,15 +203,15 @@ class Projets(unittest.TestCase):
                                 ("a/b", {**self.vu, "defaultBranchRef": {"name": "trunk"}}, "« trunk »")):  # fmt: skip
             self.vu = vu
             self.assertEqual(self.commande("ajouter", "--", github), 1, github)
-            self.assertIn(dit, projets.en_cours()["raison"])
+            self.assertIn(dit, projets.GESTE.dernier()["raison"])
         self.assertEqual(self.lances, [])
         self.vu = {"nameWithOwner": "a/b", "defaultBranchRef": {"name": "main"}}
         self.rendu = mock.Mock(returncode=1, stdout="", stderr="✗ gh n'est pas connecté ; rien n'est changé.\n")
-        self.assertEqual((self.commande("ajouter", "a/b"), projets.en_cours()["raison"]), (1, "gh n'est pas connecté ; rien n'est changé."))
+        self.assertEqual((self.commande("ajouter", "a/b"), projets.GESTE.dernier()["raison"]), (1, "gh n'est pas connecté ; rien n'est changé."))
         self.assertEqual(os.listdir(f"{self.t}/conf"), avant)
         os.makedirs(f"{self.t}/srv/c")
         self.vu = {**self.vu, "nameWithOwner": "a/c"}
-        self.assertEqual((self.commande("ajouter", "a/c"), "n'est pas un clone" in projets.en_cours()["raison"]), (1, True))  # le dossier d'un autre
+        self.assertEqual((self.commande("ajouter", "a/c"), "n'est pas un clone" in projets.GESTE.dernier()["raison"]), (1, True))  # le dossier d'un autre
 
     def test_la_page_ne_retire_que_ce_qu_elle_a_ajoute(self):
         ecrit(f"{self.t}/conf/main.toml", f'prefixe = "main"\n[projet]\ndepot = "{self.t}/srv/main"\n[page]\nchez = "{self.config}"\n')
@@ -269,7 +226,7 @@ class Projets(unittest.TestCase):
 
     def test_un_geste_mort_en_route_se_dit(self):
         commun.ecrire_json(f"{reglages.STATE}/projets.json", {"etat": "en_cours", "projet": "x", "t": 5})
-        self.assertEqual(projets.en_cours()["etat"], "echec")
+        self.assertEqual(projets.GESTE.dernier()["etat"], "echec")
 
 
 class Retirer(Banc):
@@ -379,17 +336,33 @@ class Routes(test_page.AvecService):
     def test_au_proprietaire_seul(self):
         for route in ("usage", "projets", "outil"):
             self.assertEqual(self.ask("GET", route, "autre-admis-0123456789")[0], 403, route)
-        for route in ("compte", "projet"):
+        for route in ("compte", "projet", "mettre-a-jour", "publier"):
             self.assertEqual(self.post(route, {}, "autre-admis-0123456789"), 403, route)
             self.assertEqual(self.post(route, {}, origin="https://ailleurs.example.org"), 403, route)
+
+    def test_la_page_ouverte_sait_qu_une_mise_a_jour_est_en_route_puis_faite(self):
+        with mock.patch.object(donnees, "data_payload", return_value=b"{}"), mock.patch.object(apercus, "constater", return_value={}), mock.patch.object(miseajour.GESTE, "en_cours", lambda: True):
+            vu = self.ask("GET", "donnees")[1]
+        self.assertEqual((vu["mise_a_jour"], vu["version"]), (True, reglages.VERSION))
+        self.assertIn(f'"version": "{reglages.VERSION}"', page.contenu()[1]["js/installation.js"].decode())  # ce à quoi la page le compare
+
+    def test_mettre_a_jour_et_publier_passent_ce_que_la_page_a_montre(self):
+        recus = []
+        with mock.patch.object(parametres, "mettre_a_jour", lambda data: recus.append(data) or (None if data else "vide")), \
+                mock.patch.object(publication, "publier", lambda data: recus.append(data) or (("0.2.0", None) if data else (None, "vide"))):  # fmt: skip
+            corps = json.dumps({"version": "0.2.0"})
+            self.assertEqual(self.ask("POST", "mettre-a-jour", body=corps, Origin=reglages.ORIGIN), (202, {"etat": "en_cours"}))
+            self.assertEqual(self.ask("POST", "publier", body=corps, Origin=reglages.ORIGIN), (200, {"version": "0.2.0"}))
+            self.assertEqual([self.post("mettre-a-jour", {}), self.post("publier", {})], [400, 400])
+        self.assertEqual(recus, [{"version": "0.2.0"}] * 2 + [{}] * 2)
 
     def test_un_autre_compte_prend_la_suite(self):
         self.post("ecrire", {"tache": "route", "message": "prends la suite", "compte": "second"})
         self.assertEqual(self.calls, [("ecrire", "route", "prends la suite", "", "", "second")])
 
     def test_ce_qu_elles_rendent(self):
-        with mock.patch.object(nouveaute, "constater", lambda: {"etat": "a_jour"}), mock.patch.object(nouveaute, "services", lambda: []):
-            self.assertEqual(self.ask("GET", "outil"), (200, {"etat": "a_jour", "services": [], "par_le_projet": bool(reglages.OUTIL_INSTALLE)}))
+        with mock.patch.object(nouveaute, "constater", lambda frais=False: {"etat": "a_jour"}), mock.patch.object(nouveaute, "services", lambda: []), mock.patch.object(publication, "constater", lambda: None):
+            self.assertEqual(self.ask("GET", "outil"), (200, {"etat": "a_jour", "services": [], "par_le_projet": bool(reglages.OUTIL_INSTALLE), "installee": False, "geste": None, "publication": None}))
         self.assertEqual(sorted(self.ask("GET", "usage")[1]), ["jour", "jours", "releve"])
         self.assertEqual(self.ask("GET", "projets")[1]["ici"], reglages.PREFIXE)
         self.assertEqual([self.post("compte", {"connecteur": "claude", "nom": "A", "sigle": "trop"}), self.post("compte", {"retirer": "principal"}), self.post("projet", {"github": "x"})], [400, 400, 400])
@@ -419,13 +392,39 @@ class DansLaPage(unittest.TestCase):
         self.assertEqual(vu["table"], ["12 janv.2,50 $––", "10 janv.6,00 $2,00 $–"])
         self.assertTrue(vu["jour"].startswith("2,50 $12 janv."))
 
-    def test_les_projets_et_la_version(self):
+    def test_les_projets(self):
         vu = self.voir("projets")
         self.assertEqual(vu["rangs"], [["Un", "exemple/un", ["Ouvert ici"]], ["Deux", "exemple/deux", ["Ouvrir", "Retirer"]]])
         self.assertEqual((vu["pendant"], vu["apres"]), ("Ajout de exemple/trois : quelques minutes", [["projet", {"github": "exemple/trois", "nom": ""}], 1, "projets"]))
+
+    def test_se_mettre_a_jour_recharge_la_page(self):
         vu = self.voir("version")
-        self.assertEqual((vu["dit"], vu["titres"], vu["commande"], vu["onglet"], vu["reste"]), ("Nouvelle version : 0.2.0", ["Neuf <i>", "Autre", "et 1 autre"], "cd /srv/atboard && git pull", True, None))
+        self.assertEqual((vu["dit"], vu["titres"], vu["bouton"], vu["onglet"], vu["reste"]), ("Nouvelle version : 0.2.0", ["Neuf <i>", "Autre", "et 1 autre"], "Mettre à jour", True, None))
         self.assertEqual([s.split(" depuis")[0] for s in vu["services"]], ["PageEn marche", "MénageEn échec"])
+        self.assertEqual((vu["envoi"], vu["pendant"]), (["mettre-a-jour", {"version": "0.2.0"}], ["Mise à jour vers la 0.2.0 : quelques minutes", 0]))
+        self.assertEqual(vu["apres"], [1, "version"])  # le service s'est tu en route : pas une erreur ; puis la page neuve, sur le même volet
+
+    def test_une_mise_a_jour_ratee_dit_pourquoi_et_se_relance(self):
+        vu = self.voir("ratee")
+        self.assertEqual(vu, {"raison": "Mise à jour ratée : la page ne répond pas ; l'ancienne version est toujours en service", "bouton": "Réessayer", "relue": 0})
+
+    def test_ailleurs_que_sur_la_page_installee_rien_ne_se_met_a_jour(self):
+        self.assertEqual(self.voir("fixee"), {"note": "La version est fixée par le dépôt du projet : c'est là qu'elle se change.", "boutons": []})
+
+    def test_une_page_ouverte_avant_la_mise_a_jour_propose_de_se_recharger(self):
+        self.assertEqual(self.voir("depassee"), {"pastille": True, "dit": "Mise à jour faite, cette page date d'avant", "boutons": ["Recharger la page"], "relue": 1})
+
+    def test_monter_une_version(self):
+        vu = self.voir("publier")
+        self.assertEqual((vu["ferme"], vu["ouvert"]), ("Monter une version · 2 branches", "n-classique"))
+        self.assertEqual(vu["niveaux"], ["Corrective0.1.1Des corrections, rien de neuf à apprendre", "Classique0.2.0Des nouveautés, rien à refaire", "Principale1.0.0Un grand changement"])
+        self.assertEqual(vu["boutons"], ["Publier la 0.2.0", "Publier la 1.0.0"])
+        self.assertEqual((vu["refus"], vu["garde"]), ("main a changé entre-temps", "Publier la 1.0.0"))  # le choix reste
+        self.assertEqual(vu["envoi"], ["publier", {"niveau": "principale", "version": "1.0.0", "commit": "f" * 40}])
+        self.assertEqual((vu["dit"], vu["reste"]), ("Version 1.0.0 publiée", "Tout ce qui est fusionné est dans la 1.0.0."))
+
+    def test_des_tests_qui_echouent_retiennent_la_version(self):
+        self.assertEqual(self.voir("rouge"), {"dit": "Les tests de main échouent : cette version ne se publie pas.", "eteint": True})
 
     def test_une_tache_se_confie_a_chaque_compte(self):
         vu = self.voir("tache")

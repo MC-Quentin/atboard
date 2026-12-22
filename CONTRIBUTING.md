@@ -53,11 +53,13 @@ vraies. `./essai.sh --a-blanc` dit ce qui serait lancé, sans rien changer.
 - Dis ce que tu as vérifié, et comment : la suite de tests, une installation à blanc, une vraie machine. Dis aussi
   ce que tu n'as pas pu vérifier.
 - Si le changement se voit ou se règle, mets à jour la documentation dans la même PR.
+- Un changement qui se remarque a sa ligne dans [CHANGELOG.md](CHANGELOG.md), sous « À venir ». La première PR qui suit une
+  publication donne à cette section le numéro et la date de la version, et en ouvre une neuve.
 - Ce qui touche à l'accès, à nginx ou aux unités systemd demande une explication de ce qui change pour la sécurité.
 
 ## Signaler un défaut
 
-Ouvre un ticket sur le dépôt, avec : la version (`VERSION`), celles de Claude Code, de tmux, de git et de `gh`, ce
+Ouvre un ticket sur le dépôt, avec : la version (« Réglages », « Version »), celles de Claude Code, de tmux, de git et de `gh`, ce
 que tu as fait, ce que tu attendais, ce qui s'est passé. Les lignes utiles des journaux aident
 (`journalctl -u atboard-versions.service`). Relis-les avant de les coller : elles peuvent nommer tes tâches et ton
 projet.

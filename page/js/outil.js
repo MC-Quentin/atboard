@@ -3,12 +3,14 @@
 import { $, busy, esc, num, toast } from './base.js';
 import { proprio } from './branches.js';
 import { D } from './etat.js';
-import { OUTIL } from './reglages.js';
+import { OUTIL, VERSION } from './reglages.js';
 import { post, schedule } from './reseau.js';
 import { cap, dayMonth, hhmm, parseSubj } from './textes.js';
 
 const ICI = (/\/page\/([0-9a-f]{12})\//.exec(import.meta.url) || [])[1]; // la version de la page ouverte ici
-export const enInstallation = () => !!(OUTIL && D && D.outil && D.outil.etat === 'en_cours');
+export const enInstallation = () => !!(D && (D.mise_a_jour || OUTIL && D.outil && D.outil.etat === 'en_cours'));
+// Mise à jour depuis que cette page est ouverte. Par le numéro, pas par l'empreinte : un compte ajouté ailleurs change aussi celle-ci.
+export const depassee = () => !!(D && D.version && D.version !== VERSION);
 
 export function renderOutil() {
   if (!OUTIL) { $('#outil').innerHTML = renderOutil.html = ''; return; }

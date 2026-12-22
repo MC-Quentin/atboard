@@ -1,6 +1,7 @@
 # Journal des versions
 
-Ce qui change d'une version à l'autre, la plus récente en tête. Le numéro est celui du fichier `VERSION`.
+Ce qui change d'une version à l'autre, la plus récente en tête. Le numéro est celui de
+l'étiquette `vX.Y.Z` que pose « Monter une version » ; le fichier `VERSION` ne sert qu'à un code pris sans git.
 
 ## À venir
 
@@ -13,6 +14,12 @@ Ce qui change d'une version à l'autre, la plus récente en tête. Le numéro es
   compte a consommé jour par jour, sur 7, 30 ou 90 jours, par les tâches, par les relectures, et hors de l'outil. **Projets** :
   en ajouter un par son dépôt GitHub, en retirer un (`atboard projet`). **Version** : celle qui tourne, si elle est à jour, et
   l'état de ses services ; une pastille sur le bouton annonce une version plus récente.
+- « Mettre à jour », dans ce volet, installe la dernière version publiée et recharge la page dessus ; un échec laisse l'ancienne en
+  service et dit pourquoi. Ce qui est proposé est une version publiée, plus l'état de `main`.
+- « Monter une version », pour qui tient le dépôt de l'outil : le bouton compte les branches fusionnées depuis la dernière, puis la version
+  se publie, corrective, classique ou principale.
+- L'installation note vraiment d'où elle vient : la réponse de git se perdait, et la page n'aurait jamais su dire si une version plus récente
+  existe.
 - Le compte par défaut est le premier écrit dans les réglages, quel que soit son connecteur.
 - Réglages neufs : `[comptes.<nom>] connecteur`, `sigle` et `autonomie`, `[codex] modeles` et `autonomie`, `[outils] vibe` et `agy`,
   `[outil] depot`.
