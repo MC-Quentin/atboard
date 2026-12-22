@@ -34,7 +34,7 @@ import time
 
 from atboard.jetons import releve
 from atboard.machine import agents, autres, lourdes, mesure, processus, rattachement, releve_github, termines
-from atboard.socle import commun, reglages, serveur
+from atboard.socle import commun, reglages, serveur, voisins
 
 NOM = reglages.MACHINE_UNITE.removesuffix(".service")
 CHEMIN = "/traitements.json"
@@ -103,6 +103,8 @@ class Handler(serveur.Reponses):
     server_version = NOM
 
     def do_GET(self):
+        if voisins.relayer(self, "traitements"):
+            return None
         if self.path.split("?", 1)[0] != CHEMIN:
             return self.send(404, b'{"erreur":"inconnu"}')
         try:

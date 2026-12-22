@@ -145,8 +145,8 @@ class Exemple(unittest.TestCase):
                 lus.add((n.args[0].value, n.args[1].value))
             elif isinstance(n.func, ast.Attribute) and n.func.attr == "get":
                 cible = n.func.value
-                if isinstance(cible, ast.Name) and cible.id in ("_C", "c"):
-                    lus.add(("" if cible.id == "_C" else "comptes.*", n.args[0].value))
+                if isinstance(cible, ast.Name) and cible.id in ("contenu", "c"):
+                    lus.add(("" if cible.id == "contenu" else "comptes.*", n.args[0].value))
                 elif isinstance(cible, ast.BoolOp):  # (c.get("defaut") or {}).get("modele")
                     lus.add((f"comptes.*.{cible.values[0].args[0].value}", n.args[0].value))
         return lus
@@ -213,12 +213,12 @@ class Chargeur(unittest.TestCase):
 
     def test_les_comptes(self):
         r = charger('[machine]\ndomicile = "/home/outil"\n[comptes.un]\ncapacite = 5\nmodeles = ["opus", 3]\n[comptes.deux]\nnom = "Le second"\ncapacite = 99\ndefaut = { effort = "max" }\n'
-                    '[comptes.trois]\ndossier = "/ailleurs/"\ncapacite = "4"\n[comptes.codex]\n[comptes.Mauvais]\n[comptes.quatre-cinq]\n')  # fmt: skip
-        self.assertEqual(r["PROFILS"], {"un": "/home/outil/.claude", "deux": "/home/outil/.claude-deux", "trois": "/ailleurs"})
-        self.assertEqual((r["COMPTE_DEFAUT"], r["RC_CAPACITY"], r["NOMS_COMPTES"]), ("un", {"un": 5, "deux": 2, "trois": 2}, {"un": "Un", "deux": "Le second", "trois": "Trois"}))
+                    '[comptes.trois]\ndossier = "/ailleurs/"\ncapacite = "4"\n[comptes.zero]\ncapacite = 0\n[comptes.codex]\n[comptes.Mauvais]\n[comptes.quatre-cinq]\n')  # fmt: skip
+        self.assertEqual(r["PROFILS"], {"un": "/home/outil/.claude", "deux": "/home/outil/.claude-deux", "trois": "/ailleurs", "zero": "/home/outil/.claude-zero"})
+        self.assertEqual((r["COMPTE_DEFAUT"], r["RC_CAPACITY"], r["NOMS_COMPTES"]), ("un", {"un": 5, "deux": 2, "trois": 2, "zero": 0}, {"un": "Un", "deux": "Le second", "trois": "Trois", "zero": "Zero"}))
         self.assertEqual((r["MODELES"]["un"], r["MODELES"]["deux"], r["DEFAUTS_COMPTES"]["un"], r["DEFAUTS_COMPTES"]["deux"]),
                          (["opus"], ["opus", "sonnet", "haiku"], {"modele": "opus", "effort": "high"}, {"modele": "opus", "effort": "max"}))  # fmt: skip
-        self.assertEqual((list(r["RELECTEURS"]), r["CLAUDE_STATE"]["un"], r["CLAUDE_STATE"]["trois"]), (["codex", "un", "deux", "trois"], "/home/outil/.claude.json", "/ailleurs/.claude.json"))
+        self.assertEqual((list(r["RELECTEURS"]), r["CLAUDE_STATE"]["un"], r["CLAUDE_STATE"]["trois"]), (["codex", "un", "deux", "trois", "zero"], "/home/outil/.claude.json", "/ailleurs/.claude.json"))
 
     def test_un_reglage_du_mauvais_type_garde_sa_valeur_par_defaut(self):
         r = charger('machine = "pas une table"\n[projet]\nnom = 3\n[apercu]\nport = "8443"\n[codex]\nactif = "non"\n[pr]\nrisque_etiquete = 1\nrisque_defaut = "enorme"\n'
@@ -250,6 +250,34 @@ class Chargeur(unittest.TestCase):
         # ailleurs, rien ne dit laquelle : un refus qui les nomme, plutôt que d'agir avec les réglages d'une autre ou par défaut
         self.assertTrue(vus[1][2].startswith("refus : ") and "a.toml" in vus[1][2] and "b.toml" in vus[1][2] and "ATBOARD_CONFIG" in vus[1][2], vus[1][2])
         self.assertEqual(vus[2], [None] * 3)
+
+    def test_une_version_installee_trouve_les_siens_d_ou_qu_on_la_lance(self):
+        """Deux installations, un dossier courant qui n'est à personne, ou à l'autre : sa commande, ses crochets et ses minuteurs marchent."""
+        code = ("import sys; from atboard.socle import reglages as r\nr.DOSSIER_CONFIG, r.OUTIL = sys.argv[1:3]\nimport os; del os.environ['ATBOARD_CONFIG']\nprint(r._trouver()[0])")
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = os.path.realpath(tmp)
+            for d in ("etc", "lib-a/2026", "usr/local/lib/b-dev", "b"):
+                os.makedirs(f"{tmp}/{d}")
+            for nom, plus in (("a", f'[chemins]\ninstallation = "{tmp}/lib-a"\n'), ("b", "")):
+                with open(f"{tmp}/etc/{nom}.toml", "w", encoding="utf-8") as f:
+                    f.write(f'prefixe = "{nom}"\n[projet]\ndepot = "{tmp}/{nom}"\n{plus}')
+            for outil, ici, attendu in ((f"{tmp}/lib-a/2026", "/", "a"), (f"{tmp}/lib-a/2026", f"{tmp}/b", "a"), ("/usr/local/lib/b-dev/2026", "/", "b"), (f"{tmp}/lib-a-autre/2026", f"{tmp}/b", "b")):
+                fait = subprocess.run([sys.executable, "-B", "-c", code, f"{tmp}/etc", outil], cwd=ici, env={**os.environ, "ATBOARD_CONFIG": "", "PYTHONPATH": OUTIL}, capture_output=True, text=True)
+                self.assertEqual((fait.stdout.strip(), fait.stderr), (f"{tmp}/etc/{attendu}.toml", ""), (outil, ici))
+
+    def test_montre_chez_un_autre_la_porte_est_la_sienne_et_le_reste_a_soi(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            for nom, texte in (("porte", 'prefixe = "porte"\n[projet]\ndomaine = "example.net"\n[acces]\nmode = "delegue"\ntemoin = "sid"\nrole = "admin"\nproprietaire = "x"\nroutes = [["::1", 80, "/moi"]]\n[chemins]\netat = "/srv/etat"\n'),
+                               ("chaine", f'[page]\nchez = "{tmp}/porte.toml"\n')):  # fmt: skip
+                with open(f"{tmp}/{nom}.toml", "w", encoding="utf-8") as f:
+                    f.write(texte)
+            r = charger(f'prefixe = "second"\n[projet]\ndomaine = "ignore.example.org"\n[acces]\nproprietaire = "moi"\n[page]\nchez = "{tmp}/porte.toml"\n')
+            self.assertEqual((r["HOTE"], r["ORIGIN"], r["ADRESSE_PAGE"]), ("dev.example.net", "https://dev.example.net", "https://dev.example.net/__versions/?projet=second"))
+            self.assertEqual((r["ACCES_MODE"], r["ACCES_TEMOIN"], r["ACCES_ROLE"], r["ACCES_ROUTES"], r["PROPRIETAIRE"]), ("delegue", "sid", "admin", [["::1", 80, "/moi"]], "x"))
+            self.assertEqual((r["TEMOIN_SESSION"], r["ACCES_FICHIER"], r["ACCES_SESSIONS"], r["PAGE_ENV"]), ("__Host-porte_session", "/etc/atboard/porte.acces", "/srv/etat/sessions.json", "/etc/porte-versions.env"))
+            self.assertEqual((r["PREFIXE"], r["STATE"], r["SOCKET_PAGE"], r["ATBOARD"]), ("second", "/var/lib/second-taches", "/run/second-versions/page.sock", "/usr/local/bin/atboard-second"))
+            fait = lance(LIRE, f'[page]\nchez = "{tmp}/chaine.toml"\n')  # une page qui n'en a pas : personne ne répondrait
+            self.assertTrue(fait.returncode and "doit nommer l'installation qui a la page" in fait.stderr, fait.stderr)
 
     def test_un_essai_change_ses_adresses_et_ses_sockets_sans_changer_d_installation(self):
         essai = {"ATBOARD_PAGE_ORIGINE": "https://dev.example.org:9443", "ATBOARD_APP_ORIGINE": "https://dev.example.org:9444", "ATBOARD_VERSIONS_SOCKET": "/run/x/page.sock",

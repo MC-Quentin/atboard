@@ -1,7 +1,7 @@
 // Les captures avant/après : vignettes de la conversation, onglet Images, plein écran (images : /__versions/image/<tâche>/<fichier>).
 import { $, esc } from './base.js';
 import { branchByName } from './branches.js';
-import { CAPTURES } from './reglages.js';
+import { CAPTURES, vers } from './reglages.js';
 import { dayKey, hhmm, rel } from './textes.js';
 
 // Une vue : son avant, puis un état par échange avec l'agent. Les plus récentes d'abord. Une installation sans captures n'en
@@ -10,7 +10,7 @@ export const capturesOf = (b) => ((CAPTURES && b && b.tache && b.tache.captures)
 // Une vue se désigne par son nom (unique parmi les captures des agents, unique parmi les images prises depuis l'app du projet :
 // `carte`), un état par sa série : leurs rangs changent dès qu'une série arrive, une vignette déjà dessinée ouvrirait une autre image.
 const cleVue = (v) => `${v.carte ? 'carte' : 'agent'}:${v.nom}`;
-const imageUrl = (b, fichier) => `/__versions/image/${encodeURIComponent(b.tache.nom)}/${encodeURIComponent(fichier)}`;
+const imageUrl = (b, fichier) => vers(`/__versions/image/${encodeURIComponent(b.tache.nom)}/${encodeURIComponent(fichier)}`);
 const APPAREIL = { telephone: 'Téléphone', tablette: 'Tablette', ordinateur: 'Ordinateur' };
 const vueDit = (v) => [APPAREIL[v.appareil], v.theme === 'sombre' ? 'Sombre' : ''].filter(Boolean).join(' · ');
 const enLargeur = (x) => x.l > x.h;

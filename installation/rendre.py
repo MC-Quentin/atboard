@@ -178,7 +178,7 @@ def valeurs_des_unites():
         raise Erreur(f"« {FUSEAU} » n'est pas un fuseau horaire")
     return {
         "PREFIXE": reglages.PREFIXE,
-        "HOTE": _hote(reglages.ADRESSE_PAGE, "`[projet] domaine`")[0],
+        "HOTE": _hote(reglages.ORIGINE_PAGE, "`[projet] domaine`")[0],
         "CONFIG": _chemin("le fichier de réglages", os.path.abspath(reglages.CONFIG)),
         "DEPOT": _chemin("`[projet] depot`", reglages.MAIN),
         "DOMICILE": _chemin("`[machine] domicile`", reglages.DOMICILE),

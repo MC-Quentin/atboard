@@ -12,6 +12,7 @@ import io
 import json
 import os
 import subprocess
+import sys
 import tempfile
 import time
 import unittest
@@ -327,6 +328,21 @@ class Passe(Projet):
             return mock.Mock(returncode=int(refuse), stdout="", stderr="") if quiet else ""
 
         return recues, run
+
+    def test_ce_qui_se_publie_passe_d_abord_par_le_controle_du_projet(self):
+        """Un refus, une commande absente ou trop longue : `gh` n'est jamais appelé, et le texte ne se retrouve pas dans l'erreur."""
+        controle = [sys.executable, "-c", "import sys; sys.exit('interdit' in sys.stdin.read())"]
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(reglages, "MAIN", tmp):
+            for commande, texte, part in (((), "interdit", True), (controle, "propre", True), (controle, "un mot interdit", False), (["/nulle/part/controle"], "propre", False)):
+                recues, run = self.gh()
+                with mock.patch.object(commun, "run", run), mock.patch.object(reglages, "CONTROLE", tuple(commande)):
+                    if part:
+                        passe.poser_commentaire(7, texte)
+                    else:
+                        with self.assertRaises(RuntimeError) as refus:
+                            passe.poser_commentaire(7, texte)
+                        self.assertTrue("rien n'est publié" in str(refus.exception) and texte not in str(refus.exception))
+                self.assertEqual(bool(recues), part, (commande, texte))
 
     def test_les_etiquettes_se_creent_au_premier_besoin(self):
         depot_gh = ["--repo", GITHUB]

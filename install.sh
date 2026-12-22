@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# atboard — l'installation de l'outil pour un projet. Relançable : c'est aussi la mise à jour.
+# Atboard — l'installation de l'outil pour un projet. Relançable : c'est aussi la mise à jour.
 #
 #   sudo ./install.sh --config /etc/atboard/<nom>.toml [--nginx] [--a-blanc]
 #

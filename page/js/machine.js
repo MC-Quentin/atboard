@@ -6,7 +6,7 @@ import { replierCompte } from './comptes.js';
 import { marque, usageHtml } from './conso.js';
 import { AP } from './etat.js';
 import { ICON } from './icones.js';
-import { APERCU, NOM_MACHINE, cle } from './reglages.js';
+import { APERCU, NOM_MACHINE, cle, vers } from './reglages.js';
 import { duree, jetons, rel, taille, titleOf, virgule } from './textes.js';
 
 // Un service à part (traitements.py), lu sans attendre le reste : pendant une saturation, il répond quand l'arbre tarde.
@@ -22,7 +22,7 @@ export async function refreshTraitements() {
   clearTimeout(tTimer);
   if (document.hidden) return;
   if (T && vieux()) renderAgents(); // retour sur la page : un état ancien ne passe pas pour celui de maintenant
-  const r = await fetch('/traitements.json', { cache: 'no-store', signal: AbortSignal.timeout(8000) }).then((x) => (x.ok ? x.json() : null)).catch(() => null);
+  const r = await fetch(vers('/traitements.json'), { cache: 'no-store', signal: AbortSignal.timeout(8000) }).then((x) => (x.ok ? x.json() : null)).catch(() => null);
   if (r && r.v === 1) { T = { ...r, recu: Date.now() }; manques = 0; } else if (++manques > 1) T = null;
   renderAgents();
   clearTimeout(tTimer);

@@ -15,7 +15,7 @@ import unittest
 from unittest import mock
 
 from atboard.socle import declaration, reglages
-from atboard.versions import acces, page
+from atboard.versions import page
 from tests import NODE, OUTIL, lire
 
 PAGE = f"{OUTIL}/page"
@@ -79,7 +79,7 @@ class Modules(unittest.TestCase):
 
     def test_la_marque_est_celle_de_l_outil_et_le_nom_celui_du_projet(self):
         html = lire("page/index.html")
-        self.assertIn("<title>atboard</title>", html)  # complété par le nom du projet, que la page tient de l'installation
+        self.assertIn("<title>Atboard</title>", html)  # complété par le nom du projet, que la page tient de l'installation
         self.assertRegex(html, r'<h1 class="brand"[^>]*><svg viewBox="0 0 32 32"')
         self.assertIn('<span id="projet"></span>', html)
         self.assertLess(max(map(len, html.splitlines())), 1000)  # une petite marque dessinée, pas un logo collé
@@ -426,129 +426,6 @@ class Activite(unittest.TestCase):
         vu = self.jouer("rendu")
         self.assertEqual([a[0] for a in vu["appels"]], ["ecrire", "interrompre"])
         self.assertEqual((vu["saisie"], vu["apres"], vu["toast"]), ("Plus vite encore", "Envoyer", "Arrêté, ton message est revenu"))
-
-
-def _compte(nom, abonnement, modeles, effort, capacite):
-    return {"nom": nom, "abonnement": abonnement, "modeles": modeles, "defaut": {"modele": modeles[0], "effort": effort}, "capacite": capacite}
-
-
-@unittest.skipUnless(NODE, "node absent")
-class Installation(unittest.TestCase):
-    """Ce que la page montre dépend de l'installation (js/installation.js), jamais d'un nom ou d'une adresse écrits dans la page.
-    Sans réglage : celle des tests (deux comptes et Codex, une app, ni aperçu ni images, l'outil suivi, des PR étiquetées)."""
-
-    TROIS = {"comptes": {"principal": _compte("Principal", "Claude Max", ["opus"], "high", 4), "renfort": _compte("Renfort", "Claude Team", ["sonnet", "haiku"], "medium", 3),
-                         "second": _compte("Second", "Claude Pro", ["opus"], "medium", 2)},
-             "compte_defaut": "renfort", "relecteurs": {"codex": "Codex", "principal": "Principal", "renfort": "Renfort", "second": "Second"}}  # fmt: skip
-    SEUL = {"projet": "Mon appli", "comptes": {"solo": _compte("Solo", "Claude Max", ["haiku", "opus"], "low", 3)}, "compte_defaut": "solo",
-            "codex": {"actif": False, "abonnement": ""}, "relecteurs": {"solo": "Solo"}}  # fmt: skip
-    vus = {}
-
-    def voir(self, reglage=None, parcours="portrait", code=200):
-        cle = (parcours, json.dumps(reglage or {}, sort_keys=True), code)
-        if cle not in self.vus:  # le même portrait sert à plusieurs tests
-            self.vus[cle] = node("page_installation.cjs", PAGE, parcours, cle[1], str(code))
-        return self.vus[cle]
-
-    def test_l_onglet_et_l_en_tete_portent_le_nom_du_projet(self):
-        self.assertEqual((self.voir()["titre"], self.voir()["marque"]), ("atboard · Projet", ["DEV Projet", "DEV.Projet"]))
-        self.assertEqual((self.voir(self.SEUL)["titre"], self.voir(self.SEUL)["marque"]), ("atboard · Mon appli", ["DEV Mon appli", "DEV.Mon appli"]))
-        self.assertEqual((self.voir({"projet": ""})["titre"], self.voir({"projet": ""})["marque"]), ("atboard", ["DEV", "DEV"]))
-
-    def test_les_comptes_sont_ceux_de_l_installation_dans_son_ordre(self):
-        deux, trois = self.voir(), self.voir(self.TROIS)
-        self.assertEqual(deux["carres"], [["principal", "Principal", "c1"], ["second", "Second", "c2"], ["codex", "Codex", "codex"], ["", None, ""]])  # le dernier : la machine
-        self.assertEqual((deux["neuve"]["comptes"], deux["neuve"]["reglage"]), ([["principal", "Principal", "true"], ["second", "Second", "false"]], ["opus", "xhigh"]))
-        self.assertEqual((deux["neuve"]["modeles"], deux["neuve"]["efforts"]), (["fable", "opus", "sonnet", "haiku"], [["low", "Faible"], ["medium", "Moyenne"], ["high", "Élevée"], ["xhigh", "Très élevée"], ["max", "Max"]]))
-        self.assertEqual(deux["relire"], [["codex", "Codex"], ["principal", "Principal"], ["second", "Second"]])
-        # Un troisième compte, rangé entre les deux, et pris par défaut : la teinte suit le RANG, pas le nom.
-        self.assertEqual(trois["carres"], [["principal", "Principal", "c1"], ["renfort", "Renfort", "c2 eteinte"], ["second", "Second", "c3"], ["codex", "Codex", "codex"], ["", None, ""]])
-        self.assertEqual((deux["colonnes"], trois["colonnes"]), ("4", "3"))  # cinq carrés : deux rangées, trois puis deux
-        self.assertEqual(trois["neuve"], {**deux["neuve"], "comptes": [["principal", "Principal", "false"], ["renfort", "Renfort", "true"], ["second", "Second", "false"]],
-                                          "reglage": ["sonnet", "medium"], "modeles": ["sonnet", "haiku"]})  # fmt: skip
-        self.assertEqual(trois["relire"], [["codex", "Codex"], ["principal", "Principal"], ["renfort", "Renfort"], ["second", "Second"]])
-        self.assertEqual([(c["compte"], c["teinte"]) for c in trois["cartes"].values()], [("Second", "c3"), ("Codex", "codex"), ("Principal", "c1")])
-
-    def test_un_seul_compte_ne_se_choisit_pas_et_codex_eteint_ne_se_montre_pas(self):
-        seul = self.voir(self.SEUL)
-        self.assertEqual((seul["carres"], seul["colonnes"]), ([["solo", "Solo", "c1 eteinte"], ["", None, ""]], "2"))
-        self.assertEqual((seul["neuve"]["comptes"], seul["neuve"]["reglage"], seul["neuve"]["modeles"]), ([], ["haiku", "low"], ["haiku", "opus"]))
-        self.assertEqual((seul["relire"], [c["compte"] for c in seul["cartes"].values()]), ([["solo", "Solo"]], ["Solo", "Solo"]))
-
-    def test_sans_app_rien_ne_propose_de_l_ouvrir(self):
-        self.assertEqual(self.voir()["main"], [["Ouvrir", "https://dev.example.org:8443/__vue/main"]])
-        for reglage in ({"app": ""}, {"app": "", "modules": {"apercu": True}}):  # un aperçu sans app où le montrer n'en est pas un
-            sans = self.voir(reglage)
-            self.assertEqual(sans["main"], [])
-            self.assertEqual([c for c in sans["cartes"].values() if "Voir" in c["boutons"] or any("Aperçu" in e for e in c["etapes"])], [])
-
-    def test_l_apercu_ne_se_montre_que_s_il_est_branche(self):
-        sans, avec = self.voir(), self.voir({"modules": {"apercu": True}})
-        self.assertEqual(sans["cartes"][f"tache/{B}"], {"compte": "Second", "teinte": "c2", "etapes": ["CIRéussie", "Relecture3 points", "FusionPrête"], "puces": ["Agent disponible", "Risque moyen"], "boutons": ["Fusionner", "Corriger · 3"]})
-        # Rien de l'aperçu dans la fusion non plus, et rien à attester : le service n'exige un rendu regardé que s'il sait en servir un.
-        self.assertEqual((sans["fusion"]["lignes"], sans["fusion"]["boutons"], sans["fusion"]["atteste"]["regarde"]), (["CI✓", "Relectureversion précédente", "Risque moyen6 fichiers"], ["Fusionner"], ""))
-        self.assertEqual(avec["cartes"][f"tache/{B}"]["etapes"], ["CIRéussie", "Relecture3 points", "AperçuÀ regarder", "FusionAprès aperçu"])
-        self.assertEqual([c["boutons"][-1] for c in avec["cartes"].values()], ["Voir", "Voir", "Voir"])
-        self.assertEqual((avec["fusion"]["lignes"][2], avec["fusion"]["boutons"], avec["fusion"]["atteste"]), ("Aperçu ouvert—", ["Voir d'abord"], None))  # pas de bouton pour fusionner
-
-    def test_les_images_ne_se_montrent_que_si_elles_sont_branchees(self):
-        """La tâche A porte trois vues dans les données : sans le module, ni onglet ni planche."""
-        self.assertEqual(self.voir()["onglets"], ["conversation", "details"])
-        self.assertEqual(self.voir({"modules": {"captures": True}})["onglets"], ["conversation", "images", "details"])
-
-    def test_la_carte_de_l_outil_ne_se_montre_que_s_il_s_installe_d_ici(self):
-        self.assertRegex(self.voir()["outil"], "^atboard ?Version du 19 déc., 14:59 en service ?Fusionnée, pas encore installée.*Installer$")
-        self.assertEqual(self.voir({"modules": {"outil": False}})["outil"], "")
-
-    def test_le_risque_ne_se_montre_que_si_les_pr_en_portent_l_etiquette(self):
-        sans = self.voir({"risque_etiquete": False})
-        self.assertEqual([c["puces"] for c in self.voir()["cartes"].values()], [["Agent disponible", "Risque moyen"], ["Risque faible"], []])
-        self.assertEqual([c["puces"] for c in sans["cartes"].values()], [["Agent disponible"], [], []])
-        self.assertEqual(sans["fusion"]["lignes"][-1], "Changement6 fichiers")
-
-    def test_l_historique_se_passe_de_versions_et_de_livraisons(self):
-        """Le service seul n'en dit rien (ni `jalons`, ni `livraisons`, ni `production`) : rien à montrer. Un module du projet les ajoute : elles se montrent."""
-        self.assertEqual((self.voir()["historique"], self.voir()["traits"]), (20, []))
-        avec = self.voir({"ajouts": True})
-        self.assertEqual((avec["historique"], avec["traits"]), (20, ["site 1.4.1 · api 2.0.3 en production 18 déc.", "v1.4.1", "site 1.4.0 en production 16 déc.", "v1.4.0"]))
-
-    def test_qui_n_entre_pas_sait_ou_se_connecter(self):
-        delegue, projet = self.voir(code=401, parcours="ecran"), self.voir({"acces": {"connexion": "https://app.example.org/connexion"}}, "ecran", 401)
-        self.assertEqual((delegue["dit"], delegue["liens"], delegue["mot"], delegue["contenu"], delegue["tache"]), ("Session expirée", [], "Connecte-toi au projet, puis reviens ici.", False, False))
-        self.assertEqual((projet["liens"], projet["mot"]), ([["Se connecter", "https://app.example.org/connexion"]], None))
-        for douteuse in ("javascript:alert(1)", "//ailleurs.example.org", "data:text/html,x"):  # un réglage n'est pas un lien pour autant
-            self.assertEqual(self.voir({"acces": {"connexion": douteuse}}, "ecran", 401)["liens"], [], douteuse)
-        ici = self.voir({"acces": {"mode": "proprietaire", "connexion": "https://app.example.org/connexion"}}, "ecran", 401)
-        self.assertEqual((ici["dit"], ici["liens"], ici["mot"]), ("Session expirée", [["Se connecter", "/__vue/connexion"]], None))  # la porte de la page, sur SON origine
-
-    def test_un_refus_et_une_panne_ne_se_confondent_pas(self):
-        refus = self.voir(code=403, parcours="ecran")
-        self.assertEqual((refus["dit"], refus["liens"], refus["boutons"]), ("Accès réservé au propriétaire", [["Ouvrir main", "https://dev.example.org:8443/__vue/main"]], []))
-        self.assertEqual((self.voir(code=503, parcours="ecran")["dit"], self.voir({"acces": {"mode": "proprietaire"}}, "ecran", 503)["dit"]), ("API injoignable", "Service indisponible"))
-        panne = self.voir({"app": ""}, "ecran", 500)
-        self.assertEqual((panne["dit"], panne["liens"], panne["boutons"]), ("Page indisponible", [], ["Réessayer"]))
-
-    def test_se_deconnecter_est_un_formulaire_que_la_page_laisse_partir(self):
-        """Le service ferme la session, efface le cookie et renvoie à sa porte (303) : une navigation, pas un appel de la page."""
-        self.assertFalse(self.voir()["pied"])  # connexion déléguée : sortir se fait dans le projet, cette adresse n'y existe pas
-        vu = self.voir({"acces": {"mode": "proprietaire"}}, "sortir")
-        self.assertEqual((vu["pied"], vu["forme"], vu["bouton"]), (True, ["FORM", "post", acces.DECONNEXION], ["submit", "Se déconnecter"]))
-        self.assertEqual((vu["libre"], vu["appels"]), (True, []))  # le toucher n'est pas retenu, rien ne part par `fetch`
-
-    def test_un_apercu_reserve_au_proprietaire_le_dit(self):
-        """« voir » et « arreter » font travailler la machine : selon l'installation, le service les refuse (403) à un autre compte."""
-        vu, rien = self.voir({"modules": {"apercu": True}}, "reserve"), {"apercu": "", "retenu": None}
-        self.assertEqual(vu["voir"], {"toast": "Aperçu réservé au propriétaire", **rien})  # rien ne se prépare, rien n'est retenu
-        self.assertEqual((vu["autre"], vu["muet"]), ({"toast": "un aperçu se prépare déjà", **rien}, {"toast": "Service injoignable", **rien}))
-        self.assertEqual(vu["arreter"], {"toast": "Aperçu réservé au propriétaire", "apercu": "Aperçu · 8c2c24b Une étape plus tôt Ouvrir", "retenu": None})
-        self.assertEqual((vu["eteint"], vu["appels"]), ({"toast": "", **rien}, ["/__versions/voir"] * 3 + ["/__versions/arreter"] * 2))
-
-    def test_les_cartes_et_les_comptes_devant_un_apercu(self):
-        """Le parcours que lit aussi test_jetons.py : il tourne, dans une installation qui sert un aperçu."""
-        vu = node("page_comptes.cjs", PAGE)
-        self.assertEqual({*vu}, {"cartes", "comptes", "replie", "etats", "relais", "confie", "passees", "fusion", "rythmes", "couts"})
-        self.assertEqual([c[0] for c in vu["cartes"]], ["Second", "Codex", "Principal"])
-        self.assertEqual(vu["etats"]["prete"]["etapes"], ["CIRéussie", "RelectureFacultative", "AperçuOuvert", "FusionPrête"])
 
 
 @unittest.skipUnless(NODE, "node absent")

@@ -10,10 +10,15 @@ const REFLEXION = { low: 'Faible', medium: 'Moyenne', high: 'Élevée', xhigh: '
 
 const I = INSTALLATION, comptes = I.comptes || {}, modules = I.modules || {}, codex = I.codex || {}, { app } = I;
 export const PROJET = I.projet || '';
+export const PROJETS = I.projets || []; // plusieurs projets sur cette page : [{ id, nom }], celui qui a l'adresse en tête
+// L'adresse d'un projet, et celle d'une demande au service : celui qui n'a pas la page se nomme à chaque fois (socle/voisins.py).
+export const pageDe = (id) => (id === (PROJETS[0] || {}).id ? '/' : `/__versions/?projet=${encodeURIComponent(id)}`);
+export const vers = (chemin) => (I.chez ? `${chemin}${chemin.includes('?') ? '&' : '?'}projet=${encodeURIComponent(I.prefixe)}` : chemin);
+export const ICI = I.prefixe || 'atboard';
 export const NOM_MACHINE = I.machine || 'Machine'; // le nom du carré de la machine, dans le bandeau
 export const COMMANDE = I.commande || 'atboard'; // la commande de l'outil sur cette installation, telle qu'un agent l'écrit
 // Le nom de ce que le navigateur garde pour la page (brouillons, dernier commit vu…) : au préfixe de l'installation.
-export const cle = (nom) => `${I.prefixe || 'atboard'}-${nom}`;
+export const cle = (nom) => `${ICI}-${nom}`;
 export const APP = app || ''; // l'app (main ou aperçu) ; cette page a sa propre origine. Vide : l'installation n'en sert pas
 // Les comptes, dans l'ordre de l'installation. Aucun nom n'est particulier : ce qui distingue un compte à l'écran est son rang.
 export const COMPTES = Object.keys(comptes);

@@ -28,7 +28,8 @@ COMPATIBILITE = os.path.join(ICI, "COMPATIBILITE")
 VERSION = re.compile(r"\d+(?:\.\d+)+[a-z]?")
 GITHUB = re.compile(r"github\.com[:/]+([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+?)(?:\.git)?/?$")
 # Ce que deux installations de la même machine ne peuvent pas partager : son nom dans reglages.py, et comment on le dit.
-# La tranche des agents, le verrou des traitements lourds et les dossiers des comptes peuvent, eux, être communs.
+# La tranche des agents, le verrou des traitements lourds et les dossiers des comptes peuvent, eux, être communs ; et l'adresse, quand
+# l'une se montre dans la page de l'autre (`[page] chez`).
 A_SOI = {
     "PREFIXE": "le préfixe (`prefixe`)", "MAIN": "`[projet] depot`", "WT_ROOT": "`[projet] worktrees`", "HOTE": "`[projet] domaine`",
     "ATBOARD": "`[outils] commande`", "INSTALLATION": "`[chemins] installation`", "LIBEXEC": "`[chemins] libexec`", "STATE": "`[chemins] etat`",
@@ -171,12 +172,31 @@ def _reglages(m):
 
 def ressources(config):
     """Ce qu'une installation a à elle, d'après son fichier de réglages : {nom: valeur} ; None s'il ne se lit pas."""
-    lire = "import json; from atboard.socle import reglages as r; print(json.dumps({n: getattr(r, n) for n in %r}))" % (sorted(A_SOI),)
+    lire = "import json; from atboard.socle import reglages as r; print(json.dumps({n: getattr(r, n) for n in %r}))" % ([*sorted(A_SOI), "CHEZ"],)
     code, sortie, _ = machine.lancer([rendre.PYTHON, "-B", "-c", lire], env={**os.environ, "ATBOARD_CONFIG": config}, cwd=os.path.dirname(ICI), delai=30)
     try:
         return json.loads(sortie) if code == 0 else None
     except ValueError:
         return None
+
+
+def _connait_les_autres(m, installation):
+    """La version en service de cette autre installation sait-elle vivre à côté d'une seconde ? Avant socle/voisins.py, sa commande
+    ne trouvait plus ses réglages dès qu'il y en avait deux dans /etc/atboard, et sa page ne savait pas relayer."""
+    courant = f"{installation}/courant/atboard"
+    return not m.existe(courant) or m.existe(f"{courant}/socle/voisins.py")
+
+
+def _porte(m, avec_nginx):
+    """`[page] chez` : l'installation qui a la page doit être là, et nginx est à elle."""
+    if not reglages.CHEZ:
+        return
+    if os.path.dirname(reglages.CHEZ) != reglages.DOSSIER_CONFIG:
+        yield BLOQUE, f"`[page] chez` : {reglages.CHEZ} n'est pas dans {reglages.DOSSIER_CONFIG}/, sa page ne trouverait pas ce projet"
+    elif not m.existe(reglages.CHEZ):
+        yield BLOQUE, f"`[page] chez` : {reglages.CHEZ} n'existe pas — installe d'abord le projet qui a la page"
+    if avec_nginx:
+        yield BLOQUE, "`--nginx` : cette installation n'a pas d'adresse à elle (`[page] chez`), celle de sa page est servie par l'autre"
 
 
 def _voisines(m):
@@ -189,8 +209,13 @@ def _voisines(m):
         if a_elle is None:
             yield ATTENTION, f"{autre} ne se lit pas : cette autre installation n'a pas été comparée à celle-ci"
             continue
+        meme_page = (a_elle["CHEZ"] or autre.removeprefix(m.racine)) == (reglages.CHEZ or ici)
+        if not _connait_les_autres(m, a_elle["INSTALLATION"]):
+            # Elle ne sera gênée que quand nos réglages seront à côté des siens : à blanc, ils sont souvent encore ailleurs.
+            a_cote = os.path.dirname(ici) == m.ici(reglages.DOSSIER_CONFIG)
+            yield BLOQUE if a_cote else ATTENTION, f"la version en service de {autre} ne sait pas vivre à côté d'une autre installation : mets-la à jour d'abord"
         for nom, quoi in A_SOI.items():
-            if a_elle.get(nom) == a_nous[nom]:
+            if a_elle.get(nom) == a_nous[nom] and not (nom == "HOTE" and meme_page):
                 yield BLOQUE, f"{quoi} vaut « {a_nous[nom]} » ici et dans {autre} : deux installations ne partagent rien (à chacune son préfixe)"
 
 
@@ -207,6 +232,6 @@ def verifier(m, avec_nginx=False):
         rendre.unites()
     except rendre.Erreur as exc:
         vus.append((BLOQUE, str(exc)))
-    if avec_nginx:
+    if avec_nginx and not reglages.CHEZ:
         vus += _nginx(m)
-    return [*vus, *_voisines(m)]
+    return [*vus, *_porte(m, avec_nginx), *_voisines(m)]

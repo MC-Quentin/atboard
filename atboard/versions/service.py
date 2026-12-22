@@ -18,6 +18,9 @@ Trois gardes, dans cet ordre ; aucune écriture ne passe sans elles :
                     qu'il regarde, et ne le prépare ou ne l'éteint que si l'installation choisit qui entre (un rôle exigé,
                     `reglages.ACCES_ROLE`) : quand tout compte du projet entre, cela aussi est au propriétaire
 
+Plusieurs projets sur la page (socle/voisins.py) : `?projet=<préfixe>`, sur n'importe laquelle de ces adresses, mène au service de
+cette installation-là, qui refait lui-même les trois gardes.
+
 Sans session : la page elle-même, qui ne porte aucune donnée, et de quoi ouvrir une session.
   GET  /                          la page (page/index.html)
   GET  /__versions/page/<empreinte>/{js,styles}/<fichier>   ses modules et ses styles (page.py) ; `js/installation.js` dit
@@ -108,7 +111,7 @@ import urllib.parse
 from atboard import conversations
 from atboard.captures import images
 from atboard.outil import version
-from atboard.socle import commun, modules, reglages, serveur
+from atboard.socle import commun, modules, reglages, serveur, voisins
 from atboard.versions import acces, apercus, donnees, echanges, fusion, historique, installation, lancer, page
 
 SOCKET = reglages.SOCKET_PAGE
@@ -122,7 +125,7 @@ AU_PROPRIETAIRE, SANS_PROPRIETAIRE = "réservé au compte du propriétaire", "co
 INCONNU = (404, {"erreur": "inconnu"})
 # Ce qu'on lit dans l'app du projet quand une de ses routes est refusée, avant même que sa fonction soit appelée.
 REFUS_APP = {401: "Session expirée", 403: "Demande refusée", 503: "Demande impossible"}
-VUE = "X-Atboard-Vue"  # ce que ce navigateur regarde, dit par nginx à l'adresse de l'app (installation/nginx.conf), et par lui seul
+VUE = voisins.VUE  # ce que ce navigateur regarde, dit par nginx à l'adresse de l'app (installation/nginx.conf), et par lui seul
 
 
 def est_proprietaire(compte):
@@ -261,6 +264,8 @@ class Handler(serveur.Reponses):
                     corps.vider(8 << 20)
 
     def do_GET(self):
+        if voisins.relayer(self, "versions"):
+            return None
         path = self.path_only()
         if path in ("/", "/__versions", "/__versions/"):
             try:
@@ -277,7 +282,7 @@ class Handler(serveur.Reponses):
             return self.module(path, *trouve) if trouve else self.send(*INCONNU)
         account = self.gate()
         if account is None:
-            return
+            return None
         proprietaire = est_proprietaire(account)
         reserve = (403, {"erreur": AU_PROPRIETAIRE if reglages.PROPRIETAIRE else SANS_PROPRIETAIRE})
         route = path[len("/__versions/"):]
@@ -389,6 +394,8 @@ class Handler(serveur.Reponses):
         return self.send(*(acces.connecter(body) if path == acces.CONNEXION else acces.deconnecter(self.headers.get("Cookie"))))
 
     def do_POST(self):
+        if voisins.relayer(self, "versions"):
+            return None
         path = self.path_only()
         if path in (acces.CONNEXION, acces.DECONNEXION) and reglages.ACCES_MODE == "proprietaire":
             return self.session(path)
@@ -402,7 +409,7 @@ class Handler(serveur.Reponses):
         # Avant tout refus : une connexion fermée sur un corps non lu devient un 502 chez nginx.
         body = self.read_body()
         if body is None:
-            return
+            return None
         refus, account = self.refus(au_proprietaire(route))
         if refus:
             return self.send(*refus)

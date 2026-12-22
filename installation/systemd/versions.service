@@ -1,5 +1,5 @@
 [Unit]
-Description=atboard (@PREFIXE@) — la page de @HOTE@ : les branches du projet, ses PR, ses agents
+Description=Atboard (@PREFIXE@) — la page de @HOTE@ : les branches du projet, ses PR, ses agents
 Documentation=file://@OUTIL@/MODE_EMPLOI.md
 After=network-online.target
 

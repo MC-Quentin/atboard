@@ -5,6 +5,7 @@ GitHub : par la commande `gh` du propriétaire, sur le dépôt des réglages (`[
 import datetime as dt
 import json
 import os
+import subprocess
 import tempfile
 import time
 
@@ -37,8 +38,22 @@ def commentaire(rel, sha, qui):
     return "\n".join(lignes), compte
 
 
+def controler(texte):
+    """Ce que l'outil publie passe d'abord par la commande du projet (`[pr] controle`), sur son entrée. Un refus, une panne, une
+    commande absente : rien n'est publié, et on dit pourquoi, sans répéter le texte."""
+    if not reglages.CONTROLE:
+        return
+    try:
+        vu = subprocess.run(reglages.CONTROLE, input=texte, capture_output=True, text=True, timeout=60, cwd=reglages.MAIN)
+    except (OSError, subprocess.SubprocessError) as exc:
+        raise RuntimeError(f"rien n'est publié : le contrôle du projet ne tourne pas ({type(exc).__name__})") from None
+    if vu.returncode != 0:
+        raise RuntimeError(f"rien n'est publié : le contrôle du projet refuse ce texte (code {vu.returncode})")
+
+
 def poser_commentaire(n, corps):
     """Un seul commentaire par PR, mis à jour à chaque relecture."""
+    controler(corps)
     depot_api = reglages.DEPOT_GITHUB or "{owner}/{repo}"  # sans réglage : `gh` y met le dépôt du dossier où il tourne
     ids = commun.sh("gh", "api", f"repos/{depot_api}/issues/{n}/comments", "--paginate", "--jq",
                     f'.[] | select(.body | startswith("{MARQUE}")) | .id', timeout=90)  # fmt: skip

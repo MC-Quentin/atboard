@@ -1,4 +1,4 @@
-# Comment atboard fonctionne
+# Comment Atboard fonctionne
 
 Ce document dit ce qui tourne sur la machine, ce que l'outil y écrit, et ce qu'il lit de Claude Code. Il sert à
 comprendre une installation, à la surveiller, et à savoir quoi retirer si on la défait.
@@ -8,7 +8,7 @@ défaut, `atboard`.
 
 ## Le principe
 
-atboard n'est pas un agent, et il n'en contient pas. Il fait travailler des programmes officiels, installés et
+Atboard n'est pas un agent, et il n'en contient pas. Il fait travailler des programmes officiels, installés et
 connectés par toi :
 
 - **Claude Code** (`claude`) : chaque tâche est une session de ce programme, lancée dans un terminal caché (tmux),
@@ -38,7 +38,7 @@ L'installation pose dix-sept fichiers d'unités dans `/etc/systemd/system/`. En 
 | --- | --- |
 | `atboard-versions.service` | la page : elle la sert, calcule ses données, reçoit ses actions |
 | `atboard-traitements.service` | le relevé de la machine : mémoire, charge, tâches et traitements en cours |
-| `atboard-rc@<compte>.service` | un par compte : les sessions ouvertes depuis l'app Claude |
+| `atboard-rc@<compte>.service` | un par compte (sauf `capacite = 0`) : les sessions ouvertes depuis l'app Claude |
 
 - Les deux premiers écoutent chacun sur une socket Unix (`/run/atboard-versions/page.sock`,
   `/run/atboard-traitements/page.sock`), ouverte au seul groupe de nginx. Ils vivent **hors** de la tranche des
@@ -91,6 +91,21 @@ Ces unités naissent d'un geste et disparaissent quand elles ont fini.
   dix minutes et sans dépenser de jeton.
 - Une relecture pose un worktree détaché dans `/var/tmp`, le temps de relire (trente minutes au plus).
 - Un module du projet qui sert un aperçu lance `atboard-apercu-prep` et `atboard-apercu.service`.
+
+### Plusieurs projets
+
+Un projet, c'est une installation : ses réglages, son préfixe, son état, ses services, ses minuteurs. Une seule a la page.
+Une autre s'y montre par `[page] chez`, et le nom du projet, dans l'en-tête, devient un menu.
+
+- Le navigateur nomme le projet à **chaque** demande (`?projet=<préfixe>`). Rien n'est retenu dans un cookie : deux
+  onglets peuvent montrer deux projets, et une action part toujours vers celui qu'on a sous les yeux.
+- Le service qui a la page passe la demande telle quelle à la socket de l'autre (`atboard/socle/voisins.py`). Il n'y joint
+  que les projets que `/etc/atboard` déclare chez lui. L'autre refait lui-même les trois gardes (origine, session,
+  propriétaire), avec les réglages d'accès de la page.
+- Ce que les deux peuvent partager : la page, la tranche des agents (son plafond de mémoire vaut alors pour les deux), le
+  verrou des traitements lourds, les dossiers des comptes. Rien d'autre, et l'installation le vérifie.
+- La version en service du premier doit connaître cette façon de faire : l'installation du second le vérifie aussi, et dit
+  de la mettre à jour d'abord.
 
 ### nginx
 

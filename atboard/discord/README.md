@@ -1,6 +1,6 @@
 # Discord (facultatif)
 
-atboard peut dire dans un serveur Discord ce qui se passe sur la machine : une tâche lancée, une PR ouverte, sa CI, une
+Atboard peut dire dans un serveur Discord ce qui se passe sur la machine : une tâche lancée, une PR ouverte, sa CI, une
 relecture, une fusion, le bilan du jour, un point quotidien. C'est un canal en plus de la page, à sens unique : l'outil y
 écrit par l'API REST d'un bot, il n'y reçoit aucun ordre.
 

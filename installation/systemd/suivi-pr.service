@@ -1,5 +1,5 @@
 [Unit]
-Description=atboard (@PREFIXE@) — suivi des PR : ce qui leur arrive, la relecture de celles qui la demandent
+Description=Atboard (@PREFIXE@) — suivi des PR : ce qui leur arrive, la relecture de celles qui la demandent
 Documentation=file://@OUTIL@/MODE_EMPLOI.md
 Wants=network-online.target
 After=network-online.target

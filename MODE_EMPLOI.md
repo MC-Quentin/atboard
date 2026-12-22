@@ -1,6 +1,6 @@
 # Mode d'emploi
 
-L'usage d'atboard au quotidien, geste par geste. L'installation est dans le [README](README.md) ; les réglages, dans
+L'usage d'Atboard au quotidien, geste par geste. L'installation est dans le [README](README.md) ; les réglages, dans
 [docs/reglages.md](docs/reglages.md).
 
 Presque tout se fait depuis la page, `https://dev.<domaine>`. La commande `atboard` fait les mêmes gestes depuis un
@@ -39,7 +39,7 @@ répète.
 ce compte, tu ouvres une session sur la machine. Elle part elle aussi dans son propre worktree, et la page la montre.
 Elle ne se pilote pas depuis la page : voir plus bas.
 
-**Ce qui se passe alors.** atboard lance Claude Code dans un terminal caché. Claude Code demande un worktree : l'outil
+**Ce qui se passe alors.** Atboard lance Claude Code dans un terminal caché. Claude Code demande un worktree : l'outil
 le crée dans le dossier des worktrees, sur une branche `tache/<nom>` partie d'`origin/main`, y relie les fichiers de
 `[worktree] liens` et lance la commande de `[worktree] preparer`. À ta consigne, l'outil ajoute un paragraphe qui dit
 à l'agent ses règles : travailler sur sa branche, jamais sur `main` ; ouvrir une PR en brouillon, puis la passer
@@ -223,7 +223,7 @@ atboard deps            # dans un worktree : refait sa préparation, après un c
 
 ## Le verrou des traitements lourds
 
-Sur une machine d'agents, deux compilations à la fois suffisent à tout étouffer. atboard propose un **protocole** :
+Sur une machine d'agents, deux compilations à la fois suffisent à tout étouffer. Atboard propose un **protocole** :
 ce qui pèse (build, tests, contrôle de types) passe l'un après l'autre, derrière un verrou, et la page montre qui le
 tient, qui attend, et ce qui vient de finir. L'outil ne lance rien lui-même sous ce verrou : c'est aux scripts de ton
 projet de le suivre, et à tes consignes de dire aux agents de passer par ces scripts.
@@ -282,6 +282,7 @@ journalctl -u atboard-versions.service -n 50
 | « Page indisponible » | le service de la page ne répond pas : `systemctl status atboard-versions.service` |
 | « GitHub injoignable : PR, CI et relectures inconnues » | `gh auth status`, dans le compte qui fait tourner l'outil |
 | une tâche ne part pas | la raison est dite sur la page et dans le terminal |
+| « Workspace trust not yet accepted » | ouvre `claude` une fois dans l'arbre principal, avec ce compte, et accepte de faire confiance au dossier |
 | la préparation d'un worktree échoue | `/var/lib/atboard-taches/logs/<nom>.preparation.log`, puis `atboard deps` |
 | l'app Claude ne voit plus la machine | `journalctl -u atboard-rc@<compte>.service` |
 | un minuteur ne fait rien | `journalctl -u atboard-suivi-pr.service` (ou `sync-main`, `jetons`, `menage`) |
@@ -296,7 +297,7 @@ tmux -S /run/atboard-rc/<compte>.sock capture-pane -p        # l'écran du serve
 
 Attention : dans le premier, ce que tu tapes va à l'agent.
 
-**Après une mise à jour de Claude Code.** atboard lit l'écran et les journaux de Claude Code : une nouvelle version
+**Après une mise à jour de Claude Code.** Atboard lit l'écran et les journaux de Claude Code : une nouvelle version
 peut changer ce qu'il y trouve. `./install.sh --config /etc/atboard/<nom>.toml --a-blanc` compare les versions de la
 machine à celles avec lesquelles l'outil a été essayé (`installation/COMPATIBILITE`) et prévient, sans rien changer.
 Si la page se met à mal lire les conversations ou si les messages ne partent plus, c'est la première piste.

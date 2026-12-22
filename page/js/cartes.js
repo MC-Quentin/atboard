@@ -52,7 +52,7 @@ export function renderAgents() {
   let h = '';
   for (const acc of COMPTES) { // ceux de l'installation, dans son ordre
     const x = c[acc];
-    if (x) h += tile('', acc, x.serveur, `${num(x.sessions)}/${num(x.capacite)}`, five(acc) || 'sessions');
+    if (x) h += tile('', acc, x.serveur || !x.capacite, x.capacite ? `${num(x.sessions)}/${num(x.capacite)}` : num(x.sessions), five(acc) || 'sessions');
   }
   const cx = q.codex, busy = !!(c.codex && c.codex.occupe), full = !!cx && (num(cx.fenetre) >= 100 || num(cx.semaine) >= 100);
   if (CODEX && !seul()) h += tile(full ? 'hot' : '', 'codex', cx, busy ? 'relit' : full ? 'épuisé' : cx ? 'libre' : '—', five('codex') || 'quota');

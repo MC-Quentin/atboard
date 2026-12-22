@@ -1,5 +1,5 @@
 [Unit]
-Description=atboard (@PREFIXE@) — ce que chaque compte et chaque tâche ont consommé
+Description=Atboard (@PREFIXE@) — ce que chaque compte et chaque tâche ont consommé
 Documentation=file://@OUTIL@/MODE_EMPLOI.md
 
 [Service]

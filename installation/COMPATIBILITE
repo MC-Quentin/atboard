@@ -1,6 +1,6 @@
-# Les programmes avec lesquels cette version d'atboard a été essayée : « nom = version ».
+# Les programmes avec lesquels cette version d'Atboard a été essayée : « nom = version ».
 #
-# atboard pilote Claude Code par son terminal et lit ses journaux : une autre version peut changer ce qu'il y trouve.
+# Atboard pilote Claude Code par son terminal et lit ses journaux : une autre version peut changer ce qu'il y trouve.
 # `install.sh` compare ces versions à celles de la machine et PRÉVIENT quand elles diffèrent, sans rien bloquer.
 # Une version courte vaut pour toutes celles qui commencent ainsi : « 2.39 » couvre 2.39.5.
 claude = 2.1.353   # Claude Code

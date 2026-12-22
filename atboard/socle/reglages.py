@@ -3,7 +3,8 @@
 Tout ce qui est propre à une installation vient de son fichier de réglages (TOML, `installation/reglages.exemple.toml`) :
 
     ATBOARD_CONFIG=/chemin/x.toml     celui-là ; vide : aucun, les valeurs par défaut seules (les tests)
-    sinon /etc/atboard/*.toml         le seul, ou celui dont le dépôt ou les worktrees contiennent le dossier courant
+    sinon /etc/atboard/*.toml         celui de la version installée qui tourne ; sinon le seul, ou celui dont le dépôt ou les
+                                      worktrees contiennent le dossier courant
 
 Une installation a un PRÉFIXE (`atboard` par défaut) : ses unités, ses dossiers d'état et ses verrous en portent tous le nom, ce qui
 laisse plusieurs installations vivre sur la même machine. Un réglage qu'un seul module lit et qui ne décrit que lui (une borne, une
@@ -19,6 +20,8 @@ import tomllib
 # ── Le fichier de réglages ─────────────────────────────────────────────────────────────────────
 
 DOSSIER_CONFIG = "/etc/atboard"
+# D'où tourne ce code : son dépôt, ou la version installée.
+OUTIL = os.path.dirname(os.path.dirname(os.path.dirname(os.path.realpath(__file__))))
 
 
 def _lire(chemin):
@@ -29,6 +32,22 @@ def _lire(chemin):
         raise SystemExit(f"atboard : réglages illisibles ({chemin}) : {exc}") from None
 
 
+def table(contenu, section):
+    trouve = contenu.get(section)
+    return trouve if isinstance(trouve, dict) else {}
+
+
+def prefixe_de(contenu):
+    ecrit = contenu.get("prefixe")
+    return ecrit if isinstance(ecrit, str) and re.fullmatch(r"[a-z][a-z0-9-]{0,30}", ecrit) else "atboard"
+
+
+def _installation(contenu):
+    """Où l'installation que décrivent ces réglages range ses versions."""
+    ecrit = table(contenu, "chemins").get("installation")
+    return ecrit if isinstance(ecrit, str) else f"/usr/local/lib/{prefixe_de(contenu)}-dev"
+
+
 def _trouver():
     """(chemin, contenu) du fichier de réglages de cette installation ; (None, {}) : les valeurs par défaut."""
     explicite = os.environ.get("ATBOARD_CONFIG")
@@ -37,12 +56,17 @@ def _trouver():
     lus = [(chemin, _lire(chemin)) for chemin in sorted(glob.glob(f"{DOSSIER_CONFIG}/*.toml"))]
     if len(lus) <= 1:
         return lus[0] if lus else (None, {})
+    # Une version installée est à UNE installation : sa commande marche de n'importe où, et jamais pour une autre, même lancée
+    # depuis le dépôt d'à côté.
+    for chemin, contenu in lus:
+        if OUTIL.startswith(os.path.realpath(_installation(contenu)) + "/"):
+            return chemin, contenu
     try:
         ici = os.getcwd()
     except OSError:
         ici = ""
     for chemin, contenu in lus:
-        projet = contenu.get("projet") if isinstance(contenu.get("projet"), dict) else {}
+        projet = table(contenu, "projet")
         depot = projet.get("depot") if isinstance(projet.get("depot"), str) else ""
         worktrees = projet.get("worktrees") if isinstance(projet.get("worktrees"), str) else ""
         racines = [r.rstrip("/") for r in (depot, worktrees or (depot.rstrip("/") + "-worktrees" if depot else "")) if r]
@@ -57,19 +81,18 @@ CONFIG, _C = _trouver()
 
 
 def _section(nom):
-    trouve = _C.get(nom)
-    return trouve if isinstance(trouve, dict) else {}
+    return table(_C, nom)
 
 
-def _lu(section, cle, defaut):
-    """La valeur de ce réglage si elle a le type de son défaut, sinon le défaut."""
-    trouve = _section(section).get(cle, defaut)
+def _lu(section, cle, defaut, source=None):
+    """La valeur de ce réglage si elle a le type de son défaut, sinon le défaut. `source` : d'autres réglages que les nôtres."""
+    trouve = table(_C if source is None else source, section).get(cle, defaut)
     return trouve if isinstance(trouve, type(defaut)) and not isinstance(trouve, bool) or isinstance(trouve, bool) and isinstance(defaut, bool) else defaut
 
 
 # ── L'installation, le projet et ses worktrees ─────────────────────────────────────────────────
 
-PREFIXE = _C.get("prefixe") if isinstance(_C.get("prefixe"), str) and re.fullmatch(r"[a-z][a-z0-9-]{0,30}", _C.get("prefixe") or "") else "atboard"
+PREFIXE = prefixe_de(_C)
 PROJET = _lu("projet", "nom", "Projet")  # le nom que la page affiche : « DEV.<nom> »
 MAIN = _lu("projet", "depot", "/srv/projet").rstrip("/")
 WT_ROOT = _lu("projet", "worktrees", MAIN + "-worktrees").rstrip("/")
@@ -80,8 +103,6 @@ WT_PREFIXES = tuple(racine + "/" for racine in WT_RACINES)
 DEPOT_GITHUB = _lu("projet", "github", "")  # « compte/depot » : install.sh le lit dans l'adresse d'`origin` s'il manque
 # Le dossier personnel du compte qui fait tourner l'outil : c'est là que Claude Code et Codex rangent leurs journaux.
 DOMICILE = _lu("machine", "domicile", os.path.expanduser("~")).rstrip("/") or "/root"
-# D'où tourne ce code : son dépôt, ou la version installée.
-OUTIL = os.path.dirname(os.path.dirname(os.path.dirname(os.path.realpath(__file__))))
 try:
     with open(OUTIL + "/VERSION", encoding="utf-8") as _f:
         VERSION = _f.read().strip()
@@ -139,7 +160,8 @@ PROFILS = {nom: str(c.get("dossier") or (CLAUDE_NATIF if i == 0 else f"{DOMICILE
 COMPTE_DEFAUT = next(iter(PROFILS))
 # Ce que Claude Code note de lui-même pour un compte (quota, réglages) : à côté du dossier natif, dans les autres.
 CLAUDE_STATE = {nom: f"{DOMICILE}/.claude.json" if dossier == CLAUDE_NATIF else f"{dossier}/.claude.json" for nom, dossier in PROFILS.items()}
-RC_CAPACITY = {nom: c.get("capacite") if type(c.get("capacite")) is int and 0 < c["capacite"] <= 32 else 2 for nom, c in _COMPTES.items()}  # sessions ouvertes depuis l'app Claude (bin/atboard-rc)
+# Sessions ouvertes depuis l'app Claude (bin/atboard-rc) ; 0 : aucune, ce compte n'a pas de serveur ici.
+RC_CAPACITY = {nom: c.get("capacite") if type(c.get("capacite")) is int and 0 <= c["capacite"] <= 32 else 2 for nom, c in _COMPTES.items()}
 # Ce que chaque compte ACCEPTE. Des alias : chacun suit la dernière version de sa famille.
 MODELES = {nom: tuple(m for m in c.get("modeles") or () if isinstance(m, str)) or ("opus", "sonnet", "haiku") for nom, c in _COMPTES.items()}
 EFFORTS = ("low", "medium", "high", "xhigh", "max")
@@ -171,6 +193,9 @@ RISQUE_DEFAUT = _lu("pr", "risque_defaut", "moyen") if _lu("pr", "risque_defaut"
 SITE = re.compile(_lu("pr", "site", "")) if _lu("pr", "site", "") else None
 SANS_RENDU = re.compile(_lu("pr", "sans_rendu", r"(\.md$|\.(test|spec)\.[cm]?[jt]sx?$|/__tests__/)"))
 # Les dossiers de tête que l'aperçu ne lance pas, et leur nom : {"api": "API"}.
+# Ce que l'outil PUBLIE sur GitHub (le commentaire d'une relecture) passe d'abord par cette commande, sur son entrée : un autre code
+# que 0, ou pas de commande du tout, et rien n'est publié. Vide : aucun contrôle.
+CONTROLE = tuple(x for x in _lu("pr", "controle", []) if isinstance(x, str))
 HORS_APERCU = {str(k): str(v) for k, v in _lu("pr", "hors_apercu", {}).items()}
 RELECTEURS = {**({"codex": "Codex"} if CODEX_ACTIF else {}), **{nom: f"Claude ({NOMS_COMPTES[nom]})" for nom in PROFILS}}
 
@@ -199,19 +224,28 @@ ADRESSE_RE = re.compile(r"^\d{1,3}\.\d{1,3}\.\d{1,3}$")
 
 # ── La page ────────────────────────────────────────────────────────────────────────────────────
 
+# Une seule page peut montrer plusieurs projets, chacun avec SON installation : `[page] chez` nomme les réglages de celle qui a la
+# page. Son service relaie alors vers le nôtre (socle/voisins.py), et tout ce qui dit où est la page et qui l'ouvre (le domaine,
+# l'accès, le cookie, le mot de passe et ses sessions) est le SIEN : une seule porte, les mêmes gardes des deux côtés.
+CHEZ = os.path.abspath(_lu("page", "chez", "")) if _lu("page", "chez", "") else ""
+_PORTE = _lire(CHEZ) if CHEZ else _C
+if CHEZ and (table(_PORTE, "page").get("chez") or CHEZ == os.path.abspath(CONFIG)):
+    raise SystemExit(f"atboard : `[page] chez` ({CHEZ}) doit nommer l'installation qui a la page, pas une autre qui y est montrée.")
+PREFIXE_PORTE = prefixe_de(_PORTE)
 # La règle : la page d'un projet est au sous-domaine `dev.` de son domaine. Sans domaine (un essai), elle n'a que `localhost`.
-DOMAINE = _lu("projet", "domaine", "").strip().lower().strip(".")
+DOMAINE = _lu("projet", "domaine", "", _PORTE).strip().lower().strip(".")
 HOTE = "dev." + DOMAINE if DOMAINE else "localhost"
-ADRESSE_PAGE = "https://" + HOTE
+ORIGINE_PAGE = "https://" + HOTE
+ADRESSE_PAGE = ORIGINE_PAGE + (f"/__versions/?projet={PREFIXE}" if CHEZ else "")  # ce qu'on dit : elle s'ouvre sur CE projet
 # Deux origines (installation/nginx.conf) : la page, et l'app du projet qu'elle ouvre (main ou un aperçu). Réglables pour un essai (essai.sh).
-ORIGIN = os.environ.get("ATBOARD_PAGE_ORIGINE", ADRESSE_PAGE)
+ORIGIN = os.environ.get("ATBOARD_PAGE_ORIGINE", ORIGINE_PAGE)
 # L'app du projet, si elle se sert : l'adresse locale où son serveur de développement sert `main` (« http://127.0.0.1:5173 »).
 # Vide : le projet n'a rien à ouvrir dans un navigateur, la page n'en propose rien.
 APP_MAIN = _lu("apercu", "main", "")
 APP_PORT = _lu("apercu", "port", 8443)
 # Où écoute le serveur de l'aperçu d'un commit, à son adresse 127.a.b.c (apercu/etat.py) ; 0 : le même port que `main`.
 APERCU_PORT = _lu("apercu", "port_local", 0)
-APP_ORIGIN = f"{ADRESSE_PAGE}:{APP_PORT}"  # envoyée à la page avec ses réglages
+APP_ORIGIN = f"{ORIGINE_PAGE}:{APP_PORT}"  # envoyée à la page avec ses réglages
 APP_SERVIE = os.environ.get("ATBOARD_APP_ORIGINE", APP_ORIGIN)
 ESSAI = "ATBOARD_PAGE_ORIGINE" in os.environ  # une version à l'essai à côté de la page : elle n'écrit rien de durable
 PAGE_UNITE = f"{PREFIXE}-versions.service"
@@ -230,7 +264,7 @@ PAGE_RESEAUX = tuple(x for x in _lu("page", "reseaux", ["100.64.0.0/10", "fd7a:1
 PAGE_MACHINE = tuple(x for x in _lu("page", "machine", []) if isinstance(x, str))
 # Une feuille de style de l'installation, servie après celles de la page : ses couleurs à elle (les variables de base.css).
 PAGE_STYLE = _lu("page", "style", "")
-PAGE_ENV = f"/etc/{PREFIXE}-versions.env"  # lu par l'unité de la page : ATBOARD_PROPRIETAIRE_ID, hors d'un fichier lu de tous
+PAGE_ENV = f"/etc/{PREFIXE_PORTE}-versions.env"  # lu par l'unité de la page : ATBOARD_PROPRIETAIRE_ID, hors d'un fichier lu de tous
 TEMOIN_VUE = f"__Host-{PREFIXE}_vue"  # le choix de ce navigateur : main, ou l'aperçu d'un commit (versions/apercus.py, nginx)
 TLS_CERTIFICAT = _lu("page", "certificat", "")  # pour nginx (install.sh) : le certificat et la clé de `dev.<domaine>`
 TLS_CLE = _lu("page", "cle", "")
@@ -239,18 +273,18 @@ TLS_CLE = _lu("page", "cle", "")
 
 # « proprietaire » : UN mot de passe, celui de l'installation (`atboard acces`), et celui qui l'a est le propriétaire.
 # « delegue » : la session du navigateur est celle du projet, que SON serveur vérifie ; le propriétaire y a un identifiant.
-ACCES_MODE = _lu("acces", "mode", "proprietaire") if _lu("acces", "mode", "proprietaire") in ("proprietaire", "delegue") else "proprietaire"
-ACCES_FICHIER = _lu("acces", "fichier", f"{DOSSIER_CONFIG}/{PREFIXE}.acces")  # l'empreinte du mot de passe, jamais le mot de passe
-TEMOIN_SESSION = f"__Host-{PREFIXE}_session"  # le cookie de la session ouverte par ce mot de passe
-ACCES_SESSIONS = STATE + "/sessions.json"  # les sessions ouvertes : l'empreinte de leur jeton, leur fin
+ACCES_MODE = _lu("acces", "mode", "proprietaire", _PORTE) if _lu("acces", "mode", "proprietaire", _PORTE) in ("proprietaire", "delegue") else "proprietaire"
+ACCES_FICHIER = _lu("acces", "fichier", f"{DOSSIER_CONFIG}/{PREFIXE_PORTE}.acces", _PORTE)  # l'empreinte du mot de passe, jamais le mot de passe
+TEMOIN_SESSION = f"__Host-{PREFIXE_PORTE}_session"  # le cookie de la session ouverte par ce mot de passe
+ACCES_SESSIONS = _lu("chemins", "etat", f"/var/lib/{PREFIXE_PORTE}-taches", _PORTE) + "/sessions.json"  # les sessions ouvertes : l'empreinte de leur jeton, leur fin
 # Mode « delegue » : à qui demander [(hôte, port, chemin)], sous quel nom d'hôte, quel cookie porte la session, quel rôle ouvre la page.
-ACCES_ROUTES = tuple((str(r[0]), int(r[1]), str(r[2])) for r in _lu("acces", "routes", []) if isinstance(r, list) and len(r) == 3)
-ACCES_HOTE = _lu("acces", "hote", HOTE)
-ACCES_TEMOIN = _lu("acces", "temoin", "session")
-ACCES_ROLE = _lu("acces", "role", "")
-ACCES_CONNEXION = _lu("acces", "connexion", "")  # mode « delegue » : l'adresse où l'on se connecte au projet (un lien dans la page)
+ACCES_ROUTES = tuple((str(r[0]), int(r[1]), str(r[2])) for r in _lu("acces", "routes", [], _PORTE) if isinstance(r, list) and len(r) == 3)
+ACCES_HOTE = _lu("acces", "hote", HOTE, _PORTE)
+ACCES_TEMOIN = _lu("acces", "temoin", "session", _PORTE)
+ACCES_ROLE = _lu("acces", "role", "", _PORTE)
+ACCES_CONNEXION = _lu("acces", "connexion", "", _PORTE)  # mode « delegue » : l'adresse où l'on se connecte au projet (un lien dans la page)
 # L'identifiant du propriétaire : en mode « proprietaire », il n'y en a qu'un ; en mode « delegue », celui que rend le serveur du projet.
-PROPRIETAIRE = "proprietaire" if ACCES_MODE == "proprietaire" else (os.environ.get("ATBOARD_PROPRIETAIRE_ID", "").strip() or _lu("acces", "proprietaire", ""))
+PROPRIETAIRE = "proprietaire" if ACCES_MODE == "proprietaire" else (os.environ.get("ATBOARD_PROPRIETAIRE_ID", "").strip() or _lu("acces", "proprietaire", "", _PORTE))
 
 # ── Discord (facultatif) ───────────────────────────────────────────────────────────────────────
 

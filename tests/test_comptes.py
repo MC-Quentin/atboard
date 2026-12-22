@@ -265,6 +265,14 @@ class RemoteControl(Remplace):
         self.assertEqual([a[3] for a in self.appels], ["kill-server", "new-session", "display-message"])
         self.assertEqual(sorted(os.listdir(reglages.RC_DIR)), ["principal.pid", "second.pid"])
 
+    def test_un_compte_sans_serveur_ici(self):
+        with mock.patch.object(reglages, "RC_CAPACITY", {**reglages.RC_CAPACITY, "second": 0}):
+            with self.assertRaises(SystemExit):
+                self.lance("second", "start")
+            self.assertEqual(self.appels, [])
+            self.assertIn("capacite = 0", self.dits[0])
+            self.assertEqual(self.lance("second", "stop"), 0)  # celui d'avant ce réglage se ferme encore
+
     def test_arreter(self):
         self.reponses["kill-server"] = (1, "", "no server running")  # rien à fermer n'est pas une erreur
         self.assertEqual(self.lance("second", "stop"), 0)

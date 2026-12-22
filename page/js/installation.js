@@ -3,6 +3,8 @@
 export const INSTALLATION = {
   "version": "0.1.0",
   "projet": "Projet",
+  "projets": [],
+  "chez": false,
   "hote": "dev.example.org",
   "machine": "Machine",
   "prefixe": "atboard",

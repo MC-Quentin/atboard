@@ -374,6 +374,9 @@ class Reponse(unittest.TestCase):
                     self.assertLess(time.monotonic() - began, attente)
                     self.assertEqual((status, data["machine"], data["releve"]), (200, {"etat": "saturee"}, 5))
                     self.assertLess(abs(data["t"] - time.time()), 5)
+                en_route = service._mesure["cours"]
+                lent.set()  # la mesure bloquée finit ICI : plus tard, elle écrirait sa liste dans le test suivant
+                self.assertTrue(en_route.wait(10))
 
     def test_une_liste_en_echec_laisse_l_etat(self):
         with mock.patch.object(service, "construire", side_effect=RuntimeError("x")):

@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""L'installation d'atboard pour un projet, étape par étape : ce que lance `install.sh`.
+"""L'installation d'Atboard pour un projet, étape par étape : ce que lance `install.sh`.
 
     ATBOARD_CONFIG=/etc/atboard/<nom>.toml python3 installation/installer.py [--nginx] [--a-blanc]
 
@@ -173,6 +173,11 @@ def _minuteurs(m, e):
     m.lancer(["systemctl", "enable", "--now", *minuteurs], "les minuteurs ne s'activent pas")
     for compte, dossier in reglages.PROFILS.items():
         serveur = reglages.RC_UNITE.format(compte)
+        if not reglages.RC_CAPACITY[compte]:  # pas de sessions depuis l'app Claude ici ; celui d'avant ce réglage s'arrête
+            if m.sonder(["systemctl", "is-enabled", "--quiet", serveur], delai=20)[0] == 0:
+                m.lancer(["systemctl", "disable", "--now", serveur], "", tolere=True)
+            m.dit(f"le compte « {compte} » n'a pas de serveur ici (`capacite = 0`)")
+            continue
         e.actives.append(serveur)
         m.lancer(["systemctl", "enable", serveur], f"le serveur du compte « {compte} » ne s'active pas")
         if not m.existe(dossier):  # jamais connecté sur cette machine : il redémarrerait en boucle
@@ -255,14 +260,15 @@ def _rappels(m, avec_nginx):
     for compte in reglages.PROFILS:
         dossier = reglages.PROFILS[compte]
         avec = "" if dossier == reglages.CLAUDE_NATIF else f"CLAUDE_CONFIG_DIR={dossier} "
-        m.dit(f"· Claude Code, compte « {compte} » : `{avec}claude`, puis /login")
+        m.dit(f"· Claude Code, compte « {compte} » : `cd {reglages.MAIN} && {avec}claude` ; accepte de faire confiance au dossier, puis /login s'il n'est pas connecté")
+    m.dit("  Claude Code demande cette confiance une fois par dossier et par compte : sans elle, aucune tâche ne part")
     if reglages.CODEX_ACTIF:
         m.dit("· Codex (facultatif) : `codex login`")
     m.dit("· GitHub : `gh auth login`")
-    if reglages.ACCES_MODE == "proprietaire":
+    if reglages.ACCES_MODE == "proprietaire" and not reglages.CHEZ:
         m.dit(f"· le mot de passe de la page : `{os.path.basename(reglages.ATBOARD)} acces` (personne n'entre tant qu'il n'est pas choisi ; la même commande le change)")
     m.titre("À savoir")
-    m.dit(f"· la page : {reglages.ADRESSE_PAGE}" + ("" if avec_nginx else " — nginx n'a pas été touché : `--nginx` rend, vérifie et pose sa configuration"))
+    m.dit(f"· la page : {reglages.ADRESSE_PAGE}" + ("" if avec_nginx else f" — celle de {reglages.CHEZ}, où l'on choisit le projet : ni adresse, ni nginx, ni accès à régler ici" if reglages.CHEZ else " — nginx n'a pas été touché : `--nginx` rend, vérifie et pose sa configuration"))
     m.dit("· posés, pas activés (ils parlent dans Discord, ou font relire Codex) : " + ", ".join(f"`systemctl enable --now {unite(nom)}.timer`" for nom in A_LA_DEMANDE))
     plafond = (m.lire(f"{reglages.CGROUPS}/{reglages.SLICE}/memory.max") or "max").strip()
     if plafond == "max":
@@ -272,7 +278,7 @@ def _rappels(m, avec_nginx):
 
 def installer(m, avec_nginx=False):
     """Les constats, puis les gestes. 0 ; 1 si une installation à blanc a vu de quoi arrêter la vraie. Lève `Echec`."""
-    m.sortie(f"atboard {reglages.VERSION} — l'installation « {reglages.PREFIXE} » du projet {reglages.PROJET} ({os.path.abspath(reglages.CONFIG)})")
+    m.sortie(f"Atboard {reglages.VERSION} — l'installation « {reglages.PREFIXE} » du projet {reglages.PROJET} ({os.path.abspath(reglages.CONFIG)})")
     if m.a_blanc:
         m.sortie("À BLANC : rien n'est écrit, rien n'est lancé. « · » : ce qui serait fait.")
     m.titre("Ce qu'il faut à la machine")
@@ -297,12 +303,12 @@ def installer(m, avec_nginx=False):
     if manques:
         m.sortie(f"\n✗ {len(manques)} chose(s) à régler d'abord (les « ✗ » plus haut) : la vraie installation s'arrêterait avant de rien changer.")
         return 1
-    m.sortie("\nÀ blanc : rien n'a été changé." if m.a_blanc else f"\nInstallé : atboard {reglages.VERSION}, {reglages.ADRESSE_PAGE}.")
+    m.sortie("\nÀ blanc : rien n'a été changé." if m.a_blanc else f"\nInstallé : Atboard {reglages.VERSION}, {reglages.ADRESSE_PAGE}.")
     return 0
 
 
 def main(argv=None):
-    p = argparse.ArgumentParser(prog="install.sh", description="Installe atboard pour un projet (les réglages : --config).", add_help=False)
+    p = argparse.ArgumentParser(prog="install.sh", description="Installe Atboard pour un projet (les réglages : --config).", add_help=False)
     p.add_argument("--nginx", action="store_true")
     p.add_argument("--a-blanc", action="store_true")
     a = p.parse_args(argv)

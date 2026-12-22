@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# atboard — la page de CE dossier, à l'essai À CÔTÉ de celle qui est en service, qui ne bouge pas.
+# Atboard — la page de CE dossier, à l'essai À CÔTÉ de celle qui est en service, qui ne bouge pas.
 #
 #   sudo ./essai.sh [--config /etc/atboard/<nom>.toml] [--port 9443]         lance, ou relance après une modification
 #   sudo ./essai.sh [--config …] [--port …] stop

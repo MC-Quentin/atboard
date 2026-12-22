@@ -16,7 +16,10 @@ from atboard.socle import declaration, reglages
 DOSSIER = reglages.OUTIL + "/page"
 ROUTE = "/__versions/page/"
 TYPES = {"js": "text/javascript; charset=utf-8", "styles": "text/css; charset=utf-8"}
-CHEMIN = re.compile(rf"^{ROUTE}([0-9a-f]{{12}})/((js|styles)/[a-z]+\.(?:js|css))$")
+# Montrée chez une autre installation, la page dit son projet dans l'adresse de ses modules, qui s'importent l'un l'autre par une
+# adresse relative : celle-ci le garde (socle/voisins.py).
+A_NOUS = ROUTE + (f"~{reglages.PREFIXE}/" if reglages.CHEZ else "")
+CHEMIN = re.compile(rf"^{A_NOUS}([0-9a-f]{{12}})/((js|styles)/[a-z]+\.(?:js|css))$")
 GARDE = "private, max-age=31536000, immutable"
 INSTALLATION = "js/installation.js"
 STYLE = "styles/projet.css"
@@ -61,7 +64,7 @@ def contenu():
 
 def accueil():
     """index.html, ses adresses `js/…` et `styles/…` menées à la version servie."""
-    prefixe = f'="{ROUTE}{contenu()[0]}/'.encode()
+    prefixe = f'="{A_NOUS}{contenu()[0]}/'.encode()
     corps = _lire("index.html")
     for dossier in TYPES:
         corps = corps.replace(f'="{dossier}/'.encode(), prefixe + f"{dossier}/".encode())

@@ -5,6 +5,7 @@ import { branchByName, canWrite } from './branches.js';
 import { noter } from './brouillons.js';
 import { F } from './fiche.js';
 import { ICON } from './icones.js';
+import { vers } from './reglages.js';
 import { api } from './reseau.js';
 import { renderComposer } from './saisie.js';
 import { poids } from './textes.js';
@@ -15,7 +16,7 @@ let dernier = 0;
 
 export const jointesDe = (nom) => (jointes[nom] = jointes[nom] || []); // toujours le MÊME tableau : un transfert en cours y écrit
 const placeDe = (b) => (b.neuve ? '~' : b.tache.nom); // une tâche pas encore lancée range les siens en brouillon
-export const adresse = (place, nom) => `/__versions/jointe/${encodeURIComponent(place)}/${encodeURIComponent(nom)}`;
+export const adresse = (place, nom) => vers(`/__versions/jointe/${encodeURIComponent(place)}/${encodeURIComponent(nom)}`);
 const estImage = (nom) => /\.(jpg|png|webp|gif)$/.test(nom);
 
 // Un fichier déjà rangé, retrouvé après un rechargement ou rendu par un envoi manqué.

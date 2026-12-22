@@ -26,6 +26,14 @@ a{color:inherit}
 .brand svg{width:28px;height:28px;flex:none}
 .brand i{display:inline-block;margin-right:1px;font:800 18px/1 var(--mono);letter-spacing:.02em;font-style:normal;transform:skewX(-12deg);transform-origin:bottom;
   color:var(--dev);text-shadow:1.5px 0 0 color-mix(in srgb,var(--dev-2) 55%,transparent),0 0 12px color-mix(in srgb,var(--dev) 45%,transparent)}
+/* Changer de projet : le menu du système, étendu à tout le nom ; seules ses flèches se voient */
+.projets{flex:1;align-self:stretch;display:flex;align-items:center;min-width:44px;margin-left:-2px;color:var(--muted)}
+.projets svg{width:18px;height:18px;flex:none}
+.projets select{position:absolute;left:0;top:0;bottom:0;width:min(62%,340px);opacity:0;font-size:16px;cursor:pointer}
+.projets:focus-within svg{color:var(--text);outline:2px solid var(--accent);outline-offset:3px;border-radius:4px}
+.brand:has(+ .projets:not([hidden])){flex:0 1 auto}
+.brand:has(+ .projets:not([hidden]))>span{display:flex;align-items:baseline;min-width:0}
+.brand:has(+ .projets:not([hidden])) #projet{overflow:hidden;text-overflow:ellipsis}
 .icon-btn{width:44px;height:44px;border:0;border-radius:12px;background:transparent;display:grid;place-items:center;cursor:pointer;flex:none}
 .icon-btn:active{background:var(--surface-2)}
 .icon-btn svg{width:20px;height:20px}
