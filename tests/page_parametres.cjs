@@ -2,7 +2,7 @@
 const path = require('path'), { finir, ouvrir, rendre, souffle } = require('./page_faux.cjs'), projet = require('./page_donnees.cjs');
 const page = path.resolve(process.argv[2]), parcours = process.argv[3], envois = [];
 const attendre = globalThis.setTimeout;
-globalThis.setTimeout = (f, ms, ...x) => attendre(f, ms === 3000 ? 5 : ms, ...x); // le regard sur un projet qui s'ajoute : tout de suite
+globalThis.setTimeout = (f, ms, ...x) => attendre(f, ms === 3000 ? 5 : ms, ...x); // le regard sur un geste en route : tout de suite
 const comptes = [
   { id: 'principal', genre: 'claude', nom: 'Principal', sigle: 'Pri', connecte: true, offre: 'max', en_cours: null },
   { id: 'gem', genre: 'gemini', nom: 'Gemini <b>', sigle: 'Gem', connecte: false, retirable: true, en_cours: null },
@@ -10,7 +10,10 @@ const comptes = [
   { id: 'github', genre: 'github', nom: 'GitHub', connecte: true, qui: 'moi', en_cours: null }];
 const regles = { projets: [{ id: 'atboard', nom: 'Un', github: 'exemple/un', depot: '/srv/un', porte: true, retirable: false }, { id: 'deux', nom: 'Deux', github: 'exemple/deux', depot: '/srv/deux', porte: false, retirable: true }], geste: null, ici: 'atboard' };
 const jours = { principal: { '2026-01-10': { taches: [3e6, 6], relectures: [1e6, 2] }, '2026-01-12': { taches: [1e6, 2.5], autres: [5e5, null] }, '2025-12-01': { taches: [9e9, 900] } }, gem: { '2026-01-12': { taches: [2e6, null] } } };
-const outil = { etat: 'nouvelle', version: '0.1.0', commit: 'abcdef12', date: 1767225600, nombre: 3, titres: ['Neuf <i>', 'Autre'], plus_recente: '0.2.0', commande: 'cd /srv/atboard && git pull', services: [{ nom: 'Page', etat: 'ok', depuis: 1767225600 }, { nom: 'Ménage', etat: 'echec', depuis: null }] };
+const outil = { etat: 'nouvelle', version: '0.1.0', commit: 'abcdef12', date: 1767225600, nombre: 3, titres: ['Neuf <i>', 'Autre'], plus_recente: '0.2.0', installee: true, par_le_projet: parcours === 'fixee', geste: null, publication: null, services: [{ nom: 'Page', etat: 'ok', depuis: 1767225600 }, { nom: 'Ménage', etat: 'echec', depuis: null }] };
+const attente = { derniere: '0.1.0', nombre: 2, branches: 2, titres: ['Neuf', 'Autre'], commit: 'f'.repeat(40), tests: parcours === 'rouge' ? 'echec' : 'verts', choix: { corrective: '0.1.1', classique: '0.2.0', principale: '1.0.0' } };
+if (['publier', 'rouge'].includes(parcours)) Object.assign(outil, { etat: 'a_jour', plus_recente: '', publication: attente });
+let refusee = false; // la première publication : main a changé
 
 const repondre = (url, opts) => {
   const corps = opts && opts.body ? JSON.parse(opts.body) : null, route = url.split('/').at(-1);
@@ -19,7 +22,17 @@ const repondre = (url, opts) => {
   if (url === '/traitements.json') return rendre(projet.traitements());
   if (route === 'connexions') return rendre({ comptes });
   if (route === 'usage') return rendre({ jour: '2026-01-12', releve: 1768200000, jours });
-  if (route === 'outil') return rendre(outil);
+  if (route === 'outil') {
+    const g = outil.geste;
+    if (g && g.etat === 'en_cours') { g.vu += 1; if (g.vu === 2) return Promise.reject(new Error('coupé')); if (g.vu > 3) Object.assign(g, parcours === 'ratee' ? { etat: 'echec', raison: "la page ne répond pas ; l'ancienne version est toujours en service" } : { etat: 'ok' }); }
+    return rendre(outil);
+  }
+  if (route === 'mettre-a-jour') { outil.geste = { etat: 'en_cours', version: corps.version, vu: 0 }; return rendre({ etat: 'en_cours' }, 202); }
+  if (route === 'publier') {
+    if (!refusee) { refusee = true; return rendre({ erreur: 'main a changé entre-temps' }, 400); }
+    outil.publication = { ...attente, derniere: corps.version, nombre: 0, branches: 0, titres: [] };
+    return rendre({ version: corps.version });
+  }
   if (route === 'compte') return corps.sigle === 'Pri' ? rendre({ erreur: '« Pri » est déjà le sigle de Principal' }, 400) : rendre({ compte: 'x' });
   if (route === 'projets') { const g = regles.geste; if (g && g.etat === 'en_cours' && ++g.vu > 2) g.etat = 'ok'; return rendre(regles); }
   if (route === 'projet') { regles.geste = { etat: 'en_cours', projet: corps.github || corps.retirer, vu: 0 }; return rendre({ etat: 'en_cours' }, 202); }
@@ -87,7 +100,44 @@ finir(async () => {
     window.sessionStorage.setItem('atboard-reglages', 'version');
     (await module('parametres')).reprendreReglages(); // la page rechargée rouvre son volet
     await souffle(20);
-    return { version: dit($('#version h4')), dit: dit($('#version .chip')), titres: tous('.nouveautes li').map(dit), commande: dit($('.court code')), services: tous('#version .raccord').map(dit), onglet: !!$('#sheet-tabs [data-volet="version"] .pastille'), reste: window.sessionStorage.getItem('atboard-reglages') };
+    const vu = { dit: dit($('#version .chip')), titres: tous('.nouveautes li').map(dit), bouton: dit($('[data-regler="version-installer"]')), services: tous('#version .raccord').map(dit), onglet: !!$('#sheet-tabs [data-volet="version"] .pastille'), reste: window.sessionStorage.getItem('atboard-reglages') };
+    await clic('[data-regler="version-installer"]');
+    vu.envoi = envois.at(-1);
+    vu.pendant = [dit($('#version .suivi')), relue];
+    await souffle(80);
+    vu.apres = [relue, window.sessionStorage.getItem('atboard-reglages')];
+    return vu;
+  }
+  if (parcours === 'ratee') {
+    await volet('version');
+    await clic('[data-regler="version-installer"]');
+    await souffle(80);
+    return { raison: dit($('#version .refus')), bouton: dit($('[data-regler="version-installer"]')), relue };
+  }
+  if (parcours === 'fixee') {
+    await volet('version');
+    return { note: dit($('#version .note')), boutons: tous('#version .btn').map(dit) };
+  }
+  if (parcours === 'publier' || parcours === 'rouge') {
+    await volet('version');
+    const vu = { ferme: dit($('#v-monter')) };
+    await clic('#v-monter');
+    if (parcours === 'rouge') return { dit: dit($('#version .note.ko')), eteint: $('#v-publier').disabled };
+    vu.ouvert = document.activeElement.id;
+    vu.niveaux = tous('.niveaux label').map(dit);
+    vu.boutons = [dit($('#v-publier'))];
+    ecrire('#n-principale', 'principale', 'change');
+    vu.boutons.push(dit($('#v-publier')));
+    await clic('#v-publier');
+    await souffle(20);
+    vu.refus = dit($('#sheet-err span'));
+    vu.garde = dit($('#v-publier'));
+    await clic('#v-publier');
+    await souffle(20);
+    vu.envoi = envois.at(-1);
+    vu.dit = dit($('#toast'));
+    vu.reste = dit($('#version .note'));
+    return vu;
   }
   // Confier la suite d'une tâche à un autre compte, puis préparer une tâche pour un compte qui n'a pas de liste de modèles.
   const { openBranch } = await module('fiche'), B = `tache/${projet.B}`, vu = {};

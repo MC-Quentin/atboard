@@ -242,7 +242,7 @@ Vides : la page ne suit pas l'installation.
 
 - `depot` (défaut vide) : le dépôt GitHub d'Atboard (`compte/depot`) où la page cherche une version plus récente que
   celle qui tourne. Vide : celui du clone d'où `install.sh` a été lancé. Un autre installateur note lui-même ce qu'il a
-  posé, dans `source.json` à la racine de la version : `{"depot": "compte/depot", "commit": "<les 40 caractères>"}`. Sans ce
+  posé, dans `source.json` à la racine de la version : `{"depot": "compte/depot", "commit": "<les 40 caractères>", "version": "0.2.0"}`. Sans ce
   fichier, la page dit qu'elle ne sait pas.
 
 ## `[modules]`

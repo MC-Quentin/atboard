@@ -11,19 +11,18 @@ La page lance ces deux gestes dans une unité à part (versions/parametres.py), 
 d'un identifiant : le clone passe par `gh`, avec le compte GitHub de la machine."""
 
 import argparse
-import fcntl
 import json
 import os
 import re
 import subprocess
 import sys
-import time
 
-from atboard.socle import commun, connecteurs, depot, reglages, systeme, voisins
+from atboard.socle import commun, connecteurs, depot, gestes, reglages, systeme, voisins
 
 MARQUE = "# Ajouté depuis la page d'Atboard, qui peut aussi le retirer."
 DEPOT_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9_][A-Za-z0-9._-]{0,99}")
 CLONE, INSTALLATION = 900, 900  # s
+GESTE = gestes.Geste("projets", "projet")  # où en est le dernier ajout, ou le dernier retrait
 
 
 class Rate(Exception):
@@ -65,39 +64,6 @@ def lister():
     if not out:  # ses réglages sont ailleurs que dans le dossier commun : un essai
         out = [{"id": reglages.PREFIXE, "nom": reglages.PROJET, "depot": reglages.MAIN, "github": reglages.DEPOT_GITHUB, "porte": True, "retirable": False}]
     return sorted(out, key=lambda x: (not x["porte"], x["nom"].lower()))
-
-
-def _fiche():
-    return reglages.STATE + "/projets.json"
-
-
-def noter(etat, projet, raison=None):
-    commun.ecrire_json(_fiche(), {"etat": etat, "projet": projet, "raison": raison, "t": int(time.time())})
-
-
-def _verrou():
-    return reglages.STATE + "/projets.lock"
-
-
-def _tenu():
-    try:
-        with open(_verrou()) as f:
-            fcntl.flock(f, fcntl.LOCK_SH | fcntl.LOCK_NB)
-    except BlockingIOError:
-        return True
-    except OSError:
-        pass
-    return False
-
-
-def en_cours():
-    """{etat: en_cours | ok | echec, projet, raison, t} du dernier geste, ou None. Un geste dont plus personne ne tient le verrou est mort."""
-    vu = commun.lire_json(_fiche())
-    if not vu.get("etat"):
-        return None
-    if vu["etat"] == "en_cours" and time.time() - (vu.get("t") or 0) > 30 and not _tenu():
-        return {**vu, "etat": "echec", "raison": "le geste s'est interrompu : relance-le"}
-    return vu
 
 
 # ── Ajouter ───────────────────────────────────────────────────────────────────────────────────
@@ -236,29 +202,27 @@ def retirer(prefixe):
 
 def cmd_projet(argv):
     p = argparse.ArgumentParser(prog=commun.nommer("atboard projet"))
-    gestes = p.add_subparsers(dest="geste", required=True)
-    neuf = gestes.add_parser("ajouter")
+    sous = p.add_subparsers(dest="geste", required=True)
+    neuf = sous.add_parser("ajouter")
     neuf.add_argument("depot", help="« compte/depot » sur GitHub")
     neuf.add_argument("--nom", default="", help="celui que la page affiche ; sinon celui du dépôt")
     neuf.add_argument("--dossier", default="", help="où le cloner, ou le clone qui est déjà là ; sinon à côté de celui de ce projet")
-    gestes.add_parser("retirer").add_argument("projet", help="son préfixe")
+    sous.add_parser("retirer").add_argument("projet", help="son préfixe")
     a = p.parse_args(argv)
     if not reglages.CONFIG:
         commun.die("aucun fichier de réglages : cette commande ajoute un projet à une installation.")
     cible = a.depot if a.geste == "ajouter" else a.projet
-    os.makedirs(reglages.STATE, mode=0o755, exist_ok=True)
-    with open(_verrou(), "w") as f:
-        try:
-            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError:
-            commun.die("un projet est déjà en train de s'ajouter ou de se retirer.", 1)
-        noter("en_cours", cible)
-        try:
-            fait = ajouter(a.depot, a.nom, a.dossier) if a.geste == "ajouter" else retirer(a.projet)
-        except (Rate, OSError, subprocess.SubprocessError) as exc:
-            raison = str(exc) if isinstance(exc, Rate) else f"{type(exc).__name__}"
-            noter("echec", cible, raison)
-            commun.die(raison, 1)
-        noter("ok", fait or cible)
+    try:
+        with GESTE.tenir():
+            GESTE.noter("en_cours", cible)
+            try:
+                fait = ajouter(a.depot, a.nom, a.dossier) if a.geste == "ajouter" else retirer(a.projet)
+            except (Rate, OSError, subprocess.SubprocessError) as exc:
+                raison = str(exc) if isinstance(exc, Rate) else f"{type(exc).__name__}"
+                GESTE.noter("echec", cible, raison)
+                commun.die(raison, 1)
+            GESTE.noter("ok", fait or cible)
+    except gestes.Occupe:
+        commun.die("un projet est déjà en train de s'ajouter ou de se retirer.", 1)
     print(f"Projet « {fait} » ajouté." if fait else f"Projet « {a.projet} » retiré : son dépôt, ses worktrees et son état restent.")
     return 0

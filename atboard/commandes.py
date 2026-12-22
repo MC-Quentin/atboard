@@ -46,6 +46,8 @@
                                   que son empreinte
   atboard installer [--pr N]      (la page seulement, au geste du propriétaire) met en service l'installation que décrit
                                   le dépôt du projet
+  atboard mettre-a-jour <version>
+                                  (la page seulement, au geste du propriétaire) installe cette version publiée de l'outil
 
 Crochets de Claude Code (.claude/settings.json du dépôt principal) :
   atboard hook-create             WorktreeCreate : worktree de la tâche, branche tache/<nom> depuis origin/main, fichiers
@@ -86,6 +88,7 @@ COMMANDES = {
     "installer": "outil.installer:cmd_installer",
     "acces": "versions.mot_de_passe:cmd_acces",
     "projet": "outil.projets:cmd_projet",
+    "mettre-a-jour": "outil.miseajour:cmd_mettre_a_jour",
     "hook-create": "taches.worktrees:cmd_hook_create",
     "hook-remove": "taches.worktrees:cmd_hook_remove",
     "hook-demande": "taches.attente:cmd_hook_demande",

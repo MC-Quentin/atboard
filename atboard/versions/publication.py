@@ -1,0 +1,86 @@
+"""« Monter une version » : publier ce qui a été fusionné depuis la dernière, au geste du propriétaire.
+
+Une version est une étiquette `vX.Y.Z` sur un commit de `main`, avec ses notes : une « release » de GitHub, posée d'un seul geste. Aucun
+commit n'est ajouté à `main`, qui peut donc n'accepter que des PR. Toutes les installations de l'outil la voient ensuite
+(outil/nouveaute.py) et leur propriétaire s'y met d'un bouton.
+
+Seul qui tient le dépôt de l'outil le peut : le compte GitHub de la machine doit avoir le droit d'y pousser. Ailleurs, la page n'en dit
+rien. Ce qui part est ce que la page a montré : le numéro et le commit reviennent avec la demande, et tout est redemandé à GitHub."""
+
+import re
+import subprocess
+
+from atboard.outil import nouveaute
+from atboard.relecture import passe
+from atboard.socle import depot, reglages
+from atboard.versions import gardees
+
+NIVEAUX = ("corrective", "classique", "principale")
+NUMERO_PR = re.compile(r"\(#\d+\)$")
+
+
+def suivante(numero, niveau):
+    a, b, c = map(int, numero.split("."))
+    return {"corrective": f"{a}.{b}.{c + 1}", "classique": f"{a}.{b + 1}.0", "principale": f"{a + 1}.0.0"}[niveau]
+
+
+def _tests(ou, commit):
+    """Les contrôles GitHub de ce commit : « verts » (ou aucun), « en_cours », « echec » ; None si GitHub ne répond pas."""
+    lus = depot.gh("api", f"repos/{ou}/commits/{commit}/check-runs?per_page=100", "--jq", "[.check_runs[] | {status, conclusion}]")
+    if not isinstance(lus, list):
+        return None
+    finis = [x.get("conclusion") for x in lus if x.get("status") == "completed"]
+    return "echec" if set(finis) - {"success", "neutral", "skipped"} else "en_cours" if len(finis) < len(lus) else "verts"
+
+
+def _attend():
+    """(ce que la page montre, tous les titres) ; (None, []) : ce n'est pas à nous de publier, ou GitHub ne répond pas."""
+    ou = nouveaute.chez()
+    if not ou or depot.gh("api", f"repos/{ou}", "--jq", ".permissions.push") is not True:
+        return None, []
+    publiees = nouveaute.publiees(ou)
+    if not publiees:  # la toute première se pose à la main : rien ici ne dirait de quel numéro partir
+        return None, []
+    derniere = next(iter(publiees))
+    lu = nouveaute.comparer(ou, f"v{derniere}", "main")
+    if lu is None:
+        return None, []
+    tests = _tests(ou, lu["tete"]) if lu["nombre"] else "verts"
+    if tests is None:
+        return None, []
+    return {"derniere": derniere, "nombre": lu["nombre"], "branches": sum(bool(NUMERO_PR.search(x)) for x in lu["sujets"]), "titres": nouveaute.titres(lu["sujets"]),
+            "commit": lu["tete"], "tests": tests, "choix": {n: suivante(derniere, n) for n in NIVEAUX}}, lu["sujets"]  # fmt: skip
+
+
+def constater():
+    """{derniere, nombre, branches, titres, commit, tests, choix: {niveau: numéro}} de ce qui attend une version, ou None."""
+    return _attend()[0]
+
+
+def publier(data):
+    """(le numéro publié, None), ou (None, pourquoi pas)."""
+    niveau = data.get("niveau")
+    if niveau not in NIVEAUX:
+        return None, "une version est corrective, classique ou principale"
+    vu, sujets = _attend()
+    if not vu:
+        return None, "GitHub ne répond pas, ou le compte GitHub de la machine n'a pas le droit de publier"
+    if not vu["nombre"]:
+        return None, f"rien n'a été fusionné depuis la {vu['derniere']}"
+    numero = vu["choix"][niveau]
+    if (data.get("version"), data.get("commit")) != (numero, vu["commit"]):
+        return None, "main a changé entre-temps : relis ce que cette version emporte"
+    if vu["tests"] != "verts":
+        return None, "les tests de main échouent" if vu["tests"] == "echec" else "les tests de main tournent encore"
+    notes = "\n".join(f"- {x}" for x in sujets) + "\n"
+    try:
+        passe.controler(notes)
+    except RuntimeError as exc:
+        return None, str(exc)
+    fait = subprocess.run(["gh", "release", "create", f"v{numero}", f"--repo={nouveaute.chez()}", f"--target={vu['commit']}", f"--title=Atboard {numero}", "--notes-file=-"],
+                          input=notes, cwd=reglages.MAIN, capture_output=True, text=True, timeout=90)  # fmt: skip
+    if fait.returncode:
+        return None, (fait.stderr or fait.stdout).strip()[-300:] or "publication refusée"
+    nouveaute.oublier()
+    gardees.expire_payload()
+    return numero, None

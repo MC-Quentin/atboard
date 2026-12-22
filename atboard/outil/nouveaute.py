@@ -1,71 +1,98 @@
-"""La version de l'outil qui tourne ici : laquelle, si une plus récente existe, et si ce qu'elle a posé sur la machine va bien.
+"""La version de l'outil qui tourne ici : laquelle, si une plus récente est publiée, et si ce qu'elle a posé sur la machine va bien.
 
-À ne pas confondre avec version.py, qui suit ce que le dépôt du PROJET dit de son installation. Ici, on compare le commit installé à
-la branche `main` du dépôt de l'outil, sur GitHub, une fois par heure. Le commit est celui que l'installateur a noté à la racine
-de la version (`source.json` : {depot, commit, dossier, t}) ; lancé depuis un clone, celui du clone. Rien ne se met à jour d'ici : la page le dit, et donne la commande."""
+À ne pas confondre avec version.py, qui suit ce que le dépôt du PROJET dit de son installation. Ici, on compare le commit installé à la
+dernière version PUBLIÉE : l'étiquette `vX.Y.Z` la plus haute du dépôt de l'outil, sur GitHub, demandée une fois par heure. Une branche
+fusionnée n'est donc proposée à personne tant qu'aucune version ne la porte (versions/publication.py la publie). Le commit est celui que
+l'installateur a noté à la racine de la version (`source.json` : {depot, commit, version, t}) ; lancé depuis un clone, celui du clone.
+Rien ne se met à jour seul : la page le dit, et son bouton lance miseajour.py."""
 
-import base64
-import os
 import re
-import shlex
 import subprocess
 import time
 
 from atboard.socle import commun, depot, reglages
 
 SOURCE = "source.json"  # écrit par installation/installer.py
-GARDE, ESSAI_SUIVANT = 3600, 600  # s entre deux demandes à GitHub ; après un échec
+GARDE, ESSAI_SUIVANT, FRAIS = 3600, 600, 10  # s entre deux demandes à GitHub ; après un échec ; quand on regarde le volet
 TITRES = 6
 DEPOT_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]*/[\w.-]+")
-_vu = {"cle": None, "jusqua": 0.0, "dit": None}
+ETIQUETTE = re.compile(r"v(\d{1,6})\.(\d{1,6})\.(\d{1,6})")
+_vu = {"cle": None, "a": 0.0, "dit": None}
 
 
 def posee():
-    """{depot, commit, dossier, t} de ce qui tourne ; vide si on ne le sait pas."""
+    """{depot, commit, version, t} de ce qui tourne ; vide si on ne le sait pas."""
     if reglages.INSTALLE:
         return commun.lire_json(f"{reglages.OUTIL}/{SOURCE}")
-    commit = (depot.essayer("rev-parse", "HEAD", cwd=reglages.OUTIL) or "").strip()
-    trouve = re.search(r"github\.com[:/]([\w.-]+/[\w.-]+?)(?:\.git)?/?$", (depot.essayer("remote", "get-url", "origin", cwd=reglages.OUTIL) or "").strip())
-    return {"commit": commit, "depot": trouve[1] if trouve else "", "dossier": reglages.OUTIL}
+    dit = lambda *args: (depot.essayer(*args, cwd=reglages.OUTIL) or "").strip()  # noqa: E731
+    trouve = re.search(r"github\.com[:/]([\w.-]+/[\w.-]+?)(?:\.git)?/?$", dit("remote", "get-url", "origin"))
+    return {"commit": dit("rev-parse", "HEAD"), "depot": trouve[1] if trouve else "", "version": depot.numero(dit(*depot.DECRIRE))}
 
 
-def _version(ou):
-    """Le numéro que porte la dernière version, ou « »."""
-    lu = depot.gh("api", f"repos/{ou}/contents/VERSION?ref=main")
-    try:
-        return base64.b64decode(lu["content"]).decode().strip()[:20]
-    except (TypeError, KeyError, ValueError):
-        return ""
+def chez():
+    """« compte/depot » de l'outil, où ses versions se publient ; vide si on ne le sait pas."""
+    ou = reglages.OUTIL_DEPOT or str(posee().get("depot") or "")
+    return ou if DEPOT_RE.fullmatch(ou) else ""
+
+
+# ── Ce que dit GitHub ─────────────────────────────────────────────────────────────────────────
+
+
+def publiees(ou):
+    """{numéro: commit} des versions publiées, la plus haute en tête ; None si GitHub ne répond pas."""
+    lu = depot.gh("api", f"repos/{ou}/tags?per_page=100", "--jq", "[.[] | {nom: .name, commit: .commit.sha}]")
+    if not isinstance(lu, list):
+        return None
+    trouvees = {tuple(map(int, m.groups())): x["commit"] for x in lu if (m := ETIQUETTE.fullmatch(str(x.get("nom")))) and reglages.SHA_RE.match(str(x.get("commit")))}
+    return {".".join(map(str, rang)): trouvees[rang] for rang in sorted(trouvees, reverse=True)}
+
+
+def comparer(ou, de, a):
+    """{nombre, sujets, tete} de ce que `a` a de plus que `de`, le plus récent d'abord ; None si GitHub ne répond pas."""
+    lu = depot.gh("api", f"repos/{ou}/compare/{de}...{a}", "--jq", "{nombre: .ahead_by, tete: .commits[-1].sha, sujets: [.commits[].commit.message | split(\"\\n\")[0]]}")
+    if not isinstance(lu, dict) or not isinstance(lu.get("nombre"), int):
+        return None
+    return {"nombre": lu["nombre"], "sujets": [str(x) for x in reversed(lu.get("sujets") or [])], "tete": str(lu.get("tete") or "")}
+
+
+def titres(sujets):
+    """Les premiers, sans leur numéro de PR."""
+    return [re.sub(r"\s*\(#\d+\)$", "", x) for x in sujets[:TITRES]]
 
 
 def _demander(ou, commit):
-    """{etat, nombre, titres, version} d'après GitHub ; None s'il ne répond pas."""
-    lu = depot.gh("api", f"repos/{ou}/compare/{commit}...main", "--jq", "{status, ahead_by, sujets: [.commits[].commit.message | split(\"\\n\")[0]]}")
-    if not isinstance(lu, dict) or not isinstance(lu.get("ahead_by"), int):
+    """{etat, nombre, titres, plus_recente} d'après GitHub ; None s'il ne répond pas."""
+    trouvees = publiees(ou)
+    if trouvees is None:
         return None
-    if not lu["ahead_by"]:
-        return {"etat": "a_jour", "nombre": 0, "titres": [], "version": ""}
-    titres = [re.sub(r"\s*\(#\d+\)$", "", str(x)) for x in reversed(lu.get("sujets") or [])][:TITRES]
-    return {"etat": "nouvelle", "nombre": lu["ahead_by"], "titres": titres, "version": _version(ou)}
+    derniere = next(iter(trouvees), "")
+    rien = {"etat": "a_jour", "nombre": 0, "titres": [], "plus_recente": ""}
+    if not derniere or trouvees[derniere] == commit:
+        return rien
+    lu = comparer(ou, commit, f"v{derniere}")
+    if lu is None:
+        return None
+    # Rien de plus que nous : installée depuis main, elle est en avance sur la dernière publiée.
+    return {"etat": "nouvelle", "nombre": lu["nombre"], "titres": titres(lu["sujets"]), "plus_recente": derniere} if lu["nombre"] else rien
 
 
-def constater():
-    """Ce que la page en dit : {etat: a_jour | nouvelle | inconnu, version, commit, date, nombre, titres, plus_recente, commande}."""
-    ici = posee()
-    ou, commit = reglages.OUTIL_DEPOT or str(ici.get("depot") or ""), str(ici.get("commit") or "")
-    dit = {"etat": "inconnu", "version": reglages.VERSION, "commit": commit[:8], "date": ici.get("t"), "nombre": 0, "titres": [], "plus_recente": "", "commande": ""}
-    if not DEPOT_RE.fullmatch(ou) or not reglages.SHA_RE.match(commit):
+def oublier():
+    """Une version vient d'être publiée d'ici : la prochaine demande la voit."""
+    _vu.update(cle=None)
+
+
+def constater(frais=False):
+    """Ce que la page en dit : {etat: a_jour | nouvelle | inconnu, version, commit, date, nombre, titres, plus_recente}. `frais` : quelqu'un
+    regarde, la réponse d'il y a une heure ne suffit pas."""
+    ici, ou = posee(), chez()
+    commit = str(ici.get("commit") or "")
+    dit = {"etat": "inconnu", "version": str(ici.get("version") or reglages.VERSION), "commit": commit[:8], "date": ici.get("t"), "nombre": 0, "titres": [], "plus_recente": ""}
+    if not ou or not reglages.SHA_RE.match(commit):
         return dit
-    if _vu["cle"] != (ou, commit) or time.monotonic() > _vu["jusqua"]:
-        trouve = _demander(ou, commit)
-        _vu.update(cle=(ou, commit), dit=trouve, jusqua=time.monotonic() + (GARDE if trouve else ESSAI_SUIVANT))
-    if not _vu["dit"]:
-        return dit
-    dit.update({k: _vu["dit"][k] for k in ("etat", "nombre", "titres")}, plus_recente=_vu["dit"]["version"])
-    if dit["etat"] == "nouvelle" and not reglages.OUTIL_INSTALLE and reglages.CONFIG:  # sinon, c'est le dépôt du projet qui fixe la version
-        dossier = ici.get("dossier") or ""
-        dit["commande"] = f"{f'cd {shlex.quote(dossier)} && ' if dossier and os.path.isdir(dossier) else ''}git pull && ./install.sh --config {shlex.quote(os.path.abspath(reglages.CONFIG))}"
-    return dit
+    garde = FRAIS if frais else GARDE if _vu["dit"] else ESSAI_SUIVANT
+    if _vu["cle"] != (ou, commit) or time.monotonic() > _vu["a"] + garde:
+        _vu.update(cle=(ou, commit), dit=_demander(ou, commit), a=time.monotonic())
+    return {**dit, **(_vu["dit"] or {})}
 
 
 # ── Ce qui tourne ─────────────────────────────────────────────────────────────────────────────

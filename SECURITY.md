@@ -10,7 +10,7 @@ public et n'en parle pas dans une PR.
 
 Dis, autant que tu le peux :
 
-- la version (`VERSION`) et le mode d'accès de l'installation (`[acces] mode`) ;
+- la version (« Réglages », « Version ») et le mode d'accès de l'installation (`[acces] mode`) ;
 - ce qu'il faut pour en profiter : être sur un réseau autorisé ou non, avoir une session ou non, être le propriétaire
   ou non ;
 - les étapes pour la reproduire, et ce qu'elle permet.
@@ -24,7 +24,7 @@ Seule la dernière version publiée reçoit des corrections.
 - Lire des données du projet ou une conversation, ou déclencher une action, **sans session**.
 - Atteindre la page ou ses données **depuis un réseau qui n'est pas autorisé** (`[page] reseaux`).
 - En accès délégué, **agir sans être le propriétaire** : lancer une tâche, écrire à un agent, répondre à une demande,
-  fusionner, installer, ajouter un compte ou un projet.
+  fusionner, installer, mettre à jour l'outil, en publier une version, ajouter un compte ou un projet.
 - **Depuis un autre site** ouvert dans le même navigateur, ou depuis le code d'un commit servi à l'adresse de l'app :
   lire la page ou lui faire faire une action.
 - Faire exécuter du code **hors de la session d'un agent** par un texte que l'outil reçoit : un nom de tâche, un
@@ -34,7 +34,7 @@ Seule la dernière version publiée reçoit des corrections.
 - Écrire ou lire **hors des dossiers prévus** : par un fichier joint, un nom de tâche, une route.
 - Un **identifiant ou un jeton de session** qui se retrouve dans un fichier, un journal ou une réponse.
 - Contourner le mot de passe ou son frein aux essais répétés ; garder une session après un changement de mot de passe.
-- **Fusionner autre chose** que ce que la page a montré et vérifié.
+- **Fusionner, installer ou publier autre chose** que ce que la page a montré et vérifié.
 
 ## Ce qui n'en est pas une
 
@@ -45,6 +45,8 @@ Ces points sont voulus, et dits dans la documentation. Ils restent des limites �
 - **La v0.1 tourne en root**, agents compris. Tourner sans root est prévu.
 - **Sans session, depuis les réseaux autorisés**, se lisent : la page sans donnée, ses réglages d'affichage
   (`js/installation.js`) et ce qui tourne sur la machine (`/traitements.json`).
+- **« Mettre à jour » exécute en root le code du dépôt de l'outil**, à l'étiquette de la version choisie, comme le ferait
+  `git pull` puis `./install.sh`. Qui peut pousser dans ce dépôt peut donc publier ce que tu installeras.
 - **Un module du projet** tourne avec les droits de l'outil : c'est du code que le propriétaire a choisi de brancher.
 - **Ce que fait un agent** dans son worktree (ce qu'il lit, écrit, pousse sur GitHub) relève de Claude Code, de ses
   autorisations et du compte connecté par `gh`, pas d'Atboard.

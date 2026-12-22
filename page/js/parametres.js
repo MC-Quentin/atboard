@@ -3,16 +3,18 @@ import { $, esc } from './base.js';
 import { fermerCompte, garderCompte, montrerComptes, ouvrirCompte, retirerCompte } from './connexions.js';
 import { D } from './etat.js';
 import { openSheet } from './fiche.js';
+import { ancienne } from './outil.js';
 import { ajouterProjet, demanderRetrait, montrerProjets, retirerProjet } from './projets.js';
 import { cle } from './reglages.js';
 import { changerDuree, montrerUsage } from './usage.js';
-import { montrerVersion } from './version.js';
+import { annulerVersion, mettreAJour, monterVersion, montrerVersion, publierVersion } from './version.js';
 
 const VOLETS = { comptes: ['Comptes', montrerComptes], usage: ['Utilisation', montrerUsage], projets: ['Projets', montrerProjets], version: ['Version', montrerVersion] };
 const REPRISE = cle('reglages'); // le volet à rouvrir une fois la page rechargée
 
-// Une version plus récente existe, ou celle du projet attend d'être installée : le bouton le dit, et le volet qui l'explique.
-const neuve = () => !!(D && (D.nouveaute || D.outil && ['attente', 'echec'].includes(D.outil.etat)));
+// Une version plus récente existe, celle du projet attend d'être installée, ou cette page date d'avant la dernière : le bouton le dit, et
+// le volet qui l'explique.
+const neuve = () => !!(D && (D.nouveaute || ancienne() || D.outil && ['attente', 'echec'].includes(D.outil.etat)));
 
 export function renderPastille() {
   const btn = $('#reglages'), oui = neuve();
@@ -36,7 +38,8 @@ export function ouvrirReglages(volet = 'comptes') {
 const GESTES = {
   volet: (el) => { montrer(el.dataset.volet); $('#sheet-tabs [aria-pressed="true"]')?.focus(); },
   'compte-ouvrir': ouvrirCompte, 'compte-fermer': fermerCompte, 'compte-garder': garderCompte, 'compte-retirer': retirerCompte,
-  duree: changerDuree, 'projet-ajouter': ajouterProjet, 'projet-demander': demanderRetrait, 'projet-retirer': retirerProjet
+  duree: changerDuree, 'projet-ajouter': ajouterProjet, 'projet-demander': demanderRetrait, 'projet-retirer': retirerProjet,
+  'version-installer': mettreAJour, 'version-monter': monterVersion, 'version-annuler': annulerVersion, 'version-publier': publierVersion
 };
 export const regler = (el) => GESTES[el.dataset.regler](el);
 

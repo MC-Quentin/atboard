@@ -197,9 +197,10 @@ atboard acces
 - pose un plafond de mémoire à la tranche des agents, pour que la machine reste debout quand ils s'emballent :
   `systemctl set-property agents.slice MemoryHigh=… MemoryMax=…`.
 
-**Mettre à jour** : `git pull` dans le clone, puis la même commande `./install.sh`. Les trois dernières versions
-restent sur la machine. La page dit quand une version plus récente existe : une pastille sur « Réglages », et la commande
-à lancer dans son volet « Version ».
+**Mettre à jour** : quand une version plus récente est publiée, une pastille paraît sur « Réglages ». Dans son volet
+« Version », « Mettre à jour » l'installe et recharge la page dessus. Si elle ne démarre pas, l'ancienne reprend ; les
+trois dernières restent sur la machine. À la main : `git pull` dans le clone, puis la même commande `./install.sh`,
+avec `--nginx` si le journal des versions dit que la configuration de nginx a changé : le bouton n'y touche jamais.
 
 ## L'adresse de la page
 
@@ -275,7 +276,7 @@ qui fait foi est dans `tests/test_architecture.py`.
 | `atboard/versions/` | le service de la page : ce qu'elle lit, ce qu'elle fait faire |
 | `atboard/machine/` | ce qui tourne sur la machine (`/traitements.json`) |
 | `atboard/jetons/` | ce que consomment les comptes : le prix des modèles, la lecture des journaux, le relevé |
-| `atboard/outil/` | l'outil lui-même : sa version, ses services, les projets de la page, l'installation que décrit le dépôt du projet |
+| `atboard/outil/` | l'outil lui-même : sa version, sa mise à jour, ses services, les projets de la page, l'installation que décrit le dépôt du projet |
 | `atboard/apercu/` | l'état de l'aperçu d'un commit : le protocole que suit un module du projet |
 | `atboard/captures/` | les images avant/après d'une tâche : le registre que remplit un module du projet |
 | `atboard/discord/` | Discord, facultatif : les annonces, le point quotidien, la consommation |

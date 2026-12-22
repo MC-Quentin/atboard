@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 import subprocess
 
 from atboard.socle import commun, reglages
@@ -49,6 +50,16 @@ def has_commit(sha):
 def est_ancetre(ancien, recent):
     """`recent` contient-il déjà ce commit ?"""
     return commun.run(["git", "merge-base", "--is-ancestor", ancien, recent], check=False, quiet=True, timeout=10).returncode == 0
+
+
+DECRIRE = ("describe", "--tags", "--match=v[0-9]*.[0-9]*.[0-9]*", "--exclude=*-*")  # git : ce commit, dit depuis la dernière version publiée
+
+
+def numero(dit):
+    """Le numéro de version que donne git (`DECRIRE`) : « v0.2.0 » → « 0.2.0 » ; trois commits plus loin, « v0.2.0-3-gabc1234 » →
+    « 0.2.0+3 ». Vide : aucune version publiée derrière ce commit."""
+    lu = re.fullmatch(r"v(\d+\.\d+\.\d+)(?:-(\d+)-g[0-9a-f]+)?", (dit or "").strip())
+    return "" if not lu else f"{lu[1]}+{lu[2]}" if lu[2] else lu[1]
 
 
 def gh_json(*args, timeout=90):

@@ -70,9 +70,9 @@ def programme():
 
 
 def raison_de(sortie):
-    """La dernière ligne « ✗ … » de l'installateur, sinon sa dernière ligne."""
+    """La dernière ligne « ✗ … » de l'installateur, sinon sa dernière ligne. « … (les « ✗ » plus haut) » renvoie à d'autres : l'une d'elles."""
     lignes = [x.strip() for x in sortie.splitlines() if x.strip()]
-    return next((x[1:].strip().rstrip(".") for x in reversed(lignes) if x.startswith("✗")), lignes[-1] if lignes else "l'installateur s'est arrêté")[:400]
+    return next((x[1:].strip().rstrip(".") for x in reversed(lignes) if x.startswith("✗") and "plus haut" not in x), lignes[-1] if lignes else "l'installateur s'est arrêté")[:400]
 
 
 def installer(pr=None):
