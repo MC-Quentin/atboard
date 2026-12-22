@@ -113,13 +113,16 @@ Tout ce que la page montre hors des fiches tient dans des widgets, rangés par `
 
 | Écran | Largeur | Colonnes |
 | --- | --- | --- |
-| téléphone | moins de 640 px | 2 |
-| tablette | de 640 à 1023 px | 4 |
-| ordinateur | 1024 px et plus | 6 |
+| téléphone | moins de 640 px | 4 |
+| tablette | de 640 à 1023 px | 8 |
+| ordinateur | 1024 px et plus | 12 |
 
-- Une taille est un nombre de colonnes : petit 1, moyen 2, grand 4. La hauteur est celle du contenu, arrondie à un nombre
+- Une taille est un nombre de colonnes : petit 1, moyen 2, grand 4, très grand 8. La hauteur est celle du contenu, arrondie à un nombre
   entier de lignes ; sur un téléphone, elle reste celle du contenu.
 - Sur un ordinateur, les tâches et l'historique défilent dans leur case, qui s'arrête au bas de l'écran. Ailleurs, la page défile.
+- Les carrés (un par compte, puis la machine) sont des widgets comme les autres, ajoutés selon l'installation. D'origine ils
+  sont quatre par rangée ; s'il en reste moins de quatre, ils s'élargissent pour la remplir. Ce qu'un carré déroule s'ouvre
+  sous sa rangée et pousse la suite vers le bas.
 - Le rangement choisi reste dans le navigateur ; le service n'en sait rien.
 
 Ajouter un widget à l'outil :

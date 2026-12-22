@@ -77,8 +77,8 @@ finir(async () => {
   // Le portrait : le bandeau, la carte de main, les cartes des tâches, puis les fiches ouvertes une à une.
   const { closeSheet, openBranch } = await module('fiche'), carte = (c) => ({ compte: dit(c.querySelector('.marque')), teinte: c.querySelector('.marque') && c.querySelector('.marque').className.replace('marque', '').trim(),
     etapes: tous('.avance li', c).map(dit), puces: tous('.chips .chip', c).map(dit), boutons: tous('.actions .btn', c).map(dit).filter(Boolean) });
-  const vu = { ...tete, projets: menu, valeurs: tous('#agents .agent .v').map(dit), carres: tous('#agents .agent').map((x) => [x.dataset.compte || '', dit(x.querySelector('.marque')), x.querySelector('.marque') ? x.querySelector('.marque').className.replace('marque', '').trim() : '']),
-    colonnes: $('#agents').style.getPropertyValue('--n'), main: liens('#main-card a'), cartes: Object.fromEntries(tous('#encours .card[data-branch]').map((c) => [c.dataset.branch, carte(c)])),
+  const vu = { ...tete, projets: menu, valeurs: tous('.widget .agent .v').map(dit), carres: tous('.widget .agent').map((x) => [x.dataset.compte || '', dit(x.querySelector('.marque')), x.querySelector('.marque') ? x.querySelector('.marque').className.replace('marque', '').trim() : '']),
+    main: liens('#main-card a'), cartes: Object.fromEntries(tous('#encours .card[data-branch]').map((c) => [c.dataset.branch, carte(c)])),
     autres: tous('#encours details.others .btn').map(dit), apercu: dit($('#apercu')), outil: dit($('#outil')), historique: tous('#graph .row').length, traits: tous('#graph .trait').map(dit) };
   await clic('#new-task');
   vu.neuve = { comptes: tous('[data-account]').map((x) => [x.dataset.account, dit(x.firstChild), x.getAttribute('aria-pressed')]), reglage: [$('#c-modele').value, $('#c-effort').value],

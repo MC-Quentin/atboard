@@ -28,8 +28,8 @@ en a été retiré ; ce dépôt n'a pas encore vécu ailleurs.
 
 ## Ce que montre la page
 
-- **Une grille** : chaque bloc de la page y prend une case, petite, moyenne ou grande. « Organiser » les déplace et change
-  leur taille ; un téléphone, une tablette et un ordinateur gardent chacun leur rangement.
+- **Une grille** : chaque compte, la machine et chaque bloc de la page y prennent une case, de petite à très grande.
+  « Organiser » les déplace et change leur taille ; un téléphone, une tablette et un ordinateur gardent chacun leur rangement.
 - **Un bandeau** : un carré par compte (la part de la semaine déjà prise, ses sessions, sa limite des 5 heures), un
   pour Codex s'il est là, un pour la machine (calme, chargée ou saturée, et ce qui y tourne).
 - **Les cartes des tâches en cours** : qui la porte, où en est l'agent, où en est sa PR.

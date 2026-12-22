@@ -6,8 +6,8 @@
 .marque.eteinte{background:transparent;color:var(--muted);box-shadow:inset 0 0 0 1.5px var(--grey)}
 /* Dans un carré, un nom long se coupe au lieu de pousser son pourcentage dehors */
 .agent .marque{display:block;flex:0 1 auto;min-width:0;line-height:18px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-@container widget (max-width:460px){.agent .marque{height:17px;padding:0 5px;font-size:10.5px;line-height:17px}}
-@container widget (max-width:361px){.agent .marque{padding:0 3px;font-size:10px}.agent[data-compte] .s svg{display:none}} /* « 5 h : 100 % » en entier */
+@container widget (max-width:112px){.agent .marque{height:17px;padding:0 5px;font-size:10.5px;line-height:17px}}
+@container widget (max-width:86px){.agent .marque{padding:0 3px;font-size:10px}.agent[data-compte] .s svg{display:none}} /* « 5 h : 100 % » en entier */
 .kicker .marque{margin-right:6px;vertical-align:1px}
 .pr .l .marque{margin-left:6px}.pr .l .marque:first-child{margin-left:0}
 /* La tête d'une carte */
@@ -21,6 +21,7 @@
 #compte{background:var(--surface);border-radius:var(--r);box-shadow:var(--shadow);padding:0 16px;overflow:hidden}
 #compte:empty{display:none}
 #compte .bloc:first-child{margin-top:14px}
+@container widget (min-width:700px){#compte:has(>*){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:32px;align-items:start}#compte .bloc:nth-child(2){margin-top:14px}#compte .suite{grid-column:1/-1}}
 .totaux{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .totaux div{padding:9px 12px;border-radius:12px;background:var(--surface-2);font-variant-numeric:tabular-nums}
 .totaux b{display:block;font-size:19px;font-weight:700;line-height:1.3}

@@ -40,7 +40,7 @@ a{color:inherit}
 .spin svg{animation:spin .9s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 /* Mise en page */
-.wrap{max-width:1600px;margin:0 auto;padding:12px max(12px,env(safe-area-inset-right)) calc(40px + env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+.wrap{padding:12px max(12px,env(safe-area-inset-right)) calc(40px + env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
 @media (min-width:1024px){.wrap{padding:20px 24px}}
 /* Sortir : au bas de l'historique, discret ; seulement si la page a sa propre porte (main.js) */
 .pied{margin:0;padding:10px 0;text-align:center}

@@ -206,13 +206,14 @@ remise à zéro. Ton projet ajoute ses propres consignes de relecture par `[rele
 
 ## Organiser la page
 
-Les blocs de la page (comptes, `main`, Atboard, aperçu, tâches en cours, historique) se calent sur une grille : deux colonnes
-sur un téléphone, quatre sur une tablette, six sur un ordinateur. Un bloc petit (P) en prend une, un moyen (M) deux, un
-grand (G) quatre ; sa hauteur suit ce qu'il montre.
+La page est une grille, sur toute la largeur de l'écran : quatre colonnes sur un téléphone, huit sur une tablette, douze sur un
+ordinateur. Chaque compte, la machine, `main`, Atboard, l'aperçu, les tâches en cours et l'historique y ont leur case. Une
+petite (P) prend une colonne, une moyenne (M) deux, une grande (G) quatre, une très grande (XL) huit ; sa hauteur suit ce
+qu'elle montre.
 
 « Réglages », puis « Organiser » :
 
-- toucher P, M ou G change la taille d'un bloc ; seules celles où il reste lisible sont proposées ;
+- toucher P, M, G ou XL change la taille d'une case ; seules celles où elle reste lisible sont proposées ;
 - tirer sa poignée le déplace, à la souris ou au doigt ; au clavier, les flèches, une fois la poignée atteinte ;
 - « Par défaut » reprend le rangement d'origine ; « Terminé », ou Échap, rend la page.
 

@@ -60,7 +60,6 @@ class Installation(unittest.TestCase):
         self.assertEqual(deux["relire"], [["codex", "Codex"], ["principal", "Principal"], ["second", "Second"]])
         # Un troisième compte, rangé entre les deux, et pris par défaut : la teinte suit le RANG, pas le nom.
         self.assertEqual(trois["carres"], [["principal", "Principal", "c1"], ["renfort", "Renfort", "c2 eteinte"], ["second", "Second", "c3"], ["codex", "Codex", "codex"], ["", None, ""]])
-        self.assertEqual((deux["colonnes"], trois["colonnes"]), ("4", "3"))  # cinq carrés : deux rangées, trois puis deux
         self.assertEqual(trois["neuve"], {**deux["neuve"], "comptes": [["principal", "Principal", "false"], ["renfort", "Renfort", "true"], ["second", "Second", "false"]],
                                           "reglage": ["sonnet", "medium"], "modeles": ["sonnet", "haiku"]})  # fmt: skip
         self.assertEqual(trois["relire"], [["codex", "Codex"], ["principal", "Principal"], ["renfort", "Renfort"], ["second", "Second"]])
@@ -68,7 +67,7 @@ class Installation(unittest.TestCase):
 
     def test_un_seul_compte_ne_se_choisit_pas_et_codex_eteint_ne_se_montre_pas(self):
         seul = self.voir(self.SEUL)
-        self.assertEqual((seul["carres"], seul["colonnes"]), ([["solo", "Solo", "c1 eteinte"], ["", None, ""]], "2"))
+        self.assertEqual(seul["carres"], [["solo", "Solo", "c1 eteinte"], ["", None, ""]])
         self.assertEqual((seul["neuve"]["comptes"], seul["neuve"]["reglage"], seul["neuve"]["modeles"]), ([], ["haiku", "low"], ["haiku", "opus"]))
         self.assertEqual((seul["relire"], [c["compte"] for c in seul["cartes"].values()]), ([["solo", "Solo"]], ["Solo", "Solo"]))
 
