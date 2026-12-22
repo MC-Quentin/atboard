@@ -11,6 +11,12 @@
                                   (agents) du code du site change, mais rien ne se voit : l'aperçu n'est plus exigé pour
                                   fusionner, la page montre la raison. Vaut pour ce commit : à refaire si le code du site
                                   change ensuite ; sans effet si une capture montre un changement ; `oui` la reprend
+  atboard apercu <tâche | PR | branche | commit> [--json] [--refaire]
+                                  ouvre cette version à l'essai : rend son adresse sur cette machine si elle est déjà servie,
+                                  sinon la prépare et le dit (relance la même commande pour savoir où elle en est) ; --json :
+                                  {etat, adresse, sha, etape, libelle, message}, `etat` valant « pret », « preparation » ou
+                                  « echec » ; --refaire : retente une préparation qui a échoué. Sans rien : les aperçus
+                                  ouverts ; `stop <version>` en éteint un, `stop --tout` tous. Il faut un module du projet
   atboard taches [--json]         état de chaque tâche : branche, PR, CI, relecture, session, aperçu
   atboard reprendre <nom> [--compte …] [--consigne "…"] [--modele M] [--effort E]
                                   rouvre la dernière conversation de la tâche, visible dans l'app (avec un message pour
@@ -78,6 +84,7 @@ COMMANDES = {
     "ecrire": "taches.lancement:cmd_ecrire",
     "interrompre": "taches.lancement:cmd_interrompre",
     "clore": "taches.lancement:cmd_clore",
+    "apercu": "apercu.commande:cmd_apercu",
     "taches": "taches.liste:cmd_taches",
     "decrire": "taches.liste:cmd_decrire",
     "se-voit": "taches.liste:cmd_se_voit",
