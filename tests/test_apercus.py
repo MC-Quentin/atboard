@@ -422,6 +422,8 @@ class Commande(Depot):
     def test_en_eteindre_un_ou_tous(self):
         self.ouvrir(self.tri, branche="tache/tri")
         self.ouvrir(B)
+        self.ouvrir(C, branche="tache/autre", pr=12)
+        self.assertEqual((self.dire("stop", "#12")[0], self.servis()), (0, {self.tri, B}))  # la PR a pu avancer depuis : c'est l'aperçu ouvert qui se ferme
         with self.assertRaisesRegex(RuntimeError, "dis lequel"):
             self.dire("stop")
         self.assertEqual(self.dire("stop", "tri"), (0, "aperçu éteint\n"))

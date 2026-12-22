@@ -105,8 +105,12 @@ def _fermer(cible, tout):
         for x in ouverts.constater()["apercus"]:
             ouverts.fermer(x["sha"])
         return "aperçus éteints"
-    # Un aperçu ouvert se ferme par son sha, même si sa branche a avancé ou disparu depuis.
-    siens = [x["sha"] for x in ouverts.constater()["apercus"] if cible in (x["sha"], x["branche"], (x["branche"] or "").removeprefix("tache/")) or reglages.SHA_RE.match(cible) and x["sha"].startswith(cible)]
+    # Un aperçu ouvert se ferme par ce qu'il est, même si sa branche ou sa PR a avancé ou disparu depuis.
+    def vise(x):
+        noms = (x["sha"], x["branche"], (x["branche"] or "").removeprefix("tache/"), x["pr"] and str(x["pr"]))
+        return cible.lstrip("#") in noms or reglages.SHA_RE.match(cible) and x["sha"].startswith(cible)
+
+    siens = [x["sha"] for x in ouverts.constater()["apercus"] if vise(x)]
     faits = [ouverts.fermer(sha) for sha in siens or [trouver(cible)["sha"]]]
     return "aperçu éteint" if any(faits) else "aucun aperçu ouvert de cette version"
 
