@@ -201,7 +201,7 @@ def compte_du_dossier(dossier):
     """Le compte dont c'est le dossier de Claude Code (CLAUDE_CONFIG_DIR ; vide ou absent : le dossier natif).
     Un dossier qui n'est à aucun compte : le compte par défaut."""
     dossier = (dossier or reglages.CLAUDE_NATIF).rstrip("/")
-    return next((nom for nom, sien in reglages.PROFILS.items() if sien == dossier), reglages.COMPTE_DEFAUT)
+    return next((nom for nom, sien in reglages.PROFILS.items() if sien == dossier), reglages.COMPTE_CLAUDE)
 
 
 def compte_de_l_environnement(environ):

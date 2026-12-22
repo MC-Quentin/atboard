@@ -25,7 +25,7 @@ domaine = "example.org"       # la page est TOUJOURS à https://dev.<domaine> ; 
 #github = ""
 
 # Un compte = un abonnement (Claude, ChatGPT, Mistral, Gemini) et le dossier où son programme range ce qui est à lui. Le premier
-# compte Claude est celui par défaut ; son nom : une minuscule, puis des minuscules ou des chiffres ; pas « codex » ni « github ».
+# écrit est celui par défaut ; son nom : une minuscule, puis des minuscules ou des chiffres ; pas « codex » ni « github ».
 # On s'y connecte SOI-MÊME, une fois, de la page (« Réglages ») ou d'un terminal. Atboard ne lit ni ne garde aucun identifiant.
 # Un compte s'ajoute aussi depuis la page, sans toucher à ce fichier.
 [comptes.principal]

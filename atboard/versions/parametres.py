@@ -2,12 +2,13 @@
 
 Un compte ajouté ici est un nom, un sigle et un DOSSIER que le service choisit (jamais la page) : son propriétaire le connecte
 ensuite, par le programme officiel (connexions.py). Tout tient dans un fichier de l'installation qui a la page
-(`reglages.COMPTES_POSES`) ; aucun identifiant n'y entre. Les réglages écrits à la main ne sont jamais modifiés : un nom ou un
+(`reglages.COMPTES_POSES`), que tous ses projets lisent et changent, chacun par son service : un verrou de fichier les met à la file.
+Aucun identifiant de connexion n'y entre. Les réglages écrits à la main ne sont jamais modifiés : un nom ou un
 sigle changé ici passe devant le leur (socle/connecteurs.py)."""
 
+import contextlib
 import os
 import re
-import threading
 import time
 
 from atboard.jetons import releve
@@ -16,17 +17,26 @@ from atboard.socle import commun, comptes, connecteurs, reglages, systeme
 from atboard.versions import connexions, gardees, lancer, quotas
 
 COMPTES_MAX = 24
-_verrou = threading.Lock()
 
 
+@contextlib.contextmanager
 def _poses():
-    lu = commun.lire_json(reglages.COMPTES_POSES)
-    return {"comptes": dict(lu.get("comptes") or {}), "retouches": dict(lu.get("retouches") or {})}
+    """Ce que la page a réglé, tenu le temps de le changer : relu sous le verrou, réécrit si rien n'a été refusé."""
+    if not reglages.COMPTES_POSES:
+        raise ValueError("cette installation ne garde pas de comptes ajoutés depuis la page")
+    dossier = os.path.dirname(reglages.COMPTES_POSES)
+    os.makedirs(dossier, mode=0o755, exist_ok=True)
+    with commun.verrou(dossier, ".comptes"):
+        reglages.rafraichir()
+        lu = commun.lire_json(reglages.COMPTES_POSES)
+        poses = {"comptes": dict(lu.get("comptes") or {}), "retouches": dict(lu.get("retouches") or {}), "retires": list(lu.get("retires") or [])}
+        yield poses
+        commun.ecrire_json(reglages.COMPTES_POSES, poses)
+        reglages.rafraichir()
 
 
-def _garder(poses):
-    commun.ecrire_json(reglages.COMPTES_POSES, poses)
-    reglages.rafraichir()
+def _change(ident):
+    connexions.oublier(ident)
     quotas.redemander()
     gardees.expire_payload()
 
@@ -46,8 +56,11 @@ def _nom_et_sigle(data, sauf=None):
 
 
 def _identifiant(sigle, poses):
-    """Ce qui le nomme dans les réglages et les fiches des tâches : tiré du sigle, et gardé quand le sigle change."""
-    pris = {*reglages.COMPTES, *poses["comptes"], connecteurs.CODEX, connecteurs.GITHUB}
+    """Ce qui le nomme dans les réglages, les fiches des tâches et ses conversations : tiré du sigle, gardé quand le sigle change, et
+    jamais rendu à un autre. Celui d'un compte parti mènerait à ses conversations, chez un programme qui ne les connaît pas."""
+    pris = {*reglages.COMPTES, *poses["comptes"], *poses["retires"], connecteurs.CODEX, connecteurs.GITHUB}
+    with contextlib.suppress(OSError):
+        pris.update(os.listdir(reglages.AGENTS))  # celui qu'on a ôté du fichier de réglages
     base = re.sub(r"[^a-z0-9]", "", sigle.lower().encode("ascii", "ignore").decode())
     base = base if re.match(r"[a-z]", base) else f"c{base}"
     return next(i for n in range(1, 1000) if (i := base if n == 1 else f"{base}{n}") not in pris)
@@ -55,11 +68,8 @@ def _identifiant(sigle, poses):
 
 def regler_compte(data):
     """Ajoute un compte (sans `id`) ou renomme celui-là. Rend son identifiant ; ValueError : pourquoi pas."""
-    if not reglages.COMPTES_POSES:
-        raise ValueError("cette installation ne garde pas de comptes ajoutés depuis la page")
-    with _verrou:
-        reglages.rafraichir()
-        poses, ident = _poses(), str(data.get("id") or "")
+    with _poses() as poses:
+        ident = str(data.get("id") or "")
         if ident and ident not in comptes.tous():
             raise ValueError("compte inconnu")
         nom, sigle = _nom_et_sigle(data, ident or None)
@@ -72,31 +82,28 @@ def regler_compte(data):
             if len(reglages.COMPTES) >= COMPTES_MAX:
                 raise ValueError(f"{COMPTES_MAX} comptes au plus")
             ident = _identifiant(sigle, poses)
-            siens = [c.dossier for c in reglages.COMPTES.values() if c.connecteur == voulu]
-            if voulu == connecteurs.CHATGPT and not reglages.CODEX_ACTIF:  # le dossier de `[codex]`, que les réglages laissent de côté
-                siens.append(f"{reglages.DOMICILE}/{connecteurs.CONNECTEURS[voulu].natif}")
-            dossier = connecteurs.dossier_neuf(voulu, ident, reglages.DOMICILE, siens)
+            natif = f"{reglages.DOMICILE}/{connecteurs.CONNECTEURS[voulu].natif}"
+            # Celui du programme, si aucun compte ne l'a ; celui de `[codex]` éteint, les réglages le laissent exprès de côté.
+            libre = not any(c.dossier == natif for c in reglages.COMPTES.values()) and not (voulu == connecteurs.CHATGPT and not reglages.CODEX_ACTIF)
+            dossier = connecteurs.dossier_de(voulu, ident, reglages.DOMICILE, libre)
             os.makedirs(dossier, mode=0o700, exist_ok=True)  # Codex refuse un dossier qui n'existe pas
             poses["retouches"].pop(dossier, None)
             poses["comptes"][ident] = {"connecteur": voulu, "dossier": dossier, "nom": nom, "sigle": sigle}
-        _garder(poses)
-        connexions.oublier(ident)
+    _change(ident)
     return ident
 
 
 def retirer_compte(ident):
     """Il quitte la page ; son dossier reste, connecté comme il l'était. ValueError : pourquoi pas."""
-    with _verrou:
-        reglages.rafraichir()
-        poses = _poses()
+    with _poses() as poses:
         if ident not in poses["comptes"]:
             raise ValueError("ce compte est réglé par le fichier de l'installation : la page ne le retire pas" if ident in comptes.tous() else "compte inconnu")
         if any(compte == ident for _, compte, _ in systeme.processes()[0]):
             raise ValueError("un agent travaille avec ce compte : ferme sa conversation d'abord")
         dossier = poses["comptes"].pop(ident).get("dossier")
         poses["retouches"].pop(dossier, None)
-        _garder(poses)
-        connexions.oublier(ident)
+        poses["retires"].append(ident)
+    _change(ident)
 
 
 def usage():

@@ -100,9 +100,9 @@ def ecrire(path, texte):
 
 
 @contextlib.contextmanager
-def verrou(dossier):
-    """Un état qui se relit, se change et se réécrit d'un seul tenant : un seul à la fois dans ce dossier."""
-    with open(f"{dossier}/.verrou", "w") as f:
+def verrou(dossier, nom=".verrou"):
+    """Un état qui se relit, se change et se réécrit d'un seul tenant : un seul à la fois dans ce dossier, tous processus compris."""
+    with open(f"{dossier}/{nom}", "w") as f:
         fcntl.flock(f, fcntl.LOCK_EX)
         yield
 

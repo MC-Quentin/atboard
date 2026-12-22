@@ -21,7 +21,7 @@ from tests import OUTIL, lire
 
 # Une installation à trois comptes, nommés autrement que ceux des réglages des tests : rien ne tient à un nom, ni à leur nombre.
 TROIS = {"alpha": reglages.CLAUDE_NATIF, "beta": "/comptes/beta", "gamma": "/comptes/avec espace"}
-AUTRE = {"PROFILS": TROIS, "COMPTE_DEFAUT": "alpha", "RC_CAPACITY": {"alpha": 3, "beta": 1, "gamma": 8},
+AUTRE = {"PROFILS": TROIS, "COMPTE_DEFAUT": "alpha", "COMPTE_CLAUDE": "alpha", "RC_CAPACITY": {"alpha": 3, "beta": 1, "gamma": 8},
          "MODELES": {nom: ("opus", "sonnet") for nom in TROIS}, "NOMS_COMPTES": {"alpha": "Alpha", "beta": "Bêta", "gamma": "Gamma"}, "AUTRES": {}}  # fmt: skip
 
 

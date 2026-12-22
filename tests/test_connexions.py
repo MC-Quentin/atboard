@@ -17,7 +17,7 @@ from unittest import mock
 
 from atboard.socle import reglages, systeme
 from atboard.versions import connexions, quotas
-from tests import OUTIL, test_page
+from tests import NODE, OUTIL, test_page
 
 # Un programme qui se connecte « pour de faux » : il note qu'il l'est dans son dossier, comme le vrai range son identifiant.
 FAUX = r'''#!{python}
@@ -244,9 +244,10 @@ class ParLaPage(test_page.AvecService, AvecDesProgrammes):
         self.assertEqual((lus[0]["id"], lus[0]["connecte"], lus[0]["en_cours"]["etat"]), ("principal", True, "faite"))
 
 
+@unittest.skipUnless(NODE, "node absent")
 class DansLaPage(unittest.TestCase):
     def voir(self, parcours):
-        fait = subprocess.run(["node", os.path.join(os.path.dirname(__file__), "page_connexions.cjs"), f"{OUTIL}/page", parcours], capture_output=True, text=True, timeout=60)
+        fait = subprocess.run([NODE, os.path.join(os.path.dirname(__file__), "page_connexions.cjs"), f"{OUTIL}/page", parcours], capture_output=True, text=True, timeout=60)
         self.assertEqual(fait.returncode, 0, fait.stderr[-2000:])
         return json.loads(fait.stdout)
 

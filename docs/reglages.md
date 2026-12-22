@@ -62,8 +62,9 @@ domaine = "example.org"
 ## `[comptes.<nom>]`
 
 Un compte, c'est un abonnement chez l'un des quatre connecteurs et le dossier où le programme de son éditeur range ce qui
-est à lui. Autant de comptes que tu veux par connecteur. Le premier compte Claude est le compte par défaut. Le nom de la
-table est une minuscule suivie de minuscules ou de chiffres (21 caractères au plus), et jamais `codex` ni `github`. Sans
+est à lui. Autant de comptes que tu veux par connecteur. Le premier écrit est le compte par défaut, celui des tâches lancées sans
+en choisir un ; le point quotidien va au premier compte Claude. Si aucune table n'est à Claude, l'outil en ajoute un de
+lui-même, au dossier que Claude Code prend seul, sous un nom qui n'est à personne. Le nom de la table est une minuscule suivie de minuscules ou de chiffres (21 caractères au plus), et jamais `codex` ni `github`. Sans
 aucune table, l'installation a un seul compte, `principal`.
 
 | `connecteur` | Le programme | Son dossier | Se connecter sur la machine |
@@ -74,7 +75,8 @@ aucune table, l'installation a un seul compte, `principal`.
 | `"gemini"` | Antigravity (`agy`) | `HOME`, `~/.gemini` | `agy login` |
 
 Un compte s'ajoute aussi dans la page (« Réglages », « Comptes ») : il n'est alors pas dans ce fichier, mais dans
-`comptes.json`, dans l'état de l'installation qui a la page, et vaut pour tous ses projets. On se connecte **soi-même** à
+`comptes.json`, dans l'état de l'installation qui a la page, et vaut pour tous ses projets. Retiré, son nom de table n'est plus
+donné à un autre : ses conversations sont rangées dessous. On se connecte **soi-même** à
 chaque compte, une fois : depuis la page, ou sur la machine (pour un autre compte que le premier, le dossier devant :
 `CLAUDE_CONFIG_DIR=<son dossier> claude`).
 
@@ -82,7 +84,8 @@ chaque compte, une fois : depuis la page, ou sur la machine (pour un autre compt
 - `sigle` (défaut : tiré du nom) : trois lettres ou chiffres au plus, ce que la page montre partout où la place manque.
   Deux comptes n'ont jamais le même. Celui choisi dans la page passe devant celui-ci.
 - `dossier` : le dossier du programme pour ce compte. Défaut : le dossier du programme pour le premier compte de ce
-  connecteur, le même suivi de `-<nom>` pour les autres (`<domicile>/.claude-<nom>`).
+  connecteur, le même suivi de `-<nom>` pour les autres (`<domicile>/.claude-<nom>`), quels que soient les dossiers écrits
+  ailleurs.
 - `autonomie` (défaut `"prudente"`) : hors de Claude, ce que l'agent fait sans demander. Ces programmes n'ont personne à qui
   poser une question pendant qu'ils travaillent ici. `"prudente"` : leur mode qui juge chaque action et refuse ce qui est
   risqué. `"totale"` : sans aucune garde, pour une machine qui n'a rien d'autre à protéger.

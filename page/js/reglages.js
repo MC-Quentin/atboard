@@ -26,11 +26,11 @@ export const CONNECTEURS = I.connecteurs || {};
 // Les comptes, dans l'ordre de l'installation. Aucun nom n'est particulier : ce qui distingue un compte à l'écran est son sigle, et
 // la teinte de son rang.
 export const COMPTES = Object.keys(comptes);
-export const COMPTE_DEFAUT = I.compte_defaut in comptes ? I.compte_defaut : COMPTES[0] || '';
 export const connecteurDe = (c) => (comptes[c] || {}).connecteur || (c === 'codex' ? 'chatgpt' : 'claude');
 export const estClaude = (c) => connecteurDe(c) === 'claude'; // lui seul dit le prix de ses jetons, son contexte et son cache
 const prets = COMPTES.filter((c) => comptes[c].pret !== false);
 export const PRETS = prets.length ? prets : COMPTES; // ceux à qui confier du travail : leur programme est sur la machine
+export const COMPTE_DEFAUT = PRETS.includes(I.compte_defaut) ? I.compte_defaut : PRETS[0] || '';
 export const NOMS = Object.fromEntries(COMPTES.map((c) => [c, comptes[c].nom || c]));
 export const SIGLES = Object.fromEntries(COMPTES.map((c) => [c, comptes[c].sigle || NOMS[c].slice(0, 3)]));
 export const RANGS = Object.fromEntries(COMPTES.filter((c) => c !== 'codex').map((c, i) => [c, i + 1]));

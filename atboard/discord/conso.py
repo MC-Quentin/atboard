@@ -89,7 +89,7 @@ def claude(debut, fin):
 def automatismes(debut, fin):
     """Ce qui tourne sans conversation enregistrée. ({compte: compteurs} du point quotidien, compteurs des relectures de Codex,
     {compte: {modèle: compteurs}} des autres relectures : par compte puis par modèle, comme une session). Une ligne au nom
-    d'un compte qui n'est plus de l'installation : le point quotidien va au compte par défaut, une relecture ne se range nulle part."""
+    d'un compte qui n'est plus de l'installation : le point quotidien va au premier compte Claude, une relecture ne se range nulle part."""
     briefs, relectures = collections.defaultdict(collections.Counter), collections.Counter()
     chatgpt = les_comptes.de(connecteurs.CHATGPT)
     par_compte = {compte: collections.defaultdict(collections.Counter) for compte in les_comptes.tous() if compte not in chatgpt}
@@ -102,7 +102,7 @@ def automatismes(debut, fin):
             continue
         if tache != 'brief' and compte not in chatgpt:
             continue
-        c = briefs[compte if compte in reglages.PROFILS else reglages.COMPTE_DEFAUT] if tache == 'brief' else relectures
+        c = briefs[compte if compte in reglages.PROFILS else reglages.COMPTE_CLAUDE] if tache == 'brief' else relectures
         c['executions'] += 1
         for a in appels:
             lus, _, _, relus, ecrits = a.nombres

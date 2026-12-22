@@ -139,15 +139,26 @@ def reglages_de(prefixe, nom, dossier, github):
     for compte, ecrit in reglages.table(ici, "comptes").items():
         if isinstance(ecrit, dict) and connecteurs.NOM_RE.fullmatch(compte):
             texte += _table(f"comptes.{compte}", {**simples(ecrit), "capacite": 0})
+    # Le compte Claude que personne n'a écrit : sans sa table, le nouveau projet se le donnerait aussi, serveur compris.
+    for compte, c in reglages.COMPTES.items():
+        if c.source == "fichier" and c.connecteur == connecteurs.CLAUDE and compte not in reglages.table(ici, "comptes"):
+            texte += _table(f"comptes.{compte}", {"dossier": c.dossier, "capacite": 0})
     return texte
 
 
-def _prefixe(nom_du_depot):
-    """Un préfixe que n'a aucune autre installation de la machine."""
-    pris = {reglages.prefixe_de(contenu) for _, contenu in _tous()} | {"atboard"}
-    base = re.sub(r"[^a-z0-9]+", "-", nom_du_depot.lower()).strip("-")[:24].strip("-")
+def _prefixe(github):
+    """Un préfixe que n'a, et que n'a eu, aucune autre installation de la machine : l'état d'un projet retiré reste sous le sien, et ses
+    demandes de relecture ne disent qu'un numéro de PR. Le même dépôt, ajouté de nouveau, reprend le sien et retrouve son histoire."""
+    en_place = {reglages.prefixe_de(contenu) for _, contenu in _tous()} | {"atboard"}
+    retires = [(reglages.prefixe_de(x), str(reglages.table(x, "projet").get("github") or "").lower()) for _, x in voisins.reglages_lus(f"{reglages.DOSSIER_CONFIG}/retires")]
+    sien = next((p for p, depot_ in retires if depot_ == github.lower() and p not in en_place), None)
+    if sien and all(depot_ == github.lower() for p, depot_ in retires if p == sien):
+        return sien
+    pris = en_place | {p for p, _ in retires}
+    base = re.sub(r"[^a-z0-9]+", "-", github.split("/")[1].lower()).strip("-")[:24].strip("-")
     base = base if re.match(r"[a-z]", base) else f"projet-{base}".rstrip("-")
-    return next(p for n in range(1, 1000) if (p := base if n == 1 else f"{base}-{n}") not in pris and not os.path.exists(f"{reglages.DOSSIER_CONFIG}/{p}.toml"))
+    trace = lambda p: any(os.path.lexists(x) for x in (f"{reglages.DOSSIER_CONFIG}/{p}.toml", *(x.format(p) for x in reglages.A_LUI)))  # noqa: E731
+    return next(p for n in range(1, 1000) if (p := base if n == 1 else f"{base}-{n}") not in pris and not trace(p))
 
 
 def _adresse(dossier):
@@ -182,7 +193,7 @@ def ajouter(github, nom="", dossier=""):
         fait = subprocess.run(["gh", "repo", "clone", github, dossier], capture_output=True, text=True, timeout=CLONE, stdin=subprocess.DEVNULL)
         if fait.returncode:
             raise Rate(f"le dépôt ne se clone pas : {(fait.stderr.strip().splitlines() or ['sans raison'])[-1][:200]}")
-    prefixe = _prefixe(court)
+    prefixe = _prefixe(github)
     chemin = f"{reglages.DOSSIER_CONFIG}/{prefixe}.toml"
     commun.ecrire(chemin, reglages_de(prefixe, " ".join(nom.split())[:40] or court, dossier, github))
     try:

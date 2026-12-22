@@ -149,7 +149,7 @@ def _par_modele(modeles):
 def automatismes():
     """[(tache, compte, quand, appels)] des passages sans conversation enregistrée : le point quotidien (« brief »), les
     relectures. Le compte est celui que dit la ligne ; sans lui, une relecture est à son relecteur (Codex, s'il n'est pas dit),
-    le point quotidien au compte par défaut. Il peut ne plus être de l'installation : à qui lit de le ranger."""
+    le point quotidien au premier compte Claude. Il peut ne plus être de l'installation : à qui lit de le ranger."""
     try:
         with open(reglages.JOURNAL_DISCORD, encoding="utf-8", errors="replace") as f:
             lignes = f.readlines()
@@ -159,7 +159,7 @@ def automatismes():
         try:
             e = json.loads(ligne)
             tache, quand, appels = e["tache"], _quand(e["quand"]), []
-            compte = e.get("compte") or (reglages.COMPTE_DEFAUT if tache == "brief" else e.get("relecteur") or "codex")
+            compte = e.get("compte") or (reglages.COMPTE_CLAUDE if tache == "brief" else e.get("relecteur") or "codex")
             if e.get("modeles"):
                 appels = [Appel(None, quand, t, n) for t, n in _par_modele(e["modeles"])]
             elif tache != "brief":

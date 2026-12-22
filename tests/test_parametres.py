@@ -3,8 +3,10 @@
 import base64
 import json
 import os
+import shutil
 import subprocess
 import tempfile
+import threading
 import unittest
 from unittest import mock
 
@@ -12,8 +14,8 @@ from atboard.outil import nouveaute, projets
 from atboard.socle import commun, comptes, connecteurs, depot, reglages, systeme, voisins
 from atboard.versions import connexions, gardees, lancer, parametres, quotas
 from installation import crochets, installer, retirer
-from tests import OUTIL, lire, test_page
-from tests.test_installation import Banc, ecrit, git
+from tests import NODE, OUTIL, lire, test_page
+from tests.test_installation import Banc, contenu, ecrit, git
 
 
 class Lire(unittest.TestCase):
@@ -44,6 +46,15 @@ class Lire(unittest.TestCase):
     def test_des_reglages_abimes_ne_cassent_rien(self):
         for poses in ({"comptes": [], "retouches": 3}, {"comptes": {"a": 1, 2: {}}, "retouches": {"/h/.claude": "x"}}):
             self.assertEqual([*self.lire({}, None, **poses)], ["principal"])
+
+    def test_le_dossier_que_personne_n_a_dit_tient_au_rang_du_compte(self):
+        """Un dossier écrit pour le premier ne déplace pas le second : il travaillerait avec un autre abonnement, sans ses conversations."""
+        c = self.lire({"un": {"dossier": "/srv/claude-pro"}, "deux": {}, "g1": {"connecteur": "gemini", "dossier": "/srv/gem"}, "g2": {"connecteur": "gemini"}})
+        self.assertEqual([x.dossier for x in c.values()], ["/srv/claude-pro", "/h/.claude-deux", "/srv/gem", "/h/.gemini-g2"])
+
+    def test_le_compte_claude_que_personne_n_a_ecrit_ne_prend_le_nom_d_aucun_autre(self):
+        c = self.lire({"principal": {"connecteur": "mistral"}, "claude": {"connecteur": "gemini"}}, comptes={"claude2": {"connecteur": "chatgpt"}})
+        self.assertEqual([(i, x.connecteur) for i, x in c.items()], [("claude3", "claude"), ("principal", "mistral"), ("claude", "gemini"), ("claude2", "chatgpt")])
 
 
 class Comptes(unittest.TestCase):
@@ -80,7 +91,22 @@ class Comptes(unittest.TestCase):
         parametres.retirer_compte(a)
         self.assertNotIn(a, comptes.tous())
         self.assertTrue(os.path.isdir(f"{self.tmp.name}/maison/.claude-cp2"))  # son dossier reste, connecté
-        self.assertEqual(parametres.regler_compte({"connecteur": "claude", "nom": "Encore", "sigle": "cp2"}), a)
+        # Le même sigle, une autre fois : un autre nom, car les conversations et les fiches du compte parti sont rangées sous le sien.
+        self.assertEqual(parametres.regler_compte({"connecteur": "gemini", "nom": "Encore", "sigle": "cp2"}), "cp22")
+        os.makedirs(f"{self.tmp.name}/agents/g9")  # un compte ôté du fichier de réglages, lui
+        with mock.patch.object(reglages, "AGENTS", f"{self.tmp.name}/agents"):
+            self.assertEqual(parametres.regler_compte({"connecteur": "gemini", "nom": "Autre", "sigle": "G9"}), "g92")
+
+    def test_deux_projets_qui_reglent_leurs_comptes_en_meme_temps_n_en_perdent_aucun(self):
+        """Le service de chaque projet est un processus : c'est le fichier qui se verrouille, et ce qu'il dit se relit une fois à soi."""
+        faits, fil = [], threading.Thread(target=lambda: faits.append(parametres.regler_compte({"connecteur": "gemini", "nom": "Ici", "sigle": "Ici"})))
+        with commun.verrou(self.tmp.name, ".comptes"):  # l'autre projet, en plein ajout
+            fil.start()
+            fil.join(0.3)
+            self.assertEqual(faits, [])
+            commun.ecrire_json(reglages.COMPTES_POSES, {"comptes": {"la": {"connecteur": "mistral", "nom": "Là", "sigle": "La", "dossier": "/x"}}})
+        fil.join(10)
+        self.assertEqual((faits, sorted(commun.lire_json(reglages.COMPTES_POSES)["comptes"])), (["ici"], ["ici", "la"]))
 
     def test_ce_qui_se_refuse(self):
         for data, dit in (({"connecteur": "claude", "nom": "", "sigle": "A"}, "un nom"), ({"connecteur": "claude", "nom": "A", "sigle": "Abcd"}, "trois lettres"), ({"connecteur": "x", "nom": "A", "sigle": "A"}, "connecteur"),
@@ -160,7 +186,8 @@ class Projets(unittest.TestCase):
         ecrit(self.config, f'prefixe = "porte"\n[projet]\nnom = "Porte"\ndepot = "{t}/srv/porte"\ngithub = "exemple/porte"\n[comptes.principal]\ncapacite = 4\nmodeles = ["opus"]\ndefaut = {{ modele = "opus", effort = "low" }}\n[machine]\ntranche = "agents.slice"\nscripts = {{ "a.sh" = "tests" }}\n[outils]\ncodex = "/x/codex"\ncommande = "/x/porte"\n')
         self.lances, self.vu = [], {"nameWithOwner": "Exemple/Jeu.Neuf", "isEmpty": False, "defaultBranchRef": {"name": "main"}}
         for objet, nom, valeur in ((reglages, "DOSSIER_CONFIG", f"{t}/conf"), (reglages, "CONFIG", self.config), (reglages, "CHEZ", ""), (reglages, "PREFIXE", "porte"), (reglages, "MAIN", f"{t}/srv/porte"), (reglages, "STATE", f"{t}/etat"),
-                                   (depot, "gh", lambda *_, **__: self.vu), (projets.subprocess, "run", self.lancer), (commun, "dire", lambda *_: None)):  # fmt: skip
+                                   (depot, "gh", lambda *_, **__: self.vu), (projets.subprocess, "run", self.lancer), (commun, "dire", lambda *_: None),
+                                   (reglages, "COMPTES", connecteurs.lire({"principal": {}}, None, {}, t)), (reglages, "A_LUI", (f"{t}/lib/{{}}-taches",))):  # fmt: skip
             p = mock.patch.object(objet, nom, valeur)
             p.start()
             self.addCleanup(p.stop)
@@ -195,6 +222,23 @@ class Projets(unittest.TestCase):
             self.assertEqual((self.commande("retirer", "jeu-neuf"), projets.en_cours()["raison"]), (1, "un agent y travaille encore : ferme sa conversation d'abord"))
         self.assertEqual(self.commande("retirer", "jeu-neuf"), 0)
         self.assertEqual((self.lances[-1][0][1], self.lances[-1][1]["env"]["ATBOARD_CONFIG"]), (f"{OUTIL}/installation/retirer.py", chemin))
+
+    def test_un_projet_neuf_n_herite_pas_d_un_projet_retire(self):
+        """L'état reste sous le préfixe : ses demandes de relecture ne disent qu'un numéro de PR."""
+        ecrit(f"{self.t}/conf/retires/jeu-neuf.toml", 'prefixe = "jeu-neuf"\n[projet]\ngithub = "Exemple/Jeu.Neuf"\n')
+        os.makedirs(f"{self.t}/lib/jeu-neuf-2-taches")  # d'un autre, dont les réglages ne sont plus là
+        self.assertEqual(projets._prefixe("exemple/jeu-neuf"), "jeu-neuf-3")
+        self.assertEqual(projets._prefixe("exemple/jeu.neuf"), "jeu-neuf")  # le même dépôt, de retour : il retrouve son histoire
+        ecrit(f"{self.t}/conf/jeu-neuf.toml", 'prefixe = "jeu-neuf"\n')
+        self.assertEqual(projets._prefixe("exemple/jeu.neuf"), "jeu-neuf-3")
+
+    def test_le_compte_claude_que_personne_n_a_ecrit_n_a_pas_de_serveur_chez_le_nouveau(self):
+        ecrit(self.config, f'prefixe = "porte"\n[projet]\ndepot = "{self.t}/srv/porte"\n[comptes.mis]\nconnecteur = "mistral"\n')
+        dits = connecteurs.lire({"mis": {"connecteur": "mistral"}}, {}, {"comptes": {"neuf": {"connecteur": "claude"}}}, self.t)
+        with mock.patch.object(reglages, "COMPTES", dits):
+            ecrits = projets.voisins.tomllib.loads(projets.reglages_de("jeu", "Jeu", "/x", "a/jeu"))["comptes"]
+        self.assertEqual(ecrits, {"mis": {"connecteur": "mistral", "capacite": 0}, "principal": {"dossier": f"{self.t}/.claude", "capacite": 0}})  # ni `[codex]`, ni ceux de la page
+        self.assertEqual([*ecrits], ["mis", "principal"])  # le premier reste le premier
 
     def test_ce_qui_ne_s_ajoute_pas_ne_laisse_rien(self):
         avant = os.listdir(f"{self.t}/conf")
@@ -244,8 +288,78 @@ class Retirer(Banc):
         self.assertEqual([os.path.lexists(self.ici(x)) for x in (reglages.ATBOARD, config, f"{reglages.MAIN}/.git/hooks/pre-push")], [False] * 3)
         self.assertEqual([os.path.exists(self.ici(x)) for x in (f"{reglages.DOSSIER_CONFIG}/retires/second.toml", f"{reglages.STATE}/temoin", f"{reglages.INSTALLATION}/courant")], [True] * 3)
         self.assertTrue(any(a.startswith("systemctl disable --now ") and "@." not in a for a in self.appels))
-        m.defaire()  # un échec après coup remet tout
-        self.assertEqual([os.path.lexists(self.ici(x)) for x in (reglages.ATBOARD, config)], [True, True])
+
+    def appels_du_retour(self, m):
+        debut = len(self.appels)
+        return m.defaire(), [a for a in self.appels[debut:] if a.startswith("systemctl")]
+
+    def test_un_retrait_rate_remet_les_services_comme_ils_etaient(self):
+        self.poser()
+        config, suivi, serveur = f"{reglages.DOSSIER_CONFIG}/second.toml", f"{reglages.PREFIXE}-suivi-pr", reglages.RC_UNITE.format("principal")
+        ecrit(self.ici(config), 'prefixe = "atboard"\n')
+        en_marche = (reglages.PAGE_UNITE, f"{suivi}.timer", serveur)
+        self.pannes.update({f"systemctl {quoi} --quiet {nom}": (0, "", "") for quoi in ("is-enabled", "is-active") for nom in en_marche})
+        self.pannes.update({"systemctl is-": (3, "", ""), "systemctl daemon-reload": (1, "", "refusé")})
+        avant = contenu(self.tmp)
+        with mock.patch.object(reglages, "CONFIG", config):
+            m = self.machine()
+            with self.assertRaises(retirer.machine.Refus):
+                retirer.retirer(m)
+        self.assertIn(f"systemctl disable {serveur}", self.appels)  # il repartirait seul au prochain démarrage de la machine
+        del self.pannes["systemctl daemon-reload"]
+        tout, appels = self.appels_du_retour(m)
+        self.assertEqual((tout, contenu(self.tmp)), (True, avant))
+        self.assertEqual([a.split()[:2] for a in appels], [["systemctl", x] for x in ("daemon-reload", "enable", "start")])
+        for a in appels[1:]:
+            self.assertEqual(sorted(a.split()[2:]), sorted(en_marche))  # ceux qui tournaient, eux seuls
+
+    def test_ce_qui_ne_se_remet_pas_se_dit(self):
+        self.poser()
+        config = f"{reglages.DOSSIER_CONFIG}/second.toml"
+        ecrit(self.ici(config), 'prefixe = "atboard"\n')
+        with mock.patch.object(reglages, "CONFIG", config):
+            m = self.machine()
+            retirer.retirer(m)
+        self.pannes["systemctl start"] = (1, "", "refusé")
+        self.assertEqual(self.appels_du_retour(m)[0], False)
+        self.assertIn("à relancer à la main : systemctl start", " ".join(self.lignes))
+
+    def test_sans_place_pour_les_reglages_rien_ne_s_arrete(self):
+        self.poser()
+        config = f"{reglages.DOSSIER_CONFIG}/second.toml"
+        ecrit(self.ici(config), 'prefixe = "atboard"\n')
+        self.appels.clear()
+        with mock.patch.object(reglages, "CONFIG", config), mock.patch.object(retirer.machine, "_ecrit", side_effect=OSError("disque plein")), self.assertRaises(OSError):
+            retirer.retirer(self.machine())
+        self.assertEqual([a for a in self.appels if " stop " in a or " disable " in a], [])
+
+    def test_un_second_retrait_n_ecrase_pas_ce_que_gardait_le_premier(self):
+        config = f"{reglages.DOSSIER_CONFIG}/second.toml"
+        for texte in ('prefixe = "atboard"\n', 'prefixe = "atboard"\n# plus tard\n'):
+            ecrit(self.ici(config), texte)
+            with mock.patch.object(reglages, "CONFIG", config):
+                retirer.retirer(self.machine())
+        self.assertEqual([lire(self.ici(f"{reglages.DOSSIER_CONFIG}/retires/{nom}.toml")).count("plus tard") for nom in ("second", "second-2")], [0, 1])
+
+    def test_root_n_ecrit_pas_la_ou_le_depot_d_un_projet_le_mene(self):
+        """Un dépôt qu'on ajoute peut contenir n'importe quel lien ; celui que le propriétaire a posé lui-même se suit."""
+        victime = self.ici("/etc/victime")
+        ecrit(f"{victime}/settings.json", "{}")
+        ecrit(self.ici("/etc/precieux"), "à garder")
+        os.makedirs(f"{self.depot}/.claude")
+        os.symlink(self.ici("/etc/precieux"), f"{self.depot}/.claude/settings.json.neuf")
+        self.poser()
+        self.assertEqual((lire(self.ici("/etc/precieux")), "hook-create" in lire(f"{self.depot}/.claude/settings.json")), ("à garder", True))
+        shutil.rmtree(f"{self.depot}/.claude")
+        os.symlink(victime, f"{self.depot}/.claude")
+        self.assertIn(".claude/settings.json", crochets.prevoir(self.machine())[0][0][0])  # posé par lui : pas versionné
+        git("add", ".claude", cwd=self.depot)
+        with self.assertRaisesRegex(retirer.machine.Refus, "sort du dépôt"):
+            crochets.prevoir(self.machine())
+        ecrit(f"{victime}/settings.json", json.dumps(crochets.fusionner({})[0]))
+        avant = lire(f"{victime}/settings.json")
+        retirer._crochets(self.machine())
+        self.assertEqual(lire(f"{victime}/settings.json"), avant)
 
     def test_celle_qui_a_la_page_d_autres_projets_reste(self):
         with mock.patch.object(voisins, "projets", lambda: [{"id": "a"}, {"id": "b"}]), self.assertRaisesRegex(retirer.machine.Refus, "retire-les d'abord"):
@@ -281,9 +395,10 @@ class Routes(test_page.AvecService):
         self.assertEqual([self.post("compte", {"connecteur": "claude", "nom": "A", "sigle": "trop"}), self.post("compte", {"retirer": "principal"}), self.post("projet", {"github": "x"})], [400, 400, 400])
 
 
+@unittest.skipUnless(NODE, "node absent")
 class DansLaPage(unittest.TestCase):
     def voir(self, parcours):
-        fait = subprocess.run(["node", os.path.join(os.path.dirname(__file__), "page_parametres.cjs"), f"{OUTIL}/page", parcours], capture_output=True, text=True, timeout=60)
+        fait = subprocess.run([NODE, os.path.join(os.path.dirname(__file__), "page_parametres.cjs"), f"{OUTIL}/page", parcours], capture_output=True, text=True, timeout=60)
         self.assertEqual(fait.returncode, 0, fait.stderr[-2000:])
         return json.loads(fait.stdout)
 

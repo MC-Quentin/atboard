@@ -45,10 +45,14 @@ def prefixe_de(contenu):
     return ecrit if isinstance(ecrit, str) and re.fullmatch(r"[a-z][a-z0-9-]{0,30}", ecrit) else "atboard"
 
 
+# Ce qu'une installation laisse sous son préfixe, retirée ou pas : ses versions, l'état de ses tâches et celui de son point quotidien.
+A_LUI = ("/usr/local/lib/{}-dev", "/var/lib/{}-taches", "/var/lib/{}-discord")
+
+
 def _installation(contenu):
     """Où l'installation que décrivent ces réglages range ses versions."""
     ecrit = table(contenu, "chemins").get("installation")
-    return ecrit if isinstance(ecrit, str) else f"/usr/local/lib/{prefixe_de(contenu)}-dev"
+    return ecrit if isinstance(ecrit, str) else A_LUI[0].format(prefixe_de(contenu))
 
 
 def _trouver():
@@ -112,7 +116,7 @@ try:
 except OSError:
     VERSION = ""
 # La version installée (install.sh) ; sinon on est dans un dépôt, et la commande est celle de ce dossier.
-INSTALLATION = _lu("chemins", "installation", f"/usr/local/lib/{PREFIXE}-dev")
+INSTALLATION = _lu("chemins", "installation", A_LUI[0].format(PREFIXE))
 LIBEXEC = _lu("chemins", "libexec", f"/usr/local/libexec/{PREFIXE}")  # les lanceurs, là où les unités les cherchent
 INSTALLE = OUTIL.startswith(INSTALLATION + "/")
 COMMANDE = OUTIL + "/bin/atboard"
@@ -131,7 +135,7 @@ MODULES_NOMS = tuple(_lu("modules", "noms", []))
 
 # ── Ce que l'outil écrit ───────────────────────────────────────────────────────────────────────
 
-STATE = _lu("chemins", "etat", f"/var/lib/{PREFIXE}-taches")
+STATE = _lu("chemins", "etat", A_LUI[1].format(PREFIXE))
 REGISTRE = STATE + "/taches"  # une fiche JSON par tâche
 RELECTURE = STATE + "/relecture"  # <n° de PR>.json, .etat.json, .corriges.json
 DEMANDES = RELECTURE + "/demandes"
@@ -144,7 +148,7 @@ DEPARTS = STATE + "/departs"  # une tâche, de sa demande à son premier message
 # Les traitements finis, une ligne chacun : écrits par ceux qui prennent le verrou des tâches lourdes (avec leur résultat
 # s'ils le disent), par le service de la machine pour les autres.
 TRAITEMENTS = os.environ.get("ATBOARD_TRAITEMENTS_JOURNAL", STATE + "/traitements.jsonl")
-STATE_DISCORD = _lu("chemins", "etat_discord", f"/var/lib/{PREFIXE}-discord")
+STATE_DISCORD = _lu("chemins", "etat_discord", A_LUI[2].format(PREFIXE))
 JOURNAL_DISCORD = STATE_DISCORD + "/journal.jsonl"  # ce que consomment les automatismes
 JETONS = STATE + "/jetons"  # ce que consomment les comptes et les tâches : le relevé (journaux.json), ce qu'on en lit (resume.json)
 # Où une relecture pose son worktree, « <préfixe>-relecture-<n° de PR>-… », le temps de lire la PR.
@@ -182,12 +186,13 @@ def _lire_poses():
 def poser_comptes(poses):
     """Les comptes de l'installation, tels que ses réglages et la page les disent. Chaque tableau se remplace d'un geste : un fil qui
     lisait l'ancien le finit."""
-    global COMPTES, PROFILS, COMPTE_DEFAUT, CLAUDE_STATE, RC_CAPACITY, AUTRES, MODELES, NOMS_COMPTES, SIGLES, ABONNEMENTS, DEFAUTS_COMPTES, RELECTEURS
+    global COMPTES, PROFILS, COMPTE_CLAUDE, COMPTE_DEFAUT, CLAUDE_STATE, RC_CAPACITY, AUTRES, MODELES, NOMS_COMPTES, SIGLES, ABONNEMENTS, DEFAUTS_COMPTES, RELECTEURS
     codex = {"abonnement": _lu("codex", "abonnement", "ChatGPT"), "modeles": _lu("codex", "modeles", []), "autonomie": _lu("codex", "autonomie", "prudente")}
     COMPTES = connecteurs.lire(_section("comptes"), codex if CODEX_ACTIF else None, poses, DOMICILE)
     claude = {nom: c for nom, c in COMPTES.items() if c.connecteur == connecteurs.CLAUDE}
     PROFILS = {nom: c.dossier for nom, c in claude.items()}  # les comptes Claude, et leur dossier
-    COMPTE_DEFAUT = next(iter(PROFILS))  # le premier
+    COMPTE_CLAUDE = next(iter(PROFILS))  # le premier : ce que l'outil demande lui-même à Claude (le point quotidien)
+    COMPTE_DEFAUT = next((nom for nom in _section("comptes") if nom in COMPTES), COMPTE_CLAUDE)  # à qui va une tâche, sans choix : le premier du fichier
     # Ce que Claude Code note de lui-même pour un compte (quota, réglages) : à côté du dossier natif, dans les autres.
     CLAUDE_STATE = {nom: f"{DOMICILE}/.claude.json" if dossier == CLAUDE_NATIF else f"{dossier}/.claude.json" for nom, dossier in PROFILS.items()}
     # Sessions ouvertes depuis l'app Claude (bin/atboard-rc) ; 0 : aucune, ce compte n'a pas de serveur ici.
@@ -278,7 +283,7 @@ if CHEZ and (table(_PORTE, "page").get("chez") or CHEZ == os.path.abspath(CONFIG
 PREFIXE_PORTE = prefixe_de(_PORTE)
 # Ce que la page règle des comptes, pour tous les projets qu'elle montre : un seul fichier, dans l'état de l'installation qui l'a.
 # Des noms et des dossiers, jamais un identifiant. Vide : aucun (les tests).
-COMPTES_POSES = os.environ.get("ATBOARD_COMPTES", _lu("chemins", "etat", f"/var/lib/{PREFIXE_PORTE}-taches", _PORTE) + "/comptes.json")
+COMPTES_POSES = os.environ.get("ATBOARD_COMPTES", _lu("chemins", "etat", A_LUI[1].format(PREFIXE_PORTE), _PORTE) + "/comptes.json")
 _POSES, _poses = _lire_poses()
 poser_comptes(_poses)
 # La règle : la page d'un projet est au sous-domaine `dev.` de son domaine. Sans domaine (un essai), elle n'a que `localhost`.
@@ -325,7 +330,7 @@ TLS_CLE = _lu("page", "cle", "")
 ACCES_MODE = _lu("acces", "mode", "proprietaire", _PORTE) if _lu("acces", "mode", "proprietaire", _PORTE) in ("proprietaire", "delegue") else "proprietaire"
 ACCES_FICHIER = _lu("acces", "fichier", f"{DOSSIER_CONFIG}/{PREFIXE_PORTE}.acces", _PORTE)  # l'empreinte du mot de passe, jamais le mot de passe
 TEMOIN_SESSION = f"__Host-{PREFIXE_PORTE}_session"  # le cookie de la session ouverte par ce mot de passe
-ACCES_SESSIONS = _lu("chemins", "etat", f"/var/lib/{PREFIXE_PORTE}-taches", _PORTE) + "/sessions.json"  # les sessions ouvertes : l'empreinte de leur jeton, leur fin
+ACCES_SESSIONS = _lu("chemins", "etat", A_LUI[1].format(PREFIXE_PORTE), _PORTE) + "/sessions.json"  # les sessions ouvertes : l'empreinte de leur jeton, leur fin
 # Mode « delegue » : à qui demander [(hôte, port, chemin)], sous quel nom d'hôte, quel cookie porte la session, quel rôle ouvre la page.
 ACCES_ROUTES = tuple((str(r[0]), int(r[1]), str(r[2])) for r in _lu("acces", "routes", [], _PORTE) if isinstance(r, list) and len(r) == 3)
 ACCES_HOTE = _lu("acces", "hote", HOTE, _PORTE)

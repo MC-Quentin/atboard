@@ -113,7 +113,9 @@ Une autre s'y montre par `[page] chez`, et le nom du projet, dans l'en-tête, de
 
 **Ajouter un projet depuis la page** fait, avec les droits de l'outil, ce que ferait `install.sh` : `gh` clone le dépôt, l'outil
 écrit `/etc/atboard/<préfixe>.toml` (les comptes de la page, `capacite = 0`) et lance `installation/installer.py` pour lui. Un échec
-retire ce fichier et garde le clone. Le retrait lance `installation/retirer.py`. Les deux sont réservés au propriétaire, et refusés à une
+retire ce fichier et garde le clone. Le préfixe n'est à aucune installation, présente ou passée : l'état d'un projet retiré reste sous
+le sien. Un dépôt dont `.claude` est un lien versionné vers le reste de la machine est refusé. Le retrait lance
+`installation/retirer.py`, qui remet tout, services compris, s'il échoue en route. Les deux sont réservés au propriétaire, et refusés à une
 page à l'essai. Les comptes ajoutés dans la page (`comptes.json`) valent pour tous ses projets.
 
 ### La page, une grille de widgets
@@ -186,7 +188,7 @@ Presque tout est dans le dossier d'état, `/var/lib/atboard-taches/` :
 | --- | --- |
 | `taches/<nom>.json` | la fiche d'une tâche : sa consigne (500 caractères), son compte, son titre |
 | `departs/`, `brouillons/` | une tâche entre sa demande et son premier message ; les brouillons de la page |
-| `comptes.json` | les comptes ajoutés ou renommés dans la page : connecteur, dossier, nom, sigle ; jamais un identifiant |
+| `comptes.json` | les comptes ajoutés ou renommés dans la page (connecteur, dossier, nom, sigle), le nom de ceux qu'elle a retirés ; jamais un identifiant |
 | `agents/<compte>/` | les conversations des comptes ChatGPT, Mistral et Gemini, sous la forme de celles de Claude Code |
 | `projets.json` | où en est le dernier projet ajouté ou retiré |
 | `jointes/<tâche>/` | les fichiers joints aux messages |
@@ -257,7 +259,8 @@ du bot Discord, si tu en as posé un (`[discord] env`).
 ## Ce que l'outil fait de Codex, Vibe et Antigravity
 
 `atboard session-agent` est la session d'une tâche confiée à l'un d'eux. Elle vit dans le tmux caché, lance le programme pour
-chaque message, traduit ce qu'il écrit, et range la conversation dans l'état de l'outil. Arrêter l'agent arrête ce programme et
+chaque message, traduit ce qu'il écrit, et range la conversation dans l'état de l'outil. Les messages qui attendent leur tour y sont
+aussi, chacun avec son modèle : une session coupée les laisse à la suivante. Arrêter l'agent arrête ce programme et
 tout ce qu'il avait lancé.
 
 | Programme | Comment il est lancé | Son compte | Ce que l'outil en lit |

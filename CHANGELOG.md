@@ -13,6 +13,7 @@ Ce qui change d'une version à l'autre, la plus récente en tête. Le numéro es
   compte a consommé jour par jour, sur 7, 30 ou 90 jours, par les tâches, par les relectures, et hors de l'outil. **Projets** :
   en ajouter un par son dépôt GitHub, en retirer un (`atboard projet`). **Version** : celle qui tourne, si elle est à jour, et
   l'état de ses services ; une pastille sur le bouton annonce une version plus récente.
+- Le compte par défaut est le premier écrit dans les réglages, quel que soit son connecteur.
 - Réglages neufs : `[comptes.<nom>] connecteur`, `sigle` et `autonomie`, `[codex] modeles` et `autonomie`, `[outils] vibe` et `agy`,
   `[outil] depot`.
 - La page nomme « ChatGPT » le compte que tient Codex, jusqu'ici « Codex ».

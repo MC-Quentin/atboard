@@ -155,7 +155,8 @@ l'effort de sa dernière réponse. Après la fusion de sa PR, la conversation d'
 
 Sous la saisie d'une tâche, la première liste est son compte. En choisir un autre, puis écrire : il prend la suite, dans le
 même worktree et sur la même branche. C'est une conversation neuve : l'outil lui donne la consigne de départ, les derniers
-échanges et ton message ; l'ancienne reste dans son journal. L'agent d'avant doit avoir fini son tour, ou être arrêté.
+échanges et ton message ; l'ancienne reste dans son journal. Revenir au premier compte en commence une neuve aussi : son
+ancien fil ignore ce qui s'est fait depuis. L'agent d'avant doit avoir fini son tour, ou être arrêté.
 
 ## Avec un compte ChatGPT, Mistral ou Gemini
 
@@ -164,7 +165,8 @@ l'outil lance un message à la fois :
 
 - l'agent ne pose pas de question en cours de route et ne demande pas d'autorisation : son programme juge lui-même ce qu'il
   peut lancer, et refuse le reste (`autonomie`, dans [docs/reglages.md](docs/reglages.md)) ;
-- un message envoyé pendant qu'il travaille attend la fin de son tour ;
+- un message envoyé pendant qu'il travaille attend la fin de son tour, puis part avec le modèle choisi au moment de l'envoi. Si la
+  session se coupe entre-temps, il part à la reprise ;
 - ses commandes « / », sa place dans le contexte et l'app de son éditeur ne se montrent pas ici ;
 - le compte ChatGPT montre ses limites ; Mistral et Gemini n'en donnent pas à l'outil.
 
@@ -238,7 +240,7 @@ ordinateur. Chaque compte, la machine, `main`, Atboard, l'aperçu, les tâches e
 petite (P) prend une colonne, une moyenne (M) deux, une grande (G) quatre, une très grande (XL) huit ; sa hauteur suit ce
 qu'elle montre.
 
-« Réglages », puis « Organiser » :
+« Réglages », « Comptes », puis « Organiser », en bas :
 
 - toucher P, M, G ou XL change la taille d'une case ; seules celles où elle reste lisible sont proposées ;
 - tirer sa poignée le déplace, à la souris ou au doigt ; au clavier, les flèches, une fois la poignée atteinte ;
@@ -281,7 +283,7 @@ Claude Code demande une fois par compte de faire confiance à un dossier : ouvre
 sa première tâche.
 
 « Retirer » arrête ses services et le sort de la page. Son dépôt, ses worktrees et son historique restent, et ses réglages sont
-mis de côté dans `/etc/atboard/retires/`. La page ne retire que ce qu'elle a ajouté : un projet que tu as réglé à la main se
+mis de côté dans `/etc/atboard/retires/` : ajouté de nouveau, le même dépôt retrouve son historique ; un autre n'en hérite jamais. La page ne retire que ce qu'elle a ajouté : un projet que tu as réglé à la main se
 retire à la main.
 
 ```bash

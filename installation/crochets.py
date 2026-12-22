@@ -91,14 +91,23 @@ def _git(m, *args):
     return sortie.strip() if code == 0 else None
 
 
+def mene_dehors(m):
+    """Le dépôt a-t-il fait de son `.claude` un lien vers un autre endroit de la machine ? Root écrirait là où un projet l'a décidé.
+    Un lien que le propriétaire a posé lui-même n'est pas versionné : celui-là se suit."""
+    lien, racine = m.ici(f"{reglages.MAIN}/.claude"), os.path.realpath(m.ici(reglages.MAIN))
+    return os.path.islink(lien) and _git(m, "ls-files", "--error-unmatch", "--", ".claude") is not None and not os.path.realpath(lien).startswith(racine + "/")
+
+
 def _reglages_de_claude(m):
     """(chemin, texte, droits) du fichier où vont les crochets, et ce qu'il faut en dire."""
+    if mene_dehors(m):
+        raise machine.Refus(f"{reglages.MAIN}/.claude est un lien versionné qui sort du dépôt : l'outil n'écrit pas là où un projet le mène")
     suivis = [nom for nom in ("settings.json", "settings.local.json") if _git(m, "ls-files", "--error-unmatch", "--", f".claude/{nom}") is not None]
     if len(suivis) == 2:
         raise machine.Refus(f"{reglages.MAIN}/.claude/settings.json et settings.local.json sont tous deux versionnés : l'outil n'écrit pas dans un fichier du projet")
-    nom = "settings.local.json" if suivis else "settings.json"
+    nom = "settings.local.json" if "settings.json" in suivis else "settings.json"
     chemin, notes = f"{reglages.MAIN}/.claude/{nom}", []
-    if suivis:
+    if nom != "settings.json":
         notes.append(f".claude/settings.json est versionné : les crochets vont dans .claude/{nom}, propre à cette machine")
     ecrit = m.lire(chemin)
     try:

@@ -10,6 +10,7 @@ restent les vrais ; seuls l'endroit où l'on écrit et la cible des liens passen
 import os
 import shutil
 import subprocess
+import tempfile
 
 
 class Refus(Exception):
@@ -38,12 +39,17 @@ def _lu(reel):
 
 
 def _ecrit(reel, octets, mode):
-    """D'un seul geste : un lecteur voit l'ancien fichier ou le nouveau, jamais un fichier à moitié écrit."""
-    neuf = f"{reel}.neuf"
-    with open(neuf, "wb") as f:
-        f.write(octets)
-    os.chmod(neuf, mode)
-    os.replace(neuf, reel)
+    """D'un seul geste : un lecteur voit l'ancien fichier ou le nouveau, jamais un fichier à moitié écrit. Le provisoire est créé ici,
+    sous un nom imprévisible : un lien posé d'avance à sa place, par le dépôt d'un projet, ferait écrire root ailleurs."""
+    ouvert, neuf = tempfile.mkstemp(prefix=f".{os.path.basename(reel)}.", suffix=".neuf", dir=os.path.dirname(reel))
+    try:
+        with open(ouvert, "wb") as f:
+            f.write(octets)
+        os.chmod(neuf, mode)
+        os.replace(neuf, reel)
+    except BaseException:
+        os.unlink(neuf)
+        raise
 
 
 def _lie(cible, reel):
@@ -195,10 +201,14 @@ class Machine:
     # ── Revenir en arrière ───────────────────────────────────────────────────────────────────
 
     def defaire(self):
-        """Remet ce qui a été remplacé, retire ce qui a été posé, du dernier geste au premier. Ce qui résiste est dit."""
+        """Remet ce qui a été remplacé, retire ce qui a été posé, du dernier geste au premier. Ce qui résiste est dit ; vrai si rien
+        n'a résisté."""
+        rates = 0
         for chemin, geste in reversed(self.retours):
             try:
                 geste()
-            except OSError as exc:
+            except (OSError, Refus) as exc:
+                rates += 1
                 self.dit(f"⚠ {chemin} n'a pas pu être remis : {exc}")
         self.retours.clear()
+        return not rates

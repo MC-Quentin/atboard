@@ -221,6 +221,12 @@ class Chargeur(unittest.TestCase):
                          (["opus"], ["opus", "sonnet", "haiku"], {"modele": "opus", "effort": "high"}, {"modele": "opus", "effort": "max"}))  # fmt: skip
         self.assertEqual((list(r["RELECTEURS"]), r["CLAUDE_STATE"]["un"], r["CLAUDE_STATE"]["trois"]), (["codex", "un", "deux", "trois", "zero"], "/home/outil/.claude.json", "/ailleurs/.claude.json"))
 
+    def test_le_compte_par_defaut_est_le_premier_ecrit_quel_que_soit_son_connecteur(self):
+        r = charger('[machine]\ndomicile = "/h"\n[comptes.principal]\nconnecteur = "mistral"\n')
+        self.assertEqual((r["COMPTE_DEFAUT"], r["COMPTE_CLAUDE"], r["PROFILS"], r["AUTRES"]["principal"]), ("principal", "claude", {"claude": "/h/.claude"}, "mistral"))
+        r = charger('[comptes.gem]\nconnecteur = "gemini"\n[comptes.un]\n[comptes.deux]\n')
+        self.assertEqual((r["COMPTE_DEFAUT"], r["COMPTE_CLAUDE"]), ("gem", "un"))
+
     def test_un_reglage_du_mauvais_type_garde_sa_valeur_par_defaut(self):
         r = charger('machine = "pas une table"\n[projet]\nnom = 3\n[apercu]\nport = "8443"\n[codex]\nactif = "non"\n[pr]\nrisque_etiquete = 1\nrisque_defaut = "enorme"\n'
                     '[worktree]\ndelai = true\nliens = ".env"\n[acces]\nmode = "autre"\nroutes = [["h", 80], "x"]\n[page]\nreseaux = ["10.0.0.0/8", 4]\n')  # fmt: skip

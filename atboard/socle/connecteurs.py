@@ -70,10 +70,10 @@ def sigle_de(nom, pris=()):
     return next(s for n in range(2, 1000) if (s := base[: 3 - len(str(n))] + str(n)).casefold() not in pris)
 
 
-def dossier_neuf(connecteur, ident, domicile, pris=()):
-    """Le dossier d'un compte dont les réglages ne le disent pas : celui du programme si aucun autre compte ne l'a, sinon à côté."""
+def dossier_de(connecteur, ident, domicile, premier):
+    """Le dossier d'un compte dont personne n'a dit où il est : celui du programme pour le `premier`, sinon à côté."""
     natif = f"{domicile}/{CONNECTEURS[connecteur].natif}"
-    return natif if natif not in pris else f"{natif}-{ident}"
+    return natif if premier else f"{natif}-{ident}"
 
 
 def _compte(ident, ecrit, connecteur, dossier, source, retouche, pris):
@@ -99,8 +99,9 @@ def lire(ecrits, codex, poses, domicile):
     retouches = poses.get("retouches") if isinstance(poses.get("retouches"), dict) else {}
     ajoutes = poses.get("comptes") if isinstance(poses.get("comptes"), dict) else {}
     lus = [(ident, x, "fichier") for ident, x in ecrits.items() if isinstance(x, dict) and NOM_RE.fullmatch(ident) and ident not in (CODEX, GITHUB) and x.get("connecteur", CLAUDE) in CONNECTEURS]
-    if not any(x.get("connecteur", CLAUDE) == CLAUDE for _, x, _ in lus):
-        lus.insert(0, ("principal", {}, "fichier"))
+    if not any(x.get("connecteur", CLAUDE) == CLAUDE for _, x, _ in lus):  # l'outil en veut un ; il ne prend le nom d'aucun autre
+        pris = {*(ident for ident, _, _ in lus), *map(str, ajoutes)}
+        lus.insert(0, (next(i for i in ("principal", "claude", *(f"claude{n}" for n in range(2, 100))) if i not in pris), {}, "fichier"))
     if codex is not None:
         lus.append((CODEX, {"nom": "ChatGPT", "sigle": "GPT", **codex, "connecteur": CHATGPT, "dossier": f"{domicile}/{CONNECTEURS[CHATGPT].natif}"}, "fichier"))
     lus += [(ident, x, "page") for ident, x in ajoutes.items() if isinstance(x, dict) and NOM_RE.fullmatch(str(ident)) and ident not in (CODEX, GITHUB) and x.get("connecteur") in CONNECTEURS]
@@ -110,7 +111,8 @@ def lire(ecrits, codex, poses, domicile):
     for ident, x, source in lus:
         connecteur = x.get("connecteur", CLAUDE)
         siens = dossiers.setdefault(connecteur, [])
-        dossier = str(x.get("dossier") or dossier_neuf(connecteur, ident, domicile, siens)).rstrip("/")
+        # Au rang, jamais à ce que les autres occupent : un dossier écrit pour l'un ne déplace pas le compte d'un autre.
+        dossier = str(x.get("dossier") or dossier_de(connecteur, ident, domicile, not siens)).rstrip("/")
         if ident in out or dossier in siens and (source == "page" or ident == CODEX):
             continue
         siens.append(dossier)
