@@ -310,7 +310,8 @@ class Handler(serveur.Reponses):
                 payload["moi"] = {"vue": acces.cookie_value(self.headers.get("Cookie"), apercus.VUE) or None, "proprietaire": proprietaire}
                 payload["modeles"] = {compte: comptes.modeles(compte) for compte in comptes.tous()}
                 payload["outil"], payload["page"] = version.constater(), page.contenu()[0]
-                payload["mise_a_jour"] = miseajour.GESTE.en_cours()  # la page va se taire un instant : ce n'est pas une panne
+                # Une mise à jour en route : la page va se taire un instant, ce n'est pas une panne. Le numéro dit ensuite à celle qui est ouverte de se recharger.
+                payload["mise_a_jour"], payload["version"] = miseajour.GESTE.en_cours(), reglages.VERSION
                 if not proprietaire:  # ce que le propriétaire et l'agent se disent n'est qu'à lui
                     for branch in payload.get("branches") or []:
                         task = branch.get("tache") or {}

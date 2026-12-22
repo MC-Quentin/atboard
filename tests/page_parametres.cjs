@@ -18,7 +18,7 @@ let refusee = false; // la première publication : main a changé
 const repondre = (url, opts) => {
   const corps = opts && opts.body ? JSON.parse(opts.body) : null, route = url.split('/').at(-1);
   if (corps) envois.push([route, corps]);
-  if (route === 'donnees') { const d = projet.comptes(); d.nouveaute = parcours !== 'usage'; return rendre(d); }
+  if (route === 'donnees') { const d = projet.comptes(); d.nouveaute = !['usage', 'depassee'].includes(parcours); if (parcours === 'depassee') d.version = '9.9.9'; return rendre(d); }
   if (url === '/traitements.json') return rendre(projet.traitements());
   if (route === 'connexions') return rendre({ comptes });
   if (route === 'usage') return rendre({ jour: '2026-01-12', releve: 1768200000, jours });
@@ -113,6 +113,13 @@ finir(async () => {
     await clic('[data-regler="version-installer"]');
     await souffle(80);
     return { raison: dit($('#version .refus')), bouton: dit($('[data-regler="version-installer"]')), relue };
+  }
+  if (parcours === 'depassee') { // mise à jour depuis un autre appareil
+    const pastille = $('#reglages').classList.contains('neuf');
+    await volet('version');
+    const vu = { pastille, dit: dit($('#version .chip')), boutons: tous('#version .btn').map(dit) };
+    await clic('#version .btn');
+    return { ...vu, relue };
   }
   if (parcours === 'fixee') {
     await volet('version');

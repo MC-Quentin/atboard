@@ -9,9 +9,9 @@ import threading
 import unittest
 from unittest import mock
 
-from atboard.outil import nouveaute, projets
+from atboard.outil import miseajour, nouveaute, projets
 from atboard.socle import commun, comptes, connecteurs, depot, reglages, systeme, voisins
-from atboard.versions import connexions, gardees, lancer, parametres, publication, quotas
+from atboard.versions import apercus, connexions, donnees, gardees, lancer, page, parametres, publication, quotas
 from installation import crochets, installer, retirer
 from tests import NODE, OUTIL, lire, test_page
 from tests.test_installation import Banc, contenu, ecrit, git
@@ -340,6 +340,22 @@ class Routes(test_page.AvecService):
             self.assertEqual(self.post(route, {}, "autre-admis-0123456789"), 403, route)
             self.assertEqual(self.post(route, {}, origin="https://ailleurs.example.org"), 403, route)
 
+    def test_la_page_ouverte_sait_qu_une_mise_a_jour_est_en_route_puis_faite(self):
+        with mock.patch.object(donnees, "data_payload", return_value=b"{}"), mock.patch.object(apercus, "constater", return_value={}), mock.patch.object(miseajour.GESTE, "en_cours", lambda: True):
+            vu = self.ask("GET", "donnees")[1]
+        self.assertEqual((vu["mise_a_jour"], vu["version"]), (True, reglages.VERSION))
+        self.assertIn(f'"version": "{reglages.VERSION}"', page.contenu()[1]["js/installation.js"].decode())  # ce à quoi la page le compare
+
+    def test_mettre_a_jour_et_publier_passent_ce_que_la_page_a_montre(self):
+        recus = []
+        with mock.patch.object(parametres, "mettre_a_jour", lambda data: recus.append(data) or (None if data else "vide")), \
+                mock.patch.object(publication, "publier", lambda data: recus.append(data) or (("0.2.0", None) if data else (None, "vide"))):  # fmt: skip
+            corps = json.dumps({"version": "0.2.0"})
+            self.assertEqual(self.ask("POST", "mettre-a-jour", body=corps, Origin=reglages.ORIGIN), (202, {"etat": "en_cours"}))
+            self.assertEqual(self.ask("POST", "publier", body=corps, Origin=reglages.ORIGIN), (200, {"version": "0.2.0"}))
+            self.assertEqual([self.post("mettre-a-jour", {}), self.post("publier", {})], [400, 400])
+        self.assertEqual(recus, [{"version": "0.2.0"}] * 2 + [{}] * 2)
+
     def test_un_autre_compte_prend_la_suite(self):
         self.post("ecrire", {"tache": "route", "message": "prends la suite", "compte": "second"})
         self.assertEqual(self.calls, [("ecrire", "route", "prends la suite", "", "", "second")])
@@ -394,6 +410,9 @@ class DansLaPage(unittest.TestCase):
 
     def test_ailleurs_que_sur_la_page_installee_rien_ne_se_met_a_jour(self):
         self.assertEqual(self.voir("fixee"), {"note": "La version est fixée par le dépôt du projet : c'est là qu'elle se change.", "boutons": []})
+
+    def test_une_page_ouverte_avant_la_mise_a_jour_propose_de_se_recharger(self):
+        self.assertEqual(self.voir("depassee"), {"pastille": True, "dit": "Mise à jour faite, cette page date d'avant", "boutons": ["Recharger la page"], "relue": 1})
 
     def test_monter_une_version(self):
         vu = self.voir("publier")

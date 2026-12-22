@@ -1,7 +1,7 @@
 // Le volet « Version » des réglages : celle d'Atboard qui tourne ici, s'y mettre quand une plus récente est publiée, l'état de ses
 // services ; et, pour qui tient le dépôt de l'outil, en publier une avec les branches fusionnées depuis la dernière.
 import { $, busy, esc, fail, num, toast } from './base.js';
-import { ancienne } from './outil.js';
+import { depassee } from './outil.js';
 import { attendre, recharger, refaire } from './parametres.js';
 import { VERSION } from './reglages.js';
 import { api, post } from './reseau.js';
@@ -20,7 +20,7 @@ const listeHtml = (titres, nombre) => {
 
 function nouveauteHtml(x) {
   if (enCours()) return attendre(`Mise à jour vers la ${x.geste.version} : quelques minutes`);
-  if (ancienne()) return `<div class="chips"><span class="chip acc"><i class="pastille"></i>Mise à jour faite, cette page date d'avant</span></div>
+  if (depassee()) return `<div class="chips"><span class="chip acc"><i class="pastille"></i>Mise à jour faite, cette page date d'avant</span></div>
     <div class="actions"><button class="btn" data-act="neuve">Recharger la page</button></div>`;
   if (x.etat === 'a_jour') return '<div class="chips"><span class="chip ok"><span class="dot"></span>À jour</span></div>';
   if (x.etat !== 'nouvelle') return '<div class="chips"><span class="chip">Impossible de savoir s\'il y en a une plus récente</span></div>';

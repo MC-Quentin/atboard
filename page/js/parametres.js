@@ -3,7 +3,7 @@ import { $, esc } from './base.js';
 import { fermerCompte, garderCompte, montrerComptes, ouvrirCompte, retirerCompte } from './connexions.js';
 import { D } from './etat.js';
 import { openSheet } from './fiche.js';
-import { ancienne } from './outil.js';
+import { depassee } from './outil.js';
 import { ajouterProjet, demanderRetrait, montrerProjets, retirerProjet } from './projets.js';
 import { cle } from './reglages.js';
 import { changerDuree, montrerUsage } from './usage.js';
@@ -14,7 +14,7 @@ const REPRISE = cle('reglages'); // le volet à rouvrir une fois la page recharg
 
 // Une version plus récente existe, celle du projet attend d'être installée, ou cette page date d'avant la dernière : le bouton le dit, et
 // le volet qui l'explique.
-const neuve = () => !!(D && (D.nouveaute || ancienne() || D.outil && ['attente', 'echec'].includes(D.outil.etat)));
+const neuve = () => !!(D && (D.nouveaute || depassee() || D.outil && ['attente', 'echec'].includes(D.outil.etat)));
 
 export function renderPastille() {
   const btn = $('#reglages'), oui = neuve();

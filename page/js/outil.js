@@ -3,17 +3,18 @@
 import { $, busy, esc, num, toast } from './base.js';
 import { proprio } from './branches.js';
 import { D } from './etat.js';
-import { OUTIL } from './reglages.js';
+import { OUTIL, VERSION } from './reglages.js';
 import { post, schedule } from './reseau.js';
 import { cap, dayMonth, hhmm, parseSubj } from './textes.js';
 
-const ICI = (/\/page\/(?:~[a-z0-9-]+\/)?([0-9a-f]{12})\//.exec(import.meta.url) || [])[1]; // la version de la page ouverte ici
-export const ancienne = () => !!(ICI && D && D.page && D.page !== ICI);
+const ICI = (/\/page\/([0-9a-f]{12})\//.exec(import.meta.url) || [])[1]; // la version de la page ouverte ici
 export const enInstallation = () => !!(D && (D.mise_a_jour || OUTIL && D.outil && D.outil.etat === 'en_cours'));
+// Mise à jour depuis que cette page est ouverte. Par le numéro, pas par l'empreinte : un compte ajouté ailleurs change aussi celle-ci.
+export const depassee = () => !!(D && D.version && D.version !== VERSION);
 
 export function renderOutil() {
   if (!OUTIL) { $('#outil').innerHTML = renderOutil.html = ''; return; }
-  const x = D.outil || { etat: 'inconnu' };
+  const x = D.outil || { etat: 'inconnu' }, ancienne = ICI && D.page && D.page !== ICI;
   const pose = x.date ? `version du ${dayMonth(x.date)}, ${hhmm(x.date)}` : 'version inconnue';
   const geste = (texte) => (proprio() ? `<div class="actions"><button class="btn" data-act="installer">${texte}</button></div>` : '');
   const fusions = (x.fusions || []).map((f) => `<li>${f.numero ? `<b>#${num(f.numero)}</b> ` : ''}${esc(cap(parseSubj(f.titre).text))}</li>`).join('');
@@ -23,7 +24,7 @@ export function renderOutil() {
   const h = x.etat === 'attente' ? carte('<span class="chip wait">Fusionnée, pas encore installée</span>', fusions ? `<ul>${fusions}</ul>` : '', geste('Installer'))
     : x.etat === 'echec' ? carte('<span class="chip ko">Installation échouée</span>', `<pre class="log">${esc(x.raison || '')}</pre>${fusions ? `<ul>${fusions}</ul>` : ''}`, geste('Réessayer'))
       : x.etat === 'en_cours' ? ligne('', '<span class="tourne"></span>Atboard : installation en cours')
-        : x.etat === 'a_jour' ? ligne('ok', `<span class="dot"></span>Atboard à jour<span class="m">${esc(pose)}</span>`, ancienne() ? '<button class="btn sec sm" data-act="neuve">Recharger</button>' : '')
+        : x.etat === 'a_jour' ? ligne('ok', `<span class="dot"></span>Atboard à jour<span class="m">${esc(pose)}</span>`, ancienne ? '<button class="btn sec sm" data-act="neuve">Recharger</button>' : '')
           : ligne('', '<span class="dot"></span>Atboard : état inconnu');
   if (h !== renderOutil.html) $('#outil').innerHTML = renderOutil.html = h;
 }
