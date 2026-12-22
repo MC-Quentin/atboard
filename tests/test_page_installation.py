@@ -141,6 +141,20 @@ class Installation(unittest.TestCase):
         self.assertEqual(vu["arreter"], {"toast": "Aperçu réservé au propriétaire", "apercu": "Aperçu · 8c2c24b Une étape plus tôt Ouvrir", "retenu": None})
         self.assertEqual((vu["eteint"], vu["appels"]), ({"toast": "", **rien}, ["/__versions/voir"] * 3 + ["/__versions/arreter"] * 2))
 
+    def test_plusieurs_apercus_se_lisent_s_ouvrent_et_se_ferment(self):
+        vu = self.voir({"modules": {"apercu": True}}, "plusieurs")
+        a, _ = vu["attendus"]
+        self.assertEqual((vu["rien"]["titre"], vu["rien"]["liste"], vu["rien"]["a"][:2], vu["construit"]["b"][:2]), (None, [], ["absent", "Voirà construire"], ["construit", "Voirconstruite"]))
+        trois = vu["trois"]
+        self.assertEqual((trois["titre"], trois["a"][:2], trois["b"][:2]), ("Aperçus 3/3", ["pret", "Voirprête"], ["preparation", "Voiren construction"]))
+        self.assertEqual([[bouton.split(" ")[0] for bouton in ligne[2]] for ligne in trois["liste"]], [["Ouvrir", "Fermer"], ["Fermer"], ["Réessayer", "Fermer"]])
+        self.assertEqual((trois["liste"][1][1], trois["liste"][2][3]), ("Construction · 0 s", "<b>npm</b> : 1"))  # le journal d'un échec est du texte
+        self.assertEqual(vu["ouvre"], [["/__versions/choisir"], [a]])
+        self.assertEqual(vu["reserve"], ["Aperçu réservé au propriétaire", 3])
+        self.assertEqual((vu["ferme"]["titre"], vu["ferme"]["a"][0], len(vu["ferme"]["liste"])), ("Aperçus 2/3", "absent", 2))  # les autres restent
+        self.assertEqual((vu["demande"]["a"][0], len(vu["demande"]["liste"])), ("preparation", 3))
+        self.assertEqual(vu["suivi"], [a])  # celle qu'on a demandée s'ouvre dès qu'elle est prête, pas une autre
+
     def test_les_cartes_et_les_comptes_devant_un_apercu(self):
         """Le parcours que lit aussi test_jetons.py : il tourne, dans une installation qui sert un aperçu."""
         vu = node("page_comptes.cjs", PAGE)

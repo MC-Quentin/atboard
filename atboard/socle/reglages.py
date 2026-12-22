@@ -267,6 +267,8 @@ APERCU_PREP = f"{PREFIXE}-apercu-prep"
 APERCU_STATE = _lu("chemins", "apercu", f"/run/{PREFIXE}-apercu.json")
 # Un fichier vide au nom de l'adresse servie : nginx ne relaie un aperçu que s'il existe.
 APERCU_ACTIF = _lu("chemins", "apercu_actif", f"/run/{PREFIXE}-apercu-actif")
+# Combien d'aperçus s'ouvrent à la fois, quand le module du projet en sert plusieurs (apercu/ouverts.py).
+APERCU_MAX = _lu("apercu", "max", 3)
 # Chaque préparation sert à SON adresse locale, 127.a.b.c, que retient le cookie du navigateur (`apercu.a.b.c`,
 # nginx) : un aperçu remplacé devient « éteint », jamais un autre commit sous le même choix.
 ADRESSE_RE = re.compile(r"^\d{1,3}\.\d{1,3}\.\d{1,3}$")

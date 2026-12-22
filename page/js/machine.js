@@ -1,10 +1,9 @@
 // Ce qui tourne sur la machine : son carré, et ce qu'il déroule.
 import { $, esc, num } from './base.js';
-import { branchByName } from './branches.js';
+import { apercus, branchByName, plusieurs } from './branches.js';
 import { renderAgents } from './cartes.js';
 import { replierCompte } from './comptes.js';
 import { marque, usageHtml } from './conso.js';
-import { AP } from './etat.js';
 import { ICON } from './icones.js';
 import { APERCU, NOM_MACHINE, cle, vers } from './reglages.js';
 import { duree, jetons, rel, taille, titleOf, virgule } from './textes.js';
@@ -63,7 +62,8 @@ export function renderMachine() {
   for (const g of T.taches) {
     const b = !seul() && g.branche && branchByName(g.branche), siennes = lignes.filter((x) => x.groupe === g.groupe), court = !g.tache && !g.pr;
     const ouvert = siennes.find((x) => x.genre === 'apercu'), build = siennes.some((x) => x.genre === 'build' && x.ou === 'machine' && x.etat === 'tourne');
-    const oeil = !APERCU || !ouvert ? '' : AP && AP.etat === 'pret' ? `<button class="signe oeil" data-ouvrir="${esc(AP.sha)}" title="Ouvrir l'aperçu" aria-label="Ouvrir l'aperçu">${ICON.eye}</button>` : `<span class="signe oeil" role="img" aria-label="Aperçu chargé">${ICON.eye}</span>`;
+    const pret = apercus().find((x) => x.etat === 'pret' && (!plusieurs() || x.branche === g.branche));
+    const oeil = !APERCU || !ouvert ? '' : pret ? `<button class="signe oeil" data-ouvrir="${esc(pret.sha)}" title="Ouvrir l'aperçu" aria-label="Ouvrir l'aperçu">${ICON.eye}</button>` : `<span class="signe oeil" role="img" aria-label="Aperçu chargé">${ICON.eye}</span>`;
     const signes = oeil + (build ? `<span class="signe roue" role="img" title="Build en cours" aria-label="Build en cours">${ICON.roue}</span>` : '');
     const titre = esc(b ? titleOf(b) : g.titre || g.groupe), deplie = g.jetons && jetonsDe === g.groupe;
     h += `<div class="pr tache ${court ? 'court' : ''}"${b ? ` data-branch="${esc(g.branche)}"` : ''}><span class="d"><span class="dot ${g.agent === 'travaille' ? 'vif' : ''}"></span>${g.agent ? duree(now - g.depuis) : ''}</span>` +

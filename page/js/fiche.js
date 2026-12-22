@@ -2,7 +2,7 @@
 import { voirButton } from './apercu.js';
 import { L, mise, quitterMise } from './arbre.js';
 import { $, esc, num, unfail } from './base.js';
-import { aFaire, attentesDe, branchByName, canWrite, convOf, mergeable, openOf, pointsOf, proprio, provisoires, sessionLive, urlOf, warmChip } from './branches.js';
+import { aFaire, attentesDe, branchByName, canWrite, convOf, etatApercu, mergeable, openOf, pointsOf, proprio, provisoires, sessionLive, urlOf, warmChip } from './branches.js';
 import { agentChip, branchChips, ficheMeta } from './cartes.js';
 import { consoHtml } from './conso.js';
 import { convTimer, loadConv, renderConv } from './conversation.js';
@@ -177,7 +177,7 @@ export function renderFiche(refresh) {
 }
 
 // Les données se rafraîchissent toutes les 30 s : la fiche ouverte ne se redessine que si elle change.
-const ficheSig = (b) => JSON.stringify([b.tete, b.pr, sessionLive(b), canWrite(b), convOf(b) && [convOf(b).etat, convOf(b).detail, convOf(b).question, convOf(b).nb_sous_agents, attentesDe(b).map((x) => [x.id, x.genre])], F.onglet, tabsOf(b), capturesOf(b), F.onglet === 'details' && b.tache && b.tache.jetons, !!departDe(b), b.neuve && D.agents]);
+const ficheSig = (b) => JSON.stringify([b.tete, b.pr, sessionLive(b), canWrite(b), convOf(b) && [convOf(b).etat, convOf(b).detail, convOf(b).question, convOf(b).nb_sous_agents, attentesDe(b).map((x) => [x.id, x.genre])], F.onglet, tabsOf(b), capturesOf(b), F.onglet === 'details' && b.tache && b.tache.jetons, !!departDe(b), b.neuve && D.agents, etatApercu(b.tete || '-')]);
 
 export function refreshFiche() {
   for (const [nom, p] of Object.entries(provisoires)) if (!p.neuve && D.branches.some((x) => x.tache && x.tache.nom === p.tache.nom)) delete provisoires[nom];

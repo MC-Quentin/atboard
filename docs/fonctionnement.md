@@ -94,7 +94,24 @@ Ces unités naissent d'un geste et disparaissent quand elles ont fini.
 - Les quotas sont demandés au programme de chaque compte, dans une unité `atboard-quota-<compte>`, au plus toutes les
   dix minutes et sans dépenser de jeton.
 - Une relecture pose un worktree détaché dans `/var/tmp`, le temps de relire (trente minutes au plus).
-- Un module du projet qui sert un aperçu lance `atboard-apercu-prep` et `atboard-apercu.service`.
+- Un aperçu, si un module du projet en sert : deux unités par commit, celle qui le prépare et celle qui le sert, nommées
+  d'après ses douze premiers caractères. Un module qui n'en sert qu'un à la fois lance `atboard-apercu-prep` et
+  `atboard-apercu.service`.
+
+### Les aperçus
+
+`atboard apercu <tâche | PR | branche | commit>` est le geste de tous : la page l'appelle, un agent aussi. Une version déjà
+servie rend son adresse aussitôt ; sinon elle se prépare, une seule fois quel que soit le nombre de demandes. `--json` rend
+`{etat, adresse, sha, etape, libelle, message}` ; `adresse` est vide tant que rien n'y répond : relancer la même commande dit
+où elle en est. `atboard apercu` seul les liste, `atboard apercu stop <version>` en éteint un.
+
+- **Une adresse par commit**, tirée de son sha, dans `127.0.0.0/8` : elle n'en sert jamais un autre. nginx ne relaie qu'une
+  adresse qui a son témoin sur le disque ; le témoin naît quand le serveur de cet aperçu y écoute, et part avant lui.
+- **Regarder ne change que son navigateur.** « Ouvrir » pose un cookie qui vise un commit ; s'il est éteint, la page le dit,
+  sans en montrer un autre.
+- **La fusion** porte sur le commit exact : ouvrir une version voisine, ou une plus ancienne de la même branche, ne compte pas.
+  Un aperçu ouvert par un agent non plus : seule compte l'ouverture par le propriétaire, depuis la page.
+- **Ouvrir et fermer depuis la page** restent au propriétaire, sauf `[acces] role` réglé autrement.
 
 ### Plusieurs projets
 
@@ -199,7 +216,7 @@ Presque tout est dans le dossier d'état, `/var/lib/atboard-taches/` :
 | `jetons/` | le relevé de la consommation (`journaux.json`, `resume.json`) |
 | `traitements.jsonl` | les traitements lourds finis, une ligne chacun |
 | `sessions.json` | les sessions ouvertes sur la page : l'empreinte de leur jeton, leur fin |
-| `apercus-ouverts.json`, `rendu-declare.json` | les aperçus ouverts ; ce qu'un agent a déclaré « ne se voit pas » |
+| `apercus-ouverts.json`, `rendu-declare.json` | les commits dont le propriétaire a ouvert l'aperçu ; ce qu'un agent a déclaré « ne se voit pas » |
 | `installation*.json` | où en est l'installation que décrit le dépôt du projet (`[outil]`) |
 | `logs/<nom>.preparation.log` | le journal de la préparation d'un worktree |
 | `*.lock`, `sync-main.alerte` | des verrous, et l'alerte déjà donnée |

@@ -14,7 +14,7 @@ from tests import OUTIL, lire
 DOCUMENTS = ["README.md", "README.en.md", "MODE_EMPLOI.md", "CHANGELOG.md", "CONTRIBUTING.md", "SECURITY.md",
              *sorted(os.path.relpath(chemin, OUTIL) for chemin in glob.glob(f"{OUTIL}/docs/*.md"))]  # fmt: skip
 # Des commandes que l'outil n'a pas : celle du module d'exemple, et celles qu'un module de projet apporte (docs/modules.md).
-DES_MODULES = {"jalons", "apercu", "capture"}
+DES_MODULES = {"jalons", "capture"}
 
 
 def code(texte):

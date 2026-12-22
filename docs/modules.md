@@ -193,17 +193,149 @@ Deux capacités existent. Les déclarer ne suffit pas : chacune a son protocole,
 
 | Capacité | Ce que la page montre alors | Le protocole que le module suit |
 | --- | --- | --- |
-| `"apercu"` | « Voir » : un commit servi à l'essai | `atboard/apercu/etat.py` |
+| `"apercu"` | « Voir » : des versions servies à l'essai | `atboard/apercu/ouverts.py`, ou `etat.py` pour une seule |
 | `"captures"` | l'onglet « Images » d'une tâche | `atboard/captures/images.py` |
 
-- **`apercu`**. Le module apporte la commande `atboard apercu` (`atboard apercu <sha> --detache` prépare et sert ce
-  commit, `atboard apercu stop` l'éteint) et dit où il en est par `etat.ecrire(...)`. La page ne propose « Voir » que si
-  la capacité est déclarée **et** que `[apercu] main` est réglé. Les règles de fusion en tiennent compte : elles
-  n'attendent qu'on ait regardé un aperçu que si la page en propose un.
+- **`apercu`**. Deux protocoles : plusieurs versions à la fois (`modules.apercus`, ci-dessous), ou une seule. La page ne
+  propose « Voir » que si la capacité est déclarée **et** que `[apercu] main` est réglé. Les règles de fusion en tiennent
+  compte : elles n'attendent qu'on ait regardé un aperçu que si la page en propose un, et c'est celui du commit exact.
 - **`captures`**. Le module prend les images et les range par `images.ranger` et `images.ecrire_index`, dans un dossier
   par tâche. L'outil les borne, les montre et les efface avec le worktree.
 
 Atboard ne fournit ni l'un ni l'autre : sans module qui les apporte, la page n'en montre rien.
+
+### Plusieurs aperçus : `modules.apercus(preparer, ranger)`
+
+Déclare la capacité `"apercu"` et dit, par leur chemin `"module:fonction"`, comment servir **un** commit. L'outil tient le
+reste : la commande `atboard apercu`, la liste et sa fermeture dans la page, une adresse par commit, le nombre maximal
+(`[apercu] max`) et celui qui cède sa place.
+
+- `preparer(sha, adresse)` est appelée une fois par commit demandé, même si dix demandes arrivent ensemble. Elle lance le
+  travail dans son unité et **rend la main tout de suite**. `adresse` vaut `"a.b.c"` : le serveur écoute sur `127.a.b.c`,
+  au port `ouverts.port()`.
+- `ranger(sha)`, facultative, est appelée après que cet aperçu s'est éteint.
+
+Le module se sert de `atboard.apercu.ouverts` :
+
+| Fonction | Ce qu'elle fait |
+| --- | --- |
+| `lancer_preparation(sha, commande, dossier, env, proprietes)` | lance la commande dans l'unité qui prépare ce commit |
+| `lancer_serveur(sha, commande, dossier, env, proprietes)` | lance celle du serveur, dans la sienne |
+| `attendre_serveur(sha, delai)` | vrai dès que ce serveur écoute à son adresse ; faux au bout de `delai` secondes |
+| `noter(sha, …)` | dit où en est l'aperçu ; **faux s'il a été fermé** : le module s'arrête là |
+| `construits([sha, …])` | tout ce qui est construit d'avance, sans être servi ; remplace la liste d'avant |
+
+`noter` accepte `etat` (`"preparation"`, `"pret"`, `"echec"`), `etape` (`version`, `dependances`, `construction`,
+`demarrage` : les quatre que la page dessine), `servi` (vrai : ouvrable avant d'être prêt), `message` (celui d'un échec),
+`libelle`, `branche` et `pr`. Dire `"pret"` ou `servi` quand le serveur n'écoute pas **lui-même** à son adresse lève une
+erreur : le code d'une version, qui écouterait partout, ne répond pas pour une autre. nginx ne relaie que ce qui a passé ce
+contrôle.
+
+L'état que rend `/__versions/etat` (et `apercu`, dans les données de la page) :
+
+```json
+{
+  "apercus": [
+    {
+      "etat": "pret", "etape": "demarrage", "sha": "<40 caractères>", "libelle": "#12 · tri", "branche": "tache/tri", "pr": 12,
+      "adresse": "83.201.7", "servi": true, "message": null,
+      "debut": "2026-01-05T09:00:00+00:00", "pret": "2026-01-05T09:01:10+00:00", "maj": "2026-01-05T09:01:10+00:00", "regarde": 1767603670.0
+    }
+  ],
+  "construits": ["<40 caractères>"],
+  "max": 3
+}
+```
+
+Un exemple complet, pour un site fait de fichiers, est dans `exemples/module_apercu/` ; les tests le font tourner.
+`module_apercu/__init__.py` :
+
+```python
+"""Un module de projet qui sert plusieurs versions à l'essai : un site fait de fichiers, un serveur par commit (docs/modules.md)."""
+
+from atboard.socle import modules
+
+
+def brancher():
+    modules.apercus("module_apercu.apercu:preparer", "module_apercu.apercu:ranger")
+    modules.commande("apercu-construire", "module_apercu.apercu:cmd_construire", "(l'outil) construit et sert un aperçu, dans son unité")
+```
+
+`module_apercu/apercu.py` :
+
+```python
+"""Construire un commit, puis le servir à son adresse. À changer pour ton projet : `construire`, et la commande du serveur."""
+
+import os
+import shutil
+import subprocess
+
+from atboard.apercu import ouverts
+from atboard.socle import reglages
+
+DOSSIER = "/var/lib/mon-projet-apercus"  # une construction par commit, lisible du compte qui la sert
+GARDES = 5  # constructions gardées après la fermeture : les rouvrir ne les refait pas
+
+
+def preparer(sha, adresse):
+    """Appelée une fois par commit demandé. Elle rend la main tout de suite : le travail se fait dans son unité."""
+    commande = [reglages.ATBOARD, "apercu-construire", sha, adresse]
+    ouverts.lancer_preparation(sha, commande, proprietes=["MemoryMax=2G"])
+
+
+def construire(sha, dossier):
+    neuf = f"{dossier}.neuf"
+    shutil.rmtree(neuf, ignore_errors=True)
+    os.makedirs(neuf)
+    archive = subprocess.run(["git", "-C", reglages.MAIN, "archive", sha], capture_output=True, check=True).stdout
+    subprocess.run(["tar", "-x", "-C", neuf], input=archive, check=True)
+    # Ici : subprocess.run(["npm", "ci"], cwd=neuf, check=True), puis sa construction.
+    os.rename(neuf, dossier)  # entière, ou absente
+
+
+def cmd_construire(argv):
+    """`atboard apercu-construire <sha> <adresse>`, dans l'unité de préparation."""
+    sha, adresse = argv
+    dossier = f"{DOSSIER}/{sha}"
+    try:
+        ouverts.noter(sha, etape="construction")
+        if not os.path.isdir(dossier):
+            construire(sha, dossier)
+        if not ouverts.noter(sha, etape="demarrage"):
+            return 0  # fermé pendant la construction
+        # À SON adresse, jamais sur toutes. DynamicUser : le code d'un commit ne tourne pas en root.
+        serveur = ["/usr/bin/python3", "-m", "http.server", str(ouverts.port()), "--bind", f"127.{adresse}", "--directory", dossier]
+        ouverts.lancer_serveur(sha, serveur, proprietes=["DynamicUser=yes", "MemoryMax=512M"])
+        if not ouverts.attendre_serveur(sha):
+            raise RuntimeError("le serveur ne répond pas")
+        ouverts.noter(sha, etat="pret")  # nginx le relaie dès maintenant
+    except Exception as exc:
+        ouverts.noter(sha, etat="echec", message=str(exc)[-600:])  # la page montre ce message
+        return 1
+    return 0
+
+
+def ranger(sha):
+    """Après la fermeture. Les dernières constructions restent, et la page les dit « construites »."""
+    faites = sorted((d for d in os.listdir(DOSSIER) if len(d) == 40), key=lambda d: os.stat(f"{DOSSIER}/{d}").st_mtime)
+    ouverts_ici = {x["sha"] for x in ouverts.constater()["apercus"]}
+    for vieille in [d for d in faites[:-GARDES] if d not in ouverts_ici]:
+        shutil.rmtree(f"{DOSSIER}/{vieille}", ignore_errors=True)
+    ouverts.construits([d for d in faites if os.path.isdir(f"{DOSSIER}/{d}")])
+```
+
+Construire d'avance (à chaque commit poussé, la nuit) : le même `construire`, puis `ouverts.construits([...])`. La page dit
+alors « construite » avant le clic, et ouvrir ne prend que le démarrage du serveur.
+
+Le code d'une version s'exécute sur ta machine : donne au serveur un compte sans droits (`DynamicUser=yes`) et une limite de
+mémoire. `construire`, lui, tourne en root dans cet exemple : n'y lance pas les scripts d'une PR en qui tu n'as pas confiance.
+
+### Un seul aperçu : l'autre protocole
+
+Un module peut ne servir qu'un commit à la fois ; il marche comme avant, sans changement. Il déclare
+`modules.declarer("apercu")`, apporte la commande par `modules.commande("apercu", …)` (`atboard apercu <sha> --detache`
+prépare et sert ce commit, `atboard apercu stop` l'éteint) et dit où il en est par `etat.ecrire(...)`
+(`atboard/apercu/etat.py`). L'outil n'y ajoute que `--json`. Un module qui déclare les deux suit `modules.apercus`.
 
 ## Ce que la page montre de ce qu'un module ajoute
 

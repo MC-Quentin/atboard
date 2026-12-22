@@ -27,6 +27,13 @@ l'étiquette `vX.Y.Z` que pose « Monter une version » ; le fichier `VERSION` n
 - La page est une grille, sur toute la largeur de l'écran : quatre colonnes sur un téléphone, huit sur une tablette, douze sur
   un ordinateur. Chaque compte, la machine et chaque bloc y ont leur case, de petite à très grande. « Réglages », puis
   « Organiser », en change la taille et la place ; chaque sorte d'écran garde son rangement.
+- Plusieurs aperçus ouverts à la fois, un par commit, chacun à son adresse : en ouvrir un n'éteint plus celui que quelqu'un regarde.
+  Au-delà de `[apercu] max` (3), celui qui n'a pas été regardé depuis le plus longtemps cède sa place. Il faut un module qui suive le
+  nouveau protocole (`modules.apercus`, exemple dans `exemples/module_apercu/`) ; un module écrit pour l'ancien marche sans changement.
+- `atboard apercu <tâche | PR | branche | commit>` : le même geste pour la page, une personne et un agent, avec `--json`. Une version
+  déjà servie se rend tout de suite ; demandée deux fois, elle ne se prépare qu'une.
+- « Voir » dit avant le clic où en est la version : prête, en construction, construite d'avance, ou à construire. Les aperçus ouverts
+  se lisent et se ferment depuis la page.
 - Sur un ordinateur, les tâches en cours se lisent sur deux colonnes, et l'historique défile dans sa case.
 - Plusieurs projets sur une page (`[page] chez`) : le nom du projet devient un menu, chaque projet garde son installation, et
   la commande d'une version installée trouve ses réglages quel que soit le dossier courant.

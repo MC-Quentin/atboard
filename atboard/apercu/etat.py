@@ -1,7 +1,9 @@
-"""L'état de l'aperçu : ce que dit de lui le module du projet qui le sert, et ce qui tourne vraiment.
+"""L'état de l'aperçu d'un module qui n'en sert qu'UN à la fois : ce qu'il en dit, et ce qui tourne vraiment.
+
+C'est le premier protocole, tenu tel quel pour les modules qui le suivent. Un module neuf en sert plusieurs : apercu/ouverts.py.
 
 L'outil ne sait servir aucun commit : un module du projet le fait, qui déclare la capacité « apercu » (socle/modules.py). Ce
-fichier est leur protocole. Le module apporte la commande `atboard apercu` :
+fichier est leur protocole. Le module apporte la commande `atboard apercu` (l'outil la lui passe telle quelle : apercu/commande.py) :
 
     atboard apercu <sha> --detache    prépare ce commit, puis le sert ; rend la main dès que la préparation est partie
     atboard apercu stop               éteint l'aperçu
@@ -32,8 +34,9 @@ from atboard.socle import commun, reglages, systeme
 
 
 def lire():
-    """Ce que le module a écrit ; {} s'il n'y a rien."""
-    return commun.lire_json(reglages.APERCU_STATE)
+    """Ce que le module a écrit ; {} s'il n'y a rien, ou s'il suivait l'autre protocole (apercu/ouverts.py)."""
+    state = commun.lire_json(reglages.APERCU_STATE)
+    return {} if "apercus" in state else state
 
 
 def constater():

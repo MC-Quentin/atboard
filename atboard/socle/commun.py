@@ -59,6 +59,21 @@ def sh(*args, **kwargs):
     return run(list(args), **kwargs)
 
 
+@contextlib.contextmanager
+def sortie_reservee():
+    """La sortie de cette commande est lue par un programme (le chemin d'un worktree pour le crochet de création, un `--json`) : en
+    attendant de l'écrire, ce qu'un module du projet y enverrait, lui ou une commande qu'il lance, va à la sortie d'erreur."""
+    sys.stdout.flush()
+    garde = os.dup(1)
+    os.dup2(2, 1)
+    try:
+        with contextlib.redirect_stdout(sys.stderr):
+            yield
+    finally:
+        os.dup2(garde, 1)
+        os.close(garde)
+
+
 # ── Fichiers ───────────────────────────────────────────────────────────────────────────────────
 
 

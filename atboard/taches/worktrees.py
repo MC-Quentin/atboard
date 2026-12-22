@@ -1,6 +1,5 @@
 """Le worktree d'une tâche : le créer et le préparer, savoir ce qu'on y perdrait, le retirer."""
 
-import contextlib
 import json
 import os
 import shutil
@@ -102,21 +101,6 @@ def create_worktree(name, start="origin/main", branch=None, detach=False):
     return path, branch
 
 
-@contextlib.contextmanager
-def sortie_reservee():
-    """La sortie du crochet de création est le chemin du worktree, et lui seul : en attendant de l'écrire, ce qu'un module du
-    projet y enverrait, lui ou une commande qu'il lance, va à la sortie d'erreur."""
-    sys.stdout.flush()
-    garde = os.dup(1)
-    os.dup2(2, 1)
-    try:
-        with contextlib.redirect_stdout(sys.stderr):
-            yield
-    finally:
-        os.dup2(garde, 1)
-        os.close(garde)
-
-
 def cmd_hook_create(_argv):
     data = json.load(sys.stdin)
     common = depot.git("rev-parse", "--path-format=absolute", "--git-common-dir", cwd=data.get("cwd") or reglages.MAIN, check=False)
@@ -124,7 +108,7 @@ def cmd_hook_create(_argv):
         commun.die(f"dépôt inattendu ({common}) : ce crochet ne sert que {reglages.MAIN}.", 1)
     name = unique_name(commun.slug(data.get("name") or "tache"))
     try:
-        with sortie_reservee():
+        with commun.sortie_reservee():
             path, branch = create_worktree(name)
     except Exception as exc:
         commun.die(f"création du worktree impossible : {exc}", 1)

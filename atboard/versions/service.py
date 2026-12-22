@@ -38,12 +38,13 @@ Avec une session :
                                   conversations des tâches, aperçu ; et ce qu'y ajoutent les modules du projet
   GET  /__versions/commit/<sha>   message entier et fichiers d'un commit
   GET  /traitements.json          (pas ici : machine/service.py) ce qui tourne sur la machine
-  GET  /__versions/etat           l'aperçu : quoi, où il en est (« aucun » si aucun module du projet n'en sert)
-  POST /__versions/voir           {"cible": "<sha>"} : prépare l'aperçu de ce commit (`atboard apercu`, commande du module) ;
+  GET  /__versions/etat           l'aperçu : quoi, où il en est (« aucun » si aucun module du projet n'en sert) ; si le module en
+                                  sert plusieurs : {apercus, construits, max} (apercu/ouverts.py)
+  POST /__versions/voir           {"cible": "<sha>"} : prépare l'aperçu de ce commit (`atboard apercu`) ;
                                   au propriétaire seul si aucun rôle n'est exigé pour entrer
-  POST /__versions/arreter        éteint l'aperçu ; de même
+  POST /__versions/arreter        éteint l'aperçu, ou {"sha"} : celui-là, s'il y en a plusieurs ; de même
   POST /__versions/choisir        {"sha"} : CE navigateur regarde l'aperçu de ce commit (cookie `reglages.TEMOIN_VUE`) ;
-                                  refusé si un autre l'a remplacé. Seule façon de choisir un aperçu : aucun lien ne
+                                  refusé s'il est éteint, ou si un autre l'a remplacé. Seule façon de choisir un aperçu : aucun lien ne
                                   peut y amener un navigateur. Noté comme ouvert si c'est le propriétaire
 Le propriétaire seulement :
   POST /__versions/tache          {"consigne", "compte", "titre", "modele", "effort", "fichiers", "cle", "brouillon"} : lance une tâche (`atboard
@@ -452,8 +453,8 @@ class Handler(serveur.Reponses):
                 sha, err = apercus.start_preview(str(data.get("cible") or "").strip().lower())
                 return self.send(400, {"erreur": err}) if err else self.send(202, {"etat": "preparation", "sha": sha})
             if route == "arreter":
-                apercus.stop_preview()
-                return self.send(200, {"etat": "aucun"})
+                err = apercus.stop_preview(str(data.get("sha") or ""))
+                return self.send(409, {"erreur": err}) if err else self.send(200, {"etat": "aucun"})
             if route in ("tache", "ecrire"):  # `images` : ce qu'envoie une page restée ouverte depuis la version d'avant
                 noms = data.get("fichiers") or data.get("images")
                 noms = [x for x in noms if isinstance(x, str)] if isinstance(noms, list) else []

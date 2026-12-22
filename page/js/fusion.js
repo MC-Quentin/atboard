@@ -1,4 +1,5 @@
 // Fusionner une PR.
+import { voirHtml } from './apercu.js';
 import { busy, esc, fail, num, toast } from './base.js';
 import { blockingOf, branchByName, mergeable, openOf, voitDe } from './branches.js';
 import { branchMeta } from './cartes.js';
@@ -33,7 +34,7 @@ export function openMerge(name, tete) {
       ${RISQUE || p.fichiers != null ? `<li>${RISQUE ? `<span class="chip ${risk[0]}">${risk[1]}</span>` : 'Changement'}<b>${p.fichiers != null ? plural(num(p.fichiers), 'fichier') : ''}</b></li>` : ''}
     </ul>
     <div class="actions">${blocked ? '' : `<button class="btn ${need.accord ? 'ko' : ''}" id="m-go" data-pr="${num(p.numero)}" data-tete="${esc(p.tete)}" data-regarde="${need.rendu ? 1 : ''}" data-accord="${need.accord ? 1 : ''}" data-installer="${OUTIL && need.installe ? 1 : ''}">${ICON.merge}${gestes(need)}</button>`}
-    ${APERCU && b.avance && need.site && !prev ? `<button class="btn ${blocked ? '' : 'sec'}" data-voir="${esc(b.tete)}">${ICON.eye}Voir${blocked ? " d'abord" : ''}</button>` : ''}</div>`);
+    ${APERCU && b.avance && need.site && !prev ? voirHtml(b.tete, blocked ? '' : 'sec', blocked ? "Voir d'abord" : 'Voir') : ''}</div>`);
 }
 
 // Le bouton dit exactement ce que le propriétaire atteste : « Rendu vérifié » seulement s'il y avait un rendu à regarder.

@@ -26,6 +26,11 @@ démarrage de chaque programme de l'outil, il a une fonction `brancher()` qui d�
                                                 handler.send(code, corps) (versions/service.py)
     modules.declarer("apercu")                  ce que le projet sait faire en plus, et que la page montre alors : « apercu »
                                                 (servir un commit à l'essai), « captures » (des images avant/après)
+    modules.apercus("mon_module.apercu:preparer", "mon_module.apercu:ranger")
+                                                le projet sait servir PLUSIEURS commits à la fois : déclare « apercu », et dit la
+                                                fonction qui en prépare un, preparer(sha, adresse), et celle, facultative, qui range
+                                                après qu'il s'est éteint, ranger(sha) (apercu/ouverts.py). `atboard apercu` est alors
+                                                une commande de l'outil
 
 Dans le crochet de création d'un worktree, ce qu'un module écrit sur sa sortie va à la sortie d'erreur : celle du crochet
 est le chemin du worktree, et rien d'autre.
@@ -45,6 +50,7 @@ _routes = []  # (méthode, adresse, fonction, origine)
 ORIGINES = ("page", "app")
 _capacites = set()
 CAPACITES = ("apercu", "captures")
+_apercus = []  # (préparer, ranger), des chemins « module:fonction » ; vide : aucun module n'en sert plusieurs
 _charges = False
 
 
@@ -62,6 +68,17 @@ def declarer(capacite):
     if capacite not in CAPACITES:
         raise ValueError(f"capacité inconnue : {capacite}")
     _capacites.add(capacite)
+
+
+def apercus(preparer, eteindre=""):
+    _apercus[:] = [(preparer, eteindre)]
+    declarer("apercu")
+
+
+def plusieurs_apercus():
+    """(préparer, ranger) du module qui sert plusieurs aperçus à la fois, ou None : aucun, ou un seul commit à la fois."""
+    charger()
+    return _apercus[0] if _apercus else None
 
 
 def capacites():

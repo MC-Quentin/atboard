@@ -188,6 +188,10 @@ Le reste ne sert qu'au mode « delegue ». Ce que l'outil demande au serveur du 
   le code d'un commit ne peut ni lire la page ni déclencher ses actions. Vide : rien à ouvrir.
 - `port` (défaut `8443`) : le port de cette seconde origine.
 - `port_local` (défaut `0`) : le port où écoute le serveur de l'aperçu d'un commit. `0` : le même que `main`.
+- `max` (défaut `3`) : combien d'aperçus restent ouverts à la fois, si le module du projet en sert plusieurs. Au-delà,
+  celui qui n'a pas été regardé depuis le plus longtemps s'éteint. Ne cèdent jamais : `main`, un aperçu en préparation, et
+  celui qu'une personne a ouvert dans l'heure ; si aucun ne peut céder, la demande est refusée et le dit. Chaque aperçu
+  occupe la mémoire d'un serveur.
 
 Avec une app servie et l'accès par mot de passe, nginx garde l'app par la session de la page : il lui faut son module
 `auth_request`, et l'installation le vérifie. L'aperçu d'un commit (« Voir ») demande en plus un module du projet :
@@ -273,8 +277,8 @@ Où l'outil se pose et ce qu'il écrit. Presque tout porte le préfixe : rien à
 | `etat_discord` | `/var/lib/<préfixe>-discord` | ce que retiennent les automatismes de Discord |
 | `sessions` | `/run/<préfixe>-taches` | le tmux caché des sessions, ce qu'elles attendent de toi |
 | `rc` | `/run/<préfixe>-rc` | les serveurs Remote Control, un par compte |
-| `apercu` | `/run/<préfixe>-apercu.json` | l'état de l'aperçu, écrit par le module qui le sert |
-| `apercu_actif` | `/run/<préfixe>-apercu-actif` | le témoin de l'aperçu servi, que lit nginx |
+| `apercu` | `/run/<préfixe>-apercu.json` | l'état des aperçus |
+| `apercu_actif` | `/run/<préfixe>-apercu-actif` | un témoin par aperçu servi, que lit nginx |
 | `verrou` | `/run/lock/<préfixe>-heavy.lock` | le verrou des traitements lourds |
 | `relectures` | `/var/tmp` | où une relecture pose son worktree, le temps de relire |
 | `docker` | `/var/lib/docker` | le `data-root` de Docker, lu pour dire ce qui tourne |

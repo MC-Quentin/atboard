@@ -3,7 +3,7 @@
 import argparse
 import json
 
-from atboard.apercu import etat
+from atboard.apercu import etat, ouverts
 from atboard.pr import github, regles, rendu
 from atboard.socle import commun, depot, reglages, systeme
 from atboard.taches import registre, trouver, worktrees
@@ -11,7 +11,7 @@ from atboard.taches import registre, trouver, worktrees
 
 def task_rows():
     procs = systeme.processes()[0]
-    apercu = etat.apercu_target()
+    servis = ouverts.prets() if ouverts.ecrits() else {etat.apercu_target()}
     rows = []
     for wt in depot.worktrees():
         path, branch = wt["chemin"], wt["branche"]
@@ -24,7 +24,7 @@ def task_rows():
             "nom": wt["nom"], "chemin": path, "branche": branch, "compte": reg.get("compte"),
             "consigne": reg.get("titre") or reg.get("consigne"), "cree": reg.get("cree"),
             "session": systeme.session_alive(path, procs), "modifies": len(dirty),
-            "commits": ahead, "apercu": bool(apercu and apercu == head),
+            "commits": ahead, "apercu": bool(head) and head in servis,
         }  # fmt: skip
         if pr:
             row.update({"pr": pr["number"], "pr_etat": pr["state"], "brouillon": pr["isDraft"], "url": pr["url"],

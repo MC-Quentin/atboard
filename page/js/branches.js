@@ -72,7 +72,18 @@ export function pointsOf(b) {
 export const openOf = (b) => pointsOf(b).filter((x) => !x.fait); // ceux que l'agent n'a pas encore marqués corrigés
 export const aFaire = (b) => openOf(b).filter((x) => !x.encours); // ceux que personne n'a en main
 export const blockingOf = (pts) => pts.filter((x) => x.g === 'bloquant');
-export const isPreviewed = (sha) => !!(APERCU && AP && AP.etat === 'pret' && AP.sha && AP.sha.startsWith(sha));
+
+// L'aperçu : un module du projet en sert plusieurs à la fois (AP.apercus), ou un seul (AP lui-même). Tout le reste de la page passe ici.
+export const plusieurs = () => !!(APERCU && AP && AP.apercus);
+export const apercus = () => (!APERCU || !AP ? [] : AP.apercus || [AP]);
+export const apercuDe = (sha) => apercus().find((x) => x.sha && x.sha.startsWith(sha));
+export const isPreviewed = (sha) => (apercuDe(sha) || {}).etat === 'pret';
+export const enPreparation = () => apercus().some((x) => x.etat === 'preparation');
+// Avant le clic : « pret », « preparation », « construit » (d'avance, pas encore servi) ou « absent ».
+export function etatApercu(sha) {
+  const { etat } = apercuDe(sha) || {};
+  return etat === 'pret' || etat === 'preparation' ? etat : ((AP && AP.construits) || []).some((x) => x.startsWith(sha)) ? 'construit' : 'absent';
+}
 
 export function labelOf(sha) {
   const b = D.branches.find((x) => x.tete === sha && x.type !== 'dans_main');

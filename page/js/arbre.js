@@ -1,8 +1,8 @@
 // L'historique : ses lignes, une PR mise en avant, le repère collé en haut, la recherche.
 import { $, esc, num, toast } from './base.js';
-import { isPreviewed } from './branches.js';
+import { apercus, isPreviewed } from './branches.js';
 import { coutTexte } from './conso.js';
-import { AP, D } from './etat.js';
+import { D } from './etat.js';
 import { closeSheet } from './fiche.js';
 import { ICON } from './icones.js';
 import { lastSeen } from './reseau.js';
@@ -56,7 +56,7 @@ function rowHtml(r, i, w, flat) {
 export function renderGraph(force) {
   const sig = D.commits.length + ':' + (D.commits[0] || {}).s + ':' + D.main.locale + ':' + (D.livraisons || []).map((x) => x.composant + x.version + x.sha).join(',') + ':' + (D.passees || []).map((q) => q.numero + q.tete + (q.jetons ? coutTexte(q.jetons) : '')).join(',') +
     ':' + D.branches.map((b) => b.nom + b.tete + b.type).join(',') +
-    ':' + (AP && AP.etat === 'pret' ? AP.sha : '');
+    ':' + apercus().filter((x) => x.etat === 'pret').map((x) => x.sha).join(',');
   const fresh = lastSeen ? D.commits.filter((c) => c.t > lastSeen).length : 0;
   const first = D.commits[D.commits.length - 1];
   $('#hist-count').innerHTML = (fresh ? `<span class="new">${plural(fresh, 'nouveau')} · </span>`.replace('nouveaus', 'nouveaux') : '') +

@@ -1,8 +1,8 @@
 // Les cartes : les comptes, main, une par branche, et où en est chacune.
-import { renderApercu } from './apercu.js';
+import { renderApercu, voirHtml } from './apercu.js';
 import { L, renderGraph } from './arbre.js';
 import { $, esc, num } from './base.js';
-import { aFaire, agentDe, attentesDe, auTravail, blockingOf, canWrite, convOf, isPreviewed, mergeable, neeLe, openOf, pointsOf, proprio, sessionLive, urlOf, voitDe, warmChip } from './branches.js';
+import { aFaire, agentDe, attentesDe, auTravail, blockingOf, canWrite, convOf, isPreviewed, mergeable, neeLe, openOf, plusieurs, pointsOf, proprio, sessionLive, urlOf, voitDe, warmChip } from './branches.js';
 import { franc, GENRES } from './attente.js';
 import { compteOuvert, niveau, renderCompte, VIEUX } from './comptes.js';
 import { coutTexte, marque } from './conso.js';
@@ -151,7 +151,7 @@ export function branchChips(b) {
   if (open) h += riskChip(p);
   else if (p) h += `<span class="chip">PR ${p.etat === 'MERGED' ? 'fusionnée' : 'fermée'}</span>`;
   if (b.non_poussee && open && !p.brouillon) h += `<span class="chip wait">${plural(num(b.a_pousser) || 1, 'commit')} à pousser</span>`; // avant, l'étape « Commits » le dit
-  if (isPreviewed(b.tete)) h += '<span class="chip ko">En aperçu</span>';
+  if (isPreviewed(b.tete) && !plusieurs()) h += '<span class="chip ko">En aperçu</span>';
   h += warmChip(b);
   return h;
 }
@@ -192,7 +192,7 @@ function cardActions(b) {
   else if ((convOf(b) || {}).detail === 'autorisation' && url) btns.push(`<a class="btn" href="${esc(url)}" target="_blank" rel="noopener">Autoriser ${ICON.ext}</a>`);
   if (mergeable(b) && !auTravail(b) && !num(b.a_pousser)) btns.push(`<button class="btn ${btns.length ? 'sec' : ''}" data-merge="${name}" data-tete="${esc(b.pr.tete)}">${ICON.merge}Fusionner</button>`);
   if (pts.length && canWrite(b)) btns.push(`<button class="btn ${btns.length ? 'sec' : ''}" data-onglet="points" data-nom="${name}">${ICON.fix}Corriger · ${pts.length}</button>`);
-  if (APERCU && b.avance && !b.perimee) btns.push(`<button class="btn ${btns.length ? 'sec' : ''}" data-voir="${esc(b.tete)}">${ICON.eye}Voir</button>`);
+  if (APERCU && b.avance && !b.perimee) btns.push(voirHtml(b.tete, btns.length ? 'sec' : ''));
   // La conversation est toujours à un geste ; le reste de la fiche s'ouvre en touchant la carte.
   btns.push(proprio() && b.tache ? `<button class="btn sec more" data-onglet="conversation" data-nom="${name}" aria-label="Conversation">${ICON.chat}</button>`
     : `<button class="btn sec more" data-onglet="details" data-nom="${name}" aria-label="Détails">${ICON.dots}</button>`);
@@ -221,7 +221,7 @@ function renderBranches() {
     h += `<details class="others"><summary>Autres branches (${others.length})</summary><div class="card" style="padding:0">` +
       others.map((b) => `<div class="line-item" data-branch="${esc(b.nom)}"><div class="grow"><div class="n">${esc(titleOf(b))}</div>
         <div class="m">${b.tache && b.tache.titre || b.pr ? esc(short(b.nom)) + ' · ' : ''}${esc(kind[b.type])} · ${rel(b.date)} · ${plural(num(b.avance), 'commit')} hors de main</div></div>
-        ${APERCU ? `<button class="btn sec sm" data-voir="${esc(b.tete)}">Voir</button>` : ''}</div>`).join('') + '</div></details>';
+        ${APERCU ? voirHtml(b.tete, 'sec sm', 'Voir', false) : ''}</div>`).join('') + '</div></details>';
   }
   const el = $('#encours');
   if (h === renderBranches.html) return; // rien de neuf : une liste de réponses qu'on fait défiler ne saute pas

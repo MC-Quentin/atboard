@@ -5,6 +5,7 @@ import os
 import re
 import time
 
+from atboard.apercu import ouverts
 from atboard.machine import mesure, processus, rattachement, releve_github
 from atboard.socle import commun, reglages, systeme
 
@@ -18,7 +19,7 @@ def hors_verrou(procs, fils, pris):
     apercus = (f"/{reglages.APERCU_UNIT}", f"/{reglages.APERCU_PREP}.service")  # comptés à part, avec leur état (apercu)
     racines = {}
     for pid, p in procs.items():
-        if pid in pris or any(u in p.cgroup for u in apercus) or "/docker-" in p.cgroup:
+        if pid in pris or any(u in p.cgroup for u in apercus) or ouverts.UNITE_RE.search(p.cgroup) or "/docker-" in p.cgroup:
             continue
         nom, args = processus.programme(p.argv)
         connu = processus.outil(nom, args)
@@ -46,17 +47,22 @@ def cgroup_mo(*unites):
 
 def apercu():
     """L'aperçu en préparation ou ouvert, et ce qu'il occupe : deux unités de la tranche des agents, qu'un module du projet
-    lance (ou personne : rien ne s'affiche)."""
+    lance (ou personne : rien ne s'affiche). S'il en sert plusieurs : une ligne chacun."""
+    if ouverts.ecrits():
+        return [_ligne(x, x["etat"] == "preparation", *ouverts.unites(x["sha"])) for x in ouverts.constater()["apercus"] if x["servi"] or x["etat"] == "preparation"]
     prepare, sert = systeme.peuple(f"{reglages.APERCU_PREP}.service"), systeme.peuple(reglages.APERCU_UNIT)
     if not prepare and not sert:
         return []
-    etat = commun.lire_json(reglages.APERCU_STATE)
+    return [_ligne(commun.lire_json(reglages.APERCU_STATE), prepare, f"{reglages.APERCU_PREP}.service", reglages.APERCU_UNIT)]
+
+
+def _ligne(etat, prepare, *unites):
     a = rattachement.appartenance(branche=etat.get("branche"))
     a = {**a, "titre": a["titre"] or etat.get("libelle"), "pr": a["pr"] or etat.get("pr")}
-    mo = cgroup_mo(f"{reglages.APERCU_PREP}.service", reglages.APERCU_UNIT)
+    mo = cgroup_mo(*unites)
     if prepare:
-        return [rattachement.ligne("preparation", "Préparation d'aperçu", commun.epoch(etat.get("debut")), verrou=False, mo=mo, **a)]
-    return [rattachement.ligne("apercu", "Aperçu ouvert", commun.epoch(etat.get("pret") or etat.get("debut")), etat="ouvert", mo=mo, **a)]
+        return rattachement.ligne("preparation", "Préparation d'aperçu", commun.epoch(etat.get("debut")), verrou=False, mo=mo, **a)
+    return rattachement.ligne("apercu", "Aperçu ouvert", commun.epoch(etat.get("pret") or etat.get("debut")), etat="ouvert", mo=mo, **a)
 
 
 def relecteurs(procs, fils, lu=rattachement.cwd):

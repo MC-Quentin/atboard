@@ -151,12 +151,15 @@ domaine = "example.org"       # la page est TOUJOURS à https://dev.<domaine> ; 
 # (« http://127.0.0.1:5173 »). Elle s'ouvre alors à une AUTRE origine que la page, https://dev.<domaine>:<port> : le code
 # d'un commit ne peut ni lire la page ni déclencher ses actions. Vide : rien à ouvrir, la page n'en propose rien.
 # L'aperçu d'un commit (« Voir »), lui, demande en plus un module du projet qui sait le servir et déclare la capacité
-# « apercu » (atboard/socle/modules.py) : sans les deux, la page ne le propose pas et aucune fusion ne l'attend. nginx
+# « apercu » (docs/modules.md) : sans les deux, la page ne le propose pas et aucune fusion ne l'attend. nginx
 # relaie cet aperçu à l'adresse que le module a donnée (127.a.b.c), au port `port_local`.
 #main = ""
 #port = 8443
 # Le port où écoute le serveur de l'aperçu d'un commit, à son adresse 127.a.b.c. 0 : le même port que `main`.
 #port_local = 0
+# Combien d'aperçus restent ouverts à la fois, si le module en sert plusieurs. Au-delà, celui qui n'a pas été regardé depuis le
+# plus longtemps s'éteint : jamais `main`, ni celui qu'une personne a ouvert dans l'heure. Chacun occupe la mémoire d'un serveur.
+#max = 3
 
 [pr]
 # Le contrôle de la CI qui tourne sur toute PR prête : tant qu'il n'a pas réussi, rien n'a été vérifié. À nommer dès
@@ -235,8 +238,8 @@ domaine = "example.org"       # la page est TOUJOURS à https://dev.<domaine> ; 
 #etat_discord = "/var/lib/atboard-discord"        # ce que les automatismes de Discord retiennent
 #sessions = "/run/atboard-taches"                 # le tmux caché des sessions, ce qu'elles attendent du propriétaire
 #rc = "/run/atboard-rc"                           # les serveurs Remote Control, un par compte
-#apercu = "/run/atboard-apercu.json"              # l'état de l'aperçu, écrit par le module du projet qui le sert
-#apercu_actif = "/run/atboard-apercu-actif"       # le témoin de l'aperçu servi, que lit nginx
+#apercu = "/run/atboard-apercu.json"              # l'état des aperçus
+#apercu_actif = "/run/atboard-apercu-actif"       # un témoin par aperçu servi, que lit nginx
 #verrou = "/run/lock/atboard-heavy.lock"          # le verrou des traitements lourds
 # Deux dossiers de la machine, que le préfixe ne change pas.
 #relectures = "/var/tmp"                          # où une relecture pose son worktree, le temps de relire
