@@ -75,7 +75,7 @@ function renderMain() {
   const here = APERCU && D.moi && D.moi.vue === 'main';
   $('#main-card').innerHTML = `<div class="card main-card lane" style="--lane:var(--accent)">
     <div class="grow"><div class="title">main${late ? ' <span class="chip wait" style="vertical-align:2px">synchro en cours</span>' : ''}</div>
-    <div class="meta">${head ? rel(head.t) : ''} · ${esc(s.text)}${here ? ' · ouvert ici' : ''}</div></div>
+    <div class="meta">${head ? rel(head.t) : ''}<span class="reste"> · ${esc(s.text)}${here ? ' · ouvert ici' : ''}</span></div></div>
     ${APP ? `<a class="btn" href="${esc(APP)}/__vue/main">Ouvrir</a>` : ''}</div>`;
 }
 

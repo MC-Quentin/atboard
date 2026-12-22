@@ -40,14 +40,10 @@ a{color:inherit}
 .spin svg{animation:spin .9s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 /* Mise en page */
-.wrap{max-width:720px;margin:0 auto;padding:12px max(12px,env(safe-area-inset-right)) calc(40px + env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
-@media (min-width:1024px){
-  .wrap{max-width:1280px;display:grid;grid-template-columns:420px minmax(0,1fr);gap:24px;align-items:start;padding:20px 24px 40px}
-  .side{position:sticky;top:calc(var(--top) + 20px);max-height:calc(100dvh - var(--top) - 40px);overflow:auto;padding:2px 4px 8px;margin:-2px -4px;scrollbar-width:thin}
-  .hist h2:first-child{margin-top:4px}
-}
+.wrap{max-width:1600px;margin:0 auto;padding:12px max(12px,env(safe-area-inset-right)) calc(40px + env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+@media (min-width:1024px){.wrap{padding:20px 24px}}
 /* Sortir : au bas de l'historique, discret ; seulement si la page a sa propre porte (main.js) */
-.pied{margin:18px 0 0;text-align:center}
+.pied{margin:0;padding:10px 0;text-align:center}
 .pied button{min-height:44px;padding:0 16px;border:0;background:none;color:var(--muted);font-size:13px;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 h2{font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:22px 4px 10px;display:flex;gap:8px;align-items:baseline}
 h2 small{font-weight:500;text-transform:none;letter-spacing:0}

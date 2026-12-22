@@ -36,7 +36,7 @@ async function refreshData() {
     $('#content').hidden = false;
     $('#new-task').hidden = false;
     $('#reglages').hidden = !(D.moi && D.moi.proprietaire);
-    if ($('#avant').firstChild) { $('.side').prepend($('#bandeau')); $('#avant').hidden = true; }
+    if ($('#avant').firstChild) { $('[data-widget="comptes"] .corps').append($('#bandeau')); $('#avant').hidden = true; }
     render();
     checkPending();
   } catch {

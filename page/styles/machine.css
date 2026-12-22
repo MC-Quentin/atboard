@@ -1,19 +1,21 @@
 /* Le bandeau des comptes et le carré de la machine. */
 /* Bandeau des agents */
-.agents{display:grid;grid-template-columns:repeat(var(--n,4),minmax(0,1fr));gap:8px;margin:0 0 10px} /* --n : cartes.js, selon les comptes de l'installation */
+.agent .nom{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.agents{display:grid;grid-template-columns:repeat(var(--n,4),minmax(0,1fr));gap:8px} /* --n : cartes.js, selon les comptes de l'installation */
 .agents:has(>:only-child){grid-template-columns:1fr} /* l'arbre n'est pas arrivé : la machine seule */
 .agent{display:flex;flex-direction:column;gap:1px;min-width:0;padding:9px 10px;border-radius:14px;background:var(--surface);box-shadow:var(--shadow);text-decoration:none}
 .agent .k{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:4px;white-space:nowrap}
 .agent .k .dot{width:6px;height:6px}
 .agent .w{margin-left:auto;font-size:10px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--muted)}
 .agent .w.vieux{opacity:.5}.agent .w.wait{color:var(--wait)}.agent .w.ko{color:var(--ko)}
-@media (max-width:430px){.agents{gap:6px}.agent{padding:9px 7px}.agent .k{font-size:11px;gap:2px}}
+@container widget (max-width:460px){.agents{gap:6px}.agent{padding:9px 7px}.agent .k{font-size:11px;gap:2px}} /* la largeur de la case, pas de l'écran */
 .agent .v{font-size:15px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .agent .s{font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .agent .k .dot{color:var(--grey)}
 .agent.hot .v{color:var(--ko)}
+#bandeau{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
 /* Le carré de la machine ; touché, il déroule ce qui tourne */
-#avant{max-width:720px;margin:0 auto;padding:12px max(12px,env(safe-area-inset-right)) 0 max(12px,env(safe-area-inset-left))}
+#avant{max-width:720px;margin:0 auto;padding:12px max(12px,env(safe-area-inset-right)) 10px max(12px,env(safe-area-inset-left));container:widget/inline-size}
 #avant:empty{display:none}
 button.agent{border:0;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}
 button.agent:active{background:var(--surface-2)}
@@ -27,8 +29,8 @@ button.agent .s{display:flex;align-items:center;gap:3px}
 .agent.vps.wait .k .dot,.agent.vps.wait .v{color:var(--wait)}
 .agent.vps.ko{outline:2px solid var(--ko);outline-offset:-2px}
 .agent.vps.ko .k .dot,.agent.vps.ko .v{color:var(--ko)}
-@media (max-width:359px){.agent.vps .v{font-size:12px;line-height:21px}}
-#machine{background:var(--surface);border-radius:var(--r);box-shadow:var(--shadow);margin:0 0 10px;max-height:min(62vh,520px);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+@container widget (max-width:335px){.agent.vps .v{font-size:12px;line-height:21px}}
+#machine{background:var(--surface);border-radius:var(--r);box-shadow:var(--shadow);max-height:min(62vh,520px);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
 #machine:empty{display:none}
 #machine .cause{padding:10px 14px 0;font-size:13px;font-weight:600;color:var(--ko)}
 #machine .cause.wait{color:var(--wait)}

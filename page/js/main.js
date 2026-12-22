@@ -10,8 +10,9 @@ import { deroulerCompte, deroulerSuite } from './comptes.js';
 import { abandonner, confirmer, copierCode, ouvrirReglages, recoller, seConnecter } from './connexions.js';
 import { renderConv } from './conversation.js';
 import { AP } from './etat.js';
-import { F, openBranch, openCommit, renderFiche } from './fiche.js';
+import { closeSheet, F, openBranch, openCommit, renderFiche } from './fiche.js';
 import { doMerge, openMerge } from './fusion.js';
+import { organiser, rangerFini, reprendreOrigine, tailler } from './grille.js';
 import { ouvrirCapture } from './images.js';
 import { deroulerMachine, montrerJetons, refreshTraitements } from './machine.js';
 import { citer, corriger, doRelire, renderPointsFoot } from './points.js';
@@ -72,6 +73,10 @@ document.addEventListener('click', (e) => {
   }
   if ((el = pick('#new-task')) || (el = pick('[data-act="task"]'))) return openNewTask();
   if (pick('#reglages')) return ouvrirReglages();
+  if (pick('[data-act="organiser"]')) { closeSheet(); return organiser(); }
+  if ((el = pick('[data-vers]'))) return tailler(el.dataset.de, el.dataset.vers);
+  if (pick('[data-act="origine"]')) return reprendreOrigine();
+  if (pick('[data-act="range"]')) return rangerFini();
   if ((el = pick('[data-connecter]'))) return seConnecter(el.dataset.connecter, el);
   if ((el = pick('[data-confirmer]'))) return confirmer(el.dataset.confirmer);
   if ((el = pick('[data-abandonner]'))) return abandonner(el.dataset.abandonner);

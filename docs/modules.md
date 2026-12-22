@@ -218,7 +218,8 @@ Un commit s'y écrit sur ses 12 premiers caractères, comme dans `commits[].s` ;
 
 Le reste part bien vers le navigateur, mais la page ne l'affiche pas : ni une autre clé de `donnees`, ni ce qu'un
 module ajoute à une carte par le point `carte`. Un module ne peut pas non plus ajouter de bouton, d'onglet ni de
-script à la page. Une installation peut seulement changer ses couleurs (`[page] style`).
+script à la page. Une installation peut seulement changer ses couleurs (`[page] style`). Un widget de plus s'ajoute aujourd'hui dans l'outil
+lui-même : [fonctionnement.md](fonctionnement.md), « La page, une grille de widgets ».
 
 ## Quand un module échoue
 

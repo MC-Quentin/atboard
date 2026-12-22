@@ -4,6 +4,9 @@ Ce qui change d'une version à l'autre, la plus récente en tête. Le numéro es
 
 ## À venir
 
+- La page est une grille : ses blocs s'y calent, petits, moyens ou grands, sur deux, quatre ou six colonnes selon l'écran.
+  « Réglages », puis « Organiser », en change la taille et la place ; chaque sorte d'écran garde son rangement.
+- Sur un ordinateur, les tâches en cours se lisent sur deux colonnes, et l'historique défile dans sa case.
 - Plusieurs projets sur une page (`[page] chez`) : le nom du projet devient un menu, chaque projet garde son installation, et
   la commande d'une version installée trouve ses réglages quel que soit le dossier courant.
 - « Réglages », en haut de la page : l'état de chaque compte Claude, ChatGPT et GitHub, et s'y connecter sans ouvrir de

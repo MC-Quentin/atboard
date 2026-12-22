@@ -54,7 +54,7 @@ export async function voir(sha) {
   sessionStorage.setItem(cle('voir'), sha);
   poserAP({ etat: 'preparation', etape: 'version', sha: r.body.sha, libelle: labelOf(sha), debut: new Date().toISOString() });
   renderApercu();
-  window.scrollTo({ top: 0, behavior: 'smooth' });
+  $('[data-widget="apercu"]').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); // où que cet écran le range
   schedule(1500);
 }
 

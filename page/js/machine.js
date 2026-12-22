@@ -40,7 +40,7 @@ export function machineTile() {
   if (!T && !manques) return ''; // pas encore lue
   const w = m ? `<span class="w">${Math.round(100 * (1 - m.dispo_mo / m.memoire_mo))}\u202f%</span>` : '';
   const s = m && m.agents_mo ? `${virgule(m.agents_mo / 1024)}/${Math.round((m.agents_frein_mo || 0) / 1024)} Go` : m ? 'mémoire' : 'inconnue';
-  return `<button class="agent vps ${cls}" data-act="machine" aria-expanded="${open}" aria-controls="machine"><span class="k"><span class="dot"></span>${esc(NOM_MACHINE)}${w}</span><span class="v">${nom}</span><span class="s">${s}${fleche}</span></button>`;
+  return `<button class="agent vps ${cls}" data-act="machine" aria-expanded="${open}" aria-controls="machine"><span class="k"><span class="dot"></span><span class="nom">${esc(NOM_MACHINE)}</span>${w}</span><span class="v">${nom}</span><span class="s">${s}${fleche}</span></button>`;
 }
 
 function ligneHtml(x, now, fini) {
