@@ -237,7 +237,7 @@ Discord. Aucun identifiant ne s'y écrit. Tous les réglages, un par un : [docs/
 
 Atboard ne sait rien de ton projet. Ce qu'il te faut en plus s'écrit dans un module : un paquet Python de ton dépôt,
 qui ajoute une commande, complète les données de la page, ou fournit l'aperçu d'un commit. Un exemple testé est dans
-`exemples/module_exemple/`. Le guide : [docs/modules.md](docs/modules.md).
+`exemples/module_exemple/`, et un module d'aperçus dans `exemples/module_apercu/`. Le guide : [docs/modules.md](docs/modules.md).
 
 ## Les limites de la v0.1
 
@@ -277,7 +277,7 @@ qui fait foi est dans `tests/test_architecture.py`.
 | `atboard/machine/` | ce qui tourne sur la machine (`/traitements.json`) |
 | `atboard/jetons/` | ce que consomment les comptes : le prix des modèles, la lecture des journaux, le relevé |
 | `atboard/outil/` | l'outil lui-même : sa version, sa mise à jour, ses services, les projets de la page, l'installation que décrit le dépôt du projet |
-| `atboard/apercu/` | l'état de l'aperçu d'un commit : le protocole que suit un module du projet |
+| `atboard/apercu/` | les aperçus : `atboard apercu`, et les protocoles que suit un module du projet |
 | `atboard/captures/` | les images avant/après d'une tâche : le registre que remplit un module du projet |
 | `atboard/discord/` | Discord, facultatif : les annonces, le point quotidien, la consommation |
 | `atboard/commandes.py` | la commande `atboard` : chaque commande, et la fonction qui la fait |

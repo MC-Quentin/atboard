@@ -3,7 +3,7 @@
 // sienne ; `ajouts` n'est pas un réglage : les données portent alors ce qu'un module du projet y ajoute (versions, livraisons).
 // Rend en JSON ce que la page montre. Lancé par test_page_installation.py : parcours, réglage (JSON), code du service.
 const path = require('path'), { finir, ouvrir, rendre, souffle } = require('./page_faux.cjs'), projet = require('./page_donnees.cjs');
-const page = path.resolve(process.argv[2]), [parcours, reglage = '{}', code = '200'] = process.argv.slice(3), appels = [];
+const page = path.resolve(process.argv[2]), [parcours, reglage = '{}', code = '200'] = process.argv.slice(3), appels = [], choisis = [];
 const A = `tache/${projet.A}`, B = `tache/${projet.B}`;
 let donnees = null, reponse = [200, {}]; // reponse : ce que le service répond à qui demande ou éteint un aperçu ; null : il se tait
 // L'heure est celle des données : les âges et « aujourd'hui » en partent.
@@ -37,7 +37,9 @@ function accorder(d, I) {
 const repondre = (entiere, opts) => {
   const [url] = entiere.split('?'); // un projet montré chez un autre se nomme à chaque demande
   appels.push([(opts && opts.method) || 'GET', entiere]);
+  if (url.endsWith('/choisir')) choisis.push(JSON.parse(opts.body).sha);
   if (/\/(voir|arreter)$/.test(url)) return reponse ? rendre(reponse[1], reponse[0]) : Promise.reject(new Error('réseau'));
+  if (url.endsWith('/etat')) return rendre((donnees && donnees.apercu) || {});
   if (url.endsWith('/donnees')) return rendre(code === '200' ? donnees : {}, Number(code));
   return rendre(url === '/traitements.json' ? projet.traitements() : url.includes('/conversation/') ? projet.echanges() : {});
 };
@@ -73,6 +75,30 @@ finir(async () => {
     vu.arreter = await poster('#apercu [data-act="stop"]', [403, { erreur: 'réservé au compte du propriétaire' }]);
     vu.eteint = await poster('#apercu [data-act="stop"]', [200, {}]);
     return { ...vu, appels: appels.filter(([methode]) => methode === 'POST').map(([, url]) => url) };
+  }
+  if (parcours === 'plusieurs') { // un module qui sert plusieurs versions : l'état de chacune avant le clic, l'ouvrir, la fermer
+    const plein = (c) => projet.sha(c).padEnd(40, '0'), tete = (nom) => donnees.branches.find((b) => b.nom === nom).tete.padEnd(40, '0'), un = (sha, etat, x) => ({ etat, etape: 'version', sha, libelle: sha.slice(0, 7), branche: null, adresse: '1.2.3', servi: etat === 'pret', debut: new Date().toISOString(), ...x });
+    const liste = () => tous('#apercu .ouvert').map((x) => [dit(x.querySelector('.n')), dit(x.querySelector('.m')), tous('button', x).map((y) => dit(y) || y.getAttribute('aria-label')), dit(x.querySelector('.log'))]);
+    const voir = (nom) => { const x = $(`.card[data-branch="${nom}"] [data-voir]`); return [x.dataset.etat, dit(x), x.className.includes('sec')]; }, mur = () => ({ titre: dit($('#apercu h2')), liste: liste(), a: voir(A), b: voir(B) });
+    const montrer = async (x) => { donnees.apercu = { construits: [], max: 3, ...x }; await clic('#refresh'); await souffle(20); return mur(); }, vu = {};
+    vu.rien = await montrer({ apercus: [] });
+    vu.construit = await montrer({ apercus: [], construits: [tete(B)] });
+    vu.trois = await montrer({ apercus: [un(tete(A), 'pret', { branche: A }), un(tete(B), 'preparation', { branche: B, etape: 'construction' }), un(plein('vieux'), 'echec', { message: '<b>npm</b> : 1' })] });
+    appels.length = 0;
+    await clic(`.card[data-branch="${A}"] [data-voir]`); // prête : ouverte aussitôt, rien ne se prépare
+    vu.ouvre = [appels.filter(([m]) => m === 'POST').map(([, u]) => u), choisis.splice(0)];
+    vu.reserve = [await (async () => { reponse = [403, {}]; await clic(`[data-fermer="${tete(A)}"]`); return dit($('#toast')); })(), liste().length];
+    reponse = [200, {}];
+    await clic(`[data-fermer="${tete(A)}"]`);
+    vu.ferme = mur();
+    reponse = [202, { sha: tete(A) }];
+    await clic(`.card[data-branch="${A}"] [data-voir]`);
+    vu.demande = mur();
+    const autres = [un(tete(B), 'pret', { branche: B })];
+    donnees.apercu = { construits: [], max: 3, apercus: [un(tete(A), 'pret', { branche: A }), ...autres] };
+    await clic('#refresh');
+    await souffle(20);
+    return { ...vu, suivi: choisis, attendus: [tete(A), tete(B)] };
   }
   // Le portrait : le bandeau, la carte de main, les cartes des tâches, puis les fiches ouvertes une à une.
   const { closeSheet, openBranch } = await module('fiche'), carte = (c) => ({ compte: dit(c.querySelector('.marque')), teinte: c.querySelector('.marque') && c.querySelector('.marque').className.replace('marque', '').trim(),

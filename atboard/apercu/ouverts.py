@@ -32,7 +32,6 @@ import sys
 import time
 import urllib.parse
 
-from atboard.apercu import etat
 from atboard.socle import commun, depot, modules, reglages, systeme
 
 RECENT = 3600  # s : ce qu'une personne a ouvert depuis moins longtemps ne cède pas sa place
@@ -230,7 +229,7 @@ def lancer_serveur(sha, commande, dossier=None, env=None, proprietes=()):
     x = _lire()["apercus"].get(sha)
     if not x:
         raise RuntimeError("cet aperçu a été fermé")
-    _lancer(unites(sha)[1], f"Atboard — aperçu {sha[:8]}", commande, dossier, env, (*proprietes, f"ExecStopPost=/bin/rm -f {_temoin(x['adresse'])}"))
+    _lancer(unites(sha)[1], f"Atboard — aperçu {sha[:8]}", commande, dossier, env, (*proprietes, f"ExecStopPost=+/bin/rm -f {_temoin(x['adresse'])}"))
 
 
 # ── Ouvrir et fermer ───────────────────────────────────────────────────────────────────────────
@@ -303,10 +302,13 @@ def tetes_de_main():
 
 def _faire_place():
     """Sous `_gestes`. Oublie ce qui ne tourne plus, puis éteint, s'il le faut, celui qui n'a pas été regardé depuis le plus longtemps."""
-    if not ecrits():  # le module n'en servait qu'un, d'après l'autre protocole : ce qu'il a laissé
-        for unite in (f"{reglages.APERCU_PREP}.service", reglages.APERCU_UNIT):
-            _arreter(unite)
-        etat.set_active_address(None)
+    for unite in (f"{reglages.APERCU_PREP}.service", reglages.APERCU_UNIT):  # ce qu'a laissé un module qui n'en servait qu'un
+        _arreter(unite)
+    with _changer() as state:  # un témoin sans aperçu ne relaie plus rien
+        siens = {x["adresse"] for x in state["apercus"].values() if x.get("servi")}
+        for adresse in os.listdir(reglages.APERCU_ACTIF) if os.path.isdir(reglages.APERCU_ACTIF) else ():
+            if adresse not in siens:
+                _souffler(adresse)
     now, vus = time.time(), [_constater(x, geste=True) for x in _lire()["apercus"].values()]
     for vu in vus:
         if not _occupe(vu) and (vu["etat"] == "arrete" or now - (commun.epoch(vu.get("maj")) or 0) > ECHEC_GARDE):

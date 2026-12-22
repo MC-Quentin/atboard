@@ -89,6 +89,7 @@ document.addEventListener('click', (e) => {
   if (pick('[data-act="machine"]')) return deroulerMachine();
   if ((el = pick('[data-jetons]'))) return montrerJetons(el.dataset.jetons);
   if (pick('[data-act="recharger"]')) return schedule(0);
+  if ((el = pick('[data-fermer]'))) { e.stopPropagation(); return arreter(el.dataset.fermer); }
   if ((el = pick('[data-act="stop"]'))) return arreter();
   if ((el = pick('[data-act="installer"]'))) return installer(el);
   if (pick('[data-act="neuve"]')) return location.reload();

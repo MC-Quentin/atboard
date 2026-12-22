@@ -1,6 +1,7 @@
 // Le service : demander, relire au bon rythme, dire quand il ne répond pas.
 import { checkPending, renderApercu } from './apercu.js';
 import { $, esc } from './base.js';
+import { apercus, enPreparation, plusieurs } from './branches.js';
 import { render, renderAgents } from './cartes.js';
 import { AP, asked, askedMin, D, poserAP, poserAsked, poserD } from './etat.js';
 import { closeSheet } from './fiche.js';
@@ -56,8 +57,10 @@ async function refreshEtat() {
   const r = await api('etat').catch(() => null);
   if (r && (r.status === 401 || r.status === 403)) { poserAP({ etat: 'aucun' }); return showState(r.status); }
   if (!r || !r.ok || n < askedMin) return;
+  const etats = () => JSON.stringify([apercus().map((x) => [x.sha, x.etat]), AP && AP.construits]), avant = etats();
   poserAP(r.body);
-  renderApercu();
+  if (plusieurs() && D && etats() !== avant) render(); // chaque « Voir » dit où en est sa version
+  else renderApercu();
   checkPending();
 }
 
@@ -68,15 +71,15 @@ export function schedule(ms) {
 
 export async function tick() {
   if (document.hidden) return schedule(30000);
-  if (AP && AP.etat === 'preparation') {
+  if (enPreparation()) {
     await refreshEtat();
-    if (AP.etat !== 'preparation') refreshData();
-    return schedule(AP.etat === 'preparation' ? 2000 : 30000);
+    if (!enPreparation()) refreshData();
+    return schedule(enPreparation() ? 2000 : 30000);
   }
   await refreshData();
   // Données de plus d'une minute (le service les recalcule en arrière-plan) : redemandées tout de suite.
   const stale = D && Date.now() / 1000 - D.genere > 60;
-  schedule(AP && AP.etat === 'preparation' ? 2000 : enInstallation() ? 3000 : stale ? 4000 : 30000);
+  schedule(enPreparation() ? 2000 : enInstallation() ? 3000 : stale ? 4000 : 30000);
 }
 
 function markSeen() {

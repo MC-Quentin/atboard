@@ -209,7 +209,16 @@ La fusion écrase la branche en **un** commit sur `main` (`gh pr merge --squash`
 suit `main`, la conversation de la tâche se ferme, et le ménage de la nuit retire son worktree.
 
 L'aperçu d'un commit n'existe que si un module de ton projet le fournit ([docs/modules.md](docs/modules.md)) : sans
-lui, rien n'en dépend.
+lui, rien n'en dépend. Si ce module en sert plusieurs, « Voir » dit avant le clic si la version est prête, en construction,
+construite ou à construire, et la case « Aperçus » liste les versions ouvertes : la croix en ferme une. Un agent ouvre la même
+version que toi :
+
+```bash
+atboard apercu tri            # une tâche, une PR (12), une branche ou un commit
+atboard apercu 12 --json      # la même chose, pour un programme : etat, adresse, sha
+atboard apercu                # les aperçus ouverts
+atboard apercu stop tri       # en éteint un ; `stop --tout` : tous
+```
 
 Pour les agents, `atboard pr-attendre [N°]` attend la CI (25 minutes au plus), puis la résume avec la dernière
 relecture. Il rend 0 si la CI est verte et sans point bloquant, 1 sinon, 2 sans PR prête, 3 si le délai est dépassé.
