@@ -9,8 +9,11 @@ from tests import NODE
 from tests.test_page_modules import PAGE, A, B, node
 
 
+CODEX = {"nom": "ChatGPT", "sigle": "GPT", "connecteur": "chatgpt", "abonnement": "ChatGPT", "modeles": [], "defaut": {"modele": "", "effort": ""}, "capacite": 0, "pret": True}
+
+
 def _compte(nom, abonnement, modeles, effort, capacite):
-    return {"nom": nom, "abonnement": abonnement, "modeles": modeles, "defaut": {"modele": modeles[0], "effort": effort}, "capacite": capacite}
+    return {"nom": nom, "sigle": nom[:3], "connecteur": "claude", "abonnement": abonnement, "modeles": modeles, "defaut": {"modele": modeles[0], "effort": effort}, "capacite": capacite}
 
 
 @unittest.skipUnless(NODE, "node absent")
@@ -19,10 +22,9 @@ class Installation(unittest.TestCase):
     Sans réglage : celle des tests (deux comptes et Codex, une app, ni aperçu ni images, l'outil suivi, des PR étiquetées)."""
 
     TROIS = {"comptes": {"principal": _compte("Principal", "Claude Max", ["opus"], "high", 4), "renfort": _compte("Renfort", "Claude Team", ["sonnet", "haiku"], "medium", 3),
-                         "second": _compte("Second", "Claude Pro", ["opus"], "medium", 2)},
-             "compte_defaut": "renfort", "relecteurs": {"codex": "Codex", "principal": "Principal", "renfort": "Renfort", "second": "Second"}}  # fmt: skip
-    SEUL = {"projet": "Mon appli", "comptes": {"solo": _compte("Solo", "Claude Max", ["haiku", "opus"], "low", 3)}, "compte_defaut": "solo",
-            "codex": {"actif": False, "abonnement": ""}, "relecteurs": {"solo": "Solo"}}  # fmt: skip
+                         "second": _compte("Second", "Claude Pro", ["opus"], "medium", 2), "codex": CODEX},
+             "compte_defaut": "renfort", "relecteurs": ["codex", "principal", "renfort", "second"]}  # fmt: skip
+    SEUL = {"projet": "Mon appli", "comptes": {"solo": _compte("Solo", "Claude Max", ["haiku", "opus"], "low", 3)}, "compte_defaut": "solo", "relecteurs": ["solo"]}
     vus = {}
 
     def voir(self, reglage=None, parcours="portrait", code=200):
@@ -50,27 +52,27 @@ class Installation(unittest.TestCase):
 
     def test_un_compte_sans_serveur_montre_ses_sessions_sans_plafond(self):
         zero = self.voir({"comptes": {"principal": _compte("Principal", "Claude Max", ["opus"], "high", 0), "second": _compte("Second", "Claude Pro", ["opus"], "medium", 2)}, "sans_serveur": ["principal"]})
-        self.assertEqual((zero["carres"][0], zero["valeurs"][:2]), (["principal", "Principal", "c1"], ["2", "1/2"]))  # ni « 2/0 », ni l'air éteint
+        self.assertEqual((zero["carres"][0], zero["valeurs"][:2]), (["principal", "Pri", "c1"], ["2", "1/2"]))  # ni « 2/0 », ni l'air éteint
 
     def test_les_comptes_sont_ceux_de_l_installation_dans_son_ordre(self):
         deux, trois = self.voir(), self.voir(self.TROIS)
-        self.assertEqual(deux["carres"], [["principal", "Principal", "c1"], ["second", "Second", "c2"], ["codex", "Codex", "codex"], ["", None, ""]])  # le dernier : la machine
-        self.assertEqual((deux["neuve"]["comptes"], deux["neuve"]["reglage"]), ([["principal", "Principal", "true"], ["second", "Second", "false"]], ["opus", "xhigh"]))
+        self.assertEqual(deux["carres"], [["principal", "Pri", "c1"], ["second", "Sec", "c2"], ["codex", "GPT", "codex"], ["", None, ""]])  # le dernier : la machine
+        self.assertEqual((deux["neuve"]["comptes"], deux["neuve"]["reglage"]), ([["principal", "Principal", "true"], ["second", "Second", "false"], ["codex", "ChatGPT", "false"]], ["opus", "xhigh"]))
         self.assertEqual((deux["neuve"]["modeles"], deux["neuve"]["efforts"]), (["fable", "opus", "sonnet", "haiku"], [["low", "Faible"], ["medium", "Moyenne"], ["high", "Élevée"], ["xhigh", "Très élevée"], ["max", "Max"]]))
-        self.assertEqual(deux["relire"], [["codex", "Codex"], ["principal", "Principal"], ["second", "Second"]])
+        self.assertEqual(deux["relire"], [["codex", "ChatGPT"], ["principal", "Principal"], ["second", "Second"]])
         # Un troisième compte, rangé entre les deux, et pris par défaut : la teinte suit le RANG, pas le nom.
-        self.assertEqual(trois["carres"], [["principal", "Principal", "c1"], ["renfort", "Renfort", "c2 eteinte"], ["second", "Second", "c3"], ["codex", "Codex", "codex"], ["", None, ""]])
+        self.assertEqual(trois["carres"], [["codex", "GPT", "codex"], ["principal", "Pri", "c1"], ["renfort", "Ren", "c2 eteinte"], ["second", "Sec", "c3"], ["", None, ""]])
         self.assertEqual((deux["colonnes"], trois["colonnes"]), ("4", "3"))  # cinq carrés : deux rangées, trois puis deux
-        self.assertEqual(trois["neuve"], {**deux["neuve"], "comptes": [["principal", "Principal", "false"], ["renfort", "Renfort", "true"], ["second", "Second", "false"]],
+        self.assertEqual(trois["neuve"], {**deux["neuve"], "comptes": [["codex", "GPT", "false"], ["principal", "Pri", "false"], ["renfort", "Ren", "true"], ["second", "Sec", "false"]],
                                           "reglage": ["sonnet", "medium"], "modeles": ["sonnet", "haiku"]})  # fmt: skip
-        self.assertEqual(trois["relire"], [["codex", "Codex"], ["principal", "Principal"], ["renfort", "Renfort"], ["second", "Second"]])
-        self.assertEqual([(c["compte"], c["teinte"]) for c in trois["cartes"].values()], [("Second", "c3"), ("Codex", "codex"), ("Principal", "c1")])
+        self.assertEqual(trois["relire"], [["codex", "GPT"], ["principal", "Pri"], ["renfort", "Ren"], ["second", "Sec"]])  # à quatre, les noms ne tiennent plus : les sigles
+        self.assertEqual([(c["compte"], c["teinte"]) for c in trois["cartes"].values()], [("Sec", "c3"), ("GPT", "codex"), ("Pri", "c1")])
 
     def test_un_seul_compte_ne_se_choisit_pas_et_codex_eteint_ne_se_montre_pas(self):
         seul = self.voir(self.SEUL)
-        self.assertEqual((seul["carres"], seul["colonnes"]), ([["solo", "Solo", "c1 eteinte"], ["", None, ""]], "2"))
+        self.assertEqual((seul["carres"], seul["colonnes"]), ([["solo", "Sol", "c1 eteinte"], ["", None, ""]], "2"))
         self.assertEqual((seul["neuve"]["comptes"], seul["neuve"]["reglage"], seul["neuve"]["modeles"]), ([], ["haiku", "low"], ["haiku", "opus"]))
-        self.assertEqual((seul["relire"], [c["compte"] for c in seul["cartes"].values()]), ([["solo", "Solo"]], ["Solo", "Solo"]))
+        self.assertEqual((seul["relire"], [c["compte"] for c in seul["cartes"].values()]), ([["solo", "Solo"]], ["Sol", "Sol"]))
 
     def test_sans_app_rien_ne_propose_de_l_ouvrir(self):
         self.assertEqual(self.voir()["main"], [["Ouvrir", "https://dev.example.org:8443/__vue/main"]])
@@ -81,7 +83,7 @@ class Installation(unittest.TestCase):
 
     def test_l_apercu_ne_se_montre_que_s_il_est_branche(self):
         sans, avec = self.voir(), self.voir({"modules": {"apercu": True}})
-        self.assertEqual(sans["cartes"][f"tache/{B}"], {"compte": "Second", "teinte": "c2", "etapes": ["CIRéussie", "Relecture3 points", "FusionPrête"], "puces": ["Agent disponible", "Risque moyen"], "boutons": ["Fusionner", "Corriger · 3"]})
+        self.assertEqual(sans["cartes"][f"tache/{B}"], {"compte": "Sec", "teinte": "c2", "etapes": ["CIRéussie", "Relecture3 points", "FusionPrête"], "puces": ["Agent disponible", "Risque moyen"], "boutons": ["Fusionner", "Corriger · 3"]})
         # Rien de l'aperçu dans la fusion non plus, et rien à attester : le service n'exige un rendu regardé que s'il sait en servir un.
         self.assertEqual((sans["fusion"]["lignes"], sans["fusion"]["boutons"], sans["fusion"]["atteste"]["regarde"]), (["CI✓", "Relectureversion précédente", "Risque moyen6 fichiers"], ["Fusionner"], ""))
         self.assertEqual(avec["cartes"][f"tache/{B}"]["etapes"], ["CIRéussie", "Relecture3 points", "AperçuÀ regarder", "FusionAprès aperçu"])
@@ -144,7 +146,7 @@ class Installation(unittest.TestCase):
         """Le parcours que lit aussi test_jetons.py : il tourne, dans une installation qui sert un aperçu."""
         vu = node("page_comptes.cjs", PAGE)
         self.assertEqual({*vu}, {"cartes", "comptes", "replie", "etats", "relais", "confie", "passees", "fusion", "rythmes", "couts"})
-        self.assertEqual([c[0] for c in vu["cartes"]], ["Second", "Codex", "Principal"])
+        self.assertEqual([c[0] for c in vu["cartes"]], ["Sec", "GPT", "Pri"])
         self.assertEqual(vu["etats"]["prete"]["etapes"], ["CIRéussie", "RelectureFacultative", "AperçuOuvert", "FusionPrête"])
 
 

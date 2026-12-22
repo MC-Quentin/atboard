@@ -168,7 +168,7 @@ class NouvelleTache(unittest.TestCase):
         self.assertIn(self.CONSIGNE, e["parti"]["corps"])  # affiché avant toute réponse du service
         self.assertEqual((e["parti"]["envoyer"], e["parti"]["saisie"]), (False, ""))
         self.assertEqual((e["demarre"]["titre"], e["demarre"]["envoyer"]), ("Analyse ce journal", False))
-        self.assertTrue(e["demarre"]["compte"].startswith("Second"))
+        self.assertTrue(e["demarre"]["compte"].startswith("Sec"))
         self.assertRegex(e["demarre"]["corps"], f"{self.JOINT} ?3,0 Mo{re.escape(self.CONSIGNE)}Démarrage · dépendances")
         self.assertEqual((e["repond"]["titre"], e["repond"]["envoyer"], e["repond"]["onglets"]), ("Journal d'erreurs lu", True, "ConversationDétails"))
         self.assertEqual(e["repond"]["corps"].count(self.CONSIGNE), 1)

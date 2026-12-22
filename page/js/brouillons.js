@@ -10,7 +10,7 @@ import { D } from './etat.js';
 import { F, openBranch } from './fiche.js';
 import { dejaRange, jointesDe } from './jointes.js';
 import { choix, modelesDe } from './modele.js';
-import { COMPTE_DEFAUT, COMPTES, EFFORTS, cle } from './reglages.js';
+import { COMPTE_DEFAUT, EFFORTS, cle, estClaude, PRETS } from './reglages.js';
 import { sansDepart } from './reponses.js';
 import { api, post } from './reseau.js';
 import { drafts, ecrireDans, renderComposer } from './saisie.js';
@@ -33,12 +33,13 @@ const nomDe = (id) => Object.keys(fiches).find((n) => fiches[n].id === id);
 
 function regler(nom) { // le réglage choisi pour ce compte dans ce brouillon, sinon son habitude (DEFAUTS)
   const c = compteDuBrouillon(nom), x = fiches[nom].reglages[c];
-  if (x && (!D || modelesDe(c).includes(x.modele)) && EFFORTS[x.effort]) choix[nom] = x; else delete choix[nom];
+  const libre = !estClaude(c); // hors de Claude, rien de choisi est un choix : le programme prend le sien
+  if (x && (!D || libre && !x.modele || modelesDe(c).includes(x.modele)) && (EFFORTS[x.effort] || libre && !x.effort)) choix[nom] = x; else delete choix[nom];
 }
 
 function creer(x) { // depuis le service, ce navigateur, un envoi manqué, ou rien : { id, version, maj, texte, titre, compte, reglages, fichiers, cle }
   const nom = `+${++dernier}`, c = x.compte || localStorage.getItem(COMPTE);
-  provisoires[nom] = { nom, neuve: true, type: 'active', tete: '', date: Date.now() / 1000, pr: null, tache: { nom: '', compte: COMPTES.includes(c) ? c : COMPTE_DEFAUT, session: false } }; // un compte que l'installation n'a plus : celui par défaut
+  provisoires[nom] = { nom, neuve: true, type: 'active', tete: '', date: Date.now() / 1000, pr: null, tache: { nom: '', compte: PRETS.includes(c) ? c : COMPTE_DEFAUT, session: false } }; // un compte que l'installation n'a plus : celui par défaut
   fiches[nom] = { id: x.id || hasard(), version: num(x.version), maj: x.maj || Date.now() / 1000, titre: x.titre || '', reglages: x.reglages || {}, cle: x.cle || '', sale: false, ecartes: [] };
   drafts[nom] = x.texte || '';
   jointesDe(nom).push(...(x.fichiers || []).map((i) => dejaRange('~', i)));
@@ -201,7 +202,7 @@ export function brouillonsHtml() { // les autres, le dernier touché d'abord
   if (!noms.length) return '';
   return `<section class="brouillons"><h4>Brouillons</h4>${noms.map((nom) => {
     const f = fiches[nom], n = jointesDe(nom).length, titre = f.titre.trim() || premiereLigne(drafts[nom]) || jointesDe(nom)[0].origine || 'Image';
-    return `<div class="brouillon"><button data-brouillon="${nom}"><b>${esc(titre)}</b><span>${esc([rel(f.maj), COMPTES.length > 1 && accountName(compteDuBrouillon(nom)), n ? plural(n, 'fichier') : ''].filter(Boolean).join(' · '))}</span></button><button data-jeter="${nom}" aria-label="Supprimer le brouillon">×</button></div>`;
+    return `<div class="brouillon"><button data-brouillon="${nom}"><b>${esc(titre)}</b><span>${esc([rel(f.maj), PRETS.length > 1 && accountName(compteDuBrouillon(nom)), n ? plural(n, 'fichier') : ''].filter(Boolean).join(' · '))}</span></button><button data-jeter="${nom}" aria-label="Supprimer le brouillon">×</button></div>`;
   }).join('')}</section>`;
 }
 

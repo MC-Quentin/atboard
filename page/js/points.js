@@ -1,6 +1,7 @@
 // Les points relevés par une relecture : les lire, les faire corriger, en demander une.
 import { $, busy, esc, fail, num } from './base.js';
 import { aFaire, blockingOf, branchByName, canWrite, pointsOf, proprio } from './branches.js';
+import { marque } from './conso.js';
 import { D } from './etat.js';
 import { F, renderFiche } from './fiche.js';
 import { ICON } from './icones.js';
@@ -11,8 +12,8 @@ import { envoyer } from './saisie.js';
 import { hhmm, plural, rel } from './textes.js';
 
 function reviewersHtml(b) { // en haut : qui a relu cette version, qui relit, à qui le demander (les relecteurs de l'installation)
-  const p = b.pr, seen = (p.relecture && p.relecture.relecteurs) || {}, q = p.relecture_demande, week = ((D.agents || {}).quotas || {}).codex;
-  if (!proprio() || p.etat !== 'OPEN' || p.brouillon || !Object.keys(RELECTEURS).length) return '';
+  const p = b.pr, seen = (p.relecture && p.relecture.relecteurs) || {}, q = p.relecture_demande, quotas = (D.agents || {}).quotas || {};
+  if (!proprio() || p.etat !== 'OPEN' || p.brouillon || !RELECTEURS.length) return '';
   const waiting = q && ['en_cours', 'demandee'].includes(q.etat);
   const say = (k) => {
     const x = seen[k], mine = q && q.relecteur === k;
@@ -22,11 +23,11 @@ function reviewersHtml(b) { // en haut : qui a relu cette version, qui relit, à
     if (mine && q.etat === 'echec') return '<small style="color:var(--ko)">ratée</small>';
     if (x && x.a_jour) return `<small>relue ${rel(Date.parse(x.date) / 1000)}</small>`;
     if (x) return '<small>version d’avant</small>';
-    return k === 'codex' && week && week.semaine != null ? `<small>${Math.round(num(week.semaine))} % utilisés</small>` : '<small>—</small>';
+    return quotas[k] && quotas[k].semaine != null ? `<small>${Math.round(num(quotas[k].semaine))} % utilisés</small>` : '<small>—</small>';
   };
   const mark = (k) => q && q.relecteur === k && waiting ? '<span class="tourne"></span>' : seen[k] && seen[k].a_jour ? '<span class="ok" aria-label="Relue">✓</span>' : '';
-  return `<div class="kicker" style="margin-top:10px">Relire avec</div><div class="seg" style="margin-top:6px" role="group" aria-label="Relire avec">${Object.entries(RELECTEURS).map(([k, n]) =>
-    `<button data-relire="${esc(k)}" data-pr="${num(p.numero)}" ${waiting ? 'disabled' : ''}><span style="display:inline-flex;align-items:center;gap:6px">${esc(n)}${mark(k)}</span>${say(k)}</button>`).join('')}</div>` +
+  return `<div class="kicker" style="margin-top:10px">Relire avec</div><div class="seg${RELECTEURS.length > 3 ? ' rangees' : ''}" style="margin-top:6px" role="group" aria-label="Relire avec">${RELECTEURS.map((k) =>
+    `<button data-relire="${esc(k)}" data-pr="${num(p.numero)}" ${waiting ? 'disabled' : ''}><span class="qui">${RELECTEURS.length > 3 ? marque(k) : esc(relecteur(k))}${mark(k)}</span>${say(k)}</button>`).join('')}</div>` +
     (q && q.etat === 'echec' && q.erreur ? `<pre class="log">${esc(q.erreur)}</pre>` : '');
 }
 const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>';
@@ -89,7 +90,7 @@ export function citer(which) {
 
 export async function doRelire(btn) {
   const k = btn.dataset.relire, b = F && branchByName(F.nom);
-  const r = await busy(btn, esc(RELECTEURS[k]), () => post('relire', { pr: Number(btn.dataset.pr), relecteur: k }).catch(() => null));
+  const r = await busy(btn, esc(relecteur(k)), () => post('relire', { pr: Number(btn.dataset.pr), relecteur: k }).catch(() => null));
   if (!r || !r.ok) return fail(`Relecture pas demandée : ${(r && r.body.erreur) || 'service injoignable'}`);
   if (b && b.pr) { b.pr.relecture_demande = { etat: 'demandee', relecteur: k, quand: Date.now() / 1000 }; if (F && F.onglet === 'points') renderFiche(true); }
   schedule(6000);

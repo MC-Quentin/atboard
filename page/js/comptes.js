@@ -7,7 +7,7 @@ import { coutTexte, nomDuModele } from './conso.js';
 import { D } from './etat.js';
 import { ICON } from './icones.js';
 import { replierMachine, sessionsHorsTache, seul } from './machine.js';
-import { ABONNEMENTS } from './reglages.js';
+import { ABONNEMENTS, estClaude, NOMS } from './reglages.js';
 import { age, dayLabel, hhmm, jetons, rel, titleOf } from './textes.js';
 
 let ouvert = null, suite = false; // le compte déroulé, et sa suite
@@ -39,10 +39,10 @@ function limitesHtml(q, compte) { // seulement celles que le compte a vraiment
   if (q && q.semaine != null) l.push(limiteHtml('Semaine', q.semaine, q.semaine_fin, 'semaine', q.releve));
   for (const [m, x] of Object.entries((q && q.modeles) || {})) l.push(limiteHtml(`Semaine · ${m}`, x.semaine, x.semaine_fin, 'semaine', q.releve));
   const vieux = q && Date.now() / 1000 - q.releve > VIEUX;
-  return `<section class="bloc${vieux ? ' vieux' : ''}"><h4>Limites<small>${esc(ABONNEMENTS[compte] || '')}${vieux ? ` · relevées ${rel(q.releve)}` : ''}</small></h4>${l.join('') || '<div class="empty">Aucune limite relevée</div>'}</section>`;
+  return `<section class="bloc${vieux ? ' vieux' : ''}"><h4>${esc(NOMS[compte] || 'Limites')}<small>${esc(ABONNEMENTS[compte] || '')}${vieux ? ` · relevées ${rel(q.releve)}` : ''}</small></h4>${l.join('') || '<div class="empty">Aucune limite relevée</div>'}</section>`;
 }
 
-const enTokens = (compte) => compte === 'codex'; // le prix de Codex n'est pas établi : ses jetons seulement
+const enTokens = (compte) => !estClaude(compte); // ailleurs, le prix n'est pas établi : les jetons seulement
 
 function totalHtml(c, compte) { // les deux totaux, d'un coup d'œil
   if (!c) return '';

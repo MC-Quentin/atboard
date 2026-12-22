@@ -1,0 +1,57 @@
+/* Les réglages : leurs volets, les fiches des comptes et des projets, l'utilisation jour par jour, la version. */
+:root{--p1:#3d7dd8;--p2:#b5891a;--p3:var(--grey)} /* les parts d'une journée : tâches, relectures ; le reste, hors de l'outil, s'efface en gris */
+.pastille{display:inline-block;flex:none;width:8px;height:8px;border-radius:50%;background:var(--ko)}
+#reglages{position:relative}
+#reglages.neuf::after{content:"";position:absolute;top:8px;right:8px;width:10px;height:10px;border-radius:50%;background:var(--ko);box-shadow:0 0 0 2px var(--bg)}
+/* Au-delà de trois comptes, deux rangées plutôt que des boutons illisibles */
+.seg.rangees{flex-wrap:wrap}
+.seg.rangees button{flex:1 1 22%}
+.seg .qui{display:inline-flex;align-items:center;gap:6px}
+.choix .choisi:has(#c-modele){flex-shrink:0}
+/* Un compte, un projet */
+.raccord .icon-btn{color:var(--muted)}
+.raccord .icon-btn svg{width:17px;height:17px}
+.relier{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:0;border:0;background:none;color:var(--accent-ink);font-size:14px;font-weight:600;text-align:left;text-decoration:none;cursor:pointer}
+.relier svg{flex:none;width:16px;height:16px}
+.raccord+.relier{border-top:1px solid var(--line)}
+.relier:focus-visible,.retirer:focus-visible,.graphe:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px}
+.champs{display:flex;flex-wrap:wrap;gap:12px}
+.champs label{flex:1 1 180px;font-size:12px;font-weight:500;color:var(--muted)}
+.champs .bref{flex:0 0 84px}
+.pas .champs input{margin-top:4px;font-weight:400}
+.pas .champs+.note{margin:12px 0 0}
+.note{margin:12px 0 0;font-size:13px;line-height:1.45;color:var(--muted)}
+.pas .court code{flex:1;min-width:0;font:13px/1.45 var(--mono);overflow-wrap:anywhere;user-select:all}
+.retirer{display:block;min-height:44px;margin:4px 0 -8px;padding:0;border:0;background:none;color:var(--ko);font-size:14px;font-weight:600;cursor:pointer}
+.sheet-body>div>.suivi,.bloc>.suivi{display:flex;align-items:center;gap:9px;padding:14px 0;color:var(--muted);font-size:14px}
+/* L'utilisation */
+.filtres .seg{margin-top:10px}
+.filtres .seg button{min-height:36px}
+.legende{display:flex;flex-wrap:wrap;gap:4px 14px;margin:12px 0 0;padding:0;list-style:none;font-size:12px;color:var(--muted)}
+.legende li{display:inline-flex;align-items:center;gap:6px}
+.legende i,.infobulle i{flex:none;width:9px;height:9px;border-radius:3px}
+.p1{background:var(--p1)}.p2{background:var(--p2)}.p3{background:var(--p3)}
+.conso-jours h4{align-items:center}
+.graphe{position:relative;display:flex;align-items:stretch;gap:2px;height:104px;margin-top:10px;padding-top:16px;border-bottom:1px solid var(--line);touch-action:pan-y}
+.graphe::before{content:"";position:absolute;left:0;right:0;top:16px;height:1px;background:var(--line)}
+.graphe .haut{position:absolute;right:0;top:0;font-size:11px;line-height:14px;color:var(--muted);font-variant-numeric:tabular-nums}
+.graphe .jour{position:relative;flex:1 1 0;min-width:0;display:flex;align-items:flex-end;justify-content:center}
+.graphe .jour>span{display:flex;flex-direction:column;gap:2px;width:100%;max-width:24px;min-height:2px;border-radius:4px 4px 0 0;overflow:hidden}
+.graphe .jour b{display:block;min-height:0}
+.graphe .jour.vu{background:var(--surface-2)}
+.graphe.n90{gap:1px}
+.graphe.n90 .jour>span{gap:1px;border-radius:2px 2px 0 0}
+.infobulle{position:absolute;bottom:calc(100% - 12px);z-index:2;transform:translateX(-50%);display:grid;gap:2px;min-width:150px;padding:9px 11px;border-radius:12px;background:var(--surface);box-shadow:0 0 0 1px var(--line),0 8px 24px rgba(0,0,0,.18);font-size:13px;font-variant-numeric:tabular-nums;pointer-events:none}
+.infobulle>b{font-size:15px}
+.infobulle small{color:var(--muted);font-size:12px}
+.infobulle span{display:flex;align-items:center;gap:6px;font-weight:600}
+.infobulle span small{font-weight:400}
+.bornes{display:flex;justify-content:space-between;margin-top:4px;font-size:11px;color:var(--muted)}
+.conso-jours details{margin-top:6px}
+.conso-jours summary{min-height:36px;display:flex;align-items:center;color:var(--muted);font-size:13px;cursor:pointer}
+.conso-jours .conso-table{font-size:13px}
+.conso-jours .conso-table thead th{white-space:normal}
+.releve{margin:18px 0 0;font-size:12px;color:var(--muted)}
+/* La version */
+#version .chip .pastille{width:7px;height:7px}
+.nouveautes{margin:10px 0 14px;padding:0 0 0 18px;font-size:14px;line-height:1.5}

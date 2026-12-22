@@ -152,7 +152,7 @@ class AvecService(unittest.TestCase):
             (acces, "ask_project", lambda token: self.COMPTES.get(token, ("anonymous", None))),
             (reglages, "ACCES_MODE", "delegue"), (reglages, "ACCES_TEMOIN", "sid"), (reglages, "ACCES_ROLE", "admis"), (reglages, "PROPRIETAIRE", "id-proprietaire"),
             (echanges, "launch_task", lambda *a, fichiers=(), cle="", brouillon="": (self.calls.append(("tache", *a, *([fichiers, cle] if cle else []))), ({"tache": "route", "titre": "Corrige"}, None))[1]),
-            (echanges, "write_to_task", lambda *a, fichiers=(): (self.calls.append(("ecrire", *a, *([fichiers] if fichiers else []))), ("envoye", None))[1]),
+            (echanges, "write_to_task", lambda *a, fichiers=(), compte="": (self.calls.append(("ecrire", *a, *([fichiers] if fichiers else []), *([compte] if compte else []))), ("envoye", None))[1]),
             (echanges, "answer", lambda *a: (self.calls.append(("repondre", *a)), (None, "déjà répondue ailleurs, rien n'a été changé") if a[1] == "vieille" else ({"etat": "repondue", "mot_pas_parti": None}, None))[1]),
             (echanges, "interrupt", lambda *a: (self.calls.append(("interrompre", *a)), ("agent", None) if a[0] == "route" else (None, "l'agent ne travaille plus"))[1]),
             (echanges, "read_subagent", lambda *a: (self.calls.append(("sous-agent", *a)), {"id": a[1]} if a[1] == "a1" else None)[1]),
@@ -199,13 +199,13 @@ class Acces(AvecService):
     def test_l_origine_d_un_apercu_est_refusee(self):
         self.assertEqual((reglages.ORIGIN, reglages.APP_ORIGIN), ("https://dev.example.org", "https://dev.example.org:8443"))
         for origin in (reglages.APP_ORIGIN, "https://example.org", "null", None):
-            for route in ("tache", "ecrire", "repondre", "interrompre", "fusionner", "installer", "choisir", "voir", "arreter"):
+            for route in ("tache", "ecrire", "repondre", "interrompre", "fusionner", "installer", "compte", "projet", "choisir", "voir", "arreter"):
                 self.assertEqual(self.post(route, {}, origin=origin), 403)
         self.assertEqual(self.calls, [])
 
     def test_le_compte_du_proprietaire_seulement(self):
         for token, status in (("autre-admis-0123456789", 403), ("membre-0123456789abc", 403), ("inconnu-0123456789", 401)):
-            for route in ("tache", "ecrire", "repondre", "interrompre", "fusionner", "installer"):
+            for route in ("tache", "ecrire", "repondre", "interrompre", "fusionner", "installer", "compte", "projet"):
                 self.assertEqual(self.post(route, {}, token=token), status)
         with mock.patch.object(reglages, "PROPRIETAIRE", ""):
             self.assertEqual(self.post("fusionner", {"pr": 7}), 403)
