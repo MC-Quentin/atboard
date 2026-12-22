@@ -62,7 +62,9 @@ Deux précisions, parce qu'elles touchent à ton dépôt :
 
 - **`sync-main`** n'utilise jamais `rebase`, `stash` ni `reset`. Il avance l'arbre principal quand il n'a qu'à suivre.
   Si l'arbre principal a des commits à lui pendant que `origin/main` a avancé, il **fusionne `origin/main` puis pousse
-  `main`**. Si git refuse (un fichier modifié sur place), il réessaie au tour suivant et le signale une fois.
+  `main`**. Si git refuse (un fichier modifié sur place), il réessaie au tour suivant et le signale une fois. Si git
+  travaille en fait dans un autre dossier (un `core.worktree` resté dans la configuration du dépôt), il le dit et ne
+  touche à rien ; l'installation s'arrête de même.
 - **`suivi-pr`** ferme la conversation d'une tâche dont la PR est fusionnée, dès que son agent attend. Il lance au
   plus une relecture par tour, et seulement si elle a été demandée.
 

@@ -27,10 +27,27 @@ def cmd_sync_main(_argv):
         return avancer() if libre else 0
 
 
+def alerter(cause, texte):
+    """Sur #alertes, une fois par cause, pas à chaque tour."""
+    marker = f"{reglages.STATE}/sync-main.alerte"
+    if commun.lire(marker).strip() != cause:
+        annonces.publish("alertes", texte)
+        with open(marker, "w") as f:
+            f.write(cause)
+
+
 def avancer():
     """Ramène le dépôt principal (celui que sert la page du projet) sur origin/main. Jamais de rebase, de stash ni de
     reset : avance rapide, ou fusion quand l'arbre a ses propres commits ; git refuse de lui-même
-    tout ce qui toucherait un fichier modifié par une session — on réessaie au tour suivant."""
+    tout ce qui toucherait un fichier modifié par une session — on réessaie au tour suivant. Si git regarde un autre dossier,
+    rien n'est touché : ni ici, ni là-bas."""
+    ailleurs = depot.detourne()
+    if ailleurs:
+        commun.dire(f"atboard : {ailleurs}. Rien n'est touché.")
+        alerter("detourne", f"{reglages.MAIN} ne suit plus origin/main : {ailleurs}.\nRien n'est touché tant que ce n'est pas réparé ; nouvel essai toutes les 2 min.")
+        return 1
+    if commun.lire(f"{reglages.STATE}/sync-main.alerte").strip() == "detourne":  # réparé : la prochaine fois se dira aussi
+        os.unlink(f"{reglages.STATE}/sync-main.alerte")
     if depot.git("symbolic-ref", "-q", "--short", "HEAD", check=False) != "main":
         return 0
     if os.path.exists(f"{reglages.MAIN}/.git/MERGE_HEAD") or os.path.isdir(f"{reglages.MAIN}/.git/rebase-merge") or os.path.isdir(f"{reglages.MAIN}/.git/rebase-apply"):
@@ -56,12 +73,7 @@ def avancer():
         commun.dire(f"atboard : {reglages.MAIN} avancé à {remote[:8]}.")
         return 0
     # Refus (fichier modifié localement, index occupé…) : une alerte par tête distante, pas à chaque tour.
-    marker = f"{reglages.STATE}/sync-main.alerte"
-    previous = open(marker).read().strip() if os.path.exists(marker) else ""
-    if previous != remote:
-        why = (done.stderr or done.stdout).strip().splitlines()
-        annonces.publish("alertes", f"{reglages.MAIN} ne suit plus origin/main ({remote[:8]}) : {' '.join(why[-3:])[:600]}\n"
-                            "Une session y a des modifications qui touchent les mêmes fichiers ; nouvel essai toutes les 2 min.")  # fmt: skip
-        with open(marker, "w") as f:
-            f.write(remote)
+    why = (done.stderr or done.stdout).strip().splitlines()
+    alerter(remote, f"{reglages.MAIN} ne suit plus origin/main ({remote[:8]}) : {' '.join(why[-3:])[:600]}\n"
+                    "Une session y a des modifications qui touchent les mêmes fichiers ; nouvel essai toutes les 2 min.")  # fmt: skip
     return 1
