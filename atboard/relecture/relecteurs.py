@@ -1,16 +1,19 @@
-"""Lancer un relecteur, Codex ou Claude, en lecture seule ; reconnaître un quota épuisé.
+"""Lancer un relecteur en lecture seule ; reconnaître un quota épuisé.
 
-Les relecteurs d'une installation (`reglages.RELECTEURS`) : Codex s'il est actif, et un relecteur Claude par compte. Codex ne
-relit que s'il est aussi installé sur la machine (`systeme.codex()`) : sans lui, on le dit, rien d'autre ne casse."""
+Les relecteurs d'une installation (`reglages.RELECTEURS`) sont ses comptes, quel que soit leur connecteur. Un compte ne relit que si
+son programme est sur la machine (`systeme.pret`) : sans lui, on le dit, rien d'autre ne casse. Chacun a sa façon d'être tenu en
+lecture : un bac à sable pour Codex, une liste d'outils permis pour les autres."""
 
 import datetime as dt
 import json
 import os
 import re
 import subprocess
+import tempfile
 
+from atboard.moteurs import faits, vibe
 from atboard.relecture import consignes
-from atboard.socle import reglages, systeme
+from atboard.socle import comptes, connecteurs, depot, reglages, systeme
 
 
 class QuotaEpuise(Exception):
@@ -20,8 +23,8 @@ class QuotaEpuise(Exception):
 
 
 def disponibles():
-    """{relecteur: nom} de ceux qui peuvent relire ici : Codex seulement s'il est installé."""
-    return {r: nom for r, nom in reglages.RELECTEURS.items() if r != "codex" or systeme.codex()}
+    """{relecteur: nom} de ceux qui peuvent relire ici : ceux dont le programme est installé."""
+    return {r: nom for r, nom in reglages.RELECTEURS.items() if systeme.pret(r)}
 
 
 def defaut():
@@ -46,20 +49,23 @@ def quota_message(texte):
     return re.search(r"usage limit|rate limit|limit reached|out of (?:credits|usage)|quota", texte, re.I) is not None
 
 
-def lancer_codex(dossier, prompt, schema, out):
+def epuise(compte, sortie):
+    return QuotaEpuise(fin_de_quota(sortie), f"quota de {reglages.RELECTEURS.get(compte, compte)} épuisé")
+
+
+def lancer_codex(dossier, prompt, schema, out, compte=connecteurs.CODEX):
     codex = systeme.codex()
     if not codex:
         raise RuntimeError("Codex n'est pas installé sur cette machine (`[outils] codex` des réglages, ou `[codex] actif = false`)")
     r = subprocess.run([codex, "exec", "--json", "--sandbox", "read-only", "--ephemeral", "-C", dossier,
                         "--output-schema", schema, "-o", out, prompt],
                        cwd=dossier, capture_output=True, text=True, timeout=1800, stdin=subprocess.DEVNULL,
-                       env={**os.environ, "PATH": f"{os.path.dirname(codex)}:{os.environ.get('PATH', '/usr/local/bin:/usr/bin:/bin')}",  # son interpréteur est à côté de lui
-                            "OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE": "delta"})  # fmt: skip
+                       env={**systeme.env_agent(compte), "OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE": "delta"})  # fmt: skip
     usage = [json.loads(l).get("usage") for l in r.stdout.splitlines() if l.startswith("{") and '"usage"' in l]
     sortie = (r.stdout + "\n" + r.stderr)
     if r.returncode != 0 or not os.path.exists(out):
         if quota_message(sortie):
-            raise QuotaEpuise(fin_de_quota(sortie), "quota Codex épuisé")
+            raise epuise(compte, sortie)
         erreur = next((l for l in r.stderr.splitlines() if l.startswith("ERROR")), r.stderr.strip()[-300:])
         raise RuntimeError(f"codex exec : code {r.returncode} — {erreur[:300]}")
     with open(out, encoding="utf-8") as f:
@@ -81,9 +87,94 @@ def lancer_claude(compte, dossier, prompt):
     rel = data.get("structured_output")
     if data.get("is_error") or not isinstance(rel, dict):
         if quota_message(sortie):
-            raise QuotaEpuise(fin_de_quota(sortie), f"quota de {reglages.RELECTEURS[compte]} épuisé")
+            raise epuise(compte, sortie)
         raise RuntimeError(f"claude -p ({compte}) : {(data.get('result') or r.stderr or r.stdout).strip()[-300:]}")
     u = data.get("usage") or {}
     return rel, [{"input_tokens": u.get("input_tokens", 0) + u.get("cache_creation_input_tokens", 0),
                   "cached_input_tokens": u.get("cache_read_input_tokens", 0), "output_tokens": u.get("output_tokens", 0),
                   "cout_usd": data.get("total_cost_usd"), "modeles": data.get("modelUsage")}]  # fmt: skip
+
+
+def valide(rel):
+    """Cette relecture a la forme demandée : tous les programmes ne la garantissent pas."""
+    voulu = consignes.SCHEMA["properties"]["remarques"]["items"]
+    permis = {k: x["enum"] for k, x in voulu["properties"].items() if "enum" in x}
+    return isinstance(rel, dict) and isinstance(rel.get("resume"), str) and isinstance(rel.get("remarques"), list) and all(
+        isinstance(r, dict) and all(isinstance(r.get(k), str) and r[k] in permis.get(k, (r[k],)) for k in voulu["required"]) for r in rel["remarques"])  # fmt: skip
+
+
+def en_json(texte):
+    """L'objet JSON d'une réponse, même entouré de mots ou d'un bloc de code ; None sans objet."""
+    debut, fin = texte.find("{"), texte.rfind("}")
+    try:
+        return json.loads(texte[debut : fin + 1]) if 0 <= debut < fin else None
+    except ValueError:
+        return None
+
+
+def _lancer(compte, commande, dossier):
+    """Ce que rend le programme de ce compte, dans ce dossier."""
+    programme = systeme.programme(comptes.connecteur(compte))
+    if not programme:
+        raise RuntimeError(f"{connecteurs.CONNECTEURS[comptes.connecteur(compte)].agent} n'est pas installé sur cette machine")
+    return subprocess.run([programme, *commande], cwd=dossier, capture_output=True, text=True, timeout=1800, stdin=subprocess.DEVNULL, env=systeme.env_agent(compte))
+
+
+def _rendre(compte, rel, r, erreur, jetons):
+    if valide(rel) and not erreur:
+        return rel, [jetons]
+    if quota_message(f"{erreur}\n{r.stderr}"):
+        raise epuise(compte, f"{erreur}\n{r.stderr}")
+    dit = erreur or (r.stderr.strip()[-300:] if r.returncode else "") or "sa réponse n'a pas la forme demandée"
+    raise RuntimeError(f"{reglages.RELECTEURS.get(compte, compte)} : {dit[:300]}")
+
+
+# Sans terminal, Antigravity refuse ce qu'il faudrait autoriser : tout ce qui n'est pas ici.
+LECTURE_AGY = {"permissions": {"allow": ["read_file(*)", "command(git diff)", "command(git log)", "command(git show)", "command(rg)"], "deny": ["write_file(*)"]}}
+
+
+def lancer_antigravity(compte, dossier, prompt):
+    r = _lancer(compte, ["-p", prompt, "--output-format", "json", "--json-schema", json.dumps(consignes.SCHEMA), "--settings", json.dumps(LECTURE_AGY)], dossier)
+    data = en_json(r.stdout) or {}
+    u = data.get("usage") if isinstance(data.get("usage"), dict) else {}
+    relus = faits.entier(u.get("cache_read_tokens"))
+    jetons = {"input_tokens": max(0, faits.entier(u.get("input_tokens")) - relus), "cached_input_tokens": relus, "output_tokens": faits.entier(u.get("output_tokens")) + faits.entier(u.get("thinking_tokens"))}
+    return _rendre(compte, data.get("structured_output") or en_json(str(data.get("response") or "")), r, str(data.get("error") or ""), jetons)
+
+
+SANS_SHELL = """
+
+Tu n'as pas de terminal : ce que rendrait `git diff` est déjà dans le fichier `{diff}`, à la racine du dossier courant. Ta DERNIÈRE
+réponse est un seul objet JSON, sans un mot autour, conforme à ce schéma :
+{schema}"""
+
+
+def lancer_vibe(compte, dossier, prompt, depuis):
+    """Vibe n'a ni bac à sable de lecture ni schéma de réponse : seuls ses outils de lecture restent, le diff lui est donné en
+    fichier (`depuis` : le commit d'où il part), et la forme de sa réponse est vérifiée ici."""
+    nom = "atboard-relecture.diff"
+    with open(f"{dossier}/{nom}", "w", encoding="utf-8") as f:
+        f.write(depot.git("diff", f"{depuis}..HEAD", cwd=dossier))
+    demande = prompt + SANS_SHELL.format(diff=nom, schema=json.dumps(consignes.SCHEMA, ensure_ascii=False))
+    with tempfile.TemporaryDirectory() as sortie:
+        r = _lancer(compte, ["-p", demande, "--output", "streaming", "--output-dir", sortie, "--trust", "--workdir", dossier, "--enabled-tools", "read_file", "--enabled-tools", "grep"], dossier)
+        lecture = vibe.Lecture(sortie)
+        dits = [f for ligne in r.stdout.splitlines() for f in lecture.lire(ligne)] + lecture.finir(r.returncode, r.stderr)
+    textes = [f.texte for f in dits if isinstance(f, faits.Texte)]
+    usage = next((f for f in dits if isinstance(f, faits.Usage)), faits.Usage(0, 0, 0))
+    erreur = next((f.texte for f in dits if isinstance(f, faits.Erreur)), "")
+    return _rendre(compte, en_json(textes[-1]) if textes else None, r, erreur, {"input_tokens": usage.lus, "cached_input_tokens": usage.relus, "output_tokens": usage.ecrits})
+
+
+def lancer(compte, dossier, prompt, depuis):
+    """(la relecture, ses jetons) de ce compte. `depuis` : le commit d'où part le diff à lire."""
+    voulu = comptes.connecteur(compte)
+    if voulu == connecteurs.CLAUDE:
+        return lancer_claude(compte, dossier, prompt)
+    if voulu == connecteurs.CHATGPT:
+        with tempfile.TemporaryDirectory() as tmp:
+            schema, out = f"{tmp}/schema.json", f"{tmp}/sortie.json"
+            with open(schema, "w") as f:
+                json.dump(consignes.SCHEMA, f)
+            return lancer_codex(dossier, prompt, schema, out, compte)
+    return lancer_antigravity(compte, dossier, prompt) if voulu == connecteurs.GEMINI else lancer_vibe(compte, dossier, prompt, depuis)

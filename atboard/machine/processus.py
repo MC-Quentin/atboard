@@ -127,4 +127,4 @@ def outil(nom, args):
 
 
 def est_agent(nom, args):
-    return nom in ("claude", "codex", "@openai/codex") or (nom or "").startswith("codex-")
+    return nom in ("claude", "codex", "@openai/codex", "vibe", "agy") or (nom or "").startswith("codex-")

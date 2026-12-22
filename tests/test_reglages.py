@@ -145,11 +145,12 @@ class Exemple(unittest.TestCase):
                 lus.add((n.args[0].value, n.args[1].value))
             elif isinstance(n.func, ast.Attribute) and n.func.attr == "get":
                 cible = n.func.value
-                if isinstance(cible, ast.Name) and cible.id in ("contenu", "c"):
-                    lus.add(("" if cible.id == "contenu" else "comptes.*", n.args[0].value))
-                elif isinstance(cible, ast.BoolOp):  # (c.get("defaut") or {}).get("modele")
-                    lus.add((f"comptes.*.{cible.values[0].args[0].value}", n.args[0].value))
-        return lus
+                if isinstance(cible, ast.Name) and cible.id == "contenu":
+                    lus.add(("", n.args[0].value))
+        for n in ast.walk(ast.parse(lire("atboard/socle/connecteurs.py"))):  # et de ce qu'il fait d'un compte
+            if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == "get" and isinstance(n.func.value, ast.Name) and n.func.value.id in ("ecrit", "defaut"):
+                lus.add(("comptes.*" if n.func.value.id == "ecrit" else "comptes.*.defaut", n.args[0].value))
+        return lus | {("comptes.*", "connecteur"), ("comptes.*", "dossier")}  # ceux-là se lisent compte après compte (`lire`)
 
     def ecrits(self):
         """{(section, clé)} de ce que l'exemple écrit, ses « # » ôtés."""
@@ -215,7 +216,7 @@ class Chargeur(unittest.TestCase):
         r = charger('[machine]\ndomicile = "/home/outil"\n[comptes.un]\ncapacite = 5\nmodeles = ["opus", 3]\n[comptes.deux]\nnom = "Le second"\ncapacite = 99\ndefaut = { effort = "max" }\n'
                     '[comptes.trois]\ndossier = "/ailleurs/"\ncapacite = "4"\n[comptes.zero]\ncapacite = 0\n[comptes.codex]\n[comptes.Mauvais]\n[comptes.quatre-cinq]\n')  # fmt: skip
         self.assertEqual(r["PROFILS"], {"un": "/home/outil/.claude", "deux": "/home/outil/.claude-deux", "trois": "/ailleurs", "zero": "/home/outil/.claude-zero"})
-        self.assertEqual((r["COMPTE_DEFAUT"], r["RC_CAPACITY"], r["NOMS_COMPTES"]), ("un", {"un": 5, "deux": 2, "trois": 2, "zero": 0}, {"un": "Un", "deux": "Le second", "trois": "Trois", "zero": "Zero"}))
+        self.assertEqual((r["COMPTE_DEFAUT"], r["RC_CAPACITY"], r["NOMS_COMPTES"]), ("un", {"un": 5, "deux": 2, "trois": 2, "zero": 0}, {"un": "Un", "deux": "Le second", "trois": "Trois", "zero": "Zero", "codex": "ChatGPT"}))
         self.assertEqual((r["MODELES"]["un"], r["MODELES"]["deux"], r["DEFAUTS_COMPTES"]["un"], r["DEFAUTS_COMPTES"]["deux"]),
                          (["opus"], ["opus", "sonnet", "haiku"], {"modele": "opus", "effort": "high"}, {"modele": "opus", "effort": "max"}))  # fmt: skip
         self.assertEqual((list(r["RELECTEURS"]), r["CLAUDE_STATE"]["un"], r["CLAUDE_STATE"]["trois"]), (["codex", "un", "deux", "trois", "zero"], "/home/outil/.claude.json", "/ailleurs/.claude.json"))
@@ -509,7 +510,7 @@ class LaPage(unittest.TestCase):
         """Ce que la page sait de l'installation lui vient de la déclaration (socle/declaration.py), et d'elle seule : le
         fichier du dépôt porte les réglages des tests, le service le remplace par ceux de l'installation."""
         dit = declaration.pour_la_page()
-        self.assertEqual(([*dit["relecteurs"]], dit["efforts"], [*dit["comptes"]], dit["compte_defaut"]), ([*reglages.RELECTEURS], [*reglages.EFFORTS], [*reglages.PROFILS], reglages.COMPTE_DEFAUT))
+        self.assertEqual(([*dit["relecteurs"]], dit["efforts"], [*dit["comptes"]], dit["compte_defaut"]), ([*reglages.RELECTEURS], [*reglages.EFFORTS], [*reglages.COMPTES], reglages.COMPTE_DEFAUT))
         self.assertEqual((dit["app"], dit["hote"], dit["projet"]), (reglages.APP_SERVIE, reglages.HOTE, reglages.PROJET))
         refaire = ('page/js/installation.js n\'est plus ce que disent les réglages des tests. Pour le refaire : ATBOARD_CONFIG=tests/config.toml python3 -c '
                    '"from atboard.socle import declaration; open(\'page/js/installation.js\',\'w\',encoding=\'utf-8\').write(declaration.module_js())"')  # fmt: skip

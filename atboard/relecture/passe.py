@@ -3,7 +3,6 @@
 GitHub : par la commande `gh` du propriétaire, sur le dépôt des réglages (`[projet] github`)."""
 
 import datetime as dt
-import json
 import os
 import subprocess
 import tempfile
@@ -107,14 +106,7 @@ def relire(pr, relecteur):
                                          corps=(pr.get("body") or "(vide)")[:3000], precedentes=precedentes)  # fmt: skip
         debut = time.time()
         try:
-            if relecteur == "codex":
-                with tempfile.TemporaryDirectory() as tmp:
-                    schema, out = f"{tmp}/schema.json", f"{tmp}/sortie.json"
-                    with open(schema, "w") as f:
-                        json.dump(consignes.SCHEMA, f)
-                    rel, jetons = relecteurs.lancer_codex(dossier, prompt, schema, out)
-            else:
-                rel, jetons = relecteurs.lancer_claude(relecteur, dossier, prompt)
+            rel, jetons = relecteurs.lancer(relecteur, dossier, prompt, ancien if suite else base)
         except Exception:
             noter("relecture_pr", ok=False, pr=n, relecteur=relecteur, duree_s=round(time.time() - debut), essai=annonces.ESSAI)
             raise

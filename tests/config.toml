@@ -13,8 +13,10 @@ domicile = "/root"
 
 [outils]
 claude = "/root/.local/bin/claude"
-# Un Codex « installé » qui ne fait rien : la page des tests est la même sur toute machine.
+# Des programmes « installés » qui ne font rien : la page des tests est la même sur toute machine.
 codex = "true"
+vibe = "true"
+agy = "true"
 
 [comptes.principal]
 dossier = "/root/.claude"
@@ -32,6 +34,7 @@ defaut = { modele = "opus", effort = "medium" }
 
 [codex]
 abonnement = "ChatGPT Plus"
+modeles = ["gpt-6-sol", "gpt-6-luna"]
 
 [pr]
 ci_requise = "Vérifications"

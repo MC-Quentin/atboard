@@ -9,6 +9,7 @@ import subprocess
 import time
 
 from atboard.conversations import dialogue, jointes
+from atboard.moteurs import boite
 from atboard.socle import reglages
 
 HORS_TMUX = "cette session tourne dans l'app Claude : écris-lui là-bas"
@@ -164,6 +165,8 @@ def prete(nom):
 
 def libre(nom):
     """La session prendrait-elle un message maintenant ?"""
+    if boite.tenue(nom):  # un autre programme que Claude Code : ni dialogue, ni brouillon
+        return True
     try:
         with verrou(nom):
             return prete(nom) is None
@@ -204,6 +207,8 @@ def envoyer(nom, message):
         return "message vide"
     if not joignable(nom):
         return HORS_TMUX
+    if boite.tenue(nom):
+        return boite.ecrire(nom, propre(message))
     if re.search(r"(?:^|\s)[@/#]\S*$", texte):
         texte += " "  # la liste de complétions ouverte sur ce dernier mot prendrait la touche Entrée
     try:

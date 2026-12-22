@@ -68,7 +68,7 @@ class Agents(unittest.TestCase):
             codex, claude = autres.relectures(procs, par_pr)
             ouvertes = agents.sessions(procs, fils, lu, ailleurs={2, 3, 4})  # celle de Claude n'est pas une session sans nom
             taches = {g["groupe"]: g["mo"] for g in agents.par_tache(ouvertes, [codex, claude], procs, {})}
-        self.assertEqual((codex["nom"], codex["mo"], codex["pr"]), ("Relecture · Codex", 260, 9))
+        self.assertEqual((codex["nom"], codex["mo"], codex["pr"]), ("Relecture · ChatGPT", 260, 9))
         self.assertEqual((claude["nom"], claude["mo"], claude["titre"], claude["pr"]), ("Relecture", 300, "PR #12", 12))
         self.assertEqual((len(ouvertes), taches), (1, {"route": 360, "Relecture": 300}))
 
@@ -80,7 +80,7 @@ class Agents(unittest.TestCase):
         self.ecrire("9.etat.json", json.dumps({"etat": "fini", "relecteur": "codex", "quand": maintenant}))
         with mock.patch.object(reglages, "RELECTURE", self.tmp.name), mock.patch.dict(releve_github._github, {"prs": {}}):
             noms = {x["pr"]: x["nom"] for x in autres.relectures({}, {})}
-        self.assertEqual(noms, {1: "Relecture · Codex", **{n: f"Relecture · {reglages.NOMS_COMPTES[c]}" for n, c in enumerate(reglages.PROFILS, 2)}, 2 + len(reglages.PROFILS): "Relecture · Codex"})
+        self.assertEqual(noms, {1: "Relecture · ChatGPT", **{n: f"Relecture · {reglages.NOMS_COMPTES[c]}" for n, c in enumerate(reglages.PROFILS, 2)}, 2 + len(reglages.PROFILS): "Relecture · ChatGPT"})
 
     def test_la_memoire_d_une_tache_chaque_processus_une_fois(self):
         procs, _ = table(proc(1, 0, "claude", mo=100), proc(2, 1, "vite", mo=900), proc(3, 0, "svelte-check", mo=500), proc(9, 0, "claude", mo=70))

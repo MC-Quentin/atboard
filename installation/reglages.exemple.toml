@@ -24,28 +24,41 @@ domaine = "example.org"       # la page est TOUJOURS à https://dev.<domaine> ; 
 # « compte/depot » sur GitHub. Vide : `gh` le lit dans l'adresse d'`origin`, et install.sh dit ce qu'il y trouve.
 #github = ""
 
-# Un compte = un abonnement à Claude et le dossier où Claude Code range ce qui est à lui. Le premier est le compte par
-# défaut ; son nom (une minuscule, puis des minuscules ou des chiffres ; pas « codex » ni « github ») est celui que la page affiche.
-# On s'y connecte SOI-MÊME, une fois : `claude`, puis /login. Atboard ne lit ni ne garde aucun identifiant.
+# Un compte = un abonnement (Claude, ChatGPT, Mistral, Gemini) et le dossier où son programme range ce qui est à lui. Le premier
+# compte Claude est celui par défaut ; son nom : une minuscule, puis des minuscules ou des chiffres ; pas « codex » ni « github ».
+# On s'y connecte SOI-MÊME, une fois, de la page (« Réglages ») ou d'un terminal. Atboard ne lit ni ne garde aucun identifiant.
+# Un compte s'ajoute aussi depuis la page, sans toucher à ce fichier.
 [comptes.principal]
-# Le dossier de Claude Code pour ce compte (CLAUDE_CONFIG_DIR). Le premier compte prend celui que Claude Code choisit
-# seul ; les suivants, <domicile>/.claude-<nom>.
+# À qui est ce compte : "claude" (Claude Code), "chatgpt" (Codex), "mistral" (Vibe) ou "gemini" (Antigravity).
+#connecteur = "claude"
+# Trois lettres ou chiffres au plus : le compte, tel que la page le montre partout. Vide : tiré de son nom.
+#sigle = "Pri"
+# Le dossier de son programme pour ce compte (CLAUDE_CONFIG_DIR, CODEX_HOME, VIBE_HOME ; un dossier personnel pour Antigravity).
+# Le premier compte d'un connecteur prend celui que le programme choisit seul ; les suivants, le même suivi de « -<nom> ».
 #dossier = "/root/.claude"
 # Combien de sessions ce compte ouvre à la fois depuis l'app Claude (de 1 à 32). 0 : aucune, il n'a pas de serveur ici ; ses
 # tâches se lancent de la page ou par la commande.
 #capacite = 2
-# Les modèles que ce compte accepte, le premier d'abord : des alias, chacun suit la dernière version de sa famille.
+# Les modèles que ce compte accepte, le premier d'abord : des alias, chacun suit la dernière version de sa famille. Pour un autre
+# connecteur que Claude, vide : ceux que son programme annonce (Codex), sinon le sien, sans choix.
 #modeles = ["opus", "sonnet", "haiku"]
 #nom = "Principal"            # le nom affiché
 #abonnement = "Claude"        # ce que la page en dit : « Claude Max », « Claude Pro »…
 # Ce qu'une tâche prend sans choix : le modèle (défaut : le premier de `modeles`) et l'effort de réflexion
 # (low, medium, high, xhigh, max).
 #defaut = { modele = "opus", effort = "high" }
+# Ce qu'un agent autre que Claude fait sans demander, puisque personne n'est devant son terminal :
+#   "prudente" : son programme juge lui-même ce qui est sûr et refuse le reste ;
+#   "totale"   : rien n'est vérifié. À garder pour une machine qui n'a rien d'autre à perdre.
+#autonomie = "prudente"
 
 # Un second compte (un autre abonnement) : une autre table, un autre dossier, où l'on se connecte de la même façon
 # (`CLAUDE_CONFIG_DIR=/root/.claude-second claude`, puis /login).
 #   [comptes.second]
 #   capacite = 2
+# Un compte d'un autre connecteur :
+#   [comptes.mistral]
+#   connecteur = "mistral"
 
 [machine]
 # Le dossier personnel du compte qui fait tourner l'outil : Claude Code et Codex y rangent leurs journaux.
@@ -71,13 +84,19 @@ domaine = "example.org"       # la page est TOUJOURS à https://dev.<domaine> ; 
 #claude = ""
 # Le programme de Codex. Vide : celui du PATH, sinon le plus récent des endroits où il se pose d'habitude.
 #codex = ""
+# Ceux de Mistral (Vibe) et de Gemini (Antigravity). Vides : celui du PATH, sinon <domicile>/.local/bin.
+#vibe = ""
+#agy = ""
 # La commande `atboard` de cette installation : un lien vers la version en service. Une seconde installation sur la
 # même machine prend la sienne (« /usr/local/bin/atboard-<préfixe> ») : install.sh refuse de reprendre celle d'une autre.
 #commande = "/usr/local/bin/atboard"
 
 [codex]
-#actif = true                 # Codex relit des PR et son quota se montre, s'il est installé (`codex login`, par toi)
+# Le compte ChatGPT déjà connecté dans ~/.codex, sans table à lui : son identifiant est « codex ».
+#actif = true                 # il relit des PR, fait des tâches et son quota se montre, si Codex est installé
 #abonnement = "ChatGPT"       # ce que la page en dit
+#modeles = []                 # les modèles proposés, le premier d'abord ; vide : ceux que Codex annonce pour ce compte
+#autonomie = "prudente"       # comme pour un autre compte (plus haut)
 #sessions = "/root/.codex/sessions"   # où Codex range ses journaux
 
 [acces]
@@ -190,6 +209,9 @@ domaine = "example.org"       # la page est TOUJOURS à https://dev.<domaine> ; 
 # l'install.sh d'Atboard). Vides : la page ne suit pas l'installation, et install.sh n'en note rien.
 #chemins = ""
 #installer = ""
+# Le dépôt GitHub d'Atboard (« compte/depot ») où la page cherche une version plus récente que celle qui tourne. Vide :
+# celui du clone d'où install.sh a été lancé.
+#depot = ""
 
 [modules]
 # Ce que le projet ajoute à l'outil (atboard/socle/modules.py) : des dossiers à ajouter au chemin de Python, et les noms

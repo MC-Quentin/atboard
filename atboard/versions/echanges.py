@@ -6,7 +6,7 @@ import time
 from collections import defaultdict
 
 from atboard import conversations
-from atboard.socle import commun, reglages, systeme
+from atboard.socle import commun, comptes, reglages, systeme
 from atboard.taches import depart, lancement, registre
 from atboard.versions import cartes, gardees, lancer
 
@@ -15,8 +15,8 @@ MAX_MESSAGE = 12000
 
 def setting_args(compte, modele, effort):
     """(options d'`atboard`, erreur) d'un modèle et d'une réflexion demandés par la page ; rien de demandé : aucune option."""
-    if modele and modele not in reglages.MODELES.get(compte, ()):
-        return [], f"{reglages.NOMS_COMPTES.get(compte, compte)} n'a pas ce modèle"
+    if modele and modele not in comptes.modeles(compte):
+        return [], f"{comptes.nom(compte)} n'a pas ce modèle"
     if effort and effort not in reglages.EFFORTS:
         return [], "réflexion inconnue"
     return [f"--{key}={value}" for key, value in (("modele", modele), ("effort", effort)) if value], None
@@ -28,8 +28,10 @@ def launch_task(consigne, compte, titre="", modele="", effort="", fichiers=(), c
     consigne, titre = conversations.propre(consigne or ""), " ".join(conversations.propre(titre or "").split())
     if not 10 <= len(consigne) <= MAX_MESSAGE:
         return None, "consigne de 10 à 12 000 caractères"
-    if compte not in reglages.RC_CAPACITY:
+    if compte not in comptes.tous():
         return None, "compte inconnu"
+    if not systeme.pret(compte):
+        return None, f"le programme de {comptes.nom(compte)} n'est pas installé sur la machine"
     if len(titre) > 90:
         return None, "titre de 90 caractères au plus"
     options, err = setting_args(compte, modele, effort)
@@ -89,31 +91,52 @@ def task_commands(name):
     return conversations.commandes(path)
 
 
-def write_to_task(name, message, modele="", effort="", fichiers=()):
+def passer_la_main(name, path, compte):
+    """Pourquoi ce compte ne peut pas prendre la suite de cette tâche ; None s'il le peut : la session de l'autre est fermée."""
+    if not systeme.pret(compte):
+        return f"le programme de {comptes.nom(compte)} n'est pas installé sur la machine"
+    if not systeme.session_alive(path, systeme.processes()[0]):
+        return None
+    fait = conversations.fermer(name)
+    return {"close": None, "occupee": "l'agent travaille encore : arrête-le, ou attends qu'il ait fini"}.get(fait, "sa session tourne dans l'app Claude : ferme-la là-bas d'abord")
+
+
+def write_to_task(name, message, modele="", effort="", fichiers=(), compte=""):
     """(état, erreur) : « envoye » dans la session vivante (« regle » : le modèle ou la réflexion seuls), « reprise » si elle
     était arrêtée. Le réglage passe d'abord : le message part avec lui. « non_regle » et l'erreur : le réglage seul a échoué, le
-    message passerait sans lui. Les fichiers joints y sont nommés par leur chemin."""
+    message passerait sans lui. Les fichiers joints y sont nommés par leur chemin. `compte` : un autre que celui de la conversation
+    prend la suite, avec ce message."""
     path = task_path(name)
     if not path:
         return None, "tâche inconnue"
     message = (message or "").strip()
     if len(message) > MAX_MESSAGE:
         return None, "message de 12 000 caractères au plus"
+    found = conversations.journal(path)
+    ici = found[0] if found else systeme.compte_connu(registre.reg_read(name).get("compte"))
+    if compte and compte not in comptes.tous():
+        return None, "compte inconnu"
+    passe = bool(compte) and compte != ici
+    if passe and not (message or fichiers):
+        return None, "dis-lui quoi faire : c'est un autre compte qui prend la suite"
     commande = None
     if fichiers:
         err = conversations.rapatrier(name, fichiers)
         message, err = (None, err) if err else conversations.avec_jointes(name, message, fichiers)
         if err:
             return None, err
-    else:
+    elif not passe:
         commande = conversations.commande_de(path, message)
     options = []
     if modele or effort:
-        found = conversations.journal(path)
-        options, err = setting_args(found[0] if found else registre.reg_read(name).get("compte") or reglages.COMPTE_DEFAUT, modele, effort)
+        options, err = setting_args(compte if passe else ici, modele, effort)
         if err:
             return None, err
     with _ecritures[name]:
+        if passe:
+            if err := passer_la_main(name, path, compte):
+                return None, err
+            options.append(f"--compte={compte}")
         if systeme.session_alive(path, systeme.processes()[0]):
             if not (message or options):
                 return None, "la session tourne déjà"

@@ -284,7 +284,7 @@ class Jointes(Faux):
         self.assertEqual(second["reglages"], {"second": {"modele": "sonnet", "effort": "max"}})
 
     def test_un_brouillon_refuse(self):
-        for champs, err in (({"texte": 3}, "brouillon illisible"), ({"compte": "codex"}, "brouillon illisible"), ({"texte": "x" * 20001}, "brouillon trop long"), ({"version": "1"}, "brouillon illisible")):
+        for champs, err in (({"texte": 3}, "brouillon illisible"), ({"compte": "inconnu"}, "brouillon illisible"), ({"texte": "x" * 20001}, "brouillon trop long"), ({"version": "1"}, "brouillon illisible")):
             self.assertEqual(self.garder("a", **champs), (None, err))
         self.assertEqual(brouillons.enregistrer({"id": "../../x", "version": 0, "texte": "", "compte": "principal"})[1], "brouillon illisible")
         self.assertEqual(brouillons.lister(), [])

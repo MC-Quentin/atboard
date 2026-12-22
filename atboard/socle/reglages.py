@@ -12,10 +12,13 @@ durée) reste dans ce module. Ce qui est écrit aussi hors de Python (nginx, les
 """
 
 import glob
+import json
 import os
 import re
 import shutil
 import tomllib
+
+from atboard.socle import connecteurs
 
 # ── Le fichier de réglages ─────────────────────────────────────────────────────────────────────
 
@@ -116,6 +119,7 @@ COMMANDE = OUTIL + "/bin/atboard"
 # Ce qui, dans le dépôt du PROJET, décrit l'installation de l'outil pour lui (réglages, modules, nginx) : une fusion qui y
 # touche se met en service au geste du propriétaire (outil/). Vide : la page ne suit pas l'installation.
 OUTIL_INSTALLE = re.compile(_lu("outil", "chemins", "")) if _lu("outil", "chemins", "") else None
+OUTIL_DEPOT = _lu("outil", "depot", "")  # « compte/depot » de l'outil lui-même, où chercher une version plus récente ; vide : celui d'où il a été installé
 OUTIL_INSTALLER = _lu("outil", "installer", "")  # le programme du dépôt du projet qui installe : « outil/install.sh »
 
 SHA_RE = re.compile(r"^[0-9a-f]{7,40}$")
@@ -150,27 +154,68 @@ DOCKER = _lu("chemins", "docker", "/var/lib/docker").rstrip("/") + "/containers"
 
 # ── Les comptes et leurs sessions ──────────────────────────────────────────────────────────────
 
-# Chacun se connecte LUI-MÊME à Claude Code (`claude`, puis /login) et à Codex : l'outil ne lit ni ne garde aucun identifiant.
-# Un compte = un dossier de Claude Code (CLAUDE_CONFIG_DIR). Le premier est celui par défaut.
+# Chacun se connecte LUI-MÊME à son programme (Claude Code, Codex, Vibe, Antigravity) : l'outil ne lit ni ne garde aucun identifiant.
+# Un compte = un dossier de ce programme (socle/connecteurs.py) ; ce qui se demande d'un compte, quel qu'il soit : socle/comptes.py.
 CLAUDE = _lu("outils", "claude", "") or shutil.which("claude") or f"{DOMICILE}/.local/bin/claude"
 CLAUDE_NATIF = f"{DOMICILE}/.claude"  # le dossier que Claude Code prend sans qu'on lui dise rien
-_COMPTES = {nom: reglage for nom, reglage in _section("comptes").items() if isinstance(reglage, dict) and re.fullmatch(r"[a-z][a-z0-9]{0,20}", nom) and nom not in ("codex", "github")}
-_COMPTES = _COMPTES or {"principal": {}}
-PROFILS = {nom: str(c.get("dossier") or (CLAUDE_NATIF if i == 0 else f"{DOMICILE}/.claude-{nom}")).rstrip("/") for i, (nom, c) in enumerate(_COMPTES.items())}
-COMPTE_DEFAUT = next(iter(PROFILS))
-# Ce que Claude Code note de lui-même pour un compte (quota, réglages) : à côté du dossier natif, dans les autres.
-CLAUDE_STATE = {nom: f"{DOMICILE}/.claude.json" if dossier == CLAUDE_NATIF else f"{dossier}/.claude.json" for nom, dossier in PROFILS.items()}
-# Sessions ouvertes depuis l'app Claude (bin/atboard-rc) ; 0 : aucune, ce compte n'a pas de serveur ici.
-RC_CAPACITY = {nom: c.get("capacite") if type(c.get("capacite")) is int and 0 <= c["capacite"] <= 32 else 2 for nom, c in _COMPTES.items()}
-# Ce que chaque compte ACCEPTE. Des alias : chacun suit la dernière version de sa famille.
-MODELES = {nom: tuple(m for m in c.get("modeles") or () if isinstance(m, str)) or ("opus", "sonnet", "haiku") for nom, c in _COMPTES.items()}
+PROGRAMMES = {connecteurs.CHATGPT: _lu("outils", "codex", ""), connecteurs.MISTRAL: _lu("outils", "vibe", ""), connecteurs.GEMINI: _lu("outils", "agy", "")}  # vide : cherché (socle/systeme.py)
+CODEX_ACTIF = _lu("codex", "actif", True)  # le compte ChatGPT que `~/.codex` tient déjà : il relit des PR et son quota se montre, si Codex est installé
 EFFORTS = ("low", "medium", "high", "xhigh", "max")
-NOMS_COMPTES = {nom: str(c.get("nom") or nom.capitalize()) for nom, c in _COMPTES.items()}  # le nom qui s'affiche
-ABONNEMENTS = {**{nom: str(c.get("abonnement") or "Claude") for nom, c in _COMPTES.items()}, "codex": _lu("codex", "abonnement", "ChatGPT")}
-# Sans choix, ce que le compte ferait : {modele, effort}.
-DEFAUTS_COMPTES = {nom: {"modele": str((c.get("defaut") or {}).get("modele") or MODELES[nom][0]), "effort": str((c.get("defaut") or {}).get("effort") or "high")} for nom, c in _COMPTES.items()}
-CODEX = _lu("outils", "codex", "")  # le programme de Codex ; vide : cherché (socle/systeme.py)
-CODEX_ACTIF = _lu("codex", "actif", True)  # Codex relit des PR et son quota se montre, s'il est installé
+AGENTS = STATE + "/agents"  # les conversations des agents autres que Claude, un dossier par compte (atboard/moteurs/)
+
+
+def _signe(vu):
+    """Ce qui change quand le fichier change : deux écritures de suite peuvent porter la même date."""
+    return vu.st_mtime_ns, vu.st_ino, vu.st_size
+
+
+def _lire_poses():
+    """(signe, contenu) de ce que la page a réglé des comptes ; (0, {}) si elle n'a rien réglé."""
+    try:
+        with open(COMPTES_POSES, encoding="utf-8") as f:
+            contenu = json.load(f)
+            return _signe(os.fstat(f.fileno())), contenu if isinstance(contenu, dict) else {}
+    except (OSError, ValueError):
+        return 0, {}
+
+
+def poser_comptes(poses):
+    """Les comptes de l'installation, tels que ses réglages et la page les disent. Chaque tableau se remplace d'un geste : un fil qui
+    lisait l'ancien le finit."""
+    global COMPTES, PROFILS, COMPTE_DEFAUT, CLAUDE_STATE, RC_CAPACITY, AUTRES, MODELES, NOMS_COMPTES, SIGLES, ABONNEMENTS, DEFAUTS_COMPTES, RELECTEURS
+    codex = {"abonnement": _lu("codex", "abonnement", "ChatGPT"), "modeles": _lu("codex", "modeles", []), "autonomie": _lu("codex", "autonomie", "prudente")}
+    COMPTES = connecteurs.lire(_section("comptes"), codex if CODEX_ACTIF else None, poses, DOMICILE)
+    claude = {nom: c for nom, c in COMPTES.items() if c.connecteur == connecteurs.CLAUDE}
+    PROFILS = {nom: c.dossier for nom, c in claude.items()}  # les comptes Claude, et leur dossier
+    COMPTE_DEFAUT = next(iter(PROFILS))  # le premier
+    # Ce que Claude Code note de lui-même pour un compte (quota, réglages) : à côté du dossier natif, dans les autres.
+    CLAUDE_STATE = {nom: f"{DOMICILE}/.claude.json" if dossier == CLAUDE_NATIF else f"{dossier}/.claude.json" for nom, dossier in PROFILS.items()}
+    # Sessions ouvertes depuis l'app Claude (bin/atboard-rc) ; 0 : aucune, ce compte n'a pas de serveur ici.
+    RC_CAPACITY = {nom: c.capacite for nom, c in claude.items()}
+    AUTRES = {nom: c.connecteur for nom, c in COMPTES.items() if nom not in claude}  # les comptes des autres connecteurs
+    MODELES = {nom: c.modeles for nom, c in COMPTES.items()}  # ce que chacun ACCEPTE ; vide : ce que dit son programme
+    NOMS_COMPTES = {nom: c.nom for nom, c in COMPTES.items()}  # le nom qui s'affiche
+    SIGLES = {nom: c.sigle for nom, c in COMPTES.items()}  # le même, en trois caractères
+    ABONNEMENTS = {"codex": _lu("codex", "abonnement", "ChatGPT"), **{nom: c.abonnement for nom, c in COMPTES.items()}}
+    DEFAUTS_COMPTES = {nom: c.defaut for nom, c in COMPTES.items()}  # sans choix, ce que le compte ferait : {modele, effort}
+    # Qui peut relire une PR : le compte de `[codex]` d'abord, puis chaque compte.
+    RELECTEURS = {**({"codex": "Codex"} if "codex" in COMPTES else {}),
+                  **{nom: f"{connecteurs.CONNECTEURS[c.connecteur].nom} ({c.nom})" for nom, c in COMPTES.items() if nom != "codex"}}  # fmt: skip
+
+
+def rafraichir():
+    """Relit ce que la page a réglé des comptes, s'il a changé : un service qui dure n'a pas à redémarrer pour un compte de plus."""
+    global _POSES
+    try:
+        signe = _signe(os.stat(COMPTES_POSES)) if COMPTES_POSES else 0
+    except OSError:
+        signe = 0
+    if signe != _POSES:
+        _POSES, poses = _lire_poses()
+        poser_comptes(poses)
+
+
+CODEX = PROGRAMMES[connecteurs.CHATGPT]
 SESSIONS_CODEX = _lu("codex", "sessions", f"{DOMICILE}/.codex/sessions")
 SOCK_DIR = _lu("chemins", "sessions", f"/run/{PREFIXE}-taches")
 SOCK = SOCK_DIR + "/tmux.sock"  # le tmux caché des sessions lancées par `atboard`
@@ -197,7 +242,6 @@ SANS_RENDU = re.compile(_lu("pr", "sans_rendu", r"(\.md$|\.(test|spec)\.[cm]?[jt
 # que 0, ou pas de commande du tout, et rien n'est publié. Vide : aucun contrôle.
 CONTROLE = tuple(x for x in _lu("pr", "controle", []) if isinstance(x, str))
 HORS_APERCU = {str(k): str(v) for k, v in _lu("pr", "hors_apercu", {}).items()}
-RELECTEURS = {**({"codex": "Codex"} if CODEX_ACTIF else {}), **{nom: f"Claude ({NOMS_COMPTES[nom]})" for nom in PROFILS}}
 
 # ── Les worktrees des tâches ───────────────────────────────────────────────────────────────────
 
@@ -232,6 +276,11 @@ _PORTE = _lire(CHEZ) if CHEZ else _C
 if CHEZ and (table(_PORTE, "page").get("chez") or CHEZ == os.path.abspath(CONFIG)):
     raise SystemExit(f"atboard : `[page] chez` ({CHEZ}) doit nommer l'installation qui a la page, pas une autre qui y est montrée.")
 PREFIXE_PORTE = prefixe_de(_PORTE)
+# Ce que la page règle des comptes, pour tous les projets qu'elle montre : un seul fichier, dans l'état de l'installation qui l'a.
+# Des noms et des dossiers, jamais un identifiant. Vide : aucun (les tests).
+COMPTES_POSES = os.environ.get("ATBOARD_COMPTES", _lu("chemins", "etat", f"/var/lib/{PREFIXE_PORTE}-taches", _PORTE) + "/comptes.json")
+_POSES, _poses = _lire_poses()
+poser_comptes(_poses)
 # La règle : la page d'un projet est au sous-domaine `dev.` de son domaine. Sans domaine (un essai), elle n'a que `localhost`.
 DOMAINE = _lu("projet", "domaine", "", _PORTE).strip().lower().strip(".")
 HOTE = "dev." + DOMAINE if DOMAINE else "localhost"

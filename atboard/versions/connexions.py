@@ -1,36 +1,40 @@
-"""Les comptes de l'installation, connectés depuis la page : chaque compte Claude, ChatGPT (pour Codex), GitHub.
+"""Les comptes de l'installation, connectés depuis la page : ceux de chaque connecteur (socle/connecteurs.py), et GitHub.
 
-C'est le programme OFFICIEL de chacun qui se connecte (`claude auth login`, `codex login`, `gh auth login`), dans son unité à
-lui. L'outil montre au propriétaire le lien et le code qu'il donne, et lui passe le code que Claude demande de recoller. Il ne
+C'est le programme OFFICIEL de chacun qui se connecte (`claude auth login`, `codex login`, `agy login`, `gh auth login`), dans son
+unité à lui. L'outil montre au propriétaire le lien et le code qu'il donne, et lui passe le code que Claude ou Gemini demande de recoller. Il ne
 lit, ne copie et n'écrit aucun identifiant : c'est le programme qui range le sien, là où il le range toujours. Ce qu'il écrit
 n'est lu que pour en tirer le lien, le code court et le mot de la fin ; rien n'en va au journal.
 
 Une connexion abandonnée ne change rien pour Claude et pour GitHub : l'ancienne reste jusqu'à ce que la neuve réussisse. Codex,
-lui, efface la sienne dès le départ (`coupe`) : la page le dit avant. Essayé avec Claude Code 2.1.354, Codex 0.177 et gh 2.108."""
+lui, efface la sienne dès le départ (`coupe`) : la page le dit avant. Vibe, de Mistral, ne se connecte que dans un terminal : la page
+donne la commande, et voit seulement si son fichier de clé existe. Essayé avec Claude Code 2.1.354, Codex 0.177 et gh 2.108 ;
+Antigravity et Vibe suivent leur documentation."""
 
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 
-from atboard.socle import commun, depot, reglages, systeme
+from atboard.socle import commun, comptes, connecteurs, depot, reglages, systeme
+from atboard.socle.connecteurs import CHATGPT, CLAUDE, GEMINI, GITHUB, MISTRAL
 from atboard.versions import gardees, quotas
 
 UNITE = f"{reglages.PREFIXE}-connexion-{{}}"  # .format(compte)
 UNITE_ETAT = f"{reglages.PREFIXE}-etat-connexion-{{}}"
 DUREE = 900  # s ; le code court de Codex ne vaut pas plus longtemps
 GARDE = 60  # s ; un état relu depuis moins longtemps se redonne tel quel
-GITHUB = "github"
 # Où chaque programme envoie se connecter : tout autre lien ne se montre pas.
-HOTES = {"claude": ("claude.ai", "claude.com", "anthropic.com"), "codex": ("openai.com", "chatgpt.com"), GITHUB: ("github.com",)}
-MEMOIRE = {"claude": "700M", "codex": "300M", GITHUB: "200M"}
+HOTES = {CLAUDE: ("claude.ai", "claude.com", "anthropic.com"), CHATGPT: ("openai.com", "chatgpt.com"), GEMINI: ("google.com", "antigravity.google"), GITHUB: ("github.com",)}
+MEMOIRE = {CLAUDE: "700M", CHATGPT: "300M", GEMINI: "700M", GITHUB: "200M"}
+A_RECOLLER = (CLAUDE, GEMINI)  # ceux qui rendent un code au navigateur, à coller ici
 LIEN = re.compile(r"https://([a-z0-9.-]+)(?:/[^\s\"'<>]*)?")
 COURT = re.compile(r"\b[A-Z0-9]{4,5}-[A-Z0-9]{4,6}\b")  # le code à taper chez ChatGPT ou GitHub
-RECOLLE = re.compile(r"^[\w.~#+/=-]{8,2000}$", re.ASCII)  # celui que Claude donne à recoller ici
+RECOLLE = re.compile(r"^[\w.~#+/=-]{8,2000}$", re.ASCII)  # celui que Claude ou Gemini donne à recoller ici
 TERMINAL = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
 
 _verrou = threading.Lock()
@@ -39,24 +43,23 @@ _etats = {}  # {compte: (quand, état)}
 
 
 def genre(compte):
-    return compte if compte in ("codex", GITHUB) else "claude"
+    return GITHUB if compte == GITHUB else comptes.connecteur(compte)
 
 
-def comptes():
-    """Ce qui se connecte ici : les comptes Claude de l'installation, Codex s'il sert, GitHub."""
-    return [*reglages.PROFILS, *(["codex"] if reglages.CODEX_ACTIF else []), GITHUB]
+def raccords():
+    """Ce qui se connecte ici : les comptes de l'installation, et GitHub."""
+    return [*comptes.tous(), GITHUB]
 
 
 def programme(compte):
     """(le programme officiel, l'environnement de ce compte) ; (None, …) s'il n'est pas sur cette machine."""
     env = {"HOME": reglages.DOMICILE, "BROWSER": "/bin/true", "NO_COLOR": "1"}  # aucun navigateur ne s'ouvre sur la machine
-    if genre(compte) == "claude":
-        dossier = systeme.dossier_claude(compte)
-        return shutil.which(reglages.CLAUDE), {**env, **({"CLAUDE_CONFIG_DIR": dossier} if dossier else {})}
-    if compte == "codex":
-        trouve = systeme.codex()
-        return trouve, {**env, "PATH": f"{os.path.dirname(trouve or '')}:/usr/local/bin:/usr/bin:/bin"}
-    return shutil.which("gh"), env
+    if compte == GITHUB:
+        return shutil.which("gh"), env
+    trouve = systeme.programme(genre(compte))
+    if genre(compte) != CLAUDE:  # son interpréteur est souvent à côté de lui
+        env["PATH"] = f"{os.path.dirname(trouve or '')}:{os.defpath}"
+    return trouve, {**env, **systeme.variables(compte)}
 
 
 def protocole():
@@ -67,10 +70,12 @@ def protocole():
 
 def arguments(compte):
     """Ce qu'on demande au programme pour se connecter sans navigateur ni terminal."""
-    if genre(compte) == "claude":
+    if genre(compte) == CLAUDE:
         return ["auth", "login", "--claudeai"]
-    if compte == "codex":
+    if genre(compte) == CHATGPT:
         return ["login", "--device-auth"]
+    if genre(compte) == GEMINI:
+        return ["login", "--no-browser"]
     return ["auth", "login", "--hostname", "github.com", "--web", "--git-protocol", protocole(), "--skip-ssh-key"]
 
 
@@ -88,10 +93,12 @@ def arreter_unite(unite):
 
 def lire_etat(compte, code, texte):
     """Ce que dit le programme de sa propre connexion, réduit à ce que la page montre."""
-    if genre(compte) == "claude":
+    if genre(compte) == CLAUDE:
         dit = json.loads(texte)
         return {"connecte": dit.get("loggedIn") is True, "qui": dit.get("email") or None, "offre": dit.get("subscriptionType") or None, "fin": commun.epoch(dit.get("loginExpiresAt") or "")}
-    if compte == "codex":  # par une clé, il l'écrit à moitié : elle ne se montre pas
+    if genre(compte) == GEMINI:
+        return {"connecte": code == 0}
+    if genre(compte) == CHATGPT:  # par une clé, il l'écrit à moitié : elle ne se montre pas
         return {"connecte": code == 0, "offre": "ChatGPT" if "ChatGPT" in texte else "clé d'API" if code == 0 else None}
     if texte.lstrip().startswith("{"):
         actif = next((x for x in json.loads(texte)["hosts"].get("github.com") or [] if x.get("active")), {})
@@ -99,11 +106,23 @@ def lire_etat(compte, code, texte):
     return {"connecte": code == 0}  # un gh d'avant `--json`
 
 
+def etat_de_vibe(compte):
+    """Vibe n'a pas de commande qui dise s'il est connecté : le fichier où il range sa clé est là, et n'est pas vide. Il n'est pas lu."""
+    dossier, dit = comptes.dossier(compte), " ".join(f"{k}={shlex.quote(v)}" for k, v in systeme.variables(compte).items())
+    try:
+        la = os.stat(f"{dossier}/.env").st_size > 0
+    except OSError:
+        la = False
+    return {"connecte": la, "commande": f"{dit} vibe --setup".strip()}
+
+
 def demander_etat(compte):
     outil, env = programme(compte)
     if not outil:
         return {"absent": True}
-    suite = {"claude": ["auth", "status"], "codex": ["login", "status"], GITHUB: ["auth", "status", "--hostname", "github.com", "--json", "hosts"]}[genre(compte)]
+    if genre(compte) == MISTRAL:
+        return etat_de_vibe(compte)
+    suite = {CLAUDE: ["auth", "status"], CHATGPT: ["login", "status"], GEMINI: ["login", "--status"], GITHUB: ["auth", "status", "--hostname", "github.com", "--json", "hosts"]}[genre(compte)]
     for essai in (suite, suite[:-2]) if compte == GITHUB else (suite,):
         fait = subprocess.run(dans_son_unite(UNITE_ETAT.format(compte), compte, env, [outil, *essai], 60), capture_output=True, text=True, timeout=75, stdin=subprocess.DEVNULL)
         if "unknown flag" not in fait.stderr:
@@ -125,11 +144,22 @@ def etat(compte, frais=False):
 
 def tous():
     """Un compte par ligne : qui il est, s'il est connecté, et la connexion en cours s'il y en a une."""
-    noms = comptes()
+    noms = raccords()
     with ThreadPoolExecutor(2) as ensemble:  # deux à la fois : chaque programme prend quelques centaines de Mio
         lus = list(ensemble.map(etat, noms))
-    return [{"id": nom, "genre": genre(nom), "nom": {"codex": "ChatGPT", GITHUB: "GitHub"}.get(nom) or reglages.NOMS_COMPTES[nom], "coupe": nom == "codex", **lu, "en_cours": suivre(nom)}
-            for nom, lu in zip(noms, lus, strict=True)]  # fmt: skip
+    return [{"id": nom, "genre": genre(nom), **identite(nom), "coupe": genre(nom) == CHATGPT, **lu, "en_cours": suivre(nom)} for nom, lu in zip(noms, lus, strict=True)]
+
+
+def identite(compte):
+    """Son nom et son sigle ; `retirable` : la page l'a ajouté, elle peut le retirer (parametres.py)."""
+    if compte == GITHUB:
+        return {"nom": "GitHub"}
+    return {"nom": comptes.nom(compte), "sigle": reglages.SIGLES.get(compte, ""), "retirable": getattr(reglages.COMPTES.get(compte), "source", "") == "page"}
+
+
+def oublier(compte):
+    """Ce compte vient de changer, ou de partir : son état se redemande."""
+    _etats.pop(compte, None)
 
 
 # ── Se connecter ──────────────────────────────────────────────────────────────────────────────
@@ -142,6 +172,8 @@ class Connexion:
         outil, env = programme(compte)
         if not outil:
             raise RuntimeError("ce programme n'est pas sur la machine")
+        if genre(compte) == MISTRAL:
+            raise ValueError("Mistral se connecte dans un terminal de la machine")
         self.compte, self.unite, self.debut = compte, UNITE.format(compte), time.monotonic()
         self.etat, self.lien, self.court, self.erreur, self.texte, self.recolle = "depart", None, None, None, "", ""
         arreter_unite(self.unite)  # ce qu'un service redémarré entre-temps aurait laissé
@@ -182,7 +214,7 @@ class Connexion:
                 self.lien = m[0].rstrip(".,")
         court = COURT.search(LIEN.sub(" ", self.texte))
         self.court = court[0] if court and court.end() < len(self.texte) else None
-        if self.lien and (sien == "claude" or self.court):
+        if self.lien and (sien in A_RECOLLER or self.court):
             self.etat = "attente"
 
     def mot_de_la_fin(self):
@@ -192,11 +224,11 @@ class Connexion:
         return f"Refusé : « {dit[:200]} »" if dit else "Le programme s'est arrêté sans rien dire"
 
     def passer(self, code):
-        """Le code que Claude a donné au propriétaire, tel quel, à lui seul."""
-        if self.etat != "attente" or genre(self.compte) != "claude":
+        """Le code que Claude ou Gemini a donné au propriétaire, tel quel, à lui seul."""
+        if self.etat != "attente" or genre(self.compte) not in A_RECOLLER:
             raise ValueError("cette connexion n'attend pas de code")
         if not RECOLLE.match(code):
-            raise ValueError("ce n'est pas un code de Claude : copie-le en entier")
+            raise ValueError(f"ce n'est pas un code de {connecteurs.CONNECTEURS[genre(self.compte)].nom} : copie-le en entier")
         self.etat, self.recolle = "verifie", code
         self.proc.stdin.write(code.encode() + b"\n")
 
@@ -206,7 +238,7 @@ class Connexion:
             arreter_unite(self.unite)
 
     def dite(self):
-        return {"etat": self.etat, "lien": self.lien, "code": self.court, "a_recoller": genre(self.compte) == "claude", "erreur": self.erreur}
+        return {"etat": self.etat, "lien": self.lien, "code": self.court, "a_recoller": genre(self.compte) in A_RECOLLER, "erreur": self.erreur}
 
 
 def suivre(compte):
@@ -221,7 +253,7 @@ def suivre(compte):
 
 def demander(compte, code=None, annuler=False):
     """Commence la connexion de ce compte, lui passe le code recollé, ou l'abandonne. Redemandée pendant qu'elle attend : la même."""
-    if compte not in comptes():
+    if compte not in raccords():
         raise ValueError("compte inconnu")
     with _verrou:
         connexion = _en_cours.get(compte)

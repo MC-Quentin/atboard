@@ -207,7 +207,9 @@ class Releve(Avec_des_journaux):
             self.assertEqual(list(journaux.sessions_codex()), [])
             resume = releve.relever()  # il servait, il ne sert plus : ce qu'on en gardait part sans bruit
             self.assertEqual((list(resume["comptes"]), self.tache()["traites"]), (list(reglages.PROFILS), 110))
-            self.assertNotIn("codex", json.dumps(commun.lire_json(f"{reglages.JETONS}/journaux.json")))
+            garde = commun.lire_json(f"{reglages.JETONS}/journaux.json")
+            self.assertNotIn("codex", json.dumps(garde["fichiers"]))
+            self.assertEqual(([*resume["jours"]], garde["jours"]["codex"] != {}), ([*reglages.PROFILS], True))  # ses jours passés l'attendent, sans se montrer
 
     def test_des_comptes_sans_nom_particulier(self):
         """Trois comptes nommés autrement : le premier des réglages est celui par défaut, et rien ne tient à un nom."""
@@ -227,6 +229,46 @@ class Releve(Avec_des_journaux):
             with contextlib.redirect_stdout(sortie):
                 self.assertEqual(releve.cmd_jetons([]), 0)
         self.assertEqual([ligne.split()[:2] for ligne in sortie.getvalue().splitlines()[:8]], [[c, f] for c in (*trois, "codex") for f in releve.FENETRES])
+
+    def test_les_jours_d_un_compte_restent_quand_ses_journaux_partent(self):
+        jour = lambda t: time.strftime("%Y-%m-%d", time.localtime(t))  # noqa: E731
+        vieux = self.now - 20 * 86400
+        chemin = self.ecrire(f"principal/projects/{WT}route/a.jsonl", message("1", self.now, 100, 10))
+        hors = f"principal/projects/{MAIN}/s.jsonl"
+        self.ecrire(hors, message("2", vieux, 0, 1_000_000), t=vieux)  # trop vieux pour les fenêtres, pas pour l'histoire
+        self.ecrire("journal.jsonl", json.dumps({"quand": iso(self.now), "tache": "relecture_pr", "relecteur": "principal", "jetons": [{"modeles": {OPUS: {"outputTokens": 7}}}]}) + "\n")
+        attendu = {jour(vieux): {"autres": [1_000_000, 20.0]}, jour(self.now): {"taches": [110, mock.ANY], "relectures": [7, mock.ANY]}}
+        for _ in range(2):  # le second passage n'ajoute rien
+            self.assertEqual(releve.relever()["jours"]["principal"], attendu)
+        os.unlink(chemin)
+        self.ecrire(hors, message("3", self.now, 0, 5), "a")  # rouverte après trois semaines : relue du début, comptée une fois
+        jours = releve.relever()["jours"]["principal"]
+        self.assertEqual((jours[jour(vieux)]["autres"][0], jours[jour(self.now)]["autres"][0], jours[jour(self.now)]["taches"][0]), (1_000_000, 5, 110))
+        self.now += 100 * 86400
+        self.assertEqual(releve.relever()["jours"]["principal"], {})  # gardés, plus montrés
+
+    def test_un_releve_d_avant_les_jours_les_retrouve_sans_perdre_ses_taches(self):
+        chemin = self.ecrire(f"principal/projects/{WT}partie/a.jsonl", message("1", self.now, 100, 10))
+        self.ecrire(f"principal/projects/{WT}route/b.jsonl", message("2", self.now, 200, 20))
+        releve.relever()
+        os.unlink(chemin)
+        garde = f"{reglages.JETONS}/journaux.json"
+        commun.ecrire_json(garde, {k: v for k, v in commun.lire_json(garde).items() if k != "jours"})
+        resume = releve.relever()
+        self.assertEqual([x["taches"][0] for x in resume["jours"]["principal"].values()], [220])  # ce qui se lit encore
+        self.assertEqual(releve.de_tache(resume, "partie")["traites"], 110)
+
+    def test_codex_dans_une_tache_compte_pour_elle_une_fois(self):
+        """Son journal à lui dit le dossier ; celui que l'outil tient pour la page ne se compte pas."""
+        prefixe = reglages.WT_PREFIXES[0]
+        meta = json.dumps({"timestamp": iso(self.now), "type": "session_meta", "payload": {"id": "x", "cwd": f"{prefixe}route"}}) + "\n"
+        u = {"input_tokens": 500, "cached_input_tokens": 400, "output_tokens": 30}
+        self.ecrire("codex/2026/12/19/r.jsonl", meta + json.dumps({"timestamp": iso(self.now), "type": "event_msg", "payload": {"type": "token_count", "info": {"total_token_usage": u, "last_token_usage": u}}}) + "\n")
+        with mock.patch.object(reglages, "AGENTS", f"{self.tmp.name}/agents"):
+            self.ecrire(f"agents/codex/projects/{WT}route/c.jsonl", message("9", self.now, 7, 7))
+            resume = releve.relever()
+        self.assertEqual([(x["compte"], x["traites"]) for x in releve.de_tache(resume, "route")["lignes"]], [("codex", 530)])
+        self.assertEqual([*resume["jours"]["codex"].values()], [{"taches": [530, None]}])
 
     def test_un_compte_renomme_garde_ses_journaux(self):
         """Le même dossier sous un autre nom dans les réglages : le relevé continue, sous le nom du jour."""
@@ -287,13 +329,13 @@ class Page(unittest.TestCase):
         cls.vu = json.loads(fait.stdout)
 
     def test_chaque_carte_dit_son_compte_son_age_et_son_cout(self):
-        self.assertEqual(self.vu["cartes"], [["Second", "3 h · Opus 5.5 · Moyenne", "6,3 M · 4,74 $", "#43 · 6 commits, dernier il y a 14 min"], ["Codex", "", None, "#44 · 1 commit, il y a 5 h"],
-                                             ["Principal", "2 j · Opus 5.5 · Très élevée", "50,4 M · 30 $", "3 commits, dernier il y a 14 min"]])
+        self.assertEqual(self.vu["cartes"], [["Sec", "3 h · Opus 5.5 · Moyenne", "6,3 M · 4,74 $", "#43 · 6 commits, dernier il y a 14 min"], ["GPT", "", None, "#44 · 1 commit, il y a 5 h"],
+                                             ["Pri", "2 j · Opus 5.5 · Très élevée", "50,4 M · 30 $", "3 commits, dernier il y a 14 min"]])
 
     def test_un_carre_se_deroule_et_le_chevron_montre_la_suite(self):
         principal, second, codex = (self.vu["comptes"][c] for c in ("principal", "second", "codex"))
         for nom, x in self.vu["comptes"].items():
-            self.assertEqual((x["court"], x["ouverts"]), (["Limites", "Consommation"], [nom]))  # d'abord l'essentiel, un compte à la fois
+            self.assertEqual((x["court"], x["ouverts"]), ([{"codex": "ChatGPT"}.get(nom, nom.capitalize()), "Consommation"], [nom]))  # d'abord l'essentiel, un compte à la fois
         self.assertEqual(self.vu["replie"], "")  # retoucher le carré le referme
         self.assertEqual([[nom for nom, _ in x["limites"]] for x in (principal, second, codex)], [["5 heures", "Semaine", "Semaine · Fable"], ["5 heures", "Semaine"], ["5 heures", "Semaine"]])
         self.assertEqual(principal["modeles"], ["Opus 5.5", "Fable 5.2", "Haiku 5.5"])

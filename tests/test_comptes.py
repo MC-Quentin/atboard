@@ -22,7 +22,7 @@ from tests import OUTIL, lire
 # Une installation à trois comptes, nommés autrement que ceux des réglages des tests : rien ne tient à un nom, ni à leur nombre.
 TROIS = {"alpha": reglages.CLAUDE_NATIF, "beta": "/comptes/beta", "gamma": "/comptes/avec espace"}
 AUTRE = {"PROFILS": TROIS, "COMPTE_DEFAUT": "alpha", "RC_CAPACITY": {"alpha": 3, "beta": 1, "gamma": 8},
-         "MODELES": {nom: ("opus", "sonnet") for nom in TROIS}, "NOMS_COMPTES": {"alpha": "Alpha", "beta": "Bêta", "gamma": "Gamma"}}  # fmt: skip
+         "MODELES": {nom: ("opus", "sonnet") for nom in TROIS}, "NOMS_COMPTES": {"alpha": "Alpha", "beta": "Bêta", "gamma": "Gamma"}, "AUTRES": {}}  # fmt: skip
 
 
 class Remplace(unittest.TestCase):
@@ -78,7 +78,7 @@ class Comptes(Remplace):
         with mock.patch.object(commun, "dire", dits.append):
             self.assertEqual(systeme.exiger_compte("beta"), "beta")
             with self.assertRaises(SystemExit) as arret:
-                systeme.exiger_compte("delta", qui="atboard-rc")
+                systeme.exiger_compte("delta", qui="atboard-rc", parmi=TROIS)
             with mock.patch.object(reglages, "CONFIG", None), self.assertRaises(SystemExit):  # un outil nu, sans fichier de réglages
                 systeme.exiger_compte("delta")
         self.assertEqual(arret.exception.code, 2)

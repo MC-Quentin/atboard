@@ -17,6 +17,7 @@ Aucun identifiant n'est lu ni écrit : chacun connecte lui-même ses comptes, et
 
 import argparse
 import contextlib
+import json
 import os
 import re
 import signal
@@ -27,7 +28,7 @@ import time
 ICI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(ICI))
 
-from atboard.socle import reglages  # noqa: E402
+from atboard.socle import comptes, connecteurs, reglages, systeme  # noqa: E402
 from installation import crochets, machine, prerequis, rendre  # noqa: E402
 
 # Où systemd et nginx lisent ce qu'on leur pose : les dossiers du système, les mêmes pour toutes les installations.
@@ -35,6 +36,7 @@ SYSTEMD, NGINX = "/etc/systemd/system", "/etc/nginx"
 CODE = ("bin", "atboard", "page", "installation", "VERSION", "LICENSE")  # ce qui fait une version de l'outil
 # Sa documentation, quand elle est là, avec ce que ses liens nomment.
 EN_PLUS = ("README.md", "README.en.md", "MODE_EMPLOI.md", "CHANGELOG.md", "CONTRIBUTING.md", "SECURITY.md", "docs", "exemples")
+SOURCE = "source.json"  # d'où vient cette version : ce qui permet à la page de dire s'il y en a une plus récente
 DATEE = re.compile(r"^\d{8}-\d{6}")
 GARDEES = 3
 MINUTEURS = ("sync-main", "suivi-pr", "jetons", "menage")  # activés ici
@@ -91,6 +93,24 @@ def site_nginx(m):
     return f"{NGINX}/conf.d/{rendre.site()}", None
 
 
+def source(m):
+    """D'où vient le code qu'on installe : {depot, commit, modifie, dossier}. D'un clone, git le dit ; d'une version déjà installée
+    (un projet de plus), ce qu'elle disait d'elle-même. Vide : ni l'un ni l'autre."""
+    def git(*args):
+        code, sortie, _ = m.sonder(["git", "-C", reglages.OUTIL, *args], delai=20, muet=True)
+        return sortie.strip() if code == 0 else ""
+
+    if git("rev-parse", "--show-toplevel") != os.path.realpath(reglages.OUTIL):
+        try:
+            with open(f"{reglages.OUTIL}/{SOURCE}", encoding="utf-8") as f:
+                dite = json.load(f)
+        except (OSError, ValueError):
+            return {}
+        return dite if isinstance(dite, dict) else {}
+    trouve = re.search(r"github\.com[:/]([\w.-]+/[\w.-]+?)(?:\.git)?/?$", git("config", "--get", "remote.origin.url"))
+    return {"depot": trouve[1] if trouve else "", "commit": git("rev-parse", "HEAD"), "modifie": bool(git("status", "--porcelain")), "dossier": reglages.OUTIL}
+
+
 # ── Les étapes ─────────────────────────────────────────────────────────────────────────────────
 
 
@@ -117,6 +137,7 @@ def _code(m, e):
     m.titre(f"La version {os.path.basename(version)}")
     m.dossier(reglages.INSTALLATION)
     m.copier(reglages.OUTIL, [nom for nom in (*CODE, *EN_PLUS) if os.path.exists(f"{reglages.OUTIL}/{nom}")], version)
+    m.ecrire(f"{version}/{SOURCE}", json.dumps({**source(m), "t": int(time.time())}, ensure_ascii=False) + "\n")
     for nom, texte in rendre.pages().items():  # les pages de secours que nginx sert lui-même
         m.ecrire(f"{version}/pages/{nom}", texte)
     reelle = m.ici(version)
@@ -262,8 +283,11 @@ def _rappels(m, avec_nginx):
         avec = "" if dossier == reglages.CLAUDE_NATIF else f"CLAUDE_CONFIG_DIR={dossier} "
         m.dit(f"· Claude Code, compte « {compte} » : `cd {reglages.MAIN} && {avec}claude` ; accepte de faire confiance au dossier, puis /login s'il n'est pas connecté")
     m.dit("  Claude Code demande cette confiance une fois par dossier et par compte : sans elle, aucune tâche ne part")
-    if reglages.CODEX_ACTIF:
-        m.dit("· Codex (facultatif) : `codex login`")
+    for compte in comptes.autres():
+        connu = connecteurs.CONNECTEURS[comptes.connecteur(compte)]
+        avec = "".join(f"{k}={v} " for k, v in systeme.variables(compte).items())
+        geste = {connecteurs.CHATGPT: "codex login", connecteurs.MISTRAL: "vibe --setup", connecteurs.GEMINI: "agy login"}[comptes.connecteur(compte)]
+        m.dit(f"· {connu.agent}, compte « {compte} » (facultatif) : `{avec}{geste}`")
     m.dit("· GitHub : `gh auth login`")
     m.dit("  ou, une fois la page ouverte : son bouton « Réglages » les connecte sans terminal")
     if reglages.ACCES_MODE == "proprietaire" and not reglages.CHEZ:

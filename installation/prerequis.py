@@ -19,7 +19,7 @@ import shutil
 import sys
 import tomllib
 
-from atboard.socle import reglages, systeme
+from atboard.socle import comptes, connecteurs, reglages, systeme
 from installation import exemple, forme, machine, rendre
 
 OK, ATTENTION, BLOQUE = "✓", "⚠", "✗"
@@ -121,6 +121,15 @@ def _programmes(m):
             yield ATTENTION, f"Codex est à {codex}, hors du PATH des unités : écris `codex = \"{codex}\"` dans [outils], elles le lanceront avec ce qui l'accompagne"
 
 
+def _autres_agents(m):
+    """Les programmes des comptes Mistral et Gemini, si l'installation en a : facultatifs, ils ne bloquent rien."""
+    for voulu in (connecteurs.MISTRAL, connecteurs.GEMINI):
+        connu = connecteurs.CONNECTEURS[voulu]
+        if comptes.de(voulu):
+            trouve = systeme.programme(voulu)
+            yield (OK, f"{connu.agent} ({trouve})") if trouve else (ATTENTION, f"{connu.agent} n'est pas installé : les comptes {connu.nom} attendent (`{connu.programme}`, {connu.installer})")
+
+
 def _nginx(m):
     if not shutil.which("nginx"):
         yield BLOQUE, "nginx est absent (`--nginx`)"
@@ -158,11 +167,11 @@ def _reglages(m):
         yield BLOQUE, f"le préfixe « {contenu['prefixe']} » n'en est pas un : une minuscule, puis des minuscules, des chiffres ou des tirets (31 au plus)"
     for nom, pourquoi in exemple.ecarts(contenu):
         yield ATTENTION, f"réglage {nom} : {pourquoi}"
-    comptes = contenu.get("comptes") if isinstance(contenu.get("comptes"), dict) else {}
-    for nom in comptes:
-        if nom not in reglages.PROFILS:
-            yield ATTENTION, f"le compte « {nom} » est ignoré : son nom est une minuscule suivie de minuscules ou de chiffres, et pas « codex »"
-    if not comptes:
+    ecrits = contenu.get("comptes") if isinstance(contenu.get("comptes"), dict) else {}
+    for nom in ecrits:
+        if nom not in reglages.COMPTES:
+            yield ATTENTION, f"le compte « {nom} » est ignoré : son nom est une minuscule suivie de minuscules ou de chiffres (ni « codex » ni « github »), et son `connecteur` l'un de {', '.join(connecteurs.CONNECTEURS)}"
+    if not ecrits:
         yield ATTENTION, f"aucun compte dans les réglages (`[comptes.<nom>]`) : un seul, « {reglages.COMPTE_DEFAUT} », avec le dossier que Claude Code prend de lui-même"
     if not reglages.DOMAINE:
         yield ATTENTION, "`[projet] domaine` manque : la page n'a pas d'adresse (elle est toujours à https://dev.<domaine>)"
@@ -221,7 +230,7 @@ def _voisines(m):
 
 def verifier(m, avec_nginx=False):
     """Les constats, dans l'ordre où on les dit : [(niveau, texte)]."""
-    vus = [*_programmes(m), *_reglages(m)]
+    vus = [*_programmes(m), *_autres_agents(m), *_reglages(m)]
     if not groupe_existe(reglages.SOCKET_GROUP):
         vus.append((BLOQUE, f"le groupe « {reglages.SOCKET_GROUP} » n'existe pas : c'est à lui que les sockets de la page s'ouvrent (celui de nginx ; `[machine] groupe_socket`)"))
     if not est_un_depot(m):

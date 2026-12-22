@@ -158,6 +158,23 @@ class Machine:
                 executable = os.path.dirname(os.path.join(dossier, nom)) == os.path.join(reel, "bin")
                 os.chmod(os.path.join(dossier, nom), 0o755 if executable else 0o644)
 
+    def effacer(self, chemin):
+        """Un fichier ou un lien ; il revient si la suite échoue. Vrai s'il y était."""
+        reel = self.ici(chemin)
+        if not os.path.lexists(reel):
+            return False
+        self.geste(f"retiré : {chemin}")
+        if self.a_blanc:
+            return True
+        if os.path.islink(reel):
+            cible = os.readlink(reel)
+            self.retours.append((chemin, lambda: _lie(cible, reel)))
+        else:
+            octets, droits = _lu(reel)
+            self.retours.append((chemin, lambda: _ecrit(reel, octets, droits)))
+        os.unlink(reel)
+        return True
+
     def retirer(self, chemin):
         """Un dossier dont plus rien ne se sert. Ne se défait pas : à ne faire qu'une fois l'installation réussie."""
         self.geste(f"retiré : {chemin}")

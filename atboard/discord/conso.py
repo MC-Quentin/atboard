@@ -6,8 +6,9 @@
 
 Sources, toutes locales (rien ne sort de la machine) :
 - Claude Code : le dossier de chaque compte de l'installation (`reglages.PROFILS`), sous-agents compris.
+- Mistral et Gemini : ce que l'outil a noté des conversations de leurs comptes (atboard/moteurs/ecriture.py) ; des jetons, sans coût.
 - Automatismes : `reglages.JOURNAL_DISCORD` (le point quotidien et les relectures tournent sans conversation enregistrée).
-- Codex, s'il est actif : `reglages.SESSIONS_CODEX` (différence des compteurs cumulés de chaque session sur la journée).
+- Codex, s'il y a un compte ChatGPT : ses journaux (différence des compteurs cumulés de chaque session sur la journée).
 
 Les journaux se lisent et se comptent comme partout dans l'outil : atboard/jetons/. Coût en équivalent API (tarifs publics) ; un
 modèle dont le prix n'y est pas connu compte pour ses jetons, pas pour son coût. Ce qu'une journée a pris du quota d'un
@@ -22,7 +23,8 @@ import sys
 import time
 
 from atboard.jetons import journaux, prix
-from atboard.socle import reglages
+from atboard.socle import comptes as les_comptes
+from atboard.socle import connecteurs, reglages
 
 REPRISE_GAP_S = 3600
 REPRISE_MIN_JETONS = 20000
@@ -86,25 +88,26 @@ def claude(debut, fin):
 
 def automatismes(debut, fin):
     """Ce qui tourne sans conversation enregistrée. ({compte: compteurs} du point quotidien, compteurs des relectures de Codex,
-    {compte: {modèle: compteurs}} des relectures de Claude : par compte puis par modèle, comme une session). Une ligne au nom
+    {compte: {modèle: compteurs}} des autres relectures : par compte puis par modèle, comme une session). Une ligne au nom
     d'un compte qui n'est plus de l'installation : le point quotidien va au compte par défaut, une relecture ne se range nulle part."""
     briefs, relectures = collections.defaultdict(collections.Counter), collections.Counter()
-    claude_ = {compte: collections.defaultdict(collections.Counter) for compte in reglages.PROFILS}
+    chatgpt = les_comptes.de(connecteurs.CHATGPT)
+    par_compte = {compte: collections.defaultdict(collections.Counter) for compte in les_comptes.tous() if compte not in chatgpt}
     for tache, compte, quand, appels in journaux.automatismes():
         if not debut.timestamp() <= quand < fin.timestamp():
             continue
-        if tache != 'brief' and compte in claude_:
+        if tache != 'brief' and compte in par_compte:
             for a in appels:
-                compter(claude_[compte], a)
+                compter(par_compte[compte], a)
             continue
-        if tache != 'brief' and compte != 'codex':
+        if tache != 'brief' and compte not in chatgpt:
             continue
-        c = briefs[compte if compte in claude_ else reglages.COMPTE_DEFAUT] if tache == 'brief' else relectures
+        c = briefs[compte if compte in reglages.PROFILS else reglages.COMPTE_DEFAUT] if tache == 'brief' else relectures
         c['executions'] += 1
         for a in appels:
             lus, _, _, relus, ecrits = a.nombres
             c.update({'usd': cout(a)[0], 'jetons_traites': sum(a.nombres), 'entree': lus + relus, 'dont_cache': relus, 'sortie': ecrits})
-    return briefs, relectures, claude_
+    return briefs, relectures, par_compte
 
 
 def codex(debut, fin):
@@ -124,13 +127,14 @@ def codex(debut, fin):
 
 
 def resume(jour):
-    """{jour, claude: {« Nom (abonnement) »: compteurs}, codex: {sessions, relectures}} ; `codex` seulement s'il est actif."""
+    """{jour, claude: {« Nom (abonnement) »: compteurs}, autres: {« Nom (abonnement) »: jetons}, codex: {sessions, relectures}} ;
+    `autres` (Mistral, Gemini) seulement s'ils ont servi, `codex` seulement s'il y a un compte ChatGPT."""
     debut, fin = fenetre(jour)
     sessions = claude(debut, fin)
     comptes = collections.defaultdict(lambda: {'sessions': 0, 'requetes': 0, 'jetons_traites': 0, 'sortie': 0,
                                                'usd': 0.0, 'usd_ecriture_cache': 0.0, 'reprises_a_froid': 0,
                                                'usd_reprises_a_froid': 0.0, 'usd_par_modele': collections.Counter(), 'sans_prix': set()})
-    briefs, relectures_codex, relectures = automatismes(debut, fin)  # celles de Claude : sans conversation, mais sur le quota du compte
+    briefs, relectures_codex, relectures = automatismes(debut, fin)  # par compte : sans conversation, mais sur son quota
     parts = [(compte, modeles) for compte, modeles in relectures.items() if modeles]
     for (compte, _), s in sessions.items():
         if not s['modeles']:
@@ -164,7 +168,10 @@ def resume(jour):
     for compte, b in briefs.items():
         out['claude'][f'Point quotidien ({reglages.NOMS_COMPTES[compte]})'] = {
             'executions': b['executions'], 'jetons_traites': b['jetons_traites'], 'cout_usd_api': round(b['usd'], 2)}
-    if reglages.CODEX_ACTIF:
+    autres = {nom_de(nom): {k: comptes[nom][k] for k in ('sessions', 'requetes', 'jetons_traites')} for nom in les_comptes.autres() if nom in comptes}
+    if autres:
+        out['autres'] = autres
+    if les_comptes.de(connecteurs.CHATGPT):
         out['codex'] = {}
         cx = codex(debut, fin)
         if cx['sessions']:

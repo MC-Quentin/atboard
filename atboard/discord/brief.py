@@ -149,8 +149,8 @@ Sections, dans cet ordre (omets une section vide) :
 5. **Machine** : mémoire disponible, disque, processus tués faute de mémoire si la donnée existe ; une ligne.
 6. **Quotas** : part de la semaine utilisée par chaque compte, avec la date du relevé ; une ligne.
 7. **Consommation d'hier** (donnée consommation_hier) : une ligne par compte Claude (coût équivalent API arrondi au dollar,
-   modèle le plus coûteux) ; puis, si reprises_a_froid dépasse 0, leur nombre et leur coût ; puis, si la donnée existe, une ligne
-   Codex (jetons d'entrée en millions, dont cache, et les relectures)."""
+   modèle le plus coûteux) ; puis, si reprises_a_froid dépasse 0, leur nombre et leur coût ; puis, si la donnée `autres` existe, une
+   ligne par compte (ses jetons traités, sans coût) ; puis, si la donnée existe, une ligne Codex (jetons d'entrée en millions, dont cache, et les relectures)."""
 
 
 def rediger(faits):

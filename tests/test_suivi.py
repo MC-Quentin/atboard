@@ -460,9 +460,20 @@ class PointQuotidien(Discord):
             self.assertEqual(vu["claude"][f"Point quotidien ({defaut})"]["executions"], 2)
             self.assertEqual((vu["claude"][conso.nom_de(AUTRE)]["requetes"], vu["claude"][conso.nom_de(AUTRE)]["jetons_traites"]), (1, 1200))
             self.assertEqual(vu["codex"], {"relectures": {"executions": 1, "entree": 5000, "dont_cache": 4000, "sortie": 300}})
+            self.assertNotIn("autres", vu)
             regler(self, CODEX_ACTIF=False)
             self.assertNotIn("codex", conso.resume(conso.jour_de()))
             self.assertEqual(conso.resume(conso.jour_de() - dt.timedelta(days=3))["claude"], {})
+
+    def test_les_comptes_des_autres_connecteurs_y_sont(self):
+        """Un second compte ChatGPT se range avec Codex ; Mistral et Gemini, chacun sous son nom, en jetons."""
+        regler(self, AUTRES={"gpt": "chatgpt", "gem": "gemini"}, NOMS_COMPTES={**reglages.NOMS_COMPTES, "gem": "Gem"}, ABONNEMENTS={**reglages.ABONNEMENTS, "gem": "Pro"})
+        for relecteur in ("gpt", "gem"):
+            journal.noter("pr", ok=True, relecteur=relecteur, jetons=[{"input_tokens": 50, "cached_input_tokens": 40, "output_tokens": 3}])
+        with mock.patch.object(reglages, "JOURNAL_DISCORD", journal.FICHIER), mock.patch.object(journaux, "conversations", lambda: []), mock.patch.object(journaux, "sessions_codex", lambda: []):
+            vu = conso.resume(conso.jour_de())
+        self.assertEqual((vu["claude"], vu["codex"]["relectures"]["entree"]), ({}, 50))
+        self.assertEqual(vu["autres"], {"Gem (Pro)": {"sessions": 0, "requetes": 1, "jetons_traites": 93}})
 
     def test_les_quotas_lus_sur_la_machine(self):
         etats = {compte: f"{self.tmp}/{compte}.json" for compte in reglages.PROFILS}

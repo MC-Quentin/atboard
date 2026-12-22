@@ -82,7 +82,7 @@ class Quotas(unittest.TestCase):
         demandes, logs, week = [], [], "Current week (all models): 65% used · resets Jan 15, 9am (UTC)"
         limites = {"primary": {"usedPercent": 29, "windowDurationMins": 10080, "resetsAt": time.time() + 99}}
         with mock.patch.dict(quotas._releves, {}, clear=True), mock.patch.dict(quotas._essai, quand=None), mock.patch.object(commun, "dire", logs.append), \
-                mock.patch.object(quotas, "read_codex_limits", side_effect=lambda: demandes.append("codex") or limites), \
+                mock.patch.object(quotas, "read_codex_limits", side_effect=lambda compte: demandes.append(compte) or limites), \
                 mock.patch.object(quotas, "read_claude_usage", side_effect=lambda acc: demandes.append(acc) or week), \
                 mock.patch.object(quotas, "claude_quota", return_value=None), mock.patch.object(quotas, "claude_usage", lambda text, now: {"releve": now, "semaine": 65, "semaine_fin": now + 99}), \
                 contextlib.ExitStack() as pile:  # fmt: skip
@@ -118,7 +118,7 @@ class Quotas(unittest.TestCase):
             self.assertEqual(cmd[cmd.index(reglages.CLAUDE):][:3], [reglages.CLAUDE, "-p", "/usage"])
             quotas.read_claude_usage(reglages.COMPTE_DEFAUT)  # le dossier que Claude Code prend de lui-même : rien à lui dire
             self.assertEqual([x for x in run.call_args[0][0] if "CLAUDE_CONFIG_DIR" in x], [])
-        self.assertEqual((quotas.UNITE, quotas.QUOTA_UNIT), (f"{reglages.PREFIXE}-quota-{{}}", f"{reglages.PREFIXE}-quota-codex"))  # le préfixe de l'installation
+        self.assertEqual(quotas.UNITE, f"{reglages.PREFIXE}-quota-{{}}")  # le préfixe de l'installation
         with mock.patch.object(systeme, "codex", lambda: None):
             self.assertIsNone(quotas.read_codex_limits())  # Codex absent : aucune unité n'est lancée
 
@@ -128,7 +128,7 @@ class Quotas(unittest.TestCase):
                 mock.patch.object(cartes.releve, "lire", return_value={"comptes": {"second": {"jour": 3}}}):  # fmt: skip
             self.assertEqual(cartes.agents_info(procs, True)["comptes"], {
                 "principal": {"sessions": 0, "capacite": 4, "serveur": False, "conso": None},
-                "second": {"sessions": 1, "capacite": 2, "serveur": True, "conso": {"jour": 3}}, "codex": {"occupe": True, "conso": None}})  # fmt: skip
+                "second": {"sessions": 1, "capacite": 2, "serveur": True, "conso": {"jour": 3}}, "codex": {"sessions": 0, "occupe": True, "conso": None}})  # fmt: skip
             with mock.patch.object(reglages, "CODEX_ACTIF", False):  # sans Codex : ni son carré, ni la branche qu'on lui prêterait
                 self.assertNotIn("codex", cartes.agents_info(procs, True)["comptes"])
                 self.assertIsNone(cartes.compte_de("codex/x", None, None))

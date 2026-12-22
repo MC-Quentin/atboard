@@ -4,24 +4,25 @@ import re
 
 from atboard.jetons import prix, releve
 from atboard.machine import processus, rattachement
-from atboard.socle import commun, reglages, systeme
+from atboard.socle import commun, comptes, reglages, systeme
 
 
 def sessions(procs, fils, lu=rattachement.cwd, ailleurs=()):
-    """Les sessions Claude ouvertes (ni leurs serveurs, ni les relectures : `ailleurs`). Claude Code tient une fiche par processus : identifiant de la
-    conversation, dossier, état. `procStart` écarte la fiche d'un ancien processus de même numéro."""
+    """Les sessions ouvertes (ni les serveurs de Claude, ni les relectures : `ailleurs`). Claude Code tient une fiche par processus, et
+    l'outil la même pour les agents des autres programmes (atboard/moteurs/) : identifiant de la conversation, dossier, état. `procStart` écarte la fiche d'un ancien processus de même numéro."""
     out = []
     for pid, p in procs.items():
-        if processus.programme(p.argv)[0] != "claude" or p.argv[1:2] == ["remote-control"] or pid in ailleurs:
+        tenue = systeme.session_agent(p.argv)
+        if not tenue and (processus.programme(p.argv)[0] != "claude" or p.argv[1:2] == ["remote-control"]) or pid in ailleurs:
             continue
         compte, fiche = None, {}
-        for nom, profil in reglages.PROFILS.items():
+        for nom, profil in comptes.journaux().items():
             lue = commun.lire_json(f"{profil}/sessions/{pid}.json")
             if str(lue.get("procStart")) == str(p.tics):
                 compte, fiche = nom, lue
         path = rattachement.dossier_de(fiche.get("cwd") or lu(pid))
         nomme = p.argv[p.argv.index("--remote-control") + 1] if "--remote-control" in p.argv[:-1] else None
-        a = rattachement.appartenance(path) if path and path != reglages.MAIN else {"tache": None, "branche": None, "titre": nomme or "Session Claude", "pr": None}
+        a = rattachement.appartenance(path) if path and path != reglages.MAIN else {"tache": None, "branche": None, "titre": nomme or (tenue[0] if tenue else "Session Claude"), "pr": None}
         ident = fiche.get("sessionId")
         out.append({**a, "compte": compte, "conversation": ident if re.fullmatch(r"[0-9a-f-]{36}", str(ident)) else None,
                     "etat": "attend" if systeme.statut(fiche) in ("repos", "question", "autorisation") else "travaille", "depuis": int(p.debut), "pids": processus.arbre(pid, fils)})  # fmt: skip

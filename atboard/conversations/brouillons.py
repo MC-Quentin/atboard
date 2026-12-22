@@ -14,7 +14,7 @@ import re
 import time
 
 from atboard.conversations import jointes
-from atboard.socle import commun, reglages
+from atboard.socle import commun, comptes, reglages
 
 ID_RE = re.compile(r"^[0-9a-f]{16}$")
 MARQUE_RE = re.compile(r"^([0-9a-f]{16}):(\d{1,15})$")
@@ -29,7 +29,9 @@ def _reglages(dits):
     """{compte: {modele, effort}}, réduit à ce qui se connaît."""
     out = {}
     for compte, x in dits.items() if isinstance(dits, dict) else ():
-        if compte in reglages.PROFILS and isinstance(x, dict) and x.get("modele") in reglages.MODELES[compte] and x.get("effort") in reglages.EFFORTS:
+        # Hors de Claude, « » est un choix : le modèle ou la réflexion que son programme prend de lui-même.
+        vides = () if comptes.est_claude(compte) else ("",)
+        if compte in comptes.tous() and isinstance(x, dict) and x.get("modele") in (*comptes.modeles(compte), *vides) and x.get("effort") in (*reglages.EFFORTS, *vides):
             out[compte] = {"modele": x["modele"], "effort": x["effort"]}
     return out
 
@@ -37,7 +39,7 @@ def _reglages(dits):
 def _contenu(data):
     """(ce qui se garde de ce brouillon, None), ou (None, pourquoi il est refusé)."""
     texte, titre, noms = data.get("texte"), data.get("titre") or "", data.get("fichiers") or []
-    if not isinstance(texte, str) or not isinstance(titre, str) or not isinstance(noms, list) or data.get("compte") not in reglages.PROFILS:
+    if not isinstance(texte, str) or not isinstance(titre, str) or not isinstance(noms, list) or data.get("compte") not in comptes.tous():
         return None, "brouillon illisible"
     if len(texte) > CARACTERES:
         return None, "brouillon trop long"
@@ -57,7 +59,7 @@ def _montrer(ident, fiche):
 
 def _lire(ident):
     fiche = commun.lire_json(_fiche(ident))
-    return fiche if isinstance(fiche.get("texte"), str) and fiche.get("compte") in reglages.PROFILS else None
+    return fiche if isinstance(fiche.get("texte"), str) and fiche.get("compte") in comptes.tous() else None
 
 
 def _idents():
