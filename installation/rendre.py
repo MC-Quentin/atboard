@@ -149,7 +149,7 @@ def _bouclage(adresse):
     return ipaddress.ip_network(adresse, strict=False).is_loopback
 
 
-def _chemin_des_unites():
+def chemin_des_unites():
     """Le PATH des unités qui lancent un agent ou `gh` : celui du système, précédé des dossiers que nomment les réglages (`[outils]`,
     `[connecteurs.<nom>] programme`). Un programme que les réglages ne nomment pas se lance avec le sien (`systeme.env_agent`) ; s'il
     est là où aucun service ne le cherche, installation/prerequis.py le dit."""
@@ -196,7 +196,7 @@ def valeurs_des_unites():
         "RUN_MACHINE": _sous_run(reglages.SOCKET_MACHINE),
         "RC_DIR": _chemin("`[chemins] rc`", reglages.RC_DIR),
         "PAGE_ENV": _chemin("le fichier d'environnement de la page", PAGE_ENV),
-        "CHEMIN": _chemin_des_unites(),
+        "CHEMIN": chemin_des_unites(),
         "DELAI_RELECTURE": reglages.RELECTURE_DELAI + 300,  # s : le relecteur, puis de quoi publier ce qu'il a dit
         "DELAI_NUIT": reglages.RELECTURE_NUIT_DELAI + 300,
         "FUSEAU": f" {FUSEAU}" if FUSEAU else "",

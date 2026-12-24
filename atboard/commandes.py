@@ -60,6 +60,8 @@
   atboard livraison [verifier <commit>]
                                   ce qui est en production et ce qui reste à livrer ; verifier : (agents) cette mise à jour
                                   préparée depuis la page vaut-elle encore ? refuse si le projet ou la production ont bougé
+  atboard verifier                essaie pour de vrai ce que l'outil demande à cette machine (tmux, systemd, git, GitHub, les
+                                  programmes d'agents), puis ses comptes, ses services et sa page ; ne change rien
   atboard sync-main               (minuteur) ramène le dépôt principal sur sa branche d'origin sans toucher au travail en cours
   atboard acces                   choisit le mot de passe de la page (mode d'accès « proprietaire ») ; rien n'en est gardé
                                   que son empreinte
@@ -108,6 +110,7 @@ COMMANDES = {
     "deps": "taches.worktrees:cmd_deps",
     "menage": "taches.menage:cmd_menage",
     "sync-main": "taches.synchro:cmd_sync_main",
+    "verifier": "outil.verifier:cmd_verifier",
     "installer": "outil.installer:cmd_installer",
     "livraison": "versions.livrer:cmd_livraison",
     "acces": "versions.mot_de_passe:cmd_acces",

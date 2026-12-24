@@ -23,7 +23,7 @@ import unittest
 from unittest import mock
 
 from atboard.socle import reglages
-from installation import crochets, installer, machine, prerequis, rendre
+from installation import crochets, epreuves, installer, machine, prerequis, rendre
 from installation.forme import Conf, arbre
 from tests import OUTIL, lire
 
@@ -415,7 +415,7 @@ class Poser(Banc):
 
     def test_repondre_c_est_rendre_200_pas_seulement_ecouter(self):
         chemin = f"{self.tmp}/s.sock"
-        self.assertFalse(installer.repond(chemin, "/", delai=0))  # personne
+        self.assertFalse(epreuves.repond(chemin, "/", delai=0))  # personne
         serveur = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         self.addCleanup(serveur.close)
         serveur.bind(chemin)
@@ -430,7 +430,7 @@ class Poser(Banc):
         for reponse, attendu in ((b"HTTP/1.0 200 OK\r\n\r\n{}", True), (b"HTTP/1.0 503 Service Unavailable\r\n\r\n", False)):
             fil = threading.Thread(target=servir, args=(reponse,), daemon=True)
             fil.start()
-            self.assertEqual(installer.repond(chemin, "/etat", delai=0), attendu, reponse)
+            self.assertEqual(epreuves.repond(chemin, "/etat", delai=0), attendu, reponse)
             fil.join(5)
 
     def test_a_blanc_rien_n_est_ecrit_ni_lance(self):
@@ -441,8 +441,8 @@ class Poser(Banc):
 
 
 class Installer(Banc):
-    def installer(self, constats, **options):
-        with mock.patch.object(prerequis, "verifier", lambda m, nginx=False: constats), mock.patch.object(installer, "_repondent", lambda _m: True):
+    def installer(self, constats, epreuve=(), **options):
+        with mock.patch.object(prerequis, "verifier", lambda m, nginx=False: constats), mock.patch.object(epreuves, "jouer", lambda m: epreuve), mock.patch.object(installer, "_repondent", lambda _m: True):
             return installer.installer(self.machine(**options))
 
     def test_ce_qui_manque_arrete_tout_avant_de_rien_changer(self):
@@ -589,7 +589,7 @@ class Depot(unittest.TestCase):
         sources = {nom: lire(nom) for nom in ("install.sh", "essai.sh", *(os.path.relpath(c, OUTIL) for c in glob.glob(f"{OUTIL}/installation/*.py")), "installation/pre-push")}
         for interdit in (".credentials", "auth.json", "hosts.yml", "auth token", "--show-token", "ACCES_FICHIER", "DISCORD_ENV", "DISCORD_BOT_TOKEN", "GH_TOKEN", "ANTHROPIC_API_KEY", "password", "getpass"):
             self.assertEqual([nom for nom, texte in sources.items() if interdit in texte], [], interdit)
-        self.assertEqual(re.findall(r'\["gh", [^\]]*\]', "".join(sources.values())), ['["gh", "--version"]', '["gh", "auth", "status"]'])
+        self.assertEqual(set(re.findall(r'\["gh", [^\]]*\]', "".join(sources.values()))), {'["gh", "--version"]', '["gh", "auth", "status"]', '["gh", "pr", "list", "--limit", "1", *depot.depot_gh()]'})
         self.assertIn('m.sonder(["gh", "auth", "status"], env=_environnement(), delai=30, muet=True)', sources["installation/prerequis.py"])
         self.assertEqual(machine.lancer(["sh", "-c", "echo secret; echo secret >&2; exit 3"], muet=True), (3, "", ""))  # `muet` : rien n'en est lu ni gardé
 

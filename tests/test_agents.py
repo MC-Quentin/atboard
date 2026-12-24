@@ -57,7 +57,7 @@ from installation import crochets, machine, prerequis, rendre
 base, tache = sys.argv[1:]
 m, compte, page = machine.Machine(), reglages.COMPTE_DEFAUT, declaration.pour_la_page()
 vu = dict(comptes={c: comptes.connecteur(c) for c in comptes.tous()}, defaut=compte, claude=[reglages.COMPTE_CLAUDE, reglages.PROFILS], refuses=reglages.CONNECTEURS_REFUSES,
-          constats=list(prerequis._agents(m)), poses=[os.path.relpath(f[0], reglages.MAIN) for f in crochets.prevoir(m)[0]], chemin=rendre._chemin_des_unites().split(":"),
+          constats=list(prerequis._agents(m)), poses=[os.path.relpath(f[0], reglages.MAIN) for f in crochets.prevoir(m)[0]], chemin=rendre.chemin_des_unites().split(":"),
           page=[page["compte_defaut"], page["relecteurs"], {c: x["pret"] for c, x in page["comptes"].items()}])
 if base:
     vu["relecture"] = [relecteurs.defaut(), relecteurs.lancer(compte, reglages.MAIN, "Relis.", base)[0]]
