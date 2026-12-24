@@ -3,7 +3,7 @@ import { $, esc, num } from './base.js';
 import { apercus, branchByName, plusieurs } from './branches.js';
 import { renderAgents } from './cartes.js';
 import { replierCompte } from './comptes.js';
-import { marque, usageHtml } from './conso.js';
+import { marque, neufs, usageHtml } from './conso.js';
 import { ICON } from './icones.js';
 import { APERCU, NOM_MACHINE, cle, vers } from './reglages.js';
 import { duree, jetons, rel, taille, titleOf, virgule } from './textes.js';
@@ -69,7 +69,7 @@ export function renderMachine() {
     h += `<div class="pr tache ${court ? 'court' : ''}"${b ? ` data-branch="${esc(g.branche)}"` : ''}><span class="d"><span class="dot ${g.agent === 'travaille' ? 'vif' : ''}"></span>${g.agent ? duree(now - g.depuis) : ''}</span>` +
       (b ? `<button class="t">${titre}</button>` : `<div class="t">${titre}${court ? signes : ''}</div>`) +
       (court ? '' : `<span class="l">${g.pr ? '#' + num(g.pr) : ''}${marque(g.compte)}${signes}</span>`) +
-      `<span class="x m">${taille(g.mo)}</span><span class="x k">${g.jetons ? `<button class="j" data-jetons="${esc(g.groupe)}" aria-expanded="${!!deplie}" aria-label="Jetons : ${jetons(g.jetons.traites)}">${jetons(g.jetons.traites)}</button>` : ''}</span></div>` +
+      `<span class="x m">${taille(g.mo)}</span><span class="x k">${g.jetons ? `<button class="j" data-jetons="${esc(g.groupe)}" aria-expanded="${!!deplie}" aria-label="Jetons neufs : ${jetons(neufs(g.jetons))}">${jetons(neufs(g.jetons))}</button>` : ''}</span></div>` +
       (deplie ? usageHtml(g.jetons) : '') + siennes.map((x) => ligneHtml(x, now)).join('');
   }
   if (T.termines.length) h += `<details><summary>Derniers finis</summary>${T.termines.map((x) => ligneHtml(x, now, true)).join('')}</details>`;

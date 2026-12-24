@@ -71,6 +71,24 @@ class Relecture(unittest.TestCase):
             got = points.review_of(pr())
         self.assertEqual([(r["id"], r["en_cours"], r["corrige"]) for r in got["remarques"]], [("R1", int(dt.datetime.fromisoformat(tard["date"]).timestamp()), False), ("R2", None, True), ("R3", None, False)])
 
+    def test_les_points_ouverts_de_toutes_les_pr(self):
+        """Fusionnée avec un point ouvert, une PR le garde dans la liste, jusqu'à ce qu'il soit relu ou écarté ; fermée, non."""
+        notes = [{"id": i, "gravite": g, "ou": "a", "texte": "t", "statut": s} for i, g, s in (("R1", "bloquant", "nouveau"), ("R2", "mineur", "nouveau"), ("R3", "mineur", "résolu"))]
+        prs = [{**pr(), "number": n, "state": etat, "title": f"PR {n}", "headRefName": f"tache/{n}"} for n, etat in ((9, "OPEN"), (8, "CLOSED"), (7, "MERGED"))]
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(reglages, "RELECTURE", tmp):
+            self.assertEqual(points.ouverts(prs), [])
+            for n in (8, 7):
+                commun.ecrire_json(f"{tmp}/{n}.json", {"sha": TETE, "date": "2030-01-15T16:00:00+00:00", "remarques": notes})
+            commun.ecrire_json(f"{tmp}/7.corriges.json", {"R2": {"date": "2030-01-15T17:00:00+00:00"}})
+            vus = lambda: [(x["pr"], x["etat"], [(p["id"], p["corrige"]) for p in x["points"]]) for x in points.ouverts(prs)]  # noqa: E731
+            self.assertEqual(vus(), [(7, "MERGED", [("R1", False), ("R2", True)])])
+            self.assertEqual((points.ouverts(None), points.classer(9, ["R1"]) is None, points.classer(7, ["R9"]) is None), ([], False, False))
+            with mock.patch.object(commun, "now_iso", return_value="2030-01-15T18:00:00+00:00"):
+                self.assertIsNone(points.classer(7, ["R1"]))
+            self.assertEqual((vus(), points.review_of(prs[2])["bloquantes"]), ([(7, "MERGED", [("R2", True)])], 0))
+            self.assertIsNone(points.classer(7, ["R1"], annuler=True))
+            self.assertEqual(len(vus()[0][2]), 2)
+
     def test_le_dernier_passage_de_chaque_relecteur(self):
         with tempfile.TemporaryDirectory() as tmp, mock.patch.object(reglages, "RELECTURE", tmp):
             passage = lambda qui, sha, date: {"relecteur": qui, "sha": sha, "date": date}  # noqa: E731

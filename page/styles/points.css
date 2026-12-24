@@ -41,3 +41,5 @@
 #toast.show:has(button){pointer-events:auto}
 #toast button{min-height:44px;padding:0 12px;border:0;background:none;color:inherit;font:inherit;font-weight:700;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+/* Les points restés ouverts, toutes PR réunies */
+#encours>.others>.card{margin-bottom:10px}

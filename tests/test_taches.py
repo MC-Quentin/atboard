@@ -515,12 +515,13 @@ class Accueil(unittest.TestCase):
     def test_une_tache_neuve(self):
         texte = lancement.accueil("ma-tache")
         self.assertRegex(texte, r"^\(Tâche « ma-tache », lancée par `atboard tache`\. [^\n]*\)$")  # un paragraphe, entre parenthèses
-        for attendu in ("sur la branche tache/ma-tache du projet", "jamais sur main", "gh pr create --draft", "(atboard pr-attendre)", "Le propriétaire fusionne, jamais toi.",
+        for attendu in ("sur la branche tache/ma-tache du projet, jamais sur main", "sans commit ni PR", "un commit sur ta branche, poussé (git push -u origin HEAD), sans PR",
+                        "(atboard rejoindre <numéro>)", "la suite entière passe une fois", "gh pr create --draft", "(atboard pr-attendre)", "Le propriétaire fusionne, jamais toi.",
                         "Les règles que le projet se donne passent avant celles-ci.", 'atboard decrire "<titre précis, qui ne changera plus>" "<une phrase>"'):  # fmt: skip
             self.assertIn(attendu, texte)
         nommee = lancement.accueil("ma-tache", titre="Tri de la liste (enfin)")
         self.assertRegex(nommee, r"^\(Tâche « ma-tache », lancée par `atboard tache`\. [^\n]*\)$")
-        self.assertIn("Elle s'appelle « Tri de la liste (enfin) », du début à la fin : donne ce nom à sa PR", nommee)
+        self.assertIn("Elle s'appelle « Tri de la liste (enfin) », du début à la fin : si elle a sa PR, donne-lui ce nom", nommee)
         self.assertIn('atboard decrire "<une phrase>".)', nommee)
         self.assertEqual(transcription.ATBOARD_APRES.sub("", "ma consigne\n\n" + nommee), "ma consigne")
         self.assertIn("PR #7, nommée « Tri »), dans son worktree", lancement.contexte("t", "tache/t", {"number": 7}, "/w/t", "Tri"))
@@ -531,6 +532,11 @@ class Accueil(unittest.TestCase):
         self.assertIn("gh pr view 7 --comments, puis atboard pr-attendre 7.", avec)
         self.assertTrue(sans.startswith("Tu reprends la tâche « ma-tache » (branche tache/ma-tache), dans son worktree /w/ma-tache. "))
         self.assertIn("git log origin/main..HEAD et git status.", sans)
+        self.assertIn("sans PR ; le propriétaire le pose sur main depuis la page", sans)  # elle peut encore finir sans PR
+        rejointe = lancement.contexte("ma-tache", "tache/ma-tache", None, "/w/ma-tache", rejointe={"numero": 12, "branche": "tache/liste"})
+        self.assertIn("(branche tache/ma-tache, PR #12)", rejointe)
+        self.assertIn("gh pr view 12 --comments", rejointe)
+        self.assertIn("pousse par git push origin HEAD:tache/liste, jamais sur main", rejointe)
         for texte in (avec, sans):
             self.assertNotIn("\n", texte)  # un seul paragraphe : la consigne commence après la première ligne vide
             self.assertIn("le propriétaire fusionne", texte)

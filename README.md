@@ -3,9 +3,9 @@
 Atboard est un tableau de bord auto-hébergé pour faire travailler des agents de code (Claude Code, Codex,
 Vibe, Antigravity) sur un dépôt git.
 
-Sa règle : **une tâche = un worktree = une branche = une PR**. Tu écris une consigne sur une page ; Atboard ouvre un
+Sa règle : **une tâche = une conversation = un worktree = une branche**, et une PR seulement si le travail la demande. Tu écris une consigne sur une page ; Atboard ouvre un
 worktree de ton dépôt et y lance l'agent du compte que tu choisis : Claude, ChatGPT, Mistral ou Gemini. Tu suis la conversation depuis ton téléphone ou ton
-ordinateur, tu réponds aux questions de l'agent, tu regardes sa PR et sa CI, et c'est toi qui fusionnes. Plusieurs
+ordinateur, tu réponds aux questions de l'agent, tu regardes son commit, ou sa PR et sa CI, et c'est toi qui poses ou fusionnes. Plusieurs
 tâches avancent en même temps, chacune dans son dossier, sans se marcher dessus.
 
 Atboard est un logiciel libre (licence MIT), écrit en Python avec sa seule bibliothèque standard. Il s'installe sur
@@ -34,13 +34,15 @@ en a été retiré ; ce dépôt n'a pas encore vécu ailleurs.
   « Organiser » les déplace et change leur taille ; un téléphone, une tablette et un ordinateur gardent chacun leur rangement.
 - **Un bandeau** : un carré par compte, avec son sigle (la part de la semaine déjà prise, ses sessions, sa limite des
   5 heures), et un pour la machine (calme, chargée ou saturée, et ce qui y tourne).
-- **Les cartes des tâches en cours** : qui la porte, où en est l'agent, où en est sa PR.
+- **Les cartes des tâches en cours** : qui la porte, où en est l'agent, où en est son travail. Celles qui t'attendent passent devant.
+- **« Poser sur main »** : un petit changement part en un commit, sans PR. Et plusieurs conversations peuvent travailler à une même PR.
 - **L'historique** : l'arbre des commits, avec les branches en cours, les PR fusionnées ou fermées, et une recherche.
 - **La conversation avec chaque agent** : ses messages, ce qu'il a fait entre deux, ses sous-agents. Tu lui écris,
   tu joins des fichiers, tu l'interromps. Ses **questions** et ses **demandes d'autorisation** se répondent depuis
-  la page.
+  la page. « @ » y cite une PR, une tâche ou un commit.
 - **Les PR et leur CI**, puis la **fusion, à ton geste** : la page revérifie tout sur GitHub avant de fusionner.
 - **La relecture à la demande** : par n'importe lequel de tes comptes, en lecture seule ; ses points se confient à l'agent.
+  Ceux qui restent ouverts, même après la fusion, se retrouvent dans une seule liste.
 - **La consommation**, par compte, par tâche et jour par jour : les jetons, et pour Claude un coût « équivalent API » qui
   n'est pas une facture (les jetons seuls pour un modèle dont l'outil n'a pas le prix).
 - **Les réglages** : tes comptes, les projets que montre la page, la version de l'outil et l'état de ses services.
@@ -269,7 +271,7 @@ qui fait foi est dans `tests/test_architecture.py`.
 | Dossier | Ce qu'il porte |
 | --- | --- |
 | `atboard/socle/` | ce dont tous les sujets ont besoin : réglages, modules, git, système. Il n'importe rien d'autre |
-| `atboard/taches/` | les tâches : une tâche = un worktree = une session = une PR |
+| `atboard/taches/` | les tâches : une tâche = un worktree = une session = une branche |
 | `atboard/conversations/` | la conversation d'une tâche : la lire dans son journal, écrire à l'agent |
 | `atboard/moteurs/` | les agents autres que Claude Code : lancer Codex, Vibe, Antigravity, et tenir leur conversation |
 | `atboard/pr/` | les PR : GitHub, leurs règles, leur suivi |

@@ -4,6 +4,7 @@ import os
 
 from atboard.pr import github
 from atboard.socle import commun, depot, reglages
+from atboard.taches import registre
 
 
 def task_here(name=None):
@@ -13,6 +14,13 @@ def task_here(name=None):
     if not wt or "nom" not in wt:
         commun.die("aucune tâche ici : --tache <nom>.")
     return wt
+
+
+def pr_de(nom, branche):
+    """La PR de cette tâche : celle de sa branche, sinon celle qu'elle a rejointe (taches/rejoindre.py) ; None si elle n'en a pas."""
+    prs = github.prs()
+    rejointe = registre.reg_read(nom).get("rejointe") or {}
+    return prs.get(branche) or next((pr for pr in prs.values() if pr["number"] == rejointe.get("numero")), None)
 
 
 def find_task(arg):

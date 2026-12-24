@@ -99,7 +99,8 @@ def worktree_info(procs):
         jetons = releve.de_tache(resume, name)
         out[branch] = {"nom": name, "titre": titre, "nommee": bool(reg.get("titre")), "description": description, "jetons": jetons,
                        "cree": commun.epoch(reg.get("cree")) or (jetons or {}).get("debut"),
-                       "compte": reg.get("compte"), "session": alive,
+                       "compte": reg.get("compte"), "session": alive, "rejointe": (reg.get("rejointe") or {}).get("numero"),
+                       "posee": (reg.get("posee") or {}).get("tete"),
                        "conversation": conversation_of(name, path, alive, reg.get("veille")),
                        "captures": images.presenter(name)}  # fmt: skip
     return out

@@ -214,8 +214,9 @@ def interrupt(name):
 
 
 def close_conversation(pr):
-    """Après la fusion, la conversation de la tâche n'a plus d'objet : elle se ferme dès que l'agent a fini son tour (30 min
-    au plus). « close », ou None s'il n'y a rien à fermer ; la PR est déjà fusionnée, rien ici ne doit la dire en échec."""
+    """Après la fusion, ou le commit posé sur main (poser.py), la conversation de la tâche n'a plus d'objet : elle se ferme dès que
+    l'agent a fini son tour (30 min au plus). « close », ou None s'il n'y a rien à fermer ; c'est déjà sur main, rien ici ne doit
+    le dire en échec."""
     try:
         name, path = next(((n, p) for n, p, b in cartes.task_worktrees() if b == pr.get("headRefName")), (None, None))
         if pr.get("isCrossRepository") or not reglages.NAME_RE.match(name or ""):
@@ -226,5 +227,5 @@ def close_conversation(pr):
     except Exception as exc:  # noqa: BLE001
         err = type(exc).__name__
     if err:
-        commun.dire(f"clore après la PR #{pr.get('number')} : {err}")
+        commun.dire(f"clore après {'la PR #' + str(pr['number']) if pr.get('number') else 'le commit posé'} : {err}")
     return None if err else "close"

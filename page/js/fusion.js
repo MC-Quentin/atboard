@@ -1,7 +1,7 @@
 // Fusionner une PR.
 import { voirHtml } from './apercu.js';
 import { busy, esc, fail, num, toast } from './base.js';
-import { blockingOf, branchByName, mergeable, openOf, voitDe } from './branches.js';
+import { blockingOf, bloquants, branchByName, mergeable, openOf, voitDe } from './branches.js';
 import { branchMeta } from './cartes.js';
 import { closeSheet, openBranch, openSheet } from './fiche.js';
 import { ICON } from './icones.js';
@@ -33,19 +33,20 @@ export function openMerge(name, tete) {
       ${OUTIL && need.installe ? '<li>Atboard<b>installé après la fusion</b></li>' : ''}
       ${RISQUE || p.fichiers != null ? `<li>${RISQUE ? `<span class="chip ${risk[0]}">${risk[1]}</span>` : 'Changement'}<b>${p.fichiers != null ? plural(num(p.fichiers), 'fichier') : ''}</b></li>` : ''}
     </ul>
-    <div class="actions">${blocked ? '' : `<button class="btn ${need.accord ? 'ko' : ''}" id="m-go" data-pr="${num(p.numero)}" data-tete="${esc(p.tete)}" data-regarde="${need.rendu ? 1 : ''}" data-accord="${need.accord ? 1 : ''}" data-installer="${OUTIL && need.installe ? 1 : ''}">${ICON.merge}${gestes(need)}</button>`}
+    ${bloquants(b) ? '<div class="msg">Ses points encore ouverts restent dans « Points ouverts », pour être confiés plus tard.</div>' : ''}
+    <div class="actions">${blocked ? '' : `<button class="btn ${need.accord ? 'ko' : ''}" id="m-go" data-pr="${num(p.numero)}" data-tete="${esc(p.tete)}" data-regarde="${need.rendu ? 1 : ''}" data-accord="${need.accord ? 1 : ''}" data-installer="${OUTIL && need.installe ? 1 : ''}" data-malgre="${bloquants(b) || ''}">${ICON.merge}${gestes(need, bloquants(b))}</button>`}
     ${APERCU && b.avance && need.site && !prev ? voirHtml(b.tete, blocked ? '' : 'sec', blocked ? "Voir d'abord" : 'Voir') : ''}</div>`);
 }
 
 // Le bouton dit exactement ce que le propriétaire atteste : « Rendu vérifié » seulement s'il y avait un rendu à regarder.
-function gestes(need) {
-  const faits = [need.accord && 'donner mon accord', 'fusionner', OUTIL && need.installe && 'installer'].filter(Boolean), fin = faits.pop();
+function gestes(need, malgre) {
+  const faits = [need.accord && 'donner mon accord', malgre ? `fusionner malgré ${plural(malgre, 'point')} bloquant${malgre > 1 ? 's' : ''}` : 'fusionner', OUTIL && need.installe && 'installer'].filter(Boolean), fin = faits.pop();
   return cap((need.rendu ? 'Rendu vérifié, ' : '') + (faits.length ? `${faits.join(', ')} et ${fin}` : fin));
 }
 
 export async function doMerge(btn) {
   merging = Number(btn.dataset.pr);
-  const r = await busy(btn, 'Fusion en cours', () => post('fusionner', { pr: merging, tete: btn.dataset.tete, regarde: !!btn.dataset.regarde, accord: !!btn.dataset.accord, installer: !!btn.dataset.installer }).catch(() => null));
+  const r = await busy(btn, 'Fusion en cours', () => post('fusionner', { pr: merging, tete: btn.dataset.tete, regarde: !!btn.dataset.regarde, accord: !!btn.dataset.accord, installer: !!btn.dataset.installer, malgre: !!btn.dataset.malgre }).catch(() => null));
   merging = null;
   if (!r || !r.ok) return fail(`Pas fusionnée : ${(r && r.body.erreur) || 'service injoignable'}`);
   closeSheet();

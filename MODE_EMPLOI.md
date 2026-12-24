@@ -7,7 +7,8 @@ Presque tout se fait depuis la page, `https://dev.<domaine>`. La commande `atboa
 terminal de la machine ; `atboard aide` les liste. En v0.1, elle se lance en root. Les noms d'unités et de dossiers sont
 écrits ici pour le préfixe par défaut, `atboard`.
 
-La règle qui tient tout : **une tâche = un worktree = une branche = une PR**.
+La règle qui tient tout : **une tâche = une conversation = un worktree = une branche**. Une PR n'est pas obligatoire :
+[l'agent va jusqu'où le travail le demande](#jusquoù-va-une-tâche).
 
 Avec l'accès par mot de passe, la page demande celui que tu as choisi par `atboard acces`. Une session dure trente
 jours sur cet appareil ; « Se déconnecter » est tout en bas de la page.
@@ -64,8 +65,8 @@ répète.
 ### Le nom d'une tâche
 
 Il se donne une fois, au lancement, et reste le même jusqu'au bout : sur sa carte, dans la fiche, dans `atboard taches`, et dans le
-nom de sa branche, de son worktree et de sa session. L'ouverture de la PR n'y change rien, et l'agent apprend ce nom pour le
-donner aussi à sa PR.
+nom de sa branche, de son worktree et de sa session. L'ouverture d'une PR n'y change rien, et l'agent apprend ce nom pour le
+donner aussi à sa PR, si elle en a une.
 
 Si aucun modèle ne peut le donner (un compte ChatGPT, Mistral ou Gemini, un quota épuisé, une réponse trop lente), la branche se
 nomme d'après la consigne, sans ses formules (« Peux-tu », « Est-ce qu'on peut »), et l'agent donne le titre, une seule fois. Pour
@@ -78,22 +79,53 @@ Elle ne se pilote pas depuis la page : voir plus bas.
 **Ce qui se passe alors.** Atboard lance Claude Code dans un terminal caché. Claude Code demande un worktree : l'outil
 le crée dans le dossier des worktrees, sur une branche `tache/<nom>` partie d'`origin/main`, y relie les fichiers de
 `[worktree] liens` et lance la commande de `[worktree] preparer`. À ta consigne, l'outil ajoute un paragraphe qui dit
-à l'agent ses règles : travailler sur sa branche, jamais sur `main` ; ouvrir une PR en brouillon, puis la passer
-prête ; attendre la CI par `atboard pr-attendre` ; te laisser fusionner ; dire d'abord en une phrase ce qu'il change
-par `atboard decrire`. Les règles que ton projet se donne passent avant celles-là.
+à l'agent ses règles : travailler sur sa branche, jamais sur `main` ; choisir le plus léger de ce qui convient (répondre, un
+commit, une PR) ; ne lancer pendant le travail que les tests de ce qu'il touche, et la suite entière une fois, à la fin ; te
+laisser fusionner ; dire d'abord en une phrase ce qu'il change par `atboard decrire`. Les règles que ton projet se donne
+passent avant celles-là.
+
+## Jusqu'où va une tâche
+
+Dis-le dans ta consigne si tu y tiens (« sans PR », « ouvre une PR ») ; sinon l'agent en juge.
+
+| Ce que tu demandes | Ce que fait l'agent | Comment cela finit |
+| --- | --- | --- |
+| une question, une analyse, un avis | il répond dans la conversation, sans commit ni PR | « Terminer » |
+| un petit changement sûr | un commit poussé sur sa branche, sans PR | « Poser sur main » |
+| un changement plus gros, ou risqué | une PR, avec sa CI et son aperçu | « Fusionner » |
+| la suite d'une PR déjà ouverte | il rejoint cette PR et y pousse ses commits | « Fusionner », une fois pour tous |
+
+**« Poser sur main »** est ton geste, comme la fusion. L'outil fait de la branche **un** commit sur la version actuelle de `main` et le
+pousse, sans toucher à ton dossier ; la branche de GitHub part avec. Un seul commit garde son message et son auteur ; plusieurs
+prennent le nom de la tâche. Rien ne part s'il y a un conflit, une modification pas commitée, une PR ouverte, ou si la branche a
+changé depuis que tu regardes ; ni si GitHub protège `main` : il faut alors une PR. Aucune CI n'a vu ce commit avant : celle de `main`
+passe après.
+
+**« Terminer »** ferme la conversation d'une tâche qui n'a rien à livrer et retire son worktree. Il refuse s'il y reste une
+modification ou un commit à elle. Sans ce geste, le ménage de la nuit s'en charge deux jours après le dernier message.
+
+**Plusieurs conversations pour une PR.** L'agent lance `atboard rejoindre <N° de PR>` avant de rien changer : son worktree part de la
+tête de cette PR, et il pousse sur sa branche. Sa carte dit « Pour la PR #12 », et celle de la PR combien de conversations y
+travaillent. Dis-le dans ta consigne en [citant la PR](#lui-écrire) avec « @ ».
+
+```bash
+atboard terminer tri-de-la-liste   # la même chose que le bouton
+atboard rejoindre 12               # par l'agent, dans son worktree neuf
+```
 
 ## La suivre
 
 La page montre une carte par tâche en cours : dans la colonne de gauche sur un ordinateur, au-dessus de l'historique ailleurs. Cet
 ordre se change ([organiser la page](#organiser-la-page)).
-Une carte dit qui la porte, son titre, où en est l'agent et où en est sa PR.
+Une carte dit qui la porte, son titre, où en est l'agent et où en est son travail. Celles qui t'attendent passent devant, cernées, et le
+titre de la colonne dit combien.
 
 | Ce que dit la carte | Ce que cela veut dire |
 | --- | --- |
 | « Agent qui démarre » | la session se lance, son worktree se prépare |
 | « Agent au travail » | il travaille |
 | « Attend ses sous-agents », « Attend une commande » | il attend la fin de ce qu'il a lancé |
-| « Attend ta réponse », « Attend ton autorisation » | il t'attend : la carte montre sa demande |
+| « Attend ta réponse », « Attend ton autorisation » | il t'attend : la carte montre sa demande, et « Répondre » ouvre la conversation |
 | « Agent disponible » | il a fini son tour |
 | « En veille » | rien ne s'y passait depuis douze heures : sa session s'est fermée pour rendre sa mémoire ; lui écrire la rouvre |
 | « Agent arrêté » | sa session est fermée ; lui écrire la rouvre |
@@ -129,6 +161,9 @@ Dans l'onglet « Conversation », la saisie du bas envoie un message à l'agent.
 - Sous le message, des réponses rapides remplissent la saisie, que tu relis avant d'envoyer : « Où en es-tu ? »,
   « Ouvrir la PR », « Terminer », « Faire le point »… Elles changent selon l'état de la tâche, et ne sont qu'ici : une carte ne
   porte que ses boutons.
+- « @ » cite un élément du projet : une tâche en cours, une PR (ouverte, fusionnée ou fermée), un commit de `main`. La suite de ce que
+  tu tapes choisit : `@12`, `@tri`. Ce qui part est écrit en clair (« PR #12 (« Tri de la liste », fusionnée, branche …) ») :
+  l'agent sait de quoi tu parles.
 - « / » propose ce qui se lance dans la session : `/compact`, et les skills qu'elle a annoncés.
 - Le modèle et l'effort se changent pour cette session. Un autre modèle relit toute la conversation ; un autre effort
   ne le fait pas.
@@ -176,7 +211,7 @@ atboard reprendre tri-de-la-liste --consigne "Reprends où tu en étais." --comp
 ```
 
 Depuis la page, écrire à une tâche arrêtée suffit. Une conversation reprise garde son modèle ; l'outil lui repasse
-l'effort de sa dernière réponse. Après la fusion de sa PR, la conversation d'une tâche se ferme seule.
+l'effort de sa dernière réponse. Après la fusion de sa PR, ou une fois son commit posé sur `main`, la conversation d'une tâche se ferme seule.
 
 Fermer une session arrête aussi ce que l'agent y avait laissé tourner à part (un serveur de développement, par exemple). Un
 conteneur ou un service de systemd qu'il a lancé n'est pas touché.
@@ -217,12 +252,16 @@ telle session terminée, écrire à sa tâche depuis la page la rouvre dans le t
 
 ## La PR, la CI, la fusion
 
-L'agent pousse sa branche et ouvre sa PR en brouillon. Quand il a fini, il la passe prête (`gh pr ready`) et attend la
-CI (`atboard pr-attendre`). La carte suit les étapes : d'abord Agent, Commits, PR, Fusion ; une fois la PR prête, CI,
+Quand le travail demande une PR, l'agent pousse sa branche et l'ouvre en brouillon. Quand il a fini, il la passe prête (`gh pr ready`) et attend la
+CI (`atboard pr-attendre`). La carte suit les étapes : d'abord Agent et Commits, puis la PR ; une fois celle-ci prête, CI,
 Relecture, Fusion (et Aperçu, si un module de ton projet en fournit un).
 
 **La CI.** Nomme le contrôle de ta CI dans `[pr] ci_requise` : tant qu'il n'a pas réussi, la PR n'est pas verte. Sans
 ce réglage, une PR prête qui n'a encore aucun contrôle passe pour verte.
+
+Une CI se paie en temps de calcul : une fois par version d'une PR prête, puis une fois sur `main`, suffit. Dans GitHub Actions, limite
+`push` à `branches: [main]` (sinon chaque poussée sur une PR la lance deux fois) et saute les brouillons
+(`if: github.event_name == 'push' || !github.event.pull_request.draft`).
 
 **Le risque.** Si ta CI pose une étiquette `risque:faible`, `risque:moyen` ou `risque:eleve` (`[pr] risque_etiquete`),
 la carte la montre et la fusion l'attend. Sinon toute PR vaut `[pr] risque_defaut`.
@@ -233,13 +272,15 @@ la relecture et le risque, puis revérifie tout sur GitHub à l'instant. Elle re
 - la PR est fermée, en brouillon, ou ne vise pas `main` ;
 - la PR a changé depuis que tu l'as regardée ;
 - la CI n'est pas verte ;
-- une relecture de cette version a des points bloquants ;
 - le niveau de risque est inconnu ;
 - ton accord explicite manque : risque élevé, ou risque moyen pour ce que l'aperçu ne montre pas
   (`[pr] hors_apercu`). Le bouton devient alors « Donner mon accord et fusionner » ;
 - le code du site change (`[pr] site`) dans une PR qui n'est pas de risque faible, un aperçu est proposé, et tu ne
   l'as pas ouvert. Le bouton dit alors ce que tu attestes : « Rendu vérifié, fusionner ». L'agent peut déclarer que
   rien ne se voit (`atboard se-voit non "<raison>"`) : l'aperçu n'est alors plus exigé, et la fiche montre sa raison.
+
+Des points bloquants dans une relecture de cette version n'empêchent pas : le bouton dit « Fusionner malgré 2 points bloquants », et
+ils restent dans les [points ouverts](#les-points-ouverts).
 
 La fusion écrase la branche en **un** commit sur `main` (`gh pr merge --squash`). Ensuite l'arbre principal du projet
 suit `main`, la conversation de la tâche se ferme, et le ménage de la nuit retire son worktree.
@@ -327,6 +368,13 @@ important, mineur. Une relecture qui en suit une autre ne lit que ce qui a chang
 Dans l'onglet « Points », « Corriger » envoie les points choisis à l'agent ; « Citer » les joint à ton message. L'agent
 marque ce qu'il corrige (`atboard corrige <N°> R1 R2`) ; la page le montre en attendant la relecture suivante.
 
+### Les points ouverts
+
+Un point n'empêche ni de poser un commit, ni de fusionner : il reste à traiter. « Points ouverts », sous les tâches en cours, les réunit
+tous, ceux des PR ouvertes et ceux des PR déjà fusionnées. « Confier » en prépare la correction : à l'agent de la PR si elle est
+ouverte, sinon à une tâche neuve, dont tu relis la consigne avant de la lancer. « Écarter » retire un point auquel il n'y a rien à
+faire. Un point que l'agent dit corrigé y reste, en gris, jusqu'à la relecture suivante ou jusqu'à ce que tu l'écartes.
+
 Une relecture consomme le quota du relecteur. Quand ce quota est épuisé, le relecteur est mis en pause jusqu'à sa
 remise à zéro. Ton projet ajoute ses propres consignes de relecture par `[relecture] consignes`.
 
@@ -355,12 +403,17 @@ et ses tâches en cours. Chaque tâche garde ses propres chiffres.
 atboard jetons
 ```
 
-Deux choses à ne pas confondre :
+Trois choses à ne pas confondre :
 
 - les **limites** viennent du programme de chaque compte, qui les connaît ;
 - le **coût** est un « équivalent API » : les jetons lus dans les journaux, multipliés par les prix publics de l'API.
   Ce n'est pas une facture, et un abonnement ne se paie pas ainsi. Un modèle dont le prix n'est pas dans la table de
   l'outil montre ses jetons à la place du coût, et « > 12 $ » dit qu'une part de la somme n'a pas de prix ; les comptes ChatGPT, Mistral et Gemini aussi.
+
+- les **jetons neufs** sont ce que le modèle a lu pour la première fois ou écrit. C'est le nombre des cartes et des comptes. Le **cache
+  relu** est à part : à chaque action, l'agent relit toute sa conversation. Une tâche de 150 actions sur une conversation de 200 000 jetons
+  en relit donc 30 millions, sans que rien de plus ait été lu. Il fait souvent plus de 90 % du total, mais un jeton relu coûte bien moins
+  cher qu'un neuf. Pour en relire moins : une conversation par sujet, et `/compact` quand elle s'allonge.
 
 **Dans le temps** : « Réglages », « Utilisation ». Un graphe par compte, sur 7, 30 ou 90 jours, et trois parts par jour : les
 tâches, les relectures et points, et le reste, fait avec ce compte en dehors de l'outil. Toucher un jour en donne le détail ;
@@ -402,8 +455,8 @@ version (`[outil] chemins`).
 
 ## Le ménage
 
-Chaque nuit, à 4 h 30, l'outil retire les worktrees dont la PR est fusionnée ou fermée, et ceux qui sont restés vides
-deux jours. Il garde toujours une tâche dont la session tourne, et tout worktree qui a un fichier modifié ou un
+Chaque nuit, à 4 h 30, l'outil retire les worktrees dont la PR est fusionnée ou fermée, et ceux qui n'ont rien à livrer (aucun
+commit, ou un commit déjà posé sur `main`) deux jours après le dernier message. Il garde toujours une tâche dont la session tourne, et tout worktree qui a un fichier modifié ou un
 commit jamais poussé.
 
 ```bash

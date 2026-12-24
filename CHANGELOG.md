@@ -5,6 +5,20 @@ l'étiquette `vX.Y.Z` que pose la publication d'une version ; le fichier `VERSIO
 
 ## À venir
 
+- Une tâche n'ouvre plus une PR à chaque fois. L'agent choisit le plus léger de ce qui convient, sauf si tu le dis : répondre sans rien
+  changer, un commit sans PR, ou une PR. « Poser sur main » livre ce commit d'un geste ; « Terminer » (ou `atboard terminer`) ferme une
+  tâche qui n'a rien à livrer.
+- Plusieurs conversations peuvent travailler à une même PR : `atboard rejoindre <N°>`. Les cartes disent qui travaille à laquelle.
+- « @ » dans la saisie cite une tâche, une PR (ouverte, fusionnée ou fermée) ou un commit.
+- Une relecture avec des points bloquants n'empêche plus de fusionner : cela se confirme. « Points ouverts » réunit ce qui reste à traiter,
+  PR fusionnées comprises, pour le confier ou l'écarter.
+- Une tâche qui t'attend passe devant les autres et se voit à sa carte ; « Répondre » y ouvre la conversation, même pour une question
+  posée en clair.
+- La consommation compte les jetons neufs. Le cache relu, qui en faisait des millions, est à part et s'explique.
+- Le ménage de la nuit compte les deux jours d'une tâche sans rien à livrer depuis le dernier message, plus depuis son lancement.
+- Moins de calcul : la CI du dépôt passe une fois par version d'une PR prête, et non deux ; ni un brouillon ni une étiquette ne la lancent.
+  La consigne demande à l'agent de n'essayer que ce qu'il touche, et la suite entière une fois.
+
 - « Réglages », « Version » liste toutes les versions publiées d'Atboard ; chacune se déroule sur ses nouveautés, avec le lien de chaque PR.
   Celle qui est en service est marquée, comme celles qui sont plus récentes.
 - « Mise à jour », sur la page principale : la carte paraît dès que `main` a une PR de plus que ce que ton projet a en production, ou que sa

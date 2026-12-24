@@ -243,8 +243,13 @@ class Fusion(Refus):
         self.assertIsNotNone(self.refus(pr(statusCheckRollup=[])))
 
     def test_relecture_a_la_demande(self):
-        """Facultative : seule une relecture de CETTE version, avec un point bloquant, empêche la fusion."""
-        self.assertIn("bloquants", self.refus(pr(), relecture={"a_jour": True, "bloquantes": 1}))
+        """Facultative : seule une relecture de CETTE version, avec un point bloquant, demande que le propriétaire confirme."""
+        bloque = {"a_jour": True, "bloquantes": 1}
+        self.assertIn("bloquants", self.refus(pr(), relecture=bloque))
+        with mock.patch.object(points, "review_of", return_value=bloque):
+            dire = lambda malgre, **x: regles.merge_refusal(pr(**x), TETE, False, False, set(), ["docs/a.md"], INCHANGE, malgre=malgre)  # noqa: E731
+            self.assertEqual((dire(True), dire("oui") is None), (None, False))
+            self.assertIn("CI", dire(True, statusCheckRollup=[check("Tests et construction", "FAILURE")]))  # il ne confirme que cela
         for relecture in ({}, {"a_jour": False, "bloquantes": 3}, {"a_jour": True, "bloquantes": 0}):
             self.assertIsNone(self.refus(pr(), relecture=relecture))
 

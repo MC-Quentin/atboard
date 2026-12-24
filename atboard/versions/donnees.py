@@ -16,11 +16,18 @@ from atboard.jetons import releve
 from atboard.livraison import contenu
 from atboard.outil import nouveaute
 from atboard.pr import github, regles, rendu
+from atboard.relecture import points
 from atboard.socle import commun, depot, modules, reglages, systeme
 from atboard.versions import cartes, gardees, historique, publication, quotas
 
 SQUASH_RE = re.compile(r"\(#(\d+)\)$")
 SESSION_URL_RE = re.compile(r"^https://claude\.ai/code/session_[A-Za-z0-9]+$")
+
+
+def prs_rejointes(prs, wts):
+    """{branche: (n° et tête de la PR ouverte que sa tâche a rejointe)} : ses commits sont ceux de cette PR, pas les siens."""
+    ouvertes = {pr["number"]: pr for pr in prs or [] if pr["state"] == "OPEN"}
+    return {branche: ouvertes[t["rejointe"]] for branche, t in wts.items() if t.get("rejointe") in ouvertes}
 
 
 def count_unpushed(local, *known):
@@ -56,6 +63,7 @@ def build_data():
             by_branch.setdefault(pr["headRefName"], pr)  # la plus récente d'abord
     procs, codex_busy = systeme.processes()
     wts = cartes.worktree_info(procs)
+    rejointes = prs_rejointes(prs, wts)
 
     raw = depot.brut("for-each-ref", f"--format=%(refname){historique.SEP}%(objectname){historique.SEP}%(committerdate:unix)", "refs/heads", "refs/remotes/origin")
     refs = {}
@@ -119,6 +127,8 @@ def build_data():
             kind = "fermee" if ahead else "dans_main"
         elif name.startswith("release/") and ahead:
             kind = "livraison"  # à sa place même ancienne, et même ouverte dans un worktree : ce n'est jamais une tâche sans PR
+        elif name in wts and local and local == wts[name].get("posee"):
+            kind = "dans_main"  # posée sur main d'un geste (poser.py) : git, lui, ne relie pas les deux commits
         elif name in wts:
             kind = "active"  # tâche en cours, même sans commit
         elif ahead == 0:
@@ -127,7 +137,10 @@ def build_data():
             kind = "active"
         else:
             kind = "dormante"
-        a_pousser = reste_a_pousser(local, pushed, main_sha, summary)
+        a_pousser = 0 if kind == "dans_main" else reste_a_pousser(local, pushed, main_sha, summary)
+        if name in rejointes and not summary:
+            tete = github.fetch_pr_head(rejointes[name])
+            a_pousser = ahead = count_unpushed(local or head, main_sha, tete)
         item = {
             "nom": name, "tete": head[:12], "perimee": stale, "date": entry["date"], "type": kind,
             "avance": ahead, "retard": behind,
@@ -177,6 +190,7 @@ def build_data():
         "passees": historique.past_prs(closed, commits, on_main, releve.lire()),  # avant `commits` : pose leur `f`
         "commits": commits,
         "fusions": merged,
+        "points": points.ouverts(prs),
         "agents": cartes.agents_info(procs, codex_busy),
         "nouveaute": nouveaute.constater()["etat"] == "nouvelle",  # le détail : la route « outil »
     }

@@ -11,7 +11,7 @@ import { departDe } from './taches.js';
 import { plural } from './textes.js';
 
 // Pour l'agent : le nom du point, où, quoi, et la référence dont `atboard corrige` a besoin.
-const pointLine = (x) => `${x.titre} (${x.g})${x.ou ? ` — ${x.ou}` : ''}${x.texte && x.texte !== x.titre ? ` : ${x.texte}` : ''}${x.url ? ` — ${x.url}` : ''}${x.ref ? ` [réf. ${x.ref}]` : ''}`;
+export const pointLine = (x) => `${x.titre} (${x.g})${x.ou ? ` — ${x.ou}` : ''}${x.texte && x.texte !== x.titre ? ` : ${x.texte}` : ''}${x.url ? ` — ${x.url}` : ''}${x.ref ? ` [réf. ${x.ref}]` : ''}`;
 
 export function fixMessage(b, pts) {
   const r = b.pr.relecture || {}, old = pts.some((x) => x.vieux);
@@ -37,7 +37,7 @@ function repliesFor(b) {
   }
   if (open && ko.length) add(ko.length > 1 ? `Corriger les ${ko.length} bloquants` : `Corriger ${ko[0].id.startsWith('ci:') ? 'la CI' : ko[0].id === 'conflit' ? 'le conflit' : 'le bloquant'}`, '', ko);
   else if (open && pts.length) add(`Corriger ${plural(pts.length, 'point')}`, '', pts);
-  if (b.avance && !p && D.github) add('Ouvrir la PR', `Pousse ta branche et ouvre la PR en brouillon. Si le travail est fini, vérifie-le, passe-la en prête et attends la CI. ${BILAN}`);
+  if (b.avance && !p && !b.tache.rejointe && D.github) add('Ouvrir la PR', `Pousse ta branche et ouvre la PR en brouillon. Si le travail est fini, vérifie-le, passe-la en prête et attends la CI. ${BILAN}`);
   if (open && p.brouillon) add('Terminer', `Finis la tâche : termine ce qui reste, vérifie-le (les vérifications du projet, les tests des fichiers touchés), reprends main si ta branche a du retard, pousse, passe la PR en prête et attends la CI (${COMMANDE} pr-attendre), que tu corriges si elle échoue. ${BILAN}`);
   if (b.non_poussee && !live) add('Pousser', "Pousse tes commits, puis dis-moi en deux phrases ce qu'ils changent.");
   if (open && !p.conflit && num(b.retard) >= 20) add('Reprendre main', "Ta branche a du retard sur main : fusionne origin/main dedans (pas de rebase), règle les conflits, relance les vérifications des fichiers touchés et pousse. Dis-moi ensuite ce que main change pour ta tâche, s'il y a quelque chose.");
@@ -61,7 +61,8 @@ function repliesFor(b) {
 const DEPARTS = [
   ["Plan d'abord", "Avant d'écrire du code, propose-moi un plan : ce que tu changes, où, ce que ça risque. Quinze lignes au plus, puis attends mon accord."],
   ['Enquête', "Enquête seulement : ne modifie rien, n'ouvre pas de PR. Dis-moi la cause, ce qui le prouve et ce que tu proposes."],
-  ['Retouches', "Ce sont de petites retouches : une seule PR pour l'ensemble, sans élargir le sujet."]
+  ['Simple commit', "C'est un petit changement : un seul commit sur ta branche, poussé, sans PR et sans élargir le sujet."],
+  ['Avec une PR', "Ouvre une PR pour ce travail : en brouillon tant que ce n'est pas fini, prête ensuite."]
 ];
 export const sansDepart = (texte) => DEPARTS.reduce((t, [, phrase]) => t.replace(phrase, ''), texte || '').replace(/\n{3,}/g, '\n\n').trim(); // les mots du propriétaire
 

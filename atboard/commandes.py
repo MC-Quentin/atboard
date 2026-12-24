@@ -1,4 +1,4 @@
-"""Atboard — les tâches des agents d'un projet : une tâche = un worktree = une branche = une PR.
+"""Atboard — les tâches des agents d'un projet : une tâche = un worktree = une branche ; une réponse, un commit ou une PR.
 
   atboard tache "<consigne>" [--titre T] [--description D] [--nom N] [--compte C] [--modele M] [--effort E] [--joindre F]…
                                   lance un agent dans un worktree neuf, sur le compte choisi (Claude, ChatGPT, Mistral ou
@@ -32,6 +32,11 @@
   atboard clore <nom> [--attendre <s>]
                                   ferme la conversation si l'agent attend (s'il travaille : réessaie pendant <s> secondes) ;
                                   worktree et journal restent, `reprendre` la rouvre ; ce que l'agent a laissé tourner s'arrête
+  atboard terminer <nom>          retire une tâche qui a rendu sa réponse : sa conversation se ferme, son worktree s'en va ;
+                                  refusé tant qu'il y reste un commit non poussé, une modification ou une PR ouverte à elle
+  atboard rejoindre <N° de PR> [--tache N]
+                                  (agents) contribue à cette PR ouverte au lieu d'en ouvrir une autre : le worktree passe sur
+                                  sa tête ; avant d'avoir rien changé seulement
   atboard veille [--oui]          (minuteur) ferme de même les sessions où rien ne se passe depuis `[machine] veille` heures (à
                                   blanc sans --oui) ; un message les rouvre
   atboard pr-attendre [N° de PR]  (agents) attend la CI de la PR, puis la résume avec la dernière relecture
@@ -44,7 +49,8 @@
   atboard jetons                  ce que chaque compte (24 h, 7 jours) et chaque tâche ont consommé, en jetons et en coût
                                   équivalent API ; relève d'abord ce qui s'est ajouté (minuteur, 2 min)
   atboard deps [nom]              refait la préparation du worktree (ses dépendances), après un changement de paquets
-  atboard menage [--oui]          retire les worktrees dont la PR est fusionnée ou fermée (à blanc sans --oui)
+  atboard menage [--oui]          retire les worktrees dont la PR est fusionnée ou fermée, dont le commit est posé sur main,
+                                  ou qui n'ont rien à garder et se taisent depuis deux jours (à blanc sans --oui)
   atboard projet ajouter <compte/depot> [--nom N] [--dossier D]
                                   montre un dépôt GitHub de plus dans cette page : le clone s'il n'est pas là, écrit ses
                                   réglages, installe l'outil pour lui ; c'est ce que font les réglages de la page
@@ -90,6 +96,8 @@ COMMANDES = {
     "ecrire": "taches.lancement:cmd_ecrire",
     "interrompre": "taches.lancement:cmd_interrompre",
     "clore": "taches.lancement:cmd_clore",
+    "terminer": "taches.terminer:cmd_terminer",
+    "rejoindre": "taches.rejoindre:cmd_rejoindre",
     "veille": "taches.veille:cmd_veille",
     "apercu": "apercu.commande:cmd_apercu",
     "taches": "taches.liste:cmd_taches",

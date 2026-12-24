@@ -100,6 +100,7 @@ a.piece:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .cmds button:first-child{border-top:0}
 .cmds b{font-size:14px;font-weight:600}
 .cmds span{max-width:100%;font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cmds button[aria-selected="true"]{background:color-mix(in srgb,var(--accent) 16%,transparent)}
 .cmds button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 .quick button.autre{background:var(--surface-2);color:var(--muted)}
 /* Une tâche pas encore lancée : son titre se tape à sa place, les comptes à celle des onglets */

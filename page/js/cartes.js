@@ -2,10 +2,10 @@
 import { renderApercu, voirHtml } from './apercu.js';
 import { L, renderGraph } from './arbre.js';
 import { $, esc, num } from './base.js';
-import { aFaire, agentDe, attentesDe, auTravail, blockingOf, canWrite, convOf, isPreviewed, mergeable, neeLe, openOf, plusieurs, pointsOf, proprio, sessionLive, urlOf, voitDe, warmChip } from './branches.js';
+import { aFaire, agentDe, attendMoi, attentesDe, auTravail, blockingOf, bloquants, canWrite, contributeurs, convOf, isPreviewed, mergeable, neeLe, openOf, plusieurs, pointsOf, posable, proprio, sessionLive, terminable, urlOf, voitDe, warmChip } from './branches.js';
 import { franc, GENRES } from './attente.js';
 import { compteOuvert, niveau, renderCompte, VIEUX } from './comptes.js';
-import { coutTexte, marque, sansCout } from './conso.js';
+import { coutTexte, marque, neufs, sansCout } from './conso.js';
 import { D } from './etat.js';
 import { refreshFiche } from './fiche.js';
 import { merging } from './fusion.js';
@@ -16,6 +16,7 @@ import { machineTile, renderMachine, seul } from './machine.js';
 import { renderMiseAJour } from './miseajour.js';
 import { reelTexte } from './modele.js';
 import { renderOutil } from './outil.js';
+import { ouvertsHtml } from './ouverts.js';
 import { renderPastille } from './parametres.js';
 import { APERCU, APP, COMPTES, connecteurDe, CONNECTEURS, estClaude, PRETS, relecteur, RISK, RISQUE } from './reglages.js';
 import { age, descOf, fullDate, hhmm, jetons, parseSubj, plural, rel, short, titleOf } from './textes.js';
@@ -92,8 +93,9 @@ function workSteps(b) {
   const [cls, texte, , title] = agentDe(b);
   add('Agent', cls, texte, title);
   add('Commits', k ? 'wait' : n ? 'ok' : 'off', k ? `${k} à pousser` : n || 'Aucun');
-  add('PR', p ? 'wait' : 'off', p ? 'Brouillon' : D.github ? 'Pas encore' : '—');
-  add('Fusion', 'off', 'Pas encore');
+  if (p) { add('PR', 'wait', 'Brouillon'); add('Fusion', 'off', 'Pas encore'); }
+  else if (b.tache && b.tache.rejointe) add('PR', 'ok', `#${num(b.tache.rejointe)}`, "Elle contribue à la PR d'une autre tâche");
+  else if (n) add('Sur main', posable(b) ? 'ok' : 'off', !D.github ? '—' : posable(b) ? 'À poser' : 'Pas encore', "Sans PR : son changement se pose sur main d'un geste"); // sans commit, rien n'est à livrer
   return out;
 }
 
@@ -123,7 +125,7 @@ function stepsOf(b) {
   else if (p.conflit) add('Fusion', travaille ? 'wait' : 'ko', travaille ? 'En correction' : 'Conflit', 'Conflit avec main');
   else if (mergeable(b) && num(b.a_pousser)) add('Fusion', 'wait', 'À pousser', `${plural(num(b.a_pousser), 'commit')} que GitHub n'a pas`);
   else if (mergeable(b) && travaille) add('Fusion', 'off', "Après l'agent", "Son tour n'est pas fini : cette version va peut-être changer");
-  else if (mergeable(b)) add('Fusion', apres ? 'off' : 'ok', apres ? 'Après aperçu' : 'Prête');
+  else if (mergeable(b)) add('Fusion', apres ? 'off' : bloquants(b) ? 'wait' : 'ok', apres ? 'Après aperçu' : bloquants(b) ? 'À confirmer' : 'Prête', bloquants(b) ? 'Sa relecture a des points bloquants ouverts' : '');
   else add('Fusion', 'off', 'Pas encore');
   return out;
 }
@@ -153,6 +155,9 @@ export function branchChips(b) {
   if (open) h += riskChip(p);
   else if (p) h += `<span class="chip">PR ${p.etat === 'MERGED' ? 'fusionnée' : 'fermée'}</span>`;
   if (b.non_poussee && open && !p.brouillon) h += `<span class="chip wait">${plural(num(b.a_pousser) || 1, 'commit')} à pousser</span>`; // avant, l'étape « Commits » le dit
+  const autres = open ? contributeurs(p) : [], cible = b.tache && b.tache.rejointe && D.branches.find((x) => x.pr && x.pr.numero === b.tache.rejointe);
+  if (autres.length) h += `<button class="chip" data-branch="${esc(autres[0].nom)}">${plural(autres.length + 1, 'conversation')}</button>`;
+  if (cible) h += `<button class="chip acc" data-branch="${esc(cible.nom)}">Pour la PR #${num(cible.pr.numero)}</button>`;
   if (isPreviewed(b.tete) && !plusieurs()) h += '<span class="chip ko">En aperçu</span>';
   h += warmChip(b);
   return h;
@@ -165,7 +170,7 @@ function porteHtml(b) {
   const ne = neeLe(b), j = (b.tache || {}).jetons, qui = [ne && age(ne), reelTexte(convOf(b))].filter(Boolean).join(' · ');
   if (!b.compte && !j) return '';
   return `<div class="porte">${marque(b.compte)}<span class="qui"${ne ? ` title="Ouverte ${esc(fullDate(ne))}"` : ''}>${esc(qui)}</span>` +
-    (j ? `<button class="conso" data-onglet="details" data-nom="${esc(b.nom)}" aria-label="Consommation : ${sansCout(j) ? '' : `${jetons(num(j.traites))} jetons, `}${coutTexte(j)}">${sansCout(j) ? '' : `${jetons(num(j.traites))} · `}<b>${coutTexte(j)}</b></button>` : '') + '</div>';
+    (j ? `<button class="conso" data-onglet="details" data-nom="${esc(b.nom)}" title="Jetons neufs : lus une première fois, ou écrits. Le cache relu est à part." aria-label="Consommation : ${sansCout(j) ? '' : `${jetons(neufs(j))} jetons neufs, `}${coutTexte(j)}">${sansCout(j) ? '' : `${jetons(neufs(j))} · `}<b>${coutTexte(j)}</b></button>` : '') + '</div>';
 }
 
 export const branchMeta = (b) => [b.pr && '#' + num(b.pr.numero), auteurDe(b), num(b.avance) ? `${plural(num(b.avance), 'commit')}, ${num(b.avance) > 1 ? 'dernier ' : ''}${rel(b.date)}` : 'Aucun commit'].filter(Boolean).map(esc).join(' · ');
@@ -182,7 +187,7 @@ function bilanHtml(b) {
 // Ce qu'il attend, par son nom : une question ou une autorisation de Claude Code, à défaut la question qui finit son message.
 function demandeHtml(b) {
   const c = convOf(b) || {}, [d, ...autres] = attentesDe(b);
-  if (!d) return c.question ? `<div class="ask">${esc(c.question)}</div>` : '';
+  if (!d) return c.question ? `<div class="ask"><b>Attend ta réponse</b>${esc(c.question)}</div>` : '';
   const quoi = d.genre === 'question' ? esc(d.extrait || c.question) : `<code>${franc(d.extrait)}</code>`;
   return `<div class="ask"><b>${[GENRES[d.genre], d.genre === 'question' ? '' : d.nom, autres.length ? `1 sur ${autres.length + 1}` : ''].filter(Boolean).map(esc).join(' · ')}</b>${d.extrait || c.question ? quoi : ''}</div>`;
 }
@@ -192,8 +197,13 @@ function cardActions(b) {
   // Une demande se lit en entier avant qu'on y réponde : la carte mène à elle, elle n'autorise rien.
   if (d && (d.id || d.genre === 'question')) btns.push(`<button class="btn" data-onglet="conversation" data-nom="${name}">${d.genre === 'question' ? 'Répondre' : 'Lire la demande'}</button>`);
   else if ((convOf(b) || {}).detail === 'autorisation' && url) btns.push(`<a class="btn" href="${esc(url)}" target="_blank" rel="noopener">Autoriser ${ICON.ext}</a>`);
-  if (mergeable(b) && !auTravail(b) && !num(b.a_pousser)) btns.push(`<button class="btn ${btns.length ? 'sec' : ''}" data-merge="${name}" data-tete="${esc(b.pr.tete)}">${ICON.merge}Fusionner</button>`);
+  else if ((convOf(b) || {}).question && canWrite(b)) btns.push(`<button class="btn" data-onglet="conversation" data-nom="${name}">Répondre</button>`);
+  const fusion = mergeable(b) && !auTravail(b) && !num(b.a_pousser), bouton = () => btns.push(`<button class="btn ${btns.length ? 'sec' : ''}" data-merge="${name}" data-tete="${esc(b.pr.tete)}">${ICON.merge}Fusionner</button>`);
+  if (fusion && !bloquants(b)) bouton();
+  if (posable(b)) btns.push(`<button class="btn ${btns.length ? 'sec' : ''}" data-poser="${name}" data-tete="${esc(b.tete)}">${ICON.merge}Poser sur main</button>`);
+  if (terminable(b)) btns.push(`<button class="btn sec" data-terminer="${name}">Terminer</button>`);
   if (pts.length && canWrite(b)) btns.push(`<button class="btn ${btns.length ? 'sec' : ''}" data-onglet="points" data-nom="${name}">${ICON.fix}Corriger · ${pts.length}</button>`);
+  if (fusion && bloquants(b)) bouton(); // après « Corriger » : possible, pas conseillé
   if (APERCU && b.avance && !b.perimee) btns.push(voirHtml(b.tete, btns.length ? 'sec' : ''));
   // La conversation est toujours à un geste ; le reste de la fiche s'ouvre en touchant la carte.
   btns.push(proprio() && b.tache ? `<button class="btn sec more" data-onglet="conversation" data-nom="${name}" aria-label="Conversation">${ICON.chat}</button>`
@@ -203,12 +213,13 @@ function cardActions(b) {
 
 function renderBranches() {
   const active = D.branches.filter((b) => b.type === 'active')
-    .sort((a, b) => (b.pr && b.pr.etat === 'OPEN') - (a.pr && a.pr.etat === 'OPEN') || b.date - a.date);
+    .sort((a, b) => attendMoi(b) - attendMoi(a) || (b.pr && b.pr.etat === 'OPEN') - (a.pr && a.pr.etat === 'OPEN') || b.date - a.date); // ce qui attend le propriétaire d'abord
+  const attendent = active.filter(attendMoi).length;
   const others = D.branches.filter((b) => ['dormante', 'livraison', 'fermee'].includes(b.type));
-  let h = `<h2>En cours <small>${active.length || ''}</small></h2>`;
+  let h = `<h2>En cours <small>${active.length || ''}${attendent ? ` · <span class="attend">${attendent > 1 ? `${attendent} t'attendent` : "1 t'attend"}</span>` : ''}</small></h2>`;
   if (!active.length) h += '<div class="card"><div class="empty">Aucune branche en cours</div><div class="actions"><button class="btn" data-act="task">Nouvelle tâche</button></div></div>';
   for (const b of active) {
-    h += `<div class="card tap lane" style="--lane:${L ? L.color[b.nom] || 'var(--grey)' : 'var(--grey)'}" data-branch="${esc(b.nom)}">
+    h += `<div class="card tap lane${attendMoi(b) ? ' attend' : ''}" style="--lane:${L ? L.color[b.nom] || 'var(--grey)' : 'var(--grey)'}" data-branch="${esc(b.nom)}">
       ${porteHtml(b)}<div class="title">${esc(titleOf(b))}</div>
       <div class="meta">${branchMeta(b)}</div>
       ${descOf(b) ? `<div class="desc">${esc(descOf(b))}</div>` : ''}
@@ -219,15 +230,16 @@ function renderBranches() {
   }
   if (others.length) {
     const kind = { dormante: 'dormante', fermee: 'PR fermée' };
-    h += `<details class="others"><summary>Autres branches (${others.length})</summary><div class="card" style="padding:0">` +
+    h += `<details class="others" data-garde="branches"><summary>Autres branches (${others.length})</summary><div class="card" style="padding:0">` +
       others.map((b) => `<div class="line-item" data-branch="${esc(b.nom)}"><div class="grow"><div class="n">${esc(titleOf(b))}</div>
         <div class="m">${b.tache && b.tache.titre || b.pr ? esc(short(b.nom)) + ' · ' : ''}${esc(livraisonDite(b) || kind[b.type])} · ${rel(b.date)}${b.type === 'livraison' ? '' : ` · ${plural(num(b.avance), 'commit')} hors de main`}</div></div>
         ${APERCU ? voirHtml(b.tete, 'sec sm', 'Voir', false) : ''}</div>`).join('') + '</div></details>';
   }
+  h += ouvertsHtml();
   const el = $('#encours');
   if (h === renderBranches.html) return; // rien de neuf : ce qu'on touche ou lit ne saute pas
   renderBranches.html = h;
-  const open = el.querySelector('details.others')?.open;
+  const ouverts = [...el.querySelectorAll('details[data-garde]')].filter((x) => x.open).map((x) => x.dataset.garde);
   el.innerHTML = h;
-  if (open) el.querySelector('details.others').open = true;
+  for (const x of el.querySelectorAll('details[data-garde]')) x.open = ouverts.includes(x.dataset.garde);
 }

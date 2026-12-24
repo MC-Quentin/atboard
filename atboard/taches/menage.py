@@ -5,9 +5,8 @@ import time
 
 from atboard import conversations
 from atboard.captures import images
-from atboard.pr import github
 from atboard.socle import depot, modules, reglages, systeme
-from atboard.taches import depart, registre, worktrees
+from atboard.taches import depart, trouver, worktrees
 
 
 def cmd_menage(argv):
@@ -19,10 +18,11 @@ def cmd_menage(argv):
         if systeme.session_alive(path, procs):
             kept.append(f"{name} (session active)")
             continue
-        state = github.pr_state(branch) if branch else None
+        state = (trouver.pr_de(name, branch) or {}).get("state") if branch else None
         dirty = worktrees.dirty_files(path)
-        reg = registre.reg_read(name)
-        age_h = (time.time() - os.stat(path).st_mtime) / 3600
+        # Le dossier ne vieillit pas avec la conversation : une question posée hier dans une tâche de trois jours la garde.
+        dernier = (conversations.resume(path, False) or {}).get("dernier") or 0
+        muette_h = (time.time() - max(os.stat(path).st_mtime, dernier)) / 3600
         # Fusionnée ou fermée, la branche peut garder des commits jamais poussés : la session se ferme maintenant seule
         # après la fusion, plus rien d'autre ne les protège.
         lost = worktrees.commits_only_here(path) if state in ("MERGED", "CLOSED") and not dirty else 0
@@ -31,14 +31,14 @@ def cmd_menage(argv):
             continue
         if state in ("MERGED", "CLOSED") and not dirty:
             why = f"PR {'fusionnée' if state == 'MERGED' else 'fermée'}"
-        elif state is None and not dirty and depot.git("rev-list", "--count", "origin/main..HEAD", cwd=path, check=False) == "0" and age_h > 48:
-            why = "vide (aucun commit, aucune modification) depuis 2 jours"
+        elif state is None and not dirty and muette_h > 48 and worktrees.rien_a_elle(name, path):
+            why = "rien à garder (ni commit à elle, ni modification), et muette depuis 2 jours"
         else:
             kept.append(f"{name} ({'PR ' + {'OPEN': 'ouverte', 'MERGED': 'fusionnée', 'CLOSED': 'fermée'}.get(state, state) if state else 'pas de PR'}{', modifications non commitées' if dirty else ''})")
             continue
         if really:
             conversations.restes.balayer(path)
-            worktrees.remove_worktree(path, force_branch=state in ("MERGED", "CLOSED"))
+            worktrees.remove_worktree(path, force_branch=True)  # rien n'arrive ici sans être sur GitHub
         removed.append(f"{name} — {why}")
     depot.git("worktree", "prune", check=False)
     if really:
