@@ -43,10 +43,11 @@ l'étiquette `vX.Y.Z` que pose « Monter une version » ; le fichier `VERSION` n
   déjà servie se rend tout de suite ; demandée deux fois, elle ne se prépare qu'une.
 - « Voir » dit avant le clic où en est la version : prête, en construction, construite d'avance, ou à construire. Les aperçus ouverts
   se lisent et se ferment depuis la page.
-- Sur un ordinateur, les tâches en cours se lisent sur deux colonnes, et l'historique défile dans sa case.
-- L'historique a deux colonnes : l'arbre des branches, et la liste des PR et des commits, qui garde sa largeur quel que soit leur
-  nombre. Sur un téléphone, l'arbre montre quatre branches et glisse de côté pour les autres ; « +3 › » dit combien il en reste.
-  Sur un ordinateur, il montre au bout de chaque branche la conversation qui la porte et où en est son agent.
+- Sur un ordinateur, la page a trois colonnes égales, qui commencent à la même hauteur et défilent chacune dans sa case : les tâches
+  en cours, l'arbre des branches, la liste des PR et des commits. L'arbre et la liste défilent ensemble, un commit à la même hauteur
+  des deux côtés ; survoler ou toucher l'un vaut pour l'autre. Un rangement déjà choisi garde son ordre et fait sa place à l'arbre.
+- Sur une tablette et un téléphone, l'arbre est à gauche de la liste, dans la même case, et la liste garde sa largeur quel que soit le
+  nombre de branches. Un téléphone en montre quatre et glisse de côté pour les autres ; « +3 › » dit combien il en reste.
 - Les réponses rapides (« Que regarder ? », « Faire le point »…) ne sont plus sur les cartes, seulement dans la conversation.
 - Plusieurs projets sur une page (`[page] chez`) : le nom du projet devient un menu, chaque projet garde son installation, et
   la commande d'une version installée trouve ses réglages quel que soit le dossier courant.
