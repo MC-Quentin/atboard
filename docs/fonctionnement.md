@@ -346,7 +346,7 @@ sert pas. Aucune commande ne le fait depuis un terminal ou la session d'un agent
 
 ## La mise à jour du projet
 
-La carte « Mise à jour » de la page principale compare `main` à ce que le projet a en service. S'il a un module qui dit ses `livraisons`,
+« Mise à jour », dans le repère collé au-dessus de l'historique, compare `main` à ce que le projet a en service. S'il a un module qui dit ses `livraisons`,
 c'est le commit en production, et la suite est la fenêtre « Livraison » (`atboard/versions/livrer.py`). Sinon, c'est sa dernière étiquette
 `vX.Y.Z`, demandée à GitHub toutes les cinq minutes tant qu'une page est ouverte, si le compte de la machine peut pousser dans le dépôt.
 

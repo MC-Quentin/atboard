@@ -1,7 +1,11 @@
-/* La mise à jour du projet : ce qu'elle apporte, dans la carte de la page et dans sa fenêtre, et le numéro à choisir. */
+/* La mise à jour du projet : l'indication, au bout du repère de l'historique ; sa fenêtre, ce qu'elle apporte et le numéro à choisir. */
+#maj{flex:none;margin-right:14px}
+#maj:empty{display:none}
+.hist.seule #maj{margin-right:16px}
+#maj .chip{position:relative}
+#maj .chip::before{content:"";position:absolute;inset:-6px -5px} /* au doigt : toute la hauteur du repère */
+#maj .tourne{width:10px;height:10px}
 .nouveautes{margin:10px 0 14px;padding:0 0 0 18px;font-size:14px;line-height:1.5}
-.outil .nouveautes li{white-space:normal}
-.outil .chip .tourne{width:10px;height:10px}
 .note.ko{color:var(--ko)}
 .niveaux{display:grid;gap:6px;min-width:0;margin:0;padding:0;border:0}
 .niveaux legend{padding:0 0 8px;font-size:15px;font-weight:600}

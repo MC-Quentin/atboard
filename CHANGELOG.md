@@ -29,9 +29,9 @@ l'étiquette `vX.Y.Z` que pose la publication d'une version ; le fichier `VERSIO
   La consigne demande à l'agent de n'essayer que ce qu'il touche, et la suite entière une fois.
 - « Réglages », « Version » liste toutes les versions publiées d'Atboard ; chacune se déroule sur ses nouveautés, avec le lien de chaque PR.
   Celle qui est en service est marquée, comme celles qui sont plus récentes.
-- « Mise à jour », sur la page principale : la carte paraît dès que `main` a une PR de plus que ce que ton projet a en production, ou que sa
-  dernière version, et mène à la livraison ou à la publication de la suivante.
-- « Monter une version » quitte les réglages pour cette carte, et vaut maintenant pour tout projet qui publie des versions `vX.Y.Z`,
+- « Mise à jour · 2 PR », au-dessus de la liste des commits et des PR, à côté de la version de ce qu'on lit : elle paraît dès que `main` a une
+  PR de plus que ce que ton projet a en production, ou que sa dernière version, et mène à la livraison ou à la publication de la suivante.
+- « Monter une version » quitte les réglages pour cette place, et vaut maintenant pour tout projet qui publie des versions `vX.Y.Z`,
   plus seulement pour celui de l'outil.
 
 ## 0.3.1 — 2026-12-24

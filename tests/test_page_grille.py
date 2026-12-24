@@ -71,11 +71,6 @@ class Origine(unittest.TestCase):
             vue = jouer("attente", largeur)["vue"]
             self.assertEqual(vue, [*D_ORIGINE[largeur][:4], ["main", "m", *main], ["outil", "m", *outil], *D_ORIGINE[largeur][6:]])
 
-    def test_la_mise_a_jour_du_projet_a_sa_rangee_sans_rien_changer_de_cote(self):
-        for largeur, colonnes in ((ORDINATEUR, 12), (TABLETTE, 8), (TELEPHONE, 4)):
-            vue = jouer("maj", largeur)["vue"]
-            self.assertEqual(vue, [*D_ORIGINE[largeur][:6], ["maj", "x" if largeur == TABLETTE else "g", 1, colonnes], *D_ORIGINE[largeur][6:]])
-
     def test_un_apercu_se_glisse_sans_rien_changer_de_cote(self):
         vue = jouer("apercu", ORDINATEUR)["vue"]
         self.assertEqual(vue, [*D_ORDINATEUR[:6], ["apercu", "t", 1, 12], *D_ORDINATEUR[6:]])
@@ -115,7 +110,7 @@ class Caler(unittest.TestCase):
 
 @unittest.skipUnless(NODE, "node absent")
 class Organiser(unittest.TestCase):
-    ORDRE = [*AGENTS, "main", "outil", "maj", "apercu", "encours", "arbre", "historique"]
+    ORDRE = [*AGENTS, "main", "outil", "apercu", "encours", "arbre", "historique"]
 
     def test_une_taille_se_touche_et_se_retient_pour_cet_ecran(self):
         vu = jouer("taille", ORDINATEUR, {"telephone": [["encours", "g"]]})
@@ -131,7 +126,7 @@ class Organiser(unittest.TestCase):
 
     def test_les_fleches_deplacent_sans_perdre_la_poignee(self):
         vu = jouer("clavier", TABLETTE)
-        montres = [x for x in self.ORDRE if x not in ("maj", "apercu", "arbre")]  # une case vide se franchit sans qu'on la voie
+        montres = [x for x in self.ORDRE if x not in ("apercu", "arbre")]  # une case vide se franchit sans qu'on la voie
         self.assertEqual(vu["avance"], [[*montres[:6], "historique", "encours"], "encours", "En cours : 8 sur 8"])
         self.assertEqual((vu["bout"], vu["recule"]), (vu["avance"][0], montres))
 
