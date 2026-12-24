@@ -10,12 +10,12 @@ import os
 import re
 
 from atboard.conversations import transcription
-from atboard.socle import commun
+from atboard.socle import cache, commun
 
 IDENT = re.compile(r"^[A-Za-z0-9_-]{1,80}$")
 GARDES = 40  # au-delà, les plus anciens ne se listent plus
 QUEUE = 1 << 20  # de quoi trouver sa dernière action
-_DEBUTS = {}  # {journal: heure de sa consigne}
+_DEBUTS = cache.Recents(1000)  # {journal: heure de sa consigne}
 
 
 def _fiches(journal):
@@ -57,7 +57,7 @@ def _debut(fichier):
     """L'heure de sa consigne : avant elle, son journal recopie des messages de la conversation, à leur heure à eux."""
     if fichier not in _DEBUTS:
         with contextlib.suppress(OSError), open(fichier, "rb") as f:
-            for ligne in f.read(transcription.BLOC).split(b"\n"):
+            for ligne in f.readlines(transcription.BLOC):
                 with contextlib.suppress(ValueError, AttributeError):
                     if b'"user"' in ligne and (e := json.loads(ligne)).get("type") == "user":
                         _DEBUTS[fichier] = commun.epoch(e.get("timestamp")) or 0

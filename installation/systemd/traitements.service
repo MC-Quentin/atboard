@@ -8,6 +8,8 @@ Type=simple
 User=root
 Environment=HOME=@DOMICILE@
 Environment=ATBOARD_CONFIG=@CONFIG@
+# Chaque demande a son fil : sans borne, la libc donne à chacun sa réserve de mémoire (jusqu'à 8 par cœur) et ne la rend pas.
+Environment=MALLOC_ARENA_MAX=2
 # Écoute la socket @SOCKET_MACHINE@ : le service la crée pour le groupe @GROUPE@, celui de nginx, et pour lui seul.
 RuntimeDirectory=@RUN_MACHINE@
 RuntimeDirectoryMode=0711
