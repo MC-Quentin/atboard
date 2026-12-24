@@ -19,8 +19,8 @@ Trois gardes, dans cet ordre ; aucune écriture ne passe sans elles :
                     `reglages.ACCES_ROLE`) : quand tout compte du projet entre, cela aussi est au propriétaire
 
 Plusieurs projets sur la page (socle/voisins.py) : `?projet=<préfixe>`, sur n'importe laquelle de ces adresses, mène au service de
-cette installation-là, qui refait lui-même les trois gardes ; sans session valide, aucun préfixe ne dit s'il existe. Un projet qui a sa
-propre adresse : la page y renvoie (302), le reste est refusé (410).
+cette installation-là, qui refait lui-même les trois gardes ; sans session valide, aucun préfixe ne dit s'il existe. D'un projet qui a sa
+propre adresse, rien n'est dit, même avec une session.
 
 Sans session : la page elle-même, qui ne porte aucune donnée, et de quoi ouvrir une session.
   GET  /                          la page (page/index.html)
@@ -320,7 +320,6 @@ class Handler(serveur.Reponses):
                 payload["apercu"] = apercus.constater()
                 payload["moi"] = {"vue": acces.cookie_value(self.headers.get("Cookie"), apercus.VUE) or None, "proprietaire": proprietaire}
                 payload["modeles"] = {compte: comptes.modeles(compte) for compte in comptes.tous()}
-                payload["projets"] = voisins.projets()  # avec la session, jamais dans js/installation.js : la page nue ne dit pas qui vit ici
                 payload["outil"], payload["page"] = version.constater(), page.contenu()[0]
                 # Une mise à jour en route : la page va se taire un instant, ce n'est pas une panne. Le numéro dit ensuite à celle qui est ouverte de se recharger.
                 payload["mise_a_jour"], payload["version"] = miseajour.GESTE.en_cours(), reglages.VERSION

@@ -123,7 +123,7 @@ Ce qui se lit **sans session**, depuis les réseaux autorisés seulement :
   son nom. Le texte des consignes et des conversations n'y est pas. Mais le nom d'une tâche lancée sans
   titre résume sa consigne, ou en reprend les premiers mots : donne un titre quand son sujet ne doit pas se lire ainsi.
 
-Les données du projet, les conversations, la liste des autres projets de la machine et toutes les actions exigent une session.
+Les données du projet, les conversations et toutes les actions exigent une session.
 
 Si l'outil sert aussi l'app de ton projet (`[apercu] main`), elle s'ouvre à une **autre origine** : le code d'un commit
 ne peut ni lire la page, ni déclencher ses actions. Une faille se signale en privé : [SECURITY.md](SECURITY.md).
@@ -217,9 +217,8 @@ La règle est simple : la page d'un projet est **toujours** au sous-domaine `dev
   défaut, l'outil prend celui que Let's Encrypt (certbot) range dans `/etc/letsencrypt/live/dev.<domaine>/`. Un autre
   se nomme par `[page] certificat` et `cle`.
 
-Plusieurs projets sur la même machine ont chacun leur adresse, et le nom du projet, en tête de la page, est le menu qui mène de
-l'un à l'autre. Un projet sans domaine se montre dans la page d'un autre
-([MODE_EMPLOI.md](MODE_EMPLOI.md), « Les projets de la machine »).
+Plusieurs projets sur la même machine ont chacun leur adresse, leur mot de passe et leur page, et aucune ne propose ni ne liste les
+autres. Un projet sans domaine peut se montrer dans la page d'un autre ([MODE_EMPLOI.md](MODE_EMPLOI.md), « Les projets de la page »).
 
 nginx écoute sur le port 443 pour la page. Le port 80 renvoie vers https et sert le dossier que certbot utilise pour
 renouveler un certificat. Si l'outil sert l'app de ton projet, elle est sur un second port (8443 par défaut).

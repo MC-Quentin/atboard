@@ -422,15 +422,15 @@ que les journaux des programmes portent encore.
 
 Le carré de la machine dit « Calme », « Chargée » ou « Saturée », et déroule ce qui y tourne.
 
-## Les projets de la machine
+## Les projets de la page
 
-Le nom du projet, dans l'en-tête, est aussi le menu des autres. Choisir un projet qui a son domaine ouvre son adresse,
-`https://dev.<domaine>`, dans le même onglet ; un projet sans domaine s'ouvre dans la page où il est montré. La première fois, chaque
-adresse demande son mot de passe : la page de connexion dit de quel projet il s'agit.
+Chaque projet qui a son domaine a sa page, `https://dev.<domaine>`, et son mot de passe. Une page ne propose ni ne liste les projets qui
+ont la leur : garde leurs adresses dans tes favoris.
 
-« Réglages », « Projets » les liste aussi. En ajouter un, à cette page, demande son dépôt GitHub (`compte/depot`, ou son
+Un projet sans domaine peut se montrer dans la page d'un autre. « Réglages », « Projets » liste ceux de cette page, et les ouvre. Qui a une
+session sur cette page les ouvre tous. En ajouter un demande son dépôt GitHub (`compte/depot`, ou son
 adresse), dont la branche principale s'appelle `main`. L'outil le clone à côté de celui de ce projet, ou prend le clone qui y est déjà,
-écrit ses réglages avec tes comptes, et pose ses services ; la page se recharge alors, et le menu du nom du projet le propose. Il
+écrit ses réglages avec tes comptes, et pose ses services ; la page se recharge alors, et ce volet le propose. Il
 naît sans session depuis l'app Claude (`capacite = 0`) : c'est un réglage de son fichier, comme sa CI (`[pr] ci_requise`).
 
 Claude Code demande une fois par compte de faire confiance à un dossier : ouvre `claude` dans le dépôt du nouveau projet avant
@@ -450,7 +450,7 @@ atboard projet retirer mon-projet
 Un projet montré dans la page d'un autre peut avoir la sienne dès qu'il a un domaine. Il garde son préfixe, donc ses tâches, ses
 conversations et son historique ; ses agents continuent. Dans cet ordre, avec `example.com` pour domaine et `second` pour préfixe :
 
-1. **Les versions.** Mets les deux installations à jour : la page qui le montre doit savoir mener à son adresse.
+1. **Les versions.** Mets les deux installations à jour.
 2. **Le DNS.** `dev.example.com` mène à la machine, par une adresse que tes appareils peuvent joindre.
 3. **Le certificat** de `dev.example.com`. L'outil le cherche dans `/etc/letsencrypt/live/dev.example.com/` ; un autre se nomme par
    `[page] certificat` et `cle`.
@@ -466,7 +466,7 @@ conversations et son historique ; ses agents continuent. Dans cet ordre, avec `e
 
    Tant que `chez` était là, `[acces]` et le reste de `[page]` n'étaient pas lus dans ce fichier : ils le sont maintenant. Reprends de
    l'autre fichier ce qui vaut aussi pour celui-ci (`[page] reseaux` et `machine`, `[acces]` si la session est celle de ton projet). Dès
-   que ce fichier est écrit, le menu de l'autre page mène à la nouvelle adresse : enchaîne avec la suite.
+   que ce fichier est écrit, l'autre page ne montre plus ce projet : enchaîne avec la suite.
 5. **Le mot de passe** de ce projet, une fois `chez` retiré (avant, la commande changerait celui de l'autre page) :
 
    ```bash
@@ -487,10 +487,10 @@ conversations et son historique ; ses agents continuent. Dans cet ordre, avec `e
    ATBOARD_CONFIG=/etc/atboard/second.toml python3 installation/rendre.py --sortie /tmp/modele --nginx
    ```
 
-7. **Ouvre** `https://dev.example.com`, connecte-toi, et reviens par le menu.
+7. **Ouvre** `https://dev.example.com`, connecte-toi, et garde cette adresse dans tes favoris.
 
 Les comptes ajoutés ou réglés dans l'autre page sont recopiés pour ce projet ; ensuite, chacun règle les siens. L'ancien lien
-(`?projet=second`) mène à la nouvelle adresse pour qui a une session sur l'ancienne page.
+(`?projet=second`) ne mène plus à rien : l'autre page ne dit pas où est parti le projet.
 
 **Ce qui ne suit pas**, parce que le navigateur le garde par adresse : la session, le rangement de la grille, un message en cours
 d'écriture que le service n'avait pas encore gardé, le compte choisi pour la prochaine tâche, ce qui était déjà vu. Les brouillons

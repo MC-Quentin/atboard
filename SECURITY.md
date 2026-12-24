@@ -45,7 +45,7 @@ Ces points sont voulus, et dits dans la documentation. Ils restent des limites �
 - **La v0.1 tourne en root**, agents compris. Tourner sans root est prévu.
 - **Sans session, depuis les réseaux autorisés**, se lisent : la page sans donnée, ses réglages d'affichage
   (`js/installation.js`) et ce qui tourne sur la machine (`/traitements.json`), sessions d'agents des autres projets
-  comprises, par leur nom. La liste de ces projets et leurs adresses exigent une session.
+  comprises, par leur nom. À part cela, une page ne dit rien d'un projet qui a sa propre adresse, même avec une session.
 - **« Mettre à jour » exécute en root le code du dépôt de l'outil**, à l'étiquette de la version choisie, comme le ferait
   `git pull` puis `./install.sh`. Qui peut pousser dans ce dépôt peut donc publier ce que tu installeras.
 - **Un module du projet** tourne avec les droits de l'outil : c'est du code que le propriétaire a choisi de brancher.

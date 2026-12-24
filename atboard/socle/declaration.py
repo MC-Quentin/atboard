@@ -27,7 +27,7 @@ def pour_la_page():
     return {
         "version": reglages.VERSION,
         "projet": reglages.PROJET,
-        # Montré dans la page d'un autre projet : lequel, et quels autres vivent ici, ne se dit qu'avec une session (versions/service.py).
+        # Montré dans la page d'un autre projet : lequel ne se dit pas ici, cette réponse se lit sans session.
         "chez": bool(reglages.CHEZ),
         "hote": reglages.HOTE,
         "machine": reglages.MACHINE_NOM,

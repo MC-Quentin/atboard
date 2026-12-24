@@ -13,7 +13,7 @@ export const VERSION = I.version || '';
 export const PROJET = I.projet || '';
 // L'adresse d'une demande au service : un projet montré dans la page d'un autre se nomme à chaque fois (socle/voisins.py).
 export const vers = (chemin) => (I.chez ? `${chemin}${chemin.includes('?') ? '&' : '?'}projet=${encodeURIComponent(I.prefixe)}` : chemin);
-export const ICI = I.prefixe || 'atboard';
+const ICI = I.prefixe || 'atboard';
 export const NOM_MACHINE = I.machine || 'Machine'; // le nom du carré de la machine, dans le bandeau
 export const COMMANDE = I.commande || 'atboard'; // la commande de l'outil sur cette installation, telle qu'un agent l'écrit
 // Le nom de ce que le navigateur garde pour la page (brouillons, dernier commit vu…) : au préfixe de l'installation.
