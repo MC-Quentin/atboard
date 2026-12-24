@@ -80,7 +80,7 @@ class Documentation(unittest.TestCase):
         guide = self.textes["docs/modules.md"]
         for mot in (*modules.POINTS, *modules.ORIGINES, *modules.CAPACITES):
             self.assertIn(f'`"{mot}"`', guide)
-        for fonction in ("commande", "brancher", "route", "declarer"):
+        for fonction in ("commande", "brancher", "route", "declarer", "livraison"):
             self.assertIn(f"modules.{fonction}(", guide)
 
 

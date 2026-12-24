@@ -47,6 +47,9 @@
                                   réglages, installe l'outil pour lui ; c'est ce que font les réglages de la page
   atboard projet retirer <préfixe>
                                   retire un projet ajouté ainsi ; son dépôt, ses worktrees et son état restent
+  atboard livraison [verifier <commit>]
+                                  ce qui est en production et ce qui reste à livrer ; verifier : (agents) cette mise à jour
+                                  préparée depuis la page vaut-elle encore ? refuse si main ou la production ont bougé
   atboard sync-main               (minuteur) ramène le dépôt principal sur origin/main sans toucher au travail en cours
   atboard acces                   choisit le mot de passe de la page (mode d'accès « proprietaire ») ; rien n'en est gardé
                                   que son empreinte
@@ -93,6 +96,7 @@ COMMANDES = {
     "menage": "taches.menage:cmd_menage",
     "sync-main": "taches.synchro:cmd_sync_main",
     "installer": "outil.installer:cmd_installer",
+    "livraison": "versions.livrer:cmd_livraison",
     "acces": "versions.mot_de_passe:cmd_acces",
     "projet": "outil.projets:cmd_projet",
     "mettre-a-jour": "outil.miseajour:cmd_mettre_a_jour",

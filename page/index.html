@@ -29,6 +29,7 @@
 <link rel="stylesheet" href="styles/connexions.css">
 <link rel="stylesheet" href="styles/parametres.css">
 <link rel="stylesheet" href="styles/grille.css">
+<link rel="stylesheet" href="styles/livraison.css">
 <link rel="stylesheet" href="styles/projet.css">
 <!-- Tous les modules d'un coup : sans cette liste, le navigateur les découvrirait un étage à la fois (tests/test_page_modules.py la tient). -->
 <link rel="modulepreload" href="js/activite.js">
@@ -51,6 +52,7 @@
 <link rel="modulepreload" href="js/images.js">
 <link rel="modulepreload" href="js/installation.js">
 <link rel="modulepreload" href="js/jointes.js">
+<link rel="modulepreload" href="js/livraison.js">
 <link rel="modulepreload" href="js/machine.js">
 <link rel="modulepreload" href="js/markdown.js">
 <link rel="modulepreload" href="js/modele.js">
@@ -94,7 +96,7 @@
     <section class="widget plein" data-widget="apercu" aria-label="Aperçu"><div class="corps" id="apercu"></div></section>
     <section class="widget" data-widget="encours" aria-label="En cours"><div class="corps" id="encours"></div></section>
     <section class="widget plein" data-widget="historique" aria-label="Historique"><div class="corps hist">
-      <div class="tete"><h2>Historique <small id="hist-count"></small></h2>
+      <div class="tete"><h2>Historique <small id="hist-count"></small></h2><button class="btn sec" id="livrer" data-livrer="ouvrir" hidden></button>
         <div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
           <input id="q" type="search" placeholder="Rechercher" autocomplete="off" enterkeyhint="search" aria-label="Rechercher dans l'historique">
           <button class="icon-btn" id="q-clear" aria-label="Effacer" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div></div>

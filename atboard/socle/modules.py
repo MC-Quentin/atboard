@@ -31,6 +31,10 @@ démarrage de chaque programme de l'outil, il a une fonction `brancher()` qui d�
                                                 fonction qui en prépare un, preparer(sha, adresse), et celle, facultative, qui range
                                                 après qu'il s'est éteint, ranger(sha) (apercu/ouverts.py). `atboard apercu` est alors
                                                 une commande de l'outil
+    modules.livraison("mon_module.livrer:preparer", bascule=False)
+                                                le projet prend la suite d'une mise à jour préparée : preparer(livraison) reçoit le commit
+                                                exact, ce qui part et ce qui reste (versions/livrer.py). `bascule` : elle met elle-même en
+                                                production, et le bouton de la page le dit
 
 Dans le crochet de création d'un worktree, ce qu'un module écrit sur sa sortie va à la sortie d'erreur : celle du crochet
 est le chemin du worktree, et rien d'autre.
@@ -51,6 +55,7 @@ ORIGINES = ("page", "app")
 _capacites = set()
 CAPACITES = ("apercu", "captures")
 _apercus = []  # (préparer, ranger), des chemins « module:fonction » ; vide : aucun module n'en sert plusieurs
+_livraison = []  # (« module:fonction », bascule) ; vide : la page lance une tâche d'agent
 _charges = False
 
 
@@ -79,6 +84,16 @@ def plusieurs_apercus():
     """(préparer, ranger) du module qui sert plusieurs aperçus à la fois, ou None : aucun, ou un seul commit à la fois."""
     charger()
     return _apercus[0] if _apercus else None
+
+
+def livraison(preparer, bascule=False):
+    _livraison[:] = [(preparer, bascule is True)]
+
+
+def livreur():
+    """(« module:fonction », bascule) du module qui prend la suite d'une mise à jour préparée, ou None."""
+    charger()
+    return _livraison[0] if _livraison else None
 
 
 def capacites():

@@ -96,6 +96,11 @@ Le propriétaire seulement :
   POST /__versions/mettre-a-jour  {"version"} : installe cette version publiée, la dernière (outil/miseajour.py), dans une unité à part
   POST /__versions/publier        {"niveau", "version", "commit"} : publie ce commit de main sous ce numéro, tels que la page les a
                                   montrés ; refusé si le compte GitHub de la machine ne tient pas le dépôt de l'outil
+  GET  /__versions/livraison      ce qui est en production et ce qui reste à livrer, si un module du projet le dit (livrer.py)
+  POST /__versions/livraison-essai      {"choix": [clé, …], "marque"} : ce choix s'applique-t-il ? rend le commit exact, ou le conflit
+                                  et ce qui le règle ; 409 et l'état neuf si main ou la production ont bougé
+  POST /__versions/livraison-preparer   {"choix", "marque", "commit", "t", "accord"} : relit tout, pousse ce commit (`release/…`) et passe
+                                  la main au module du projet, ou à une tâche d'agent ; 409 si rien n'est plus comme montré
   POST /__versions/installer      met en service l'installation que décrit main (outil/installer.py), dans une unité à part
 
 Les routes des modules du projet (`modules.route`, socle/modules.py) : cherchées quand aucune de celles-ci ne répond, et gardées
@@ -127,7 +132,7 @@ from atboard import conversations
 from atboard.captures import images
 from atboard.outil import miseajour, version
 from atboard.socle import commun, comptes, modules, reglages, serveur, voisins
-from atboard.versions import acces, apercus, connexions, donnees, echanges, fusion, historique, installation, lancer, page, parametres, publication
+from atboard.versions import acces, apercus, connexions, donnees, echanges, fusion, historique, installation, lancer, livrer, page, parametres, publication
 
 SOCKET = reglages.SOCKET_PAGE
 PARAMETRES = {"usage": parametres.usage, "projets": parametres.les_projets, "outil": parametres.outil}  # ce que lisent les réglages de la page
@@ -135,7 +140,7 @@ MAX_BODY = 64 * 1024
 TYPES_IMAGE = {"jpg": "image/jpeg", "png": "image/png", "webp": "image/webp", "gif": "image/gif"}
 ACTIONS = ("choisir", "voir", "arreter")  # une session suffit, sauf `au_proprietaire`
 FONT_TRAVAILLER = ("voir", "arreter")  # celles-là lancent ou arrêtent quelque chose sur la machine
-DU_PROPRIETAIRE = ("tache", "ecrire", "repondre", "interrompre", "brouillon", "brouillon-retirer", "corriger", "relire", "fusionner", "installer", "connecter", "compte", "projet", "mettre-a-jour", "publier")
+DU_PROPRIETAIRE = ("tache", "ecrire", "repondre", "interrompre", "brouillon", "brouillon-retirer", "corriger", "relire", "fusionner", "installer", "connecter", "compte", "projet", "mettre-a-jour", "publier", "livraison-essai", "livraison-preparer")
 POINT_RE = re.compile(r"^[A-Za-z]{1,3}\d{1,4}$")  # la référence d'un point de relecture : R12
 AU_PROPRIETAIRE, SANS_PROPRIETAIRE = "réservé au compte du propriétaire", "compte du propriétaire non déclaré"
 INCONNU = (404, {"erreur": "inconnu"})
@@ -335,6 +340,8 @@ class Handler(serveur.Reponses):
                 if not proprietaire:
                     return self.send(*reserve)
                 return self.send(200, {"connexion": connexions.suivre(route[11:])} if route[11:] else {"comptes": connexions.tous()})
+            if route == "livraison":
+                return self.send(200, {"livraison": livrer.constater()}) if proprietaire else self.send(*reserve)
             if route in PARAMETRES:
                 return self.send(200, PARAMETRES[route]()) if proprietaire else self.send(*reserve)
             if route == "brouillons" or route.startswith(("jointe/", "commandes/")):
@@ -515,6 +522,11 @@ class Handler(serveur.Reponses):
             if route == "mettre-a-jour":
                 err = parametres.mettre_a_jour(data)
                 return self.send(400, {"erreur": err}) if err else self.send(202, {"etat": "en_cours"})
+            if route in ("livraison-essai", "livraison-preparer"):
+                try:
+                    return self.send(*(livrer.essayer if route == "livraison-essai" else livrer.preparer)(data))
+                except ValueError as exc:
+                    return self.send(400, {"erreur": str(exc)})
             if route == "publier":
                 numero, err = publication.publier(data)
                 return self.send(400, {"erreur": err}) if err else self.send(200, {"version": numero})

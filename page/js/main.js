@@ -14,6 +14,7 @@ import { closeSheet, F, openBranch, openCommit, renderFiche } from './fiche.js';
 import { doMerge, openMerge } from './fusion.js';
 import { organiser, rangerFini, reprendreOrigine, tailler } from './grille.js';
 import { ouvrirCapture } from './images.js';
+import { livrer } from './livraison.js';
 import { deroulerMachine, montrerJetons, refreshTraitements } from './machine.js';
 import { ouvrirReglages, regler, reprendreReglages } from './parametres.js';
 import { citer, corriger, doRelire, renderPointsFoot } from './points.js';
@@ -32,6 +33,7 @@ document.addEventListener('click', (e) => {
   if ((el = pick('[data-voir]'))) { e.preventDefault(); e.stopPropagation(); return voir(el.dataset.voir); }
   if ((el = pick('[data-ouvrir]'))) { e.stopPropagation(); return ouvrirApercu(el.dataset.ouvrir); }
   if ((el = pick('[data-merge]'))) { e.stopPropagation(); return openMerge(el.dataset.merge, el.dataset.tete); }
+  if ((el = pick('[data-livrer]'))) return livrer(el);
   if ((el = pick('[data-capture]'))) return ouvrirCapture(el.dataset.nom, el.dataset.capture, el.dataset.mode, el.dataset.etat);
   if ((el = pick('[data-quick]'))) return quick(el.dataset.nom, +el.dataset.quick);
   if ((el = pick('[data-onglet]'))) {

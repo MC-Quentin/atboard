@@ -21,6 +21,12 @@ def cached(key, ttl, compute):
     return value
 
 
+def vider():
+    """Tout redemander : un geste qui engage ne se décide pas sur une réponse gardée."""
+    with _cache_lock:
+        _cache.clear()
+
+
 def oublier(key):
     with _cache_lock:
         _cache.pop(key, None)
