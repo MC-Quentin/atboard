@@ -18,7 +18,7 @@ VIE = 1800  # une demande que personne ne prend s'oublie
 MARGE = 120  # au-delà de la durée prévue, passages refaits compris
 ATTEND, EN_COURS, FINIE, ECHEC, ARRETEE, EXPIREE = "attend", "en_cours", "finie", "echec", "arretee", "expiree"
 RAISONS = {"refus": (ARRETEE, "refusée sur l'appareil"), "arret": (ARRETEE, "arrêtée sur l'appareil"), "arriere_plan": (ECHEC, "l'app est passée en arrière-plan à chaque essai"),
-           "geste": (ECHEC, "l'écran a été touché à chaque essai : « au repos » demande de ne toucher à rien"), "scenario": (ECHEC, "le scénario que joue l'app a échoué"), "erreur": (ECHEC, "la sonde a rencontré une erreur")}  # fmt: skip
+           "geste": (ECHEC, "l'écran a été touché à chaque essai : « au repos » demande de ne toucher à rien"), "partie": (ARRETEE, "l'app a été fermée, rechargée ou quittée pendant la mesure"), "scenario": (ECHEC, "le scénario que joue l'app a échoué"), "erreur": (ECHEC, "la sonde a rencontré une erreur")}  # fmt: skip
 
 
 class Refus(RuntimeError):

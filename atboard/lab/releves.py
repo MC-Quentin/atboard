@@ -31,6 +31,8 @@ def neuf(quand=None):
 
 def commit_de(arbre):
     """{commit, modifie} de ce dossier de travail ; vide s'il n'est pas dans un dépôt."""
+    if not os.path.isdir(arbre):
+        return {"commit": None, "modifie": False}
     tete = (depot.essayer("rev-parse", "HEAD", cwd=arbre) or "").strip()
     if not re.fullmatch(r"[0-9a-f]{40}", tete):
         return {"commit": None, "modifie": False}

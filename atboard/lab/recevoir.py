@@ -15,7 +15,7 @@ SOURCES = {
     **dict.fromkeys(("fil_bloque", "taches_longues"), "longtask"), "inp": "event", "ttfb": "navigation, responseStart", "fcp": "paint", "lcp": "largest-contentful-paint", "cls": "layout-shift",
     "memoire_js": "performance.memory", "elements": "DOM", "pression": "Compute Pressure, cpu", **dict.fromkeys(("requetes", "octets", *metriques.OCTETS), "resource, transferSize"),
 }  # fmt: skip
-ABSENCES = {"aucun_geste": "aucun geste pendant les passages", "arriere_plan": "la page s'est chargée en arrière-plan", "rien": "le navigateur n'a rien signalé"}
+ABSENCES = {"aucun_geste": "aucun geste pendant les passages", "rapide": "chaque geste a eu sa réponse en moins de 16 ms, ce que le navigateur ne chiffre pas", "rien": "le navigateur n'a rien signalé"}
 
 
 def _entier(x, haut):

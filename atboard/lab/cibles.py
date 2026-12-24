@@ -55,7 +55,7 @@ class Scenario(typing.NamedTuple):
 FOURNIS = (
     Scenario("repos", "Au repos", "Laisse l'app ouverte et n'y touche pas.", (PAGE, *PROGRAMMES), sans_gestes=True),
     Scenario("usage", "Pendant que je m'en sers", "Sers-toi de l'app comme d'habitude.", (PAGE, *PROGRAMMES)),
-    Scenario("chargement", "Au chargement", "La page se recharge seule à chaque passage. N'y touche pas.", (PAGE,), recharge=True),
+    Scenario("chargement", "Au chargement", "La page se recharge seule à chaque passage. N'y touche pas.", (PAGE,), duree=10, sans_gestes=True, recharge=True),
     Scenario("execution", "Une exécution", "", (COMMANDE,), chauffe=0),
 )
 

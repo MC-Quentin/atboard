@@ -1,0 +1,408 @@
+// La sonde du Lab (docs/lab.md) : elle mesure la page où elle est, dans le navigateur du propriétaire, quand il l'accepte.
+//
+//   <script src="/__vue/lab/sonde.js" defer></script>      en développement seulement, avant les scripts de l'app
+//
+// Hors d'une mesure, elle ne fait que deux choses : demander au service si une mesure attend, quand la page s'ouvre ou redevient
+// visible, et se tenir entre l'app et requestAnimationFrame, sans rien y compter. Elle ne lit ni texte, ni champ, ni adresse entière :
+// ce qu'elle rend, ce sont des nombres, et le service refait son relevé clé par clé (lab/recevoir.py).
+(() => {
+  'use strict';
+  if (globalThis.atboardLab || window !== window.top) return;
+
+  const ICI = '/__vue/lab/', CLE = 'atboard-lab', APPAREIL = 'atboard-lab-appareil';
+  const REFAITS_MAX = 3, IMAGE_LONGUE = 50, FENETRE_CLS = 5000, SILENCE_CLS = 1000, AJOUTEES_MAX = 20, VALEURS_MAX = 5000;
+  // Pris avant que l'app ne les remplace.
+  const heure = () => performance.now(), demander = fetch.bind(window), image = requestAnimationFrame.bind(window), plusTard = setTimeout.bind(window);
+  const connues = globalThis.PerformanceObserver?.supportedEntryTypes ?? [];
+  const joues = new Map(); // les scénarios que joue l'app
+  let passage = null; // celui en cours : tout ce qui se compte y va
+  let mesure = null; // la mesure en cours : son jeton, ses passages finis
+
+  // ── Ce que l'app voit ─────────────────────────────────────────────────────────────────────────
+
+  requestAnimationFrame = f => image(passage ? t => {
+    if (passage && t !== passage.derniere) { passage.derniere = t; passage.images++; }
+    return f(t);
+  } : f);
+
+  globalThis.atboardLab = Object.freeze({
+    mesure(nom, valeur, {unite = '', sens = ''} = {}) {
+      if (!passage || !Number.isFinite(valeur)) return;
+      const deja = passage.ajoutees.get(nom);
+      if (deja) { if (deja.valeurs.length < VALEURS_MAX) deja.valeurs.push(valeur); }
+      else if (passage.ajoutees.size < AJOUTEES_MAX) passage.ajoutees.set(String(nom).slice(0, 60), {unite, sens, valeurs: [valeur]});
+    },
+    scenario(nom, jouer) { joues.set(nom, jouer); },
+  });
+
+  // ── Parler au service ─────────────────────────────────────────────────────────────────────────
+
+  class Fin extends Error {} // la mesure s'arrête : son message est la raison (lab/missions.py), vide si le service le sait déjà
+  class Refaire extends Error {} // ce passage ne vaut rien : son message dit pourquoi
+
+  async function poster(quoi, corps, reste = {}) {
+    const r = await demander(ICI + quoi, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(corps), credentials: 'same-origin', ...reste});
+    if (r.status === 409) throw new Fin('');
+    if (!r.ok) throw new Error(`service : ${r.status}`);
+    return r.json();
+  }
+
+  let demande = false, propose = '';
+  async function chercher() {
+    if (demande || mesure || document.visibilityState !== 'visible') return;
+    demande = true;
+    try {
+      const r = await demander(`${ICI}mission?page=${encodeURIComponent(location.pathname)}`, {credentials: 'same-origin', cache: 'no-store'});
+      const {mission} = r.ok ? await r.json() : {};
+      if (mesure) return;
+      if (mission && mission.id !== propose) proposer(mission);
+      else if (!mission && propose) { propose = ''; bandeau.fermer(); } // arrêtée depuis la page, ou prise par un autre appareil
+    } catch { /* le service ne répond pas : l'app n'a pas à le savoir */ } finally { demande = false; }
+  }
+
+  // ── Le bandeau ────────────────────────────────────────────────────────────────────────────────
+
+  // Dans une ombre fermée : les styles de l'app ne l'atteignent pas, les siens non plus. Rien n'y bouge pendant un passage.
+  const bandeau = {
+    hote: null, depuis: Infinity,
+    dire(titre, detail, ...boutons) {
+      this.fermer();
+      const faire = (type, style, texte = '') => Object.assign(document.createElement(type), {textContent: texte, style});
+      const hote = faire('div', 'all:initial;position:fixed;z-index:2147483647;left:0;right:0;bottom:0;pointer-events:none');
+      const boite = faire('div', 'box-sizing:border-box;max-width:460px;margin:0 auto calc(12px + env(safe-area-inset-bottom));padding:12px 14px;width:calc(100% - 24px);border-radius:12px;background:#17191d;color:#f3f4f6;'
+        + 'border:1px solid #3a3f47;font:15px/1.4 system-ui,sans-serif;pointer-events:auto');
+      boite.setAttribute('role', 'region');
+      boite.setAttribute('aria-label', 'Lab');
+      boite.setAttribute('aria-live', 'polite');
+      boite.append(faire('div', 'font-weight:600', titre), faire('div', 'color:#c3c8d0;margin-top:2px', detail));
+      const rang = faire('div', 'display:flex;gap:8px;margin-top:10px');
+      for (const [texte, geste, premier] of boutons) {
+        const b = faire('button', `flex:1;min-height:44px;border-radius:8px;border:1px solid ${premier ? '#f3f4f6' : '#4a505a'};background:${premier ? '#f3f4f6' : 'transparent'};color:${premier ? '#17191d' : '#f3f4f6'};font:600 15px system-ui,sans-serif;cursor:pointer`, texte);
+        b.type = 'button';
+        b.addEventListener('click', geste);
+        rang.append(b);
+      }
+      if (boutons.length) boite.append(rang);
+      hote.attachShadow({mode: 'closed'}).append(boite);
+      document.documentElement.append(hote);
+      this.hote = hote;
+      this.depuis = heure();
+    },
+    fermer() { this.hote?.remove(); this.hote = null; },
+  };
+
+  function proposer(mission) {
+    propose = mission.id;
+    const {passages, duree} = mission.protocole;
+    bandeau.dire(`Lab : ${mission.cible}, ${mission.titre.toLowerCase()}`, `${mission.consigne} ${passages} × ${duree} s.`.trim(),
+      ['Refuser', () => { propose = ''; bandeau.fermer(); poster('renoncer', {id: mission.id, raison: 'refus'}).catch(() => {}); }], ['Commencer', () => commencer(mission), true]);
+  }
+
+  const enCours = () => bandeau.dire('Lab : mesure en cours', `${mesure.mission.consigne} Passage ${Math.min(mesure.passages.length + 1, mesure.mission.protocole.passages)} sur ${mesure.mission.protocole.passages}.`.trim(),
+    ['Arrêter', () => arreter('arret')]);
+
+  // ── Compter ───────────────────────────────────────────────────────────────────────────────────
+
+  const mediane = l => { const r = [...l].sort((a, b) => a - b), m = r.length >> 1; return r.length % 2 ? r[m] : (r[m - 1] + r[m]) / 2; };
+  const TYPES = [['script', /\.(m?js|jsx|tsx?|vue|svelte|wasm)$/i], ['style', /\.(css|s[ac]ss|less)$/i], ['police', /\.(woff2?|ttf|otf)$/i],
+    ['image', /\.(png|jpe?g|gif|webp|avif|svg|ico)$/i], ['donnees', /\.json$/i]];
+  const DEMANDEURS = {script: 'script', img: 'image', image: 'image', fetch: 'donnees', xmlhttprequest: 'donnees'};
+
+  function typer(entree, adresse) {
+    if (entree.entryType === 'navigation') return 'autre';
+    return TYPES.find(([, motif]) => motif.test(adresse.pathname))?.[0] ?? DEMANDEURS[entree.initiatorType] ?? 'autre';
+  }
+
+  // Tout ce que la sonde fait pendant un passage passe par ici : son temps s'ajoute à son coût.
+  const compte = f => (...args) => { const t = heure(); try { return f(...args); } finally { if (passage) passage.cout += heure() - t; } };
+
+  // Ouvre un passage. `depuis` : l'heure d'où il compte (0 : le début de la navigation, pour un chargement).
+  function ouvrir({sansGestes, chargement}) {
+    const p = passage = {depuis: chargement ? 0 : heure(), images: 0, derniere: -1, intervalles: [], cout: 0, ajoutees: new Map(), entrees: {}, gestes: 0, pression: [], fermetures: [], gache: ''};
+    const suivre = (type, options = {}) => {
+      if (!connues.includes(type)) return;
+      const liste = p.entrees[type] = [], o = new PerformanceObserver(compte(l => { liste.push(...l.getEntries()); }));
+      try { o.observe({type, buffered: chargement, ...options}); } catch { delete p.entrees[type]; return; }
+      p.fermetures.push(() => { liste.push(...o.takeRecords()); o.disconnect(); });
+    };
+    suivre('longtask'); suivre('layout-shift'); suivre('resource');
+    if (chargement) suivre('largest-contentful-paint');
+    else suivre('event', {durationThreshold: 16});
+    if (!sansGestes) {
+      let avant = null;
+      const tour = compte(t => {
+        if (passage !== p) return;
+        if (avant !== null) p.intervalles.push(t - avant);
+        avant = t;
+        image(tour);
+      });
+      image(tour);
+    }
+    const geste = e => { if (e.isTrusted && e.target !== bandeau.hote) { p.gestes++; if (sansGestes) p.gache ||= 'geste'; } };
+    const cachee = () => { if (document.visibilityState !== 'visible') p.gache ||= 'arriere_plan'; };
+    cachee();
+    for (const type of ['pointerdown', 'keydown', 'wheel']) addEventListener(type, geste, {capture: true, passive: true});
+    document.addEventListener('visibilitychange', cachee);
+    p.fermetures.push(() => {
+      for (const type of ['pointerdown', 'keydown', 'wheel']) removeEventListener(type, geste, {capture: true});
+      document.removeEventListener('visibilitychange', cachee);
+    });
+    if (globalThis.PressureObserver?.knownSources?.includes('cpu')) {
+      const o = new PressureObserver(l => { p.pression.push(...l.map(r => [heure(), r.state])); });
+      Promise.resolve(o.observe('cpu', {sampleInterval: 1000})).catch(() => {});
+      p.fermetures.push(() => o.disconnect());
+    }
+    return p;
+  }
+
+  function reactivite(p, absents) {
+    if (!p.entrees.event || !('interactionId' in (globalThis.PerformanceEventTiming?.prototype ?? {}))) return null;
+    const pires = new Map();
+    for (const e of p.entrees.event) if (e.interactionId && e.startTime >= p.depuis) pires.set(e.interactionId, Math.max(e.duration, pires.get(e.interactionId) ?? 0));
+    if (!pires.size) { absents.inp = p.gestes ? 'rapide' : 'aucun_geste'; return null; }
+    const rang = [...pires.values()].sort((a, b) => b - a);
+    return rang[Math.min(rang.length - 1, Math.floor(rang.length / 50))]; // le pire, moins un geste sur cinquante
+  }
+
+  // Le CLS : la pire salve de décalages, d'une seconde de silence à la suivante, sur cinq secondes au plus.
+  function decalages(p) {
+    if (!p.entrees['layout-shift']) return null;
+    let pire = 0, salve = 0, debut = 0, dernier = -Infinity;
+    for (const e of p.entrees['layout-shift']) {
+      if (e.hadRecentInput || e.startTime < p.depuis) continue;
+      if (e.startTime - dernier >= SILENCE_CLS || e.startTime - debut >= FENETRE_CLS) { salve = 0; debut = e.startTime; }
+      dernier = e.startTime;
+      pire = Math.max(pire, salve += e.value);
+    }
+    return pire;
+  }
+
+  function reseau(p, m) {
+    let muettes = 0;
+    if (!p.entrees.resource) return muettes;
+    const vues = [...p.entrees.resource, ...(p.depuis ? [] : performance.getEntriesByType('navigation'))];
+    const parType = {script: 0, style: 0, image: 0, police: 0, donnees: 0, autre: 0};
+    let requetes = 0, tailles = true;
+    for (const e of vues) {
+      let adresse;
+      try { adresse = new URL(e.name, location.href); } catch { continue; }
+      if (e.startTime < p.depuis || adresse.pathname.startsWith(ICI) || !adresse.protocol.startsWith('http')) continue;
+      requetes++;
+      if (!('transferSize' in e)) tailles = false;
+      else if (!e.transferSize && !e.encodedBodySize && adresse.origin !== location.origin) muettes++;
+      parType[typer(e, adresse)] += e.transferSize || 0;
+    }
+    m.requetes = requetes;
+    if (tailles) {
+      for (const [type, octets] of Object.entries(parType)) m[`octets_${type}`] = octets / 1000;
+      m.octets = Object.values(parType).reduce((a, b) => a + b, 0) / 1000;
+    }
+    return muettes;
+  }
+
+  function affichage(p, m, absents) {
+    const [navigation] = performance.getEntriesByType('navigation');
+    if (navigation?.responseStart > 0) m.ttfb = navigation.responseStart;
+    m.fcp = performance.getEntriesByName('first-contentful-paint')[0]?.startTime;
+    // Le bandeau est arrivé après : ce qu'il a pu ajouter n'est pas à l'app.
+    const grands = p.entrees['largest-contentful-paint']?.filter(e => e.startTime < bandeau.depuis || e.element);
+    if (grands) { m.lcp = grands.at(-1)?.startTime; if (!grands.length) absents.lcp = 'rien'; }
+  }
+
+  // Ferme le passage et rend ce qu'il a donné. Une mesure que le navigateur ne donne pas n'y est pas : c'est le service qui le dit.
+  function fermer(p, chargement) {
+    const debut = heure(), duree = debut - p.depuis;
+    for (const f of p.fermetures) f();
+    passage = null;
+    if (p.gache) throw new Refaire(p.gache);
+    const m = {images_app: p.images * 1000 / duree}, absents = {}, minute = 60_000 / duree;
+    if (p.intervalles.length > 1) {
+      const rang = [...p.intervalles].sort((a, b) => a - b), total = rang.reduce((a, b) => a + b, 0);
+      m.cadence = rang.length * 1000 / total;
+      m.image_p95 = rang[Math.floor(rang.length * 0.95)];
+      m.images_longues = rang.filter(x => x > IMAGE_LONGUE).length * minute;
+    }
+    if (p.entrees.longtask) {
+      const longues = p.entrees.longtask.filter(e => e.startTime + e.duration > p.depuis);
+      m.fil_bloque = Math.min(100, longues.reduce((a, e) => a + e.duration, 0) * 100 / duree);
+      m.taches_longues = longues.length * minute;
+    }
+    if (chargement) affichage(p, m, absents);
+    else m.inp = reactivite(p, absents);
+    m.cls = decalages(p);
+    const muettes = reseau(p, m);
+    m.animations = document.getAnimations?.().filter(a => a.playState === 'running').length;
+    m.memoire_js = performance.memory ? performance.memory.usedJSHeapSize / (1 << 20) : null;
+    m.elements = document.getElementsByTagName('*').length - (bandeau.hote ? 1 : 0);
+    if (p.pression.length) {
+      const [premier] = p.pression[0];
+      const haute = p.pression.reduce((a, [t, etat], k) => a + (etat === 'serious' || etat === 'critical' ? (p.pression[k + 1]?.[0] ?? debut) - t : 0), 0);
+      m.pression = debut > premier ? 100 * haute / (debut - premier) : null;
+    } else if (globalThis.PressureObserver) absents.pression = 'rien';
+    const ajoutees = {};
+    for (const [nom, {unite, sens, valeurs}] of p.ajoutees) ajoutees[nom] = {unite, sens, valeur: mediane(valeurs)};
+    return {mesures: m, absents, muettes, ajoutees, cout: 100 * (p.cout + heure() - debut) / duree};
+  }
+
+  // ── Mener la mesure ───────────────────────────────────────────────────────────────────────────
+
+  // Attend ce temps, ou la fin de la mesure, ou un passage déjà gâché : inutile de le finir.
+  async function attendre(ms, p) {
+    const fin = heure() + ms;
+    while (heure() < fin) {
+      if (mesure?.arret.signal.aborted) throw new Fin(mesure.arret.signal.reason);
+      if (p?.gache) return;
+      await new Promise(f => { plusTard(f, Math.min(250, fin - heure())); });
+    }
+  }
+
+  const visible = () => document.visibilityState === 'visible' ? null
+    : new Promise(f => { document.addEventListener('visibilitychange', function vu() { if (document.visibilityState === 'visible') { document.removeEventListener('visibilitychange', vu); f(); } }); });
+
+  // Joue le scénario de l'app, si elle en a donné un, le temps de `pendant`.
+  async function jouer(secondes, pendant) {
+    const f = joues.get(mesure.mission.scenario);
+    if (!f) return pendant();
+    const fini = new AbortController();
+    let rate = null;
+    const joue = Promise.resolve().then(() => f({secondes, signal: fini.signal})).catch(e => { if (!fini.signal.aborted) rate = e; });
+    try { return await pendant(); } finally {
+      fini.abort();
+      await Promise.race([joue, new Promise(r => { plusTard(r, 2000); })]);
+      if (rate) { console.error(rate); throw new Fin('scenario'); }
+    }
+  }
+
+  function arreter(raison) { mesure?.arret.abort(raison); }
+  const echap = e => { if (e.key === 'Escape' && e.isTrusted) arreter('arret'); };
+  const partie = () => { if (mesure && !mesure.recharge) poster('renoncer', {jeton: mesure.jeton, raison: 'partie'}, {keepalive: true}).catch(() => {}); };
+
+  function garder() {
+    const {mission, jeton, passages, refaits, chauffee, limite} = mesure;
+    sessionStorage.setItem(CLE, JSON.stringify({mission, jeton, passages, refaits, chauffee, limite}));
+  }
+
+  function reprendre() {
+    let garde = null;
+    try { garde = JSON.parse(sessionStorage.getItem(CLE)); sessionStorage.removeItem(CLE); } catch { /* pas de mémoire : rien à reprendre */ }
+    return garde && Date.now() < garde.limite ? garde : null;
+  }
+
+  async function commencer(mission) {
+    if (mesure) return;
+    const {chauffe, duree, passages} = mission.protocole;
+    mesure = {mission, passages: [], refaits: 0, chauffee: false, limite: Date.now() + 1000 * (chauffe + (passages + REFAITS_MAX) * (duree + 10) + 60)};
+    await mener(async () => {
+      mesure.jeton = (await poster('prendre', {id: mission.id})).jeton;
+      if (mission.recharge) return recharger();
+      enCours();
+      await jouer(chauffe, () => attendre(chauffe * 1000));
+      while (mesure.passages.length < passages) {
+        await visible();
+        await poster('etape', {jeton: mesure.jeton, passage: mesure.passages.length + 1});
+        enCours();
+        await tenter(() => jouer(duree, async () => {
+          const p = ouvrir({sansGestes: mission.sans_gestes, chargement: false});
+          await attendre(duree * 1000, p);
+          return fermer(p, false);
+        }));
+      }
+      return rendre();
+    });
+  }
+
+  // Une page qui vient d'être rechargée par la mesure : elle se mesure depuis le début de sa navigation, puis se recharge.
+  async function poursuivre(garde) {
+    mesure = garde;
+    await mener(async () => {
+      const {duree, passages} = mesure.mission.protocole, p = ouvrir({sansGestes: true, chargement: true});
+      if (document.readyState !== 'complete') await new Promise(f => { addEventListener('load', f, {once: true}); });
+      await attendre(1000, p);
+      enCours(); // seulement maintenant : affiché plus tôt, il compterait dans ce que la page affiche
+      if (mesure.chauffee) await tenter(async () => { await attendre(duree * 1000 - heure(), p); return fermer(p, true); });
+      else { mesure.chauffee = true; for (const f of p.fermetures) f(); passage = null; } // le premier chargement remplit le cache
+      return mesure.passages.length < passages ? recharger() : rendre();
+    });
+  }
+
+  async function recharger() {
+    await visible();
+    await poster('etape', {jeton: mesure.jeton, passage: mesure.chauffee ? mesure.passages.length + 1 : 0});
+    garder();
+    mesure.recharge = true;
+    location.reload();
+    return new Promise(() => {}); // la suite est dans la page rechargée
+  }
+
+  async function tenter(faire) {
+    try { mesure.passages.push(await faire()); } catch (e) {
+      if (!(e instanceof Refaire)) throw e;
+      if (++mesure.refaits > REFAITS_MAX) throw new Fin(e.message);
+    }
+  }
+
+  // Une mesure, de son accord à sa fin, quelle qu'elle soit : ce qu'elle a posé dans la page en repart.
+  async function mener(faire) {
+    mesure.arret = new AbortController();
+    addEventListener('keydown', echap, true);
+    addEventListener('pagehide', partie);
+    let veille = null;
+    try {
+      veille = await navigator.wakeLock?.request('screen').catch(() => null);
+      await faire();
+      bandeau.dire('Lab : relevé rendu', 'Tu le retrouves dans Atboard.', ['Fermer', () => bandeau.fermer()]);
+    } catch (e) {
+      const raison = e instanceof Fin ? e.message : 'erreur';
+      if (raison === 'erreur') console.error(e);
+      if (raison && mesure.jeton) poster('renoncer', {jeton: mesure.jeton, raison}).catch(() => {});
+      bandeau.dire('Lab : mesure arrêtée', {arriere_plan: "L'app a quitté l'écran à chaque essai.", geste: "L'écran a été touché à chaque essai.", scenario: "Le scénario de l'app a échoué.", erreur: 'La sonde a rencontré une erreur.'}[raison] ?? 'Rien n\'est gardé.',
+        ['Fermer', () => bandeau.fermer()]);
+    } finally {
+      for (const f of passage?.fermetures ?? []) f();
+      passage = mesure = null;
+      propose = '';
+      veille?.release().catch(() => {});
+      removeEventListener('keydown', echap, true);
+      removeEventListener('pagehide', partie);
+    }
+  }
+
+  // ── Rendre le relevé ──────────────────────────────────────────────────────────────────────────
+
+  function appareil() {
+    try {
+      const deja = localStorage.getItem(APPAREIL);
+      if (/^[0-9a-f]{16}$/.test(deja ?? '')) return deja;
+    } catch { /* pas de mémoire : un appareil neuf à chaque fois, qui ne se compare à aucun autre */ }
+    const neuf = [...crypto.getRandomValues(new Uint8Array(8))].map(x => x.toString(16).padStart(2, '0')).join('');
+    try { localStorage.setItem(APPAREIL, neuf); } catch { /* de même */ }
+    return neuf;
+  }
+
+  function conditions() {
+    const ua = navigator.userAgent, version = motif => Number(ua.match(motif)?.[1]);
+    const systeme = /iPhone/.test(ua) ? 'iphone' : /iPad/.test(ua) || /Macintosh/.test(ua) && navigator.maxTouchPoints > 1 ? 'ipad' : /Android/.test(ua) ? 'android'
+      : /CrOS/.test(ua) ? 'chromeos' : /Macintosh/.test(ua) ? 'mac' : /Windows/.test(ua) ? 'windows' : /Linux/.test(ua) ? 'linux' : 'autre';
+    const vus = [['edge', /Edg(?:A|iOS)?\/(\d+)/], ['opera', /OPR\/(\d+)/], ['samsung', /SamsungBrowser\/(\d+)/], ['firefox', /(?:Firefox|FxiOS)\/(\d+)/], ['chrome', /(?:Chrome|CriOS)\/(\d+)/], ['safari', /Version\/(\d+).*Safari/]];
+    const [navigateur, motif] = vus.find(([, m]) => m.test(ua)) ?? ['autre', /$^/];
+    return {appareil: appareil(), systeme, navigateur, version: version(motif) || null, largeur: innerWidth, hauteur: innerHeight, densite: devicePixelRatio, coeurs: navigator.hardwareConcurrency ?? null,
+      page: location.pathname};
+  }
+
+  async function rendre() {
+    const {jeton, passages, refaits} = mesure, ajoutees = {};
+    passages.forEach((p, k) => {
+      for (const [nom, {unite, sens, valeur}] of Object.entries(p.ajoutees)) (ajoutees[nom] ??= {unite, sens, valeurs: passages.map(() => null)}).valeurs[k] = valeur;
+    });
+    await poster('releve', {jeton, conditions: conditions(), passages: passages.map(({mesures, absents, muettes}) => ({mesures, absents, muettes})), ajoutees, refaits, cout: mediane(passages.map(p => p.cout))});
+  }
+
+  // ── Au chargement ─────────────────────────────────────────────────────────────────────────────
+
+  performance.setResourceTimingBufferSize?.(2000); // 250 d'ordinaire : une app en développement en demande bien plus
+  const garde = reprendre();
+  if (garde) poursuivre(garde);
+  else chercher();
+  document.addEventListener('visibilitychange', chercher);
+  addEventListener('focus', chercher);
+})();

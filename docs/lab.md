@@ -186,10 +186,10 @@ Ce qu'il faut en savoir :
 - **La cadence ne se mesure pas au repos** : la compter réveille la page à chaque image, et fausserait ce qu'on cherche. Au repos,
   `images_app` dit si l'app redessine sans raison.
 - **`inp`** : le navigateur arrondit à 8 ms et ne signale rien sous 16 ms. Seuls un clic, un toucher et une touche comptent, pas le
-  défilement. Sans geste : absent.
+  défilement. Sans geste, ou si chacun a eu sa réponse en moins de 16 ms : absent, et la raison le dit.
 - **`memoire_js`** n'est pas normalisée et ne compte que le JavaScript, à peu près. Sers-t'en pour comparer, pas comme une vérité.
 - **`octets`** : une réponse d'un autre site ne dit sa taille que s'il l'accepte (`Timing-Allow-Origin`) ; le relevé dit combien se
-  taisent. Une réponse tirée du cache compte pour zéro octet, à raison.
+  taisent. Une réponse tirée du cache compte pour zéro octet, à raison. Ce qui passe par un WebSocket n'y paraît pas.
 - **Une page chargée en arrière-plan** n'a pas de FCP ni de LCP qui vaillent : absents.
 
 ### Sur la machine
