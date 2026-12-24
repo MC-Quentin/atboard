@@ -5,14 +5,11 @@ l'étiquette `vX.Y.Z` que pose la publication d'une version ; le fichier `VERSIO
 
 ## À venir
 
-- Un projet, une adresse : le menu du nom du projet liste tous ceux de la machine, dans le même ordre d'où qu'on le regarde. Un projet qui
-  a son domaine s'ouvre à `https://dev.<domaine>` ; un projet sans domaine reste montré dans la page d'un autre (`[page] chez`).
-  « Réglages », « Projets » liste les mêmes.
+- Un projet, une adresse, une page : le nom du projet, dans l'en-tête, n'est plus un menu. Une page ne propose ni ne liste un projet qui a
+  sa propre adresse, même avec une session ; `?projet=` répond la même chose qu'il existe ou non. Un projet montré dans la page d'un autre
+  (`[page] chez`) s'ouvre depuis « Réglages », « Projets ».
 - Un projet montré dans la page d'un autre peut avoir sa propre adresse sans rien perdre : tâches, conversations, historique et comptes le
-  suivent, et l'ancien lien `?projet=` y mène. Les étapes : `MODE_EMPLOI.md`, « Donner son adresse à un projet ».
-- Réglage neuf : `[page] menu` ; `false` garde un projet hors du menu de ceux qui ont une autre adresse.
-- Sans session, la page ne dit plus quels autres projets vivent sur la machine : le menu arrive avec les données, et `?projet=` répond
-  la même chose que le préfixe existe ou non.
+  suivent. Les étapes : `MODE_EMPLOI.md`, « Donner son adresse à un projet ».
 - La page de connexion dit d'abord de quel projet elle est, et à quelle adresse.
 - Une tâche n'ouvre plus une PR à chaque fois. L'agent choisit le plus léger de ce qui convient, sauf si tu le dis : répondre sans rien
   changer, un commit sans PR, ou une PR. « Poser sur main » livre ce commit d'un geste ; « Terminer » (ou `atboard terminer`) ferme une

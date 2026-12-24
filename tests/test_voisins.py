@@ -115,7 +115,7 @@ class Deux(unittest.TestCase):
             self.assertEqual([p.id for p in voisins.d_ici()], ["etranger"])  # celui-là est seul sur la sienne
 
     def test_sans_session_rien_ne_dit_quels_projets_sont_la(self):
-        """Le menu, les adresses, et même qu'un préfixe existe : une page ouverte à tous ne doit rien en dire. Celui de cette page, celui qui a
+        """Les noms, les adresses, et même qu'un préfixe existe : une page ouverte à tous ne doit rien en dire. Celui de cette page, celui qui a
         la sienne, et celui qui n'existe pas reçoivent la même réponse."""
         self.assertEqual({"projets", "voisins"} & set(declaration.pour_la_page()), set())
         ici = self.demander("GET", "/", session=False)
@@ -127,23 +127,21 @@ class Deux(unittest.TestCase):
             for methode, chemin in (("GET", f"/__versions/donnees?projet={prefixe}"), ("GET", module % prefixe), ("GET", f"/__vue/connexion?projet={prefixe}"), ("POST", f"/__versions/tache?projet={prefixe}")):
                 code, dit = self.dit(methode, chemin, b"{}" if methode == "POST" else None, session=False, Origin=ORIGINE)
                 self.assertEqual((code, dit), (401, {"erreur": "anonymous"}), chemin)
-        for prefixe in ("etranger", "absent"):  # le relevé de la machine n'a pas de session : il ne dit pas qu'un projet a une autre adresse
-            self.ouvrir(machine.Handler, "machine")
+        self.ouvrir(machine.Handler, "machine")
+        for prefixe in ("etranger", "absent"):  # le relevé de la machine, qui n'a pas de session
             self.assertEqual(self.dit("GET", f"/traitements.json?projet={prefixe}", nom="machine"), (404, {"erreur": "projet inconnu"}))
 
-    def test_l_ancien_lien_d_un_projet_qui_a_maintenant_son_adresse_y_mene(self):
-        for chemin in ("/?projet=etranger", "/__versions/?projet=etranger", "/__versions?projet=etranger&x=1"):
-            for methode in ("GET", "HEAD"):
-                code, entetes, corps = self.demander(methode, chemin)
-                self.assertEqual((code, entetes["Location"], entetes["Cache-Control"], corps), (302, "https://dev.example.net/", "no-store", b""), chemin)
-        for methode, chemin in (("GET", "/__versions/donnees?projet=etranger"), ("POST", "/__versions/tache?projet=etranger"), ("POST", "/?projet=etranger")):  # un onglet resté ouvert : rien n'est porté là-bas
-            code, dit = self.dit(methode, chemin, b"x" * 100_000 if methode == "POST" else None, Origin=ORIGINE)
-            self.assertEqual((code, dit), (410, {"erreur": "ce projet a maintenant sa propre adresse : https://dev.example.net/"}), chemin)
-
-    def test_les_donnees_portent_le_menu(self):
+    def test_une_session_n_apprend_pas_qu_un_projet_a_sa_propre_adresse(self):
+        """Ni par son préfixe, qui répond comme un préfixe inventé, ni par les données de la page."""
+        for methode, chemin in (("GET", "/?projet=%s"), ("HEAD", "/__versions/?projet=%s"), ("GET", "/__versions/donnees?projet=%s"), ("POST", "/__versions/tache?projet=%s")):
+            vus = []
+            for prefixe in ("etranger", "absent"):
+                code, entetes, corps = self.demander(methode, chemin % prefixe, b"x" * 100_000 if methode == "POST" else None, Origin=ORIGINE)
+                vus.append((code, {nom: valeur for nom, valeur in entetes.items() if nom != "Date"}, corps))
+            self.assertEqual((vus[0], vus[0][0], "Location" in vus[0][1]), (vus[1], 404, False), chemin)
         with mock.patch.object(service.donnees, "data_payload", lambda: b'{"branches": []}'), mock.patch.object(service.apercus, "constater", lambda: {}), mock.patch.object(service.version, "constater", lambda: {}):
-            dit = self.dit("GET", "/__versions/donnees")[1]
-        self.assertEqual(dit["projets"], [{"id": "atboard", "nom": "Projet", "adresse": "/"}, {"id": "autre", "nom": "Autre", "adresse": "/__versions/?projet=autre"}, {"id": "etranger", "nom": "Étranger", "adresse": "https://dev.example.net/"}])
+            code, _, corps = self.demander("GET", "/__versions/donnees")
+        self.assertEqual((code, [x for x in ("projets", "etranger", "Étranger", "example.net") if x in corps.decode()]), (200, []))
 
     def test_la_page_de_l_autre_et_ses_modules(self):
         ici, la_bas = self.demander("GET", "/")[2].decode(), self.demander("GET", "/__versions/?projet=autre")[2].decode()

@@ -1,6 +1,5 @@
-"""Les projets de la machine : en ajouter un à cette page, en retirer un. Un projet = une installation (ses réglages, son préfixe, ses
-services) ; ajouté d'ici, elle se montre dans cette page (`[page] chez`, socle/voisins.py). Ceux qui ont leur propre adresse se listent
-aussi, avec elle et leur nom seulement : on les ouvre, on ne les règle pas d'ici.
+"""Les projets que montre la page : en ajouter un, en retirer un. Un projet = une installation (ses réglages, son préfixe, ses
+services) montrée dans la page d'une autre (`[page] chez`, socle/voisins.py). Un projet qui a sa propre adresse n'est pas listé ici.
 
     atboard projet ajouter <compte/depot> [--nom N] [--dossier D]
         clone le dépôt s'il n'est pas là, écrit ses réglages (les comptes de celui-ci), puis lance l'installation de l'outil pour lui
@@ -48,14 +47,14 @@ def _tous():
 
 
 def lister():
-    """[{id, nom, adresse, ici, depot, github, retirable}], dans l'ordre du menu ; `ici` : il se montre sur cette page."""
+    """[{id, nom, adresse, depot, github, retirable}] des projets de cette page, celui qui l'a en tête."""
     out = []
-    for p in voisins.tous():
-        projet = reglages.table(p.contenu, "projet") if p.ici else {}  # d'un autre qui a sa page : ce que dit déjà le menu
-        out.append({"id": p.id, "nom": p.nom, "adresse": p.adresse, "ici": p.ici, "depot": str(projet.get("depot") or ""), "github": str(projet.get("github") or ""),
-                    "retirable": p.ici and p.id != reglages.PREFIXE and _ajoute(p.chemin)})  # fmt: skip
+    for p in voisins.d_ici():
+        projet = reglages.table(p.contenu, "projet")
+        out.append({"id": p.id, "nom": p.nom, "adresse": p.adresse, "depot": str(projet.get("depot") or ""), "github": str(projet.get("github") or ""),
+                    "retirable": p.id != reglages.PREFIXE and _ajoute(p.chemin)})  # fmt: skip
     if not out:  # ses réglages sont ailleurs que dans le dossier commun : un essai
-        out = [{"id": reglages.PREFIXE, "nom": reglages.PROJET, "adresse": "/", "ici": True, "depot": reglages.MAIN, "github": reglages.DEPOT_GITHUB, "retirable": False}]
+        out = [{"id": reglages.PREFIXE, "nom": reglages.PROJET, "adresse": "/", "depot": reglages.MAIN, "github": reglages.DEPOT_GITHUB, "retirable": False}]
     return out
 
 

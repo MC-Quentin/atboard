@@ -1,5 +1,5 @@
-// Le volet « Projets » des réglages : ceux de la machine, comme dans le menu (menu.js), en ajouter un à cette page par son dépôt GitHub,
-// en retirer un.
+// Le volet « Projets » des réglages : ceux que montre cette page, en ajouter un par son dépôt GitHub, en retirer un. D'un projet qui a sa
+// propre adresse, la page ne sait rien (socle/voisins.py).
 import { $, busy, esc, fail } from './base.js';
 import { ICON } from './icones.js';
 import { attendre, recharger, refaire } from './parametres.js';
@@ -13,8 +13,7 @@ const enCours = () => !!(lu && lu.geste && lu.geste.etat === 'en_cours');
 function projetHtml(p) {
   const ici = p.id === lu.ici, geste = demande === p.id ? `<div class="pas"><p>${esc(p.nom)} quitte la page et ses services s'arrêtent. Son dépôt, ses worktrees et son historique restent sur la machine.</p>
       <div class="actions"><button class="btn ko" data-regler="projet-retirer" data-id="${esc(p.id)}">Retirer</button><button class="btn sec" data-regler="projet-demander" data-id="">Annuler</button></div></div>` : '';
-  const ou = p.ici ? p.github || p.depot : new URL(p.adresse).host; // celui qui a sa propre page : son adresse
-  return `<div class="raccord"><div class="rang"><span class="grow"><b>${esc(p.nom)}</b><small>${esc(ou)}</small></span>
+  return `<div class="raccord"><div class="rang"><span class="grow"><b>${esc(p.nom)}</b><small>${esc(p.github || p.depot)}</small></span>
     ${ici ? '<span class="chip">Ouvert ici</span>' : `<a class="btn sec sm" href="${esc(p.adresse)}">Ouvrir</a>`}
     ${p.retirable && !enCours() && !geste ? `<button class="btn sec sm" data-regler="projet-demander" data-id="${esc(p.id)}">Retirer</button>` : ''}</div>${geste}</div>`;
 }
@@ -23,7 +22,7 @@ function rendre() {
   const corps = $('#projets-regles');
   if (!corps) return;
   const g = lu && lu.geste, connu = g && lu.projets.some((p) => p.id === g.projet);
-  const h = !lu ? attendre('Lecture des projets') : `<section class="bloc"><h4>Projets de la machine</h4>${lu.projets.map(projetHtml).join('')}</section>
+  const h = !lu ? attendre('Lecture des projets') : `<section class="bloc"><h4>Projets de cette page</h4>${lu.projets.map(projetHtml).join('')}</section>
     <section class="bloc"><h4>Ajouter un projet</h4>${enCours() ? attendre(`${connu ? 'Retrait' : 'Ajout'} de ${g.projet} : quelques minutes`)
     : `<div class="pas"><div class="champs"><label>Dépôt GitHub<input id="p-github" placeholder="compte/depot" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="next"></label>
       <label>Nom<input id="p-nom" maxlength="40" placeholder="Celui du dépôt" autocomplete="off" enterkeyhint="done"></label></div>

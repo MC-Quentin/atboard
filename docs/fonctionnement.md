@@ -128,25 +128,20 @@ vivent ensemble sur la même machine :
 - **à son adresse** : le projet a son domaine, et sa page est à `https://dev.<domaine>`. Elle a son accès, son mot de passe, son nginx ;
 - **chez un autre** : le projet n'a pas de domaine, et se montre dans la page d'un autre par `[page] chez`.
 
-Dès qu'il y en a deux, le nom du projet, dans l'en-tête, devient un menu : le même, dans le même ordre, quelle que soit la page d'où on
-le regarde. `atboard/socle/voisins.py` le tire des réglages de `/etc/atboard`. Un fichier qui ne se lit pas, un nom de domaine mal
-écrit, un projet sans page ou qui ne veut pas y paraître (`[page] menu = false`) en sont absents, et ne gênent pas les autres.
+**D'une adresse à l'autre**, rien ne passe, et rien ne se dit : qui entre dans un projet n'a pas à apprendre l'existence des autres.
 
-**D'une adresse à l'autre**, le menu est un lien, rien de plus.
-
+- Une page ne propose, ne liste et ne nomme aucun projet qui a sa propre adresse, même avec une session. `?projet=<préfixe>` répond alors
+  la même chose que pour un préfixe qui n'existe pas (404). Garde l'adresse de chacun dans tes favoris.
 - Ni demande, ni donnée, ni session ne passe de l'une à l'autre. Un cookie ne se partage pas entre deux domaines : on se connecte une
   fois à chaque adresse, avec le mot de passe de ce projet-là, et la page de connexion dit d'abord lequel.
-- L'adresse vient des réglages de l'autre installation, jamais du navigateur.
-- Le menu arrive avec les données, donc avec une session valide. Sans session, une page ne dit ni quels autres projets vivent sur la
-  machine, ni leurs adresses, et `?projet=<préfixe>` répond la même chose que ce préfixe existe ou non. Une exception, le relevé de la
-  machine (`/traitements.json`), qui se lit sans session : il répond pour un projet de la même page dont on connaît le préfixe, et montre
-  par leur nom les sessions d'agents ouvertes pour d'autres projets.
-- Un projet qui était montré ici et qui a maintenant son adresse : avec une session, l'ancien lien `?projet=<préfixe>` y mène. Une
-  donnée ou une action partie d'un onglet resté ouvert est refusée (410), jamais portée là-bas.
+- Sans session, `?projet=<préfixe>` répond la même chose que ce préfixe existe ou non, dans la même page comprise.
+- Une exception, le relevé de la machine (`/traitements.json`), qui se lit sans session : il répond pour un projet de la même page dont on
+  connaît le préfixe, et montre par leur nom les sessions d'agents ouvertes pour d'autres projets.
 - Ce que le navigateur retient reste à l'adresse où il l'a retenu : [MODE_EMPLOI.md](../MODE_EMPLOI.md), « Donner son adresse à un
   projet », dit quoi.
 
-**Dans une même page**, les projets se parlent par leurs sockets.
+**Dans une même page**, les projets se parlent par leurs sockets. « Réglages », « Projets » les liste, et mène de l'un à l'autre ;
+`atboard/socle/voisins.py` les tire des réglages de `/etc/atboard`, où un fichier qui ne se lit pas ne gêne pas les autres.
 
 - Le navigateur nomme le projet à **chaque** demande (`?projet=<préfixe>`). Rien n'est retenu dans un cookie : deux
   onglets peuvent montrer deux projets, et une action part toujours vers celui qu'on a sous les yeux.

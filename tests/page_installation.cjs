@@ -1,7 +1,6 @@
 // Ce que la page montre selon l'installation : ses comptes, ce qu'elle a branché, comment on y entre (page_faux.cjs). Chaque
 // parcours règle INSTALLATION avant que la page ne la lise : `modules` et `acces` se complètent, toute autre clé remplace la
-// sienne ; `ajouts` et `projets` ne sont pas des réglages : les données portent alors ce qu'un module du projet y ajoute (versions,
-// livraisons), et les projets de la machine.
+// sienne ; `ajouts` n'est pas un réglage : les données portent alors ce qu'un module du projet y ajoute (versions, livraisons).
 // Rend en JSON ce que la page montre. Lancé par test_page_installation.py : parcours, réglage (JSON), code du service.
 const path = require('path'), { finir, ouvrir, rendre, souffle } = require('./page_faux.cjs'), projet = require('./page_donnees.cjs');
 const page = path.resolve(process.argv[2]), [parcours, reglage = '{}', code = '200'] = process.argv.slice(3), appels = [], choisis = [];
@@ -13,7 +12,7 @@ const Vraie = Date;
 globalThis.Date = class extends Vraie { constructor(...x) { super(...(x.length ? x : [projet.T * 1000])); } static now() { return projet.T * 1000; } };
 
 function regler(I) {
-  const { modules = {}, acces = {}, ajouts, sans_serveur, projets, ...reste } = JSON.parse(reglage);
+  const { modules = {}, acces = {}, ajouts, sans_serveur, ...reste } = JSON.parse(reglage);
   Object.assign(I, reste);
   Object.assign(I.modules, modules);
   Object.assign(I.acces, acces);
@@ -34,7 +33,7 @@ function accorder(d, I) {
   for (const [c, x] of Object.entries(I.comptes)) d.agents.comptes[c] ||= { sessions: 0, capacite: x.capacite, serveur: false };
   for (const c of JSON.parse(reglage).sans_serveur || []) Object.assign(d.agents.comptes[c], { capacite: 0, serveur: false });
   d.outil = { etat: 'attente', date: projet.T - 7200, fusions: [{ numero: 42, titre: 'feat(liste): le panneau des filtres se range sous la recherche (#42)' }] };
-  return Object.assign(d, { projets: JSON.parse(reglage).projets || [] }, JSON.parse(reglage).ajouts ? projet.ajouts() : {});
+  return Object.assign(d, JSON.parse(reglage).ajouts ? projet.ajouts() : {});
 }
 const repondre = (entiere, opts) => {
   const [url] = entiere.split('?'); // un projet montré chez un autre se nomme à chaque demande
@@ -51,16 +50,10 @@ finir(async () => {
   const dit = (el) => (el ? el.textContent.replace(/[\s\u00a0\u202f]+/g, ' ').trim() : null), tous = (s, el = document) => [...el.querySelectorAll(s)];
   const liens = (s) => tous(s).map((a) => [dit(a), a.getAttribute('href')]);
   const tete = { titre: document.title, marque: [$('.brand').getAttribute('aria-label'), dit($('.brand > span'))], pied: !$('#pied').hidden };
-  const menu = $('#projets').hidden ? null : tous('#projets option').map((o) => [o.value, dit(o), o.selected]);
-  if (parcours === 'projets') { // le menu, où mène chaque autre projet, ce que la page demande au service, et le menu une fois la session finie
-    const mene = {}, choix = $('#projets select');
+  if (parcours === 'demandes') { // ce que la page demande au service, une conversation ouverte
     (await module('fiche')).openBranch(A);
     await souffle(20);
-    for (const [id, , ici] of menu) if (!ici) { choix.value = id; choix.dispatchEvent(new window.Event('change', { bubbles: true })); mene[id] = window.location.href; }
-    rendu = 401;
-    await clic('#refresh');
-    await souffle(20);
-    return { ...tete, projets: menu, mene, demandes: appels.map(([, url]) => url), sorti: [$('#projets').hidden, tous('#projets option').length] };
+    return { ...tete, demandes: appels.map(([, url]) => url), choix: tous('header select, header a').length };
   }
   // Ce qui se montre à qui n'entre pas, ou quand le service ne répond pas.
   const ecran = () => ({ ...tete, dit: dit($('#state h1')), liens: liens('#state a'), mot: dit($('#state p')), boutons: tous('#state button').map(dit), contenu: !$('#content').hidden, tache: !$('#new-task').hidden });
@@ -108,7 +101,7 @@ finir(async () => {
   // Le portrait : le bandeau, la carte de main, les cartes des tâches, puis les fiches ouvertes une à une.
   const { closeSheet, openBranch } = await module('fiche'), carte = (c) => ({ compte: dit(c.querySelector('.marque')), teinte: c.querySelector('.marque') && c.querySelector('.marque').className.replace('marque', '').trim(),
     etapes: tous('.avance li', c).map(dit), puces: tous('.chips .chip', c).map(dit), boutons: tous('.actions .btn', c).map(dit).filter(Boolean) });
-  const vu = { ...tete, projets: menu, valeurs: tous('.widget .agent .v').map(dit), carres: tous('.widget .agent').map((x) => [x.dataset.compte || '', dit(x.querySelector('.marque')), x.querySelector('.marque') ? x.querySelector('.marque').className.replace('marque', '').trim() : '']),
+  const vu = { ...tete, valeurs: tous('.widget .agent .v').map(dit), carres: tous('.widget .agent').map((x) => [x.dataset.compte || '', dit(x.querySelector('.marque')), x.querySelector('.marque') ? x.querySelector('.marque').className.replace('marque', '').trim() : '']),
     main: liens('#main-card a'), cartes: Object.fromEntries(tous('#encours .card[data-branch]').map((c) => [c.dataset.branch, carte(c)])),
     autres: tous('#encours details.others .btn').map(dit), apercu: dit($('#apercu')), outil: dit($('#outil')), historique: tous('#graph .row').length, traits: tous('#graph .trait').map(dit) };
   await clic('#new-task');

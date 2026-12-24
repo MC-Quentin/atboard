@@ -66,7 +66,7 @@ This page starts agents that **run code on your machine**.
 - **Readable without a session**, from the allowed networks only: the page itself, its display settings
   (`js/installation.js`: project name, account names and their subscription labels, what is plugged in), and what
   is running on the machine (`/traitements.json`: task names and titles, memory; agent sessions of other projects on
-  the same machine appear there by name). The list of those projects and their addresses requires a session.
+  the same machine appear there by name). Apart from that, a page never lists or links to a project that has its own address.
 
 Report a vulnerability privately: [SECURITY.md](SECURITY.md).
 

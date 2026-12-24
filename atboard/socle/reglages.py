@@ -97,8 +97,8 @@ def _lu(section, cle, defaut, source=None):
     return trouve if isinstance(trouve, type(defaut)) and not isinstance(trouve, bool) or isinstance(trouve, bool) and isinstance(defaut, bool) else defaut
 
 
-# Ce qu'une installation lit des réglages d'une autre : pour la montrer dans son menu (socle/voisins.py), et pour quitter sa page
-# (installation/installer.py). Cela, et rien de plus.
+# Ce qu'une installation lit des réglages d'une autre : pour la montrer dans sa page (socle/voisins.py), et pour quitter celle où elle
+# se montrait (installation/installer.py). Cela, et rien de plus.
 
 
 def nom_de(contenu):
@@ -119,11 +119,6 @@ def chez_de(contenu):
 def comptes_poses(contenu):
     """Ce que la page de cette installation règle des comptes."""
     return _lu("chemins", "etat", A_LUI[1].format(prefixe_de(contenu)), contenu) + "/comptes.json"
-
-
-def au_menu(contenu):
-    """Se montre-t-elle dans le menu des projets qui ont une autre adresse ?"""
-    return _lu("page", "menu", True, contenu)
 
 
 # ── L'installation, le projet et ses worktrees ─────────────────────────────────────────────────

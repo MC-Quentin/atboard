@@ -9,8 +9,8 @@ const comptes = [
   { id: 'mis', genre: 'mistral', nom: 'Mistral', sigle: 'Mis', connecte: false, commande: 'VIBE_HOME=/h/.vibe-mis vibe --setup', defaut: { modele: '', effort: 'low' }, en_cours: null },
   { id: 'github', genre: 'github', nom: 'GitHub', connecte: true, qui: 'moi', en_cours: null }];
 const gpt = { id: 'codex', genre: 'chatgpt', nom: 'ChatGPT', sigle: 'GPT', connecte: true, defaut: { modele: 'gpt-6-sol', effort: '' }, en_cours: null };
-const regles = { projets: [{ id: 'atboard', nom: 'Un', adresse: '/', ici: true, github: 'exemple/un', depot: '/srv/un', retirable: false }, { id: 'deux', nom: 'Deux', adresse: '/__versions/?projet=deux', ici: true, github: 'exemple/deux', depot: '/srv/deux', retirable: true },
-  { id: 'loin', nom: 'Loin', adresse: 'https://dev.example.net/', ici: false, github: '', depot: '', retirable: false }], geste: null, ici: 'atboard' };
+const regles = { projets: [{ id: 'atboard', nom: 'Un', adresse: '/', github: 'exemple/un', depot: '/srv/un', retirable: false }, { id: 'deux', nom: 'Deux', adresse: '/__versions/?projet=deux', github: 'exemple/deux', depot: '/srv/deux', retirable: true }],
+  geste: null, ici: 'atboard' };
 const jours = { principal: { '2026-01-10': { taches: [3e6, 6], relectures: [1e6, 2] }, '2026-01-12': { taches: [1e6, 2.5], autres: [5e5, null] }, '2025-12-01': { taches: [9e9, 900] } }, gem: { '2026-01-12': { taches: [2e6, null] } } };
 const outil = { version: '0.2.0', commit: 'abcdef12', date: 1767225600, installee: true, par_le_projet: parcours === 'fixee', geste: null, services: [{ nom: 'Page', etat: 'ok', depuis: 1767225600 }, { nom: 'Ménage', etat: 'echec', depuis: null }],
   versions: parcours === 'muet' ? null : [{ version: '0.3.0', date: 1768200000, notes: '- Neuf <i> ([#3](https://github.com/exemple/atboard/pull/3))\n- Autre', nombre: 2, etat: 'nouvelle' },

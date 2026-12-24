@@ -1,4 +1,4 @@
-"""Ce que la page montre selon l'installation : ses projets, ses comptes, ce qui est branché, qui entre. La vraie page, dans Node seul,
+"""Ce que la page montre selon l'installation : son nom, ses comptes, ce qui est branché, qui entre. La vraie page, dans Node seul,
 devant un projet inventé (tests/page_installation.cjs)."""
 
 import json
@@ -38,16 +38,12 @@ class Installation(unittest.TestCase):
         self.assertEqual((self.voir(self.SEUL)["titre"], self.voir(self.SEUL)["marque"]), ("Atboard · Mon appli", ["DEV Mon appli", "DEV.Mon appli"]))
         self.assertEqual((self.voir({"projet": ""})["titre"], self.voir({"projet": ""})["marque"]), ("Atboard", ["DEV", "DEV"]))
 
-    def test_le_nom_devient_un_menu_quand_la_page_a_plusieurs_projets(self):
-        self.assertEqual(self.voir()["projets"], None)  # un seul : pas de menu
-        trois = [{"id": "atboard", "nom": "Projet", "adresse": "/"}, {"id": "autre", "nom": "Autre", "adresse": "/__versions/?projet=autre"}, {"id": "loin", "nom": "Loin", "adresse": "https://dev.example.net/"}]
-        ici = self.voir({"projets": trois}, "projets")
-        self.assertEqual(ici["projets"], [["atboard", "Projet", True], ["autre", "Autre", False], ["loin", "Loin", False]])
-        self.assertEqual(ici["mene"], {"autre": "/__versions/?projet=autre", "loin": "https://dev.example.net/"})
-        self.assertEqual([u for u in ici["demandes"] if "projet=" in u or "example.net" in u], [])  # celui qui a la page ne se nomme pas, et rien n'est demandé ailleurs
-        self.assertEqual(ici["sorti"], [True, 0])  # la session finie, la page n'en dit plus rien
-        la_bas = self.voir({"projets": trois, "projet": "Autre", "prefixe": "autre", "chez": True}, "projets")
-        self.assertEqual((la_bas["marque"][1], la_bas["projets"][1], la_bas["mene"]), ("DEV.Autre", ["autre", "Autre", True], {"atboard": "/", "loin": "https://dev.example.net/"}))
+    def test_un_projet_montre_chez_un_autre_se_nomme_a_chaque_demande(self):
+        """Et l'en-tête ne porte que le nom du projet ouvert : rien n'y mène à un autre."""
+        ici = self.voir(parcours="demandes")
+        self.assertEqual((ici["choix"], [u for u in ici["demandes"] if "projet=" in u]), (0, []))  # celui qui a la page ne se nomme pas
+        la_bas = self.voir({"projet": "Autre", "prefixe": "autre", "chez": True}, "demandes")
+        self.assertEqual((la_bas["marque"][1], la_bas["choix"]), ("DEV.Autre", 0))
         self.assertGreater(len(la_bas["demandes"]), 3)
         self.assertEqual([u for u in la_bas["demandes"] if "projet=autre" not in u], [])  # données, relevé, conversation, commandes : toutes
 
@@ -117,8 +113,6 @@ class Installation(unittest.TestCase):
         self.assertEqual((projet["liens"], projet["mot"]), ([["Se connecter", "https://app.example.org/connexion"]], None))
         for douteuse in ("javascript:alert(1)", "//ailleurs.example.org", "data:text/html,x"):  # un réglage n'est pas un lien pour autant
             self.assertEqual(self.voir({"acces": {"connexion": douteuse}}, "ecran", 401)["liens"], [], douteuse)
-        parti = self.voir(code=410, parcours="ecran")  # un onglet ouvert avant que ce projet ait son adresse : la recharger y mène
-        self.assertEqual((parti["dit"], parti["liens"], parti["boutons"]), ("Ce projet a maintenant sa propre adresse", [], ["Y aller"]))
         ici = self.voir({"acces": {"mode": "proprietaire", "connexion": "https://app.example.org/connexion"}}, "ecran", 401)
         self.assertEqual((ici["dit"], ici["liens"], ici["mot"]), ("Session expirée", [["Se connecter", "/__vue/connexion"]], None))  # la porte de la page, sur SON origine
 
