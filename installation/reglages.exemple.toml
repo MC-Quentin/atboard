@@ -45,7 +45,7 @@ domaine = "example.org"       # la page est TOUJOURS à https://dev.<domaine> ; 
 #nom = "Principal"            # le nom affiché
 #abonnement = "Claude"        # ce que la page en dit : « Claude Max », « Claude Pro »…
 # Ce qu'une tâche prend sans choix : le modèle (défaut : le premier de `modeles`) et l'effort de réflexion
-# (low, medium, high, xhigh, max).
+# (low, medium, high, xhigh, max). Se règle aussi dans la page, qui passe alors devant.
 #defaut = { modele = "opus", effort = "high" }
 # Ce qu'un agent autre que Claude fait sans demander, puisque personne n'est devant son terminal :
 #   "prudente" : son programme juge lui-même ce qui est sûr et refuse le reste ;

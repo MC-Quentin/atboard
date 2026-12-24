@@ -10,7 +10,7 @@ import unittest
 from unittest import mock
 
 from atboard.outil import miseajour, nouveaute, projets
-from atboard.socle import commun, comptes, connecteurs, depot, reglages, systeme, voisins
+from atboard.socle import commun, comptes, connecteurs, declaration, depot, reglages, systeme, voisins
 from atboard.versions import apercus, connexions, donnees, gardees, lancer, page, parametres, publication, quotas
 from installation import crochets, installer, retirer
 from tests import NODE, OUTIL, lire, test_page
@@ -29,6 +29,15 @@ class Lire(unittest.TestCase):
             ("un", "claude", "/h/.claude"), ("deux", "claude", "/h/.claude-deux"), ("gpt", "chatgpt", "/h/.codex"), ("mis", "mistral", "/h/.vibe"), ("gem", "gemini", "/h/.gemini"), ("autre", "gemini", "/h/.gemini-autre")])  # fmt: skip
         self.assertEqual([x.sigle for x in c.values()], ["Cp1", "Cp2", "Gp2", "Mis", "Gem", "Aut"])  # « GPT » est au compte de `[codex]`
         self.assertEqual((c["un"].modeles, c["gpt"].modeles, c["un"].defaut, c["gem"].defaut), (("opus", "sonnet", "haiku"), (), {"modele": "opus", "effort": "high"}, {"modele": "", "effort": ""}))
+
+    def test_le_defaut_de_la_page_passe_devant_celui_du_fichier_si_le_compte_l_accepte(self):
+        ecrits = {"un": {"modeles": ["opus", "haiku"], "defaut": {"modele": "haiku", "effort": "low"}}, "gem": {"connecteur": "gemini", "modeles": ["a", "b"], "defaut": {"modele": "a"}}}
+        for un, gem, voulu in (({}, {}, (("haiku", "low"), ("a", ""))), ({"modele": "opus"}, {"modele": "b", "effort": "max"}, (("opus", "low"), ("b", "max"))), ({"effort": "max"}, {"modele": ""}, (("haiku", "max"), ("", ""))),
+                               ({"modele": "fable", "effort": "enorme"}, {"modele": "c", "effort": 3}, (("haiku", "low"), ("a", ""))), ({"modele": "", "effort": ""}, "x", (("haiku", "low"), ("a", "")))):  # fmt: skip
+            c = self.lire(ecrits, retouches={"/h/.claude": {"defaut": un}, "/h/.gemini": {"defaut": gem}})
+            self.assertEqual(tuple(tuple(c[i].defaut.values()) for i in ("un", "gem")), voulu)
+        c = self.lire({"un": {"defaut": {"modele": "claude-opus-5-5", "effort": "enorme"}}, "deux": {"defaut": {"modele": "inconnu"}}})  # un nom complet : à Claude Code de dire
+        self.assertEqual([tuple(x.defaut.values()) for x in c.values()], [("claude-opus-5-5", "high"), ("opus", "high")])
 
     def test_un_sigle_a_trois_caracteres_au_plus_et_n_est_qu_a_un_compte(self):
         self.assertEqual([connecteurs.sigle_valide(s) for s in ("Cp1", "é", "", "Cp12", "M 1", "<b>", None)], [True, True, False, False, False, False, False])
@@ -96,6 +105,39 @@ class Comptes(unittest.TestCase):
         with mock.patch.object(reglages, "AGENTS", f"{self.tmp.name}/agents"):
             self.assertEqual(parametres.regler_compte({"connecteur": "gemini", "nom": "Autre", "sigle": "G9"}), "g92")
 
+    def test_le_modele_et_la_reflexion_par_defaut(self):
+        def garde(ident="principal"):
+            return commun.lire_json(reglages.COMPTES_POSES)["retouches"][comptes.dossier(ident)].get("defaut")
+
+        moi = {"id": "principal", "nom": "Moi", "sigle": "Moi"}
+        parametres.regler_compte({**moi, "modele": "opus", "effort": "xhigh"})  # ce que dit déjà le fichier : il continue d'en décider
+        self.assertEqual((garde(), comptes.defaut("principal")), (None, {"modele": "opus", "effort": "xhigh"}))
+        parametres.regler_compte({**moi, "modele": "fable", "effort": "xhigh"})
+        self.assertEqual((garde(), comptes.defaut("principal"), comptes.defaut("second")), ({"modele": "fable"}, {"modele": "fable", "effort": "xhigh"}, {"modele": "opus", "effort": "medium"}))
+        parametres.regler_compte({**moi, "modele": "fable", "effort": "low"})
+        parametres.regler_compte({**moi, "nom": "Encore"})  # renommé par une page d'avant, qui n'en dit rien
+        self.assertEqual((comptes.nom("principal"), garde()), ("Encore", {"modele": "fable", "effort": "low"}))
+        self.assertEqual((declaration.pour_la_page()["comptes"]["principal"]["defaut"], connexions.identite("principal")["defaut"]), (garde(), garde()))
+        for faux, dit in (({"modele": "gpt-6-sol"}, "Encore n'a pas ce modèle"), ({"effort": "enorme"}, "réflexion inconnue"), ({"modele": None}, "n'a pas ce modèle")):
+            with self.assertRaisesRegex(ValueError, dit):
+                parametres.regler_compte({**moi, **faux})
+        self.assertEqual((comptes.nom("principal"), garde()), ("Encore", {"modele": "fable", "effort": "low"}))  # refusé : rien n'a changé
+        gem = parametres.regler_compte({"connecteur": "gemini", "nom": "Gemini", "sigle": "Gem"})
+        parametres.regler_compte({"id": gem, "nom": "Gemini", "sigle": "Gem", "effort": "high"})
+        self.assertEqual(comptes.defaut(gem), {"modele": "", "effort": "high"})
+        parametres.regler_compte({"id": gem, "nom": "Gemini", "sigle": "Gem", "effort": ""})  # hors de Claude, le programme sait choisir seul
+        self.assertEqual(comptes.defaut(gem), {"modele": "", "effort": ""})
+
+    def test_un_modele_que_codex_n_annonce_plus_ne_se_demande_plus(self):
+        gpt = parametres.regler_compte({"connecteur": "chatgpt", "nom": "Deux", "sigle": "G2"})
+        annonce = f"{comptes.dossier(gpt)}/models_cache.json"
+        ecrit(annonce, json.dumps({"models": [{"slug": "gpt-a", "visibility": "list"}]}))
+        parametres.regler_compte({"id": gpt, "nom": "Deux", "sigle": "G2", "modele": "gpt-a", "effort": "low"})
+        self.assertEqual(comptes.defaut(gpt), {"modele": "gpt-a", "effort": "low"})
+        ecrit(annonce, json.dumps({"models": [{"slug": "gpt-b", "visibility": "list"}]}))
+        os.utime(annonce, (1, 1))  # une autre date : deux écritures de suite peuvent porter la même
+        self.assertEqual(comptes.defaut(gpt), {"modele": "", "effort": "low"})
+
     def test_deux_projets_qui_reglent_leurs_comptes_en_meme_temps_n_en_perdent_aucun(self):
         """Le service de chaque projet est un processus : c'est le fichier qui se verrouille, et ce qu'il dit se relit une fois à soi."""
         faits, fil = [], threading.Thread(target=lambda: faits.append(parametres.regler_compte({"connecteur": "gemini", "nom": "Ici", "sigle": "Ici"})))
@@ -129,7 +171,7 @@ class Comptes(unittest.TestCase):
         self.assertTrue(connexions.etat(second, frais=True)["connecte"])
         with self.assertRaisesRegex(ValueError, "terminal"):
             connexions.demander(second)
-        self.assertEqual({k: v for k, v in connexions.identite(second).items()}, {"nom": "Encore", "sigle": "m8", "retirable": True})
+        self.assertEqual({k: v for k, v in connexions.identite(second).items()}, {"nom": "Encore", "sigle": "m8", "defaut": {"modele": "", "effort": ""}, "retirable": True})
 
 
 class Projets(unittest.TestCase):
@@ -383,6 +425,15 @@ class DansLaPage(unittest.TestCase):
         self.assertEqual((vu["commande"], vu["propose"], vu["garde"]), ("VIBE_HOME=/h/.vibe-mis vibe --setup", "Cp3", "Pri"))
         self.assertEqual(vu["refus"], ["« Pri » est déjà le sigle de Principal", "Compte perso 4", 0])  # ce qui est tapé reste
         self.assertEqual((vu["envois"][1], vu["relue"], vu["retire"]), ({"nom": "Compte perso 4", "sigle": "Cp4", "connecteur": "claude"}, [1, "comptes"], {"retirer": "gem"}))
+
+    def test_le_modele_et_la_reflexion_par_defaut_d_un_compte(self):
+        vu, efforts = self.voir("defaut"), ["Faible", "Moyenne", "Élevée", "Très élevée", "Max"]
+        self.assertEqual(vu["rangs"], ["Par défaut : Opus, réflexion très élevée", "Par défaut : GPT-6 Sol", "Par défaut : réflexion faible", None, None])
+        self.assertEqual((vu["neuf"], vu["gem"]), ([], [["Réflexion par défaut", "", ["Antigravity choisit", *efforts]]]))  # aucun modèle annoncé : rien à choisir
+        self.assertEqual(vu["codex"][0], ["Modèle par défaut", "gpt-6-sol", ["Codex choisit", "GPT-6 Sol", "GPT-6 Luna"]])
+        self.assertEqual(vu["principal"], [["Modèle par défaut", "opus", ["Fable", "Opus", "Haiku"]], ["Réflexion par défaut", "xhigh", efforts]])
+        self.assertEqual((vu["garde"], vu["envoi"]), ([True, "haiku", "low"], ["compte", {"id": "principal", "nom": "Principal", "sigle": "Pri", "modele": "haiku", "effort": "low"}]))
+        self.assertEqual((vu["tache"], vu["choisi"]), (["GPT-6 Sol", "GPT-6 Luna"], "gpt-6-sol"))
 
     def test_l_utilisation_jour_par_jour(self):
         vu = self.voir("usage")

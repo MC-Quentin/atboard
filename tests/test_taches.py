@@ -144,12 +144,16 @@ class Conversations(unittest.TestCase):
         return [x for k, x in enumerate(commande) if x in ("--model", "--effort") or commande[k - 1] in ("--model", "--effort")]
 
     def test_une_reprise_garde_la_reflexion_de_la_derniere_reponse(self):
-        self.assertEqual(self.options(), [])
-        self.module.journal.return_value = ("principal", "/f", 1, 1)
-        self.module.resume.return_value = {"effort": "max"}
-        self.assertEqual(self.options(), ["--effort", "max"])  # le modèle, Claude Code le garde de lui-même
-        self.assertEqual(self.options("--modele", "fable", "--effort", "low"), ["--model", "fable", "--effort", "low"])
-        self.assertEqual(self.options("--compte", "second"), [])  # l'autre compte a une autre conversation
+        with tempfile.TemporaryDirectory() as t, mock.patch.object(reglages, "PROFILS", {c: f"{t}/{c}" for c in reglages.PROFILS}):
+            os.makedirs(f"{t}/principal/projects/-w-t")
+            open(f"{t}/principal/projects/-w-t/avant.jsonl", "w").close()
+            self.module.journal.return_value = ("principal", "/f", 1, 1)
+            self.assertEqual(self.options(), [])  # le défaut du compte n'est pas pour une conversation commencée
+            self.module.resume.return_value = {"effort": "max"}
+            self.assertEqual(self.options(), ["--effort", "max"])  # le modèle, Claude Code le garde de lui-même
+            self.assertEqual(self.options("--modele", "fable", "--effort", "low"), ["--model", "fable", "--effort", "low"])
+            self.assertEqual(self.options("--compte", "second"), ["--model", "opus", "--effort", "medium"])  # une autre conversation : le défaut de l'autre compte
+            self.assertEqual(self.options("--compte", "second", "--modele", "haiku"), ["--model", "haiku", "--effort", "medium"])
 
     def test_un_modele_que_le_compte_refuse_ne_lance_rien(self):
         self.module.journal.return_value = ("second", "/f", 1, 1)
@@ -157,7 +161,7 @@ class Conversations(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 self.lance(lancement.cmd_reprendre, "t", *argv)
         lancement.launch_hidden.assert_not_called()
-        self.assertEqual(self.options("--modele", "claude-opus-5-5"), ["--model", "claude-opus-5-5"])  # un nom complet : à l'outil de dire
+        self.assertEqual(self.options("--modele", "claude-opus-5-5"), ["--model", "claude-opus-5-5", "--effort", "medium"])  # un nom complet : à l'outil de dire
 
     def test_ecrire_regle_la_session_avant_le_message(self):
         self.lance(lancement.cmd_ecrire, "t", "--consigne=go", "--modele=opus", "--effort=max")  # arrêtée : par les options
@@ -256,6 +260,14 @@ class Lancer(Dossiers):
             self.tache("corrige la page")
         self.assertEqual([(nom, compte) for nom, _, compte in self.lancees], [("corrige-la-page", "principal"), ("corrige-la-page-2", "second")])
         self.assertEqual([registre.reg_read(nom)["compte"] for nom, _, _ in self.lancees], ["principal", "second"])
+
+    def test_sans_choix_le_modele_et_la_reflexion_par_defaut_du_compte(self):
+        self.tache("corrige la page", "--compte", "second")
+        self.tache("corrige la page", "--effort", "low")
+        with mock.patch.dict(reglages.DEFAUTS_COMPTES, principal={"modele": "haiku", "effort": "max"}):  # réglé dans la page
+            self.tache("corrige la page")
+        dits = [commande[commande.index("--model") :][:4] for _, commande, _ in self.lancees]
+        self.assertEqual(dits, [["--model", "opus", "--effort", "medium"], ["--model", "opus", "--effort", "low"], ["--model", "haiku", "--effort", "max"]])
 
     def test_son_brouillon_ne_part_qu_avec_elle(self):
         nom = conversations.joindre(conversations.BROUILLON, io.BytesIO(b"a;b"), 3, "a.csv")[0]

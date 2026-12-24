@@ -20,6 +20,11 @@ connecteur. Un compte a un nom et un **sigle** de trois lettres ou chiffres au p
 montrent les carrés, les cartes et les fiches. Le crayon les change, ou retire un compte que la page a ajouté ; son dossier
 reste sur la machine.
 
+Le crayon règle aussi le **modèle** et la **réflexion par défaut** du compte : ceux d'une tâche lancée sans en choisir, de la
+page ou d'un terminal, et d'une tâche dont ce compte prend la suite. Une conversation déjà commencée garde les siens. Pour
+ChatGPT, Mistral et Gemini, « Codex choisit » (ou Vibe, ou Antigravity) laisse le programme décider. Mistral et Gemini n'annoncent
+pas leurs modèles : il faut les écrire dans les réglages (`modeles`) pour en choisir un.
+
 « Connecter » lance le programme officiel de ce compte sur la machine ; la page montre ce qu'il demande.
 
 - **Claude** : ouvre le lien, connecte-toi, puis colle sur la page le code qu'il te donne. Le compte connecté est celui

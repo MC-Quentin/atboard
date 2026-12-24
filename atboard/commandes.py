@@ -3,7 +3,7 @@
   atboard tache "<consigne>" [--titre T] [--description D] [--nom N] [--compte C] [--modele M] [--effort E] [--joindre F]…
                                   lance un agent dans un worktree neuf, sur le compte choisi (Claude, ChatGPT, Mistral ou
                                   Gemini) ; celui de Claude se suit aussi dans l'app Claude, sous le nom de la tâche ; --joindre : un fichier de cette machine (image, PDF, texte, .gz, .zip ; 25 Mo),
-                                  que l'agent lit par son chemin
+                                  que l'agent lit par son chemin ; sans --modele ni --effort : ceux réglés par défaut pour ce compte
   atboard decrire "<titre>" ["<description>"] [--tache N]
                                   (agents) ce que la tâche change, en clair : sa carte le montre jusqu'à l'ouverture de sa PR
                                   (défaut : la tâche de ce worktree)

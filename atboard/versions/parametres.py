@@ -3,8 +3,8 @@
 Un compte ajouté ici est un nom, un sigle et un DOSSIER que le service choisit (jamais la page) : son propriétaire le connecte
 ensuite, par le programme officiel (connexions.py). Tout tient dans un fichier de l'installation qui a la page
 (`reglages.COMPTES_POSES`), que tous ses projets lisent et changent, chacun par son service : un verrou de fichier les met à la file.
-Aucun identifiant de connexion n'y entre. Les réglages écrits à la main ne sont jamais modifiés : un nom ou un
-sigle changé ici passe devant le leur (socle/connecteurs.py)."""
+Aucun identifiant de connexion n'y entre. Les réglages écrits à la main ne sont jamais modifiés : un nom, un
+sigle ou un défaut changé ici passe devant le leur (socle/connecteurs.py)."""
 
 import contextlib
 import os
@@ -14,7 +14,7 @@ import time
 from atboard.jetons import releve
 from atboard.outil import miseajour, nouveaute, projets
 from atboard.socle import commun, comptes, connecteurs, reglages, systeme
-from atboard.versions import connexions, gardees, lancer, publication, quotas
+from atboard.versions import connexions, echanges, gardees, lancer, publication, quotas
 
 COMPTES_MAX = 24
 
@@ -55,6 +55,16 @@ def _nom_et_sigle(data, sauf=None):
     return nom, sigle
 
 
+def _defaut(data, ident):
+    """Ce que la page change au modèle et à la réflexion que ce compte prend sans choix ; ce qu'elle redit tel quel n'y est pas : le
+    fichier de réglages continue d'en décider."""
+    change = {cle: str(data[cle]) for cle, ici in comptes.defaut(ident).items() if cle in data and data[cle] != ici}
+    _, err = echanges.setting_args(ident, change.get("modele", ""), change.get("effort", ""))
+    if err:
+        raise ValueError(err)
+    return change
+
+
 def _identifiant(sigle, poses):
     """Ce qui le nomme dans les réglages, les fiches des tâches et ses conversations : tiré du sigle, gardé quand le sigle change, et
     jamais rendu à un autre. Celui d'un compte parti mènerait à ses conversations, chez un programme qui ne les connaît pas."""
@@ -67,14 +77,16 @@ def _identifiant(sigle, poses):
 
 
 def regler_compte(data):
-    """Ajoute un compte (sans `id`) ou renomme celui-là. Rend son identifiant ; ValueError : pourquoi pas."""
+    """Ajoute un compte (sans `id`), ou change le nom, le sigle et le défaut de celui-là. Rend son identifiant ; ValueError : pourquoi pas."""
     with _poses() as poses:
         ident = str(data.get("id") or "")
         if ident and ident not in comptes.tous():
             raise ValueError("compte inconnu")
         nom, sigle = _nom_et_sigle(data, ident or None)
         if ident:
-            poses["retouches"][comptes.dossier(ident)] = {"nom": nom, "sigle": sigle}
+            avant = poses["retouches"].get(comptes.dossier(ident)) or {}
+            defaut = {**(avant.get("defaut") or {}), **_defaut(data, ident)}
+            poses["retouches"][comptes.dossier(ident)] = {"nom": nom, "sigle": sigle, **({"defaut": defaut} if defaut else {})}
         else:
             voulu = data.get("connecteur")
             if voulu not in connecteurs.CONNECTEURS:

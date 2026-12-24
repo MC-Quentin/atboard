@@ -10,8 +10,8 @@
 .pas p{margin:0 0 10px}
 .pas .court{display:flex;align-items:center;gap:10px;margin:0 0 12px}
 .pas .court b{flex:1;font:600 22px/1.2 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.04em;user-select:all}
-.pas input{width:100%;min-height:46px;margin:12px 0 0;padding:0 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--text);font-size:16px}
-.pas input:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.pas input,.pas select{width:100%;min-height:46px;margin:12px 0 0;padding:0 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--text);font-size:16px}
+.pas input:focus-visible,.pas select:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .pas .actions{margin-top:12px}
 .pas .suivi{display:flex;align-items:center;gap:9px;margin:12px 0 0;color:var(--muted)}
 .pas.refus{color:var(--ko)}

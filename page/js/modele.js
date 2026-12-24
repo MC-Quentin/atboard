@@ -67,7 +67,7 @@ export function coutDe(b) {
 }
 
 // Les listes : celle du système s'ouvre sur ce qui est écrit. Cache encore chaud : elle dit quels modèles le perdraient. `libre` :
-// ce compte sait aussi choisir seul (tous, sauf ceux de Claude).
+// ce compte sait aussi choisir seul (tous, sauf ceux de Claude, et ceux dont le modèle par défaut est réglé).
 export function optionsModele(offre, x, c, chaud, libre) {
   const ici = c.modele ? famille(c.modele) : '';
   const un = (m) => `<option value="${esc(m)}"${m === x.modele ? ' selected' : ''}>${esc(m === ici ? nomModele(c.modele) : court(m))}</option>`, seul = libre && (!ici || !x.modele);

@@ -16,6 +16,8 @@ l'étiquette `vX.Y.Z` que pose « Monter une version » ; le fichier `VERSION` n
   comptes que l'on veut par connecteur. Chaque compte lance une tâche, y écrit, la reprend, et relit une PR. Vibe et Antigravity
   n'ont été essayés que devant de faux programmes, d'après leur documentation.
 - Un sigle de trois caractères au plus par compte, montré partout où son nom ne tient pas.
+- Le modèle et la réflexion par défaut de chaque compte se choisissent dans « Réglages », « Comptes » (le crayon). `atboard tache` et
+  `atboard reprendre --compte` les prennent aussi : jusqu'ici, sans `--modele` ni `--effort`, le programme prenait les siens.
 - Une tâche passe d'un compte à un autre depuis la page (ou `atboard reprendre --compte`) : une conversation neuve, sur le même travail.
 - « Réglages » a quatre volets. **Comptes** : en ajouter, les nommer, les connecter, les retirer. **Utilisation** : ce que chaque
   compte a consommé jour par jour, sur 7, 30 ou 90 jours, par les tâches, par les relectures, et hors de l'outil. **Projets** :

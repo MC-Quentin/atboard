@@ -205,7 +205,7 @@ Presque tout est dans le dossier d'état, `/var/lib/atboard-taches/` :
 | --- | --- |
 | `taches/<nom>.json` | la fiche d'une tâche : sa consigne (500 caractères), son compte, son titre |
 | `departs/`, `brouillons/` | une tâche entre sa demande et son premier message ; les brouillons de la page |
-| `comptes.json` | les comptes ajoutés ou renommés dans la page (connecteur, dossier, nom, sigle), le nom de ceux qu'elle a retirés ; jamais un identifiant |
+| `comptes.json` | les comptes ajoutés ou réglés dans la page (connecteur, dossier, nom, sigle, modèle et réflexion par défaut), le nom de ceux qu'elle a retirés ; jamais un identifiant |
 | `agents/<compte>/` | les conversations des comptes ChatGPT, Mistral et Gemini, sous la forme de celles de Claude Code |
 | `projets.json` | où en est le dernier projet ajouté ou retiré |
 | `mise-a-jour.json` | où en est la dernière mise à jour de l'outil |

@@ -37,6 +37,7 @@ CODEX, GITHUB = "codex", "github"  # le compte ChatGPT de `[codex]` ; GitHub, qu
 PRUDENTE, TOTALE = "prudente", "totale"
 AUTONOMIES = (PRUDENTE, TOTALE)
 FAMILLES_CLAUDE = ("opus", "sonnet", "haiku")  # des alias : chacun suit la dernière version de sa famille
+EFFORTS = ("low", "medium", "high", "xhigh", "max")
 
 
 class Compte(NamedTuple):
@@ -76,25 +77,39 @@ def dossier_de(connecteur, ident, domicile, premier):
     return natif if premier else f"{natif}-{ident}"
 
 
+def _defaut(ecrit, retouche, connecteur, modeles):
+    """{modele, effort} : ce qu'une tâche prend sans choix. Celui de la page passe devant celui du fichier ; ce que le compte n'accepte pas
+    (deux projets n'ont pas forcément les mêmes modèles) ne compte pas. Hors de Claude, « » : le programme prend le sien, que l'outil n'a
+    pas à connaître."""
+    claude = connecteur == CLAUDE
+    out = {"modele": modeles[0], "effort": "high"} if claude else {"modele": "", "effort": ""}
+    for dit in (ecrit.get("defaut"), retouche.get("defaut")):
+        defaut = dit if isinstance(dit, dict) else {}
+        modele, effort = defaut.get("modele"), defaut.get("effort")
+        if isinstance(modele, str) and (modele in modeles or (modele.startswith("claude-") if claude else not (modele and modeles))):
+            out["modele"] = modele
+        if effort in EFFORTS or effort == "" and not claude:
+            out["effort"] = effort
+    return out
+
+
 def _compte(ident, ecrit, connecteur, dossier, source, retouche, pris):
-    defaut = ecrit.get("defaut") if isinstance(ecrit.get("defaut"), dict) else {}
     modeles = tuple(m for m in ecrit.get("modeles") or () if isinstance(m, str)) or (FAMILLES_CLAUDE if connecteur == CLAUDE else ())
     nom = _texte(retouche.get("nom")) or str(ecrit.get("nom") or ident.capitalize())
     sigle = next((s for s in (retouche.get("sigle"), ecrit.get("sigle")) if sigle_valide(s)), None) or sigle_de(nom, pris)
     capacite = ecrit.get("capacite")
     capacite = capacite if type(capacite) is int and 0 <= capacite <= 32 else 2 if source == "fichier" else 0
-    # Sans choix, ce que le compte ferait. Hors de Claude, « » : le programme prend le sien, que l'outil n'a pas à connaître.
     return Compte(connecteur, dossier, nom, sigle, str(ecrit.get("abonnement") or CONNECTEURS[connecteur].nom), modeles,
-                  {"modele": str(defaut.get("modele") or (modeles[0] if connecteur == CLAUDE else "")), "effort": str(defaut.get("effort") or ("high" if connecteur == CLAUDE else ""))},
+                  _defaut(ecrit, retouche, connecteur, modeles),
                   capacite if connecteur == CLAUDE else 0, ecrit.get("autonomie") if ecrit.get("autonomie") in AUTONOMIES else PRUDENTE, source)  # fmt: skip
 
 
 def lire(ecrits, codex, poses, domicile):
     """{identifiant: Compte}, ceux de Claude d'abord. `ecrits` : `[comptes.<nom>]` ; `codex` : la section `[codex]` si elle sert,
-    sinon None ; `poses` : ce que la page a ajouté ({"comptes": {identifiant: …}, "retouches": {dossier: {nom, sigle}}}).
+    sinon None ; `poses` : ce que la page a ajouté ({"comptes": {identifiant: …}, "retouches": {dossier: {nom, sigle, defaut}}}).
 
-    Le fichier passe devant la page : un compte ajouté qui prendrait son identifiant ou son dossier est ignoré. Un nom ou un sigle
-    changé dans la page passe devant celui du fichier : c'est le dernier que le propriétaire a dit. Il est rangé par DOSSIER, car
+    Le fichier passe devant la page : un compte ajouté qui prendrait son identifiant ou son dossier est ignoré. Un nom, un sigle ou
+    un défaut changé dans la page passe devant celui du fichier : c'est le dernier que le propriétaire a dit. Il est rangé par DOSSIER, car
     deux projets d'une même page peuvent nommer autrement le même compte."""
     retouches = poses.get("retouches") if isinstance(poses.get("retouches"), dict) else {}
     ajoutes = poses.get("comptes") if isinstance(poses.get("comptes"), dict) else {}
