@@ -440,8 +440,10 @@ class DansLaPage(unittest.TestCase):
         self.assertFalse(vu["pastille"])
         self.assertEqual(vu["trente"][:2], [["Principal", "> 11 $5,5 M jetons", 30, 2], ["Second", None, 0, 0]])
         self.assertEqual((vu["trente"][3], vu["haut"], vu["quatre"][3]), (["Gemini", "2,0 M", 30, 1], "10 $", 3))
-        self.assertEqual(vu["table"], ["12 janv.2,50 $––", "10 janv.6,00 $2,00 $–"])
-        self.assertTrue(vu["jour"].startswith("2,50 $12 janv."))
+        self.assertEqual(vu["table"], ["12 janv.2,50 $–500 k jetons", "10 janv.6,00 $2,00 $–"])  # une part sans prix : ses jetons
+        self.assertTrue(vu["jour"].startswith("> 2,50 $12 janv."), vu["jour"])
+        self.assertTrue(vu["jour"].endswith("500 k jetonsHors de ce projet") or vu["jour"].endswith("500 k jetonsHors d'Atboard"), vu["jour"])
+        self.assertEqual(vu["sans"], [["Second", "5,0 M", 90, 1], "5,0 M", ["11 janv.4,0 M1,0 M–"]])  # aucun prix connu : tout en jetons
 
     def test_les_projets(self):
         vu = self.voir("projets")

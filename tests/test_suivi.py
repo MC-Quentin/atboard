@@ -512,6 +512,8 @@ class PointQuotidien(Discord):
         for attendu in ("1 PR ouverte(s) par les agents, 1 tâche(s) sans PR", "- #7 Un titre — CI ✓ — accord explicite", "1 commit(s) en 24 h, 2 fichier(s) non commité(s)",
                         "6.4 Go libres sur 15.6, disque 61 %.", "Principal (Claude Max) 12 $"):  # fmt: skip
             self.assertIn(attendu, texte)
+        couts = {"A": {"cout_usd_api": 12.4, "cout_inconnu": ["neuf"]}, "B": {"cout_usd_api": None, "cout_inconnu": ["neuf"], "jetons_traites": 58_000_000}}
+        self.assertIn("A plus de 12 $, B 58 M jetons.", brief.brut({**self.faits(), "consommation_hier": {"claude": couts}}))
         self.assertIn("2 processus tué(s) faute de mémoire", brief.brut({**self.faits(), "machine": {**self.faits()["machine"], "processus_tues_faute_de_memoire_24h": 2}}))
 
     def test_claude_met_en_forme_pour_le_compte_par_defaut(self):

@@ -107,6 +107,9 @@ finir(async () => {
     vu.jour = dit($('.infobulle'));
     await clic('[data-duree="90"]');
     vu.quatre = bloc()[0];
+    jours.second = { '2026-01-11': { taches: [4e6, null], relectures: [1e6, null] } }; // un compte Claude dont aucun modèle n'a de prix ici
+    await volet('usage');
+    vu.sans = [bloc()[1], dit($('[data-graphe="second"] .haut')), tous('.conso-jours')[1].querySelectorAll('tbody tr').map(dit)];
     return vu;
   }
   if (parcours === 'projets') {

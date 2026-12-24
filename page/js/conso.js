@@ -13,8 +13,9 @@ const NOMS = { relecture: 'Relectures', inconnu: 'Modèle inconnu' }; // ce que 
 const teinte = (compte) => (RANGS[compte] ? `c${((RANGS[compte] - 1) % 6) + 1}` : compte === 'codex' ? 'codex' : '');
 export const marque = (compte, plus = '') => (SIGLES[compte] ? `<span class="marque ${teinte(compte)} ${plus}" role="img" title="${esc(COMPTES[compte])}" aria-label="${esc(COMPTES[compte])}">${esc(SIGLES[compte])}</span>` : '');
 export const nomDuModele = (id) => NOMS[id] || nomModele(id);
-// Un prix inconnu se dit ; une somme dont une part l'est ne donne que son minimum.
-export const coutTexte = (j) => (j.cout == null ? 'coût inconnu' : (j.sans_prix || []).length ? `> ${dollars(j.cout)}` : dollars(j.cout));
+// Le coût ; sans aucun prix connu, les jetons à sa place. Une somme dont une part n'a pas de prix ne donne que son minimum.
+export const sansCout = (j) => j.cout == null;
+export const coutTexte = (j) => (sansCout(j) ? `${jetons(num(j.traites))} jetons` : (j.sans_prix || []).length ? `> ${dollars(j.cout)}` : dollars(j.cout));
 
 export function usageHtml(j) { // une sorte compte selon son prix : le cache, 97 % des jetons, n'est qu'une part du coût
   const part = j.part_cout || Object.fromEntries(SORTES.map(([k]) => [k, Math.round((100 * j[k]) / Math.max(1, j.traites))]));
@@ -27,7 +28,7 @@ export function usageHtml(j) { // une sorte compte selon son prix : le cache, 97
 export function consoHtml(j) {
   if (!j) return '';
   const lignes = j.lignes || [];
-  return `<section class="bloc"><h4>Consommation<small>équivalent API</small></h4>
-    <div class="somme"><b>${coutTexte(j)}</b><span>${jetons(num(j.traites))} jetons · ${plural(num(j.conversations), 'conversation')}</span></div>${usageHtml(j)}
-    ${lignes.length > 1 ? `<table class="conso-table"><tbody>${lignes.map((x) => `<tr><th scope="row">${marque(x.compte)}${esc(nomDuModele(x.modele))}</th><td>${jetons(num(x.traites))}</td><td><b>${coutTexte(x)}</b></td></tr>`).join('')}</tbody></table>` : ''}</section>`;
+  return `<section class="bloc"><h4>Consommation<small>${sansCout(j) ? 'jetons' : 'équivalent API'}</small></h4>
+    <div class="somme"><b>${coutTexte(j)}</b><span>${sansCout(j) ? '' : `${jetons(num(j.traites))} jetons · `}${plural(num(j.conversations), 'conversation')}</span></div>${usageHtml(j)}
+    ${lignes.length > 1 ? `<table class="conso-table"><tbody>${lignes.map((x) => `<tr><th scope="row">${marque(x.compte)}${esc(nomDuModele(x.modele))}</th><td>${sansCout(x) ? '' : jetons(num(x.traites))}</td><td><b>${coutTexte(x)}</b></td></tr>`).join('')}</tbody></table>` : ''}</section>`;
 }

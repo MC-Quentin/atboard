@@ -159,7 +159,7 @@ def resume(jour):
         c = comptes[compte]
         out['claude'][nom_de(compte)] = {
             'sessions': c['sessions'], 'requetes': c['requetes'], 'jetons_traites': c['jetons_traites'],
-            'jetons_ecrits_en_sortie': c['sortie'], 'cout_usd_api': round(c['usd'], 2),
+            'jetons_ecrits_en_sortie': c['sortie'], 'cout_usd_api': round(c['usd'], 2) if c['usd'] or not c['sans_prix'] else None,
             'part_ecritures_cache_pct': round(100 * c['usd_ecriture_cache'] / c['usd']) if c['usd'] else 0,
             'reprises_a_froid': c['reprises_a_froid'], 'cout_reprises_a_froid_usd': round(c['usd_reprises_a_froid'], 2),
             'cout_par_modele_usd': {k: round(v, 2) for k, v in c['usd_par_modele'].most_common()},

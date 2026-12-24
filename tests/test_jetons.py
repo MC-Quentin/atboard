@@ -40,8 +40,8 @@ def message(ident, t, relus=0, ecrits=0, modele=OPUS, lus=0, heure=0, cinq=0, **
 
 class Prix(unittest.TestCase):
     def test_les_prix_publies_par_anthropic(self):
-        """platform.claude.com/docs/en/about-claude/pricing, 21/12/2026 : entrée, écriture 5 min, écriture 1 h, relecture, sortie ($ par million)."""
-        for tarif, attendus in {FABLE: (8, 10, 16, 0.20, 40), "claude-fable-5-1": (10, 12.5, 20, 0.25, 50), OPUS: (4, 5, 8, 0.20, 20), "claude-opus-5": (5, 6.25, 10, 0.50, 25),
+        """platform.claude.com/docs/en/about-claude/pricing, 24/12/2026 : entrée, écriture 5 min, écriture 1 h, relecture, sortie ($ par million)."""
+        for tarif, attendus in {FABLE: (8, 10, 16, 0.20, 40), "claude-fable-5-1": (10, 12.5, 20, 0.25, 50), OPUS: (4, 5, 8, 0.20, 20), "claude-opus-5-6": (4, 5, 8, 0.20, 20), "claude-sonnet-5-6": (2, 2.5, 4, 0.10, 10), "claude-opus-5": (5, 6.25, 10, 0.50, 25),
                                 "claude-sonnet-5-5": (2, 2.5, 4, 0.10, 10), "claude-sonnet-5": (2, 2.5, 4, 0.20, 10), HAIKU: (0.10, 0.125, 0.20, 0.01, 0.50),
                                 f"{HAIKU}:long": (0.50, 0.625, 1, 0.05, 2.50)}.items():  # fmt: skip
             for rang, attendu in enumerate(attendus):
@@ -54,7 +54,8 @@ class Prix(unittest.TestCase):
         self.assertEqual(prix.tarif(HAIKU, [0, 0, 0, 100_000, 9]), HAIKU)
         self.assertEqual(prix.tarif(OPUS, [900_000, 0, 0, 0, 0]), OPUS)
         self.assertEqual(prix.tarif(OPUS, [0] * 5, "fast"), f"{OPUS}:rapide")
-        self.assertEqual(sum(prix.cout(f"{OPUS}:rapide", [1_000_000, 0, 0, 0, 0])), 8)
+        for modele in (OPUS, "claude-opus-5-6"):
+            self.assertEqual(sum(prix.cout(f"{modele}:rapide", [1_000_000, 0, 0, 0, 0])), 8)
 
     def test_un_prix_inconnu_n_est_jamais_zero(self):
         self.assertIsNone(prix.cout("claude-neuf-6", [1] * 5))
@@ -373,6 +374,7 @@ class Page(unittest.TestCase):
         self.assertEqual({k: dit[k] for k in ("travaille", "autorisation", "question", "arriere_plan", "repos", "arretee")}, {
             "travaille": ("Agent au travail", "Après l'agent"), "autorisation": ("Attend ton autorisation", "Après l'agent"), "question": ("Attend ta réponse", "Après aperçu"),
             "arriere_plan": ("Attend une commande", "Après l'agent"), "repos": ("Agent disponible", "Après aperçu"), "arretee": ("Agent arrêté", "Après aperçu")})  # fmt: skip
+        self.assertEqual(dit["veille"][0], "En veille")
         boutons = {k: x["boutons"][0] for k, x in self.vu["etats"].items()}
         self.assertEqual((boutons["autorisation"], boutons["prete"]), ("Autoriser", "Fusionner"))
         for k in ("travaille", "autorisation", "arriere_plan", "a_pousser"):  # cette version va changer, ou GitHub n'a pas tout
@@ -412,7 +414,17 @@ class Page(unittest.TestCase):
         self.assertEqual(self.vu["fusion"], "45 $83,9 M jetons · 4 conversations")
 
     def test_un_prix_inconnu_se_dit(self):
-        self.assertEqual(self.vu["couts"], ["coût inconnu", "> 30 $", "30 $", "< 0,01 $"])
+        self.assertEqual(self.vu["couts"], ["58,0 M jetons", "> 30 $", "30 $", "< 0,01 $"])
+
+    def test_le_nom_de_la_tache_ne_change_pas_a_l_ouverture_de_sa_pr(self):
+        self.assertEqual(self.vu["nom"], ["Un clic sur l'en-tête trie la colonne", "Tri de la liste"])
+
+    def test_sans_prix_les_jetons_prennent_la_place_du_cout(self):
+        self.assertEqual(self.vu["sans"], {"carte": "6,3 M jetons", "fiche": "6,3 M jetons1 conversation", "titre": "Consommationjetons", "compte": ["24 h15 $25,0 M", "7 jours63,7 M jetons"]})
+
+    def test_la_commande_aussi(self):
+        dit = lambda **b: " ".join(releve._dit({"traites": 58_000_000, "sans_prix": [], **b}).split())  # noqa: E731
+        self.assertEqual((dit(cout=None, sans_prix=["neuf"]), dit(cout=30.2, sans_prix=["neuf"]), dit(cout=30.2)), ("58.0 M jetons", "58.0 M jetons > 30.20 $", "58.0 M jetons 30.20 $"))
 
 
 class Minuteur(unittest.TestCase):

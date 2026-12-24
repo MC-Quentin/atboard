@@ -158,7 +158,7 @@ class Installation(unittest.TestCase):
     def test_les_cartes_et_les_comptes_devant_un_apercu(self):
         """Le parcours que lit aussi test_jetons.py : il tourne, dans une installation qui sert un aperçu."""
         vu = node("page_comptes.cjs", PAGE)
-        self.assertEqual({*vu}, {"cartes", "comptes", "replie", "etats", "relais", "confie", "passees", "fusion", "rythmes", "couts"})
+        self.assertEqual({*vu}, {"cartes", "comptes", "replie", "etats", "relais", "confie", "passees", "fusion", "rythmes", "couts", "sans", "nom"})
         self.assertEqual([c[0] for c in vu["cartes"]], ["Sec", "GPT", "Pri"])
         self.assertEqual(vu["etats"]["prete"]["etapes"], ["CIRéussie", "RelectureFacultative", "AperçuOuvert", "FusionPrête"])
 

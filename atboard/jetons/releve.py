@@ -285,8 +285,9 @@ def de_pr(resume, branche, close, avant=0):
 
 
 def _dit(b):
-    m = f"{b['traites'] / 1e6:9.1f} M"
-    return f"{m}   coût inconnu" if b["cout"] is None else f"{m}   {'>' if b['sans_prix'] else ' '}{b['cout']:9.2f} $"
+    """Les jetons, puis leur coût s'il se connaît ; « > » : une part seulement est comptée, l'autre n'a pas de prix ici."""
+    m = f"{b['traites'] / 1e6:9.1f} M jetons"
+    return f"{m}{'':15}" if b["cout"] is None else f"{m}   {'>' if b['sans_prix'] else ' '}{b['cout']:9.2f} $"
 
 
 def cmd_jetons(argv):
@@ -295,6 +296,6 @@ def cmd_jetons(argv):
     for compte, fenetres in resume["comptes"].items():
         for fenetre, b in fenetres.items():
             print(f"{compte:<{large}}{fenetre:<10}{_dit(b)}")
-    for tache, b in sorted(((t, _somme(x)) for t, x in resume["taches"].items()), key=lambda x: -(x[1]["cout"] or 0)):
+    for tache, b in sorted(((t, _somme(x)) for t, x in resume["taches"].items()), key=lambda x: (-(x[1]["cout"] or 0), -x[1]["traites"])):
         print(f"{_dit(b)}   {tache}")
     return 0
