@@ -11,6 +11,7 @@ import { refreshFiche } from './fiche.js';
 import { merging } from './fusion.js';
 import { caler } from './grille.js';
 import { ICON } from './icones.js';
+import { livraisonDite } from './livraison.js';
 import { machineTile, renderMachine, seul } from './machine.js';
 import { reelTexte } from './modele.js';
 import { renderOutil } from './outil.js';
@@ -155,7 +156,7 @@ export function branchChips(b) {
   return h;
 }
 const auteurDe = (b) => (b.pr && b.pr.auteur && b.compte !== 'codex' && b.pr.auteur !== (D.depot || '').split('/')[3] ? b.pr.auteur : ''); // le propriétaire du dépôt : ne dit rien
-export const ficheMeta = (b) => marque(b.compte) + [b.pr && '#' + num(b.pr.numero), rel(b.date), short(b.nom), auteurDe(b)].filter(Boolean).map(esc).join(' · ');
+export const ficheMeta = (b) => marque(b.compte) + [b.pr && '#' + num(b.pr.numero), rel(b.date), short(b.nom), livraisonDite(b), auteurDe(b)].filter(Boolean).map(esc).join(' · ');
 
 // Qui la porte, depuis quand et sur quel modèle ; ce qu'elle a consommé (le toucher : la répartition).
 function porteHtml(b) {
@@ -215,10 +216,10 @@ function renderBranches() {
       <div class="actions">${cardActions(b)}</div></div>`;
   }
   if (others.length) {
-    const kind = { dormante: 'dormante', livraison: 'livraison', fermee: 'PR fermée' };
+    const kind = { dormante: 'dormante', fermee: 'PR fermée' };
     h += `<details class="others"><summary>Autres branches (${others.length})</summary><div class="card" style="padding:0">` +
       others.map((b) => `<div class="line-item" data-branch="${esc(b.nom)}"><div class="grow"><div class="n">${esc(titleOf(b))}</div>
-        <div class="m">${b.tache && b.tache.titre || b.pr ? esc(short(b.nom)) + ' · ' : ''}${esc(kind[b.type])} · ${rel(b.date)} · ${plural(num(b.avance), 'commit')} hors de main</div></div>
+        <div class="m">${b.tache && b.tache.titre || b.pr ? esc(short(b.nom)) + ' · ' : ''}${esc(livraisonDite(b) || kind[b.type])} · ${rel(b.date)}${b.type === 'livraison' ? '' : ` · ${plural(num(b.avance), 'commit')} hors de main`}</div></div>
         ${APERCU ? voirHtml(b.tete, 'sec sm', 'Voir', false) : ''}</div>`).join('') + '</div></details>';
   }
   const el = $('#encours');

@@ -73,7 +73,7 @@ class Projet(unittest.TestCase):
         self.git("push", "-q", "origin", "main")
 
     def livraison(self, livre=None, composant="site", **plus):
-        return {"composant": composant, "version": "1.0.0", "date": 1_700_000_000, "sha": self.livre[:12], "livre": livre or self.livre, **plus}
+        return {"composant": composant, "version": "1.0.0", "date": 1_700_000_000, "sha": self.livre[:12], "livre": livre or self.livre} | plus
 
     def etat(self):
         return contenu.etat(self.livraisons, self.prs, self.git("rev-parse", "origin/main"))
@@ -162,6 +162,11 @@ class Contenu(Projet):
         self.assertEqual(contenu.de_branche(commit[:12], main, self.etat()), {"etat": "preparee", "composants": [], "prs": [3], "autres": 0})
         self.livraisons = [self.livraison(commit)]
         self.assertEqual(contenu.de_branche(commit[:12], main, self.etat())["composants"], ["site"])
+        suivante = essai.essayer(self.etat(), ["pr:1"])["commit"]
+        self.livraisons = [self.livraison(commit), self.livraison(suivante, date=1_700_000_500)]
+        self.assertEqual([contenu.de_branche(x[:12], main, self.etat(), self.livraisons)["etat"] for x in (commit, suivante)], ["passee", "production"])
+        self.livraisons = [{**self.livraison(), "livre": None}]
+        self.assertEqual([contenu.de_branche(commit[:12], main, x)["etat"] for x in (self.etat(), None)], [None, None])  # on ne sait pas : on ne dit rien
 
 
 class Essai(Projet):

@@ -8,11 +8,14 @@ exports.etat = (plus = {}) => ({ main: MAIN, marque: 'm1', connu: true, base: PR
   elements: [element(12, 'feat(liste): filtres par étiquette', 7, 'moyen'), element(null, null, 6, null, { sujets: ['docs: décisions de la semaine', 'chore: version 1.5.0'] }), element(14, 'feat(liste): enregistrer ses filtres', 4, 'faible'),
     element(15, 'fix(notes): <b>le brouillon</b> ne se perd plus', 2, 'faible'), element(17, 'feat(compte): connexion par clé de sécurité', 1, 'eleve')], ...plus });
 
+exports.BRANCHES = [['release/1.4.2', { etat: 'production', composants: ['site'], prs: [11, 13], autres: 0 }], ['release/1.5.0', { etat: 'preparee', composants: [], prs: [15], autres: 2 }], ['release/1.4.1', { etat: 'passee', composants: [], prs: [9], autres: 0 }]];
+
 // `reponses` : ce que la préparation rend, dans l'ordre ; à défaut, elle réussit et une tâche part.
 exports.service = (etat, { reponses = [], envois = [] } = {}) => (url, corps) => {
   const route = url.split('?')[0].split('/').at(-1);
   if (corps) envois.push([route, corps]);
-  if (route === 'donnees') { const d = projet.donnees(); d.livraison = { attente: etat.connu ? etat.elements.length : null }; d.branches[1].pr.titre = 'feat(liste): tri par colonne'; return [200, d]; }
+  if (route === 'donnees') { const d = projet.donnees(); if (etat.branches) d.branches.push(...etat.branches.map(([nom, livraison]) => ({ ...d.branches[0], nom, tache: null, type: 'livraison', date: T - 9 * JOUR, avance: 17, livraison })));
+    d.livraison = { attente: etat.connu ? etat.elements.length : null }; d.branches[1].pr.titre = 'feat(liste): tri par colonne'; return [200, d]; }
   if (route === 'livraison') return [200, { livraison: etat }];
   if (route === 'livraison-essai') {
     const c = new Set(corps.choix), tout = c.size === etat.elements.length;
@@ -27,6 +30,7 @@ if (require.main !== module) return;
 const { finir, ouvrir, rendre, souffle } = require('./page_faux.cjs'), parcours = process.argv[3], envois = [];
 const etat = exports.etat(parcours === 'inconnu' ? { connu: false, partiel: false, pourquoi: 'contenu', elements: [], production: [{ composant: 'site', version: '1.4.2', date: T, livre: null }] }
   : parcours === 'bascule' ? { suite: { module: true, bascule: true }, correctifs: [{ sha: 'e'.repeat(12), sujet: 'fix: urgence' }] }
+    : parcours === 'branches' ? { branches: exports.BRANCHES }
     : parcours === 'divers' ? { partiel: false, pourquoi: 'diverge', preparee: { commit: MAIN, tout: false, part: [{ numero: 12 }], perimee: true, livree: false, suite: { dit: 'En route' } } } : {});
 const neuf = exports.etat({ marque: 'm2', elements: [...exports.etat().elements, element(18, 'Arrivée entre-temps', 0, 'faible')] });
 const servir = exports.service(etat, { envois, reponses: parcours === 'bouge' ? [[409, { erreur: 'main ou la production ont changé : relis ce qui part', livraison: neuf }]] : parcours === 'echec' ? [[200, { commit: MAIN, suite: { erreur: 'la tâche n\'est pas partie : plein' } }]] : [] });
@@ -40,6 +44,10 @@ finir(async () => {
   const pied = () => tous('#sheet-foot button');
   await souffle(20);
   const vu = { entree: [dit($('#livrer')), $('#livrer').getAttribute('aria-label')] };
+  if (parcours === 'branches') {
+    const { livraisonDite } = await module('livraison');
+    return [tous('.line-item .m'), [{ type: 'dormante' }, { type: 'livraison' }, { type: 'livraison', livraison: { etat: null, prs: [1, 2, 3, 4, 5, 6], autres: 1 } }].map(livraisonDite)];
+  }
   if (parcours === 'autre') {
     const { D } = await module('etat'), { renderLivraison } = await module('livraison'), caches = [];
     for (const change of [() => { D.moi.proprietaire = false; }, () => { D.moi.proprietaire = true; delete D.livraison; }]) { change(); renderLivraison(); caches.push($('#livrer').hidden); }

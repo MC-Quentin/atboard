@@ -27,6 +27,15 @@ export function renderLivraison() {
   b.setAttribute('aria-label', x.attente == null ? 'Livraison, contenu de la production inconnu' : `Livraison, ${x.attente ? plural(num(x.attente), 'élément') + ' en attente' : 'rien en attente'}`);
 }
 
+// Une branche `release/…`, en une ligne : où elle en est, et ce qu'elle porte. Vide pour toute autre branche.
+export function livraisonDite(b) {
+  if (b.type !== 'livraison') return '';
+  const x = b.livraison || {}, prs = x.prs || [], autres = num(x.autres);
+  const etat = { production: `en production${(x.composants || []).length ? ` (${liste(x.composants)})` : ''}`, preparee: 'livraison préparée', passee: 'ancienne livraison' }[x.etat] || 'livraison';
+  const porte = [...prs.slice(0, 4).map((n) => `#${num(n)}`), ...(prs.length > 4 ? [`${prs.length - 4} PR de plus`] : []), ...(autres ? [`${plural(autres, 'commit')} sans PR`] : [])];
+  return porte.length ? `${etat} : ${liste(porte)}` : etat;
+}
+
 async function ouvrir() {
   V = null;
   openSheet('<div class="kicker">Production</div><h3 id="sheet-title">Livraison</h3>', '<div id="livraison"><p class="suivi"><span class="tourne"></span>Lecture de la production</p></div>');

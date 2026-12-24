@@ -223,6 +223,13 @@ class Donnees(unittest.TestCase):
         self.assertEqual(set(vu), self.NOYAU | {"livraisons"})  # écartée seule : la page garde tout le reste
         self.assertEqual(self.logs, ["module (donnees) : « objets » écartée : TypeError"])
 
+    def test_une_branche_de_livraison_n_est_jamais_une_tache_sans_pr(self):
+        """Même ouverte dans un worktree, où un agent la prépare."""
+        donnees.depot.brut("branch", "--no-track", "release/1.2", "origin/tache/x")
+        with mock.patch.object(cartes, "worktree_info", lambda procs: {"tache/x": self.tache, "release/1.2": self.tache}):
+            vus = {b["nom"]: b for b in donnees.build_data()["branches"]}
+        self.assertEqual((vus["release/1.2"]["type"], vus["tache/x"]["type"], vus["release/1.2"]["livraison"]["etat"]), ("livraison", "active", None))
+
     def test_l_adresse_du_depot_vient_des_reglages_sinon_d_origin(self):
         self.assertEqual(donnees.adresse_du_depot(), "https://github.com/exemple/projet")
         with mock.patch.object(reglages, "DEPOT_GITHUB", ""):

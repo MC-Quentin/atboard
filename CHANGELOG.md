@@ -9,6 +9,7 @@ l'étiquette `vX.Y.Z` que pose « Monter une version » ; le fichier `VERSION` n
   prochaine mise à jour. Une PR qui ne s'applique pas sans une autre se dit avant de confirmer. Ce qui n'est pas parti reste dans la
   liste. L'outil prépare et pousse le commit exact, puis passe la main au module du projet (`modules.livraison`) ou à une tâche d'agent,
   qui demande un accord avant la bascule. Il faut un module qui dise ses `livraisons`, avec le commit réel (`livre`).
+- Une branche `release/…` dit si elle est en production, préparée ou remplacée, et les PR qu'elle porte.
 - `atboard livraison` dit ce qui attend ; `atboard livraison verifier <commit>` refuse une mise à jour préparée si `main` ou la production
   ont bougé depuis.
 - Quatre connecteurs d'agents : Claude (Claude Code), ChatGPT (Codex), Mistral (Vibe) et Gemini (Antigravity), avec autant de

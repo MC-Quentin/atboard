@@ -120,12 +120,12 @@ def build_data():
             kind = "fusionnee"
         elif summary and summary["etat"] == "CLOSED":
             kind = "fermee" if ahead else "dans_main"
+        elif name.startswith("release/") and ahead:
+            kind = "livraison"  # à sa place même ancienne, et même ouverte dans un worktree : ce n'est jamais une tâche sans PR
         elif name in wts:
             kind = "active"  # tâche en cours, même sans commit
         elif ahead == 0:
             kind = "dans_main"
-        elif name.startswith("release/"):
-            kind = "livraison"  # une branche de livraison reste à sa place, même ancienne
         elif name.startswith("tache/") and age_days < 14:
             kind = "active"
         else:
@@ -203,7 +203,7 @@ def dire_livraison(donnees, prs, main_sha):
             donnees["livraison"] = {"attente": len(vu["elements"]) if vu["connu"] else None}
         for b in donnees["branches"]:
             if b["type"] == "livraison":
-                b["livraison"] = contenu.de_branche(b["tete"], main_sha, vu)
+                b["livraison"] = contenu.de_branche(b["tete"], main_sha, vu, donnees.get("livraisons"))
     except (RuntimeError, OSError, ValueError, subprocess.SubprocessError) as exc:  # la page se passe de ce compte
         commun.dire(f"livraison : {type(exc).__name__} : {str(exc)[:200]}")
 

@@ -191,9 +191,19 @@ def etat(livraisons, prs, main):
     return out
 
 
-def de_branche(tete, main, etat_vu):
-    """Ce que dit une branche `release/…` : en production (quels composants) ou préparée, et les PR qu'elle porte en plus de main."""
-    ou = [x["composant"] for x in (etat_vu or {}).get("production", ()) if x["livre"] and x["livre"].startswith(tete)]
+def de_branche(tete, main, etat_vu, livraisons=()):
+    """Ce que dit une branche `release/…` : « production » (quels composants), « passee » (une autre l'a remplacée), « preparee », ou
+    None si on ne sait pas ce qui est en production ; et ce qu'elle porte en plus de main."""
     copies, _, _ = _copies(tete, main)
-    return {"etat": "production" if ou else "preparee", "composants": ou, "prs": [n for c in copies if (n := numero(c.sujet))],
-            "autres": sum(numero(c.sujet) is None and len(c.parents) == 1 for c in copies)}  # fmt: skip
+    prs = [n for c in copies if (n := numero(c.sujet))]
+    production = [x for x in (etat_vu or {}).get("production", ()) if x["livre"]]
+    ou = [x["composant"] for x in production if x["livre"].startswith(tete)]
+    partie = any(isinstance(x, dict) and str(x.get("livre") or "").startswith(tete) for x in livraisons or ())
+    attendent = {e["numero"] for e in (etat_vu or {}).get("elements", ())}
+    if ou:
+        etat_dit = "production"
+    elif partie or etat_vu and etat_vu["connu"] and (prs and not attendent & set(prs) or any(depot.est_ancetre(tete, x["livre"]) for x in production)):
+        etat_dit = "passee"
+    else:
+        etat_dit = "preparee" if etat_vu and etat_vu["connu"] else None
+    return {"etat": etat_dit, "composants": ou, "prs": prs, "autres": sum(numero(c.sujet) is None and len(c.parents) == 1 for c in copies)}

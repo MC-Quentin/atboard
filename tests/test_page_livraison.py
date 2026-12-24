@@ -60,6 +60,12 @@ class Livraison(unittest.TestCase):
     def test_une_suite_qui_ne_part_pas_se_retente(self):
         self.assertEqual(self.jouer("echec"), {"dit": "La tâche n'est pas partie : plein", "pied": ["Réessayer"]})
 
+    def test_une_branche_de_livraison_dit_ou_elle_en_est_et_ce_qu_elle_porte(self):
+        lignes, dites = self.jouer("branches")
+        self.assertEqual([x.split(" · ")[0] for x in lignes], ["en production (site) : #11 et #13", "livraison préparée : #15 et 2 commits sans PR", "ancienne livraison : #9"])
+        self.assertNotIn("hors de main", " ".join(lignes))
+        self.assertEqual(dites, ["", "livraison", "livraison : #1, #2, #3, #4, 2 PR de plus et 1 commit sans PR"])
+
     def test_l_entree_n_est_qu_au_proprietaire_et_qu_avec_des_livraisons(self):
         self.assertEqual(self.jouer("autre"), [True, True])
 
