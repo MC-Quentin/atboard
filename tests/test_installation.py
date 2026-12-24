@@ -509,7 +509,7 @@ class Crochets(Banc):
 
         self.assertEqual([pousse(f"{self.tmp}/tache", "refs/heads/tache/x")[0], pousse(self.depot, "refs/heads/main")[0], pousse(f"{self.tmp}/tache", "refs/heads/main", ATBOARD_PUSH_MAIN="1")[0]], [0, 0, 0])
         code, erreur = pousse(f"{self.tmp}/tache", "refs/heads/main")
-        self.assertEqual((code, "ne pousse jamais main" in erreur, "gh pr create" in erreur), (1, True, True))
+        self.assertEqual((code, "ne pousse jamais main" in erreur, "git push -u origin HEAD" in erreur), (1, True, True))
 
 
 class Prerequis(Banc):
@@ -575,7 +575,9 @@ class Depot(unittest.TestCase):
         self.assertIn("\npermissions:\n  contents: read\n", ci)
         self.assertEqual(re.findall(r"(?m)^permissions:\n((?:  .*\n)+)", ci), ["  contents: read\n"])  # lire le dépôt, rien d'autre
         self.assertIn("- run: python -m unittest discover -s tests -t .\n", ci)
-        self.assertEqual(re.findall(r"(?m)^  (push|pull_request):", ci), ["push", "pull_request"])
+        # Une fois par version d'une PR prête, une fois sur main : ni les branches, ni les étiquettes, ni les brouillons n'en relancent.
+        self.assertRegex(ci, r"(?m)^on:\n  push:\n    branches: \[main\]\n  pull_request:\n    types: \[opened, synchronize, reopened, ready_for_review\]\n\n")
+        self.assertIn("    if: github.event_name == 'push' || !github.event.pull_request.draft\n", ci)
         self.assertEqual((re.findall(r'python: \[(.*)\]', ci), re.findall(r"node-version: (\S+)", ci), re.findall(r"runs-on: (\S+)", ci)), (['"3.11", "3.13"'], ["22"], ["ubuntu-latest"]))
         self.assertEqual(sorted(re.findall(r"uses: (\S+)", ci)), ["actions/checkout@v4", "actions/setup-node@v4", "actions/setup-python@v5"])  # une version majeure, jamais une branche
 

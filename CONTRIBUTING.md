@@ -16,7 +16,9 @@ Node pour les jouer. Aucun test ne touche à la machine : ni systemd, ni nginx, 
 python3 -m unittest tests.test_exemple
 ```
 
-La CI du dépôt joue la même suite sous Python 3.11 et 3.13, avec Node 22.
+Pendant le travail, lance le fichier de ce que tu touches ; la suite entière, une fois, avant de rendre la PR prête. La CI du dépôt joue
+la même suite sous Python 3.11 et 3.13, avec Node 22 : une fois par version d'une PR prête, puis une fois sur `main`. Un brouillon ne la
+lance pas, et une poussée ne la lance pas deux fois.
 
 Pour voir tourner la commande sans rien installer, donne-lui les réglages des tests :
 

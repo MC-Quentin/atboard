@@ -1,6 +1,6 @@
 #!/bin/sh
 # atboard:pre-push — posé par l'installation d'Atboard dans le dépôt du projet ; le retirer ne casse rien d'autre.
-# Depuis le worktree d'une tâche, jamais de poussée sur main : la branche de la tâche, puis une PR. L'arbre principal
+# Depuis le worktree d'une tâche, jamais de poussée sur main : sa branche, que le propriétaire pose ou fusionne. L'arbre principal
 # du projet (que l'outil ramène sur origin/main) n'est pas concerné. ATBOARD_PUSH_MAIN=1 lève le refus (le propriétaire).
 gitdir=$(cd "$(git rev-parse --git-dir)" && pwd -P)
 common=$(cd "$(git rev-parse --git-common-dir)" && pwd -P)
@@ -9,7 +9,7 @@ common=$(cd "$(git rev-parse --git-common-dir)" && pwd -P)
 while read -r _local_ref _local_sha remote_ref _remote_sha; do
 	if [ "$remote_ref" = "refs/heads/main" ]; then
 		echo "pre-push (Atboard) : le worktree d'une tâche ne pousse jamais main." >&2
-		echo "  Pousse ta branche : git push -u origin HEAD — puis ouvre la PR : gh pr create." >&2
+		echo "  Pousse ta branche : git push -u origin HEAD. Le propriétaire la pose sur main depuis la page, ou fusionne sa PR." >&2
 		exit 1
 	fi
 done

@@ -1,9 +1,12 @@
-# Les tests de l'outil, à chaque poussée et sur chaque PR. Aucun ne touche à la machine : ni systemd, ni nginx, ni compte.
+# Les tests de l'outil : une fois par version d'une PR prête, puis une fois sur `main` quand elle y arrive. Ni une branche sans PR, ni un
+# brouillon, ni une étiquette (son commit vient de passer sur `main`) n'en relancent. Aucun ne touche à la machine : ni systemd, ni nginx, ni compte.
 name: Tests
 
 on:
   push:
+    branches: [main]
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
 
 # Lire le dépôt, rien d'autre : ce passage n'écrit ni étiquette, ni commentaire, ni paquet.
 permissions:
@@ -16,6 +19,7 @@ concurrency:
 jobs:
   tests:
     name: Python ${{ matrix.python }}
+    if: github.event_name == 'push' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
