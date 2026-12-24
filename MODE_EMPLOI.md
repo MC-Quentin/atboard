@@ -259,10 +259,37 @@ atboard apercu stop tri       # en éteint un ; `stop --tout` : tous
 Pour les agents, `atboard pr-attendre [N°]` attend la CI (25 minutes au plus), puis la résume avec la dernière
 relecture. Il rend 0 si la CI est verte et sans point bloquant, 1 sinon, 2 sans PR prête, 3 si le délai est dépassé.
 
-## Livrer : choisir ce qui part en production
+## Mettre à jour ton projet
 
-Si un module de ton projet dit ses livraisons ([docs/modules.md](docs/modules.md)), l'en-tête de l'historique a un bouton « Livraison »,
-avec le nombre d'éléments qui attendent. Il est à toi seul.
+Dès que `main` a une PR de plus que ce qui est en service, la carte « Mise à jour » paraît sur la page principale, avec ce qu'elle apporte.
+Elle est à toi seul, et disparaît quand tout est parti. « En service » se lit ainsi :
+
+- un module de ton projet dit ses livraisons ([docs/modules.md](docs/modules.md)) : c'est ce qui est en production. « Mettre à jour »
+  [choisit ce qui part](#livrer--choisir-ce-qui-part-en-production) ;
+- sinon, ton projet publie des versions, des étiquettes `vX.Y.Z` sur GitHub : c'est la dernière. « Mettre à jour »
+  [publie la suivante](#publier-une-version) ;
+- ni l'un ni l'autre : la carte ne paraît pas.
+
+### Publier une version
+
+Il faut que le compte GitHub de la machine ait le droit de pousser dans le dépôt, et qu'une première version existe : celle-là se pose à la
+main. Tu choisis ensuite le numéro de la suivante :
+
+| Niveau | Depuis la 0.4.2 | Quand |
+| --- | --- | --- |
+| Corrective | 0.4.3 | des corrections, rien de neuf à apprendre |
+| Classique | 0.5.0 | des nouveautés, rien à refaire |
+| Principale | 1.0.0 | un grand changement |
+
+« Publier la 0.5.0 » pose l'étiquette de cette version sur `main`, avec la liste de ce qu'elle emporte pour notes. Rien n'est ajouté à
+`main`, et rien n'est mis en production : c'est à ton projet de le faire à partir de là. Une version ne se publie pas tant que les tests
+de `main` tournent ou s'ils échouent, ni si `main` a bougé depuis que tu regardes. L'outil demande à GitHub toutes les cinq minutes, et
+aussitôt après une fusion faite depuis la page.
+
+### Livrer : choisir ce qui part en production
+
+Si un module de ton projet dit ses livraisons, l'en-tête de l'historique a aussi un bouton « Livraison », avec le nombre d'éléments qui
+attendent. Il est à toi seul, et ouvre la même fenêtre que la carte.
 
 1. **Choisis.** Une ligne par PR fusionnée et pas encore en production, une autre pour les commits de `main` sans PR. Tout est coché ;
    ce que tu décoches passe sous « Restera à livrer ». Les PR prêtes mais pas fusionnées sont à part : fusionne-les d'abord.
@@ -363,27 +390,15 @@ atboard projet retirer mon-projet
 
 ## La version de l'outil
 
-« Réglages », « Version » dit celle qui tourne, si une plus récente est publiée, ce qu'elle apporte, et l'état de chaque service. Une
-pastille sur le bouton « Réglages » l'annonce. L'outil demande à GitHub une fois par heure, et à chaque fois que tu ouvres ce volet.
+« Réglages », « Version » dit celle d'Atboard qui tourne et l'état de chaque service, et liste toutes les versions publiées, la plus récente
+en tête : touche une ligne pour lire ses nouveautés. « En service » marque la tienne, « Nouvelle » celles qui sont plus récentes. Une pastille
+sur le bouton « Réglages » annonce qu'il y en a une. L'outil demande à GitHub une fois par heure, et à chaque fois que tu ouvres ce volet.
 
-**S'y mettre.** « Mettre à jour » télécharge la version publiée et l'installe avec tes réglages. La page se tait un instant, puis se
+**S'y mettre.** « Mettre à jour », sous la plus récente, la télécharge et l'installe avec tes réglages. La page se tait un instant, puis se
 recharge d'elle-même ; ouverte sur un autre appareil, elle propose « Recharger la page ». Les agents continuent leur travail. Si la
 nouvelle version ne démarre pas, l'ancienne reprend et le volet dit pourquoi. L'outil ne se met jamais à jour seul, et chaque projet de la
 page a sa propre installation : chacun se met à jour depuis son volet. Le bouton manque quand c'est le dépôt du projet qui fixe la
 version (`[outil] chemins`).
-
-**En publier une.** Ce bloc ne se montre que si le compte GitHub de la machine a le droit de pousser dans le dépôt de l'outil. Le bouton
-« Monter une version » dit combien de branches ont été fusionnées depuis la dernière. Tu choisis ensuite son niveau :
-
-| Niveau | Depuis la 0.4.2 | Quand |
-| --- | --- | --- |
-| Corrective | 0.4.3 | des corrections, rien de neuf à apprendre |
-| Classique | 0.5.0 | des nouveautés, rien à refaire |
-| Principale | 1.0.0 | un grand changement |
-
-« Publier » pose l'étiquette de cette version sur `main`, avec la liste de ce qu'elle emporte. Rien n'est ajouté à `main`. Une version ne se
-publie pas tant que les tests de `main` tournent ou s'ils échouent, ni si `main` a bougé depuis que tu regardes. Tant qu'une branche fusionnée
-n'est dans aucune version, personne ne se la voit proposer.
 
 ## Le ménage
 
@@ -460,7 +475,7 @@ journalctl -u atboard-versions.service -n 50
 | une tâche ne part pas | la raison est dite sur la page et dans le terminal |
 | « Workspace trust not yet accepted » | ouvre `claude` une fois dans l'arbre principal, avec ce compte, et accepte de faire confiance au dossier |
 | « Vibe n'est pas sur la machine » (ou un autre) | installe ce programme, suis le lien ; la page le voit au chargement suivant |
-| « Impossible de savoir s'il y en a une plus récente » | GitHub muet, ou un outil posé par un autre installateur, qui n'a pas noté son commit (`[outil] depot`, dans [docs/reglages.md](docs/reglages.md)) |
+| « GitHub ne dit pas quelles versions sont publiées » | GitHub muet, ou un outil posé par un autre installateur, qui n'a pas noté son commit (`[outil] depot`, dans [docs/reglages.md](docs/reglages.md)) |
 | « Mise à jour ratée » | la raison est dite dans le volet ; le détail : `journalctl -u 'atboard-mise-a-jour-*'` |
 | « Your login expires in … » | renouvelle la connexion de ce compte : « Réglages », en haut de la page, ou `claude` puis `/login` avec ce compte |
 | la préparation d'un worktree échoue | `/var/lib/atboard-taches/logs/<nom>.preparation.log`, puis `atboard deps` |

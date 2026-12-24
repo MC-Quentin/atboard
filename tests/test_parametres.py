@@ -388,6 +388,12 @@ class Routes(test_page.AvecService):
         self.assertEqual((vu["mise_a_jour"], vu["version"]), (True, reglages.VERSION))
         self.assertIn(f'"version": "{reglages.VERSION}"', page.contenu()[1]["js/installation.js"].decode())  # ce à quoi la page le compare
 
+    def test_la_version_qui_attend_d_etre_publiee_n_est_dite_qu_au_proprietaire(self):
+        attend = {"publication": {"derniere": "0.4.2", "nombre": 1}}
+        with mock.patch.object(donnees, "data_payload", return_value=json.dumps(attend).encode()), mock.patch.object(apercus, "constater", return_value={}):
+            self.assertEqual(self.ask("GET", "donnees")[1]["publication"], attend["publication"])
+            self.assertNotIn("publication", self.ask("GET", "donnees", "autre-admis-0123456789")[1])
+
     def test_mettre_a_jour_et_publier_passent_ce_que_la_page_a_montre(self):
         recus = []
         with mock.patch.object(parametres, "mettre_a_jour", lambda data: recus.append(data) or (None if data else "vide")), \
@@ -403,8 +409,10 @@ class Routes(test_page.AvecService):
         self.assertEqual(self.calls, [("ecrire", "route", "prends la suite", "", "", "second")])
 
     def test_ce_qu_elles_rendent(self):
-        with mock.patch.object(nouveaute, "constater", lambda frais=False: {"etat": "a_jour"}), mock.patch.object(nouveaute, "services", lambda: []), mock.patch.object(publication, "constater", lambda: None):
-            self.assertEqual(self.ask("GET", "outil"), (200, {"etat": "a_jour", "services": [], "par_le_projet": bool(reglages.OUTIL_INSTALLE), "installee": False, "geste": None, "publication": None}))
+        ici = {"version": "0.2.0", "commit": "abcdef12", "date": 5}
+        with mock.patch.object(nouveaute, "ici", lambda: ici), mock.patch.object(nouveaute, "services", lambda: []), mock.patch.object(nouveaute, "versions", lambda: []), \
+                mock.patch.object(miseajour.GESTE, "dernier", lambda: None):  # fmt: skip
+            self.assertEqual(self.ask("GET", "outil"), (200, {**ici, "versions": [], "services": [], "par_le_projet": bool(reglages.OUTIL_INSTALLE), "installee": False, "geste": None}))
         self.assertEqual(sorted(self.ask("GET", "usage")[1]), ["jour", "jours", "releve"])
         self.assertEqual(self.ask("GET", "projets")[1]["ici"], reglages.PREFIXE)
         self.assertEqual([self.post("compte", {"connecteur": "claude", "nom": "A", "sigle": "trop"}), self.post("compte", {"retirer": "principal"}), self.post("projet", {"github": "x"})], [400, 400, 400])
@@ -450,11 +458,13 @@ class DansLaPage(unittest.TestCase):
         self.assertEqual(vu["rangs"], [["Un", "exemple/un", ["Ouvert ici"]], ["Deux", "exemple/deux", ["Ouvrir", "Retirer"]]])
         self.assertEqual((vu["pendant"], vu["apres"]), ("Ajout de exemple/trois : quelques minutes", [["projet", {"github": "exemple/trois", "nom": ""}], 1, "projets"]))
 
-    def test_se_mettre_a_jour_recharge_la_page(self):
+    def test_toutes_les_versions_se_deroulent_et_se_mettre_a_la_derniere_recharge_la_page(self):
         vu = self.voir("version")
-        self.assertEqual((vu["dit"], vu["titres"], vu["bouton"], vu["onglet"], vu["reste"]), ("Nouvelle version : 0.2.0", ["Neuf <i>", "Autre", "et 1 autre"], "Mettre à jour", True, None))
+        self.assertEqual(vu["publiees"], [[True, "0.3.0", ["12 janv. · 2 nouveautés", "Nouvelle"], ["Neuf <i> (#3)", "Autre"]], [False, "0.2.0", ["1 janv. · 1 nouveauté", "En service"], ["Un seul"]],
+                                          [False, "0.1.1", [], ["Cette version n'a pas de notes."]], [False, "0.1.0", [], ["La première version publiée."]]])  # fmt: skip
+        self.assertEqual((vu["lien"], vu["boutons"], vu["onglet"], vu["reste"]), ("https://github.com/exemple/atboard/pull/3", ["Mettre à jour"], True, None))
         self.assertEqual([s.split(" depuis")[0] for s in vu["services"]], ["PageEn marche", "MénageEn échec"])
-        self.assertEqual((vu["envoi"], vu["pendant"]), (["mettre-a-jour", {"version": "0.2.0"}], ["Mise à jour vers la 0.2.0 : quelques minutes", 0]))
+        self.assertEqual((vu["envoi"], vu["pendant"]), (["mettre-a-jour", {"version": "0.3.0"}], ["Mise à jour vers la 0.3.0 : quelques minutes", 0, [True, True, False, False], 0]))
         self.assertEqual(vu["apres"], [1, "version"])  # le service s'est tu en route : pas une erreur ; puis la page neuve, sur le même volet
 
     def test_une_mise_a_jour_ratee_dit_pourquoi_et_se_relance(self):
@@ -462,22 +472,13 @@ class DansLaPage(unittest.TestCase):
         self.assertEqual(vu, {"raison": "Mise à jour ratée : la page ne répond pas ; l'ancienne version est toujours en service", "bouton": "Réessayer", "relue": 0})
 
     def test_ailleurs_que_sur_la_page_installee_rien_ne_se_met_a_jour(self):
-        self.assertEqual(self.voir("fixee"), {"note": "La version est fixée par le dépôt du projet : c'est là qu'elle se change.", "boutons": []})
+        self.assertEqual(self.voir("fixee"), {"note": "La version est fixée par le dépôt du projet : c'est là qu'elle se change.", "boutons": [], "services": 2})
+
+    def test_github_muet_la_liste_le_dit_et_les_services_restent(self):
+        self.assertEqual(self.voir("muet"), {"note": "GitHub ne dit pas quelles versions sont publiées : rouvre ce volet dans un moment.", "boutons": [], "services": 2})
 
     def test_une_page_ouverte_avant_la_mise_a_jour_propose_de_se_recharger(self):
         self.assertEqual(self.voir("depassee"), {"pastille": True, "dit": "Mise à jour faite, cette page date d'avant", "boutons": ["Recharger la page"], "relue": 1})
-
-    def test_monter_une_version(self):
-        vu = self.voir("publier")
-        self.assertEqual((vu["ferme"], vu["ouvert"]), ("Monter une version · 2 branches", "n-classique"))
-        self.assertEqual(vu["niveaux"], ["Corrective0.1.1Des corrections, rien de neuf à apprendre", "Classique0.2.0Des nouveautés, rien à refaire", "Principale1.0.0Un grand changement"])
-        self.assertEqual(vu["boutons"], ["Publier la 0.2.0", "Publier la 1.0.0"])
-        self.assertEqual((vu["refus"], vu["garde"]), ("main a changé entre-temps", "Publier la 1.0.0"))  # le choix reste
-        self.assertEqual(vu["envoi"], ["publier", {"niveau": "principale", "version": "1.0.0", "commit": "f" * 40}])
-        self.assertEqual((vu["dit"], vu["reste"]), ("Version 1.0.0 publiée", "Tout ce qui est fusionné est dans la 1.0.0."))
-
-    def test_des_tests_qui_echouent_retiennent_la_version(self):
-        self.assertEqual(self.voir("rouge"), {"dit": "Les tests de main échouent : cette version ne se publie pas.", "eteint": True})
 
     def test_une_tache_se_confie_a_chaque_compte(self):
         vu = self.voir("tache")

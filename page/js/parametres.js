@@ -7,7 +7,7 @@ import { depassee } from './outil.js';
 import { ajouterProjet, demanderRetrait, montrerProjets, retirerProjet } from './projets.js';
 import { cle } from './reglages.js';
 import { changerDuree, montrerUsage } from './usage.js';
-import { annulerVersion, mettreAJour, monterVersion, montrerVersion, publierVersion } from './version.js';
+import { mettreAJour, montrerVersion } from './version.js';
 
 const VOLETS = { comptes: ['Comptes', montrerComptes], usage: ['Utilisation', montrerUsage], projets: ['Projets', montrerProjets], version: ['Version', montrerVersion] };
 const REPRISE = cle('reglages'); // le volet à rouvrir une fois la page rechargée
@@ -38,8 +38,7 @@ export function ouvrirReglages(volet = 'comptes') {
 const GESTES = {
   volet: (el) => { montrer(el.dataset.volet); $('#sheet-tabs [aria-pressed="true"]')?.focus(); },
   'compte-ouvrir': ouvrirCompte, 'compte-fermer': fermerCompte, 'compte-garder': garderCompte, 'compte-retirer': retirerCompte,
-  duree: changerDuree, 'projet-ajouter': ajouterProjet, 'projet-demander': demanderRetrait, 'projet-retirer': retirerProjet,
-  'version-installer': mettreAJour, 'version-monter': monterVersion, 'version-annuler': annulerVersion, 'version-publier': publierVersion
+  duree: changerDuree, 'projet-ajouter': ajouterProjet, 'projet-demander': demanderRetrait, 'projet-retirer': retirerProjet, 'version-installer': mettreAJour
 };
 export const regler = (el) => GESTES[el.dataset.regler](el);
 

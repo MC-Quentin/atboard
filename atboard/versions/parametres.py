@@ -14,7 +14,7 @@ import time
 from atboard.jetons import releve
 from atboard.outil import miseajour, nouveaute, projets
 from atboard.socle import commun, comptes, connecteurs, reglages, systeme
-from atboard.versions import connexions, echanges, gardees, lancer, publication, quotas
+from atboard.versions import connexions, echanges, gardees, lancer, quotas
 
 COMPTES_MAX = 24
 
@@ -152,11 +152,10 @@ def changer_projet(data):
 
 
 def outil():
-    """La version de l'outil, ce qui tourne, où en est la dernière mise à jour, et ce qui attend d'être publié. Pendant une mise à jour, la
-    page revient toutes les trois secondes : GitHub n'est plus redemandé."""
-    calme = not miseajour.GESTE.en_cours()
-    return {**nouveaute.constater(frais=calme), "services": nouveaute.services(), "par_le_projet": bool(reglages.OUTIL_INSTALLE), "installee": reglages.INSTALLE and not reglages.ESSAI,
-            "geste": miseajour.GESTE.dernier(), "publication": publication.constater() if calme else None}  # fmt: skip
+    """La version de l'outil, toutes celles qui sont publiées et leurs nouveautés, ce qui tourne, et où en est la dernière mise à jour. Tant
+    qu'elle dure, la page revient toutes les trois secondes : GitHub n'est plus redemandé."""
+    return {**nouveaute.ici(), "versions": None if miseajour.GESTE.en_cours() else nouveaute.versions(), "services": nouveaute.services(), "par_le_projet": bool(reglages.OUTIL_INSTALLE), "installee": reglages.INSTALLE and not reglages.ESSAI,
+            "geste": miseajour.GESTE.dernier()}  # fmt: skip
 
 
 def mettre_a_jour(data):
@@ -167,8 +166,9 @@ def mettre_a_jour(data):
         return "la version est fixée par le dépôt du projet : c'est là qu'elle se change"
     if miseajour.GESTE.en_cours():
         return "une mise à jour est déjà en cours"
-    vu, version = nouveaute.constater(), str(data.get("version") or "")
+    vu, version = nouveaute.constater(frais=True), str(data.get("version") or "")
     if vu["etat"] != "nouvelle" or version != vu["plus_recente"]:
+        nouveaute.oublier()
         return "ce n'est plus la dernière version : regarde de nouveau"
     miseajour.GESTE.noter("en_cours", version)
     err = lancer.in_unit(f"{miseajour.UNITE}-{time.time_ns() // 1_000_000}", "mettre-a-jour", version, tranche="system.slice")

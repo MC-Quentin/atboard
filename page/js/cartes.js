@@ -13,6 +13,7 @@ import { caler } from './grille.js';
 import { ICON } from './icones.js';
 import { livraisonDite } from './livraison.js';
 import { machineTile, renderMachine, seul } from './machine.js';
+import { renderMiseAJour } from './miseajour.js';
 import { reelTexte } from './modele.js';
 import { renderOutil } from './outil.js';
 import { renderPastille } from './parametres.js';
@@ -25,6 +26,7 @@ export function render() {
   renderApercu();
   renderMain();
   renderOutil();
+  renderMiseAJour();
   renderPastille();
   renderGraph();
   renderBranches();

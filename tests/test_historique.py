@@ -158,7 +158,7 @@ class TetesDesPr(unittest.TestCase):
 class Donnees(unittest.TestCase):
     """Ce que le noyau met dans les données de la page, et ce qu'un module du projet y ajoute (socle/modules.py)."""
 
-    NOYAU = {"genere", "github", "depot", "main", "branches", "passees", "commits", "fusions", "agents", "nouveaute"}
+    NOYAU = {"genere", "github", "depot", "main", "branches", "passees", "commits", "fusions", "agents", "nouveaute", "publication"}
 
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -175,7 +175,7 @@ class Donnees(unittest.TestCase):
         self.logs = []
         self.tache = {"nom": "x", "compte": "second", "conversation": None}
         for module, name, value in (
-            (donnees.nouveaute, "constater", lambda: {"etat": "a_jour"}),  # sans demander à GitHub
+            (donnees.nouveaute, "constater", lambda: {"etat": "a_jour"}), (donnees.publication, "constater", lambda: None),  # sans demander à GitHub
             (reglages, "MAIN", self.local), (quotas, "refresh_quotas", lambda: None), (github, "refresh_remote", lambda: None), (github, "github_prs", lambda: []),
             (systeme, "processes", lambda: ([], False)), (cartes, "worktree_info", lambda procs: {"tache/x": self.tache}),
             (cartes, "agents_info", lambda procs, codex: {"comptes": {}, "quotas": {}}), (donnees.releve, "lire", lambda: {}), (commun, "dire", self.logs.append),
@@ -211,7 +211,7 @@ class Donnees(unittest.TestCase):
 
         with mock.patch.dict(modules._branches, {"donnees": [casse, complete], "carte": [casse, badge]}):
             vu = donnees.build_data()
-            self.assertEqual(set(vu), self.NOYAU | {"livraisons"})
+            self.assertEqual(set(vu), self.NOYAU - {"publication"} | {"livraisons"})  # comparé à sa production, pas à sa dernière version
             self.assertEqual(vu["livraisons"], [{"composant": "site", "version": "1.2.0"}])
             self.assertEqual((vues, vu["branches"][0]["badge"]), ([("tache/x", "tache/x", self.tache)], "à livrer"))
             self.assertEqual(len(self.logs), 2)  # l'échec d'un module se dit, et n'arrête ni les autres ni la page
@@ -220,7 +220,7 @@ class Donnees(unittest.TestCase):
         self.logs.clear()
         with mock.patch.dict(modules._branches, {"donnees": [illisible, complete]}):
             vu = donnees.build_data()
-        self.assertEqual(set(vu), self.NOYAU | {"livraisons"})  # écartée seule : la page garde tout le reste
+        self.assertEqual(set(vu), self.NOYAU - {"publication"} | {"livraisons"})  # comparé à sa production, pas à sa dernière version  # écartée seule : la page garde tout le reste
         self.assertEqual(self.logs, ["module (donnees) : « objets » écartée : TypeError"])
 
     def test_une_branche_de_livraison_n_est_jamais_une_tache_sans_pr(self):
@@ -234,9 +234,9 @@ class Donnees(unittest.TestCase):
         self.assertEqual(donnees.adresse_du_depot(), "https://github.com/exemple/projet")
         with mock.patch.object(reglages, "DEPOT_GITHUB", ""):
             self.assertIsNone(donnees.adresse_du_depot())  # `origin` est ici un dossier : ce n'est pas GitHub
-            for adresse in ("git@github.com:exemple/autre.git\n", "https://github.com/exemple/autre\n"):
+            for adresse, nom in (("git@github.com:exemple/autre.git\n", "autre"), ("https://github.com/exemple/autre\n", "autre"), ("https://github.com/exemple/mon.site.git\n", "mon.site")):
                 with mock.patch.object(donnees.depot, "brut", return_value=adresse):
-                    self.assertEqual(donnees.adresse_du_depot(), "https://github.com/exemple/autre")
+                    self.assertEqual(donnees.adresse_du_depot(), f"https://github.com/exemple/{nom}")  # un nom peut porter un point
 
 
 if __name__ == "__main__":

@@ -5,7 +5,7 @@ import subprocess
 
 from atboard.pr import github, regles, rendu
 from atboard.socle import cache, commun, reglages
-from atboard.versions import apercus, echanges, gardees, installation
+from atboard.versions import apercus, echanges, gardees, installation, publication
 
 
 def merge_pr(number, tete, regarde, accord, installer=False):
@@ -32,6 +32,7 @@ def merge_pr(number, tete, regarde, accord, installer=False):
         return None, (done.stderr or done.stdout).strip()[-300:] or "fusion refusée"
     subprocess.Popen([reglages.ATBOARD, "sync-main"], cwd=reglages.MAIN, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     cache.oublier("prs")
+    publication.oublier()  # la page propose la mise à jour sans attendre
     gardees.expire_payload()
     closed = echanges.close_conversation(pr)
     return {"conversation": closed, "installation": mettre_en_service(number, installer) if regles.installe(files) else None}, None

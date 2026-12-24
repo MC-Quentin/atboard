@@ -310,16 +310,24 @@ Antigravity n'ont été essayés que devant de faux programmes, d'après leur do
 
 Une version est une étiquette `vX.Y.Z` du dépôt de l'outil. `install.sh` note dans ce qu'il pose d'où cela vient (`source.json` : le dépôt, le
 commit, le numéro ; « 0.2.0+3 » : trois commits après la 0.2.0). Une fois par heure, et quand on ouvre le volet « Version », le service de la
-page compare ce commit à l'étiquette la plus haute, par `gh`. Rien d'autre n'en part, et rien ne se met à jour seul.
+page compare ce commit à l'étiquette la plus haute, par `gh`. Rien d'autre n'en part, et rien ne se met à jour seul. Les nouveautés que
+liste ce volet sont les notes de chaque « release » de GitHub, lues quand on l'ouvre.
 
 **« Mettre à jour »** (`atboard/outil/miseajour.py`) est au propriétaire seul, et ne prend que la dernière version, celle que la page a
 montrée. Dans une unité à part, il clone l'étiquette par `gh` dans un dossier temporaire, vérifie que le clone est au commit que GitHub
 annonce pour elle, puis lance son `install.sh` avec les réglages de cette installation, sans `--nginx`. Le clone de la première installation ne
 sert pas. Aucune commande ne le fait depuis un terminal ou la session d'un agent : `atboard mettre-a-jour` refuse hors de cette unité.
 
-**« Publier »** (`atboard/versions/publication.py`) crée une « release » de GitHub par `gh`, avec le compte de la machine : l'étiquette, sur
-le commit de `main` que la page a montré, et les titres de ce qu'elle emporte, relus d'abord par `[pr] controle`. Tout est redemandé à
-GitHub au moment du geste : le droit de pousser, le numéro, le commit, les tests de `main`.
+## La mise à jour du projet
+
+La carte « Mise à jour » de la page principale compare `main` à ce que le projet a en service. S'il a un module qui dit ses `livraisons`,
+c'est le commit en production, et la suite est la fenêtre « Livraison » (`atboard/versions/livrer.py`). Sinon, c'est sa dernière étiquette
+`vX.Y.Z`, demandée à GitHub toutes les cinq minutes tant qu'une page est ouverte, si le compte de la machine peut pousser dans le dépôt.
+
+**« Publier »** (`atboard/versions/publication.py`) crée alors une « release » de GitHub par `gh`, avec le compte de la machine : l'étiquette,
+sur le commit de `main` que la page a montré, et les titres de ce qu'elle emporte, relus d'abord par `[pr] controle`. Tout est redemandé à
+GitHub au moment du geste : le droit de pousser, le numéro, le commit, les tests de `main`. Le projet de l'outil publie ainsi ses propres
+versions, que chaque installation voit ensuite dans son volet « Version ».
 
 ## Défaire une installation
 

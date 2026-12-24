@@ -11,10 +11,9 @@ const comptes = [
 const gpt = { id: 'codex', genre: 'chatgpt', nom: 'ChatGPT', sigle: 'GPT', connecte: true, defaut: { modele: 'gpt-6-sol', effort: '' }, en_cours: null };
 const regles = { projets: [{ id: 'atboard', nom: 'Un', github: 'exemple/un', depot: '/srv/un', porte: true, retirable: false }, { id: 'deux', nom: 'Deux', github: 'exemple/deux', depot: '/srv/deux', porte: false, retirable: true }], geste: null, ici: 'atboard' };
 const jours = { principal: { '2026-01-10': { taches: [3e6, 6], relectures: [1e6, 2] }, '2026-01-12': { taches: [1e6, 2.5], autres: [5e5, null] }, '2025-12-01': { taches: [9e9, 900] } }, gem: { '2026-01-12': { taches: [2e6, null] } } };
-const outil = { etat: 'nouvelle', version: '0.1.0', commit: 'abcdef12', date: 1767225600, nombre: 3, titres: ['Neuf <i>', 'Autre'], plus_recente: '0.2.0', installee: true, par_le_projet: parcours === 'fixee', geste: null, publication: null, services: [{ nom: 'Page', etat: 'ok', depuis: 1767225600 }, { nom: 'Ménage', etat: 'echec', depuis: null }] };
-const attente = { derniere: '0.1.0', nombre: 2, branches: 2, titres: ['Neuf', 'Autre'], commit: 'f'.repeat(40), tests: parcours === 'rouge' ? 'echec' : 'verts', choix: { corrective: '0.1.1', classique: '0.2.0', principale: '1.0.0' } };
-if (['publier', 'rouge'].includes(parcours)) Object.assign(outil, { etat: 'a_jour', plus_recente: '', publication: attente });
-let refusee = false; // la première publication : main a changé
+const outil = { version: '0.2.0', commit: 'abcdef12', date: 1767225600, installee: true, par_le_projet: parcours === 'fixee', geste: null, services: [{ nom: 'Page', etat: 'ok', depuis: 1767225600 }, { nom: 'Ménage', etat: 'echec', depuis: null }],
+  versions: parcours === 'muet' ? null : [{ version: '0.3.0', date: 1768200000, notes: '- Neuf <i> ([#3](https://github.com/exemple/atboard/pull/3))\n- Autre', nombre: 2, etat: 'nouvelle' },
+    { version: '0.2.0', date: 1767225600, notes: '- Un seul', nombre: 1, etat: 'en_service' }, { version: '0.1.1', date: null, notes: '', nombre: 0, etat: '' }, { version: '0.1.0', date: null, notes: '', nombre: 0, etat: '' }] };
 
 const repondre = (url, opts) => {
   const corps = opts && opts.body ? JSON.parse(opts.body) : null, route = url.split('/').at(-1);
@@ -26,14 +25,9 @@ const repondre = (url, opts) => {
   if (route === 'outil') {
     const g = outil.geste;
     if (g && g.etat === 'en_cours') { g.vu += 1; if (g.vu === 2) return Promise.reject(new Error('coupé')); if (g.vu > 3) Object.assign(g, parcours === 'ratee' ? { etat: 'echec', raison: "la page ne répond pas ; l'ancienne version est toujours en service" } : { etat: 'ok' }); }
-    return rendre(outil);
+    return rendre({ ...outil, versions: g && g.etat === 'en_cours' ? null : outil.versions }); // pendant ce temps, GitHub n'est pas redemandé
   }
   if (route === 'mettre-a-jour') { outil.geste = { etat: 'en_cours', version: corps.version, vu: 0 }; return rendre({ etat: 'en_cours' }, 202); }
-  if (route === 'publier') {
-    if (!refusee) { refusee = true; return rendre({ erreur: 'main a changé entre-temps' }, 400); }
-    outil.publication = { ...attente, derniere: corps.version, nombre: 0, branches: 0, titres: [] };
-    return rendre({ version: corps.version });
-  }
   if (route === 'compte') return corps.sigle === 'Pri' ? rendre({ erreur: '« Pri » est déjà le sigle de Principal' }, 400) : rendre({ compte: 'x' });
   if (route === 'projets') { const g = regles.geste; if (g && g.etat === 'en_cours' && ++g.vu > 2) g.etat = 'ok'; return rendre(regles); }
   if (route === 'projet') { regles.geste = { etat: 'en_cours', projet: corps.github || corps.retirer, vu: 0 }; return rendre({ etat: 'en_cours' }, 202); }
@@ -126,10 +120,12 @@ finir(async () => {
     window.sessionStorage.setItem('atboard-reglages', 'version');
     (await module('parametres')).reprendreReglages(); // la page rechargée rouvre son volet
     await souffle(20);
-    const vu = { dit: dit($('#version .chip')), titres: tous('.nouveautes li').map(dit), bouton: dit($('[data-regler="version-installer"]')), services: tous('#version .raccord').map(dit), onglet: !!$('#sheet-tabs [data-volet="version"] .pastille'), reste: window.sessionStorage.getItem('atboard-reglages') };
+    const publiees = () => tous('.publiee').map((d) => [d.open, dit(d.querySelector('b')), tous('small,.chip', d.querySelector('summary')).map(dit).filter(Boolean), tous('.md li,.md p', d).map(dit)]);
+    const vu = { publiees: publiees(), lien: $('#version .md a').href, boutons: tous('#version .btn').map(dit), services: tous('#version .raccord').map(dit), onglet: !!$('#sheet-tabs [data-volet="version"] .pastille'), reste: window.sessionStorage.getItem('atboard-reglages') };
+    tous('.publiee')[1].open = true; // déroulée à la main : elle le reste quand le volet se redessine
     await clic('[data-regler="version-installer"]');
     vu.envoi = envois.at(-1);
-    vu.pendant = [dit($('#version .suivi')), relue];
+    vu.pendant = [dit($('#version .suivi')), relue, publiees().map((x) => x[0]), tous('#version .btn').length];
     await souffle(80);
     vu.apres = [relue, window.sessionStorage.getItem('atboard-reglages')];
     return vu;
@@ -147,30 +143,9 @@ finir(async () => {
     await clic('#version .btn');
     return { ...vu, relue };
   }
-  if (parcours === 'fixee') {
+  if (parcours === 'fixee' || parcours === 'muet') {
     await volet('version');
-    return { note: dit($('#version .note')), boutons: tous('#version .btn').map(dit) };
-  }
-  if (parcours === 'publier' || parcours === 'rouge') {
-    await volet('version');
-    const vu = { ferme: dit($('#v-monter')) };
-    await clic('#v-monter');
-    if (parcours === 'rouge') return { dit: dit($('#version .note.ko')), eteint: $('#v-publier').disabled };
-    vu.ouvert = document.activeElement.id;
-    vu.niveaux = tous('.niveaux label').map(dit);
-    vu.boutons = [dit($('#v-publier'))];
-    ecrire('#n-principale', 'principale', 'change');
-    vu.boutons.push(dit($('#v-publier')));
-    await clic('#v-publier');
-    await souffle(20);
-    vu.refus = dit($('#sheet-err span'));
-    vu.garde = dit($('#v-publier'));
-    await clic('#v-publier');
-    await souffle(20);
-    vu.envoi = envois.at(-1);
-    vu.dit = dit($('#toast'));
-    vu.reste = dit($('#version .note'));
-    return vu;
+    return { note: dit($('#version .note')), boutons: tous('#version .btn').map(dit), services: tous('#version .raccord').length };
   }
   // Confier la suite d'une tâche à un autre compte, puis préparer une tâche pour un compte qui n'a pas de liste de modèles.
   const { openBranch } = await module('fiche'), B = `tache/${projet.B}`, vu = {};

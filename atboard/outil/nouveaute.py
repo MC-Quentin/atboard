@@ -2,8 +2,9 @@
 
 À ne pas confondre avec version.py, qui suit ce que le dépôt du PROJET dit de son installation. Ici, on compare le commit installé à la
 dernière version PUBLIÉE : l'étiquette `vX.Y.Z` la plus haute du dépôt de l'outil, sur GitHub, demandée une fois par heure. Une branche
-fusionnée n'est donc proposée à personne tant qu'aucune version ne la porte (versions/publication.py la publie). Le commit est celui que
-l'installateur a noté à la racine de la version (`source.json` : {depot, commit, version, t}) ; lancé depuis un clone, celui du clone.
+fusionnée n'est donc proposée à personne tant qu'aucune version ne la porte (versions/publication.py en publie, depuis le projet de l'outil
+lui-même). Le commit est celui que l'installateur a noté à la racine de la version (`source.json` : {depot, commit, version, t}) ; lancé
+depuis un clone, celui du clone.
 Rien ne se met à jour seul : la page le dit, et son bouton lance miseajour.py."""
 
 import re
@@ -15,6 +16,7 @@ from atboard.socle import commun, depot, reglages
 SOURCE = "source.json"  # écrit par installation/installer.py
 GARDE, ESSAI_SUIVANT, FRAIS = 3600, 600, 10  # s entre deux demandes à GitHub ; après un échec ; quand on regarde le volet
 TITRES = 6
+NOTES = 20000  # caractères, par version
 DEPOT_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]*/[\w.-]+")
 ETIQUETTE = re.compile(r"v(\d{1,6})\.(\d{1,6})\.(\d{1,6})")
 _vu = {"cle": None, "a": 0.0, "dit": None}
@@ -81,18 +83,50 @@ def oublier():
     _vu.update(cle=None)
 
 
+def ici():
+    """{version, commit, date} de ce qui tourne, tels que la page les montre."""
+    source = posee()
+    return {"version": str(source.get("version") or reglages.VERSION), "commit": str(source.get("commit") or "")[:8], "date": source.get("t")}
+
+
 def constater(frais=False):
     """Ce que la page en dit : {etat: a_jour | nouvelle | inconnu, version, commit, date, nombre, titres, plus_recente}. `frais` : quelqu'un
     regarde, la réponse d'il y a une heure ne suffit pas."""
-    ici, ou = posee(), chez()
-    commit = str(ici.get("commit") or "")
-    dit = {"etat": "inconnu", "version": str(ici.get("version") or reglages.VERSION), "commit": commit[:8], "date": ici.get("t"), "nombre": 0, "titres": [], "plus_recente": ""}
+    ou, commit = chez(), str(posee().get("commit") or "")
+    dit = {"etat": "inconnu", **ici(), "nombre": 0, "titres": [], "plus_recente": ""}
     if not ou or not reglages.SHA_RE.match(commit):
         return dit
     garde = FRAIS if frais else GARDE if _vu["dit"] else ESSAI_SUIVANT
     if _vu["cle"] != (ou, commit) or time.monotonic() > _vu["a"] + garde:
         _vu.update(cle=(ou, commit), dit=_demander(ou, commit), a=time.monotonic())
     return {**dit, **(_vu["dit"] or {})}
+
+
+def _notes(ou):
+    """{étiquette: {date, notes}} de ce qu'a écrit chaque publication ; None si GitHub ne répond pas."""
+    lu = depot.gh("api", f"repos/{ou}/releases?per_page=100", "--jq", "[.[] | select(.draft | not) | {nom: .tag_name, date: (.published_at | fromdateiso8601), notes: .body}]")
+    return {x.get("nom"): x for x in lu} if isinstance(lu, list) else None
+
+
+def versions():
+    """[{version, date, notes, nombre, etat: en_service | nouvelle | ""}] de toutes les versions publiées, la plus récente en tête ; None si
+    GitHub ne répond pas. `notes` : du Markdown, où chaque PR a son lien ; `nombre` : ce qu'elles énumèrent."""
+    ou = chez()
+    trouvees = publiees(ou) if ou else None
+    notees = _notes(ou) if trouvees else {}
+    if trouvees is None or notees is None:
+        return None
+    rang = lambda numero: tuple(map(int, numero.split(".")))  # noqa: E731
+    commit = str(posee().get("commit") or "")
+    pose = next((n for n in trouvees if trouvees[n] == commit), ici()["version"].partition("+")[0])  # « 0.2.0+3 » : la 0.2.0, et trois commits
+    out = []
+    for numero in trouvees:
+        notee = notees.get(f"v{numero}") or {}  # une étiquette posée à la main n'a pas de notes
+        notes = str(notee.get("notes") or "").replace("\r", "").strip()[:NOTES]
+        notes = re.sub(r"\(#(\d+)\)$", rf"([#\1](https://github.com/{ou}/pull/\1))", notes, flags=re.M)
+        etat = "en_service" if numero == pose else "nouvelle" if ETIQUETTE.fullmatch(f"v{pose}") and rang(numero) > rang(pose) else ""
+        out.append({"version": numero, "date": notee.get("date"), "notes": notes, "nombre": len(re.findall(r"^[-*] ", notes, re.M)), "etat": etat})
+    return out
 
 
 # ── Ce qui tourne ─────────────────────────────────────────────────────────────────────────────

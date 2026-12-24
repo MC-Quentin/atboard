@@ -17,7 +17,7 @@ from atboard.livraison import contenu
 from atboard.outil import nouveaute
 from atboard.pr import github, regles, rendu
 from atboard.socle import commun, depot, modules, reglages, systeme
-from atboard.versions import cartes, gardees, historique, quotas
+from atboard.versions import cartes, gardees, historique, publication, quotas
 
 SQUASH_RE = re.compile(r"\(#(\d+)\)$")
 SESSION_URL_RE = re.compile(r"^https://claude\.ai/code/session_[A-Za-z0-9]+$")
@@ -37,11 +37,8 @@ def reste_a_pousser(local, pushed, main_sha, summary):
 
 
 def adresse_du_depot():
-    """L'adresse du dépôt sur GitHub : celui des réglages, sinon celui que dit `origin` ; None si ce n'en est pas un."""
-    nom = reglages.DEPOT_GITHUB
-    if not nom:
-        trouve = re.search(r"github\.com[:/]([^/]+/[^/.]+)", depot.brut("remote", "get-url", "origin", check=False).strip())
-        nom = trouve.group(1) if trouve else ""
+    """L'adresse du dépôt sur GitHub, ou None."""
+    nom = depot.nom_github()
     return f"https://github.com/{nom}" if nom else None
 
 
@@ -192,15 +189,19 @@ def build_data():
             commun.dire(f"module (donnees) : « {cle} » écartée : {type(exc).__name__}")
             del donnees[cle]
     dire_livraison(donnees, prs, main_sha)
+    if "livraisons" not in donnees:  # aucun module ne dit de livraisons, le projet se compare à sa dernière version publiée
+        donnees["publication"] = publication.constater()  # au propriétaire seul (service.py)
     return donnees
 
 
 def dire_livraison(donnees, prs, main_sha):
-    """Si un module dit des livraisons : combien d'éléments attendent (None : contenu inconnu), et ce que porte chaque `release/…`."""
+    """Si un module dit des livraisons : ce qui est en production, ce qui attend (None : contenu inconnu), et ce que porte chaque `release/…`."""
     try:
         vu = contenu.etat(donnees.get("livraisons"), prs, main_sha)
         if vu:
-            donnees["livraison"] = {"attente": len(vu["elements"]) if vu["connu"] else None}
+            elements = vu["elements"][::-1]  # le plus récent d'abord
+            donnees["livraison"] = {"attente": len(elements) if vu["connu"] else None, "prs": sum(bool(e["numero"]) for e in elements), "titres": nouveaute.titres([e["titre"] or e["sujets"][-1] for e in elements]),
+                                    "production": [f"{x['composant']} {x['version']}".strip() for x in vu["production"]]}  # fmt: skip
         for b in donnees["branches"]:
             if b["type"] == "livraison":
                 b["livraison"] = contenu.de_branche(b["tete"], main_sha, vu, donnees.get("livraisons"))
