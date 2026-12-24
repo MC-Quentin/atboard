@@ -349,6 +349,18 @@ class Sessions(unittest.TestCase):
         self.ouvrir(une=("travaille", 100), trois=("attend", 50))
         self.assertTrue(self.faire("encore"))
 
+    def test_celle_qui_vient_de_repondre_a_le_temps_de_se_taire(self):
+        """Une session ne se ferme qu'après quelques secondes de silence : la suivante les attend, sans dire au travail un agent qui a fini."""
+        self.ouvrir(une=("attend", time.time()), deux=("travaille", 500))
+        self.occupees = {"une"}
+        with mock.patch.object(place.time, "sleep", side_effect=lambda _: self.occupees.clear()) as attend:
+            self.assertEqual((self.faire("neuve"), self.fermees), ("", ["une"]))
+            place.rendre("neuve")
+            self.ouvrir(neuve=("attend", time.time() - 60))  # celle-là garde sa place depuis longtemps : un brouillon, un programme en marche
+            self.occupees = {"neuve"}
+            self.assertTrue(self.faire("encore"))
+        attend.assert_called_once()
+
     def test_la_reprendre_ne_compte_pas_deux_fois(self):
         self.ouvrir(une=("travaille", 100), deux=("travaille", 500))
         self.assertEqual(self.faire("deux"), "")

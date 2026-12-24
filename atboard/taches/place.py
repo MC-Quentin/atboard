@@ -19,6 +19,7 @@ from atboard.socle import commun, depot, reglages
 from atboard.taches import registre
 
 PROMISE = 900  # s ; une place retenue vaut le temps d'ouvrir la session : la préparation d'un worktree en prend dix minutes au plus
+FINIE = 12  # s ; une session ne se ferme qu'après quelques secondes de silence (conversations/fermeture.py) : celle qui vient de finir les a
 
 
 def _promesse(nom):
@@ -42,13 +43,13 @@ def rendre(nom):
 
 
 def _muettes(noms):
-    """Ces tâches, si leur agent a fini son tour : celle qui se tait depuis le plus longtemps d'abord."""
+    """[(depuis quand, tâche)] de celles dont l'agent a fini son tour : celle qui se tait depuis le plus longtemps d'abord."""
     chemins, out = {w["nom"]: w["chemin"] for w in depot.worktrees()}, []
     for nom in noms:
         dit = conversations.resume(chemins[nom], True) if nom in chemins else None
         if dit and dit.get("etat") == "attend" and dit.get("dernier"):
             out.append((dit["dernier"], nom))
-    return [nom for _, nom in sorted(out)]
+    return sorted(out)
 
 
 def faire(nom):
@@ -58,16 +59,23 @@ def faire(nom):
         return ""
     os.makedirs(reglages.SOCK_DIR, mode=0o700, exist_ok=True)
     with commun.verrou(reglages.SOCK_DIR, ".places"):
-        autres = (set(suivi.sessions_tmux()) | _promises()) - {nom}
-        for muette in _muettes(autres) if len(autres) >= limite else ():
-            if conversations.endormir(muette, time.time()):
-                registre.reg_write(muette, {"nom": muette, "veille": commun.now_iso()})
-                print(f"En veille, pour laisser la place : {muette} ; un message la rouvre.")
-                autres.discard(muette)
+        fin = time.monotonic() + FINIE
+        while True:
+            autres = (set(suivi.sessions_tmux()) | _promises()) - {nom}
+            muettes = _muettes(autres) if len(autres) >= limite else []
+            for _, muette in muettes:
+                if conversations.endormir(muette, time.time()):
+                    registre.reg_write(muette, {"nom": muette, "veille": commun.now_iso()})
+                    print(f"En veille, pour laisser la place : {muette} ; un message la rouvre.")
+                    autres.discard(muette)
+                if len(autres) < limite:
+                    break
             if len(autres) < limite:
+                open(_promesse(nom), "w").close()
+                return ""
+            # L'une d'elles vient de répondre : on attend qu'elle puisse se fermer, plutôt que de la dire au travail.
+            if time.monotonic() >= fin or not any(time.time() - depuis < FINIE for depuis, _ in muettes):
                 break
-        if len(autres) < limite:
-            open(_promesse(nom), "w").close()
-            return ""
+            time.sleep(1)
     return (f"{len(autres)} session(s) au travail, et cette installation en garde {limite} à la fois (`[charge] sessions`) : "
             "attends que l'une finisse, ferme-en une, ou relève la limite")  # fmt: skip
