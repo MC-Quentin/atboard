@@ -9,12 +9,17 @@ import re
 import subprocess
 import sys
 import tempfile
+import tomllib
 import unittest
 from unittest import mock
 
+from atboard.machine import processus
 from atboard.moteurs import declare, faits
-from atboard.socle import connecteurs
+from atboard.outil import projets
+from atboard.socle import connecteurs, reglages
+from atboard.taches import lancement
 from tests import OUTIL
+from tests.faux_machine import proc, table
 
 RELECTURE = {"resume": "Rien de grave.", "remarques": [{"id": "R1", "titre": "Cas vide", "gravite": "mineur", "ou": "a.py:1", "texte": "t", "statut": "nouveau"}]}
 
@@ -156,8 +161,43 @@ class SeulAgent(unittest.TestCase):
         self.assertEqual(([niveau for niveau, _ in vu["constats"]], vu["page"]), (["⚠", "✓"], ["un", ["deux"], {"un": False, "deux": True}]))
 
 
+class CompteClaudeVenuApres(unittest.TestCase):
+    """L'installation ne pose le crochet de Claude Code que si un compte Claude peut servir : un compte ajouté depuis ne l'a pas."""
+
+    def test_sa_tache_ne_part_pas_sans_le_crochet(self):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(reglages, "MAIN", tmp), mock.patch.object(reglages, "INSTALLE", True), mock.patch.object(lancement, "exiger_programme"), \
+                mock.patch.object(lancement, "launch_hidden") as lance:  # fmt: skip
+            with self.assertRaisesRegex(lancement.Echec, "relance l'installation"):
+                lancement.lancer_tache("essai", "principal", "Bonjour", None, None)
+            lance.assert_not_called()
+            os.makedirs(f"{tmp}/.claude")
+            for fichier in ("settings.json", "settings.local.json"):  # le second, quand le projet versionne le premier
+                with open(f"{tmp}/.claude/{fichier}", "w", encoding="utf-8") as f:
+                    f.write('{"hooks": {"WorktreeCreate": [{"hooks": [{"command": "/usr/local/bin/atboard hook-create"}]}]}}')
+                lancement.exiger_crochet()
+                os.unlink(f"{tmp}/.claude/{fichier}")
+            with self.assertRaises(lancement.Echec):
+                lancement.exiger_crochet()
+            with mock.patch.object(reglages, "INSTALLE", False):  # un clone d'essai : rien n'y a été posé, et rien ne s'y suit
+                lancement.exiger_crochet()
+
+
+class VuDeLaMachine(unittest.TestCase):
+    def test_le_programme_que_cache_un_script_est_celui_d_un_agent(self):
+        """Un connecteur déclaré peut nommer un script, qui lance le vrai programme sous un autre nom."""
+        procs, _ = table(proc(1, 0, "bash"), proc(2, 1, "python3", "/usr/local/bin/atboard", "session-agent", "essai", "maison"), proc(3, 2, "un-programme"), proc(4, 1, "un-programme"), proc(5, 1, "agy"))
+        self.assertEqual([processus.est_agent(procs[pid], nom, procs) for pid, nom in ((3, "un-programme"), (4, "un-programme"), (5, "agy"), (5, "codex-linux-x64"), (5, None))], [True, False, True, True, False])
+
+
 class Declare(unittest.TestCase):
     """`[connecteurs.<nom>]` : ce qui s'y écrit, et ce que l'outil en fait."""
+
+    def test_un_projet_de_plus_l_a_aussi(self):
+        """Sans la table, les comptes qui le prennent n'existeraient pas là-bas."""
+        ici = {"connecteurs": {"interne": {"programme": "mon-agent", "commencer": ["run", "{message}"], "fil": r"session: (\S+)"}, "Pas-Un-Nom": {"programme": "x"}}, "comptes": {"maison": {"connecteur": "interne"}}}
+        with mock.patch.object(projets, "_tous", lambda: [(os.path.realpath(reglages.CONFIG), ici)]):
+            ecrit = tomllib.loads(projets.reglages_de("jeu", "Jeu", "/srv/jeu", "exemple/jeu"))
+        self.assertEqual((ecrit["connecteurs"], ecrit["comptes"]["maison"]), ({"interne": ici["connecteurs"]["interne"]}, {"connecteur": "interne", "capacite": 0}))
 
     COMMENCER = {"programme": "x", "commencer": ["{message}"]}
 

@@ -11,9 +11,12 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
+from atboard.outil import projets
 from atboard.socle import reglages
-from tests import OUTIL
+from installation import prerequis
+from tests import OUTIL, test_installation
 
 PILOTE = """
 import json, os
@@ -42,6 +45,47 @@ vu["dit"] = [lancement.accueil("essai"), consignes.PROMPT.format(n=1, titre="", 
 vu["tetes"] = len(ouverts.tetes_de_main())
 print(json.dumps(vu))
 """
+
+
+class Depot(test_installation.Banc):
+    """Ce que l'installation dit du dépôt du projet avant de rien poser : git le lit, et la branche des réglages y est."""
+
+    def dit(self):
+        return [(niveau, texte.replace(self.tmp, "")) for niveau, texte in prerequis._depot(self.machine())]
+
+    def git(self, *args):
+        test_installation.git(*args, cwd=self.depot)
+
+    def test_la_branche_des_reglages(self):
+        self.assertEqual(self.dit(), [])  # un dépôt tout neuf, sans commit, est déjà sur la sienne
+        self.git("commit", "-q", "--allow-empty", "-m", "un")
+        self.git("checkout", "-q", "-b", "essai")
+        (niveau, texte), = self.dit()
+        self.assertEqual((niveau, "est sur « essai », pas sur « main »" in texte), (prerequis.ATTENTION, True))
+        self.git("checkout", "-q", "--detach")
+        self.assertIn("est sur « aucune branche »", self.dit()[0][1])
+        self.git("checkout", "-q", "essai")
+        self.git("branch", "-q", "-m", "main", "master")
+        (niveau, texte), = self.dit()
+        self.assertEqual((niveau, "n'a pas de branche « main »" in texte, 'écris `branche = "essai"`' in texte), (prerequis.BLOQUE, True, True))
+        with mock.patch.object(reglages, "BRANCHE", "master"):
+            self.git("checkout", "-q", "master")
+            self.assertEqual(self.dit(), [])
+
+    def test_ce_qui_empeche_d_y_travailler(self):
+        refus = "fatal: detected dubious ownership in repository at '/srv/projet'"
+        with mock.patch.object(prerequis, "_git", lambda m, *args: (128, "", refus)):
+            (niveau, texte), = self.dit()
+        self.assertEqual((niveau, "git config --global --add safe.directory" in texte), (prerequis.BLOQUE, True))  # et non « pas un dépôt »
+        with mock.patch.object(reglages, "MAIN", "/srv/ailleurs"):
+            os.makedirs(self.ici("/srv/ailleurs"))
+            (niveau, texte), = self.dit()
+        self.assertEqual((niveau, "n'est pas un dépôt git" in texte), (prerequis.BLOQUE, True))
+
+    def test_un_projet_de_plus_garde_la_sienne(self):
+        ecrit = projets.reglages_de("jeu", "Jeu", "/srv/jeu", "exemple/jeu", "trunk")
+        self.assertIn('github = "exemple/jeu"\nbranche = "trunk"\n', ecrit)
+        self.assertNotIn("branche", projets.reglages_de("jeu", "Jeu", "/srv/jeu", "exemple/jeu"))
 
 
 class Branche(unittest.TestCase):
