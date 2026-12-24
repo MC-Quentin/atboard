@@ -78,8 +78,11 @@ Le propriétaire seulement :
                                   rend « agent », « sous_agents » ou « message » (il n'avait pas commencé : à renvoyer)
   POST /__versions/corriger       {"pr", "points": ["R1", …]} : ces points de la relecture sont en cours de correction
   POST /__versions/relire         {"pr", "relecteur": l'un de `reglages.RELECTEURS`} : demande une relecture (`atboard relire`)
-  POST /__versions/fusionner      {"pr", "tete", "regarde", "accord", "installer"} : squash dans main de CETTE tête, CI verte, aucune
-                                  relecture de cette tête qui bloque, et ce qu'elle exige (merge_requirements) ; la conversation
+  POST /__versions/classer        {"pr", "points", "annuler"} : écarte ces points, ni à corriger ni à compter, ou les rouvre
+  POST /__versions/poser          {"tache", "tete"} : pose sur main, en un commit, le petit changement d'une tâche sans PR (poser.py)
+  POST /__versions/terminer       {"tache"} : retire une tâche qui n'a plus rien à elle (`atboard terminer`)
+  POST /__versions/fusionner      {"pr", "tete", "regarde", "accord", "installer", "malgre"} : squash dans main de CETTE tête, CI verte,
+                                  et ce qu'elle exige (merge_requirements) ; malgre : avec des points bloquants encore ouverts ; la conversation
                                   de la tâche se ferme ensuite (`atboard clore`) ; une PR qui change l'installation de l'outil
                                   la met en service, si le bouton le disait (`installer`)
   GET  /__versions/connexions     les comptes de l'installation et GitHub : connectés ou non (connexions.py)
@@ -131,8 +134,9 @@ import urllib.parse
 from atboard import conversations
 from atboard.captures import images
 from atboard.outil import miseajour, version
+from atboard.relecture import points as relectures
 from atboard.socle import commun, comptes, modules, reglages, serveur, voisins
-from atboard.versions import acces, apercus, connexions, donnees, echanges, fusion, historique, installation, lancer, livrer, page, parametres, publication
+from atboard.versions import acces, apercus, connexions, donnees, echanges, fusion, gardees, historique, installation, lancer, livrer, page, parametres, poser, publication
 
 SOCKET = reglages.SOCKET_PAGE
 PARAMETRES = {"usage": parametres.usage, "projets": parametres.les_projets, "outil": parametres.outil}  # ce que lisent les réglages de la page
@@ -140,7 +144,7 @@ MAX_BODY = 64 * 1024
 TYPES_IMAGE = {"jpg": "image/jpeg", "png": "image/png", "webp": "image/webp", "gif": "image/gif"}
 ACTIONS = ("choisir", "voir", "arreter")  # une session suffit, sauf `au_proprietaire`
 FONT_TRAVAILLER = ("voir", "arreter")  # celles-là lancent ou arrêtent quelque chose sur la machine
-DU_PROPRIETAIRE = ("tache", "ecrire", "repondre", "interrompre", "brouillon", "brouillon-retirer", "corriger", "relire", "fusionner", "installer", "connecter", "compte", "projet", "mettre-a-jour", "publier", "livraison-essai", "livraison-preparer")
+DU_PROPRIETAIRE = ("tache", "ecrire", "repondre", "interrompre", "poser", "terminer", "classer", "brouillon", "brouillon-retirer", "corriger", "relire", "fusionner", "installer", "connecter", "compte", "projet", "mettre-a-jour", "publier", "livraison-essai", "livraison-preparer")
 POINT_RE = re.compile(r"^[A-Za-z]{1,3}\d{1,4}$")  # la référence d'un point de relecture : R12
 AU_PROPRIETAIRE, SANS_PROPRIETAIRE = "réservé au compte du propriétaire", "compte du propriétaire non déclaré"
 INCONNU = (404, {"erreur": "inconnu"})
@@ -318,7 +322,8 @@ class Handler(serveur.Reponses):
                 payload["outil"], payload["page"] = version.constater(), page.contenu()[0]
                 # Une mise à jour en route : la page va se taire un instant, ce n'est pas une panne. Le numéro dit ensuite à celle qui est ouverte de se recharger.
                 payload["mise_a_jour"], payload["version"] = miseajour.GESTE.en_cours(), reglages.VERSION
-                if not proprietaire:  # ce que le propriétaire et l'agent se disent n'est qu'à lui
+                if not proprietaire:  # ce que le propriétaire et l'agent se disent n'est qu'à lui, comme ce qui reste à corriger
+                    payload.pop("points", None)
                     payload.pop("publication", None)
                     for branch in payload.get("branches") or []:
                         task = branch.get("tache") or {}
@@ -490,10 +495,23 @@ class Handler(serveur.Reponses):
             if route == "interrompre":
                 fait, err = echanges.interrupt(str(data.get("tache") or ""))
                 return self.send(409, {"erreur": err}) if err else self.send(200, {"etat": fait})
-            if route == "corriger":  # le message est parti par « ecrire » : ces points passent en correction
+            if route == "poser":
+                fait, err = poser.poser(str(data.get("tache") or ""), str(data.get("tete") or ""))
+                return self.send(400, {"erreur": err}) if err else self.send(200, {"etat": "posee", **fait})
+            if route == "terminer":
+                nom = str(data.get("tache") or "")
+                code, out, err = lancer.run_atboard("terminer", nom, timeout=90) if reglages.NAME_RE.match(nom) else (2, "", "tâche inconnue")
+                gardees.expire_payload()
+                return self.send(200, {"etat": "terminee"}) if code == 0 else self.send(400, {"erreur": (err or out)[-300:]})
+            if route in ("corriger", "classer"):
                 number, points = data.get("pr"), data.get("points")
                 if type(number) is not int or not isinstance(points, list) or not all(isinstance(x, str) and POINT_RE.match(x) for x in points) or not points:
                     return self.send(400, {"erreur": "demande invalide"})
+            if route == "classer":
+                err = relectures.classer(number, points, data.get("annuler") is True)
+                gardees.expire_payload()
+                return self.send(400, {"erreur": err}) if err else self.send(200, {"etat": "classes"})
+            if route == "corriger":  # le message est parti par « ecrire » : ces points passent en correction
                 code, out, err = lancer.run_atboard("corrige", str(number), *points, "--en-cours", timeout=60)
                 return self.send(200, {"etat": "en_cours"}) if code == 0 else self.send(400, {"erreur": (err or out)[-300:]})
             if route == "relire":  # sans choix : le premier relecteur de l'installation
@@ -503,7 +521,7 @@ class Handler(serveur.Reponses):
                 code, out, err = lancer.run_atboard("relire", str(number), "--avec", reviewer, timeout=60)
                 return self.send(202, {"etat": "demandee", "message": out[-300:]}) if code == 0 else self.send(400, {"erreur": (err or out)[-300:]})
             if route == "fusionner":
-                suite, err = fusion.merge_pr(*(data.get(key) for key in ("pr", "tete", "regarde", "accord", "installer")))
+                suite, err = fusion.merge_pr(*(data.get(key) for key in ("pr", "tete", "regarde", "accord", "installer", "malgre")))
                 return self.send(400, {"erreur": err}) if err else self.send(200, {"etat": "fusionnee", **suite})
             if route == "connecter":  # le code recollé n'est redit nulle part : ni dans une réponse, ni au journal
                 try:

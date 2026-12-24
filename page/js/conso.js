@@ -15,7 +15,11 @@ export const marque = (compte, plus = '') => (SIGLES[compte] ? `<span class="mar
 export const nomDuModele = (id) => NOMS[id] || nomModele(id);
 // Le coût ; sans aucun prix connu, les jetons à sa place. Une somme dont une part n'a pas de prix ne donne que son minimum.
 export const sansCout = (j) => j.cout == null;
-export const coutTexte = (j) => (sansCout(j) ? `${jetons(num(j.traites))} jetons` : (j.sans_prix || []).length ? `> ${dollars(j.cout)}` : dollars(j.cout));
+export const coutTexte = (j) => (sansCout(j) ? `${jetons(neufs(j))} jetons neufs` : (j.sans_prix || []).length ? `> ${dollars(j.cout)}` : dollars(j.cout));
+
+// Ce que le modèle a lu pour la première fois ou écrit. Le cache relu n'en est pas : à chaque action l'agent relit toute sa conversation,
+// et la même page relue cent fois ferait cent fois plus de jetons sans que rien de plus ait été lu.
+export const neufs = (j) => Math.max(0, num(j.traites) - num(j.cache));
 
 export function usageHtml(j) { // une sorte compte selon son prix : le cache, 97 % des jetons, n'est qu'une part du coût
   const part = j.part_cout || Object.fromEntries(SORTES.map(([k]) => [k, Math.round((100 * j[k]) / Math.max(1, j.traites))]));
@@ -28,7 +32,8 @@ export function usageHtml(j) { // une sorte compte selon son prix : le cache, 97
 export function consoHtml(j) {
   if (!j) return '';
   const lignes = j.lignes || [];
-  return `<section class="bloc"><h4>Consommation<small>${sansCout(j) ? 'jetons' : 'équivalent API'}</small></h4>
-    <div class="somme"><b>${coutTexte(j)}</b><span>${sansCout(j) ? '' : `${jetons(num(j.traites))} jetons · `}${plural(num(j.conversations), 'conversation')}</span></div>${usageHtml(j)}
-    ${lignes.length > 1 ? `<table class="conso-table"><tbody>${lignes.map((x) => `<tr><th scope="row">${marque(x.compte)}${esc(nomDuModele(x.modele))}</th><td>${sansCout(x) ? '' : jetons(num(x.traites))}</td><td><b>${coutTexte(x)}</b></td></tr>`).join('')}</tbody></table>` : ''}</section>`;
+  return `<section class="bloc"><h4>Consommation<small>${sansCout(j) ? 'jetons neufs' : 'équivalent API'}</small></h4>
+    <div class="somme"><b>${coutTexte(j)}</b><span>${sansCout(j) ? '' : `${jetons(neufs(j))} jetons neufs · `}${plural(num(j.conversations), 'conversation')}</span></div>${usageHtml(j)}
+    ${num(j.cache) ? `<p class="aide">Cache relu : à chaque action, l'agent relit toute sa conversation. Beaucoup de jetons, bien moins chers qu'un neuf ; une conversation courte en relit moins.</p>` : ''}
+    ${lignes.length > 1 ? `<table class="conso-table"><tbody>${lignes.map((x) => `<tr><th scope="row">${marque(x.compte)}${esc(nomDuModele(x.modele))}</th><td>${sansCout(x) ? '' : jetons(neufs(x))}</td><td><b>${coutTexte(x)}</b></td></tr>`).join('')}</tbody></table>` : ''}</section>`;
 }

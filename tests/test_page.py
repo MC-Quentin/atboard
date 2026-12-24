@@ -199,13 +199,13 @@ class Acces(AvecService):
     def test_l_origine_d_un_apercu_est_refusee(self):
         self.assertEqual((reglages.ORIGIN, reglages.APP_ORIGIN), ("https://dev.example.org", "https://dev.example.org:8443"))
         for origin in (reglages.APP_ORIGIN, "https://example.org", "null", None):
-            for route in ("tache", "ecrire", "repondre", "interrompre", "fusionner", "installer", "compte", "projet", "choisir", "voir", "arreter"):
+            for route in ("tache", "ecrire", "repondre", "interrompre", "fusionner", "installer", "compte", "projet", "poser", "terminer", "classer", "choisir", "voir", "arreter"):
                 self.assertEqual(self.post(route, {}, origin=origin), 403)
         self.assertEqual(self.calls, [])
 
     def test_le_compte_du_proprietaire_seulement(self):
         for token, status in (("autre-admis-0123456789", 403), ("membre-0123456789abc", 403), ("inconnu-0123456789", 401)):
-            for route in ("tache", "ecrire", "repondre", "interrompre", "fusionner", "installer", "compte", "projet"):
+            for route in ("tache", "ecrire", "repondre", "interrompre", "fusionner", "installer", "compte", "projet", "poser", "terminer", "classer"):
                 self.assertEqual(self.post(route, {}, token=token), status)
         with mock.patch.object(reglages, "PROPRIETAIRE", ""):
             self.assertEqual(self.post("fusionner", {"pr": 7}), 403)
@@ -439,7 +439,7 @@ class Acces(AvecService):
     def test_la_fusion_transmet_la_tete_confirmee(self):
         merge = json.dumps({"pr": 7, "tete": TETE, "regarde": True, "accord": False, "installer": True})
         self.assertEqual(self.ask("POST", "fusionner", body=merge, Origin=reglages.ORIGIN), (200, {"etat": "fusionnee", "conversation": "close", "installation": None}))
-        self.assertEqual(self.calls, [("fusionner", 7, TETE, True, False, True)])
+        self.assertEqual(self.calls, [("fusionner", 7, TETE, True, False, True, None)])
 
     def test_confier_des_points_a_l_agent(self):
         with mock.patch.object(service.lancer, "run_atboard", side_effect=lambda *a, **k: (self.calls.append(a), (0, "", ""))[1]):

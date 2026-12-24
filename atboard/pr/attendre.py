@@ -79,5 +79,6 @@ def cmd_pr_attendre(argv):
         print("Relecture : à la demande du propriétaire (aucune automatique). Ne la demande pas toi-même.")
     print("Règle : corrige la CI en échec ; corrige les remarques bloquantes UNE fois et marque-les "
           f"(`{commun.commande()} corrige {pr['number']} <réf>…`, `--en-cours` en les commençant) ; s'il en reste "
-          "après deux tours de relecture, arrête-toi et résume au propriétaire ce qui reste, sans boucler.")
+          "après deux tours de relecture, arrête-toi et résume au propriétaire ce qui reste, sans boucler : un point ouvert "
+          "n'empêche pas de livrer, il reste dans la liste des points ouverts de la page.")
     return 0 if ci == "CI ✓" and not blocking else 1

@@ -127,14 +127,23 @@ def dirty_files(path):
     return [l for l in out.splitlines() if l and l[3:].rstrip("/") not in relies]
 
 
+def rien_a_elle(nom, path):
+    """Sa branche ne porte rien que main n'ait déjà : aucun commit, ou ceux que le propriétaire a posés sur main (`posee`)."""
+    tete = depot.git("rev-parse", "HEAD", cwd=path, check=False)
+    return bool(tete) and (registre.reg_read(nom).get("posee") or {}).get("tete") == tete or depot.git("rev-list", "--count", "origin/main..HEAD", cwd=path, check=False) == "0"
+
+
 def commits_only_here(path):
     """Nombre de commits du worktree que GitHub n'a pas : ni main, ni la branche poussée, ni la tête de sa PR (gardée
-    même quand la branche est supprimée). Au moindre doute, ils comptent : on garde le worktree."""
+    même quand la branche est supprimée), ni ce qui a été posé sur main. Au moindre doute, ils comptent : on garde le worktree."""
+    nom = os.path.basename(path)
+    if rien_a_elle(nom, path):
+        return 0
     branch = depot.git("rev-parse", "--abbrev-ref", "HEAD", cwd=path, check=False)
     known = ["origin/main"]
     if depot.git("rev-parse", "--verify", "-q", f"refs/remotes/origin/{branch}", cwd=path, check=False):
         known.append(f"refs/remotes/origin/{branch}")
-    pr = github.prs().get(branch)
+    pr = trouver.pr_de(nom, branch)
     if pr:
         ref = f"refs/remotes/origin/pr/{pr['number']}"
         depot.git("fetch", "-q", "origin", f"+refs/pull/{pr['number']}/head:{ref}", cwd=path, check=False)

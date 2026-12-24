@@ -288,7 +288,7 @@ class NouvelleTache(unittest.TestCase):
         self.assertEqual(e["autre"]["departs"], ["Enquête"])  # un seul à la fois
         self.assertTrue(e["autre"]["saisie"].startswith("Corrige le tri\n\nEnquête seulement"))
         self.assertEqual((e["retire"]["saisie"], e["retire"]["departs"]), ("Corrige le tri", []))
-        self.assertRegex(vu["lancees"][0]["consigne"], r"^Corrige le tri\s+Et l'export\.\n\nCe sont de petites retouches : [^\n]+$")
+        self.assertRegex(vu["lancees"][0]["consigne"], r"^Corrige le tri\s+Et l'export\.\n\nC'est un petit changement : [^\n]+$")
 
     def test_recharger_pendant_le_depart(self):
         garde = self.jouer("recharger")["stocke"]

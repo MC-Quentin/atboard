@@ -45,11 +45,21 @@ export const neeLe = (b) => (convOf(b) || {}).debut || (b.tache || {}).cree;
 // Son tour n'est pas fini : il travaille, reprendra seul, ou reste au milieu, à attendre une autorisation ou un choix.
 export const auTravail = (b) => { const c = convOf(b); return !!(sessionLive(b) && c && (c.etat === 'travaille' || c.detail)); };
 
-export function mergeable(b) { // la relecture est facultative : seule une relecture de CETTE version qui bloque empêche
+// Il attend le propriétaire : une question, à choix ou en clair, ou une autorisation.
+export const attendMoi = (b) => agentDe(b)[0] === 'wait';
+
+export function mergeable(b) { // la relecture est facultative, et ses points n'empêchent pas : ils se confirment (`bloquants`)
   const p = b.pr;
-  return !!(proprio() && p && p.etat === 'OPEN' && !p.brouillon && p.base === 'main' && p.tete && p.exige && RISK[p.risque] && p.ci === 'ok' && !p.conflit &&
-    !(p.relecture && p.relecture.a_jour && p.relecture.bloquantes));
+  return !!(proprio() && p && p.etat === 'OPEN' && !p.brouillon && p.base === 'main' && p.tete && p.exige && RISK[p.risque] && p.ci === 'ok' && !p.conflit);
 }
+// Les points bloquants d'une relecture de CETTE version : fusionner quand même se dit, et ils restent dans les points ouverts.
+export const bloquants = (b) => { const r = b.pr && b.pr.relecture; return r && r.a_jour ? num(r.bloquantes) : 0; };
+
+// Sans PR à elle : ce que sa tâche a rendu se pose sur main d'un geste (finir.js), ou n'a rien à livrer.
+const seule = (b) => !!(proprio() && D.github && b.tache && b.type === 'active' && !b.pr && !b.neuve && !auTravail(b));
+export const posable = (b) => seule(b) && !b.tache.rejointe && num(b.avance) > 0 && !!b.tete;
+export const terminable = (b) => seule(b) && !num(b.avance) && !!convOf(b) && !attendMoi(b);
+export const contributeurs = (p) => D.branches.filter((x) => p && x.tache && x.tache.rejointe === p.numero); // les autres conversations qui travaillent à cette PR
 
 // Ce que l'agent a déclaré du rendu : « Se voit : non », et pourquoi ; ou pourquoi sa déclaration ne compte pas.
 export function voitDe(p) {

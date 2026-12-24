@@ -1,5 +1,7 @@
-"""Une relecture telle que la page la montre : ses points, ce que l'agent a déjà corrigé, la demande en cours."""
+"""Une relecture telle que la page la montre : ses points, ce que l'agent a déjà corrigé, la demande en cours ; et tous les points
+restés ouverts, PR fusionnées comprises : livrer avec un point ouvert est permis, l'oublier non."""
 
+import os
 import re
 import time
 
@@ -29,7 +31,8 @@ def review_of(pr):
     relue = commun.epoch(data.get("date")) or 0
     depuis = lambda quoi: {str(k): when for k, x in commun.lire_json(f"{reglages.RELECTURE}/{pr['number']}.{quoi}.json").items()  # noqa: E731
                            if isinstance(x, dict) and (when := commun.epoch(x.get("date")) or 0) >= relue}  # fmt: skip
-    corriges, en_cours = depuis("corriges"), depuis("en_cours")
+    corriges, en_cours, classes = depuis("corriges"), depuis("en_cours"), depuis("classes")
+    ouvertes = [r for r in ouvertes if str(r.get("id")) not in classes]  # le propriétaire a dit qu'il n'y avait rien à y faire
     passages = [*(data.get("historique") or []), {k: data.get(k) for k in ("relecteur", "sha", "date")}]
     relecteurs = {}
     for x in passages:  # le dernier passage de chacun
@@ -45,6 +48,34 @@ def review_of(pr):
         "remarques": [{**r, "corrige": str(r["id"]) in corriges, "en_cours": None if str(r["id"]) in corriges else en_cours.get(str(r["id"]))} for r in shown(ouvertes)],
         "resolues": shown([r for r in remarques if r.get("statut") == "résolu"]),
     }  # fmt: skip
+
+
+def ouverts(prs):
+    """[{pr, titre, etat, branche, relecteur, points}] des PR relues où il reste des points, la plus récente d'abord : les mêmes que ceux
+    de leur carte. Une PR fermée sans être fusionnée n'est jamais arrivée sur main : ses points n'ont plus d'objet."""
+    try:
+        relues = {int(nom[:-5]) for nom in os.listdir(reglages.RELECTURE) if re.fullmatch(r"\d+\.json", nom)}
+    except OSError:
+        return []
+    out = []
+    for pr in prs or []:
+        vu = review_of(pr) if pr["number"] in relues and pr["state"] != "CLOSED" else None
+        if vu and vu["remarques"]:
+            out.append({"pr": pr["number"], "titre": pr["title"], "etat": pr["state"], "branche": pr["headRefName"], "relecteur": vu["relecteur"], "points": vu["remarques"]})
+    return out
+
+
+def classer(number, refs, annuler=False):
+    """Le propriétaire écarte ces points : ni à corriger, ni à compter. Rend None, ou l'erreur. Une relecture suivante qui les relève encore les rouvre."""
+    relecture = commun.lire_json(f"{reglages.RELECTURE}/{number}.json")
+    if not relecture or set(refs) - {str(r.get("id")) for r in relecture.get("remarques", [])}:
+        return "ces points ne sont pas dans la dernière relecture de cette PR"
+    path = f"{reglages.RELECTURE}/{number}.classes.json"
+    faits = commun.lire_json(path)
+    for ref in refs:
+        faits.pop(ref, None) if annuler else faits.update({ref: {"date": commun.now_iso()}})
+    commun.ecrire_json(path, faits)
+    return None
 
 
 def review_request(number):

@@ -144,8 +144,9 @@ def merge_requirements(risk, files, vu=None):
             "accord": risk == "eleve" or risk == "moyen" and (bool(hors) or files is None), "hors": hors, "installe": installe(files), **vu}  # fmt: skip
 
 
-def merge_refusal(pr, tete, regarde, accord, opened, files, vu=None):
-    """Pourquoi cette PR ne se fusionne pas, ou None."""
+def merge_refusal(pr, tete, regarde, accord, opened, files, vu=None, malgre=False):
+    """Pourquoi cette PR ne se fusionne pas, ou None. `malgre` : le propriétaire fusionne avec des points bloquants encore ouverts ;
+    il l'a vu et dit, et ils restent dans la liste des points ouverts (relecture/points.py)."""
     if pr["state"] != "OPEN" or pr["isDraft"]:
         return "PR fermée ou en brouillon"
     if pr.get("baseRefName") != "main":
@@ -154,9 +155,9 @@ def merge_refusal(pr, tete, regarde, accord, opened, files, vu=None):
         return "la PR a changé depuis : relis sa carte"
     if ci_state(pr) != "ok":
         return "CI pas verte"
-    review = points.review_of(pr)  # la relecture se fait à la demande : seule une relecture de CETTE version qui bloque empêche
-    if review and review["a_jour"] and review["bloquantes"]:
-        return "relecture avec des points bloquants"
+    review = points.review_of(pr)  # à la demande : seule une relecture de CETTE version demande cette confirmation
+    if review and review["a_jour"] and review["bloquantes"] and malgre is not True:
+        return "relecture avec des points bloquants : confirme que tu fusionnes quand même"
     risk = risk_of(pr, files)
     if not risk:
         return "niveau de risque inconnu"

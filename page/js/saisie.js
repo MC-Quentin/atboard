@@ -3,6 +3,7 @@ import { renderDemande } from './attente.js';
 import { $, busy, esc, fail, num, toast, unfail } from './base.js';
 import { branchByName, canWrite, convOf, pointsOf, sessionLive, urlOf } from './branches.js';
 import { confie, noter, sujetHtml } from './brouillons.js';
+import { citations, citationsHtml } from './citer.js';
 import { loadConv } from './conversation.js';
 import { F, place, renderFiche } from './fiche.js';
 import { ICON } from './icones.js';
@@ -41,16 +42,48 @@ export function renderComposer(b, force) {
   // « / » seul ou suivi d'un début de nom : ce qui se lance dans la session, à la place des réponses rapides
   const mot = /^\/([\w:.-]*)$/.exec(draft), tous = mot ? (F.cmds || []).filter((x) => x.nom !== mot[1] && x.nom.includes(mot[1])) : [];
   const cmds = [...tous.filter((x) => x.nom.startsWith(mot && mot[1])), ...tous.filter((x) => !x.nom.startsWith(mot && mot[1]))];
+  const cite = cmds.length ? null : arobase(draft);
   const garde = cotes[b.nom] ? `<button class="garde" data-reprend><b>Message gardé</b><span>${esc(cotes[b.nom].replace(/\s+/g, ' ').trim().slice(0, 120))}</span></button>` : '';
-  const haut = garde + (cmds.length ? `<div class="cmds">${cmds.map((x) => `<button data-cmd="${esc(x.nom)}"><b>/${esc(x.nom)}</b><span>${esc(x.description)}</span></button>`).join('')}</div>` : '') + coutDe(b) +
+  const haut = garde + (cmds.length ? `<div class="cmds">${cmds.map((x) => `<button data-cmd="${esc(x.nom)}"><b>/${esc(x.nom)}</b><span>${esc(x.description)}</span></button>`).join('')}</div>` : cite ? citationsHtml(cite, rang) : '') + coutDe(b) +
     (b.neuve ? sujetHtml(b.nom) : '') + jointesHtml(b.nom) +
-    (cites.length ? `<div class="cites">${cites.map((c) => `<div><span><b>${esc(c.titre)}</b> ${esc(c.ou)}</span><button data-decite="${esc(c.id)}" aria-label="Retirer">×</button></div>`).join('')}</div>` : '') + (cmds.length ? '' : quickHtml(b));
+    (cites.length ? `<div class="cites">${cites.map((c) => `<div><span><b>${esc(c.titre)}</b> ${esc(c.ou)}</span><button data-decite="${esc(c.id)}" aria-label="Retirer">×</button></div>`).join('')}</div>` : '') + (cmds.length || cite ? '' : quickHtml(b));
   if (haut !== renderComposer.haut) $('#c-haut').innerHTML = renderComposer.haut = haut;
   renderDemande(b);
   renderReglage(b, force);
   renderEnvoi(b);
   if (t.value !== draft) t.value = draft;
   grow();
+}
+
+// « @ » : ce qui peut se citer là où on écrit (citer.js). Les flèches choisissent, Entrée ou Tab posent, Échap laisse le « @ » tel quel.
+let rang = 0, laisse = '';
+
+function arobase(texte) {
+  const t = $('#c-msg'), x = texte.includes('@') && citations(texte, t.value === texte ? t.selectionStart : texte.length);
+  if (!x || laisse && texte.startsWith(laisse)) return null;
+  rang = Math.min(rang, x.trouves.length - 1);
+  return x;
+}
+
+export function citerElement(k) {
+  const b = F && branchByName(F.nom), texte = (b && drafts[b.nom]) || '', x = b && arobase(texte);
+  if (!x || !x.trouves[k]) return;
+  const avant = texte.slice(0, x.debut) + x.trouves[k].texte, apres = texte.slice(x.debut + 1 + x.mots.length);
+  rang = 0;
+  ecrireDans(`${avant}${/^[\s,.;:!?)]/.test(apres) ? '' : ' '}${apres}`, avant.length + (/^[,.;:!?)]/.test(apres) ? 0 : 1));
+  noter(b.nom);
+}
+
+function toucheArobase(e) { // vrai : la touche était pour la liste
+  const b = F && branchByName(F.nom), x = b && ['ArrowDown', 'ArrowUp', 'Enter', 'Tab', 'Escape'].includes(e.key) && !e.isComposing && !e.shiftKey && !e.metaKey && !e.ctrlKey && arobase(drafts[b.nom] || '');
+  if (!x || $('[data-cite]') === null) return false;
+  e.preventDefault();
+  if (e.key === 'Enter' || e.key === 'Tab') { citerElement(rang); return true; }
+  if (e.key === 'Escape') laisse = drafts[b.nom].slice(0, x.debut + 1);
+  else rang = (rang + (e.key === 'ArrowDown' ? 1 : x.trouves.length - 1)) % x.trouves.length;
+  renderComposer(b);
+  $('[data-cite][aria-selected="true"]')?.scrollIntoView({ block: 'nearest' });
+  return true;
 }
 
 // Rien d'écrit et l'agent travaille : à la place d'Envoyer, de quoi l'arrêter.
@@ -202,11 +235,12 @@ document.addEventListener('input', (e) => {
   grow();
   clearTimeout(relit);
   relit = setTimeout(() => { const b = F && branchByName(F.nom); if (b && b.neuve) renderComposer(b); }, 400); // un sujet proche, un départ effacé à la main
-  if (rendu || avant.startsWith('/') || e.target.value.startsWith('/')) renderComposer(branchByName(F.nom)); // la liste des commandes suit la frappe
+  if (avant.includes('@') || e.target.value.includes('@')) { rang = 0; if (!e.target.value.startsWith(laisse)) laisse = ''; }
+  if (rendu || [avant, e.target.value].some((x) => x.startsWith('/') || x.includes('@'))) renderComposer(branchByName(F.nom)); // la liste suit la frappe
 });
 
 document.addEventListener('keydown', (e) => { // au clavier d'un ordinateur : Entrée envoie, Maj+Entrée va à la ligne
-  if (e.target.id !== 'c-msg' || e.key !== 'Enter' || e.isComposing) return;
+  if (e.target.id !== 'c-msg' || toucheArobase(e) || e.key !== 'Enter' || e.isComposing) return;
   if (e.metaKey || e.ctrlKey || (!e.shiftKey && matchMedia('(pointer:fine)').matches)) { e.preventDefault(); sendDraft(); }
 });
 

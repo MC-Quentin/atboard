@@ -170,33 +170,52 @@ def renoncer(name, raison):
 commande = commun.commande  # la commande de l'outil, telle qu'un agent doit l'écrire
 
 
-def accueil(name, account=reglages.COMPTE_DEFAUT, titre=""):
-    """Ce que l'outil ajoute à la consigne d'une tâche neuve : ses règles à lui (une tâche = une branche = une PR), rien du
-    projet, dont il ne suppose ni les règles ni les commandes. Son nom est donné (`titre`), ou à donner une fois. Son début,
-    jusqu'au premier point, est ce que la conversation reconnaît pour ne montrer que les mots du propriétaire
-    (conversations/transcription.py) : seul le nom de la commande y varie d'une installation à l'autre."""
-    atboard = commande()
-    regles = "" if comptes.est_claude(account) else tour.REGLES
-    nom = f" Elle s'appelle « {titre} », du début à la fin : donne ce nom à sa PR, sous la forme que veut le projet." if titre else ""
-    decrire = '"<une phrase>"' if titre else '"<titre précis, qui ne changera plus>" "<une phrase>"'
+# Jusqu'où va une tâche : l'agent en décide si le propriétaire ne l'a pas dit. Une PR à chaque conversation ferait payer une CI et une
+# fusion à une simple question.
+def _niveaux():
     return (
-        f"(Tâche « {name} », lancée par `{reglages.NOM} tache`. Tu travailles dans ton worktree, sur la branche tache/{name} du projet : "
-        "commite et pousse sur cette branche, jamais sur main (git push -u origin HEAD) ; ouvre sa PR (gh pr create --draft tant "
-        f"que ce n'est pas fini, gh pr ready ensuite), puis attends sa CI ({atboard} pr-attendre). Le propriétaire fusionne, jamais "
-        f"toi.{nom} {regles}Les règles que le projet se donne passent avant celles-ci. Pour commencer, dis ce que tu changes : "
-        f"{atboard} decrire {decrire}.)"
+        "Si le propriétaire ne dit pas jusqu'où aller, choisis le plus léger qui convient. Une question, une analyse : réponds ici, sans commit "
+        "ni PR. Un petit changement sûr : un commit sur ta branche, poussé (git push -u origin HEAD), sans PR ; le propriétaire le pose sur "
+        "main depuis la page. Un changement plus gros ou risqué : une PR (gh pr create --draft tant que ce n'est pas fini, gh pr ready "
+        f"ensuite), puis attends sa CI ({commande()} pr-attendre). S'il complète une PR déjà ouverte, rejoins-la avant de rien changer "
+        f"({commande()} rejoindre <numéro>) au lieu d'en ouvrir une autre."
     )
 
 
-def contexte(name, branch, pr, path, titre=""):
+ESSAIS = ("Pendant le travail, ne lance que les tests de ce que tu touches ; la suite entière passe une fois, à la fin : par la CI de la PR "
+          "si elle le fait, sinon par toi.")  # fmt: skip
+
+
+def accueil(name, account=reglages.COMPTE_DEFAUT, titre=""):
+    """Ce que l'outil ajoute à la consigne d'une tâche neuve : ses règles à lui (répondre, un commit ou une PR, selon le travail),
+    rien du projet, dont il ne suppose ni les règles ni les commandes. Son nom est donné (`titre`), ou à donner une fois. Son
+    début, jusqu'au premier point, est ce que la conversation reconnaît pour ne montrer que les mots du propriétaire
+    (conversations/transcription.py) : seul le nom de la commande y varie d'une installation à l'autre."""
+    regles = "" if comptes.est_claude(account) else tour.REGLES
+    nom = f" Elle s'appelle « {titre} », du début à la fin : si elle a sa PR, donne-lui ce nom, sous la forme que veut le projet." if titre else ""
+    decrire = '"<une phrase>"' if titre else '"<titre précis, qui ne changera plus>" "<une phrase>"'
+    return (
+        f"(Tâche « {name} », lancée par `{reglages.NOM} tache`. Tu travailles dans ton worktree, sur la branche tache/{name} du projet, "
+        f"jamais sur main. {_niveaux()} {ESSAIS} Le propriétaire fusionne, jamais toi.{nom} {regles}Les règles que le projet se donne "
+        f"passent avant celles-ci. Pour commencer, dis ce que tu fais : {commande()} decrire {decrire}.)"
+    )
+
+
+def contexte(name, branch, pr, path, titre="", rejointe=None):
     """Ce que l'outil dit, avant la consigne, à une session neuve qui reprend une tâche déjà commencée. Un seul paragraphe, qui
-    commence par `Tu reprends la tâche «` : la conversation le retire de même, avec les échanges d'avant qui le suivent."""
-    where = f"branche {branch}" + (f", PR #{pr['number']}" if pr else "") + (f", nommée « {titre} »" if titre else "")
-    look = (f"gh pr view {pr['number']} --comments, puis {commande()} pr-attendre {pr['number']}" if pr
-            else "git log origin/main..HEAD et git status")  # fmt: skip
+    commence par `Tu reprends la tâche «` : la conversation le retire de même, avec les échanges d'avant qui le suivent.
+    `rejointe` : {numero, branche} de la PR d'une autre tâche, à laquelle celle-ci contribue (taches/rejoindre.py)."""
+    numero = pr["number"] if pr else rejointe["numero"] if rejointe else None
+    where = f"branche {branch}" + (f", PR #{numero}" if numero else "") + (f", nommée « {titre} »" if titre else "")
+    look = f"gh pr view {numero} --comments, puis {commande()} pr-attendre {numero}" if numero else "git log origin/main..HEAD et git status"
+    if pr:
+        suite = "Tout passe par cette branche et sa PR, jamais par main"
+    elif rejointe:
+        suite = f"Cette PR est celle d'une autre tâche, à laquelle tu contribues : pousse par git push origin HEAD:{rejointe['branche']}, jamais sur main"
+    else:
+        suite = f"{_niveaux()} Rien ne va sur main par toi"
     return (f"Tu reprends la tâche « {name} » ({where}), dans son worktree {path}. Commence par voir où elle en est : {look}. "
-            "Tout passe par cette branche et sa PR, jamais par main ; le propriétaire fusionne, et les règles que le projet se "
-            "donne passent avant celles-ci.")  # fmt: skip
+            f"{suite} ; le propriétaire fusionne, et les règles que le projet se donne passent avant celles-ci.")  # fmt: skip
 
 
 def cmd_tache(argv):
@@ -289,7 +308,7 @@ def cmd_reprendre(argv):
         pr = github.prs().get(branch) if branch else None
         fiche = registre.reg_read(name)
         avant = conversations.recit(path, fiche.get("consigne"))
-        prompt = "\n".join(x for x in (contexte(name, branch, pr, path, fiche.get("titre")), avant) if x) + "\n\n" + (consigne or "Fais le point en quelques lignes, ne modifie rien et ne pousse rien, puis attends ma consigne.")
+        prompt = "\n".join(x for x in (contexte(name, branch, pr, path, fiche.get("titre"), fiche.get("rejointe")), avant) if x) + "\n\n" + (consigne or "Fais le point en quelques lignes, ne modifie rien et ne pousse rien, puis attends ma consigne.")
         command = [reglages.CLAUDE, "--remote-control", name, "-n", name, *attente.reglage_session(name), *options, prompt]
     if manque and consigne:
         depart.rouvrir(name)

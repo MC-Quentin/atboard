@@ -80,9 +80,9 @@ def bilan(compteurs):
 
 
 def par_modele(compteurs):
-    """[{modele, traites, cout}], le plus cher d'abord ; les tarifs d'un même modèle ensemble."""
+    """[{modele, traites, cache, cout}], le plus cher d'abord ; les tarifs d'un même modèle ensemble."""
     modeles = {}
     for t, n in compteurs.items():
         modeles.setdefault(modele_de(t), {})[t] = n
-    lignes = [{"modele": m, **{k: b[k] for k in ("traites", "cout", "sans_prix")}} for m, c in modeles.items() if (b := bilan(c))["traites"]]
+    lignes = [{"modele": m, **{k: b[k] for k in ("traites", "cache", "cout", "sans_prix")}} for m, c in modeles.items() if (b := bilan(c))["traites"]]
     return sorted(lignes, key=lambda x: (-(x["cout"] or 0), -x["traites"]))

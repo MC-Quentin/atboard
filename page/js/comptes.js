@@ -3,7 +3,7 @@
 import { $, esc, num } from './base.js';
 import { agentDe, neeLe, sessionLive } from './branches.js';
 import { renderAgents } from './cartes.js';
-import { coutTexte, nomDuModele, sansCout } from './conso.js';
+import { coutTexte, neufs, nomDuModele, sansCout } from './conso.js';
 import { D } from './etat.js';
 import { ICON } from './icones.js';
 import { replierMachine, sessionsHorsTache, seul } from './machine.js';
@@ -43,18 +43,18 @@ function limitesHtml(q, compte) { // seulement celles que le compte a vraiment
 }
 
 const enTokens = (compte) => !estClaude(compte); // ailleurs, le prix n'est pas établi : les jetons seulement
-const aussi = (x) => (sansCout(x) ? '' : `<small>${jetons(num(x.traites))}</small>`); // les jetons, sous leur coût ; déjà dits s'il manque
+const aussi = (x) => (sansCout(x) ? '' : `<small>${jetons(neufs(x))}</small>`); // les jetons neufs, sous leur coût ; déjà dits s'il manque
 
 function totalHtml(c, compte) { // les deux totaux, d'un coup d'œil
   if (!c) return '';
-  const un = (nom, x) => `<div><small>${nom}</small><b>${enTokens(compte) ? jetons(num(x.traites)) : x.traites ? coutTexte(x) : '–'}</b>${enTokens(compte) || !x.traites ? '' : aussi(x)}</div>`;
-  return `<section class="bloc"><h4>Consommation<small>${enTokens(compte) ? 'jetons' : 'équivalent API'}</small></h4><div class="totaux">${un('24 h', c.jour)}${un('7 jours', c.semaine)}</div></section>`;
+  const un = (nom, x) => `<div><small>${nom}</small><b>${enTokens(compte) ? jetons(neufs(x)) : x.traites ? coutTexte(x) : '–'}</b>${enTokens(compte) || !x.traites ? '' : aussi(x)}</div>`;
+  return `<section class="bloc"><h4>Consommation<small>${enTokens(compte) ? 'jetons neufs' : 'équivalent API'}</small></h4><div class="totaux">${un('24 h', c.jour)}${un('7 jours', c.semaine)}</div></section>`;
 }
 
 function modelesHtml(c, compte) {
   const modeles = (c && c.semaine.modeles) || [];
   if (!modeles.length) return '';
-  const cellule = (x) => (!x || !x.traites ? '<td>–</td>' : enTokens(compte) ? `<td><b>${jetons(num(x.traites))}</b></td>` : `<td><b>${coutTexte(x)}</b>${aussi(x)}</td>`);
+  const cellule = (x) => (!x || !x.traites ? '<td>–</td>' : enTokens(compte) ? `<td><b>${jetons(neufs(x))}</b></td>` : `<td><b>${coutTexte(x)}</b>${aussi(x)}</td>`);
   return `<section class="bloc"><h4>Par modèle</h4><table class="conso-table"><thead><tr><td></td><th scope="col">24 h</th><th scope="col">7 jours</th></tr></thead><tbody>${modeles.map((m) =>
     `<tr><th scope="row">${esc(nomDuModele(m.modele))}</th>${cellule((c.jour.modeles || []).find((x) => x.modele === m.modele))}${cellule(m)}</tr>`).join('')}</tbody></table></section>`;
 }
@@ -71,7 +71,7 @@ function enCoursHtml(compte, c) {
   const relues = D.branches.filter((b) => { const r = b.pr && b.pr.relecture_demande; return r && RELIT[r.etat] && (r.relecteur || 'codex') === compte; });
   const out = [...relues.map((b) => rang(b.pr.relecture_demande.etat === 'en_cours' ? 'now' : '', titleOf(b), `${RELIT[b.pr.relecture_demande.etat]} · #${num(b.pr.numero)}`, '', b.nom)),
     ...siennes.map((b) => rang(b.tache ? agentDe(b)[0] : '', titleOf(b), dit(b), b.tache && b.tache.jetons ? `<b>${coutTexte(b.tache.jetons)}</b>${aussi(b.tache.jetons)}` : '', b.nom)),
-    ...sessionsHorsTache(compte).map((g) => rang(g.agent === 'travaille' ? 'now' : '', g.titre || g.groupe, [g.agent === 'travaille' ? 'Travaille' : 'En pause', age(g.depuis)].join(' · '), g.jetons ? `<small>${jetons(num(g.jetons.traites))}</small>` : ''))];
+    ...sessionsHorsTache(compte).map((g) => rang(g.agent === 'travaille' ? 'now' : '', g.titre || g.groupe, [g.agent === 'travaille' ? 'Travaille' : 'En pause', age(g.depuis)].join(' · '), g.jetons ? `<small>${jetons(neufs(g.jetons))}</small>` : ''))];
   const places = c.capacite ? `<small>${num(c.sessions)}/${num(c.capacite)} sessions${c.serveur ? '' : ' · serveur arrêté'}</small>` : '';
   return `<section class="bloc"><h4>En cours${places}</h4>${out.join('') || '<div class="empty">Rien en cours</div>'}</section>`;
 }

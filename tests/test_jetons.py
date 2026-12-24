@@ -354,8 +354,8 @@ class Page(unittest.TestCase):
         cls.vu = json.loads(fait.stdout)
 
     def test_chaque_carte_dit_son_compte_son_age_et_son_cout(self):
-        self.assertEqual(self.vu["cartes"], [["Sec", "3 h · Opus 5.5 · Moyenne", "6,3 M · 4,74 $", "#43 · 6 commits, dernier il y a 14 min"], ["GPT", "", None, "#44 · 1 commit, il y a 5 h"],
-                                             ["Pri", "2 j · Opus 5.5 · Très élevée", "50,4 M · 30 $", "3 commits, dernier il y a 14 min"]])
+        self.assertEqual(self.vu["cartes"], [["Pri", "2 j · Opus 5.5 · Très élevée", "1,7 M · 30 $", "3 commits, dernier il y a 14 min"],  # elle attend une réponse : la première
+                                             ["Sec", "3 h · Opus 5.5 · Moyenne", "370 k · 4,74 $", "#43 · 6 commits, dernier il y a 14 min"], ["GPT", "", None, "#44 · 1 commit, il y a 5 h"]])
 
     def test_un_carre_se_deroule_et_le_chevron_montre_la_suite(self):
         principal, second, codex = (self.vu["comptes"][c] for c in ("principal", "second", "codex"))
@@ -411,16 +411,16 @@ class Page(unittest.TestCase):
 
     def test_une_pr_terminee_dit_ce_qu_elle_a_coute(self):
         self.assertEqual(self.vu["passees"], ["4 commits · 45 $", "2 commits · 8,60 $", "2 commits · 3,14 $"])
-        self.assertEqual(self.vu["fusion"], "45 $83,9 M jetons · 4 conversations")
+        self.assertEqual(self.vu["fusion"], "45 $2,9 M jetons neufs · 4 conversations")
 
     def test_un_prix_inconnu_se_dit(self):
-        self.assertEqual(self.vu["couts"], ["58,0 M jetons", "> 30 $", "30 $", "< 0,01 $"])
+        self.assertEqual(self.vu["couts"], ["58,0 M jetons neufs", "> 30 $", "30 $", "< 0,01 $"])
 
     def test_le_nom_de_la_tache_ne_change_pas_a_l_ouverture_de_sa_pr(self):
         self.assertEqual(self.vu["nom"], ["Un clic sur l'en-tête trie la colonne", "Tri de la liste"])
 
     def test_sans_prix_les_jetons_prennent_la_place_du_cout(self):
-        self.assertEqual(self.vu["sans"], {"carte": "6,3 M jetons", "fiche": "6,3 M jetons1 conversation", "titre": "Consommationjetons", "compte": ["24 h15 $25,0 M", "7 jours63,7 M jetons"]})
+        self.assertEqual(self.vu["sans"], {"carte": "370 k jetons neufs", "fiche": "370 k jetons neufs1 conversation", "titre": "Consommationjetons neufs", "compte": ["24 h15 $1,0 M", "7 jours2,7 M jetons neufs"]})
 
     def test_la_commande_aussi(self):
         dit = lambda **b: " ".join(releve._dit({"traites": 58_000_000, "sans_prix": [], **b}).split())  # noqa: E731

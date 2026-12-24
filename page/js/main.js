@@ -11,12 +11,14 @@ import { abandonner, confirmer, copierCode, recoller, seConnecter } from './conn
 import { renderConv } from './conversation.js';
 import { AP } from './etat.js';
 import { closeSheet, F, openBranch, openCommit, renderFiche } from './fiche.js';
+import { doPoser, doTerminer, ouvrirPoser, ouvrirTerminer } from './finir.js';
 import { doMerge, openMerge } from './fusion.js';
 import { organiser, rangerFini, reprendreOrigine, tailler } from './grille.js';
 import { ouvrirCapture } from './images.js';
 import { livrer } from './livraison.js';
 import { deroulerMachine, montrerJetons, refreshTraitements } from './machine.js';
 import { majProjet } from './miseajour.js';
+import { annulerClassement, classerPoint, reprendrePoints } from './ouverts.js';
 import { ouvrirReglages, regler, reprendreReglages } from './parametres.js';
 import { citer, corriger, doRelire, renderPointsFoot } from './points.js';
 import { installer } from './outil.js';
@@ -24,7 +26,7 @@ import { retirer } from './jointes.js';
 import { basculerDepart, quick } from './reponses.js';
 import { ACCES, ICI, pageDe, PROJET, PROJETS } from './reglages.js';
 import { schedule, tick } from './reseau.js';
-import { ecrireDans, envoyerSansChanger, renderComposer, reprendreCote, toucherEnvoi } from './saisie.js';
+import { citerElement, ecrireDans, envoyerSansChanger, renderComposer, reprendreCote, toucherEnvoi } from './saisie.js';
 import { choisirCompte, openNewTask, reprendreDeparts } from './taches.js';
 
 document.addEventListener('click', (e) => {
@@ -34,6 +36,10 @@ document.addEventListener('click', (e) => {
   if ((el = pick('[data-voir]'))) { e.preventDefault(); e.stopPropagation(); return voir(el.dataset.voir); }
   if ((el = pick('[data-ouvrir]'))) { e.stopPropagation(); return ouvrirApercu(el.dataset.ouvrir); }
   if ((el = pick('[data-merge]'))) { e.stopPropagation(); return openMerge(el.dataset.merge, el.dataset.tete); }
+  if ((el = pick('[data-poser]'))) return ouvrirPoser(el.dataset.poser, el.dataset.tete);
+  if ((el = pick('[data-terminer]'))) return ouvrirTerminer(el.dataset.terminer);
+  if ((el = pick('[data-reprendre]'))) return reprendrePoints(el.dataset.reprendre);
+  if ((el = pick('[data-classer]'))) return classerPoint(el.dataset.classer);
   if ((el = pick('[data-livrer]'))) return livrer(el);
   if ((el = pick('[data-maj]'))) return majProjet(el);
   if ((el = pick('[data-capture]'))) return ouvrirCapture(el.dataset.nom, el.dataset.capture, el.dataset.mode, el.dataset.etat);
@@ -56,12 +62,15 @@ document.addEventListener('click', (e) => {
   }
   if ((el = pick('[data-account]'))) return choisirCompte(el.dataset.account);
   if ((el = pick('#m-go'))) return doMerge(el);
+  if ((el = pick('#p-go'))) return doPoser(el);
+  if ((el = pick('#t-go'))) return doTerminer(el);
   if ((el = pick('[data-decide]'))) return decider(el, el.dataset.decide);
   if ((el = pick('#c-send'))) return toucherEnvoi(el);
   if ((el = pick('[data-faites]'))) return deroulerFaites(el.dataset.faites);
   if ((el = pick('[data-sous-agent]'))) return ouvrirSousAgent(el.dataset.sousAgent);
   if (pick('[data-finis]')) return deroulerFinis();
   if ((el = pick('#c-ctx'))) return toast(el.dataset.dit);
+  if ((el = pick('[data-cite]'))) return citerElement(+el.dataset.cite);
   if ((el = pick('[data-cmd]'))) return ecrireDans(`/${el.dataset.cmd} `);
   if (pick('[data-slash]')) return ecrireDans('/');
   if (pick('[data-reprend]')) return reprendreCote();
@@ -98,6 +107,7 @@ document.addEventListener('click', (e) => {
   if ((el = pick('[data-act="installer"]'))) return installer(el);
   if (pick('[data-act="neuve"]')) return location.reload();
   if ((el = pick('[data-act="err"]'))) return unfail();
+  if (pick('[data-act="annuler-classement"]')) return annulerClassement();
   if (pick('[data-act="annuler-brouillon"]')) return annulerSuppression();
   if (pick('[data-act="sans-reglage"]')) return envoyerSansChanger();
   if ((el = pick('[data-act="mise"]'))) return quitterMise();
