@@ -1,4 +1,4 @@
-// « Mise à jour » du projet, sur la page principale : la carte, et la fenêtre qui choisit le numéro et publie (page_faux.cjs). Lancé
+// « Mise à jour » du projet, au-dessus de l'historique : l'indication, et la fenêtre qui choisit le numéro et publie (page_faux.cjs). Lancé
 // par test_page_miseajour.py : parcours.
 const path = require('path'), { finir, ouvrir, rendre, souffle } = require('./page_faux.cjs'), projet = require('./page_donnees.cjs');
 const page = path.resolve(process.argv[2]), parcours = process.argv[3], envois = [], donnees = projet.comptes();
@@ -33,19 +33,20 @@ finir(async () => {
   // Attendre ce qu'on doit voir, jamais une durée : la machine des tests est parfois chargée.
   const jusqua = async (vrai) => { for (let i = 0; i < 1000 && !vrai(); i++) await souffle(); };
   await jusqua(() => !$('#content').hidden);
-  const carte = () => ($('#maj .card') ? { titre: dit($('#maj .title')), ou: dit($('#maj .meta')), chips: tous('#maj .chip'), titres: tous('#maj li'), boutons: tous('#maj .btn') } : null);
-  const vu = { carte: carte() };
+  const indique = () => { const b = $('#maj button'); return b ? { texte: dit(b), entier: b.getAttribute('aria-label'), genre: b.className } : null; };
+  const vu = { indique: indique(), ou: [$('#maj').closest('#repere') !== null, $('#repere').hidden, $('#maj').closest('[aria-hidden]') === null] };
   if (parcours === 'livraison') {
-    await clic('#maj .btn');
+    await clic('#maj button');
     await jusqua(() => envois.length);
     return { ...vu, envois };
   }
-  if (!['fusion', 'refus', 'rouge', 'tests'].includes(parcours)) return vu;
+  if (!['fusion', 'melange', 'refus', 'rouge', 'tests'].includes(parcours)) return vu;
   await clic('[data-maj="choisir"]');
   await jusqua(() => $('#sheet-root').classList.contains('open'));
   const fenetre = () => ({ titre: dit($('#sheet-title')), titres: tous('#montee li'), choisi: tous('#montee label').find((_, i) => document.querySelectorAll('#montee input')[i].checked), bouton: dit($('#v-publier')), eteint: $('#v-publier').disabled });
   vu.fenetre = fenetre();
   vu.niveaux = tous('#montee label');
+  if (parcours === 'melange') return vu;
   if (parcours === 'rouge') return { ...vu, note: dit($('#montee .note.ko')) };
   if (parcours === 'tests') { // ils finissent pendant qu'on regarde
     vu.suivi = dit($('#montee .suivi'));
@@ -65,5 +66,5 @@ finir(async () => {
   await jusqua(() => dit($('#toast')));
   await clic('#refresh'); // des données d'avant la publication ne la reproposent pas
   await souffle(20);
-  return { ...vu, envois, toast: dit($('#toast')), ouverte: $('#sheet-root').classList.contains('open'), apres: carte() };
+  return { ...vu, envois, toast: dit($('#toast')), ouverte: $('#sheet-root').classList.contains('open'), apres: indique() };
 });

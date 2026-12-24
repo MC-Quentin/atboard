@@ -20,7 +20,7 @@
 #colonne.a-gauche::before,#colonne.a-droite::after{opacity:1}
 #cote{position:absolute;left:0;bottom:0;z-index:1;width:var(--arbre);min-width:44px;height:36px;padding:0;border:0;background:none;color:var(--accent-ink);font-size:12px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;cursor:pointer}
 #cote:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;border-radius:8px}
-#cote:not([hidden])~.ici{padding-left:calc(max(var(--arbre),44px) + 6px)}
+#cote:not([hidden])~.barre .ici{padding-left:calc(max(var(--arbre),44px) + 6px)}
 /* Dans sa case, sur un ordinateur : la même tête et les mêmes hauteurs que la liste, qui défile avec lui */
 .corps>#colonne{position:relative;display:flex;flex-direction:column;height:100%}
 .corps>#colonne>.tete{display:flex;align-items:flex-start;height:var(--tete,70px);padding-block:0}
@@ -67,11 +67,12 @@ button.tag,.quoi{position:relative;border:0;font-family:inherit;cursor:pointer}
 button.tag::before,.quoi::before{content:"";position:absolute;inset:-9px -5px} /* au doigt : plus haut que l'étiquette */
 @media (hover:hover){button.tag:hover,.quoi:hover{text-decoration:underline}}
 .day{display:flex;align-items:flex-end;height:36px}
-/* Le repère collé en haut : la date et les versions de ce qu'on lit ; au-dessus, la PR mise en avant */
+/* Le repère collé en haut : la date et les versions de ce qu'on lit, la mise à jour possible (miseajour.css) ; au-dessus, la PR mise en avant */
 #repere{position:sticky;top:calc(env(safe-area-inset-top) + var(--top));z-index:4;margin-bottom:-36px;background:var(--surface);overflow:hidden}
 .boite #repere{top:0}
 #repere.colle{box-shadow:0 1px 0 var(--line),0 6px 14px -10px rgba(0,0,0,.35)}
-#repere .ici{display:flex;align-items:center;gap:12px;height:36px;padding:0 14px;font-size:12px;white-space:nowrap}
+#repere .barre{display:flex;align-items:center}
+#repere .ici{flex:1;min-width:0;display:flex;align-items:center;gap:12px;height:36px;padding:0 14px;font-size:12px;white-space:nowrap}
 #repere .ici b{flex:none;font-weight:600;color:var(--muted)}
 #repere.colle .ici b{color:var(--text)}
 #repere .passages{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:0 10px;height:16px;line-height:16px;min-width:0;margin-left:auto;overflow:hidden;color:var(--muted);font-size:11px;font-variant-numeric:tabular-nums}

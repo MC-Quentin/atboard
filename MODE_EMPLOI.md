@@ -302,14 +302,15 @@ relecture. Il rend 0 si la CI est verte et sans point bloquant, 1 sinon, 2 sans 
 
 ## Mettre à jour ton projet
 
-Dès que `main` a une PR de plus que ce qui est en service, la carte « Mise à jour » paraît sur la page principale, avec ce qu'elle apporte.
-Elle est à toi seul, et disparaît quand tout est parti. « En service » se lit ainsi :
+Dès que `main` a une PR de plus que ce qui est en service, « Mise à jour · 1 PR » paraît au-dessus de la liste des commits et des PR, là où se
+lit la version quand on défile. La toucher montre ce qu'elle apporte. Elle est à toi seul, et disparaît quand tout est parti. « En service »
+se lit ainsi :
 
-- un module de ton projet dit ses livraisons ([docs/modules.md](docs/modules.md)) : c'est ce qui est en production. « Mettre à jour »
+- un module de ton projet dit ses livraisons ([docs/modules.md](docs/modules.md)) : c'est ce qui est en production. La toucher
   [choisit ce qui part](#livrer--choisir-ce-qui-part-en-production) ;
-- sinon, ton projet publie des versions, des étiquettes `vX.Y.Z` sur GitHub : c'est la dernière. « Mettre à jour »
+- sinon, ton projet publie des versions, des étiquettes `vX.Y.Z` sur GitHub : c'est la dernière. La toucher
   [publie la suivante](#publier-une-version) ;
-- ni l'un ni l'autre : la carte ne paraît pas.
+- ni l'un ni l'autre : rien ne paraît.
 
 ### Publier une version
 
@@ -330,7 +331,7 @@ aussitôt après une fusion faite depuis la page.
 ### Livrer : choisir ce qui part en production
 
 Si un module de ton projet dit ses livraisons, l'en-tête de l'historique a aussi un bouton « Livraison », avec le nombre d'éléments qui
-attendent. Il est à toi seul, et ouvre la même fenêtre que la carte.
+attendent. Il est à toi seul, et ouvre la même fenêtre que « Mise à jour ».
 
 1. **Choisis.** Une ligne par PR fusionnée et pas encore en production, une autre pour les commits de `main` sans PR. Tout est coché ;
    ce que tu décoches passe sous « Restera à livrer ». Les PR prêtes mais pas fusionnées sont à part : fusionne-les d'abord.

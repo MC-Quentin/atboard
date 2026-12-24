@@ -24,7 +24,6 @@ const WIDGETS = {
   ...Object.fromEntries(CARRES.map(([id, nom], i) => [id, [nom, 'pmg', carre(i)]])),
   main: ['main', 'mgx', OUTIL ? 'mgm' : 'gxg'], // l'outil partage sa ligne ; sans lui, main la prend
   outil: ['Atboard', 'mgx', 'mgm'],
-  maj: ['Mise à jour', 'gx', 'gxg'], // celle du projet, quand main a du neuf
   apercu: ['Aperçu', 'gxt', 'gxt'],
   encours: ['En cours', 'gx', 'gxg'],
   arbre: ['Arbre', 'mgx', 'gxg'], // sur un ordinateur ; ailleurs il est dans l'historique, et sa case, vide, ne se voit pas
@@ -88,7 +87,7 @@ export function loger() {
 const lignes = (px) => Math.ceil((px + ECART) / (LIGNE + ECART)); // ce qu'il en faut pour contenir
 const entieres = (px) => Math.floor((px + ECART) / (LIGNE + ECART)); // ce qui en tient dedans
 const noter = (w, nom, n) => { if (w.style.getPropertyValue(nom) !== String(n)) w.style.setProperty(nom, n); };
-const deborde = (w) => !!$('.card.outil', w); // plus à montrer que sa taille : l'outil à installer, la mise à jour du projet
+const deborde = (w) => !!$('.card.outil', w); // plus à montrer que sa taille : l'outil à installer
 
 // Le côté de chaque case, à la première place libre. Compté sur des hauteurs de principe : ce qui s'allonge pousse vers le bas ce
 // qui est dessous, et rien ne change de côté. Rend, de chaque case, sa colonne, sa rangée de principe et sa largeur.
