@@ -7,11 +7,13 @@ branche. La page tient une clé absente pour vide. Ce qu'un module ajoute là va
 
 import json
 import re
+import subprocess
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 
 from atboard.jetons import releve
+from atboard.livraison import contenu
 from atboard.outil import nouveaute
 from atboard.pr import github, regles, rendu
 from atboard.socle import commun, depot, modules, reglages, systeme
@@ -118,12 +120,12 @@ def build_data():
             kind = "fusionnee"
         elif summary and summary["etat"] == "CLOSED":
             kind = "fermee" if ahead else "dans_main"
+        elif name.startswith("release/") and ahead:
+            kind = "livraison"  # à sa place même ancienne, et même ouverte dans un worktree : ce n'est jamais une tâche sans PR
         elif name in wts:
             kind = "active"  # tâche en cours, même sans commit
         elif ahead == 0:
             kind = "dans_main"
-        elif name.startswith("release/"):
-            kind = "livraison"  # une branche de livraison reste à sa place, même ancienne
         elif name.startswith("tache/") and age_days < 14:
             kind = "active"
         else:
@@ -189,7 +191,21 @@ def build_data():
         except (TypeError, ValueError) as exc:
             commun.dire(f"module (donnees) : « {cle} » écartée : {type(exc).__name__}")
             del donnees[cle]
+    dire_livraison(donnees, prs, main_sha)
     return donnees
+
+
+def dire_livraison(donnees, prs, main_sha):
+    """Si un module dit des livraisons : combien d'éléments attendent (None : contenu inconnu), et ce que porte chaque `release/…`."""
+    try:
+        vu = contenu.etat(donnees.get("livraisons"), prs, main_sha)
+        if vu:
+            donnees["livraison"] = {"attente": len(vu["elements"]) if vu["connu"] else None}
+        for b in donnees["branches"]:
+            if b["type"] == "livraison":
+                b["livraison"] = contenu.de_branche(b["tete"], main_sha, vu, donnees.get("livraisons"))
+    except (RuntimeError, OSError, ValueError, subprocess.SubprocessError) as exc:  # la page se passe de ce compte
+        commun.dire(f"livraison : {type(exc).__name__} : {str(exc)[:200]}")
 
 
 def _recompute():

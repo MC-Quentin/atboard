@@ -209,6 +209,7 @@ Presque tout est dans le dossier d'état, `/var/lib/atboard-taches/` :
 | `agents/<compte>/` | les conversations des comptes ChatGPT, Mistral et Gemini, sous la forme de celles de Claude Code |
 | `projets.json` | où en est le dernier projet ajouté ou retiré |
 | `mise-a-jour.json` | où en est la dernière mise à jour de l'outil |
+| `livraison.json` | la dernière mise à jour préparée : son commit, ce qui part, ce qui reste |
 | `jointes/<tâche>/` | les fichiers joints aux messages |
 | `captures/<tâche>/` | les images d'une tâche, si un module du projet en prend |
 | `relecture/` | les relectures de chaque PR, leurs demandes, les relecteurs en pause |
@@ -240,6 +241,8 @@ Ce qui est sous `/run` disparaît au redémarrage de la machine.
 - Sur GitHub, par `gh` et avec **ton** compte : la fusion d'une PR (en un commit, `--squash`) à ton geste ; un
   commentaire de relecture par PR, mis à jour ; les étiquettes `relecture:ok` et `relecture:bloquant`, que l'outil crée
   au besoin ; le retrait d'une étiquette `relire:<relecteur>` une fois la demande prise.
+- Une branche `release/<date>-<commit>` quand tu prépares une mise à jour partielle : la production actuelle, plus les PR choisies,
+  recopiées par `git merge-tree` sans toucher à aucun dossier de travail. L'outil n'écrit jamais sur `main`.
 - Les commits, les poussées et l'ouverture des PR sont faits par l'agent, dans sa session.
 
 ## Ce que l'outil lit de Claude Code

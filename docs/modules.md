@@ -10,6 +10,7 @@ Un module peut :
 - compléter les données que la page reçoit ;
 - agir quand un worktree est créé ou retiré, et au ménage de la nuit ;
 - répondre à une adresse du service de la page ;
+- prendre la suite d'une mise à jour que le propriétaire a préparée depuis la page ;
 - déclarer une capacité (servir un commit à l'essai, tenir des images avant/après), que la page montre alors.
 
 Tout passe par un seul fichier de l'outil, `atboard/socle/modules.py`. Ce document le décrit en entier.
@@ -22,7 +23,7 @@ Tout passe par un seul fichier de l'outil, `atboard/socle/modules.py`. Ce docume
 - Il s'écrit pour le Python de l'outil, `/usr/bin/python3` (3.11 ou plus). L'outil n'apporte que la bibliothèque
   standard : ce que ton module importe d'autre doit être installé pour ce Python-là.
 - De l'outil, un module importe `atboard.socle.modules` et, pour lire les réglages de l'installation,
-  `atboard.socle.reglages`. Le reste d'`atboard/` est l'intérieur de l'outil : en v0.1, il peut changer d'une version
+  `atboard.socle.reglages` (et, pour garder une réponse lente, `atboard.socle.cache`). Le reste d'`atboard/` est l'intérieur de l'outil : en v0.1, il peut changer d'une version
   à l'autre sans prévenir.
 
 ## Le plus petit module : `exemples/module_exemple/`
@@ -130,7 +131,7 @@ Ce qu'il faut savoir de chacun :
 
 - **`donnees`** reçoit l'objet entier que la page lira, avec les clés de l'outil : `genere`, `github`, `depot`,
   `main`, `branches`, `passees`, `commits`, `fusions`, `agents`. La fonction y ajoute les siennes. Le service pose
-  ensuite `apercu`, `moi`, `modeles`, `outil` et `page` : ne prends pas ces noms. Ce que tu ajoutes doit se dire en
+  ensuite `livraison`, `apercu`, `moi`, `modeles`, `outil` et `page` : ne prends pas ces noms. Ce que tu ajoutes doit se dire en
   JSON : une clé ajoutée qui ne s'y écrit pas est écartée, et le journal du service la nomme. Si tu changes une clé
   de l'outil en quelque chose qui ne s'écrit pas, les données ne se renouvellent plus et la page garde les
   dernières. Et tout cela va à **toute session admise**, pas au seul propriétaire : rien de secret.
@@ -337,6 +338,46 @@ Un module peut ne servir qu'un commit à la fois ; il marche comme avant, sans c
 prépare et sert ce commit, `atboard apercu stop` l'éteint) et dit où il en est par `etat.ecrire(...)`
 (`atboard/apercu/etat.py`). L'outil n'y ajoute que `--json`. Un module qui déclare les deux suit `modules.apercus`.
 
+### La suite d'une mise à jour : `modules.livraison(preparer, bascule=False)`
+
+La fenêtre « Livraison » s'ouvre dès que `livraisons` a une ligne lisible. L'outil compare la production à `main`, laisse le
+propriétaire choisir, prépare le commit exact et le pousse. Il ne sait pas déployer : la suite est à ton module. Sans module qui la
+prenne, une tâche d'agent part avec une consigne complète et demande un accord avant la bascule.
+
+**Ce qui est en production.** Pour chaque composant, la livraison à la `date` la plus récente compte. Son champ facultatif `livre` est
+le commit **réellement** en production, en 40 caractères, même s'il n'est pas dans `main` :
+
+- `sha`, lui, reste un commit de `main` : c'est là que le trait se dessine dans l'historique ;
+- sans `livre`, ou s'il est introuvable dans le dépôt et sur `origin`, la page dit « contenu inconnu » et ne propose que tout `main` ;
+- une PR est livrée si son commit de `main` est dans `livre`, ou s'il y a été recopié : l'origine que note `git cherry-pick -x`, le
+  « (#12) » qui finit le titre, les commits d'origine de sa branche, ou le même changement ;
+- des composants à des commits différents : chaque ligne dit où elle manque. Un choix partiel part du plus avancé ; si aucun ne contient
+  tous les autres, seul tout `main` peut partir.
+
+Ce que tu gardes de la production (une réponse gardée cinq minutes, par exemple) retarde d'autant le constat qu'elle a bougé.
+Garde-le par `atboard.socle.cache.cached` : l'outil vide ce cache avant de préparer.
+
+**Ce que reçoit `preparer`**, un chemin `"module:fonction"`, appelée dans le service de la page avec un dictionnaire :
+
+| Clé | Ce que c'est |
+| --- | --- |
+| `commit` | le commit à livrer, en 40 caractères, déjà sur `origin` |
+| `branche` | sa branche `release/…` ; `None` si c'est la tête de `main` (`tout` est alors vrai) |
+| `part`, `reste` | `[{cle, numero, titre, sujets, date, risque, url}, …]` ; `numero` est `None` pour les commits sans PR |
+| `production` | `[{composant, version, date, livre}, …]`, au moment de l'accord |
+| `correctifs` | ce qui est en production sans être dans `main` : livrer tout `main` le retire |
+| `connu` | faux : contenu de la production inconnu, `part` et `reste` sont vides |
+
+Elle rend la main **tout de suite** (le travail long va dans une unité), et peut rendre une phrase, que la page montre. Une exception
+s'affiche au propriétaire, qui peut réessayer : la même mise à jour peut donc lui arriver deux fois. Les titres sont écrits par
+d'autres : ne les passe jamais à un shell.
+
+**`bascule`** dit ce que fait le bouton. `False` : « Préparer la mise à jour » ; rien ne part, ton module demande un accord juste avant
+la bascule et lance d'abord `atboard livraison verifier <commit>`, qui rend 1 si `main` ou la production ont bougé. `True` : ton module
+met lui-même en production ; le bouton dit « Mettre en production », et ce geste est l'accord.
+
+Un exemple complet est dans `exemples/module_livraison/`.
+
 ## Ce que la page montre de ce qu'un module ajoute
 
 C'est la limite la plus nette de la v0.1. La page ne lit que deux clés ajoutées par un module au point `donnees` :
@@ -344,7 +385,7 @@ C'est la limite la plus nette de la v0.1. La page ne lit que deux clés ajoutée
 | Clé | Forme | Ce que la page en fait |
 | --- | --- | --- |
 | `jalons` | `{commit: [texte, …]}` | un trait au-dessus de ce commit, dans l'historique, avec ces textes |
-| `livraisons` | `[{composant, version, sha, date}, …]` | « <composant> <version> en production <jour> », de même |
+| `livraisons` | `[{composant, version, sha, date, livre}, …]` | « <composant> <version> en production <jour> », de même ; et la fenêtre « Livraison » |
 
 Un commit s'y écrit sur ses 12 premiers caractères, comme dans `commits[].s` ; `date` est une heure Unix, en secondes.
 

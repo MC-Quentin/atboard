@@ -232,6 +232,31 @@ atboard apercu stop tri       # en éteint un ; `stop --tout` : tous
 Pour les agents, `atboard pr-attendre [N°]` attend la CI (25 minutes au plus), puis la résume avec la dernière
 relecture. Il rend 0 si la CI est verte et sans point bloquant, 1 sinon, 2 sans PR prête, 3 si le délai est dépassé.
 
+## Livrer : choisir ce qui part en production
+
+Si un module de ton projet dit ses livraisons ([docs/modules.md](docs/modules.md)), l'en-tête de l'historique a un bouton « Livraison »,
+avec le nombre d'éléments qui attendent. Il est à toi seul.
+
+1. **Choisis.** Une ligne par PR fusionnée et pas encore en production, une autre pour les commits de `main` sans PR. Tout est coché ;
+   ce que tu décoches passe sous « Restera à livrer ». Les PR prêtes mais pas fusionnées sont à part : fusionne-les d'abord.
+2. **Règle ce qui coince.** Chaque choix est essayé pour de bon. « #14 ne s'applique pas sans #12 » : inclus #12, ou laisse #14 de côté.
+   Seuls les conflits de texte se voient ici ; que l'ensemble marche, ce sont les tests de ton projet qui le disent.
+3. **Confirme.** Le récapitulatif redit ce qui part, ce qui reste et les risques élevés. « Préparer la mise à jour » ne met rien en
+   production : l'outil pousse le commit exact (la tête de `main`, ou une branche `release/…`), puis une tâche d'agent, ou le module de
+   ton projet, prépare le reste et te demande ton accord avant la bascule. Si le module bascule lui-même, le bouton dit « Mettre en
+   production ».
+
+Un accord vaut un quart d'heure, et pour ce que tu as vu : si `main` ou la production ont bougé, la fenêtre se met à jour et te le
+redemande. Ce qui n'est pas parti reste dans la liste jusqu'à sa livraison.
+
+« Contenu inconnu » : la dernière livraison ne dit pas quel commit tourne vraiment. Seul tout `main` peut alors se préparer. De même si
+la machine a un git d'avant 2.38, ou si les composants du projet ont divergé.
+
+```bash
+atboard livraison                      # ce qui est en production, et ce qui reste à livrer
+atboard livraison verifier <commit>    # cette mise à jour préparée vaut-elle encore ?
+```
+
 ## Demander une relecture
 
 Une relecture ne part jamais seule : elle se demande. Trois façons :

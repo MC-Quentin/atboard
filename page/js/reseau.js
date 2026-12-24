@@ -6,6 +6,7 @@ import { render, renderAgents } from './cartes.js';
 import { AP, asked, askedMin, D, poserAP, poserAsked, poserD } from './etat.js';
 import { closeSheet } from './fiche.js';
 import { loger } from './grille.js';
+import { renderLivraison } from './livraison.js';
 import { refreshTraitements } from './machine.js';
 import { enInstallation } from './outil.js';
 import { ACCES, APP, cle, vers } from './reglages.js';
@@ -40,6 +41,7 @@ async function refreshData() {
     $('#reglages').hidden = !(D.moi && D.moi.proprietaire);
     loger();
     render();
+    renderLivraison();
     checkPending();
   } catch {
     coupure() || showState(0);
