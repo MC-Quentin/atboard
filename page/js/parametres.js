@@ -58,7 +58,7 @@ export function reprendreReglages() {
 
 // Redessiner sans rien perdre de ce qui s'y tape : les champs gardent leur texte, et le curseur.
 export function refaire(el, h) {
-  const champs = [...el.querySelectorAll('input')].filter((x) => x.id).map((x) => [x.id, x.value]), actif = el.contains(document.activeElement) ? document.activeElement.id : '';
+  const champs = [...el.querySelectorAll('input,select')].filter((x) => x.id).map((x) => [x.id, x.value]), actif = el.contains(document.activeElement) ? document.activeElement.id : '';
   const la = (id) => el.querySelector(`[id="${CSS.escape(id)}"]`);
   el.innerHTML = h;
   for (const [id, valeur] of champs) if (la(id)) la(id).value = valeur;

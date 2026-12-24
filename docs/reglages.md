@@ -99,7 +99,10 @@ chaque compte, une fois : depuis la page, ou sur la machine (pour un autre compt
 - `abonnement` (défaut : le nom du connecteur) : ce que la page en dit (« Claude Max », « Claude Pro »…). C'est un libellé :
   l'outil ne vérifie pas l'abonnement.
 - `defaut` (défaut `{ modele = <le premier de modeles>, effort = "high" }` pour Claude ; ailleurs, ce que le programme prend
-  de lui-même) : ce qu'une tâche prend sans choix. Les efforts de réflexion : `low`, `medium`, `high`, `xhigh`, `max`.
+  de lui-même) : ce qu'une tâche prend sans choix, lancée de la page ou par la commande. Les efforts de réflexion : `low`,
+  `medium`, `high`, `xhigh`, `max`. Un modèle hors de `modeles` ou un effort inconnu ne compte pas. Celui choisi dans la page
+  (« Réglages », « Comptes », le crayon) passe devant celui-ci, et vaut pour tous ses projets. Une relecture garde le modèle que
+  son programme prend de lui-même.
 
 ## `[machine]`
 

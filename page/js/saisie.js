@@ -116,7 +116,7 @@ function renderReglage(b, force) {
     const actif = dedans ? document.activeElement.id : '';
     box.dataset.sig = sig;
     box.innerHTML = (passe ? choisiHtml('c-compte', 'compte', SIGLES[compte] || compte, '', optionsCompte(compte, ici), !!x.compte) : '') +
-      (offre.length ? choisiHtml('c-modele', 'modele', x.modele === reel.modele && c.modele ? nomModele(c.modele) : court(x.modele), x.modele ? court(x.modele) : 'Défaut', optionsModele(offre, x, c, chaud, libre), x.modele !== reel.modele) : '') +
+      (offre.length ? choisiHtml('c-modele', 'modele', x.modele === reel.modele && c.modele ? nomModele(c.modele) : court(x.modele), x.modele ? court(x.modele) : 'Défaut', optionsModele(offre, x, c, chaud, libre && !(DEFAUTS[compte] || {}).modele), x.modele !== reel.modele) : '') +
       (offre.length || libre ? choisiHtml('c-effort', 'effort', EFFORTS[x.effort] || 'Réflexion', '', optionsEffort(x), x.effort !== reel.effort) : '');
     if (actif && matchMedia('(pointer:fine)').matches) $('#' + actif).focus({ preventScroll: true });
   }

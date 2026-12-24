@@ -86,8 +86,8 @@ Le propriétaire seulement :
   GET  /__versions/connexions/<compte>   où en est la connexion qu'on y fait
   POST /__versions/connecter      {"compte", puis rien, "code" ou "annuler": true} : lance le programme officiel de ce compte
                                   et rend son lien ; lui passe le code recollé ; ou l'abandonne
-  POST /__versions/compte         {"connecteur", "nom", "sigle"} : ajoute un compte ; avec "id", le renomme ; {"retirer": id} : retire
-                                  un compte ajouté ici (parametres.py)
+  POST /__versions/compte         {"connecteur", "nom", "sigle"} : ajoute un compte ; avec "id", change celui-là, et le "modele" et
+                                  l'"effort" qu'une tâche y prend sans choix ; {"retirer": id} : retire un compte ajouté ici (parametres.py)
   GET  /__versions/usage          ce que chaque compte a consommé, jour par jour (jetons/releve.py)
   GET  /__versions/projets        les projets de la page, et où en est le dernier geste (outil/projets.py)
   POST /__versions/projet         {"github", "nom"} : ajoute ce dépôt aux projets de la page ; {"retirer": préfixe} : en retire un

@@ -44,6 +44,12 @@ def reglage(account, modele, effort):
     return (["--model", modele] if modele else []) + (["--effort", effort] if effort else [])
 
 
+def avec_defaut(account, modele, effort):
+    """Ce qu'une conversation neuve prend : ce qui est demandé, sinon ce que le propriétaire a réglé pour ce compte."""
+    defaut = comptes.defaut(account)
+    return modele or defaut["modele"], effort or defaut["effort"]
+
+
 def launch_hidden(name, cwd, command, account):
     """Lance `command` dans une fenêtre tmux cachée (le propriétaire n'y touche jamais : il suit dans l'app)."""
     os.makedirs(reglages.SOCK_DIR, mode=0o700, exist_ok=True)
@@ -207,6 +213,7 @@ def cmd_tache(argv):
     reglage_args(p, fichiers=True)
     a = p.parse_args(argv)
     systeme.exiger_compte(a.compte)
+    a.modele, a.effort = avec_defaut(a.compte, a.modele, a.effort)
     reglage(a.compte, a.modele, a.effort)
     consigne = " ".join(a.consigne).strip()
     titre = " ".join((a.titre or "").split()) or conversations.titrer(consigne)[0]
@@ -260,10 +267,8 @@ def cmd_reprendre(argv):
     effort = a.effort
     if not effort and found and found[0] == account:
         effort = (conversations.resume(path, False) or {}).get("effort")
-    options = reglage(account, a.modele, effort)
     # Un autre compte prend la suite : sa conversation commence ici, même s'il en a déjà eu une. Elle en est restée à ce qu'il savait.
     ailleurs = bool(found) and found[0] != account
-    tmux("kill-session", "-t", f"={name}", check=False)
     consigne = (a.consigne or "").strip()
     # Les conversations sont rangées par dossier : une session née ailleurs (dans le dépôt principal) n'a rien à continuer
     # ici → une session neuve dans le worktree, avec le contexte de la tâche.
@@ -272,6 +277,9 @@ def cmd_reprendre(argv):
         has_conversation = not manque and not ailleurs and os.path.isdir(project) and any(f.endswith(".jsonl") for f in os.listdir(project))
     else:
         has_conversation = not manque and not ailleurs and bool(ecriture.derniere(account, path)[0])
+    modele, effort = (a.modele, effort) if has_conversation else avec_defaut(account, a.modele, effort)
+    options = reglage(account, modele, effort)
+    tmux("kill-session", "-t", f"={name}", check=False)
     if has_conversation:
         command = [reglages.CLAUDE, "--continue", "--remote-control", name, "-n", name, *attente.reglage_session(name), *options] + ([as_prompt(consigne)] if consigne else [])
     else:
@@ -286,7 +294,7 @@ def cmd_reprendre(argv):
         launch_hidden(name, path, command, account)
     else:
         try:
-            lancer_agent(name, path, account, consigne if has_conversation else prompt, a.modele, effort, neuve=not has_conversation)
+            lancer_agent(name, path, account, consigne if has_conversation else prompt, modele, effort, neuve=not has_conversation)
         except Echec as exc:
             commun.die(str(exc), 1)
     if consigne:

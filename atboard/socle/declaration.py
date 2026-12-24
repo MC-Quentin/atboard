@@ -17,7 +17,7 @@ def pour_la_page():
             "connecteur": comptes.connecteur(nom),
             "abonnement": reglages.ABONNEMENTS[nom],
             "modeles": list(comptes.modeles(nom)),
-            "defaut": reglages.DEFAUTS_COMPTES[nom],
+            "defaut": comptes.defaut(nom),
             "capacite": reglages.RC_CAPACITY.get(nom, 0),
             "pret": pret.get(comptes.connecteur(nom), True),  # son programme est sur la machine : sinon la page ne lui propose rien
         }

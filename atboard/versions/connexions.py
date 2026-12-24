@@ -151,10 +151,10 @@ def tous():
 
 
 def identite(compte):
-    """Son nom et son sigle ; `retirable` : la page l'a ajouté, elle peut le retirer (parametres.py)."""
+    """Son nom, son sigle, ce qu'une tâche y prend sans choix ; `retirable` : la page l'a ajouté, elle peut le retirer (parametres.py)."""
     if compte == GITHUB:
         return {"nom": "GitHub"}
-    return {"nom": comptes.nom(compte), "sigle": reglages.SIGLES.get(compte, ""), "retirable": getattr(reglages.COMPTES.get(compte), "source", "") == "page"}
+    return {"nom": comptes.nom(compte), "sigle": reglages.SIGLES.get(compte, ""), "defaut": comptes.defaut(compte), "retirable": getattr(reglages.COMPTES.get(compte), "source", "") == "page"}
 
 
 def oublier(compte):

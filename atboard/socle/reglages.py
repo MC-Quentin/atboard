@@ -164,7 +164,7 @@ CLAUDE = _lu("outils", "claude", "") or shutil.which("claude") or f"{DOMICILE}/.
 CLAUDE_NATIF = f"{DOMICILE}/.claude"  # le dossier que Claude Code prend sans qu'on lui dise rien
 PROGRAMMES = {connecteurs.CHATGPT: _lu("outils", "codex", ""), connecteurs.MISTRAL: _lu("outils", "vibe", ""), connecteurs.GEMINI: _lu("outils", "agy", "")}  # vide : cherché (socle/systeme.py)
 CODEX_ACTIF = _lu("codex", "actif", True)  # le compte ChatGPT que `~/.codex` tient déjà : il relit des PR et son quota se montre, si Codex est installé
-EFFORTS = ("low", "medium", "high", "xhigh", "max")
+EFFORTS = connecteurs.EFFORTS
 AGENTS = STATE + "/agents"  # les conversations des agents autres que Claude, un dossier par compte (atboard/moteurs/)
 
 

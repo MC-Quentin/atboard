@@ -70,3 +70,9 @@ def modeles(compte):
     """Ceux qu'on peut lui demander ; aucun : son programme prend le sien, et rien ne se choisit."""
     regles = tuple(reglages.MODELES.get(compte) or ())
     return regles or (_annonces(f"{dossier(compte)}/models_cache.json") if connecteur(compte) == connecteurs.CHATGPT else ())
+
+
+def defaut(compte):
+    """{modele, effort} : ce qu'une tâche y prend sans choix. Un modèle que Codex n'annonce plus : « », il prend le sien."""
+    dit = reglages.DEFAUTS_COMPTES.get(compte) or {"modele": "", "effort": ""}
+    return dit if est_claude(compte) or dit["modele"] in modeles(compte) else {**dit, "modele": ""}

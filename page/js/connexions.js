@@ -1,11 +1,13 @@
 // Le volet « Comptes » des réglages : ceux que l'outil fait travailler, rangés par connecteur (Claude, ChatGPT, Mistral, Gemini),
-// et GitHub. En ajouter, les nommer, s'y connecter. Le programme officiel de chacun fait la connexion ; la page montre le lien et
-// le code qu'il donne, et lui passe celui qu'il demande de recoller. Mistral se connecte dans un terminal : la page dit la commande.
+// et GitHub. En ajouter, les nommer, dire ce qu'une tâche y prend sans choix, s'y connecter. Le programme officiel de chacun fait la
+// connexion ; la page montre le lien et le code qu'il donne, et lui passe celui qu'il demande de recoller. Mistral se connecte dans un
+// terminal : la page dit la commande.
 import { $, busy, esc, fail, toast } from './base.js';
 import { marque } from './conso.js';
 import { ICON } from './icones.js';
+import { court, modelesDe } from './modele.js';
 import { recharger, refaire } from './parametres.js';
-import { CONNECTEURS } from './reglages.js';
+import { CONNECTEURS, EFFORTS } from './reglages.js';
 import { api, post } from './reseau.js';
 import { cap, dayMonth } from './textes.js';
 
@@ -45,20 +47,31 @@ function pasDe(x) { // ce qu'il reste à faire pour ce compte
     ${lien(c, x)}${attend('En attente de ta confirmation')}<div class="actions">${annuler(x)}</div></div>`;
 }
 
-// Nommer un compte : son nom, et le sigle qui le montre partout. Un compte de plus se connecte ensuite, comme les autres.
+// Ce qu'une tâche y prend sans choix. Hors de Claude, le programme sait aussi choisir seul ; sans liste de modèles, il le fait toujours.
+const defautDit = ({ modele, effort }) => [modele && court(modele), EFFORTS[effort] && `réflexion ${EFFORTS[effort].toLowerCase()}`].filter(Boolean).join(', ');
+
+function defautHtml(x) {
+  const { modele, effort } = x.defaut, seul = x.genre === 'claude' ? [] : [['', `${CONNECTEURS[x.genre].agent} choisit`]], offre = modelesDe(x.id);
+  const liste = (nom, cle, choix, pris) => `<label>${nom} par défaut<select id="r-${cle}-${esc(x.id)}">${[...seul, ...choix].map(([v, dit]) =>
+    `<option value="${esc(v)}"${v === pris ? ' selected' : ''}>${esc(dit)}</option>`).join('')}</select></label>`;
+  const modeles = [...new Set([...offre, modele])].filter(Boolean).map((m) => [m, court(m)]); // un nom complet écrit dans le fichier n'est pas dans l'offre
+  return `<div class="champs">${offre.length ? liste('Modèle', 'modele', modeles, modele) : ''}${liste('Réflexion', 'effort', Object.entries(EFFORTS), effort)}</div>`;
+}
+
+// Régler un compte : son nom, le sigle qui le montre partout, et ce qu'une tâche y prend. Un compte de plus se connecte ensuite, comme les autres.
 function ficheHtml(cle, x) {
   if (fiche === `-${cle}`) return `<div class="pas"><p>${esc(x.nom)} quitte la page, avec ses conversations. Son dossier reste sur la machine, connecté comme il l'est.</p><div class="actions"><button class="btn ko" data-regler="compte-retirer" data-id="${esc(cle)}">Retirer</button><button class="btn sec" data-regler="compte-fermer">Annuler</button></div></div>`;
   if (fiche !== cle) return '';
   return `<div class="pas"><div class="champs"><label>Nom<input id="r-nom-${esc(cle)}" maxlength="40" value="${esc(x.nom || '')}" autocomplete="off" enterkeyhint="next"></label>
-      <label class="bref">Sigle<input id="r-sigle-${esc(cle)}" maxlength="3" value="${esc(x.sigle || '')}" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done"></label></div>
+      <label class="bref">Sigle<input id="r-sigle-${esc(cle)}" maxlength="3" value="${esc(x.sigle || '')}" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done"></label></div>${x.defaut ? defautHtml(x) : ''}
     <div class="actions"><button class="btn" data-regler="compte-garder" data-id="${esc(cle)}">${x.nom ? 'Enregistrer' : 'Ajouter'}</button><button class="btn sec" data-regler="compte-fermer">Annuler</button></div>
     ${x.retirable ? `<button class="retirer" data-regler="compte-ouvrir" data-id="-${esc(cle)}">Retirer ce compte</button>` : ''}</div>`;
 }
 
 function raccordHtml(x) {
   const [point, mot] = etatDe(x), libre = !x.absent && !x.commande && !enCours(x) && demande !== x.id && ![x.id, `-${x.id}`].includes(fiche);
-  return `<div class="raccord"><div class="rang"><span class="dot ${point}"></span>${marque(x.id)}<span class="grow"><b>${esc(x.nom)}</b><small class="${point === 'ko' ? 'ko' : ''}">${esc(mot)}</small></span>
-      ${x.genre === GITHUB ? '' : `<button class="icon-btn" data-regler="compte-ouvrir" data-id="${esc(x.id)}" aria-label="Renommer ${esc(x.nom)}">${ICON.crayon}</button>`}
+  return `<div class="raccord"><div class="rang"><span class="dot ${point}"></span>${marque(x.id)}<span class="grow"><b>${esc(x.nom)}</b><small class="${point === 'ko' ? 'ko' : ''}">${esc(mot)}</small>${x.defaut && defautDit(x.defaut) ? `<small>Par défaut : ${esc(defautDit(x.defaut))}</small>` : ''}</span>
+      ${x.genre === GITHUB ? '' : `<button class="icon-btn" data-regler="compte-ouvrir" data-id="${esc(x.id)}" aria-label="Régler ${esc(x.nom)}">${ICON.crayon}</button>`}
       ${libre ? `<button class="btn ${x.connecte ? 'sec ' : ''}sm" data-connecter="${esc(x.id)}">${x.connecte ? 'Reconnecter' : 'Connecter'}</button>` : ''}</div>${ficheHtml(x.id, x)}${fiche === x.id ? '' : pasDe(x)}</div>`;
 }
 
@@ -105,8 +118,9 @@ export function fermerCompte() {
 }
 
 export async function garderCompte(btn) {
-  const { id } = btn.dataset, neuf = id.startsWith('+'), [nom, sigle] = ['nom', 'sigle'].map((k) => $(`[id="r-${k}-${CSS.escape(id)}"]`).value.trim());
-  const r = await busy(btn, neuf ? 'Ajout' : 'Enregistrement', () => post('compte', { nom, sigle, ...(neuf ? { connecteur: id.slice(1) } : { id }) }).catch(() => null));
+  const { id } = btn.dataset, neuf = id.startsWith('+'), dits = {};
+  for (const k of ['nom', 'sigle', 'modele', 'effort']) { const el = $(`[id="r-${k}-${CSS.escape(id)}"]`); if (el) dits[k] = el.value.trim(); } // pas de liste de modèles, ou un compte de plus : rien à en dire
+  const r = await busy(btn, neuf ? 'Ajout' : 'Enregistrement', () => post('compte', { ...dits, ...(neuf ? { connecteur: id.slice(1) } : { id }) }).catch(() => null));
   if (!r || !r.ok) return fail((r && r.body.erreur) || 'Service injoignable');
   recharger('comptes'); // les comptes sont dans ce que la page a chargé : elle le relit
 }
