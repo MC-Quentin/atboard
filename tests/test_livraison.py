@@ -339,10 +339,11 @@ class Preparer(Projet):
     def test_le_compte_de_la_page_et_les_branches(self):
         vu = {"livraisons": self.livraisons, "branches": [{"type": "livraison", "tete": self.un[:12]}, {"type": "active"}]}
         donnees.dire_livraison(vu, self.prs, self.direct)
-        self.assertEqual((vu["livraison"], vu["branches"][0]["livraison"]["etat"], "livraison" in vu["branches"][1]), ({"attente": 4}, "preparee", False))
+        attendu = {"attente": 4, "prs": 3, "titres": ["un réglage", "Pied de page", "Titre du haut, encore", "Titre du haut"], "production": ["site 1.0.0"]}  # le plus récent d'abord
+        self.assertEqual((vu["livraison"], vu["branches"][0]["livraison"]["etat"], "livraison" in vu["branches"][1]), (attendu, "preparee", False))
         vu["livraisons"] = [{**self.livraison(), "livre": None}]
         donnees.dire_livraison(vu, self.prs, self.direct)
-        self.assertEqual(vu["livraison"], {"attente": None})
+        self.assertEqual((vu["livraison"]["attente"], vu["livraison"]["titres"]), (None, []))
 
     def test_le_service_ne_repond_qu_au_proprietaire_depuis_sa_page(self):
         verdict = ["ok", "moi"]

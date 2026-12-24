@@ -91,11 +91,11 @@ Le propriétaire seulement :
   GET  /__versions/usage          ce que chaque compte a consommé, jour par jour (jetons/releve.py)
   GET  /__versions/projets        les projets de la page, et où en est le dernier geste (outil/projets.py)
   POST /__versions/projet         {"github", "nom"} : ajoute ce dépôt aux projets de la page ; {"retirer": préfixe} : en retire un
-  GET  /__versions/outil          la version de l'outil, toutes celles qui sont publiées avec leurs nouveautés, et ses services
-                                  (outil/nouveaute.py) ; ce qui se propose d'installer ou de publier est dans « donnees »
+  GET  /__versions/outil          la version de l'outil, toutes celles qui sont publiées avec leurs nouveautés, ses
+                                  services (outil/nouveaute.py), et où en est la dernière mise à jour
   POST /__versions/mettre-a-jour  {"version"} : installe cette version publiée, la dernière (outil/miseajour.py), dans une unité à part
   POST /__versions/publier        {"niveau", "version", "commit"} : publie ce commit de main sous ce numéro, tels que la page les a
-                                  montrés ; refusé si le compte GitHub de la machine ne tient pas le dépôt de l'outil
+                                  montrés dans « donnees » ; refusé si le compte GitHub de la machine ne peut pas pousser dans le dépôt
   GET  /__versions/livraison      ce qui est en production et ce qui reste à livrer, si un module du projet le dit (livrer.py)
   POST /__versions/livraison-essai      {"choix": [clé, …], "marque"} : ce choix s'applique-t-il ? rend le commit exact, ou le conflit
                                   et ce qui le règle ; 409 et l'état neuf si main ou la production ont bougé
@@ -318,10 +318,8 @@ class Handler(serveur.Reponses):
                 payload["outil"], payload["page"] = version.constater(), page.contenu()[0]
                 # Une mise à jour en route : la page va se taire un instant, ce n'est pas une panne. Le numéro dit ensuite à celle qui est ouverte de se recharger.
                 payload["mise_a_jour"], payload["version"] = miseajour.GESTE.en_cours(), reglages.VERSION
-                if proprietaire:
-                    payload["nouveaute"] = parametres.a_proposer(payload.get("nouveaute"))
-                else:  # ce que le propriétaire et l'agent se disent n'est qu'à lui
-                    payload.pop("nouveaute", None)
+                if not proprietaire:  # ce que le propriétaire et l'agent se disent n'est qu'à lui
+                    payload.pop("publication", None)
                     for branch in payload.get("branches") or []:
                         task = branch.get("tache") or {}
                         for where, keys in ((task, ("titre", "description", "captures")), (task.get("conversation") or {}, ("question", "extrait", "attentes", "nb_sous_agents"))):

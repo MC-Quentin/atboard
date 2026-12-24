@@ -61,7 +61,7 @@ def cmd_mettre_a_jour(argv):
     p.add_argument("version", help="son numéro : 0.2.0")
     version = p.parse_args(argv).version.removeprefix("v")
     if f"/{UNITE}-" not in commun.lire("/proc/self/cgroup"):
-        commun.die(f"la mise à jour est le geste du propriétaire : {reglages.ADRESSE_PAGE}, la carte « Mise à jour d'Atboard ». À la main : `git pull` dans un clone d'Atboard, puis son install.sh.")
+        commun.die(f"la mise à jour est le geste du propriétaire : {reglages.ADRESSE_PAGE}, « Réglages », « Version ». À la main : `git pull` dans un clone d'Atboard, puis son install.sh.")
     try:
         with GESTE.tenir():
             GESTE.noter("en_cours", version)

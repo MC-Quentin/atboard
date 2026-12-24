@@ -4,6 +4,7 @@ const path = require('path'), { finir, ouvrir, rendre, souffle } = require('./pa
 const page = path.resolve(process.argv[2]), parcours = process.argv[3], largeur = +process.argv[4], garde = JSON.parse(process.argv[5] || 'null');
 const CLE = 'atboard-widgets', donnees = projet.comptes();
 donnees.outil = parcours === 'attente' ? { etat: 'attente', date: donnees.genere, fusions: [{ numero: 12, titre: 'fix: le tri' }] } : { etat: 'a_jour', date: donnees.genere };
+if (parcours === 'maj') donnees.livraison = { attente: 1, prs: 1, titres: ['Le tri'], production: ['site 1.0.0'] };
 if (parcours === 'apercu') donnees.apercu = { etat: 'pret', sha: donnees.branches[0].tete, libelle: 'Export', adresse: '1.2.3.4' };
 let muet = false; // le service ne répond plus
 const repondre = (url) => rendre(muet && url.endsWith('/donnees') ? null : url.endsWith('/donnees') ? donnees : url === '/traitements.json' ? projet.traitements() : url.endsWith('/connexions') ? { comptes: [] } : {});
@@ -30,7 +31,7 @@ finir(async () => {
   const doigt = (type, cible, sous, pointerType = 'touch') => { document.elementFromPoint = () => sous; cible.dispatchEvent(new window.Event(type, { bubbles: true, cancelable: true, pointerType, clientX: 0, clientY: 0 })); };
 
   recaler(); // dans un navigateur, l'arrivée des données suffit (ResizeObserver)
-  if (['origine', 'sans_outil', 'attente', 'apercu', 'relu'].includes(parcours)) return { vue: vue(), widgets: tous('[data-widget]').map((w) => [w.dataset.widget, w.getAttribute('aria-label')]), cols: $('#grille').style.getPropertyValue('--cols') };
+  if (['origine', 'sans_outil', 'attente', 'maj', 'apercu', 'relu'].includes(parcours)) return { vue: vue(), widgets: tous('[data-widget]').map((w) => [w.dataset.widget, w.getAttribute('aria-label')]), cols: $('#grille').style.getPropertyValue('--cols') };
   if (parcours === 'deroule') { // un compte déroulé
     const avant = vue();
     const vus = [];

@@ -1,11 +1,12 @@
-"""Publier une version : ce qui a été fusionné depuis la dernière, au geste du propriétaire.
+"""Publier une version du projet : ce qui a été fusionné depuis la dernière, au geste du propriétaire.
 
-Une version est une étiquette `vX.Y.Z` sur un commit de `main`, avec ses notes : une « release » de GitHub, posée d'un seul geste. Aucun
-commit n'est ajouté à `main`, qui peut donc n'accepter que des PR. Toutes les installations de l'outil la voient ensuite
-(outil/nouveaute.py) et leur propriétaire s'y met d'un bouton.
+C'est la « Mise à jour » que propose la page principale dès qu'une PR de plus est dans `main`, pour tout projet qui publie des versions et
+dont aucun module ne dit les livraisons (livrer.py : celles-là se préparent autrement). Une version est une étiquette `vX.Y.Z` sur un commit
+de `main`, avec ses notes : une « release » de GitHub, posée d'un seul geste. Aucun commit n'est ajouté à `main`, qui peut donc n'accepter
+que des PR. Le projet de l'outil lui-même publie ainsi les versions que ses installations voient ensuite (outil/nouveaute.py).
 
-Seul qui tient le dépôt de l'outil le peut : le compte GitHub de la machine doit avoir le droit d'y pousser. À lui, la page principale
-propose la mise à jour dès qu'une PR est fusionnée après la dernière version ; ailleurs, elle n'en dit rien. Ce qui part est ce que la page a montré : le numéro et le commit reviennent avec la demande, et tout est redemandé à GitHub."""
+Seul qui peut pousser dans le dépôt du projet le peut ; et un projet sans aucune version n'en montre rien : la première se pose à la main.
+Ce qui part est ce que la page a montré : le numéro et le commit reviennent avec la demande, et tout est redemandé à GitHub."""
 
 import re
 import subprocess
@@ -18,7 +19,7 @@ from atboard.versions import gardees
 
 NIVEAUX = ("corrective", "classique", "principale")
 NUMERO_PR = re.compile(r"\(#\d+\)$")
-TESTS = 30  # s entre deux demandes à GitHub tant que les tests de main tournent ; sinon nouveaute.GARDE
+GARDE, TESTS = 300, 30  # s entre deux demandes à GitHub ; tant que les tests de main tournent
 _vu = {"a": None, "dit": None}
 
 
@@ -38,8 +39,8 @@ def _tests(ou, commit):
 
 def _attend():
     """(ce que la page montre, tous les titres) ; (None, []) : ce n'est pas à nous de publier, ou GitHub ne répond pas."""
-    ou = nouveaute.chez()
-    if not ou or depot.gh("api", f"repos/{ou}", "--jq", ".permissions.push") is not True:
+    ou = depot.nom_github()
+    if not nouveaute.DEPOT_RE.fullmatch(ou) or depot.gh("api", f"repos/{ou}", "--jq", ".permissions.push") is not True:
         return None, []
     publiees = nouveaute.publiees(ou)
     if not publiees:  # la toute première se pose à la main : rien ici ne dirait de quel numéro partir
@@ -58,7 +59,7 @@ def _attend():
 def constater():
     """{derniere, nombre, branches, titres, commit, tests, choix: {niveau: numéro}} de ce qui attend une version, ou None. La page le montre
     en continu : GitHub n'est redemandé que de temps en temps, et à chaque geste."""
-    garde = TESTS if _vu["dit"] and _vu["dit"]["tests"] == "en_cours" else nouveaute.GARDE
+    garde = TESTS if _vu["dit"] and _vu["dit"]["tests"] == "en_cours" else GARDE
     if _vu["a"] is None or time.monotonic() > _vu["a"] + garde:
         _vu.update(dit=_attend()[0], a=time.monotonic())
     return _vu["dit"]
@@ -75,7 +76,7 @@ def publier(data):
         return _publier(data)
     finally:
         oublier()
-        nouveaute.oublier()
+        nouveaute.oublier()  # si c'est une version de l'outil : ses réglages la voient tout de suite
         gardees.expire_payload()
 
 
@@ -98,7 +99,7 @@ def _publier(data):
         passe.controler(notes)
     except RuntimeError as exc:
         return None, str(exc)
-    fait = subprocess.run(["gh", "release", "create", f"v{numero}", f"--repo={nouveaute.chez()}", f"--target={vu['commit']}", f"--title=Atboard {numero}", "--notes-file=-"],
+    fait = subprocess.run(["gh", "release", "create", f"v{numero}", f"--repo={depot.nom_github()}", f"--target={vu['commit']}", f"--title={reglages.PROJET} {numero}", "--notes-file=-"],
                           input=notes, cwd=reglages.MAIN, capture_output=True, text=True, timeout=90)  # fmt: skip
     if fait.returncode:
         return None, (fait.stderr or fait.stdout).strip()[-300:] or "publication refusée"

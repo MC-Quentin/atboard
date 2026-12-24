@@ -1,18 +1,30 @@
 // Les réglages : quatre volets dans une même fiche, un module par volet, et les gestes qu'on y fait.
 import { $, esc } from './base.js';
 import { fermerCompte, garderCompte, montrerComptes, ouvrirCompte, retirerCompte } from './connexions.js';
+import { D } from './etat.js';
 import { openSheet } from './fiche.js';
+import { depassee } from './outil.js';
 import { ajouterProjet, demanderRetrait, montrerProjets, retirerProjet } from './projets.js';
 import { cle } from './reglages.js';
 import { changerDuree, montrerUsage } from './usage.js';
-import { montrerVersion } from './version.js';
+import { mettreAJour, montrerVersion } from './version.js';
 
 const VOLETS = { comptes: ['Comptes', montrerComptes], usage: ['Utilisation', montrerUsage], projets: ['Projets', montrerProjets], version: ['Version', montrerVersion] };
 const REPRISE = cle('reglages'); // le volet à rouvrir une fois la page rechargée
 
+// Une version plus récente existe, celle du projet attend d'être installée, ou cette page date d'avant la dernière : le bouton le dit, et
+// le volet qui l'explique.
+const neuve = () => !!(D && (D.nouveaute || depassee() || D.outil && ['attente', 'echec'].includes(D.outil.etat)));
+
+export function renderPastille() {
+  const btn = $('#reglages'), oui = neuve();
+  btn.classList.toggle('neuf', oui);
+  btn.setAttribute('aria-label', oui ? 'Réglages, nouvelle version' : 'Réglages');
+}
+
 function montrer(volet) {
   $('#sheet-tabs').innerHTML = `<div class="seg" role="group" aria-label="Réglages">${Object.entries(VOLETS).map(([k, [nom]]) =>
-    `<button aria-pressed="${k === volet}" data-regler="volet" data-volet="${k}">${nom}</button>`).join('')}</div>`;
+    `<button aria-pressed="${k === volet}" data-regler="volet" data-volet="${k}">${nom}${k === 'version' && neuve() ? '<i class="pastille" role="img" aria-label="Nouvelle version"></i>' : ''}</button>`).join('')}</div>`;
   $('#sheet-body').scrollTop = 0;
   VOLETS[volet][1]($('#sheet-body'));
 }
@@ -26,7 +38,7 @@ export function ouvrirReglages(volet = 'comptes') {
 const GESTES = {
   volet: (el) => { montrer(el.dataset.volet); $('#sheet-tabs [aria-pressed="true"]')?.focus(); },
   'compte-ouvrir': ouvrirCompte, 'compte-fermer': fermerCompte, 'compte-garder': garderCompte, 'compte-retirer': retirerCompte,
-  duree: changerDuree, 'projet-ajouter': ajouterProjet, 'projet-demander': demanderRetrait, 'projet-retirer': retirerProjet
+  duree: changerDuree, 'projet-ajouter': ajouterProjet, 'projet-demander': demanderRetrait, 'projet-retirer': retirerProjet, 'version-installer': mettreAJour
 };
 export const regler = (el) => GESTES[el.dataset.regler](el);
 

@@ -1,10 +1,11 @@
 """La version de l'outil qui tourne ici : laquelle, si une plus récente est publiée, et si ce qu'elle a posé sur la machine va bien.
 
 À ne pas confondre avec version.py, qui suit ce que le dépôt du PROJET dit de son installation. Ici, on compare le commit installé à la
-dernière version PUBLIÉE : l'étiquette `vX.Y.Z` la plus haute du dépôt de l'outil, sur GitHub, demandée toutes les cinq minutes tant qu'une
-page est ouverte. Une branche fusionnée n'est donc proposée à personne tant qu'aucune version ne la porte, sauf à qui peut en publier une
-(versions/publication.py). Le commit est celui que l'installateur a noté à la racine de la version (`source.json` : {depot, commit,
-version, t}) ; lancé depuis un clone, celui du clone. Rien ne se met à jour seul : la page le dit, et son bouton lance miseajour.py."""
+dernière version PUBLIÉE : l'étiquette `vX.Y.Z` la plus haute du dépôt de l'outil, sur GitHub, demandée une fois par heure. Une branche
+fusionnée n'est donc proposée à personne tant qu'aucune version ne la porte (versions/publication.py en publie, depuis le projet de l'outil
+lui-même). Le commit est celui que l'installateur a noté à la racine de la version (`source.json` : {depot, commit, version, t}) ; lancé
+depuis un clone, celui du clone.
+Rien ne se met à jour seul : la page le dit, et son bouton lance miseajour.py."""
 
 import re
 import subprocess
@@ -13,7 +14,7 @@ import time
 from atboard.socle import commun, depot, reglages
 
 SOURCE = "source.json"  # écrit par installation/installer.py
-GARDE, FRAIS = 300, 10  # s entre deux demandes à GitHub ; quand le propriétaire vient de toucher « Mettre à jour »
+GARDE, ESSAI_SUIVANT, FRAIS = 3600, 600, 10  # s entre deux demandes à GitHub ; après un échec ; quand on regarde le volet
 TITRES = 6
 NOTES = 20000  # caractères, par version
 DEPOT_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]*/[\w.-]+")
@@ -90,12 +91,12 @@ def ici():
 
 def constater(frais=False):
     """Ce que la page en dit : {etat: a_jour | nouvelle | inconnu, version, commit, date, nombre, titres, plus_recente}. `frais` : quelqu'un
-    s'y met, la réponse d'il y a cinq minutes ne suffit pas."""
+    regarde, la réponse d'il y a une heure ne suffit pas."""
     ou, commit = chez(), str(posee().get("commit") or "")
     dit = {"etat": "inconnu", **ici(), "nombre": 0, "titres": [], "plus_recente": ""}
     if not ou or not reglages.SHA_RE.match(commit):
         return dit
-    garde = FRAIS if frais else GARDE
+    garde = FRAIS if frais else GARDE if _vu["dit"] else ESSAI_SUIVANT
     if _vu["cle"] != (ou, commit) or time.monotonic() > _vu["a"] + garde:
         _vu.update(cle=(ou, commit), dit=_demander(ou, commit), a=time.monotonic())
     return {**dit, **(_vu["dit"] or {})}
@@ -116,7 +117,8 @@ def versions():
     if trouvees is None or notees is None:
         return None
     rang = lambda numero: tuple(map(int, numero.split(".")))  # noqa: E731
-    pose = ici()["version"].partition("+")[0]  # « 0.2.0+3 » : la 0.2.0, et trois commits
+    commit = str(posee().get("commit") or "")
+    pose = next((n for n in trouvees if trouvees[n] == commit), ici()["version"].partition("+")[0])  # « 0.2.0+3 » : la 0.2.0, et trois commits
     out = []
     for numero in trouvees:
         notee = notees.get(f"v{numero}") or {}  # une étiquette posée à la main n'a pas de notes

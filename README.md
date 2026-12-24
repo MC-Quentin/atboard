@@ -197,8 +197,9 @@ atboard acces
 - pose un plafond de mémoire à la tranche des agents, pour que la machine reste debout quand ils s'emballent :
   `systemctl set-property agents.slice MemoryHigh=… MemoryMax=…`.
 
-**Mettre à jour** : quand une version plus récente est publiée, la carte « Mise à jour d'Atboard » paraît sur la page principale.
-« Mettre à jour » l'installe et recharge la page dessus. Si elle ne démarre pas, l'ancienne reprend ; les
+**Mettre à jour** : quand une version plus récente est publiée, une pastille paraît sur « Réglages ». Son volet « Version » liste
+toutes les versions et leurs nouveautés ; « Mettre à jour » installe la dernière et recharge la page dessus. Si elle ne démarre pas, l'ancienne
+reprend ; les
 trois dernières restent sur la machine. À la main : `git pull` dans le clone, puis la même commande `./install.sh`,
 avec `--nginx` si le journal des versions dit que la configuration de nginx a changé : le bouton n'y touche jamais.
 

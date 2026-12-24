@@ -152,14 +152,10 @@ def changer_projet(data):
 
 
 def outil():
-    """Le volet « Version » : ce qui tourne ici, toutes les versions publiées avec leurs nouveautés, et l'état des services."""
-    return {**nouveaute.ici(), "versions": nouveaute.versions(), "services": nouveaute.services()}
-
-
-def a_proposer(vu):
-    """La mise à jour que la page principale propose au propriétaire : ce que GitHub en a dit (donnees.py), où en est la dernière, et si
-    elle peut se faire d'ici. Lu à chaque demande, sans GitHub : pendant une mise à jour, la page revient toutes les trois secondes."""
-    return {**(vu or {}), "geste": miseajour.GESTE.dernier(), "par_le_projet": bool(reglages.OUTIL_INSTALLE), "installee": reglages.INSTALLE and not reglages.ESSAI}
+    """La version de l'outil, toutes celles qui sont publiées et leurs nouveautés, ce qui tourne, et où en est la dernière mise à jour. Tant
+    qu'elle dure, la page revient toutes les trois secondes : GitHub n'est plus redemandé."""
+    return {**nouveaute.ici(), "versions": None if miseajour.GESTE.en_cours() else nouveaute.versions(), "services": nouveaute.services(), "par_le_projet": bool(reglages.OUTIL_INSTALLE), "installee": reglages.INSTALLE and not reglages.ESSAI,
+            "geste": miseajour.GESTE.dernier()}  # fmt: skip
 
 
 def mettre_a_jour(data):

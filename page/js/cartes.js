@@ -13,9 +13,10 @@ import { caler } from './grille.js';
 import { ICON } from './icones.js';
 import { livraisonDite } from './livraison.js';
 import { machineTile, renderMachine, seul } from './machine.js';
-import { suivreMiseAJour } from './miseajour.js';
+import { renderMiseAJour } from './miseajour.js';
 import { reelTexte } from './modele.js';
 import { renderOutil } from './outil.js';
+import { renderPastille } from './parametres.js';
 import { APERCU, APP, COMPTES, connecteurDe, CONNECTEURS, estClaude, PRETS, relecteur, RISK, RISQUE } from './reglages.js';
 import { age, descOf, fullDate, hhmm, jetons, parseSubj, plural, rel, short, titleOf } from './textes.js';
 
@@ -25,7 +26,8 @@ export function render() {
   renderApercu();
   renderMain();
   renderOutil();
-  suivreMiseAJour();
+  renderMiseAJour();
+  renderPastille();
   renderGraph();
   renderBranches();
   refreshFiche();

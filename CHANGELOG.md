@@ -5,12 +5,12 @@ l'étiquette `vX.Y.Z` que pose la publication d'une version ; le fichier `VERSIO
 
 ## À venir
 
-- « Réglages », « Version » liste toutes les versions publiées ; chacune se déroule sur ses nouveautés, avec le lien de chaque PR. Celle qui
-  est en service est marquée, comme celles qui sont plus récentes.
-- La mise à jour se propose sur la page principale, dans une carte, et plus dans les réglages ; la pastille du bouton « Réglages » disparaît.
-  L'outil demande à GitHub toutes les cinq minutes, au lieu d'une fois par heure.
-- Pour qui tient le dépôt de l'outil, cette carte paraît dès qu'une PR est fusionnée après la dernière version. Un seul geste publie la
-  version, au numéro choisi, puis l'installe ; il en fallait deux.
+- « Réglages », « Version » liste toutes les versions publiées d'Atboard ; chacune se déroule sur ses nouveautés, avec le lien de chaque PR.
+  Celle qui est en service est marquée, comme celles qui sont plus récentes.
+- « Mise à jour », sur la page principale : la carte paraît dès que `main` a une PR de plus que ce que ton projet a en production, ou que sa
+  dernière version, et mène à la livraison ou à la publication de la suivante.
+- « Monter une version » quitte les réglages pour cette carte, et vaut maintenant pour tout projet qui publie des versions `vX.Y.Z`,
+  plus seulement pour celui de l'outil.
 
 ## 0.3.1 — 2026-12-24
 

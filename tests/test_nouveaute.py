@@ -92,11 +92,16 @@ class Voir(Avec):
             self.assertEqual((nouveaute.constater()["etat"], gh.demandes), ("inconnu", []))
 
     def test_toutes_les_versions_et_ce_que_dit_leur_publication(self):
-        self.remplacer(nouveaute, posee=lambda: {**self.ICI, "version": "0.2.0+3"})
+        self.remplacer(nouveaute, posee=lambda: {**self.ICI, "commit": "d" * 40, "version": "0.2.0+3"})
         self.github({"v0.1.0": A, "v0.2.0": B, "v0.10.0": C, "essai": C}, notes=[("v0.10.0", 9, "- Un (#12)\r\n- Deux, voir (#3) aussi\n"), ("v0.2.0", 7, "Des mots à la main."), ("v9.9.9", 8, "- sans étiquette")])
         un = "- Un ([#12](https://github.com/exemple/atboard/pull/12))\n- Deux, voir (#3) aussi"
         self.assertEqual(nouveaute.versions(), [{"version": "0.10.0", "date": 9, "notes": un, "nombre": 2, "etat": "nouvelle"}, {"version": "0.2.0", "date": 7, "notes": "Des mots à la main.", "nombre": 0, "etat": "en_service"},
                                                 {"version": "0.1.0", "date": None, "notes": "", "nombre": 0, "etat": ""}])  # fmt: skip
+
+    def test_le_commit_dit_la_version_en_service_avant_le_numero_note(self):
+        self.remplacer(nouveaute, posee=lambda: {**self.ICI, "commit": B, "version": "0.1.0+2"})  # installée depuis un clone, étiquetée ensuite
+        self.github({"v0.1.0": A, "v0.2.0": B})
+        self.assertEqual([x["etat"] for x in nouveaute.versions()], ["en_service", ""])
 
     def test_sans_reponse_de_github_la_liste_est_inconnue_pas_vide(self):
         for options, attendu in (({"etiquettes": None}, None), ({"etiquettes": {"v0.1.0": A}, "notes": None}, None), ({"etiquettes": {}}, [])):
@@ -203,11 +208,12 @@ class MettreAJour(Avec):
     def test_pendant_ce_temps_github_n_est_pas_redemande(self):
         gh = self.github({"v0.2.0": self.deux}, ["Neuf (#2)"])
         miseajour.GESTE.noter("en_cours", "0.2.0")
-        vu = parametres.a_proposer({"etat": "nouvelle"})
-        self.assertEqual((vu["etat"], vu["geste"]["etat"], vu["installee"], vu["par_le_projet"], gh.demandes), ("nouvelle", "en_cours", True, False, []))
+        self.remplacer(nouveaute, services=lambda: [])
+        vu = parametres.outil()
+        self.assertEqual((vu["geste"]["etat"], vu["versions"], vu["installee"], gh.demandes), ("en_cours", None, True, []))
 
     def test_une_version_publiee_a_l_instant_s_installe_sans_attendre(self):
-        """La page publie puis installe d'un même geste ; et un refus ne garde pas la réponse qui l'a causé."""
+        """La liste vient d'être lue, ce que l'outil avait retenu date peut-être d'une heure ; et un refus ne garde pas la réponse qui l'a causé."""
         self.remplacer(lancer, in_unit=lambda *a, **k: None)
         self.github({"v0.1.0": A})
         self.assertEqual(nouveaute.constater()["etat"], "a_jour")
@@ -233,13 +239,16 @@ class Gestes(Avec):
 
 
 class Publier(Avec):
+    """Une version du projet, quel qu'il soit : son dépôt, pas celui de l'outil."""
+
     SUJETS = ("Un (#1)", "Deux `x` (#2)")
 
     def setUp(self):
         super().setUp()
         self.lances, self.rendu = [], mock.Mock(returncode=0, stdout="", stderr="")
         self.remplacer(publication.subprocess, run=lambda cmd, **k: self.lances.append((cmd, k.get("input"))) or self.rendu)
-        self.remplacer(reglages, CONTROLE=())
+        self.remplacer(reglages, CONTROLE=(), DEPOT_GITHUB="exemple/atboard", PROJET="Mon projet")
+        self.remplacer(nouveaute, chez=lambda: "exemple/autre")
 
     def test_ce_qui_attend_et_les_trois_numeros(self):
         self.github({"v0.1.0": A, "v0.4.2": B}, self.SUJETS)
@@ -260,7 +269,12 @@ class Publier(Avec):
         publication.oublier()  # une fusion, faite de cette page
         self.assertEqual(publication.constater()["nombre"], 3)
 
-    def test_ailleurs_que_chez_qui_tient_l_outil_la_page_n_en_dit_rien(self):
+    def test_sans_version_ni_droit_de_pousser_la_page_n_en_dit_rien(self):
+        self.github({}, self.SUJETS)  # un projet qui ne publie pas de versions
+        self.assertIsNone(publication.constater())
+        with mock.patch.object(reglages, "DEPOT_GITHUB", ""), mock.patch.object(depot, "brut", lambda *_, **__: "/srv/ailleurs"):  # ni de dépôt sur GitHub
+            publication.oublier()
+            self.assertIsNone(publication.constater())
         for options in ({"pousse": False}, {"pousse": None}):
             publication.oublier()
             gh = self.github({"v0.1.0": A}, self.SUJETS, **options)
@@ -271,9 +285,8 @@ class Publier(Avec):
 
     def test_publier_pose_l_etiquette_sur_le_commit_montre(self):
         self.github({"v0.1.0": A}, self.SUJETS)
-        nouveaute.constater()
         self.assertEqual(publication.publier({"niveau": "classique", "version": "0.2.0", "commit": C}), ("0.2.0", None))
-        self.assertEqual(self.lances, [(["gh", "release", "create", "v0.2.0", "--repo=exemple/atboard", f"--target={C}", "--title=Atboard 0.2.0", "--notes-file=-"], "- Deux `x` (#2)\n- Un (#1)\n")])
+        self.assertEqual(self.lances, [(["gh", "release", "create", "v0.2.0", "--repo=exemple/atboard", f"--target={C}", "--title=Mon projet 0.2.0", "--notes-file=-"], "- Deux `x` (#2)\n- Un (#1)\n")])
         self.assertIsNone(nouveaute._vu["cle"])  # sa propre page la propose tout de suite
 
     def test_ce_qui_se_refuse_ne_publie_rien(self):

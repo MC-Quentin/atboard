@@ -11,18 +11,23 @@ const comptes = [
 const gpt = { id: 'codex', genre: 'chatgpt', nom: 'ChatGPT', sigle: 'GPT', connecte: true, defaut: { modele: 'gpt-6-sol', effort: '' }, en_cours: null };
 const regles = { projets: [{ id: 'atboard', nom: 'Un', github: 'exemple/un', depot: '/srv/un', porte: true, retirable: false }, { id: 'deux', nom: 'Deux', github: 'exemple/deux', depot: '/srv/deux', porte: false, retirable: true }], geste: null, ici: 'atboard' };
 const jours = { principal: { '2026-01-10': { taches: [3e6, 6], relectures: [1e6, 2] }, '2026-01-12': { taches: [1e6, 2.5], autres: [5e5, null] }, '2025-12-01': { taches: [9e9, 900] } }, gem: { '2026-01-12': { taches: [2e6, null] } } };
-const outil = { version: '0.2.0', commit: 'abcdef12', date: 1767225600, services: [{ nom: 'Page', etat: 'ok', depuis: 1767225600 }, { nom: 'Ménage', etat: 'echec', depuis: null }],
+const outil = { version: '0.2.0', commit: 'abcdef12', date: 1767225600, installee: true, par_le_projet: parcours === 'fixee', geste: null, services: [{ nom: 'Page', etat: 'ok', depuis: 1767225600 }, { nom: 'Ménage', etat: 'echec', depuis: null }],
   versions: parcours === 'muet' ? null : [{ version: '0.3.0', date: 1768200000, notes: '- Neuf <i> ([#3](https://github.com/exemple/atboard/pull/3))\n- Autre', nombre: 2, etat: 'nouvelle' },
     { version: '0.2.0', date: 1767225600, notes: '- Un seul', nombre: 1, etat: 'en_service' }, { version: '0.1.1', date: null, notes: '', nombre: 0, etat: '' }, { version: '0.1.0', date: null, notes: '', nombre: 0, etat: '' }] };
 
 const repondre = (url, opts) => {
   const corps = opts && opts.body ? JSON.parse(opts.body) : null, route = url.split('/').at(-1);
   if (corps) envois.push([route, corps]);
-  if (route === 'donnees') { const d = projet.comptes(); if (parcours === 'defaut') d.modeles = { principal: ['fable', 'opus', 'haiku'], codex: ['gpt-6-sol', 'gpt-6-luna'] }; return rendre(d); }
+  if (route === 'donnees') { const d = projet.comptes(); d.nouveaute = !['usage', 'depassee'].includes(parcours); if (parcours === 'depassee') d.version = '9.9.9'; if (parcours === 'defaut') d.modeles = { principal: ['fable', 'opus', 'haiku'], codex: ['gpt-6-sol', 'gpt-6-luna'] }; return rendre(d); }
   if (url === '/traitements.json') return rendre(projet.traitements());
   if (route === 'connexions') return rendre({ comptes: parcours === 'defaut' ? [...comptes, gpt] : comptes });
   if (route === 'usage') return rendre({ jour: '2026-01-12', releve: 1768200000, jours });
-  if (route === 'outil') return rendre(outil);
+  if (route === 'outil') {
+    const g = outil.geste;
+    if (g && g.etat === 'en_cours') { g.vu += 1; if (g.vu === 2) return Promise.reject(new Error('coupé')); if (g.vu > 3) Object.assign(g, parcours === 'ratee' ? { etat: 'echec', raison: "la page ne répond pas ; l'ancienne version est toujours en service" } : { etat: 'ok' }); }
+    return rendre({ ...outil, versions: g && g.etat === 'en_cours' ? null : outil.versions }); // pendant ce temps, GitHub n'est pas redemandé
+  }
+  if (route === 'mettre-a-jour') { outil.geste = { etat: 'en_cours', version: corps.version, vu: 0 }; return rendre({ etat: 'en_cours' }, 202); }
   if (route === 'compte') return corps.sigle === 'Pri' ? rendre({ erreur: '« Pri » est déjà le sigle de Principal' }, 400) : rendre({ compte: 'x' });
   if (route === 'projets') { const g = regles.geste; if (g && g.etat === 'en_cours' && ++g.vu > 2) g.etat = 'ok'; return rendre(regles); }
   if (route === 'projet') { regles.geste = { etat: 'en_cours', projet: corps.github || corps.retirer, vu: 0 }; return rendre({ etat: 'en_cours' }, 202); }
@@ -45,8 +50,9 @@ finir(async () => {
   window.location.reload = () => { relue += 1; };
   const volet = async (nom) => { if (!$('#sheet-tabs [data-volet]')) await clic('#reglages'); await clic(`[data-volet="${nom}"]`); await souffle(20); };
   if (parcours === 'comptes') {
+    const pastille = [$('#reglages').classList.contains('neuf'), $('#reglages').getAttribute('aria-label')];
     await volet('comptes');
-    const vu = { blocs: tous('#connexions .bloc').map((b) => [dit(b.querySelector('h4').firstChild), tous('.raccord', b).map((r) => dit(r.querySelector('.rang b'))), dit(b.querySelector('.relier'))]), commande: dit($('.court code')) };
+    const vu = { pastille, blocs: tous('#connexions .bloc').map((b) => [dit(b.querySelector('h4').firstChild), tous('.raccord', b).map((r) => dit(r.querySelector('.rang b'))), dit(b.querySelector('.relier'))]), commande: dit($('.court code')) };
     await clic('[data-id="+claude"]');
     ecrire('[id="r-nom-+claude"]', 'Compte perso 3');
     vu.propose = $('[id="r-sigle-+claude"]').value;
@@ -88,7 +94,7 @@ finir(async () => {
   if (parcours === 'usage') {
     await volet('usage');
     const bloc = () => tous('.conso-jours').map((b) => [dit(b.querySelector('h4 span:not(.marque)')), dit(b.querySelector('.somme')), tous('.jour', b).length, tous('.jour span', b).length]);
-    const vu = { trente: bloc(), haut: dit($('.graphe .haut')) };
+    const vu = { pastille: $('#reglages').classList.contains('neuf'), trente: bloc(), haut: dit($('.graphe .haut')) };
     vu.table = tous('.conso-jours')[0].querySelectorAll('tbody tr').map(dit);
     const g = $('[data-graphe="principal"]');
     g.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
@@ -110,13 +116,36 @@ finir(async () => {
     vu.apres = [envois.at(-1), relue, window.sessionStorage.getItem('atboard-reglages')];
     return vu;
   }
-  if (parcours === 'version' || parcours === 'muet') {
+  if (parcours === 'version') {
     window.sessionStorage.setItem('atboard-reglages', 'version');
     (await module('parametres')).reprendreReglages(); // la page rechargée rouvre son volet
     await souffle(20);
-    const [liste, etat] = tous('#version .bloc');
-    return { tete: dit(liste.querySelector('h4').firstChild), note: dit(liste.querySelector('.note')), publiees: tous('.publiee', liste).map((d) => [d.open, dit(d.querySelector('b')), tous('small,.chip', d.querySelector('summary')).map(dit).filter(Boolean), tous('li,p', d).map(dit)]),
-      lien: liste.querySelector('.md a')?.href, services: tous('.raccord', etat).map(dit), boutons: tous('#version button').length, reste: window.sessionStorage.getItem('atboard-reglages') };
+    const publiees = () => tous('.publiee').map((d) => [d.open, dit(d.querySelector('b')), tous('small,.chip', d.querySelector('summary')).map(dit).filter(Boolean), tous('.md li,.md p', d).map(dit)]);
+    const vu = { publiees: publiees(), lien: $('#version .md a').href, boutons: tous('#version .btn').map(dit), services: tous('#version .raccord').map(dit), onglet: !!$('#sheet-tabs [data-volet="version"] .pastille'), reste: window.sessionStorage.getItem('atboard-reglages') };
+    tous('.publiee')[1].open = true; // déroulée à la main : elle le reste quand le volet se redessine
+    await clic('[data-regler="version-installer"]');
+    vu.envoi = envois.at(-1);
+    vu.pendant = [dit($('#version .suivi')), relue, publiees().map((x) => x[0]), tous('#version .btn').length];
+    await souffle(80);
+    vu.apres = [relue, window.sessionStorage.getItem('atboard-reglages')];
+    return vu;
+  }
+  if (parcours === 'ratee') {
+    await volet('version');
+    await clic('[data-regler="version-installer"]');
+    await souffle(80);
+    return { raison: dit($('#version .refus')), bouton: dit($('[data-regler="version-installer"]')), relue };
+  }
+  if (parcours === 'depassee') { // mise à jour depuis un autre appareil
+    const pastille = $('#reglages').classList.contains('neuf');
+    await volet('version');
+    const vu = { pastille, dit: dit($('#version .chip')), boutons: tous('#version .btn').map(dit) };
+    await clic('#version .btn');
+    return { ...vu, relue };
+  }
+  if (parcours === 'fixee' || parcours === 'muet') {
+    await volet('version');
+    return { note: dit($('#version .note')), boutons: tous('#version .btn').map(dit), services: tous('#version .raccord').length };
   }
   // Confier la suite d'une tâche à un autre compte, puis préparer une tâche pour un compte qui n'a pas de liste de modèles.
   const { openBranch } = await module('fiche'), B = `tache/${projet.B}`, vu = {};

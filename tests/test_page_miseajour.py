@@ -1,11 +1,11 @@
-"""La mise à jour de l'outil, proposée sur la page principale : la vraie page, dans Node seul (tests/page_miseajour.cjs).
+"""« Mise à jour » du projet, proposée sur la page principale : la vraie page, dans Node seul (tests/page_miseajour.cjs).
 
     python3 -m unittest tests.test_page_miseajour
 """
 
 import unittest
 
-from tests import NODE
+from tests import NODE, lire
 from tests.test_page_modules import PAGE, node
 
 
@@ -14,55 +14,43 @@ class MiseAJour(unittest.TestCase):
     def voir(self, parcours):
         return node("page_miseajour.cjs", PAGE, parcours)
 
-    def test_rien_de_neuf_rien_ne_se_montre(self):
-        self.assertEqual(self.voir("a_jour"), {"carte": None, "reglages": "Réglages"})
-        self.assertIsNone(self.voir("lecteur")["carte"])
+    def test_main_n_a_rien_de_plus_rien_ne_se_montre(self):
+        for parcours in ("a_jour", "sans_version", "lecteur", "livre", "inconnue"):
+            with self.subTest(parcours):
+                self.assertIsNone(self.voir(parcours)["carte"])
 
-    def test_une_pr_de_plus_se_publie_et_s_installe_d_un_geste(self):
+    def test_une_pr_de_plus_que_la_derniere_version_se_publie(self):
         vu = self.voir("fusion")
-        self.assertEqual(vu["carte"], {"chips": ["1 PR de plus que la 0.1.0"], "titres": ["Neuf <i>"], "note": None, "boutons": ["Mettre à jour"]})
-        self.assertEqual(vu["fenetre"], {"titre": "Mettre à jour Atboard", "titres": ["Neuf <i>"], "choisi": vu["niveaux"][1], "bouton": "Publier la 0.2.0 et mettre à jour", "eteint": False})
+        self.assertEqual(vu["carte"], {"titre": "Mise à jour", "ou": "Dernière version : 0.1.0", "chips": ["1 PR de plus sur main"], "titres": ["Neuf <i>"], "boutons": ["Mettre à jour"]})
+        self.assertEqual(vu["fenetre"], {"titre": "Mise à jour", "titres": ["Neuf <i>"], "choisi": vu["niveaux"][1], "bouton": "Publier la 0.2.0", "eteint": False})
         self.assertEqual(vu["niveaux"], ["Corrective0.1.1Des corrections, rien de neuf à apprendre", "Classique0.2.0Des nouveautés, rien à refaire", "Principale1.0.0Un grand changement"])
-        self.assertEqual(vu["change"]["bouton"], "Publier la 1.0.0 et mettre à jour")
-        self.assertEqual(vu["envois"], [["publier", {"niveau": "principale", "version": "1.0.0", "commit": "f" * 40}], ["mettre-a-jour", {"version": "1.0.0"}]])
-        self.assertEqual((vu["relue"], vu["toast"], vu["erreur"]), (1, "Version 1.0.0 publiée, mise à jour en cours", None))
+        self.assertEqual(vu["change"]["bouton"], "Publier la 1.0.0")
+        self.assertEqual(vu["envois"], [["publier", {"niveau": "principale", "version": "1.0.0", "commit": "f" * 40}]])
+        self.assertEqual((vu["toast"], vu["ouverte"], vu["apres"]), ("Version 1.0.0 publiée", False, None))
 
-    def test_main_a_change_rien_ne_s_installe_et_le_choix_reste(self):
+    def test_un_commit_sans_pr_compte_comme_un_changement(self):
+        vu = self.voir("melange")["carte"]
+        self.assertEqual((vu["chips"], vu["titres"]), (["3 changements de plus sur main"], ["Neuf <i>", "Autre", "et 1 autre"]))
+
+    def test_main_a_change_rien_ne_part_et_le_choix_reste(self):
         vu = self.voir("refus")
-        self.assertEqual((vu["erreur"], [x[0] for x in vu["envois"]], vu["relue"]), ("Pas publiée : main a changé entre-temps", ["publier"], 0))
-        self.assertEqual((vu["apres"]["titres"], vu["apres"]["bouton"]), (["Autre", "Neuf <i>"], "Publier la 1.0.0 et mettre à jour"))
+        self.assertEqual((vu["erreur"], len(vu["envois"])), ("Pas publiée : main a changé entre-temps", 1))
+        self.assertEqual((vu["apres"]["titres"], vu["apres"]["bouton"]), (["Autre", "Neuf <i>"], "Publier la 1.0.0"))
 
     def test_les_tests_de_main_retiennent_la_version(self):
         vu = self.voir("rouge")
         self.assertEqual((vu["carte"]["chips"][1], vu["fenetre"]["eteint"], vu["note"]), ("Les tests de main échouent", True, "Les tests de main échouent : cette version ne se publie pas."))
         vu = self.voir("tests")
         self.assertEqual((vu["carte"]["chips"][1], vu["suivi"], vu["fenetre"]["eteint"]), ("Tests de main en cours", "Les tests de main tournent encore", True))
-        self.assertEqual((vu["apres"]["bouton"], vu["apres"]["eteint"]), ("Publier la 0.1.1 et mettre à jour", False))  # la fenêtre a suivi, le choix est resté
+        self.assertEqual((vu["apres"]["bouton"], vu["apres"]["eteint"]), ("Publier la 0.1.1", False))  # la fenêtre a suivi, le choix est resté
 
-    def test_ce_commit_tourne_deja_il_ne_reste_qu_a_publier(self):
-        vu = self.voir("deja")
-        self.assertEqual((vu["carte"]["boutons"], vu["fenetre"]["titre"], vu["change"]["bouton"]), (["Publier"], "Publier une version", "Publier la 1.0.0"))
-        self.assertEqual(([x[0] for x in vu["envois"]], vu["toast"]), (["publier"], "Version 1.0.0 publiée"))
+    def test_un_projet_qui_dit_ses_livraisons_ouvre_leur_fenetre(self):
+        vu = self.voir("livraison")
+        self.assertEqual(vu["carte"], {"titre": "Mise à jour", "ou": "En production : site 1.4.0, api 2.0.0", "chips": ["2 PR de plus sur main"], "titres": ["Tri", "Autre"], "boutons": ["Mettre à jour"]})
+        self.assertEqual(vu["envois"], [["livraison"]])
 
-    def test_une_version_publiee_s_installe_et_la_page_se_recharge(self):
-        vu = self.voir("version")
-        self.assertEqual(vu["carte"], {"chips": ["Version 0.2.0"], "titres": ["Neuf <i>", "Autre", "et 1 autre"], "note": None, "boutons": ["Mettre à jour"]})
-        self.assertEqual((vu["envois"], vu["pendant"]["chips"], vu["pendant"]["boutons"]), ([["mettre-a-jour", {"version": "0.2.0"}]], ["Vers la 0.2.0"], []))
-        self.assertEqual(vu["relue"], 1)  # le service s'est tu en route : pas une erreur
-        self.assertEqual(self.voir("devance")["carte"]["chips"], ["Version 0.2.0"])  # déjà publiée : elle passe avant les PR qui attendent
-
-    def test_ratee_elle_dit_pourquoi_et_se_relance(self):
-        vu = self.voir("ratee")
-        self.assertEqual((vu["relue"], vu["apres"]["chips"], vu["apres"]["boutons"]), (0, ["Version 0.2.0", "Mise à jour ratée"], ["Réessayer"]))
-        self.assertEqual(vu["apres"]["note"], "La page ne répond pas ; l'ancienne version est toujours en service")
-
-    def test_ailleurs_que_sur_la_page_installee_elle_se_dit_sans_bouton(self):
-        self.assertEqual([(self.voir(x)["carte"]["boutons"], self.voir(x)["carte"]["note"]) for x in ("essai", "projet")],
-                         [([], "Cette page est à l'essai : la mise à jour se fait depuis celle qui est installée."), ([], "La version est fixée par le dépôt du projet : c'est là qu'elle se change.")])  # fmt: skip
-
-    def test_une_page_ouverte_avant_la_mise_a_jour_propose_de_se_recharger(self):
-        vu = self.voir("depassee")
-        self.assertEqual((vu["carte"]["chips"], vu["carte"]["boutons"], vu["relue"]), (["Mise à jour faite"], ["Recharger la page"], 1))
+    def test_la_carte_parle_du_projet_jamais_de_l_outil(self):
+        self.assertNotIn("Atboard", lire("page/js/miseajour.js"))
 
 
 if __name__ == "__main__":
