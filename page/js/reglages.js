@@ -11,9 +11,7 @@ const REFLEXION = { low: 'Faible', medium: 'Moyenne', high: 'Élevée', xhigh: '
 const I = INSTALLATION, comptes = I.comptes || {}, modules = I.modules || {}, { app } = I;
 export const VERSION = I.version || '';
 export const PROJET = I.projet || '';
-export const PROJETS = I.projets || []; // plusieurs projets sur cette page : [{ id, nom }], celui qui a l'adresse en tête
-// L'adresse d'un projet, et celle d'une demande au service : celui qui n'a pas la page se nomme à chaque fois (socle/voisins.py).
-export const pageDe = (id) => (id === (PROJETS[0] || {}).id ? '/' : `/__versions/?projet=${encodeURIComponent(id)}`);
+// L'adresse d'une demande au service : un projet montré dans la page d'un autre se nomme à chaque fois (socle/voisins.py).
 export const vers = (chemin) => (I.chez ? `${chemin}${chemin.includes('?') ? '&' : '?'}projet=${encodeURIComponent(I.prefixe)}` : chemin);
 export const ICI = I.prefixe || 'atboard';
 export const NOM_MACHINE = I.machine || 'Machine'; // le nom du carré de la machine, dans le bandeau

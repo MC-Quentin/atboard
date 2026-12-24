@@ -143,7 +143,8 @@ def avertissements():
 
 
 # ── La page de connexion (mode « proprietaire ») ───────────────────────────────────────────────
-# Autonome : ni script, ni image, ni police, ni rien qui vienne d'ailleurs. Elle ne dit rien de l'installation que son nom.
+# Autonome : ni script, ni image, ni police, ni rien qui vienne d'ailleurs. Elle dit d'abord de QUEL projet elle est, et à quelle adresse :
+# chacun a son mot de passe. Rien d'autre de l'installation, ni qu'il y en a d'autres sur la machine.
 
 STYLE = """
 :root{color-scheme:light dark;--fond:#f4f4f2;--carte:#fff;--texte:#1c1c1a;--doux:#5f5f58;--trait:rgba(28,28,26,.18);--accent:#2457d6;--sur-accent:#fff;--alerte:#b3261e}
@@ -151,8 +152,8 @@ STYLE = """
 *{box-sizing:border-box}
 body{margin:0;min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:24px;background:var(--fond);color:var(--texte);font:16px/1.45 -apple-system,BlinkMacSystemFont,system-ui,sans-serif}
 main{width:100%;max-width:22rem;padding:24px;border:1px solid var(--trait);border-radius:16px;background:var(--carte)}
-h1{margin:0 0 16px;font-size:1.25rem;line-height:1.3}
-h1 span{color:var(--doux);font-weight:400}
+h1{margin:0;font-size:1.5rem;line-height:1.25;overflow-wrap:anywhere}
+.ou{margin:4px 0 20px;color:var(--doux);font-size:.875rem;overflow-wrap:anywhere}
 p{margin:0 0 12px}
 label{display:block;margin:0 0 6px;font-size:.875rem;font-weight:600}
 input{width:100%;min-height:44px;padding:0 12px;border:1px solid var(--trait);border-radius:10px;background:var(--fond);color:inherit;font:inherit}
@@ -182,11 +183,12 @@ def _page(code, dit="", formulaire=True, extra=None):
     """(code, corps, type, en-têtes) de la page de connexion, avec ce qu'elle a à dire."""
     alerte = f'<p class="dit" id="dit" role="alert">{html.escape(dit)}</p>\n' if dit else ""
     corps = FORMULAIRE % (' aria-describedby="dit"' if dit else "", alerte) if formulaire else SANS_MOT_DE_PASSE + alerte
+    projet = html.escape(reglages.PROJET)
     page = (
         '<!doctype html>\n<html lang="fr">\n<head>\n<meta charset="utf-8">\n'
         '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\n<meta name="robots" content="noindex, nofollow">\n'
-        f'<title>Connexion — Atboard</title>\n<link rel="icon" href="data:,">\n<style>{STYLE}</style>\n</head>\n<body>\n<main>\n'
-        f"<h1>Atboard <span>· {html.escape(reglages.PROJET)}</span></h1>\n{corps}\n</main>\n</body>\n</html>\n"
+        f'<title>{projet} · Connexion à Atboard</title>\n<link rel="icon" href="data:,">\n<style>{STYLE}</style>\n</head>\n<body>\n<main>\n'
+        f'<h1>{projet}</h1>\n<p class="ou">Atboard · {html.escape(reglages.ORIGIN.removeprefix("https://"))}</p>\n{corps}\n</main>\n</body>\n</html>\n'
     )
     # « same-origin », pas « no-referrer » : le navigateur enverrait alors `Origin: null` avec le formulaire, que le service refuse.
     entetes = {"Content-Security-Policy": POLITIQUE, "X-Frame-Options": "DENY", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "same-origin"}

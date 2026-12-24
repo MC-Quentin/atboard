@@ -1,5 +1,6 @@
-"""Les projets que montre la page : en ajouter un, en retirer un. Un projet = une installation (ses réglages, son préfixe, ses
-services) montrée dans la page d'une autre (`[page] chez`, socle/voisins.py).
+"""Les projets de la machine : en ajouter un à cette page, en retirer un. Un projet = une installation (ses réglages, son préfixe, ses
+services) ; ajouté d'ici, elle se montre dans cette page (`[page] chez`, socle/voisins.py). Ceux qui ont leur propre adresse se listent
+aussi, avec elle et leur nom seulement : on les ouvre, on ne les règle pas d'ici.
 
     atboard projet ajouter <compte/depot> [--nom N] [--dossier D]
         clone le dépôt s'il n'est pas là, écrit ses réglages (les comptes de celui-ci), puis lance l'installation de l'outil pour lui
@@ -46,24 +47,16 @@ def _tous():
     return list(voisins.reglages_lus())
 
 
-def _de_la_page():
-    porte = _porte()
-    for chemin, contenu in _tous():
-        chez = reglages.table(contenu, "page").get("chez")
-        if chemin == porte or isinstance(chez, str) and chez and os.path.realpath(chez) == porte:
-            yield chemin, contenu
-
-
 def lister():
-    """[{id, nom, depot, github, porte, retirable}] : celui qui a la page en tête."""
-    porte, out = _porte(), []
-    for chemin, contenu in _de_la_page():
-        projet, prefixe = reglages.table(contenu, "projet"), reglages.prefixe_de(contenu)
-        out.append({"id": prefixe, "nom": str(projet.get("nom") or prefixe), "depot": str(projet.get("depot") or ""), "github": str(projet.get("github") or ""),
-                    "porte": chemin == porte, "retirable": prefixe != reglages.PREFIXE and _ajoute(chemin)})  # fmt: skip
+    """[{id, nom, adresse, ici, depot, github, retirable}], dans l'ordre du menu ; `ici` : il se montre sur cette page."""
+    out = []
+    for p in voisins.tous():
+        projet = reglages.table(p.contenu, "projet") if p.ici else {}  # d'un autre qui a sa page : ce que dit déjà le menu
+        out.append({"id": p.id, "nom": p.nom, "adresse": p.adresse, "ici": p.ici, "depot": str(projet.get("depot") or ""), "github": str(projet.get("github") or ""),
+                    "retirable": p.ici and p.id != reglages.PREFIXE and _ajoute(p.chemin)})  # fmt: skip
     if not out:  # ses réglages sont ailleurs que dans le dossier commun : un essai
-        out = [{"id": reglages.PREFIXE, "nom": reglages.PROJET, "depot": reglages.MAIN, "github": reglages.DEPOT_GITHUB, "porte": True, "retirable": False}]
-    return sorted(out, key=lambda x: (not x["porte"], x["nom"].lower()))
+        out = [{"id": reglages.PREFIXE, "nom": reglages.PROJET, "adresse": "/", "ici": True, "depot": reglages.MAIN, "github": reglages.DEPOT_GITHUB, "retirable": False}]
+    return out
 
 
 # ── Ajouter ───────────────────────────────────────────────────────────────────────────────────
@@ -185,10 +178,10 @@ def _programme(nom, config):
 
 
 def retirer(prefixe):
-    trouve = next(((chemin, contenu) for chemin, contenu in _de_la_page() if reglages.prefixe_de(contenu) == prefixe), None)
+    trouve = next((p for p in voisins.d_ici() if p.id == prefixe), None)
     if not trouve:
         raise Rate("projet inconnu")
-    chemin, contenu = trouve
+    chemin, contenu = trouve.chemin, trouve.contenu
     if prefixe == reglages.PREFIXE:
         raise Rate("un projet ne se retire pas depuis lui-même : passe d'abord sur un autre")
     if not _ajoute(chemin):

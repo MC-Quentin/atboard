@@ -45,8 +45,9 @@ domaine = "example.org"
 - `prefixe` (défaut `"atboard"`) : le nom que portent les unités de systemd (`atboard-versions.service`…), les
   dossiers d'état et les verrous de cette installation. Une minuscule, puis des minuscules, des chiffres ou des tirets
   (31 caractères au plus). Un second projet sur la même machine a son fichier, un **autre** préfixe, et sa propre
-  commande (`[outils] commande`) : les deux installations ne partagent alors rien, et l'installation le vérifie. Sans
-  domaine à lui, il se montre dans la page du premier (`[page] chez`).
+  commande (`[outils] commande`) : les deux installations ne partagent alors rien, et l'installation le vérifie. S'il a
+  son domaine, il a son adresse (`[projet] domaine`) ; sinon, il se montre dans la page du premier (`[page] chez`). Dans
+  les deux cas, le menu du nom du projet mène de l'un à l'autre.
 
 ## `[projet]`
 
@@ -54,7 +55,8 @@ domaine = "example.org"
 - `depot` (défaut `"/srv/projet"`) : l'arbre principal du dépôt git du projet, sur `main`. Atboard le ramène sur
   `origin/main` toutes les deux minutes.
 - `domaine` (défaut vide) : la page est **toujours** à `https://dev.<domaine>`. Le DNS de ce nom et son certificat
-  sont à ta charge. Sans domaine, la page n'a que `localhost` pour adresse.
+  sont à ta charge. Sans domaine, la page n'a que `localhost` pour adresse. C'est aussi de là que les pages des autres
+  projets de la machine tirent le lien de leur menu : un nom de domaine mal écrit n'y paraît pas.
 - `worktrees` (défaut : `depot` suivi de `-worktrees`) : où naissent les worktrees des tâches, un dossier par tâche.
 - `github` (défaut vide) : « compte/depot » sur GitHub. Vide : `gh` le lit dans l'adresse d'`origin`, et
   l'installation dit ce qu'elle y trouve.
@@ -179,6 +181,12 @@ Le reste ne sert qu'au mode « delegue ». Ce que l'outil demande au serveur du 
   réglages de celui qui a la page (`"/etc/atboard/mon-projet.toml"`), et sa page propose alors de choisir le projet. Le
   domaine, l'accès, le propriétaire et nginx sont ceux de cette page-là : ce que ce fichier-ci en dirait n'est pas lu, et
   `--nginx` est refusé. Comment les deux se parlent : [fonctionnement.md](fonctionnement.md), « Plusieurs projets ».
+  Retirer ce réglage donne au projet sa propre adresse, sans rien perdre :
+  [MODE_EMPLOI.md](../MODE_EMPLOI.md), « Donner son adresse à un projet ».
+- `menu` (défaut `true`) : paraître dans le menu des projets de la même machine qui ont une **autre** adresse. Ce menu ne
+  se lit qu'avec une session. `false` : leurs pages ne disent rien de ce projet, ni son nom, ni son adresse, et un ancien
+  lien `?projet=` n'y mène plus. À mettre si quelqu'un d'autre que toi a une session chez l'un d'eux. Sans effet entre les
+  projets d'une même page.
 - `reseaux` (défaut `["100.64.0.0/10", "fd7a:115c:a1e0::/48", "127.0.0.1", "::1"]`) : les réseaux d'où la page se
   laisse ouvrir. Par défaut : les plages d'un réseau privé (celles de Tailscale) et la machine elle-même. La page
   lance des agents qui exécutent du code : ne l'ouvre pas à tout Internet.

@@ -133,6 +133,9 @@ domaine = "example.org"       # la page est TOUJOURS à https://dev.<domaine> ; 
 # (« /etc/atboard/<nom>.toml »). On y choisit alors le projet. Le domaine, l'accès et nginx sont ceux de cette page ; ce que ce
 # fichier-ci en dirait n'est pas lu. Vide : ce projet a sa page à lui.
 #chez = ""
+# Paraître dans le menu des projets de la même machine qui ont une AUTRE adresse. Ce menu ne se lit qu'avec une session. `false` : leurs
+# pages ne disent rien de celui-ci, ni son nom, ni son adresse. À mettre si quelqu'un d'autre que toi a une session chez l'un d'eux.
+#menu = true
 # Les réseaux d'où la page se laisse ouvrir (nginx : `allow …; deny all;`). Par défaut : les plages d'un réseau privé
 # (celles de Tailscale) et la machine elle-même. La page lance des agents qui exécutent du code : ne l'ouvre pas à tout Internet.
 # Ce qui tourne sur la machine (/traitements.json) se lit de ces réseaux SANS session. Avec une app servie

@@ -28,7 +28,7 @@ import time
 ICI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(ICI))
 
-from atboard.socle import comptes, connecteurs, depot, reglages, systeme  # noqa: E402
+from atboard.socle import comptes, connecteurs, depot, reglages, systeme, voisins  # noqa: E402
 from installation import crochets, machine, prerequis, rendre  # noqa: E402
 
 # Où systemd et nginx lisent ce qu'on leur pose : les dossiers du système, les mêmes pour toutes les installations.
@@ -168,6 +168,23 @@ def _code(m, e):
         m.dossier(reglages.WT_ROOT)
 
 
+def _comptes(m):
+    """Montrée jusqu'ici dans la page d'une autre, cette installation prenait d'elle les comptes réglés depuis la page (`comptes.json`). Elle
+    a maintenant sa page : elle en garde une copie, sans quoi ses tâches perdraient les leurs. L'unité encore en place dit chez qui elle
+    était : celle de l'autre lui donnait son fichier d'environnement."""
+    avant = re.search(r"(?m)^EnvironmentFile=-/etc/([a-z][a-z0-9-]{0,30})-versions\.env$", m.lire(f"{SYSTEMD}/{PAGE}") or "")
+    if reglages.CHEZ or not avant or avant[1] == reglages.PREFIXE:
+        return
+    ici = f"{reglages.STATE}/comptes.json"
+    for _, contenu in voisins.reglages_lus(m.ici(reglages.DOSSIER_CONFIG)):
+        poses = m.lire(reglages.comptes_poses(contenu)) if reglages.prefixe_de(contenu) == avant[1] else None
+        if poses and m.existe(ici):
+            m.dit(f"⚠ {ici} existe déjà : ceux que « {avant[1]} » a réglés dans sa page n'y sont pas ajoutés")
+        elif poses:
+            m.titre(f"Les comptes réglés dans la page de « {avant[1]} », où ce projet se montrait")
+            m.ecrire(ici, poses)
+
+
 def _unites(m, e):
     m.titre("Les unités de systemd")
     e.unites = True
@@ -253,6 +270,7 @@ def poser(m, avec_nginx=False, fichiers=()):
         if avec_nginx:
             _nginx(m, e)
         _code(m, e)
+        _comptes(m)  # avant les unités : la leur dit encore chez qui l'on était
         _unites(m, e)
         _services(m, e)
         if avec_nginx:

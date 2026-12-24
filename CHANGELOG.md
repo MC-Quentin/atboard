@@ -5,6 +5,15 @@ l'étiquette `vX.Y.Z` que pose la publication d'une version ; le fichier `VERSIO
 
 ## À venir
 
+- Un projet, une adresse : le menu du nom du projet liste tous ceux de la machine, dans le même ordre d'où qu'on le regarde. Un projet qui
+  a son domaine s'ouvre à `https://dev.<domaine>` ; un projet sans domaine reste montré dans la page d'un autre (`[page] chez`).
+  « Réglages », « Projets » liste les mêmes.
+- Un projet montré dans la page d'un autre peut avoir sa propre adresse sans rien perdre : tâches, conversations, historique et comptes le
+  suivent, et l'ancien lien `?projet=` y mène. Les étapes : `MODE_EMPLOI.md`, « Donner son adresse à un projet ».
+- Réglage neuf : `[page] menu` ; `false` garde un projet hors du menu de ceux qui ont une autre adresse.
+- Sans session, la page ne dit plus quels autres projets vivent sur la machine : le menu arrive avec les données, et `?projet=` répond
+  la même chose que le préfixe existe ou non.
+- La page de connexion dit d'abord de quel projet elle est, et à quelle adresse.
 - Une tâche n'ouvre plus une PR à chaque fois. L'agent choisit le plus léger de ce qui convient, sauf si tu le dis : répondre sans rien
   changer, un commit sans PR, ou une PR. « Poser sur main » livre ce commit d'un geste ; « Terminer » (ou `atboard terminer`) ferme une
   tâche qui n'a rien à livrer.
@@ -18,7 +27,6 @@ l'étiquette `vX.Y.Z` que pose la publication d'une version ; le fichier `VERSIO
 - Le ménage de la nuit compte les deux jours d'une tâche sans rien à livrer depuis le dernier message, plus depuis son lancement.
 - Moins de calcul : la CI du dépôt passe une fois par version d'une PR prête, et non deux ; ni un brouillon ni une étiquette ne la lancent.
   La consigne demande à l'agent de n'essayer que ce qu'il touche, et la suite entière une fois.
-
 - « Réglages », « Version » liste toutes les versions publiées d'Atboard ; chacune se déroule sur ses nouveautés, avec le lien de chaque PR.
   Celle qui est en service est marquée, comme celles qui sont plus récentes.
 - « Mise à jour », sur la page principale : la carte paraît dès que `main` a une PR de plus que ce que ton projet a en production, ou que sa
