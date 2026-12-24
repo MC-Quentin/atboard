@@ -5,7 +5,8 @@ import { D } from './etat.js';
 import { PALETTE } from './reglages.js';
 import { dayMonth, short } from './textes.js';
 
-export const LANE = 14, ROW = 52, DAY = 36, TRAIT = 24, PLI = 40, PAD = 12, JOINT = 15; // hauteurs : les mêmes que dans les styles
+const LANE = 14, JOINT = 15;
+export const ROW = 52, DAY = 36, TRAIT = 24, PLI = 40, PAD = 12; // hauteurs : les mêmes que dans les styles
 
 // `plie` : l'arbre par défaut, où une PR passée (fusionnée ou fermée) tient sur UNE ligne. Ses commits de travail n'y sont
 // pas ; ils reviennent quand on la met en avant (mettreEnAvant) et dans la recherche, qui calculent l'arbre entier.
@@ -111,7 +112,7 @@ export function computeLayout(plie) {
       passages.get(name).push(x);
     }
   });
-  return { plie: !!plie, rows, maxL: Math.min(maxL, 8), color, heads, passees, fusions, lignes, dedans, traits, vus, passages, commit: new Map(commits.map((c) => [c.s, c])) };
+  return { plie: !!plie, rows, maxL, color, heads, passees, fusions, lignes, dedans, traits, vus, passages, commit: new Map(commits.map((c) => [c.s, c])) };
 }
 
 // Un trait au-dessus d'un commit : ce qui est dessous forme la version annoncée, ou est parti en production.
@@ -129,15 +130,14 @@ function computeTraits() {
   return traits;
 }
 
-export function traitHtml(r, i, w) {
+export function traitHtml(r, i) {
   const t = L.vus.get(r.c.s);
   if (!t || !(t.prod.length || t.versions.length)) return '';
   const prod = t.prod.length ? `${t.prod.some((x) => x.service) ? '<span class="dot"></span>' : ''}<b>${esc(t.prod.map((x) => x.texte).join(' · '))}</b> en production ${esc(dayMonth(t.prod[0].date))}` : '';
-  return `<div class="trait${prod ? ' prod' : ''}" role="button" tabindex="0" data-i="${i}">${lanesSvg(r, w, TRAIT)}<i></i><span>${[prod, t.versions.map(esc).join(' · ')].filter(Boolean).join(' · ')}</span></div>`;
+  return `<div class="trait${prod ? ' prod' : ''}" role="button" tabindex="0" data-i="${i}"><i></i><span>${[prod, t.versions.map(esc).join(' · ')].filter(Boolean).join(' · ')}</span></div>`;
 }
 export const X = (i) => PAD + i * LANE;
-export const seg = (x1, y1, x2, y2, c) => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c}" stroke-width="2"/>`;
-const curve = (x1, y1, x2, y2, c) => { const m = (y1 + y2) / 2; return `<path d="M${x1} ${y1}C${x1} ${m} ${x2} ${m} ${x2} ${y2}" fill="none" stroke="${c}" stroke-width="2"/>`; };
+const courbe = (x1, y1, x2, y2, c) => { const m = (y1 + y2) / 2; return `<path d="M${x1} ${y1}C${x1} ${m} ${x2} ${m} ${x2} ${y2}" fill="none" stroke="${c}" stroke-width="2"/>`; };
 
 export function nodeSvg(r, cx, mid, isHead, isPrev) {
   const q = L.fusions.get(r.c.s) || L.lignes.get(r.c.s);
@@ -152,25 +152,31 @@ export function nodeSvg(r, cx, mid, isHead, isPrev) {
   return s;
 }
 
-export function rowSvg(r, w, isHead, isPrev) {
-  const mid = ROW / 2;
-  let s = '';
-  r.before.forEach((sha, i) => {
-    if (!sha || i >= L.maxL) return;
-    const c = r.bc[i] || 'var(--grey)';
-    // Une branche rejoint sa ligne de départ au-dessus du commit, pas sur lui : elle en part, elle n'y est pas fusionnée.
-    if (sha === r.c.s) s += i === r.col ? seg(X(i), 0, X(i), mid, c) : curve(X(i), 0, X(Math.min(r.col, L.maxL - 1)), JOINT, c);
-    else s += seg(X(i), 0, X(i), ROW, c);
-  });
-  const cx = X(Math.min(r.col, L.maxL - 1));
-  if (r.bas) s += seg(cx, mid, cx, ROW, r.ac[r.col] || r.color);
-  for (const k of r.edges) if (k < L.maxL) s += curve(cx, mid, X(k), ROW, r.ac[k] || 'var(--grey)');
-  return `<svg width="${w}" height="${ROW}" aria-hidden="true">${s}${nodeSvg(r, cx, mid, isHead, isPrev)}</svg>`;
+// Le dessin d'un lot de lignes, en une image : `haut` est la hauteur où il commence, les autres se comptent depuis le haut de l'arbre.
+// Une branche qui passe tout droit d'une ligne à la suivante est UN trait, aussi long qu'il faut.
+export function dessiner(haut) {
+  const droits = [], cours = new Map(), formes = [];
+  const droit = (i, y, h, c, plus = '') => {
+    const d = cours.get(i), couleur = c || 'var(--grey)';
+    if (d && d.y + d.h === y && d.couleur === couleur && d.plus === plus) d.h += h;
+    else { const neuf = { i, y, h, couleur, plus }; cours.set(i, neuf); droits.push(neuf); }
+  };
+  const passe = (voies, couleurs, y, h, plus) => voies.forEach((sha, i) => { if (sha) droit(i, y, h, couleurs[i], plus); });
+  return {
+    passe, // les branches qui passent, sans commit
+    ligne: (r, y, isHead, isPrev, hors) => {
+      const mid = y + ROW / 2, cx = X(r.col), plus = hors ? ' opacity=".38"' : '';
+      let s = '';
+      r.before.forEach((sha, i) => {
+        // Une branche rejoint sa ligne de départ au-dessus du commit, pas sur lui : elle en part, elle n'y est pas fusionnée.
+        if (sha && sha === r.c.s && i !== r.col) s += courbe(X(i), y - haut, cx, y - haut + JOINT, r.bc[i] || 'var(--grey)');
+        else if (sha) droit(i, y, sha === r.c.s ? ROW / 2 : ROW, r.bc[i], plus);
+      });
+      if (r.bas) droit(r.col, mid, ROW / 2, r.ac[r.col] || r.color, plus);
+      for (const k of r.edges) s += courbe(cx, mid - haut, X(k), y - haut + ROW, r.ac[k] || 'var(--grey)');
+      formes.push(`<g${plus}>${s}${nodeSvg(r, cx, mid - haut, isHead, isPrev)}</g>`);
+    },
+    svg: (bas) => `<svg width="${graphWidth()}" height="${bas - haut}">${droits.map((d) => `<path d="M${X(d.i)} ${d.y - haut}v${d.h}" stroke="${d.couleur}" stroke-width="2"${d.plus}/>`).join('')}${formes.join('')}</svg>`
+  };
 }
-
-export function lanesSvg(r, w, h) { // les lignes qui passent, sans commit
-  let s = '';
-  r.before.forEach((sha, i) => { if (sha && i < L.maxL) s += seg(X(i), 0, X(i), h, r.bc[i] || 'var(--grey)'); });
-  return `<svg width="${w}" height="${h}" aria-hidden="true">${s}</svg>`;
-}
-export const graphWidth = () => PAD * 2 + (L.maxL - 1) * LANE;
+export const graphWidth = (voies = L.maxL) => PAD * 2 + (voies - 1) * LANE;

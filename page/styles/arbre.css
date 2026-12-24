@@ -6,11 +6,37 @@
 .search svg{position:absolute;left:12px;top:13px;width:18px;height:18px;color:var(--muted)}
 .search button{position:absolute;right:2px;top:0}
 /* Arbre */
-#graph{border-radius:0 0 var(--r) var(--r);overflow:hidden}
+/* Deux colonnes : les lignes, et devant leur marge gauche (--arbre, js/arbre.js) l'arbre d'un seul tenant, seul à glisser de côté */
+#frise{position:relative;border-radius:0 0 var(--r) var(--r);overflow:hidden}
+#arbre{position:absolute;left:0;top:0;z-index:1;width:var(--arbre,0);overflow:auto hidden;overscroll-behavior-x:contain;scrollbar-width:none;-webkit-tap-highlight-color:transparent}
+#arbre::-webkit-scrollbar{display:none}
+#arbre svg{display:block}
+#frise::before,#frise::after{content:"";position:absolute;top:0;z-index:2;width:10px;height:var(--haut);background:linear-gradient(to right,transparent,color-mix(in srgb,var(--text) 11%,transparent));opacity:0;pointer-events:none;transition:opacity .15s}
+#frise::before{left:0;transform:scaleX(-1)}
+#frise::after{left:calc(var(--arbre,0px) - 10px)}
+#frise.a-gauche::before,#frise.a-droite::after{opacity:1}
+#cote{position:absolute;left:0;bottom:0;z-index:1;width:var(--arbre);min-width:44px;height:36px;padding:0;border:0;background:none;color:var(--accent-ink);font-size:12px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;cursor:pointer}
+#cote:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;border-radius:8px}
+#cote:not([hidden])~.ici{padding-left:calc(max(var(--arbre),44px) + 6px)}
+/* Une conversation, à la tête de sa branche : son nom, où en est son agent. Sur un téléphone, la liste et les cartes le disent. */
+.enseigne{position:absolute;display:flex;flex-direction:column;justify-content:center;width:96px;height:40px;padding:0 8px;border:0;border-radius:10px;
+  background:color-mix(in srgb,var(--c) 16%,var(--surface));color:color-mix(in srgb,var(--c) 70%,var(--text));font-size:11px;line-height:1.35;text-align:left;cursor:pointer}
+.enseigne b,.enseigne .etat{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.enseigne .etat{color:var(--muted)}
+.enseigne .dot{display:inline-block;width:6px;height:6px;margin:0 4px 1px 0;color:var(--grey)}
+.enseigne .now .dot{color:var(--ok);animation:beat 1.6s ease-in-out infinite}
+.enseigne .wait .dot{color:var(--wait)}
+.enseigne.serree{flex-direction:row-reverse;align-items:center;justify-content:flex-end;height:23px}
+.enseigne.serree .etat{flex:none}
+.enseigne.hors{opacity:.38}
+.enseigne:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+@media (hover:hover){.enseigne:hover b{text-decoration:underline}}
+[data-ecran="telephone"] .enseigne{display:none}
+.row,.day,.trait,.pli{padding-left:calc(var(--arbre,0px) + 6px)}
 .row{display:flex;align-items:center;height:52px;cursor:pointer;-webkit-tap-highlight-color:transparent}
 @media (hover:hover){.row:hover{background:var(--surface-2)}}
 .row:active,.row:focus-visible{background:var(--surface-2);outline:none}
-.row svg,.day svg{flex:none;display:block}
+.row svg{flex:none;display:block}
 .row .txt{flex:1;min-width:0;padding-right:14px}
 .subj{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .row.head .subj{font-weight:600}
@@ -52,9 +78,8 @@ button.tag::before,.quoi::before{content:"";position:absolute;inset:-9px -5px} /
 .mise .nom b{flex:none}
 .mise .nom span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mise small{flex:none;color:var(--muted);font-size:12px}
-.row.hors>*,.row.hors>svg{opacity:.38}
-.pli{display:flex;align-items:center;width:100%;height:40px;padding:0;border:0;background:var(--surface-2);color:var(--muted);font-size:12px;font-weight:600;text-align:left;cursor:pointer}
-.pli svg{flex:none;display:block}
+.row.hors>*{opacity:.38}
+.pli{display:flex;align-items:center;width:100%;height:40px;border:0;background:var(--surface-2);color:var(--muted);font-size:12px;font-weight:600;text-align:left;cursor:pointer}
 .pli span{min-width:0;padding-right:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pli small{font-weight:500;font-size:11px;margin-left:8px}
 .pli:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
@@ -62,12 +87,11 @@ button.tag::before,.quoi::before{content:"";position:absolute;inset:-9px -5px} /
 .day span{font-size:12px;font-weight:600;color:var(--muted);padding-bottom:6px}
 /* Passages de version et mises en production : un trait, sa version au bout */
 .trait{display:flex;align-items:center;height:24px;cursor:pointer;color:var(--muted);font-size:11px;-webkit-tap-highlight-color:transparent}
-.trait svg{flex:none;display:block}
 .trait i{flex:1;min-width:14px;height:0;border-top:1px dashed color-mix(in srgb,var(--grey) 55%,transparent)}
 .trait span{flex:0 1 auto;min-width:0;padding:0 14px 0 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
 .trait.prod i{border-top-style:solid;border-color:var(--grey)}
 .trait.prod b{font-weight:600;color:var(--text)}
-.trait .dot{display:inline-block;width:6px;height:6px;color:var(--ok);margin:0 5px 1px 0}
+.trait .dot{display:inline-block;width:6px;height:6px;padding:0;color:var(--ok);margin:0 5px 1px 0}
 .trait:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;border-radius:6px}
 @media (hover:hover){.trait:hover span{color:var(--text)}}
 #more{height:1px}
