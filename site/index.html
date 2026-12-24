@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Le navigateur refuse ce qui ne vient pas d'ici, et tout script : la page n'en a aucun (tests/test_site.py). -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Atboard : ton projet avance avec plusieurs agents, sur ta machine</title>
+<meta name="description" content="Un tableau de bord libre à installer sur ta machine, pour faire travailler plusieurs agents de code sur ton dépôt git. Tu suis depuis ton téléphone, et c'est toi qui fusionnes.">
+<meta name="theme-color" content="#f5f3ef" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#121110" media="(prefers-color-scheme: dark)">
+<link rel="canonical" href="https://atboard.app/">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="fr_FR">
+<meta property="og:url" content="https://atboard.app/">
+<meta property="og:title" content="Atboard : ton projet avance avec plusieurs agents, sur ta machine">
+<meta property="og:description" content="Une tâche, une conversation, un worktree, une branche. Et c'est toi qui fusionnes. Libre et auto-hébergé.">
+<meta property="og:image" content="https://atboard.app/images/partage.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Atboard : une tâche = une conversation = un worktree = une branche. Et c'est toi qui fusionnes.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="icone.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="images/icone-180.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="saut" href="#contenu">Aller au contenu</a>
+<header class="tete">
+  <a class="marque" href="./" aria-label="Atboard, haut de la page"><svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true"><rect class="fond" width="32" height="32" rx="8"/><g class="barres"><rect x="7" y="8" width="5" height="16" rx="1.5"/><rect x="13.5" y="8" width="5" height="11" rx="1.5"/><rect x="20" y="8" width="5" height="7" rx="1.5"/></g></svg>Atboard</a>
+  <nav aria-label="Dans la page"><a class="large" href="#demonstration">Démonstration</a><a class="large" href="#fonctions">Fonctions</a><a href="#installer">Installer</a><a href="https://github.com/MC-Quentin/atboard">GitHub</a></nav>
+</header>
+
+<main id="contenu">
+  <section class="ouverture">
+    <div class="dit">
+      <h1>Fais avancer ton projet avec plusieurs agents, sur ta machine.</h1>
+      <p class="chapeau">Atboard est un tableau de bord que tu installes chez toi. Tu écris une consigne, un agent comme Claude Code ou Codex la mène sur ton dépôt git. Tu suis depuis ton téléphone, et c'est toi qui fusionnes.</p>
+      <p class="gestes"><a class="bouton" href="https://github.com/MC-Quentin/atboard">Voir sur GitHub</a><a href="#installer">Installer Atboard</a></p>
+      <p class="note">Logiciel libre (MIT), version jeune, interface en français.</p>
+    </div>
+    <div class="scene">
+      <div class="ordi"><picture><source srcset="images/ordinateur-sombre.webp" media="(prefers-color-scheme: dark)"><img src="images/ordinateur-clair.webp" width="2040" height="1245" alt="Atboard sur un ordinateur, en trois colonnes : les tâches en cours, l'arbre des branches, l'historique des commits et des PR."></picture></div>
+      <div class="tel"><picture><source srcset="images/taches-sombre.webp" media="(prefers-color-scheme: dark)"><img src="images/taches-clair.webp" width="780" height="1520" alt="Atboard sur un téléphone : les comptes et la machine en haut, puis les tâches en cours. L'une attend une réponse, avec sa question et un bouton Répondre."></picture></div>
+    </div>
+  </section>
+
+  <section class="idee">
+    <h2>Un tableau de bord, pas un éditeur de code</h2>
+    <div class="colonnes">
+      <p>Tu gardes un VS Code Server ouvert surtout pour tes agents ? Atboard est une autre façon de faire, qui se veut plus légère en mémoire. Tu confies le travail, tu le relis, tu décides.</p>
+      <p>Chaque tâche a sa conversation, son worktree et sa branche. Plusieurs agents avancent donc en même temps, chacun dans son dossier, sans se marcher dessus.</p>
+    </div>
+  </section>
+
+  <!-- Dessinée comme l'arbre de l'outil : la branche part de `main` à la première étape et y revient à la dernière (style.css). -->
+  <section class="demo" id="demonstration">
+    <h2>Une tâche, du début à la fin</h2>
+    <ol class="branche">
+      <li><div><h3>Tu écris une consigne</h3><p>Tu choisis le compte et le modèle, tu joins un fichier au besoin.</p></div>
+        <div class="tel"><picture><source srcset="images/consigne-sombre.webp" media="(prefers-color-scheme: dark)"><img src="images/consigne-clair.webp" width="780" height="1520" loading="lazy" alt="La fiche « Nouvelle tâche » : trois comptes au choix avec ce qu'il leur reste, et une consigne qui demande un export CSV de la liste."></picture></div></li>
+      <li><div><h3>L'agent travaille</h3><p>Dans un worktree neuf. Tu vois ce qu'il fait, tu lui écris, tu l'arrêtes.</p></div>
+        <div class="tel"><picture><source srcset="images/travail-sombre.webp" media="(prefers-color-scheme: dark)"><img src="images/travail-clair.webp" width="780" height="1520" loading="lazy" alt="La conversation de la tâche : l'agent explique ce qu'il fait, écrit les essais de l'export, et un sous-agent cherche où vivent les filtres."></picture></div></li>
+      <li><div><h3>Il te demande, tu réponds</h3><p>Avec Claude Code, ses questions et ses demandes d'autorisation arrivent sur la page.</p></div>
+        <div class="tel"><picture><source srcset="images/question-sombre.webp" media="(prefers-color-scheme: dark)"><img src="images/question-clair.webp" width="780" height="1520" loading="lazy" alt="L'agent demande où ranger les derniers exports et propose deux réponses, plus une réponse libre."></picture></div></li>
+      <li><div><h3>C'est toi qui décides</h3><p>Une PR se fusionne, un petit changement se pose sur <code>main</code> en un commit. Toujours à ton geste.</p></div>
+        <div class="tel"><picture><source srcset="images/decision-sombre.webp" media="(prefers-color-scheme: dark)"><img src="images/decision-clair.webp" width="780" height="1520" loading="lazy" alt="La fenêtre de fusion de la PR 45 : CI réussie, relecture faite, risque faible, quatre fichiers, et le bouton Fusionner."></picture></div></li>
+    </ol>
+  </section>
+
+  <section class="fonctions" id="fonctions">
+    <h2 class="cache">Ce que fait Atboard</h2>
+    <article class="large">
+      <div><h3>Tout le dépôt sous les yeux</h3><p>L'arbre des branches et l'historique défilent ensemble : ce qui est en cours, ce qui est fusionné, et la CI de chaque PR.</p></div>
+      <div class="vue"><picture><source srcset="images/arbre-sombre.webp" media="(prefers-color-scheme: dark)"><img src="images/arbre-clair.webp" width="1308" height="861" loading="lazy" alt="L'arbre des branches à gauche, l'historique des commits et des PR à droite, chaque commit à la même hauteur des deux côtés."></picture></div>
+    </article>
+    <article>
+      <div class="vue"><picture><source srcset="images/points-sombre.webp" media="(prefers-color-scheme: dark)"><img src="images/points-clair.webp" width="780" height="796" loading="lazy" alt="Les points d'une relecture : deux corrigés sur cinq, un point mineur et un point important, chacun avec un bouton Corriger."></picture></div>
+      <div><h3>Un autre regard, à la demande</h3><p>Demande une relecture au compte de ton choix, en lecture seule. Chaque point relevé se confie à l'agent d'un geste.</p></div>
+    </article>
+    <article>
+      <div class="vue"><picture><source srcset="images/conso-sombre.webp" media="(prefers-color-scheme: dark)"><img src="images/conso-clair.webp" width="780" height="1020" loading="lazy" alt="Le détail d'un compte : ses limites des cinq heures et de la semaine, le rythme prévu, et la consommation sur 24 heures et sur 7 jours."></picture></div>
+      <div><h3>Tu sais où en sont tes comptes</h3><p>Les limites et les jetons, par compte, par tâche et par jour. Pour Claude, un coût estimé au prix de l'API, qui n'est pas une facture.</p></div>
+    </article>
+    <p>Et aussi : une page que tu ranges à ta façon, des annonces sur Discord si tu veux, et l'aperçu d'un commit avant de le fusionner, si tu écris pour ton projet le petit module qui le sert.</p>
+    <p class="note">Ce sont de vraies captures de l'outil, avec un projet et des chiffres inventés.</p>
+  </section>
+
+  <section class="agents" id="agents">
+    <h2>Tes agents, avec tes comptes</h2>
+    <p class="chapeau">Atboard lance les programmes officiels, où tu t'es connecté toi-même. Il ne lit, ne garde et ne transmet aucun de leurs identifiants.</p>
+    <ul>
+      <li><h3>Claude Code</h3><p class="sorte oui">Essayé pour de vrai</p><p>Piloté par son terminal. Ses questions se répondent depuis la page.</p></li>
+      <li><h3>Codex</h3><p class="sorte oui">Essayé pour de vrai</p><p>Un message à la fois, sans question en cours de route.</p></li>
+      <li><h3>Vibe</h3><p class="sorte">Pas encore essayé pour de vrai</p><p>Seulement devant un faux programme. Attends-toi à des écarts.</p></li>
+      <li><h3>Antigravity</h3><p class="sorte">Pas encore essayé pour de vrai</p><p>Seulement devant un faux programme. Attends-toi à des écarts.</p></li>
+    </ul>
+    <p class="note">Projet indépendant, sans aucun lien avec Anthropic, OpenAI, Mistral AI, Google, GitHub ou Microsoft.</p>
+  </section>
+
+  <section class="etat" id="etat">
+    <h2>À savoir avant de l'installer</h2>
+    <dl>
+      <div><dt>C'est une version jeune</dt><dd>L'outil sert chaque jour à son premier utilisateur. Il n'a pas encore vécu ailleurs.</dd></div>
+      <div><dt>L'installation reste à éprouver</dt><dd>Elle n'a été jouée qu'à blanc et par les tests. Attends-toi à des défauts, et signale-les.</dd></div>
+      <div><dt>Une mise à jour de Claude Code peut le casser</dt><dd>Il passe par son terminal, qui n'est pas une interface promise.</dd></div>
+      <div><dt>Tout tourne en root, les agents compris</dt><dd>Une machine dédiée est préférable.</dd></div>
+      <div><dt>L'accès, tu le protèges à ta façon</dt><dd>Par un réseau privé ou autrement. Soigne-le : qui entre en propriétaire peut faire tourner ce qu'il veut sur ta machine. La page demande une session, par un mot de passe ou par la connexion de ton projet.</dd></div>
+    </dl>
+  </section>
+
+  <section class="installer" id="installer">
+    <div>
+      <h2>L'essayer sur ta machine</h2>
+      <p>Commence à blanc : l'installation dit ce qui manque et ce qu'elle ferait, sans rien changer.</p>
+      <p class="gestes"><a class="bouton" href="https://github.com/MC-Quentin/atboard#installer-pas-%C3%A0-pas">Installer, pas à pas</a><a href="https://github.com/MC-Quentin/atboard/blob/main/MODE_EMPLOI.md">Lire le mode d'emploi</a></p>
+    </div>
+    <pre tabindex="0" role="region" aria-label="Les premières commandes"><code>git clone https://github.com/MC-Quentin/atboard
+cd atboard
+mkdir -p /etc/atboard
+cp installation/reglages.exemple.toml \
+  /etc/atboard/mon-projet.toml
+
+<i># remplis le début du fichier, puis, à blanc :</i>
+./install.sh --nginx --a-blanc \
+  --config /etc/atboard/mon-projet.toml</code></pre>
+    <p class="faut"><strong>Il te faut</strong> une machine Linux avec systemd où tu es root, Python 3.11, git, tmux, <code>gh</code> et nginx ; Claude Code et ton abonnement ; un projet sur GitHub dont la branche principale s'appelle <code>main</code> ; un nom de domaine.</p>
+  </section>
+</main>
+<footer>
+  <p>Atboard, logiciel libre sous <a href="https://github.com/MC-Quentin/atboard/blob/main/LICENSE">licence MIT</a>. <a href="https://github.com/MC-Quentin/atboard/issues">Signaler un défaut</a> ou, en privé, <a href="https://github.com/MC-Quentin/atboard/blob/main/SECURITY.md">une faille</a>.</p>
+</footer>
+</body>
+</html>

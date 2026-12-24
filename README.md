@@ -11,7 +11,7 @@ tâches avancent en même temps, chacune dans son dossier, sans se marcher dessu
 Atboard est un logiciel libre (licence MIT), écrit en Python avec sa seule bibliothèque standard. Il s'installe sur
 ta machine, pour ton projet, avec tes comptes.
 
-*English: [README.en.md](README.en.md). L'interface et la documentation sont en français.*
+*La page de présentation : <https://atboard.app>. English: [README.en.md](README.en.md). L'interface et la documentation sont en français.*
 
 ## État
 
