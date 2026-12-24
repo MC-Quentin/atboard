@@ -4,24 +4,16 @@
 // case disparaît. Il s'adapte à la largeur de SA case (`@container widget`), jamais à celle de l'écran.
 import { logerArbre } from './arbre.js';
 import { $, esc, toast } from './base.js';
-import { COMPTES, NOM_MACHINE, NOMS, OUTIL, cle } from './reglages.js';
+import { OUTIL, cle } from './reglages.js';
 
 // Une taille est un nombre de colonnes. La hauteur suit le contenu, arrondie aux lignes de la grille.
 const TAILLES = { p: [1, 'P', 'Petit'], m: [2, 'M', 'Moyen'], g: [4, 'G', 'Grand'], x: [8, 'XL', 'Très grand'], t: [12, 'XXL', 'Toute la largeur'] };
 const ECRANS = { telephone: 4, tablette: 8, ordinateur: 12 }; // leurs colonnes, par blocs de quatre
 const BLOC = 4;
 
-// Les carrés : un par compte de l'installation, puis la machine. D'origine ils remplissent leurs rangées ; ceux qui restent
-// s'élargissent. Sur un téléphone et une tablette, quatre par rangée. Sur un ordinateur, le dernier bloc est pour main : ils se
-// partagent 8 colonnes, ou 20 s'ils sont plus de quatre, et les trois listes commencent toutes à la même hauteur, sans trou.
-const CARRES = [...COMPTES.map((c) => [`compte-${c}`, NOMS[c]]), ['machine', NOM_MACHINE]];
-const reste = ['', 'ppmmm', 'mm', 'ppm'][CARRES.length % 4].slice(-CARRES.length);
-const part = 8 + 12 * Math.max(0, Math.ceil((CARRES.length - 4) / 6)), moyens = 2 * CARRES.length - part / 2; // les autres sont grands
-const carre = (i) => { const t = reste[i - CARRES.length + reste.length] || 'p'; return t + { p: 'm', m: 'g' }[t] + (i < moyens ? 'm' : 'g'); };
-
 // Dans l'ordre d'origine : son nom, les tailles où il se lit, et celle qu'il prend d'abord sur chacun des trois écrans.
 const WIDGETS = {
-  ...Object.fromEntries(CARRES.map(([id, nom], i) => [id, [nom, 'pmg', carre(i)]])),
+  bandeau: ['Visualisations', 'gxt', 'gxx'], // les comptes, la machine, leurs graphiques : js/bandeau.js
   main: ['main', 'mgx', OUTIL ? 'mgm' : 'gxg'], // l'outil partage sa ligne ; sans lui, main la prend
   outil: ['Atboard', 'mgx', 'mgm'],
   apercu: ['Aperçu', 'gxt', 'gxt'],
@@ -31,16 +23,13 @@ const WIDGETS = {
 };
 const LONGS = ['encours', 'arbre', 'historique']; // des listes, qui défilent dans leur case quand l'écran est grand
 const AVANT = { apercu: 'x', encours: 'x' }; // leur taille d'origine sur un ordinateur quand l'arbre n'avait pas sa case
-const LIGNE = 36, ECART = 12, MINI = 8; // celles de grille.css, en pixels ; sous MINI lignes, une liste ne se lit plus
+const LIGNE = 36, ECART = 12, MINI = 8, BANDE = 2; // celles de grille.css, en pixels ; sous MINI lignes, une liste ne se lit plus ; ce que prend la bande
 const MARGE = 20; // sous la dernière case, quand la page tient dans l'écran
-
-$('#grille').insertAdjacentHTML('afterbegin', COMPTES.map((c) => `<section class="widget plein" data-widget="compte-${esc(c)}" aria-label="${esc(NOMS[c])}"><div class="corps"></div></section>`).join(''));
 
 const ecran = () => (window.innerWidth >= 1024 ? 'ordinateur' : window.innerWidth >= 640 ? 'tablette' : 'telephone');
 const caseDe = (id) => $(`[data-widget="${id}"]`);
 const montree = (w) => !!$('.corps', w).firstChild;
-// Celles qui tiennent sur cet écran ; un carré s'arrête à la demi-rangée, il n'aurait rien à mettre de plus.
-const taillesDe = (id, e) => [...WIDGETS[id][1]].filter((t) => TAILLES[t][0] <= ECRANS[e] / (CARRES.some((x) => x[0] === id) ? 2 : 1));
+const taillesDe = (id, e) => [...WIDGETS[id][1]].filter((t) => TAILLES[t][0] <= ECRANS[e]); // celles qui tiennent sur cet écran
 
 // ── Le rangement : [[widget, taille], …] dans l'ordre, un par écran, gardé dans ce navigateur ─────────────────────────────────
 const gardes = () => { try { return JSON.parse(localStorage.getItem(cle('widgets'))) || {}; } catch { return {}; } };
@@ -75,10 +64,10 @@ function poser() { // l'ordre du document est celui qu'on voit : le clavier et u
   caler();
 }
 
-// Sans les données, la machine se montre seule au-dessus, avec ce qu'elle déroule ; dès qu'elles arrivent, elle prend sa case.
+// Sans les données, la bande se montre seule au-dessus, avec la machine et ce qu'elle déroule ; dès qu'elles arrivent, elle prend sa case.
 export function loger() {
   const seule = $('#content').hidden;
-  if (seule) $('#avant').append(caseDe('machine'), $('#deroule'));
+  if (seule) $('#avant').append(caseDe('bandeau'), $('#deroule'));
   else if ($('#avant').firstChild) { $('#grille').append(...$('#avant').children); poser(); }
   $('#avant').hidden = !seule;
 }
@@ -113,7 +102,7 @@ function placer(vues) {
   return places;
 }
 
-// Le détail d'un carré, sous sa rangée et de toute sa largeur : ce qui suit descend d'un bloc.
+// Le détail qu'une tuile déroule, sous la rangée de la bande et de toute la largeur : ce qui suit descend d'un bloc.
 function derouler(places) {
   const d = $('#deroule'), n = ECRANS[ici], p = places.find((x) => $('.agent[aria-expanded="true"]', x.w));
   if (!p) return;
@@ -143,7 +132,7 @@ export function caler() {
   if (ici === 'telephone') return; // la hauteur de chaque rangée suffit
   const libres = places.filter((p) => !p.w.classList.contains('boite')), rangees = {};
   for (const p of libres) { // celles d'une même rangée ont la même hauteur : pas de trou sous l'une d'elles
-    p.haut = lignes($('.corps', p.w).offsetHeight);
+    p.haut = p.w.dataset.widget === 'bandeau' ? BANDE : lignes($('.corps', p.w).offsetHeight); // ses tuiles prennent la hauteur de leur rangée : la mesurer la figerait
     if (!deborde(p.w)) rangees[p.y] = Math.max(p.haut, rangees[p.y] || 2);
   }
   for (const p of libres) { const n = deborde(p.w) ? p.haut : rangees[p.y]; noter(p.w, '--lignes', range ? Math.min(4, Math.max(3, n)) : n); }

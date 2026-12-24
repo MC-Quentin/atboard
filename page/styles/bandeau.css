@@ -1,0 +1,72 @@
+/* La bande du haut : des tuiles côte à côte, qui défilent de côté (js/bandeau.js). --case : la largeur d'une petite. */
+[data-widget="bandeau"]>.corps{position:relative;height:100%}
+/* Elle déborde de sa case jusqu'au bord de l'écran, et laisse leur ombre aux tuiles, que son défilement couperait */
+#vues{--case:108px;display:flex;gap:var(--ecart,10px);height:calc(100% + 30px);margin:-4px -12px -26px;padding:4px 12px 26px;overflow:auto hidden;scroll-padding-inline:12px;scroll-snap-type:x proximity;overscroll-behavior-x:contain;overflow-anchor:none;scrollbar-width:none}
+#vues::-webkit-scrollbar{display:none}
+/* À côté d'une autre case, ce qui sort s'efface dans l'écart ; sur un téléphone, c'est le bord de l'écran qui coupe */
+@media (min-width:640px){#vues{--case:144px;mask-image:linear-gradient(90deg,transparent,#000 12px,#000 calc(100% - 12px),transparent)}}
+@media (prefers-reduced-motion:no-preference){#vues{scroll-behavior:smooth}}
+.visu,.plus-visu{flex:1 0 var(--case);min-width:0;min-height:84px;border-radius:var(--r);scroll-snap-align:start}
+.visu{max-width:calc(1.5*var(--case));background:var(--surface);box-shadow:var(--shadow);container:widget/inline-size}
+.visu.large{flex:2 0 calc(2*var(--case) + var(--ecart,10px));max-width:calc(3*var(--case) + var(--ecart,10px))}
+.visu:empty{display:none}
+.visu>.agent{height:100%;justify-content:space-between}
+/* Déroulée, c'est sa case qui est cernée ; saturée, la machine se voit de loin */
+.visu:has(>.agent[aria-expanded="true"]){box-shadow:inset 0 0 0 2px var(--accent)}
+.visu:has(>.agent.vps.ko){outline:2px solid var(--ko);outline-offset:-2px}
+/* La dernière : en ajouter une */
+.plus-visu{display:grid;place-items:center;flex:0 0 84px;padding:0;border:2px dashed color-mix(in srgb,var(--muted) 45%,transparent);background:none;color:var(--muted);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.plus-visu svg{width:26px;height:26px}
+.plus-visu:active{background:var(--surface-2)}
+.plus-visu:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media (hover:hover){.plus-visu:hover{border-color:var(--accent-ink);color:var(--accent-ink)}}
+/* À la souris : un bouton de chaque côté où il reste à voir */
+.glisse{position:absolute;top:50%;z-index:2;display:none;place-items:center;width:28px;height:28px;margin-top:-14px;padding:0;border:0;border-radius:50%;background:var(--surface);box-shadow:0 0 0 1px var(--line),0 3px 14px rgba(0,0,0,.18);color:var(--text);cursor:pointer}
+.glisse[data-sens="-1"]{left:-16px}.glisse[data-sens="1"]{right:-12px} /* sur la marge des tuiles, pas sur leurs chiffres */
+.glisse svg{width:14px;height:14px}
+@media (hover:hover){.glisse{display:grid}}
+/* Une tuile large : sa tête, ses chiffres, son dessin */
+.agent.long{gap:3px}
+.agent.long .k .nom{margin-right:auto}
+.agent .total{font-size:14px;font-weight:600;color:var(--text);font-variant-numeric:tabular-nums}
+.agent .courbe{flex:1 1 0;width:100%;height:0;min-height:0;margin:2px 0 0;overflow:visible}
+.agent[aria-expanded="true"] .courbe{transform:none}
+.courbe path{fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.courbe .s1{stroke:var(--p1)}.courbe .s2{stroke:var(--p2)}
+.cles{display:flex;gap:12px;min-width:0;overflow:hidden;font-size:12px;white-space:nowrap;color:var(--muted);font-variant-numeric:tabular-nums}
+.cles>span{display:inline-flex;align-items:center;gap:5px}
+.cles b{font-weight:600;color:var(--text)}
+.cles i{flex:none;width:10px;height:3px;border-radius:2px}
+@container widget (max-width:240px){.cles{gap:5px;font-size:11px;letter-spacing:-.02em}.cles>span{gap:3px}.cles i{width:6px}}
+.barres{flex:1;display:flex;align-items:flex-end;gap:2px;width:100%;min-height:0;border-bottom:1px solid var(--line)}
+.barres i{flex:1;border-radius:3px 3px 0 0;background:var(--accent-ink)}
+.fenetres{display:grid;gap:5px;width:100%;font-size:12px;font-variant-numeric:tabular-nums}
+.fenetres>span{--c:var(--accent-ink);display:grid;grid-template-columns:54px minmax(0,1fr) 40px;align-items:center;gap:8px;color:var(--muted)}
+.fenetres>.wait{--c:var(--wait)}.fenetres>.ko{--c:var(--ko)}
+.fenetres b{font-weight:600;text-align:right;color:var(--text)}
+.fenetres .jauge{grid-column:auto;margin:0}
+.agent.vieux .fenetres{opacity:.55}
+/* Le grand graphique de la charge, au-dessus de ce qui tourne */
+#charge:not(:empty){margin-bottom:var(--ecart,10px);padding:14px 16px 6px;border-radius:var(--r);background:var(--surface);box-shadow:var(--shadow)}
+.tete-charge{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 16px}
+.tete-charge h4{margin:0;font-size:15px;font-weight:600}
+.plan{position:relative;height:150px;margin:14px 38px 0 0;border-bottom:1px solid var(--line);touch-action:pan-y;background:linear-gradient(var(--line),var(--line)) 0 0/100% 1px no-repeat,linear-gradient(var(--line),var(--line)) 0 50%/100% 1px no-repeat}
+.plan:focus-visible{outline:2px solid var(--accent);outline-offset:4px;border-radius:4px}
+.plan+.bornes{margin-right:38px}
+.plan>small{position:absolute;right:-38px;font-size:11px;line-height:14px;transform:translateY(-50%);color:var(--muted);font-variant-numeric:tabular-nums}
+.plan .courbe{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.plan u{position:absolute;top:0;bottom:0;width:1px;background:var(--muted)}
+.plan .infobulle{bottom:auto;top:4px;min-width:0;pointer-events:none}
+.plan .infobulle i{width:12px;height:3px}
+#charge details{margin-top:6px}
+#charge summary{display:flex;align-items:center;min-height:36px;font-size:13px;color:var(--muted);cursor:pointer}
+#charge .conso-table{margin-bottom:10px;font-size:13px}
+/* La fiche du « + » */
+.qui-visu{flex:none;display:grid;place-items:center;width:40px;color:var(--muted)}
+.qui-visu svg{width:20px;height:20px}
+.rang .gestes{flex:none;display:flex;margin-right:-10px}
+.rang .gestes .icon-btn{width:40px;color:var(--muted)}
+.rang .gestes .icon-btn:disabled{opacity:.3;cursor:default}
+.rang .gestes svg,.rang[data-bande] .fin svg{width:18px;height:18px}
+.rang[data-bande] .fin{display:grid;color:var(--accent-ink)}
+.rang[data-bande]:focus-visible{outline-offset:-2px}

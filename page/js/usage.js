@@ -1,6 +1,7 @@
 // Le volet « Utilisation » des réglages : ce que chaque compte a consommé, jour après jour, et par où c'est passé. Un graphe par
 // compte, chacun à son échelle : leurs unités diffèrent (un coût équivalent API pour Claude, des jetons ailleurs, ou quand aucun
 // des modèles de la période n'a de prix ici).
+import { renderAgents } from './bandeau.js';
 import { $, esc, fail, num } from './base.js';
 import { marque } from './conso.js';
 import { attendre } from './parametres.js';
@@ -10,14 +11,15 @@ import { dayMonth, dollars, jetons, rel } from './textes.js';
 
 const PARTS = [['taches', 'Tâches'], ['relectures', 'Relectures et points'], ['autres', 'Hors de ce projet']];
 const DUREES = [7, 30, 90];
-let lu = null, duree = 30; // la dernière réponse ; combien de jours
+const TUILE = 14, GARDE = 600000; // les jours d'une tuile de la bande ; elle se relit toutes les dix minutes
+let lu = null, demande = 0, duree = 30; // la dernière réponse, quand elle a été demandée ; combien de jours
 
 const quand = (jour) => new Date(`${jour}T12:00:00`).getTime() / 1000;
 const cleDe = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-function joursJusqua(dernier) { // les jours montrés, le plus ancien d'abord : ceux où rien n'a tourné en sont
+function joursJusqua(dernier, combien = duree) { // les jours montrés, le plus ancien d'abord : ceux où rien n'a tourné en sont
   const d = new Date(`${dernier}T12:00:00`);
-  d.setDate(d.getDate() - duree);
-  return Array.from({ length: duree }, () => { d.setDate(d.getDate() + 1); return cleDe(d); });
+  d.setDate(d.getDate() - combien);
+  return Array.from({ length: combien }, () => { d.setDate(d.getDate() + 1); return cleDe(d); });
 }
 const rond = (v) => { const p = 10 ** Math.floor(Math.log10(v)); return [1, 2, 5, 10].map((k) => k * p).find((x) => x >= v); }; // le haut de l'échelle
 
@@ -45,6 +47,22 @@ function compteHtml(compte, jours) {
     <div class="bornes"><small>${dayMonth(quand(jours[0]))}</small><small>Aujourd'hui</small></div>
     <details><summary>Chiffres</summary><table class="conso-table"><thead><tr><td></td>${PARTS.map(([, nom]) => `<th scope="col">${esc(nom)}</th>`).join('')}</tr></thead><tbody>${l.filter((x) => x.total[0]).reverse().map((x) =>
     `<tr><th scope="row">${dayMonth(quand(x.jour))}</th>${cellules(x)}</tr>`).join('')}</tbody></table></details></section>`;
+}
+
+// La tuile d'un compte dans la bande : ses quatorze jours, sans leurs parts ; la toucher ouvre ce volet.
+export function usageTile(compte) {
+  const l = lu ? lire(compte, joursJusqua(lu.jour, TUILE)) : [], i = enCout(compte, l) ? 1 : 0, total = l.reduce((s, x) => s + x.total[i], 0), max = Math.max(0, ...l.map((x) => x.total[i]));
+  const somme = !lu ? '—' : `${i && l.some((x) => x.sansPrix) ? '> ' : ''}${i ? dollars(total) : jetons(total)}`;
+  return `<button class="agent long" data-act="usage" aria-label="${esc(`Consommation de ${NOMS[compte]}, ${TUILE} jours : ${somme}`)}"><span class="k">${marque(compte)}<span class="nom">${TUILE} jours</span><b class="total">${somme}</b></span><span class="barres">${l.map((x) =>
+    `<i style="height:${max ? ((100 * x.total[i]) / max).toFixed(1) : 0}%"></i>`).join('')}</span></button>`;
+}
+
+export async function refreshUsage() { // pour les tuiles ; un échec se retente dans une minute
+  if (document.hidden || Date.now() - demande < GARDE) return;
+  demande = Date.now();
+  const r = await api('usage').catch(() => null);
+  if (r && r.ok) lu = r.body; else demande += 60000 - GARDE;
+  renderAgents();
 }
 
 function rendre() {

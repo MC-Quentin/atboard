@@ -1,8 +1,9 @@
 // Le service : demander, relire au bon rythme, dire quand il ne répond pas.
 import { checkPending, renderApercu } from './apercu.js';
+import { renderAgents } from './bandeau.js';
 import { $, esc } from './base.js';
 import { apercus, enPreparation, plusieurs } from './branches.js';
-import { render, renderAgents } from './cartes.js';
+import { render } from './cartes.js';
 import { AP, asked, askedMin, D, poserAP, poserAsked, poserD } from './etat.js';
 import { closeSheet } from './fiche.js';
 import { loger } from './grille.js';

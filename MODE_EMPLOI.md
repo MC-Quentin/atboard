@@ -382,7 +382,7 @@ remise à zéro. Ton projet ajoute ses propres consignes de relecture par `[rele
 ## Organiser la page
 
 La page est une grille, sur toute la largeur de l'écran : quatre colonnes sur un téléphone, huit sur une tablette, douze sur un
-ordinateur. Chaque compte, la machine, `main`, Atboard, l'aperçu, les tâches en cours et l'historique y ont leur case, et sur un
+ordinateur. La bande des visualisations, `main`, Atboard, l'aperçu, les tâches en cours et l'historique y ont leur case, et sur un
 ordinateur l'arbre a la sienne. Une petite (P) prend une colonne, une moyenne (M) deux, une grande (G) quatre, une très grande (XL)
 huit, et XXL toute la largeur ; sa hauteur suit ce qu'elle montre.
 
@@ -396,7 +396,7 @@ Le rangement est gardé dans ce navigateur, un par sorte d'écran : celui de l'o
 
 ## La consommation
 
-Le bandeau du haut montre un carré par compte : la part de la semaine déjà prise, ses sessions ouvertes, sa limite
+La bande du haut défile de côté. D'origine, elle montre un carré par compte : la part de la semaine déjà prise, ses sessions ouvertes, sa limite
 des 5 heures. Le toucher déroule ses limites, ce qu'il a consommé sur 24 heures et sur 7 jours, modèle par modèle,
 et ses tâches en cours. Chaque tâche garde ses propres chiffres.
 
@@ -421,7 +421,11 @@ tâches, les relectures et points, et le reste, fait avec ce compte en dehors de
 « Chiffres » les donne tous. L'outil garde ces jours quatre cents jours ; avant la première mise en service, il n'a que ce
 que les journaux des programmes portent encore.
 
-Le carré de la machine dit « Calme », « Chargée » ou « Saturée », et déroule ce qui y tourne.
+Le carré de la machine dit « Calme », « Chargée » ou « Saturée ». À côté, « Charge » trace son processeur et sa mémoire sur 24 heures. L'un et
+l'autre déroulent le graphique en grand et ce qui tourne. La courbe se remplit à partir de la mise en service, un point toutes les cinq minutes.
+
+La dernière case, « + », ajoute une visualisation, en change l'ordre ou en retire une. Pour chaque compte : ses sessions, ses limites en jauges,
+sa consommation des quatorze derniers jours. Pour la machine : son état du moment, sa charge. Ce choix est gardé dans ce navigateur.
 
 ## Mesurer ce que ton projet consomme
 

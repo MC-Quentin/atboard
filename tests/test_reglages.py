@@ -292,7 +292,7 @@ class Chargeur(unittest.TestCase):
         sans, avec = charger(PROJET), charger(PROJET, **essai)
         self.assertEqual((avec["ESSAI"], avec["ORIGIN"], avec["APP_SERVIE"], avec["SOCKET_PAGE"], avec["SOCKET_MACHINE"], avec["ATBOARD"], avec["TRAITEMENTS"]), (True, *essai.values()))
         differents = {nom for nom in sans if sans[nom] != avec[nom] and nom != "CONFIG"}
-        self.assertEqual(differents, {"ESSAI", "ORIGIN", "APP_SERVIE", "SOCKET_PAGE", "SOCKET_MACHINE", "ATBOARD", "TRAITEMENTS"})  # ni l'adresse de la page, ni l'état
+        self.assertEqual(differents, {"ESSAI", "ORIGIN", "APP_SERVIE", "SOCKET_PAGE", "SOCKET_MACHINE", "ATBOARD", "TRAITEMENTS", "CHARGE"})  # ni l'adresse de la page, ni l'état
 
 
 # ── Les unités ─────────────────────────────────────────────────────────────────────────────────

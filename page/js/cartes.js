@@ -1,24 +1,22 @@
-// Les cartes : les comptes, main, une par branche, et où en est chacune.
+// Les cartes : main, une par branche, et où en est chacune.
 import { renderApercu, voirHtml } from './apercu.js';
 import { L, renderGraph } from './arbre.js';
+import { renderAgents } from './bandeau.js';
 import { $, esc, num } from './base.js';
 import { aFaire, agentDe, attendMoi, attentesDe, auTravail, blockingOf, bloquants, canWrite, contributeurs, convOf, isPreviewed, mergeable, neeLe, openOf, plusieurs, pointsOf, posable, proprio, sessionLive, terminable, urlOf, voitDe, warmChip } from './branches.js';
 import { franc, GENRES } from './attente.js';
-import { compteOuvert, niveau, renderCompte, VIEUX } from './comptes.js';
 import { coutTexte, marque, neufs, sansCout } from './conso.js';
 import { D } from './etat.js';
 import { refreshFiche } from './fiche.js';
 import { merging } from './fusion.js';
-import { caler } from './grille.js';
 import { ICON } from './icones.js';
 import { livraisonDite } from './livraison.js';
-import { machineTile, renderMachine, seul } from './machine.js';
 import { renderMiseAJour } from './miseajour.js';
 import { reelTexte } from './modele.js';
 import { renderOutil } from './outil.js';
 import { ouvertsHtml } from './ouverts.js';
 import { renderPastille } from './parametres.js';
-import { APERCU, APP, COMPTES, connecteurDe, CONNECTEURS, estClaude, PRETS, relecteur, RISK, RISQUE } from './reglages.js';
+import { APERCU, APP, relecteur, RISK, RISQUE } from './reglages.js';
 import { age, descOf, fullDate, hhmm, jetons, parseSubj, plural, rel, short, titleOf } from './textes.js';
 
 export function render() {
@@ -41,39 +39,6 @@ function renderAvis() {
   if (age > 180) out.push(`Données calculées ${rel(D.genere)}`);
   if (!proprio()) out.push('Lecture seule');
   $('#avis').innerHTML = out.length ? `<div class="chips" style="margin:0 0 12px">${out.map((x) => `<span class="chip wait">${esc(x)}</span>`).join('')}</div>` : '';
-}
-
-const carres = {}; // ce que chacun montre déjà
-function montrerCarre(id, h) {
-  if (carres[id] === h) return;
-  const el = $(`[data-widget="${id}"] .corps`), actif = el.contains(document.activeElement);
-  el.innerHTML = carres[id] = h;
-  if (actif) el.firstElementChild?.focus({ preventScroll: true });
-}
-
-export function renderAgents() {
-  const a = (!seul() && D.agents) || {}, c = a.comptes || {}, q = a.quotas || {}, now = Date.now() / 1000;
-  // Part de la semaine déjà utilisée ; le reste est dans le détail du compte.
-  const week = (k) => {
-    const x = q[k];
-    if (!x || x.semaine == null) return '';
-    const v = Math.round(num(x.semaine)), end = x.semaine_fin ? ` · remise à zéro ${fullDate(x.semaine_fin)}` : '';
-    const stale = now - x.releve > VIEUX;
-    return `<span class="w ${niveau(v)}${stale ? ' vieux' : ''}" title="Semaine${esc(end)}${stale ? esc(` · relevé ${rel(x.releve)}`) : ''}">${v}\u202f%</span>`;
-  };
-  const five = (k) => (q[k] && q[k].fenetre != null ? `5 h : ${Math.round(num(q[k].fenetre))}\u202f%` : '');
-  const tile = (cls, k, vit, v, sub) => `<button class="agent ${cls}" data-compte="${k}" aria-expanded="${k === compteOuvert()}" aria-controls="compte"><span class="k">${marque(k, vit ? '' : 'eteinte')}${week(k)}</span><span class="v">${v}</span><span class="s"><span>${sub}</span>${ICON.bas}</span></button>`;
-  for (const acc of COMPTES) { // ceux de l'installation, dans son ordre
-    const x = c[acc], limites = q[acc], plein = !!limites && (num(limites.fenetre) >= 100 || num(limites.semaine) >= 100), pret = PRETS.includes(acc);
-    montrerCarre(`compte-${acc}`, !x ? '' : estClaude(acc)
-      ? tile('', acc, x.serveur || !x.capacite, x.capacite ? `${num(x.sessions)}/${num(x.capacite)}` : num(x.sessions), five(acc) || 'sessions')
-      // Les autres n'ont ni places ni serveur : ce qu'ils font, ou ce qui les en empêche.
-      : tile(plein ? 'hot' : '', acc, pret, num(x.sessions) || (x.occupe ? 'relit' : plein ? 'épuisé' : pret ? 'libre' : '—'), five(acc) || (num(x.sessions) ? 'sessions' : esc((CONNECTEURS[connecteurDe(acc)] || {}).nom))));
-  }
-  montrerCarre('machine', machineTile());
-  renderCompte();
-  renderMachine();
-  caler(); // le détail passe sous le carré qu'on vient de toucher
 }
 
 function renderMain() {
