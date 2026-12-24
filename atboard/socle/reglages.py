@@ -356,6 +356,7 @@ RELECTURE_CONSIGNES = _lu("relecture", "consignes", "")
 # ── La machine ─────────────────────────────────────────────────────────────────────────────────
 
 MACHINE_NOM = _lu("machine", "nom", "Machine")  # le nom du carré de la machine, dans le bandeau de la page (court : « VPS »)
+VEILLE = _lu("machine", "veille", 12)  # heures sans rien dire avant qu'une session se ferme pour rendre sa mémoire ; 0 : jamais
 FUSEAU = _lu("machine", "fuseau", "")  # le fuseau des minuteurs à heure fixe (« Europe/Paris ») ; vide : l'heure de la machine
 # Les scripts du projet qui passent par le verrou des traitements lourds (machine/lourdes.py), par leur nom, et le libellé à
 # montrer tant qu'ils ATTENDENT leur tour : { "mes-tests.sh" = "tests : app" }. Le verrou pris, leur annonce compte seule.

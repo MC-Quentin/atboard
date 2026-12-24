@@ -41,8 +41,8 @@ réglages de sécurité de ton compte ChatGPT.
 
 **Depuis la page.** Le bouton « Tâche », en haut (« + » sur un téléphone), ouvre une fiche :
 
-- le titre est facultatif : l'agent le précisera. Sans titre, le nom de la tâche et de sa branche est tiré de la
-  première phrase de la consigne ;
+- le titre est facultatif. Sans lui, un petit modèle (Haiku) lit la consigne et nomme la tâche, en deux ou trois secondes et
+  pour une fraction de centime, sur le compte Claude choisi ([son nom](#le-nom-dune-tâche)) ;
 - avec plusieurs comptes, tu choisis celui qui travaille, quel que soit son connecteur ; la fiche dit ce qu'il lui reste de quota ;
 - le message est la consigne (de 10 à 12 000 caractères) ; tu peux y joindre des fichiers ;
 - le modèle et l'effort de réflexion se choisissent sous le message ; sans choix, ceux du compte, ou ceux que
@@ -61,6 +61,16 @@ atboard tache "Corrige le tri de la liste des clients" --titre "Tri de la liste 
 Les options : `--titre`, `--description`, `--nom`, `--compte`, `--modele`, `--effort`, et `--joindre <fichier>`, qui se
 répète.
 
+### Le nom d'une tâche
+
+Il se donne une fois, au lancement, et reste le même jusqu'au bout : sur sa carte, dans la fiche, dans `atboard taches`, et dans le
+nom de sa branche, de son worktree et de sa session. L'ouverture de la PR n'y change rien, et l'agent apprend ce nom pour le
+donner aussi à sa PR.
+
+Si aucun modèle ne peut le donner (un compte ChatGPT, Mistral ou Gemini, un quota épuisé, une réponse trop lente), la branche se
+nomme d'après la consigne, sans ses formules (« Peux-tu », « Est-ce qu'on peut »), et l'agent donne le titre, une seule fois. Pour
+renommer une tâche : `atboard decrire --titre "Le nouveau titre" --tache <nom>` ; sa branche garde son nom.
+
 **Depuis l'app Claude.** Chaque compte Claude a sur la machine un serveur Remote Control de Claude Code : dans l'app Claude de
 ce compte, tu ouvres une session sur la machine. Elle part elle aussi dans son propre worktree, et la page la montre.
 Elle ne se pilote pas depuis la page : voir plus bas.
@@ -69,8 +79,8 @@ Elle ne se pilote pas depuis la page : voir plus bas.
 le crée dans le dossier des worktrees, sur une branche `tache/<nom>` partie d'`origin/main`, y relie les fichiers de
 `[worktree] liens` et lance la commande de `[worktree] preparer`. À ta consigne, l'outil ajoute un paragraphe qui dit
 à l'agent ses règles : travailler sur sa branche, jamais sur `main` ; ouvrir une PR en brouillon, puis la passer
-prête ; attendre la CI par `atboard pr-attendre` ; te laisser fusionner ; dire d'abord ce qu'il change par
-`atboard decrire`. Les règles que ton projet se donne passent avant celles-là.
+prête ; attendre la CI par `atboard pr-attendre` ; te laisser fusionner ; dire d'abord en une phrase ce qu'il change
+par `atboard decrire`. Les règles que ton projet se donne passent avant celles-là.
 
 ## La suivre
 
@@ -85,6 +95,7 @@ Une carte dit qui la porte, son titre, où en est l'agent et où en est sa PR.
 | « Attend ses sous-agents », « Attend une commande » | il attend la fin de ce qu'il a lancé |
 | « Attend ta réponse », « Attend ton autorisation » | il t'attend : la carte montre sa demande |
 | « Agent disponible » | il a fini son tour |
+| « En veille » | rien ne s'y passait depuis douze heures : sa session s'est fermée pour rendre sa mémoire ; lui écrire la rouvre |
 | « Agent arrêté » | sa session est fermée ; lui écrire la rouvre |
 | « Agent ailleurs » | la branche n'a pas de worktree sur cette machine : elle vient d'ailleurs |
 
@@ -166,6 +177,15 @@ atboard reprendre tri-de-la-liste --consigne "Reprends où tu en étais." --comp
 
 Depuis la page, écrire à une tâche arrêtée suffit. Une conversation reprise garde son modèle ; l'outil lui repasse
 l'effort de sa dernière réponse. Après la fusion de sa PR, la conversation d'une tâche se ferme seule.
+
+Fermer une session arrête aussi ce que l'agent y avait laissé tourner à part (un serveur de développement, par exemple). Un
+conteneur ou un service de systemd qu'il a lancé n'est pas touché.
+
+**La veille.** Une session ouverte garde de 150 à 250 Mo, même quand l'agent n'a plus rien à faire. Après douze heures sans rien,
+elle se ferme seule ; la carte dit « En veille », garde la question qui l'attendait, et un message la rouvre là où elle en était.
+D'ici là, elle ne se suit plus dans l'app Claude. Reste ouverte celle qui travaille, attend une réponse à choix ou une autorisation,
+a un brouillon dans sa saisie, ou a laissé tourner un programme. La durée se règle : `[machine] veille`, en heures (`0` : jamais).
+`atboard veille` montre lesquelles se fermeraient maintenant.
 
 ## Changer de compte en cours de route
 
@@ -313,7 +333,7 @@ Deux choses à ne pas confondre :
 - les **limites** viennent du programme de chaque compte, qui les connaît ;
 - le **coût** est un « équivalent API » : les jetons lus dans les journaux, multipliés par les prix publics de l'API.
   Ce n'est pas une facture, et un abonnement ne se paie pas ainsi. Un modèle dont le prix n'est pas dans la table de
-  l'outil compte pour ses jetons seulement ; les comptes ChatGPT, Mistral et Gemini aussi.
+  l'outil montre ses jetons à la place du coût, et « > 12 $ » dit qu'une part de la somme n'a pas de prix ; les comptes ChatGPT, Mistral et Gemini aussi.
 
 **Dans le temps** : « Réglages », « Utilisation ». Un graphe par compte, sur 7, 30 ou 90 jours, et trois parts par jour : les
 tâches, les relectures et points, et le reste, fait avec ce compte en dehors de l'outil. Toucher un jour en donne le détail ;

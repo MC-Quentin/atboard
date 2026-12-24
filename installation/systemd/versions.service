@@ -8,6 +8,8 @@ Type=simple
 User=root
 Environment=HOME=@DOMICILE@
 Environment=ATBOARD_CONFIG=@CONFIG@
+# Chaque demande a son fil : sans borne, la libc donne à chacun sa réserve de mémoire (jusqu'à 8 par cœur) et ne la rend pas.
+Environment=MALLOC_ARENA_MAX=2
 # Accès « delegue » : l'identifiant du propriétaire peut se donner ici plutôt que dans les réglages, quand leur fichier
 # se lit de tous (ATBOARD_PROPRIETAIRE_ID=<identifiant>, dans un fichier en 0600). Absent : `[acces] proprietaire`.
 EnvironmentFile=-@PAGE_ENV@

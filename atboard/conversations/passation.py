@@ -7,7 +7,7 @@ from atboard.conversations import fil, transcription
 
 ECHANGES = 12  # les derniers, tous comptes confondus
 DEPART, DERNIER, AUTRE, PLACE = 4000, 4000, 1500, 10000  # caractères : la consigne, le dernier échange, chacun des autres, tous ensemble
-PLAFOND = 20 << 20
+PLAFOND = 96 << 20
 OUVRE, FERME = "<echanges>", "</echanges>"  # la page les retire avec ce qu'ils entourent (transcription.ATBOARD_AVANT)
 
 

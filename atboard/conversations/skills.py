@@ -4,7 +4,7 @@ import json
 import re
 
 from atboard.conversations import presentation, transcription
-from atboard.socle import commun, comptes
+from atboard.socle import cache, commun, comptes
 
 # Les skills de LA session : Claude Code les annonce à l'agent au début du journal (« skill_listing »), avec leur
 # description. Ceux que servent des connecteurs (MCP) sont laissés : leur description vient d'ailleurs. Devant, les
@@ -15,7 +15,7 @@ EN_FRANCAIS = {"code-review": "Relire le diff, chercher les bugs", "simplify": "
                "security-review": "Revue de sécurité de la branche"}  # fmt: skip
 COMMANDE_RE = re.compile(r"^/([A-Za-z0-9][A-Za-z0-9_:.-]{0,80})(?:[ \t]+(.*))?$", re.S)
 TETE_JOURNAL = 8 << 20  # l'annonce est dans les premières entrées
-_SKILLS = {}  # {journal: (taille lue, [(nom, description)])}
+_SKILLS = cache.Recents()  # {journal: (taille lue, [(nom, description)])}
 
 
 def _skills(fichier, taille):
@@ -25,7 +25,7 @@ def _skills(fichier, taille):
     trouves = []
     try:
         with open(fichier, "rb") as f:
-            for ligne in f.read(TETE_JOURNAL).split(b"\n"):
+            while f.tell() < TETE_JOURNAL and (ligne := f.readline()):  # jamais ces 8 Mo d'un coup
                 if b'"skill_listing"' not in ligne:
                     continue
                 try:

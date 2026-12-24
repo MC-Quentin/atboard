@@ -7,7 +7,7 @@ import time
 
 from atboard.apercu import ouverts
 from atboard.machine import mesure, processus, rattachement, releve_github
-from atboard.socle import commun, reglages, systeme
+from atboard.socle import cache, commun, reglages, systeme
 
 # Le worktree d'une relecture, nommé par sa PR (relecture/passe.py).
 RELECTURE_DOSSIER = re.compile(rf"^{re.escape(reglages.RELECTURE_TMP)}/{re.escape(reglages.PREFIXE)}-relecture-(\d+)-")
@@ -93,7 +93,7 @@ def relectures(procs, par_pr):
     return out
 
 
-_conteneurs = {}  # {id: réglages} : un conteneur ne change ni d'image ni de politique
+_conteneurs = cache.Recents()  # {id: réglages} : un conteneur ne change ni d'image ni de politique
 
 
 def conteneurs():
@@ -101,17 +101,17 @@ def conteneurs():
     out = []
     for path in glob.glob(f"{reglages.CGROUPS}/*.slice/docker-*.scope"):  # une capture se range dans la tranche des agents
         ident = os.path.basename(path)[7:-6]
-        if ident not in _conteneurs:
+        c = _conteneurs.get(ident)
+        if not c:
             conf, hote = commun.lire_json(f"{reglages.DOCKER}/{ident}/config.v2.json"), commun.lire_json(f"{reglages.DOCKER}/{ident}/hostconfig.json")
             if not conf or not hote:
                 continue
             sources = [m.get("Source") for m in (conf.get("MountPoints") or {}).values()]
-            _conteneurs[ident] = {
+            c = _conteneurs[ident] = {
                 "service": (hote.get("RestartPolicy") or {}).get("Name") not in ("", "no", None),
                 "image": str((conf.get("Config") or {}).get("Image") or ""), "nom": str(conf.get("Name") or "").strip("/"),
                 "debut": commun.epoch(re.sub(r"\.\d+", "", str((conf.get("State") or {}).get("StartedAt")))),
                 "dossier": next((d for d in map(rattachement.dossier_de, sources) if d), None)}  # fmt: skip
-        c = _conteneurs[ident]
         if c["service"]:
             continue
         navigateur = re.search(r"playwright|puppeteer|chrom|firefox|selenium|browser", f"{c['image']} {c['nom']}", re.I)

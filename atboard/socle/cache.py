@@ -1,10 +1,27 @@
-"""Une réponse lente (GitHub, l'historique) gardée quelques secondes pour la page."""
+"""Ce qu'un service qui dure garde en mémoire : une réponse lente (GitHub, l'historique) quelques secondes, et `Recents`."""
 
 import threading
 import time
 
 _cache = {}
 _cache_lock = threading.Lock()
+
+
+class Recents(dict):
+    """Ce qu'on sait des derniers journaux lus, sans jamais le garder pour toujours : au-delà de `combien`, le plus anciennement écrit
+    s'oublie, et se relira s'il ressert. Un service vit des semaines ; les conversations, elles, s'ajoutent sans fin. Seule
+    `d[cle] = …` borne : ni `setdefault`, ni `update`."""
+
+    def __init__(self, combien=200):
+        super().__init__()
+        self.combien, self._verrou = combien, threading.Lock()
+
+    def __setitem__(self, cle, valeur):
+        with self._verrou:
+            self.pop(cle, None)  # réécrit, il redevient le plus récent
+            super().__setitem__(cle, valeur)
+            while len(self) > self.combien:
+                del self[next(iter(self))]
 
 
 def cached(key, ttl, compute):

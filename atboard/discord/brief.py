@@ -175,6 +175,13 @@ def rediger(faits):
     return None
 
 
+def _consomme(v):
+    """Un coût ; « plus de » quand un modèle n'a pas de prix ici ; ses jetons quand aucun n'en a."""
+    if v['cout_usd_api'] is None:
+        return f"{v['jetons_traites'] / 1e6:.0f} M jetons"
+    return ('plus de ' if v.get('cout_inconnu') else '') + f"{v['cout_usd_api']:.0f} $"
+
+
 def brut(faits):
     """Les faits tels quels, quand Claude n'a rien rendu."""
     taches_ = faits.get('taches_des_agents') or []
@@ -189,7 +196,7 @@ def brut(faits):
                   + (f', {tues} processus tué(s) faute de mémoire.' if tues else '.'))
     c = faits.get('consommation_hier')
     if c and c['claude']:
-        lignes.append("**Consommation d'hier** (équivalent API) : " + ', '.join(f"{k} {v['cout_usd_api']:.0f} $" for k, v in c['claude'].items()) + '.')
+        lignes.append("**Consommation d'hier** (équivalent API) : " + ', '.join(f'{k} {_consomme(v)}' for k, v in c['claude'].items()) + '.')
     return '\n'.join(lignes)
 
 

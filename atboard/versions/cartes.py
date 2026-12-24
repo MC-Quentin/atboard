@@ -26,12 +26,18 @@ def pr_summary(pr):
     }  # fmt: skip
 
 
-def conversation_of(name, path, session):
+def conversation_of(name, path, session, veille=None):
     """Où en est la conversation d'une tâche, pour sa carte. Un journal illisible ne prive pas la page du reste, et son
-    contenu ne va pas au journal du service."""
+    contenu ne va pas au journal du service. `veille` : quand l'outil a fermé sa session de lui-même ; la question qui finissait
+    son dernier message attend alors toujours sa réponse. Fermée autrement, il n'y a plus rien à attendre."""
     try:
         found = conversations.resume(path, session)
-        return {**found, "joignable": bool(conversations.joignable(name))} if found else None
+        if not found:
+            return None
+        if found["etat"] == "arretee":
+            endormie = (commun.epoch(veille) or 0) >= found["dernier"]
+            found = {**found, "veille": endormie, "question": found["question"] if endormie else None}
+        return {**found, "joignable": bool(conversations.joignable(name))}
     except Exception as exc:  # noqa: BLE001
         commun.dire(f"conversation de {name} : {type(exc).__name__}")
         return None
@@ -91,9 +97,9 @@ def worktree_info(procs):
         alive = systeme.session_alive(path, procs)
         titre, description = named(name, path, reg)
         jetons = releve.de_tache(resume, name)
-        out[branch] = {"nom": name, "titre": titre, "description": description, "jetons": jetons,
+        out[branch] = {"nom": name, "titre": titre, "nommee": bool(reg.get("titre")), "description": description, "jetons": jetons,
                        "cree": commun.epoch(reg.get("cree")) or (jetons or {}).get("debut"),
                        "compte": reg.get("compte"), "session": alive,
-                       "conversation": conversation_of(name, path, alive),
+                       "conversation": conversation_of(name, path, alive, reg.get("veille")),
                        "captures": images.presenter(name)}  # fmt: skip
     return out

@@ -6,19 +6,22 @@ cache pour une heure, relus du cache, écrits par le modèle. Un tarif est un no
 
 import re
 
-# $ par million de jetons : lus, écrits, relus du cache. Relevés le 21/12/2026 sur platform.claude.com/docs/en/about-claude/pricing.
-# Un modèle absent d'ici a un coût INCONNU, jamais nul.
+# $ par million de jetons : lus, écrits, relus du cache. Relevés le 24/12/2026 sur platform.claude.com/docs/en/about-claude/pricing.
+# Un modèle absent d'ici a un coût INCONNU, jamais nul : on montre alors ses jetons, et rien d'autre.
 PRIX = {
     "claude-fable-5-2": (8, 40, 0.20),
     "claude-fable-5-1": (10, 50, 0.25),
     "claude-fable-5": (10, 50, 1),
+    "claude-opus-5-6": (4, 20, 0.20),
     "claude-opus-5-5": (4, 20, 0.20),
     "claude-opus-5": (5, 25, 0.50),
+    "claude-sonnet-5-6": (2, 10, 0.10),
     "claude-sonnet-5-5": (2, 10, 0.10),
     "claude-sonnet-5": (2, 10, 0.20),
     "claude-haiku-5-5": (0.10, 0.50, 0.01),
     "claude-haiku-5-5:long": (0.50, 2.50, 0.05),
     "claude-fable-5-2:rapide": (16, 80, 0.40),
+    "claude-opus-5-6:rapide": (8, 40, 0.40),
     "claude-opus-5-5:rapide": (8, 40, 0.40),
     "claude-opus-5:rapide": (10, 50, 1),
 }

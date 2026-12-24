@@ -6,7 +6,7 @@ import json
 from atboard.apercu import etat, ouverts
 from atboard.pr import github, regles, rendu
 from atboard.socle import commun, depot, reglages, systeme
-from atboard.taches import registre, trouver, worktrees
+from atboard.taches import nommer, registre, trouver, worktrees
 
 
 def task_rows():
@@ -28,7 +28,7 @@ def task_rows():
         }  # fmt: skip
         if pr:
             row.update({"pr": pr["number"], "pr_etat": pr["state"], "brouillon": pr["isDraft"], "url": pr["url"],
-                        "titre": pr["title"], "ci": regles.ci_summary(pr), "relecture": regles.review_summary(pr),
+                        "titre": reg.get("titre") or pr["title"], "ci": regles.ci_summary(pr), "relecture": regles.review_summary(pr),
                         "risque": regles.risk_of(pr)})  # fmt: skip
             if pr["state"] == "OPEN" and not pr["isDraft"]:
                 row["a_faire"] = rendu.a_faire(pr)
@@ -67,17 +67,22 @@ def cmd_taches(argv):
 
 
 def cmd_decrire(argv):
+    """Le titre se pose une fois : une carte qui change de nom en route ne se retrouve plus. La description, elle, suit le travail."""
     p = argparse.ArgumentParser(prog=commun.nommer("\1"))
-    p.add_argument("titre")
-    p.add_argument("description", nargs="?")
+    p.add_argument("mots", nargs="*", metavar="titre, description")
+    p.add_argument("--titre", help="renommer : seulement si le propriétaire le demande")
     p.add_argument("--tache")
     a = p.parse_args(argv)
-    titre, description = (" ".join((x or "").split()) for x in (a.titre, a.description))
-    if not 8 <= len(titre) <= 90 or len(description) > 300:
-        commun.die("titre de 8 à 90 caractères, description de 300 au plus.")
+    if len(a.mots) > (1 if a.titre else 2) or not (a.mots or a.titre):
+        p.error("un titre et une description, ou la description seule quand la tâche a déjà son titre")
     wt = trouver.task_here(a.tache)
+    pose, mots = registre.reg_read(wt["nom"]).get("titre"), [" ".join(x.split()) for x in a.mots]
+    propose = " ".join(a.titre.split()) if a.titre else mots.pop(0) if len(mots) == 2 or not pose else ""
+    titre, description = pose if pose and not a.titre else propose, mots[0] if mots else ""
+    if titre != pose and not nommer.TITRE[0] <= len(titre) <= nommer.TITRE[1] or len(description) > 300:
+        commun.die(f"titre de {nommer.TITRE[0]} à {nommer.TITRE[1]} caractères, description de 300 au plus.")
     registre.reg_write(wt["nom"], {"nom": wt["nom"], "titre": titre, **({"description": description} if description else {})})
-    print(f"« {wt['nom']} » : {titre}")
+    print(f"« {wt['nom']} » : {titre}" + (f"\nElle garde ce titre, donné une fois pour toutes ; « {propose} » n'est pas retenu." if propose and propose != titre else ""))
     return 0
 
 

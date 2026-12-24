@@ -115,6 +115,11 @@ chaque compte, une fois : depuis la page, ou sur la machine (pour un autre compt
   relevé de la machine restent dehors, pour répondre quand les agents saturent.
 - `nom` (défaut `"Machine"`) : le nom du carré de la machine dans le bandeau de la page. Court : « VPS », « Serveur ».
 - `fuseau` (défaut vide) : le fuseau des minuteurs à heure fixe (« Europe/Paris »). Vide : l'heure de la machine.
+- `veille` (défaut `12`) : au bout de combien d'heures sans rien dire la session d'une tâche se ferme, pour rendre sa mémoire
+  (150 à 250 Mo chacune). Sa carte dit « En veille », et un message la rouvre là où elle en était ; d'ici là, elle ne se
+  suit plus dans l'app Claude. Une session qui travaille, attend une réponse à choix ou une autorisation, a un brouillon
+  dans sa saisie ou a laissé tourner un programme reste ouverte. Celles ouvertes depuis l'app Claude ne sont pas
+  concernées. `0` : jamais.
 - `scripts` (défaut `{}`) : les scripts du projet qui passent par le verrou des traitements lourds, par leur nom de
   programme, et le libellé que la page montre tant qu'ils **attendent** leur tour :
   `{ "mes-tests.sh" = "tests : app" }`. Sans ce réglage, la page lit ce que leur ligne de commande dit qu'ils

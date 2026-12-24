@@ -16,7 +16,7 @@ from atboard.discord import annonces
 from atboard.moteurs import ecriture, tour
 from atboard.pr import github
 from atboard.socle import commun, comptes, connecteurs, reglages, systeme
-from atboard.taches import attente, depart, registre, trouver, worktrees
+from atboard.taches import attente, depart, nommer, registre, trouver, worktrees
 
 
 def tmux(*args, check=True):
@@ -91,11 +91,6 @@ def reserver(base, cle="", brouillon=""):
     return name
 
 
-def nom_de(consigne, titre=""):
-    """Le nom qu'aura cette tâche, s'il est libre."""
-    return commun.slug(titre or conversations.titrer(consigne)[0] or " ".join(consigne.split()[:6]))
-
-
 def ranger(name, chemins):
     """Les noms rangés de ces fichiers, joints à cette tâche."""
     noms = []
@@ -168,32 +163,35 @@ def renoncer(name, raison):
     """Rien ne reste d'un départ manqué, que sa raison : le même envoi doit pouvoir repartir."""
     if not os.path.isdir(f"{reglages.WT_ROOT}/{name}"):
         conversations.effacer_jointes(name)
+        registre.reg_effacer(name)
     depart.noter(name, "echec", erreur=raison)
 
 
 commande = commun.commande  # la commande de l'outil, telle qu'un agent doit l'écrire
 
 
-def accueil(name, account=reglages.COMPTE_DEFAUT):
+def accueil(name, account=reglages.COMPTE_DEFAUT, titre=""):
     """Ce que l'outil ajoute à la consigne d'une tâche neuve : ses règles à lui (une tâche = une branche = une PR), rien du
-    projet, dont il ne suppose ni les règles ni les commandes. Son début, jusqu'au premier point, est ce que la conversation
-    reconnaît pour ne montrer que les mots du propriétaire (conversations/transcription.py) : seul le nom de la commande y
-    varie d'une installation à l'autre."""
+    projet, dont il ne suppose ni les règles ni les commandes. Son nom est donné (`titre`), ou à donner une fois. Son début,
+    jusqu'au premier point, est ce que la conversation reconnaît pour ne montrer que les mots du propriétaire
+    (conversations/transcription.py) : seul le nom de la commande y varie d'une installation à l'autre."""
     atboard = commande()
     regles = "" if comptes.est_claude(account) else tour.REGLES
+    nom = f" Elle s'appelle « {titre} », du début à la fin : donne ce nom à sa PR, sous la forme que veut le projet." if titre else ""
+    decrire = '"<une phrase>"' if titre else '"<titre précis, qui ne changera plus>" "<une phrase>"'
     return (
         f"(Tâche « {name} », lancée par `{reglages.NOM} tache`. Tu travailles dans ton worktree, sur la branche tache/{name} du projet : "
         "commite et pousse sur cette branche, jamais sur main (git push -u origin HEAD) ; ouvre sa PR (gh pr create --draft tant "
         f"que ce n'est pas fini, gh pr ready ensuite), puis attends sa CI ({atboard} pr-attendre). Le propriétaire fusionne, jamais "
-        f"toi. {regles}Les règles que le projet se donne passent avant celles-ci. Pour commencer, dis ce que tu changes : "
-        f"{atboard} decrire \"<titre précis>\" \"<une phrase>\".)"
+        f"toi.{nom} {regles}Les règles que le projet se donne passent avant celles-ci. Pour commencer, dis ce que tu changes : "
+        f"{atboard} decrire {decrire}.)"
     )
 
 
-def contexte(name, branch, pr, path):
+def contexte(name, branch, pr, path, titre=""):
     """Ce que l'outil dit, avant la consigne, à une session neuve qui reprend une tâche déjà commencée. Un seul paragraphe, qui
     commence par `Tu reprends la tâche «` : la conversation le retire de même, avec les échanges d'avant qui le suivent."""
-    where = f"branche {branch}" + (f", PR #{pr['number']}" if pr else "")
+    where = f"branche {branch}" + (f", PR #{pr['number']}" if pr else "") + (f", nommée « {titre} »" if titre else "")
     look = (f"gh pr view {pr['number']} --comments, puis {commande()} pr-attendre {pr['number']}" if pr
             else "git log origin/main..HEAD et git status")  # fmt: skip
     return (f"Tu reprends la tâche « {name} » ({where}), dans son worktree {path}. Commence par voir où elle en est : {look}. "
@@ -216,10 +214,15 @@ def cmd_tache(argv):
     a.modele, a.effort = avec_defaut(a.compte, a.modele, a.effort)
     reglage(a.compte, a.modele, a.effort)
     consigne = " ".join(a.consigne).strip()
-    titre = " ".join((a.titre or "").split()) or conversations.titrer(consigne)[0]
-    name = a.nom if a.reserve and a.nom else reserver(commun.slug(a.nom) if a.nom else nom_de(consigne, titre))
+    # La page a déjà cherché le nom de celles qu'elle a réservées.
+    titre = " ".join((a.titre or "").split()) or ("" if a.reserve else nommer.nommer(consigne, a.compte))
+    name = a.nom if a.reserve and a.nom else reserver(commun.slug(a.nom) if a.nom else nommer.base(consigne, titre))
+    declare = {k: x for k, x in (("titre", titre), ("description", (a.description or "").strip())) if x}
     try:
-        prompt = f"{as_prompt(avec_fichiers(name, consigne, a.joindre))}\n\n{accueil(name, a.compte)}"
+        registre.reg_effacer(name)  # celle d'une tâche partie sans la reprendre : son titre ne serait pas le bon
+        if declare:
+            registre.reg_write(name, {"nom": name, **declare})  # avant son worktree : sa carte naît avec son nom
+        prompt = f"{as_prompt(avec_fichiers(name, consigne, a.joindre))}\n\n{accueil(name, a.compte, titre)}"
         path = lancer_tache(name, prompt, a.compte, a.modele, a.effort)
     except (Echec, RuntimeError, OSError, subprocess.SubprocessError) as exc:
         renoncer(name, str(exc))
@@ -229,9 +232,8 @@ def cmd_tache(argv):
     conversations.brouillons.retirer(a.brouillon)
     conversations.brouillons.envoyes(depart.lire(name).get("cle"))  # réenregistré depuis, la réponse du lancement s'étant perdue
     conversations.oublier_brouillon(a.joindre)
-    declare = {k: x.strip() for k, x in (("titre", a.titre), ("description", a.description)) if x and x.strip()}
-    registre.reg_write(name, {"nom": name, "consigne": consigne[:500], "compte": a.compte, "lancee_par": "atboard tache", **declare})
-    resume = titre or (consigne if len(consigne) <= 160 else consigne[:157] + "…")
+    registre.reg_write(name, {"nom": name, "consigne": consigne[:500], "compte": a.compte, "lancee_par": "atboard tache"})
+    resume = titre or conversations.titrer(consigne)[0] or (consigne if len(consigne) <= 160 else consigne[:157] + "…")
     msg = f"▶ Tâche « {name} » lancée ({reglages.NOMS_COMPTES[a.compte]}) : {resume}\nSuivre : {suivre_ou(name, a.compte)}."
     annonces.publish("taches", msg)
     print(msg)
@@ -285,8 +287,9 @@ def cmd_reprendre(argv):
     else:
         branch = wt.get("branche") or ""
         pr = github.prs().get(branch) if branch else None
-        avant = conversations.recit(path, registre.reg_read(name).get("consigne"))
-        prompt = "\n".join(x for x in (contexte(name, branch, pr, path), avant) if x) + "\n\n" + (consigne or "Fais le point en quelques lignes, ne modifie rien et ne pousse rien, puis attends ma consigne.")
+        fiche = registre.reg_read(name)
+        avant = conversations.recit(path, fiche.get("consigne"))
+        prompt = "\n".join(x for x in (contexte(name, branch, pr, path, fiche.get("titre")), avant) if x) + "\n\n" + (consigne or "Fais le point en quelques lignes, ne modifie rien et ne pousse rien, puis attends ma consigne.")
         command = [reglages.CLAUDE, "--remote-control", name, "-n", name, *attente.reglage_session(name), *options, prompt]
     if manque and consigne:
         depart.rouvrir(name)

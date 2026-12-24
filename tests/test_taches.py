@@ -20,7 +20,7 @@ from atboard.discord import annonces
 from atboard.moteurs import ecriture
 from atboard.pr import github
 from atboard.socle import commun, connecteurs, depot, modules, reglages, systeme
-from atboard.taches import depart, lancement, liste, menage, registre, trouver, worktrees
+from atboard.taches import depart, lancement, menage, nommer, registre, trouver, worktrees
 
 
 class Consigne(unittest.TestCase):
@@ -29,25 +29,6 @@ class Consigne(unittest.TestCase):
         self.assertEqual(lancement.as_prompt("corrige ceci"), "corrige ceci")
         for commande in ("/compact", "!ls", "# note", "&va"):
             self.assertTrue(lancement.as_prompt(commande).startswith("Consigne :"))
-
-
-class Nom(unittest.TestCase):
-    def test_jamais_un_mot_coupe(self):
-        self.assertEqual(commun.slug("Rouvrir la page sur l'onglet que le lecteur a quitté, au lieu de l'accueil"),
-                         "rouvrir-la-page-sur-l-onglet-que-le-lecteur-a")  # fmt: skip
-        self.assertEqual(len(commun.slug("x" * 80)), 48)
-        self.assertEqual(commun.slug("…"), "tache")
-
-    def test_decrire_la_tache_de_ce_worktree(self):
-        ici = os.path.realpath(os.getcwd())
-        with mock.patch.object(depot, "worktrees", return_value=[{"chemin": "/ailleurs", "nom": "b"}, {"chemin": ici, "nom": "a"}]), \
-                mock.patch.object(registre, "reg_write") as ecrit, contextlib.redirect_stdout(io.StringIO()), \
-                contextlib.redirect_stderr(io.StringIO()):  # fmt: skip
-            liste.cmd_decrire(["Bouton d'envoi grisé pendant l'envoi", "Il redevient\n actif après."])
-            ecrit.assert_called_once_with("a", {"nom": "a", "titre": "Bouton d'envoi grisé pendant l'envoi", "description": "Il redevient actif après."})
-            for argv in (["court"], ["x" * 91], ["Titre correct", "x" * 301]):
-                with self.assertRaises(SystemExit):
-                    liste.cmd_decrire(argv)
 
 
 class Conversations(unittest.TestCase):
@@ -211,14 +192,14 @@ class Dossiers(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.tmp, self.ecran, self.morte, self.annonces, self.touches = tmp.name, "", "0", [], []
-        self.lancees, self.nait = [], True
+        self.lancees, self.nait, self.nom_rendu, self.nommees = [], True, "", []
         os.mkdir(f"{self.tmp}/wt")
         for nom in ("REGISTRE", "DEPARTS", "JOINTES", "BROUILLONS"):
             self.remplacer(reglages, nom, f"{self.tmp}/{nom.lower()}")
         for module, nom, valeur in (
             (reglages, "WT_ROOT", f"{self.tmp}/wt"), (reglages, "PROFILS", {"principal": f"{self.tmp}/principal", "second": f"{self.tmp}/second"}), (lancement, "launch_hidden", self.lancer),
             (lancement, "tmux", self.tmux), (annonces, "publish", lambda salon, texte: self.annonces.append(texte)), (commun, "dire", self.annonces.append),
-            (commun, "run", lambda *a, **k: "tache/prise"), (time, "sleep", lambda s: None),
+            (commun, "run", lambda *a, **k: "tache/prise"), (time, "sleep", lambda s: None), (nommer, "_demander", self.modele),
         ):  # fmt: skip
             self.remplacer(module, nom, valeur)
 
@@ -231,6 +212,10 @@ class Dossiers(unittest.TestCase):
         self.lancees.append((nom, commande, compte))
         if self.nait:
             os.mkdir(f"{self.tmp}/wt/{nom}")
+
+    def modele(self, consigne, compte):  # ce qui nomme les tâches : muet, sauf dans son test
+        self.nommees.append((consigne, compte))
+        return self.nom_rendu
 
     def tmux(self, *args, check=True):
         self.touches.append(args[0])
@@ -253,6 +238,25 @@ class Lancer(Dossiers):
         self.assertEqual(registre.reg_read(nom)["consigne"], "- Analyse ce profil : où part le temps ?")  # sans la liste
         self.assertEqual(depart.pris(), set())
         self.assertTrue(self.annonces[0].startswith(f"▶ Tâche « {nom} » lancée ({reglages.NOMS_COMPTES['second']}) : "))
+
+    def test_son_nom_est_donne_au_lancement_et_partout_le_meme(self):
+        consigne, self.nom_rendu = "Ok très bien, est-ce qu'on peut corriger le tri de la liste ?", "Tri de la liste\n"
+        with mock.patch.object(lancement, "lancer_tache", lambda name, *a: self.assertEqual(registre.reg_read(name)["titre"], "Tri de la liste") or f"{self.tmp}/wt/{name}"):
+            self.tache(consigne, "--compte", "second")  # sa fiche est écrite avant son worktree : la carte naît avec son nom
+        self.assertEqual(self.nommees, [(consigne, "second")])
+        self.tache(consigne)
+        nom, commande, _ = self.lancees[0]
+        self.assertEqual((nom, registre.reg_read(nom)["titre"]), ("tri-de-la-liste", "Tri de la liste"))
+        self.assertIn("Elle s'appelle « Tri de la liste », du début à la fin", commande[-1])
+        self.tache(consigne, "--titre", "Le mien, tel quel")
+        registre.reg_write("de-la-page", {"titre": "Une tâche d'avant, du même nom", "veille": "2026-01-05T08:00:00Z"})
+        self.tache("--reserve", "--nom", "de-la-page", consigne)
+        self.assertEqual(([x[0] for x in self.lancees[1:]], len(self.nommees)), (["le-mien-tel-quel", "de-la-page"], 2))  # aucun autre nom cherché
+        self.assertNotIn("titre", registre.reg_read("de-la-page"))  # l'agent le donnera, une fois
+        self.nait, self.morte = False, "1"
+        with self.assertRaises(SystemExit):
+            self.tache("--nom", "ratee", consigne)
+        self.assertEqual(registre.reg_read("ratee"), {})
 
     def test_sans_choix_le_compte_par_defaut_de_l_installation(self):
         self.tache("corrige la page")
@@ -512,8 +516,14 @@ class Accueil(unittest.TestCase):
         texte = lancement.accueil("ma-tache")
         self.assertRegex(texte, r"^\(Tâche « ma-tache », lancée par `atboard tache`\. [^\n]*\)$")  # un paragraphe, entre parenthèses
         for attendu in ("sur la branche tache/ma-tache du projet", "jamais sur main", "gh pr create --draft", "(atboard pr-attendre)", "Le propriétaire fusionne, jamais toi.",
-                        "Les règles que le projet se donne passent avant celles-ci.", 'atboard decrire "<titre précis>" "<une phrase>"'):  # fmt: skip
+                        "Les règles que le projet se donne passent avant celles-ci.", 'atboard decrire "<titre précis, qui ne changera plus>" "<une phrase>"'):  # fmt: skip
             self.assertIn(attendu, texte)
+        nommee = lancement.accueil("ma-tache", titre="Tri de la liste (enfin)")
+        self.assertRegex(nommee, r"^\(Tâche « ma-tache », lancée par `atboard tache`\. [^\n]*\)$")
+        self.assertIn("Elle s'appelle « Tri de la liste (enfin) », du début à la fin : donne ce nom à sa PR", nommee)
+        self.assertIn('atboard decrire "<une phrase>".)', nommee)
+        self.assertEqual(transcription.ATBOARD_APRES.sub("", "ma consigne\n\n" + nommee), "ma consigne")
+        self.assertIn("PR #7, nommée « Tri »), dans son worktree", lancement.contexte("t", "tache/t", {"number": 7}, "/w/t", "Tri"))
 
     def test_une_tache_reprise(self):
         avec, sans = (lancement.contexte("ma-tache", "tache/ma-tache", pr, "/w/ma-tache") for pr in ({"number": 7}, None))
@@ -538,7 +548,7 @@ class Accueil(unittest.TestCase):
             texte = lancement.accueil("ma-tache")
             self.assertRegex(texte, r"^\(Tâche « ma-tache », lancée par `mon-outil tache`\. [^\n]*\)$")
             self.assertIn("(mon-outil pr-attendre)", texte)
-            self.assertIn('mon-outil decrire "<titre précis>"', texte)
+            self.assertIn('mon-outil decrire "<titre précis, ', texte)
             self.assertNotIn("atboard", texte)
             self.assertEqual(transcription.ATBOARD_APRES.sub("", "ma consigne\n\n" + texte), "ma consigne")
             self.assertIn("puis mon-outil pr-attendre 7.", lancement.contexte("t", "tache/t", {"number": 7}, "/w/t"))

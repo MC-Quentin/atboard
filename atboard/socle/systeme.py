@@ -79,6 +79,29 @@ def depart(pid):
     return champs[19] if len(champs) > 19 else None
 
 
+def descendance(pid):
+    """[(pid, départ)] de tout ce que ce processus a lancé. Codex donne un groupe à lui à chaque commande : arrêté, il les laisse."""
+    enfants, out, a_voir = {}, [], [pid]
+    for p in os.listdir("/proc"):
+        if p.isdigit() and len(champs := commun.lire(f"/proc/{p}/stat").rpartition(")")[2].split()) > 1:
+            enfants.setdefault(int(champs[1]), []).append(int(p))
+    while a_voir:
+        siens = enfants.get(a_voir.pop(), [])
+        out += [(p, depart(p)) for p in siens]
+        a_voir += siens
+    return out
+
+
+def lignee(pid):
+    """Ce processus et ceux dont il descend."""
+    out = []
+    while pid and pid not in out:
+        out.append(pid)
+        champs = commun.lire(f"/proc/{pid}/stat").rpartition(")")[2].split()
+        pid = int(champs[1]) if len(champs) > 1 else 0
+    return out
+
+
 def unite(pid):
     """L'unité de systemd où vit ce processus (la page : `reglages.PAGE_UNITE`). Le noyau le dit, pas lui."""
     return commun.lire(f"/proc/{pid}/cgroup").strip().rpartition("/")[2]

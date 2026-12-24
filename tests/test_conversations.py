@@ -91,7 +91,7 @@ class Etat(Faux):
             self.lignes = []
             self.agent(texte)
             self.assertEqual(self.resume()["question"], question, texte)
-        self.assertIsNone(self.resume(vivante=False)["question"])
+        self.assertEqual(self.resume(vivante=False)["question"], "le second, on y va ?")  # fermée, elle l'attend peut-être encore (cartes.conversation_of)
         self.agent("mot " * 300 + "?")
         self.assertLessEqual(len(self.resume()["question"]), 400)
 

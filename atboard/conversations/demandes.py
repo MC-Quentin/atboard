@@ -3,10 +3,11 @@
 import re
 
 from atboard.conversations import transcription
+from atboard.socle import cache
 
 POINT = re.compile(r"\[réf\. \w+\]")  # la page le met à chaque point qu'elle confie (page/js/reponses.js)
 MESSAGE = re.compile(rb'"type": ?"user"')
-_LUS = {}  # {journal: [octets lus, heure de la dernière autre demande]}
+_LUS = cache.Recents()  # {journal: [octets lus, heure de la dernière autre demande]}
 
 
 def autre_demande(chemin):
@@ -15,9 +16,9 @@ def autre_demande(chemin):
     trouve = transcription.journal(chemin)
     if not trouve:
         return 0
-    lu = _LUS.setdefault(trouve[1], [0, 0])
-    if trouve[3] < lu[0]:
-        lu[:] = [0, 0]
+    lu = _LUS.get(trouve[1])
+    if not lu or trouve[3] < lu[0]:  # jamais lu, ou réécrit plus court
+        lu = _LUS[trouve[1]] = [0, 0]
     with open(trouve[1], "rb") as f:
         f.seek(lu[0])
         for ligne in f:

@@ -39,7 +39,7 @@ finir(async () => {
   const casse = [{ nom: 'Tests et construction', url: null }], attend = { etat: 'attend' }, travaille = { etat: 'travaille' };
   vu.etats = {
     travaille: essai(true, travaille), autorisation: essai(true, { ...attend, detail: 'autorisation' }), question: essai(true, { ...attend, question: 'On y va ?' }),
-    arriere_plan: essai(true, { ...attend, detail: 'arriere_plan' }), repos: essai(true, attend), arretee: essai(false, { etat: 'arretee' }),
+    arriere_plan: essai(true, { ...attend, detail: 'arriere_plan' }), repos: essai(true, attend), arretee: essai(false, { etat: 'arretee' }), veille: essai(false, { etat: 'arretee', veille: true, question: 'On y va ?' }),
     ci_en_correction: essai(true, travaille, { ci: 'echec', echecs: casse }), ci_en_echec: essai(true, attend, { ci: 'echec', echecs: casse }), ci_repasse: essai(true, attend, { ci: 'en_cours', echecs_passes: [{ nom: casse[0].nom, corrige: false }] }),
     conflit: essai(true, attend, { conflit: true }), a_pousser: essai(true, attend, { relecture: null, apercu_ouvert: true }, { a_pousser: 2, non_poussee: true }), prete: essai(true, attend, { relecture: null, apercu_ouvert: true })
   };
@@ -67,6 +67,22 @@ finir(async () => {
   const suite = async (compte, limites) => { q[compte] = { releve: t, ...limites }; const carre = `.widget [data-compte="${compte}"]`; if (document.querySelector(carre).getAttribute('aria-expanded') === 'true') await ouvrir(carre); await ouvrir(carre); return dit(tous('#compte .limite small')[2]) || ''; };
   vu.rythmes = { 'trop tôt': await suite('principal', { semaine: 9, semaine_fin: t + 6.5 * 86400 }), 'épuisée': await suite('principal', { semaine: 100, semaine_fin: t + 86400 }), '5 h': await suite('principal', { fenetre: 60, fenetre_fin: t + 2.5 * 3600 }) };
   const { coutTexte } = await module('conso');
-  vu.couts = [{ cout: null, sans_prix: ['x'] }, { cout: 30.2, sans_prix: ['x'] }, { cout: 30.2, sans_prix: [] }, { cout: 0.001 }].map((x) => coutTexte(x).replace(/\u00a0/g, ' '));
+  vu.couts = [{ cout: null, sans_prix: ['x'], traites: 58e6 }, { cout: 30.2, sans_prix: ['x'] }, { cout: 30.2, sans_prix: [] }, { cout: 0.001 }].map((x) => coutTexte(x).replace(/\u00a0/g, ' '));
+  // Le nom donné à la tâche passe devant le titre de sa PR ; sans lui, la PR.
+  const titre = () => dit(tous('.card').find((x) => x.dataset.branch === b.nom).querySelector('.title')), nommee = Pr.branches.find((x) => x.nom === b.nom);
+  vu.nom = [titre()];
+  Object.assign(nommee.tache, { nommee: true, titre: 'Tri de la liste' });
+  render();
+  vu.nom.push(titre());
+  // Une tâche et un compte Claude dont aucun modèle n'a de prix ici : leurs jetons à la place du coût, une seule fois.
+  const sans = Pr.branches.find((x) => x.nom === b.nom), rien = { cout: null, part_cout: null, sans_prix: ['neuf'] };
+  Object.assign(sans.tache.jetons, rien, { lignes: [] });
+  Object.assign(D.agents.comptes.second.conso.semaine, rien, { modeles: [{ modele: 'neuf', traites: 63.7e6, ...rien }] });
+  render();
+  const { consoHtml } = await module('conso'), bac = document.createElement('div');
+  bac.innerHTML = consoHtml(sans.tache.jetons);
+  if (document.querySelector('.widget [data-compte="second"]').getAttribute('aria-expanded') !== 'true') await ouvrir('.widget [data-compte="second"]');
+  vu.sans = { carte: dit(tous('.card').find((x) => x.dataset.branch === b.nom).querySelector('.conso')), fiche: dit(bac.querySelector('.somme')), titre: dit(bac.querySelector('h4')),
+    compte: tous('#compte .totaux > div').map(dit) };
   return vu;
 });

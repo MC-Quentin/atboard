@@ -229,7 +229,7 @@ class LaSession(unittest.TestCase):
         self.assertIsNone(boite.regler("essai", "gpt-un"))
         for texte in ("premier", "second"):
             self.assertIsNone(boite.ecrire("essai", texte))
-        lances = tour.descendance(p.pid)
+        lances = systeme.descendance(p.pid)
         p.kill()
         p.wait(10)
         for pid, _ in lances:  # rien n'a pu les arrêter

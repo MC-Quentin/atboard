@@ -5,6 +5,17 @@ l'étiquette `vX.Y.Z` que pose « Monter une version » ; le fichier `VERSION` n
 
 ## À venir
 
+- Une tâche reçoit un vrai nom à son lancement, et le garde. Sans titre, un petit modèle (Haiku) la nomme d'après sa consigne, en deux ou
+  trois secondes ; sa branche, son worktree et sa session en découlent. L'ouverture de la PR ne change plus le nom de la carte, et
+  `atboard decrire` ne change plus que la description (`--titre` renomme).
+- La mise en veille : une session où rien ne se passe depuis douze heures se ferme et rend ses 150 à 250 Mo. Sa carte dit « En veille »,
+  garde la question qui l'attendait, et un message la rouvre. Réglage neuf : `[machine] veille`, en heures (`0` : jamais) ; `atboard
+  veille` montre lesquelles.
+- Fermer une session arrête aussi les programmes que l'agent y avait détachés ; ils lui survivaient, avec leur mémoire.
+- La page lit une conversation par petits morceaux : ouvrir plusieurs gros journaux à la fois lui prenait plus de 200 Mo sur les 300 de son
+  service, contre une quarantaine maintenant. Ce que les services gardent en mémoire a une borne.
+- Les prix d'Opus 5.6 et de Sonnet 5.6 : leur coût revient, y compris pour ce qui est déjà fait. Un modèle dont l'outil n'a pas le prix montre
+  ses jetons à la place de « coût inconnu ».
 - « Livraison », dans l'en-tête de l'historique : ce qui est en production, ce qui n'y est pas encore, et cocher ce qui part dans la
   prochaine mise à jour. Une PR qui ne s'applique pas sans une autre se dit avant de confirmer. Ce qui n'est pas parti reste dans la
   liste. L'outil prépare et pousse le commit exact, puis passe la main au module du projet (`modules.livraison`) ou à une tâche d'agent,

@@ -5,7 +5,7 @@ import { $, esc, num } from './base.js';
 import { aFaire, agentDe, attentesDe, auTravail, blockingOf, canWrite, convOf, isPreviewed, mergeable, neeLe, openOf, plusieurs, pointsOf, proprio, sessionLive, urlOf, voitDe, warmChip } from './branches.js';
 import { franc, GENRES } from './attente.js';
 import { compteOuvert, niveau, renderCompte, VIEUX } from './comptes.js';
-import { coutTexte, marque } from './conso.js';
+import { coutTexte, marque, sansCout } from './conso.js';
 import { D } from './etat.js';
 import { refreshFiche } from './fiche.js';
 import { merging } from './fusion.js';
@@ -163,7 +163,7 @@ function porteHtml(b) {
   const ne = neeLe(b), j = (b.tache || {}).jetons, qui = [ne && age(ne), reelTexte(convOf(b))].filter(Boolean).join(' · ');
   if (!b.compte && !j) return '';
   return `<div class="porte">${marque(b.compte)}<span class="qui"${ne ? ` title="Ouverte ${esc(fullDate(ne))}"` : ''}>${esc(qui)}</span>` +
-    (j ? `<button class="conso" data-onglet="details" data-nom="${esc(b.nom)}" aria-label="Consommation : ${jetons(num(j.traites))} jetons, ${coutTexte(j)}">${jetons(num(j.traites))} · <b>${coutTexte(j)}</b></button>` : '') + '</div>';
+    (j ? `<button class="conso" data-onglet="details" data-nom="${esc(b.nom)}" aria-label="Consommation : ${sansCout(j) ? '' : `${jetons(num(j.traites))} jetons, `}${coutTexte(j)}">${sansCout(j) ? '' : `${jetons(num(j.traites))} · `}<b>${coutTexte(j)}</b></button>` : '') + '</div>';
 }
 
 export const branchMeta = (b) => [b.pr && '#' + num(b.pr.numero), auteurDe(b), num(b.avance) ? `${plural(num(b.avance), 'commit')}, ${num(b.avance) > 1 ? 'dernier ' : ''}${rel(b.date)}` : 'Aucun commit'].filter(Boolean).map(esc).join(' · ');

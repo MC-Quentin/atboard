@@ -4,14 +4,15 @@ C'est le format interne de Claude Code, qui change d'une version à l'autre : un
 jamais une erreur."""
 
 import datetime as dt
+import io
 import json
 import os
 import re
 
 from atboard.conversations import attentes, contenu
-from atboard.socle import comptes
+from atboard.socle import cache, comptes
 
-BLOC = 1 << 20  # lu depuis la fin du fichier, puis ×4 tant que rien n'est trouvé
+BLOC = 1 << 20  # ce qui se lit d'un coup, depuis la fin du fichier : la mémoire d'une lecture tient à lui, pas à la taille du journal
 PASTED = re.compile(r"</?pasted_content\b[^>]*>\n?")
 INJECTE = re.compile(
     r"<(system-reminder|task-notification|ide_[a-z_]+|artifact-[a-z-]+|local-command-[a-z]+)\b[^>]*>.*?</\1>\s*", re.S)  # fmt: skip
@@ -58,14 +59,14 @@ def journal(chemin):
     return compte, fichier, mtime, taille
 
 
-_DEBUTS = {}  # {fichier: heure de sa première entrée} : elle ne change plus
+_DEBUTS = cache.Recents()  # {fichier: heure de sa première entrée} : elle ne change plus
 
 
 def debut(fichier):
     """Quand cette conversation a commencé ; None tant que rien n'y est daté."""
     if fichier not in _DEBUTS:
         with open(fichier, "rb") as f:
-            for ligne in f.read(BLOC).split(b"\n"):
+            for ligne in f.readlines(BLOC):
                 try:
                     t = _epoch(json.loads(ligne).get("timestamp"))
                 except (ValueError, AttributeError):
@@ -224,8 +225,8 @@ LOURDES = tuple(b'{"type":"%s"' % g for g in (b"api-request", b"call-started", b
 
 def lire_faits(octets, laterale=False):
     faits = []
-    for ligne in octets.split(b"\n"):
-        if not ligne or ligne.startswith(LOURDES) or (b'"type":"attachment"' in ligne and b'"queued_command"' not in ligne):
+    for ligne in io.BytesIO(octets):  # une ligne à la fois : `split` tiendrait le bloc deux fois en mémoire
+        if ligne.startswith(LOURDES) or (b'"type":"attachment"' in ligne and b'"queued_command"' not in ligne):
             continue
         try:
             faits.extend(_reduire(json.loads(ligne), laterale))
@@ -243,11 +244,11 @@ def remonter(fichier, taille, assez, plafond, laterale=False):
             f.seek(debut)
             octets = f.read(fin - debut)
             coupe = octets.find(b"\n") + 1 if debut else 0  # la première ligne est entamée : pour le bloc d'avant
-            bloc *= 4
             if debut and (not coupe or debut + coupe >= fin):
-                continue  # une ligne plus longue que le bloc
-            faits[:0] = lire_faits(octets[coupe:], laterale)
-            fin = debut + coupe
+                bloc *= 4  # une ligne plus longue que le bloc
+                continue
+            faits[:0] = lire_faits(memoryview(octets)[coupe:], laterale)
+            fin, bloc = debut + coupe, BLOC
             if assez(faits) or taille - fin >= plafond:
                 break
     return faits, fin == 0

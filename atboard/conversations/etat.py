@@ -6,10 +6,10 @@ import re
 import time
 
 from atboard.conversations import attentes, contenu, fil, presentation, sous_agents, transcription
-from atboard.socle import commun, comptes, reglages, systeme
+from atboard.socle import cache, commun, comptes, reglages, systeme
 
 PLAFOND_RESUME = 16 << 20
-PLAFOND_LIRE = 20 << 20
+PLAFOND_LIRE = 96 << 20  # du temps, pas de la mémoire (transcription.BLOC) ; un journal plein d'images a peu de messages par Mo
 
 
 def _question(texte):
@@ -113,7 +113,7 @@ def _dit(chemin, compte, debut, mtime, s, vivante, fichier, entieres=False):
         "nb_sous_agents": sous,
         "dernier": int(s["dernier"] or mtime / 1e9),
         "chaud_jusqua": int(chaud) if chaud and chaud > time.time() else None,
-        "question": s["question"] if etat == "attend" else None,
+        "question": s["question"] if etat == "attend" or etat == "arretee" and s["tour"] == "attend" else None,
         "attentes": _attentes(chemin, statut, s["choix"], entieres) if vivante else [],
         "extrait": commun.court(presentation.allege(s["texte"]), 280) or None if s["texte"] else None,
         "url": s["url"],
@@ -166,7 +166,7 @@ def fenetre(compte, modele):
     return FENETRE_AUTO
 
 
-_RESUMES = {}  # {fichier: (mtime, taille, état)}
+_RESUMES = cache.Recents()  # {fichier: (mtime, taille, état)}
 
 
 def resume(chemin, vivante):

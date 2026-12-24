@@ -3,7 +3,7 @@
 import re
 
 from atboard.conversations import jointes, transcription
-from atboard.socle import commun
+from atboard.socle import cache, commun
 
 TITRE, DESCRIPTION = 90, 240  # longueurs d'une carte
 MOT_POUR_MOT = re.compile(r"Demande du propriétaire[^:«]*:\s*(?=«)")
@@ -19,7 +19,7 @@ def allege(texte):
     return re.sub(r"\s+", " ", texte.replace("|", " ")).strip()
 
 
-_PREMIERS = {}  # {fichier: premier message du propriétaire} : il ne change plus
+_PREMIERS = cache.Recents()  # {fichier: premier message du propriétaire} : il ne change plus
 
 
 def premier(chemin):
@@ -28,7 +28,8 @@ def premier(chemin):
     if not trouve:
         return None
     fichier = trouve[1]
-    if fichier not in _PREMIERS:
+    message = _PREMIERS.get(fichier)
+    if not message:
         try:
             with open(fichier, "rb") as f:
                 message = next((jointes.sans_jointes(x[3])[0] for x in transcription.lire_faits(f.read(transcription.BLOC)) if x[0] == "moi"), None)
@@ -37,7 +38,7 @@ def premier(chemin):
         if not message:
             return None
         _PREMIERS[fichier] = message
-    return _PREMIERS[fichier]
+    return message
 
 
 def titrer(texte):

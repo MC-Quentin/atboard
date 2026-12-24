@@ -104,7 +104,7 @@ class Programmes(unittest.TestCase):
 class Taches(unittest.TestCase):
     def setUp(self):
         for patch in (mock.patch.dict(releve_github._github, {"prs": {"tache/route": {"numero": 9, "titre": "feat(route): rouvre la page sur l'onglet quitté"}}}),
-                      mock.patch.object(rattachement, "titre_tache", lambda nom: f"Titre de {nom}"),
+                      mock.patch.object(rattachement, "titre_tache", {"neuve": "Titre de neuve"}.get),
                       mock.patch.object(rattachement, "branche_de", lambda path: {WT + "route": "tache/route", reglages.MAIN: "main"}.get(path, "tache/neuve"))):  # fmt: skip
             patch.start()
             self.addCleanup(patch.stop)
@@ -123,7 +123,9 @@ class Taches(unittest.TestCase):
         self.assertEqual(rattachement.dossier(3, procs, fils, {1: reglages.MAIN, 3: "/"}.get), reglages.MAIN)
         self.assertIsNone(rattachement.dossier(3, procs, fils, {}.get))
 
-    def test_le_titre_de_la_pr_puis_de_la_tache_puis_main(self):
+    def test_le_nom_de_la_tache_puis_sa_pr_puis_main(self):
+        with mock.patch.dict(releve_github._github["prs"], {"tache/neuve": {"numero": 10, "titre": "feat: un autre titre"}}):  # sa PR ne la renomme pas
+            self.assertEqual(rattachement.appartenance(WT + "neuve"), {"tache": "neuve", "branche": "tache/neuve", "titre": "Titre de neuve", "pr": 10})
         self.assertEqual(rattachement.appartenance(WT + "route"), {"tache": "route", "branche": "tache/route", "titre": "Rouvre la page sur l'onglet quitté", "pr": 9})
         self.assertEqual(rattachement.appartenance(WT + "neuve"), {"tache": "neuve", "branche": "tache/neuve", "titre": "Titre de neuve", "pr": None})
         self.assertEqual(rattachement.appartenance(reglages.MAIN), {"tache": None, "branche": "main", "titre": "main", "pr": None})
