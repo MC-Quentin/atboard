@@ -23,14 +23,14 @@ const detail = (id) => ({
   dits: { memoire: ['150 Mo', '150 Mo', '150 Mo'], processus: ['3', '3', '3'] }, titres_absents: { reseau_recu: 'Réseau reçu' }, reference: false,
   serie: [[A, 100], [id, 150]].map(([x, v]) => ({ id: x, t: 1767603600, etiquette: PIEGE, commit: null, valeurs: { memoire: [v, `${v} Mo`] } })),
 });
-let tours = 0;
+let tours = 0, lus = 0;
 
 const repondre = (url, opts) => {
   const corps = opts && opts.body ? JSON.parse(opts.body) : null, route = url.split('/__versions/')[1] || url;
   if (corps) envois.push([route, corps]);
   if (url === '/traitements.json') return rendre(projet.traitements());
   if (route === 'donnees') return rendre(donnees);
-  if (route === 'lab/etat') return rendre(etat);
+  if (route === 'lab/etat') { lus++; return rendre(etat); }
   if (route === 'lab/mesurer') {
     if (parcours === 'occupee') return rendre({ erreur: 'une autre mesure est en cours' }, 409);
     if (corps.cible === 'app') { etat.mission = { id: 'm1', etat: 'attend', ...corps, protocole, passage: 0, debut: 0, releve: null, erreur: null }; return rendre({ mission: etat.mission }, 202); }
@@ -50,7 +50,8 @@ const repondre = (url, opts) => {
 };
 
 finir(async () => {
-  const { window, $, clic, ecrire, module } = await ouvrir(page, repondre, { installation: (I) => { I.modules.lab = parcours !== 'eteint'; } }), { document } = window;
+  const garde = parcours === 'retenue' ? { 'atboard-visualisations': JSON.stringify({ vues: ['lab', 'machine'], retirees: [] }) } : {};
+  const { window, $, clic, ecrire, module } = await ouvrir(page, repondre, { garde, installation: (I) => { I.modules.lab = parcours !== 'eteint'; } }), { document } = window;
   const dit = (el) => (el ? el.textContent.replace(/[\s\u00a0\u202f]+/g, ' ').trim() : null), tous = (s) => [...document.querySelectorAll(s)].map(dit);
   const jusqua = async (vrai) => { for (let i = 0; i < 600 && !vrai(); i++) await souffle(); if (!vrai()) throw new Error(`jamais : ${vrai}\n${dit($('#sheet-body'))}`); };
   await jusqua(() => !$('#content').hidden);
@@ -60,7 +61,24 @@ finir(async () => {
   const styles = [...document.head.querySelectorAll('link')].at(-1);
   styles.dispatchEvent(new window.Event('load'));
   const vu = { charge, apres: $('#lab').previousElementSibling.id, cache: $('#reglages').hidden };
-  if (parcours === 'lecteur') return vu;
+  const bande = () => [...$('#vues').children].map((x) => x.dataset.visu).filter(Boolean);
+  if (parcours === 'retenue') { await jusqua(() => /surveiller/.test(dit($('[data-visu="lab"]')))); return { gardee: bande().filter((x) => ['lab', 'machine'].includes(x)), lus }; }
+  if (['lecteur', 'bande'].includes(parcours)) {
+    await clic('[data-bande="ouvrir"]');
+    await jusqua(() => $('#sheet-root').classList.contains('open'));
+    const offre = $('[data-bande="ajouter"][data-id="lab"]');
+    if (parcours === 'lecteur') return { ...vu, offre: dit(offre) };
+    Object.assign(vu, { offre: dit(offre), avant: [bande().includes('lab'), lus] });
+    offre.click();
+    await jusqua(() => /surveiller/.test(dit($('[data-visu="lab"]'))) && !$('#sheet-root').classList.contains('open'));
+    vu.tuile = dit($('[data-visu="lab"]'));
+    await clic('#refresh');
+    await souffle(30);
+    vu.lus = lus; // une fois par minute, pas à chaque dessin
+    await clic('[data-visu="lab"] button');
+    await jusqua(() => $('#lab-releve'));
+    return { ...vu, ouvert: dit($('.kicker')), images: document.querySelectorAll('#vues img').length };
+  }
   await clic('#lab');
   if (parcours === 'vide') { await jusqua(() => $('#lab-accueil .bloc')); return { ...vu, dit: dit($('#lab-accueil')) }; }
   await jusqua(() => $('.passees') && $('#sheet-root').classList.contains('open'));
@@ -83,7 +101,7 @@ finir(async () => {
   Object.assign(vu, { envois: [...envois], entete: dit($('.kicker')), prudence: dit($('.prudence')), surveiller: tous('.constats .ko'), ecarts: tous('#lab-ecart .ecart'), mesures: tous('.mesure summary'), absents: tous('.repli .faits li'),
     contre: [...document.querySelectorAll('#lab-avec option')].map((o) => [o.getAttribute('value'), dit(o)]), images: document.querySelectorAll('#sheet-root img').length, points: document.querySelectorAll('.trace button').length });
   await clic('.trace button');
-  vu.point = dit($('.courbe figcaption'));
+  vu.point = dit($('.evolution figcaption'));
   ecrire('#lab-avec', C, 'change');
   await jusqua(() => /ne se comparent pas/.test(dit($('#lab-ecart'))));
   vu.incomparables = dit($('#lab-ecart'));

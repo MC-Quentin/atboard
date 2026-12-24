@@ -1,17 +1,20 @@
 // La fenêtre du Lab (docs/lab.md) : choisir ce qu'on mesure, lancer, suivre, lire, comparer. main.js ne charge ce fichier que si le
 // Lab est allumé ; il pose lui-même ses styles et son bouton, et rien d'autre dans la page ne le connaît.
+import { proposer, renderAgents } from './bandeau.js';
 import { $, busy, esc, fail, toast } from './base.js';
+import { proprio } from './branches.js';
 import { openSheet } from './fiche.js';
 import { montrerPoint } from './labcourbe.js';
 import { comparaisonHtml, quand, releveHtml } from './labreleve.js';
+import { seul } from './machine.js';
 import { attendre, refaire } from './parametres.js';
 import { api, post } from './reseau.js';
 
 const FIOLE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6M10 3v6L4.6 18.4A1.8 1.8 0 0 0 6.2 21h11.6a1.8 1.8 0 0 0 1.6-2.6L14 9V3M7.5 15h9"/></svg>';
 const GENRES = { page: 'Page web', service: 'Service', conteneur: 'Conteneur', processus: 'Processus', commande: 'Commande' };
 const ACTIFS = ['attend', 'lancee', 'en_cours'];
-const RYTHME = 2000;
-let E = null, R = null; // ce que dit le service ; le relevé ouvert
+const RYTHME = 2000, GARDE = 60000; // la mesure en cours se redemande toutes les deux secondes, la tuile une fois par minute au plus
+let E = null, R = null, relue = 0; // ce que dit le service ; le relevé ouvert ; quand il a été demandé
 let cible = '', scenario = '', minuteur = null, suivie = '', ouvertes = new Set(); // suivie : la mesure lancée d'ici, dont le relevé s'ouvrira seul
 
 const ouverte = (id) => { const x = $(id); return x && !$('#sheet-root').hidden ? x : null; };
@@ -61,8 +64,9 @@ function dessiner() {
 const cleDe = (m) => m.id || `${m.cible}/${m.scenario}`; // une page a un numéro ; la machine n'en mène qu'une à la fois
 
 async function charger() {
+  relue = Date.now();
   const r = await api('lab/etat').catch(() => null);
-  if (r && r.ok) E = r.body;
+  if (r && r.ok) { E = r.body; renderAgents(); }
   else if (ouverte('#lab-accueil')) fail(`Le Lab ne répond pas : ${(r && r.body.erreur) || 'service injoignable'}`);
   return !!(r && r.ok);
 }
@@ -146,6 +150,21 @@ async function effacer(btn) {
   return r && r.ok ? accueil() : fail('Pas effacé : service injoignable');
 }
 
+// ── La tuile de la bande : le dernier relevé, ou la mesure en cours ───────────
+
+function relire() {
+  if (document.hidden || Date.now() - relue < GARDE) return;
+  charger();
+}
+
+function tuile() {
+  if (seul() || !proprio()) return '';
+  const [r] = E ? E.releves : [], [m] = actives(), x = m || r;
+  const dit = m ? 'En cours' : !r ? '—' : r.surveiller ? `${r.surveiller} à surveiller` : r.va ? 'Va bien' : 'Sans avis';
+  const sous = m ? 'mesure' : r ? [quand(r.t), r.etiquette || r.nom].filter(Boolean).join(' · ') : E ? 'aucun relevé' : 'lecture';
+  return `<button class="agent" data-lab="${m || !r ? 'accueil' : 'ouvrir'}"${m || !r ? '' : ` data-id="${esc(r.id)}"`}><span class="k"><span class="nom">${esc(x ? accroche(x) : 'Lab')}</span></span><span class="v">${dit}</span><span class="s"><span>${esc(sous)}</span></span></button>`;
+}
+
 // ── Dans la page ──────────────────────────────────────────────────────────────
 
 const GESTES = { accueil, mesurer, arreter, reference, effacer, ouvrir: (b) => ouvrir(b.dataset.id), point: montrerPoint };
@@ -169,3 +188,4 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) suiv
 const styles = Object.assign(document.createElement('link'), { rel: 'stylesheet', href: new URL('../styles/lab.css', import.meta.url) });
 styles.addEventListener('load', () => $('#reglages').insertAdjacentHTML('afterend', `<button class="icon-btn" id="lab" data-lab="accueil" aria-label="Lab : mesurer ce que consomme le projet" title="Lab">${FIOLE}</button>`));
 document.head.append(styles);
+proposer('lab', { de: 'Lab', nom: 'Dernier relevé', large: true, reservee: true, icone: FIOLE, tuile, relire });

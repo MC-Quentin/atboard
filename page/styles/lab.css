@@ -40,9 +40,9 @@
 .mesure summary b{font-size:15px;font-weight:600;white-space:nowrap}
 .mesure .note{margin:0 0 12px 19px}
 /* L'évolution : une seule série, donc ni légende ni couleur à distinguer */
-.courbe{margin:0 0 16px 19px;font-size:13px}
-.courbe figcaption{color:var(--muted)}
-.courbe figcaption b{color:var(--text);font-size:15px}
+.evolution{margin:0 0 16px 19px;font-size:13px}
+.evolution figcaption{color:var(--muted)}
+.evolution figcaption b{color:var(--text);font-size:15px}
 .trace{position:relative;height:72px;margin:10px 6px 0;border-bottom:1px solid var(--line)}
 .trace svg{display:block;width:100%;height:100%;overflow:visible}
 .trace polyline{fill:none;stroke:var(--p1);stroke-width:2;stroke-linejoin:round;vector-effect:non-scaling-stroke}

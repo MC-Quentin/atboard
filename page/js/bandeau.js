@@ -2,6 +2,7 @@
 //
 // Ajouter une sorte de visualisation : sa ligne dans VUES, et ce qui écrit sa tuile. Une tuile fait 84 pixels de haut et se règle
 // sur la largeur de SA case (`@container widget`). Ce qu'une tuile déroule s'ouvre sous la bande (js/grille.js, `derouler`).
+// Un fichier chargé à la demande donne la sienne par `proposer`.
 import { $, esc, num, toast } from './base.js';
 import { proprio } from './branches.js';
 import { chargeTile, refreshCharge, renderCharge } from './charge.js';
@@ -18,7 +19,7 @@ import { refreshUsage, usageTile } from './usage.js';
 
 // Chaque visualisation : de qui elle parle (`qui` : son compte), ce qu'elle montre, ce que dit sa tuile, le compte qu'elle déroule
 // (`ouvre`). `origine` : montrée tant qu'on ne l'a pas retirée ; les autres attendent derrière le « + ». `large` : deux cases.
-// `reservee` : au propriétaire, comme les réglages d'où viennent ses chiffres.
+// `reservee` : au propriétaire, comme les réglages d'où viennent ses chiffres. `relire` : demande ses chiffres, à son propre rythme.
 const VUES = {
   ...Object.fromEntries(COMPTES.map((c) => [`compte-${c}`, { de: NOMS[c], qui: c, ouvre: c, nom: 'Sessions et limites', origine: true, tuile: () => compteTile(c) }])),
   machine: { de: NOM_MACHINE, nom: 'État du moment', origine: true, tuile: machineTile },
@@ -42,6 +43,11 @@ function lire() {
   return vues;
 }
 let vues = lire();
+export function proposer(id, vue) { // la place qu'elle avait dans la bande, si on l'y avait mise, lui revient
+  VUES[id] = vue;
+  vues = lire();
+  renderAgents();
+}
 function garder() {
   localStorage.setItem(cle('visualisations'), JSON.stringify({ vues, retirees: Object.keys(VUES).filter((id) => VUES[id].origine && !vues.includes(id)) }));
 }
@@ -99,7 +105,9 @@ export function renderAgents() {
   bords();
   caler(); // le détail se cale sous la bande
   if (!seul() && (ids.includes('charge') || machineOuverte())) refreshCharge();
-  if (!seul() && proprio() && ids.some((id) => VUES[id].reservee)) refreshUsage();
+  if (seul() || !proprio()) return;
+  if (ids.some((id) => id.startsWith('usage-'))) refreshUsage();
+  for (const id of ids) VUES[id].relire?.();
 }
 
 // ── Défiler : au doigt, au clavier d'une tuile à l'autre, et d'un bouton pour une souris ──────────────────────────────────────
@@ -121,7 +129,7 @@ const CROIX = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke
 
 function ficheHtml() {
   const libres = offertes().filter((id) => !vues.includes(id)), ici = vues.filter((id) => offertes().includes(id));
-  const texte = (id) => `<span class="qui-visu">${marque(VUES[id].qui) || POULS}</span><span class="grow"><b>${esc(VUES[id].nom)}</b><small>${esc(VUES[id].de)}</small></span>`;
+  const texte = (id) => `<span class="qui-visu">${VUES[id].icone || marque(VUES[id].qui) || POULS}</span><span class="grow"><b>${esc(VUES[id].nom)}</b><small>${esc(VUES[id].de)}</small></span>`;
   return `<section class="bloc"><h4>Ajouter</h4>${libres.map((id) => `<button class="rang" data-bande="ajouter" data-id="${esc(id)}">${texte(id)}<span class="fin">${ICON.plus}</span></button>`).join('') || '<div class="empty">Tout est déjà dans la bande</div>'}</section>
     <section class="bloc"><h4>Dans la bande</h4>${ici.map((id, i) => `<div class="rang">${texte(id)}<span class="gestes">${bouton('monter', id, FLECHE(-1), 'Avancer', !i)}${bouton('descendre', id, FLECHE(1), 'Reculer', i === ici.length - 1)}${bouton('retirer', id, CROIX, 'Retirer')}</span></div>`).join('') || '<div class="empty">Rien pour le moment</div>'}</section>`;
 }

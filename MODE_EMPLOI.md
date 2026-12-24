@@ -437,6 +437,8 @@ voit alors une fiole à côté des réglages.
 3. Le relevé s'ouvre seul : ce qui va, ce qui est à surveiller, ce qui pèse le plus, puis l'écart avec la référence, ou avec le relevé
    d'avant. Toucher une mesure montre son évolution.
 
+Pour garder le dernier relevé sous les yeux : le « + » de la bande du haut, « Dernier relevé ».
+
 « Mieux » et « moins bien » ne se disent que si l'écart dépasse le bruit de la mesure. Une mesure que ton navigateur ne donne pas est
 « absente », avec la raison.
 
