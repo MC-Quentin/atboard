@@ -63,6 +63,11 @@ def charger(toml, **env):
     return json.loads(fait.stdout)
 
 
+def a_sa_place(r):
+    """Ces réglages, comme si leur fichier était dans /etc/atboard : ce qui se garde à côté de lui ne diffère plus d'un dossier à l'autre."""
+    return {nom: x.replace(os.path.dirname(r["CONFIG"]), reglages.DOSSIER_CONFIG) if isinstance(x, str) else x for nom, x in r.items()}
+
+
 # D'autres installations que celle des tests (un accès délégué, une app), pour ce qui se rend autrement chez elles.
 ESSAI = {"ATBOARD_PAGE_ORIGINE": "https://dev.example.org:9443", "ATBOARD_APP_ORIGINE": "https://dev.example.org:9444",
          "ATBOARD_VERSIONS_SOCKET": "/run/atboard-essai/page.sock", "ATBOARD_TRAITEMENTS_SOCKET": "/run/atboard-essai/traitements.sock"}  # fmt: skip
@@ -178,7 +183,7 @@ class Exemple(unittest.TestCase):
 
     def test_ses_valeurs_sont_celles_que_l_outil_prend_sans_elles(self):
         """Ôter tous les « # » des réglages ne change rien : chaque valeur écrite est bien la valeur par défaut."""
-        tel, complet = charger(exemple.texte()), charger(exemple.texte(decommente=True))
+        tel, complet = a_sa_place(charger(exemple.texte())), a_sa_place(charger(exemple.texte(decommente=True)))
         self.assertEqual({nom: (tel[nom], complet[nom]) for nom in tel if tel[nom] != complet[nom] and nom != "CONFIG"}, {})
         self.assertEqual((tel["PREFIXE"], tel["HOTE"], tel["COMPTE_DEFAUT"], tel["WT_PREPARER_DELAI"]), ("atboard", "dev.example.org", "principal", 600))
 
@@ -204,10 +209,18 @@ class Chargeur(unittest.TestCase):
         self.assertEqual((r["CONFIG"], r["PREFIXE"], r["PROJET"], r["HOTE"], r["ADRESSE_PAGE"], r["ACCES_MODE"], r["APP_MAIN"]), (None, "atboard", "Projet", "localhost", "https://localhost", "proprietaire", ""))
         self.assertEqual((r["DOMICILE"], r["ESSAI"], r["BRANCHE"], r["ORIGINE"]), ("/root", False, "main", "origin/main"))
 
+    def test_des_reglages_essayes_ailleurs_ne_touchent_pas_a_la_page_en_service(self):
+        """Le mot de passe et le jeton de Discord sont à côté des réglages qui les nomment : les mêmes réglages, copiés pour un essai, ont les leurs."""
+        installe, essai = f"{reglages.DOSSIER_CONFIG}/atboard", charger(PROJET)
+        self.assertNotEqual(os.path.dirname(essai["CONFIG"]), reglages.DOSSIER_CONFIG)
+        self.assertEqual([os.path.dirname(essai[x]) for x in ("ACCES_FICHIER", "DISCORD_ENV")], [os.path.dirname(essai["CONFIG"])] * 2)
+        self.assertEqual([charger(None)[x] for x in ("ACCES_FICHIER", "DISCORD_ENV")], [f"{installe}.acces", f"{installe}.discord.env"])
+        self.assertEqual(reglages._a_cote(f"{reglages.DOSSIER_CONFIG}/mon-projet.toml", "atboard.acces"), f"{installe}.acces")  # une installation : dans /etc/atboard, comme avant
+
     def test_le_prefixe_nomme_tout_ce_qui_est_a_l_installation(self):
         a, b = charger(PROJET), charger('prefixe = "second-projet"\n' + PROJET)
         self.assertEqual((b["PAGE_UNITE"], b["STATE"], b["SOCKET_PAGE"], b["TEMOIN_SESSION"], b["RC_UNITE"], b["ACCES_FICHIER"]),
-                         ("second-projet-versions.service", "/var/lib/second-projet-taches", "/run/second-projet-versions/page.sock", "__Host-second-projet_session", "second-projet-rc@{}.service", "/etc/atboard/second-projet.acces"))  # fmt: skip
+                         ("second-projet-versions.service", "/var/lib/second-projet-taches", "/run/second-projet-versions/page.sock", "__Host-second-projet_session", "second-projet-rc@{}.service", f"{os.path.dirname(b['CONFIG'])}/second-projet.acces"))  # fmt: skip
         # Tout ce qui porte le préfixe chez l'une le porte chez l'autre : rien n'est resté écrit avec « atboard ».
         # L'outil lui-même (son dossier, sa commande par défaut, le dossier commun des réglages) n'est pas à une installation,
         # et le fichier de réglages est là où on l'a mis (un dossier temporaire peut porter n'importe quel nom).
@@ -292,7 +305,7 @@ class Chargeur(unittest.TestCase):
             r = charger(f'prefixe = "second"\n[projet]\ndomaine = "ignore.example.org"\n[acces]\nproprietaire = "moi"\n[page]\nchez = "{tmp}/porte.toml"\n')
             self.assertEqual((r["HOTE"], r["ORIGIN"], r["ADRESSE_PAGE"]), ("dev.example.net", "https://dev.example.net", "https://dev.example.net/__versions/?projet=second"))
             self.assertEqual((r["ACCES_MODE"], r["ACCES_TEMOIN"], r["ACCES_ROLE"], r["ACCES_ROUTES"], r["PROPRIETAIRE"]), ("delegue", "sid", "admin", [["::1", 80, "/moi"]], "x"))
-            self.assertEqual((r["TEMOIN_SESSION"], r["ACCES_FICHIER"], r["ACCES_SESSIONS"], r["PAGE_ENV"]), ("__Host-porte_session", "/etc/atboard/porte.acces", "/srv/etat/sessions.json", "/etc/porte-versions.env"))
+            self.assertEqual((r["TEMOIN_SESSION"], r["ACCES_FICHIER"], r["ACCES_SESSIONS"], r["PAGE_ENV"]), ("__Host-porte_session", f"{tmp}/porte.acces", "/srv/etat/sessions.json", "/etc/porte-versions.env"))
             self.assertEqual((r["PREFIXE"], r["STATE"], r["SOCKET_PAGE"], r["ATBOARD"]), ("second", "/var/lib/second-taches", "/run/second-versions/page.sock", "/usr/local/bin/atboard-second"))
             fait = lance(LIRE, f'[page]\nchez = "{tmp}/chaine.toml"\n')  # une page qui n'en a pas : personne ne répondrait
             self.assertTrue(fait.returncode and "doit nommer l'installation qui a la page" in fait.stderr, fait.stderr)
@@ -300,7 +313,7 @@ class Chargeur(unittest.TestCase):
     def test_un_essai_change_ses_adresses_et_ses_sockets_sans_changer_d_installation(self):
         essai = {"ATBOARD_PAGE_ORIGINE": "https://dev.example.org:9443", "ATBOARD_APP_ORIGINE": "https://dev.example.org:9444", "ATBOARD_VERSIONS_SOCKET": "/run/x/page.sock",
                  "ATBOARD_TRAITEMENTS_SOCKET": "/run/x/t.sock", "ATBOARD_COMMANDE": "/depot/bin/atboard", "ATBOARD_TRAITEMENTS_JOURNAL": "/run/x/t.jsonl"}  # fmt: skip
-        sans, avec = charger(PROJET), charger(PROJET, **essai)
+        sans, avec = a_sa_place(charger(PROJET)), a_sa_place(charger(PROJET, **essai))
         self.assertEqual((avec["ESSAI"], avec["ORIGIN"], avec["APP_SERVIE"], avec["SOCKET_PAGE"], avec["SOCKET_MACHINE"], avec["ATBOARD"], avec["TRAITEMENTS"]), (True, *essai.values()))
         differents = {nom for nom in sans if sans[nom] != avec[nom] and nom != "CONFIG"}
         self.assertEqual(differents, {"ESSAI", "ORIGIN", "APP_SERVIE", "SOCKET_PAGE", "SOCKET_MACHINE", "ATBOARD", "TRAITEMENTS", "CHARGE"})  # ni l'adresse de la page, ni l'état

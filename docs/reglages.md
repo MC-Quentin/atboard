@@ -277,8 +277,8 @@ Qui ouvre la page. Deux modes.
     garde.
   - `"delegue"` : la session du navigateur est celle du **projet**, que son serveur vérifie à chaque demande. L'app du
     projet n'est alors gardée que par les réseaux de la page et par sa propre connexion.
-- `fichier` (défaut `"/etc/atboard/<préfixe>.acces"`) : mode « proprietaire ». L'empreinte du mot de passe, en 0600 ;
-  jamais le mot de passe.
+- `fichier` (défaut `"/etc/atboard/<préfixe>.acces"`, à côté du fichier de réglages) : mode « proprietaire ». L'empreinte du mot
+  de passe, en 0600 ; jamais le mot de passe.
 - `jours` (défaut `30`, de 1 à 400) : mode « proprietaire ». Combien de temps un appareil reste connecté après le mot de passe. Un
   changement vaut pour les sessions ouvertes ensuite.
 
@@ -404,8 +404,8 @@ Facultatif. Sans salon ni jeton, rien n'est publié et rien n'échoue. Le détai
 
 - `serveur` (défaut vide) : l'identifiant du serveur.
 - `salons` (défaut `{}`) : clé = identifiant du salon. Les clés : `taches`, `alertes`, `brief`, `relecture`, `idees`.
-- `env` (défaut `"/etc/atboard/<préfixe>.discord.env"`) : le fichier qui porte `DISCORD_BOT_TOKEN=…`, lisible du seul
-  compte de l'outil.
+- `env` (défaut `"/etc/atboard/<préfixe>.discord.env"`, à côté du fichier de réglages) : le fichier qui porte
+  `DISCORD_BOT_TOKEN=…`, lisible du seul compte de l'outil.
 - `compte` (défaut vide) : le compte qui rédige le point quotidien. Vide : celui par défaut.
 
 ## `[chemins]`

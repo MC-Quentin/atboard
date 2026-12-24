@@ -92,6 +92,12 @@ def _trouver():
 CONFIG, _C = _trouver()
 
 
+def _a_cote(config, nom):
+    """Un fichier qui se garde à côté de ces réglages, là où ils sont : essayés ailleurs que dans /etc/atboard, ils ne changent pas le mot de
+    passe de la page en service qui a le même préfixe, et ne parlent pas avec son jeton."""
+    return f"{os.path.dirname(os.path.abspath(config)) if config else DOSSIER_CONFIG}/{nom}"
+
+
 def _section(nom):
     return table(_C, nom)
 
@@ -401,7 +407,7 @@ TLS_CLE = _lu("page", "cle", "")
 # « proprietaire » : UN mot de passe, celui de l'installation (`atboard acces`), et celui qui l'a est le propriétaire.
 # « delegue » : la session du navigateur est celle du projet, que SON serveur vérifie ; le propriétaire y a un identifiant.
 ACCES_MODE = _lu("acces", "mode", "proprietaire", _PORTE) if _lu("acces", "mode", "proprietaire", _PORTE) in ("proprietaire", "delegue") else "proprietaire"
-ACCES_FICHIER = _lu("acces", "fichier", f"{DOSSIER_CONFIG}/{PREFIXE_PORTE}.acces", _PORTE)  # l'empreinte du mot de passe, jamais le mot de passe
+ACCES_FICHIER = _lu("acces", "fichier", _a_cote(CHEZ or CONFIG, f"{PREFIXE_PORTE}.acces"), _PORTE)  # l'empreinte du mot de passe, jamais le mot de passe
 TEMOIN_SESSION = f"__Host-{PREFIXE_PORTE}_session"  # le cookie de la session ouverte par ce mot de passe
 ACCES_JOURS = min(max(_lu("acces", "jours", 30, _PORTE), 1), 400)  # ce que dure cette session ; un navigateur ne garde pas un cookie plus de 400 jours
 ACCES_SESSIONS = _lu("chemins", "etat", A_LUI[1].format(PREFIXE_PORTE), _PORTE) + "/sessions.json"  # les sessions ouvertes : l'empreinte de leur jeton, leur fin
@@ -418,7 +424,7 @@ PROPRIETAIRE = "proprietaire" if ACCES_MODE == "proprietaire" else (os.environ.g
 
 # {"serveur": id, "salons": {"taches": id, …}} : sans salon, rien n'est publié et rien n'échoue.
 DISCORD = {"serveur": _lu("discord", "serveur", ""), "salons": {str(k): str(v) for k, v in _lu("discord", "salons", {}).items()}}
-DISCORD_ENV = _lu("discord", "env", f"{DOSSIER_CONFIG}/{PREFIXE}.discord.env")  # DISCORD_BOT_TOKEN=…, lisible du seul compte de l'outil
+DISCORD_ENV = _lu("discord", "env", _a_cote(CONFIG, f"{PREFIXE}.discord.env"))  # DISCORD_BOT_TOKEN=…, lisible du seul compte de l'outil
 DISCORD_COMPTE = _lu("discord", "compte", "")  # celui qui rédige le point quotidien ; vide : le compte par défaut
 
 # ── La relecture ───────────────────────────────────────────────────────────────────────────────
