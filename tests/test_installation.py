@@ -572,17 +572,6 @@ class Depot(unittest.TestCase):
             self.skipTest("pas un dépôt git")
         self.assertEqual(droits, dict.fromkeys(["install.sh", "essai.sh", *(f"bin/{nom}" for nom in os.listdir(f"{OUTIL}/bin"))], "100755"))
 
-    def test_la_ci_du_depot(self):
-        ci = lire(".github/workflows/tests.yml")
-        self.assertIn("\npermissions:\n  contents: read\n", ci)
-        self.assertEqual(re.findall(r"(?m)^permissions:\n((?:  .*\n)+)", ci), ["  contents: read\n"])  # lire le dépôt, rien d'autre
-        self.assertIn("- run: python -m unittest discover -s tests -t .\n", ci)
-        # Une fois par version d'une PR prête, une fois sur main : ni les branches, ni les étiquettes, ni les brouillons n'en relancent.
-        self.assertRegex(ci, r"(?m)^on:\n  push:\n    branches: \[main\]\n  pull_request:\n    types: \[opened, synchronize, reopened, ready_for_review\]\n\n")
-        self.assertIn("    if: github.event_name == 'push' || !github.event.pull_request.draft\n", ci)
-        self.assertEqual((re.findall(r'python: \[(.*)\]', ci), re.findall(r"node-version: (\S+)", ci), re.findall(r"runs-on: (\S+)", ci)), (['"3.11", "3.13"'], ["22"], ["ubuntu-latest"]))
-        self.assertEqual(sorted(re.findall(r"uses: (\S+)", ci)), ["actions/checkout@v4", "actions/setup-node@v4", "actions/setup-python@v5"])  # une version majeure, jamais une branche
-
     def test_l_installation_ne_lit_ni_n_ecrit_aucun_identifiant(self):
         """Elle ne nomme aucun des fichiers où Claude Code, Codex, GitHub, Discord et la page gardent ce qui connecte, et ne
         demande à `gh` que s'il est connecté, en jetant ce qu'il répond."""

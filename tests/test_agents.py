@@ -6,6 +6,7 @@ l'outil sur cette machine, y fait ce que l'outil demande à un agent : deux mess
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -19,37 +20,8 @@ from atboard.outil import projets
 from atboard.socle import connecteurs, reglages
 from atboard.taches import lancement
 from tests import OUTIL
+from tests.faux_agents import RELECTURE
 from tests.faux_machine import proc, table
-
-RELECTURE = {"resume": "Rien de grave.", "remarques": [{"id": "R1", "titre": "Cas vide", "gravite": "mineur", "ou": "a.py:1", "texte": "t", "statut": "nouveau"}]}
-
-# Un programme par nom. Il redit le message, et la conversation qu'il reprend : c'est ainsi qu'on voit si elle a suivi.
-FAUX = """#!{python}
-import json, os, sys
-nom, args = os.path.basename(sys.argv[0]), sys.argv[1:]
-apres = lambda option: args[args.index(option) + 1] if option in args else ""
-dire = lambda **x: print(json.dumps(x), flush=True)
-message = sys.stdin.read() if nom == "claude" else apres("-p") or args[-1]
-dit = json.dumps({relecture}) if "Relis." in message else "%s, %s" % (message[-7:], apres("--resume") or apres("--conversation") or apres("--session") or apres("resume") or "neuf")
-if nom == "claude":
-    dire(result=dit, structured_output=json.loads(dit) if "Relis." in message else None, usage={{}})
-elif nom == "codex":
-    if "-o" in args:
-        open(apres("-o"), "w").write(dit)
-    dire(type="thread.started", thread_id="fil-1")
-    dire(type="item.completed", item=dict(id="m", type="agent_message", text=dit))
-    dire(type="turn.completed", usage=dict(input_tokens=5, output_tokens=2))
-elif nom == "vibe":
-    dire(session_id="fil-1", role="assistant", content=dit)
-elif nom == "agy" and apres("--output-format") == "json":
-    dire(response=dit, structured_output=json.loads(dit) if "Relis." in message else None)
-elif nom == "agy":
-    dire(event="init", conversation_id="fil-1", init={{}})
-    dire(event="result", result=dict(status="SUCCESS", response=dit))
-else:
-    print("\\x1b[1m" + dit + "\\x1b[0m")
-    print("session: fil-1", file=sys.stderr)
-"""
 
 PILOTE = """
 import json, os, sys
@@ -92,10 +64,9 @@ class SeulAgent(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.t = t = os.path.realpath(tmp.name)
-        for nom in ("claude", "codex", "vibe", "agy", "mon-agent"):
-            os.makedirs(f"{t}/bin", exist_ok=True)
-            with open(f"{t}/bin/{nom}", "w", encoding="utf-8") as f:
-                f.write(FAUX.format(python=sys.executable, relecture=repr(RELECTURE)))
+        os.makedirs(f"{t}/bin")
+        for nom in ("claude", "codex", "vibe", "agy", "mon-agent"):  # un programme par nom : le même fichier, qui parle comme chacun
+            shutil.copy(f"{OUTIL}/tests/faux_agents.py", f"{t}/bin/{nom}")
             os.chmod(f"{t}/bin/{nom}", 0o755)
         self.git("init", "-q", "-b", "main", f"{t}/depot", cwd=t)
         self.git("commit", "-q", "--allow-empty", "-m", "base")
@@ -168,7 +139,7 @@ class CompteClaudeVenuApres(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp, mock.patch.object(reglages, "MAIN", tmp), mock.patch.object(reglages, "INSTALLE", True), mock.patch.object(lancement, "exiger_programme"), \
                 mock.patch.object(lancement, "launch_hidden") as lance:  # fmt: skip
             with self.assertRaisesRegex(lancement.Echec, "relance l'installation"):
-                lancement.lancer_tache("essai", "principal", "Bonjour", None, None)
+                lancement.lancer_tache("essai", "Bonjour", "principal", None, None)
             lance.assert_not_called()
             os.makedirs(f"{tmp}/.claude")
             for fichier in ("settings.json", "settings.local.json"):  # le second, quand le projet versionne le premier
