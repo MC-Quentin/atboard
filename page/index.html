@@ -95,6 +95,7 @@
     <section class="widget plein" data-widget="outil" aria-label="Atboard"><div class="corps" id="outil"></div></section>
     <section class="widget plein" data-widget="apercu" aria-label="Aperçu"><div class="corps" id="apercu"></div></section>
     <section class="widget" data-widget="encours" aria-label="En cours"><div class="corps" id="encours"></div></section>
+    <section class="widget plein" data-widget="arbre" aria-label="Arbre"><div class="corps"></div></section>
     <section class="widget plein" data-widget="historique" aria-label="Historique"><div class="corps hist">
       <div class="tete"><h2>Historique <small id="hist-count"></small></h2><button class="btn sec" id="livrer" data-livrer="ouvrir" hidden></button>
         <div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
@@ -102,8 +103,10 @@
           <button class="icon-btn" id="q-clear" aria-label="Effacer" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div></div>
       <div class="defile">
         <div id="repere" hidden><div id="mise"></div><button id="cote" hidden></button><div class="ici" aria-hidden="true"></div></div>
-        <!-- L'arbre a sa colonne, d'un seul tenant, devant la marge gauche des lignes : lui seul glisse de côté (js/arbre.js). -->
-        <div id="frise"><div id="arbre" role="group" aria-label="Arbre des branches"><div class="dessin" aria-hidden="true"></div><div class="convs"></div></div>
+        <!-- L'arbre, d'un seul tenant : dans sa case sur un ordinateur (js/grille.js l'y met), ailleurs devant la marge gauche des
+             lignes, où lui seul glisse de côté (js/arbre.js). -->
+        <div id="frise"><div id="colonne"><div class="tete"><h2>Arbre <small id="arbre-count"></small></h2></div>
+            <div id="arbre" role="group" aria-label="Arbre des branches"><div class="bande" hidden></div><div class="dessin" aria-hidden="true"></div></div></div>
           <div id="graph" role="list"></div></div>
         <div id="more"></div>
         <!-- Sortir : un vrai formulaire. Le service ferme la session, efface le cookie et renvoie à sa porte ; montré par main.js
