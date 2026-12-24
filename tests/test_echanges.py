@@ -237,6 +237,12 @@ class Conversations(unittest.TestCase):
         self.faux.resume.return_value = {"etat": "attend"}
         self.assertEqual(cartes.conversation_of("route", "x", True), {"etat": "attend", "joignable": False})
 
+    def test_une_session_mise_en_veille_garde_sa_question(self):
+        self.faux.resume.return_value = {"etat": "arretee", "dernier": 1_767_600_000, "question": "On y va ?"}  # 2026-01-05T08:00:00Z
+        for veille, attendu in (("2026-01-05T20:00:00Z", (True, "On y va ?")), ("2026-01-04T20:00:00Z", (False, None)), (None, (False, None))):  # rouverte depuis, puis fermée
+            vu = cartes.conversation_of("route", "x", False, veille)
+            self.assertEqual((vu["veille"], vu["question"]), attendu, veille)
+
     def test_repondre_a_une_demande(self):
         """Un mot de refus part avec lui ; celui d'une autorisation, une fois qu'elle est prise, comme un message."""
         vues, ecrits = [], []

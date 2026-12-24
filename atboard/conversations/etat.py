@@ -113,7 +113,7 @@ def _dit(chemin, compte, debut, mtime, s, vivante, fichier, entieres=False):
         "nb_sous_agents": sous,
         "dernier": int(s["dernier"] or mtime / 1e9),
         "chaud_jusqua": int(chaud) if chaud and chaud > time.time() else None,
-        "question": s["question"] if etat == "attend" else None,
+        "question": s["question"] if etat == "attend" or etat == "arretee" and s["tour"] == "attend" else None,
         "attentes": _attentes(chemin, statut, s["choix"], entieres) if vivante else [],
         "extrait": commun.court(presentation.allege(s["texte"]), 280) or None if s["texte"] else None,
         "url": s["url"],

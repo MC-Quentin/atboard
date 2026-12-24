@@ -30,6 +30,7 @@ export function urlOf(b) { // la conversation dans l'app Claude
 export function agentDe(b) {
   const c = convOf(b), t = b.tache, vif = sessionLive(b);
   if (!t) return ['off', 'Ailleurs', 'Agent ailleurs', 'Branche sans worktree sur cette machine'];
+  if (!vif && c && c.veille) return ['off', 'En veille', 'En veille', "Rien ne s'y passait depuis des heures : un message la rouvre là où elle en était"];
   if (!vif && !(t.cree && Date.now() / 1000 - t.cree < 180)) return ['off', 'Arrêté', 'Agent arrêté'];
   if (!vif || !c) return ['now', 'Démarre', 'Agent qui démarre'];
   const d = attentesDe(b)[0], genre = d ? d.genre : c.detail;

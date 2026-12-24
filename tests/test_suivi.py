@@ -109,6 +109,17 @@ class Cloture(unittest.TestCase):
         self.assertEqual(self.clore(active="autre-clore-t-1700000000.service loaded active running"), [])
 
 
+class Veille(unittest.TestCase):
+    def test_la_commande_de_ce_meme_code_et_jamais_une_erreur_pour_le_tour(self):
+        muet(self)
+        for essai, attendu in ((False, ("veille", "--oui")), (True, ("veille",))):
+            with mock.patch.object(commun, "sh", return_value="") as sh, mock.patch.object(annonces, "ESSAI", essai):
+                suivi.mettre_en_veille()
+            sh.assert_called_once_with(sys.executable, suivi.ATBOARD, *attendu)
+        with mock.patch.object(commun, "sh", side_effect=RuntimeError("refusé")):
+            suivi.mettre_en_veille()
+
+
 class Corrige(unittest.TestCase):
     def test_marquer_et_annuler(self):
         with tempfile.TemporaryDirectory() as tmp, mock.patch.object(reglages, "RELECTURE", tmp), \
@@ -292,9 +303,11 @@ class SansDiscord(Discord):
         vue = aides.pr(url="u", title="t", headRefName="tache/t", labels=[{"name": "risque:faible"}, {"name": f"relire:{relecteur}"}], mergedAt=None)
         commun.ecrire_json(reglages.SUIVI, {"7": {"etat": "OPEN", "brouillon": True, "sha": aides.TETE, "ci": None, "vu_sha": 1}})
         with mock.patch.object(suivi, "lister", return_value=[vue]), mock.patch.object(sys, "argv", ["suivi"]), mock.patch.object(suivi, "sessions_tmux", return_value={}), \
+                mock.patch.object(suivi, "mettre_en_veille") as veille, \
                 mock.patch.object(passe, "relire", lambda pr, relecteur: relues.append((pr["number"], relecteur))), mock.patch.object(demandes, "demande_traitee"):  # fmt: skip
             suivi.main()
         self.assertEqual(relues, [(7, relecteur)])
+        veille.assert_called_once_with()
         self.assertEqual(commun.lire_json(reglages.SUIVI)["7"]["brouillon"], False)
         self.assertEqual(self.reseau.call_count, 0)
 

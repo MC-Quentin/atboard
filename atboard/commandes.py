@@ -30,7 +30,9 @@
   atboard interrompre <nom>       arrête l'agent en plein travail, comme Échap ; s'il attend ses sous-agents, les arrête, eux
   atboard clore <nom> [--attendre <s>]
                                   ferme la conversation si l'agent attend (s'il travaille : réessaie pendant <s> secondes) ;
-                                  worktree et journal restent, `reprendre` la rouvre
+                                  worktree et journal restent, `reprendre` la rouvre ; ce que l'agent a laissé tourner s'arrête
+  atboard veille [--oui]          (minuteur) ferme de même les sessions où rien ne se passe depuis `[machine] veille` heures (à
+                                  blanc sans --oui) ; un message les rouvre
   atboard pr-attendre [N° de PR]  (agents) attend la CI de la PR, puis la résume avec la dernière relecture
   atboard relire <N° de PR> [--avec <compte>]
                                   demande une relecture, sur le quota du compte choisi (codex : le compte ChatGPT de ~/.codex)
@@ -87,6 +89,7 @@ COMMANDES = {
     "ecrire": "taches.lancement:cmd_ecrire",
     "interrompre": "taches.lancement:cmd_interrompre",
     "clore": "taches.lancement:cmd_clore",
+    "veille": "taches.veille:cmd_veille",
     "apercu": "apercu.commande:cmd_apercu",
     "taches": "taches.liste:cmd_taches",
     "decrire": "taches.liste:cmd_decrire",

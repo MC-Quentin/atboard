@@ -37,12 +37,14 @@ def cmd_menage(argv):
             kept.append(f"{name} ({'PR ' + {'OPEN': 'ouverte', 'MERGED': 'fusionnée', 'CLOSED': 'fermée'}.get(state, state) if state else 'pas de PR'}{', modifications non commitées' if dirty else ''})")
             continue
         if really:
+            conversations.restes.balayer(path)
             worktrees.remove_worktree(path, force_branch=state in ("MERGED", "CLOSED"))
         removed.append(f"{name} — {why}")
     depot.git("worktree", "prune", check=False)
     if really:
         images.menage(reglages.WT_RACINES)
         conversations.menage_jointes(reglages.WT_RACINES)
+        conversations.restes.menage(reglages.WT_RACINES)
         depart.menage()
         modules.appeler("menage")  # ce que les modules du projet gardent de leur côté
     verb = "Retiré" if really else "À retirer (à blanc ; --oui pour le faire)"

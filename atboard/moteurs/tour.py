@@ -41,19 +41,6 @@ class Demande(NamedTuple):
     sortie: str = ""  # un dossier à lui, le temps du tour
 
 
-def descendance(pid):
-    """[(pid, départ)] de tout ce que ce processus a lancé. Codex donne un groupe à lui à chaque commande : arrêté, il les laisse."""
-    enfants, out, a_voir = {}, [], [pid]
-    for p in os.listdir("/proc"):
-        if p.isdigit() and len(champs := commun.lire(f"/proc/{p}/stat").rpartition(")")[2].split()) > 1:
-            enfants.setdefault(int(champs[1]), []).append(int(p))
-    while a_voir:
-        siens = enfants.get(a_voir.pop(), [])
-        out += [(p, systeme.depart(p)) for p in siens]
-        a_voir += siens
-    return out
-
-
 class Session:
     def __init__(self, nom, compte, chemin, neuve=False):
         self.nom, self.compte, self.traducteur = nom, compte, TRADUCTEURS[comptes.connecteur(compte)]
@@ -193,7 +180,7 @@ class Session:
 
     def signaler(self, signe):
         if self.proc and self.proc.poll() is None:
-            self.laisses.update(descendance(self.proc.pid))
+            self.laisses.update(systeme.descendance(self.proc.pid))
             with contextlib.suppress(OSError):
                 os.killpg(self.proc.pid, signe)
 

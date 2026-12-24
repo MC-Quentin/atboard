@@ -15,7 +15,8 @@
    suit une autre ne lit que les changements depuis la précédente, et reprend ses remarques (résolue / toujours
    ouverte). Un seul commentaire par PR, mis à jour ; étiquette relecture:bloquant ou relecture:ok ; résumé dans le
    salon « taches ». Quota épuisé : le relecteur est mis en pause jusqu'à sa remise à zéro, UNE alerte.
-3. Conversation d'une tâche dont la PR est fusionnée : fermée dès que son agent attend (`atboard clore`).
+3. Conversation d'une tâche dont la PR est fusionnée : fermée dès que son agent attend (`atboard clore`). Celles où rien ne se
+   passe depuis des heures sont mises en veille (`atboard veille`).
 Le premier tour ne fait que relever l'état (aucune avalanche de messages).
 """
 
@@ -125,6 +126,14 @@ def clore_fusionnees(prs):
             print(f"conversation de « {nom} » : {exc}", file=sys.stderr)
 
 
+def mettre_en_veille():
+    try:
+        if dit := commun.sh(sys.executable, ATBOARD, "veille", *([] if annonces.ESSAI else ["--oui"])):
+            print(dit)
+    except Exception as exc:  # la relecture qui suit n'en dépend pas
+        print(f"mise en veille : {exc}", file=sys.stderr)
+
+
 def bilan(prs):
     taches = json.loads(commun.sh(sys.executable, ATBOARD, "taches", "--json", check=False) or "[]")
     ouvertes = [p for p in prs if p["state"] == "OPEN"]
@@ -178,7 +187,8 @@ def main():
     evenements(prs, suivi)
     if not annonces.ESSAI:
         commun.ecrire_json(reglages.SUIVI, suivi)
-    clore_fusionnees(prs)  # avant la relecture, qui peut durer 30 min
+    clore_fusionnees(prs)
+    mettre_en_veille()  # avant la relecture, qui peut durer 30 min
     demandes.relectures(prs, suivi)
 
 
