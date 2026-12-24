@@ -2,7 +2,8 @@
 // Ce petit DOM ne mesure rien : le défilement lui-même ne se voit que dans un navigateur. Lancé par test_page_bandeau.py : parcours, garde.
 const path = require('path'), { finir, ouvrir, rendre, souffle } = require('./page_faux.cjs'), projet = require('./page_donnees.cjs');
 const page = path.resolve(process.argv[2]), parcours = process.argv[3], garde = JSON.parse(process.argv[4] || 'null');
-const CLE = 'atboard-visualisations', donnees = projet.comptes(), T = Math.floor(Date.now() / 1000), demandes = [];
+let muet = false; // le service ne répond plus
+const CLE = 'atboard-visualisations', MACHINE = 'atboard-versions-machine', donnees = projet.comptes(), T = Math.floor(Date.now() / 1000), demandes = [];
 if (parcours === 'lecture_seule') donnees.moi = { ...donnees.moi, proprietaire: false };
 const jour = (n) => { const d = new Date(T * 1000); d.setDate(d.getDate() - n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const usage = { jour: jour(0), releve: T, jours: { principal: { [jour(0)]: { taches: [2e6, 30], autres: [1e6, 10] }, [jour(3)]: { taches: [1e6, 20] }, [jour(20)]: { taches: [9e6, 900] } } } };
@@ -10,12 +11,12 @@ const usage = { jour: jour(0), releve: T, jours: { principal: { [jour(0)]: { tac
 const courbe = { pas: 21600, fin: T - 100, processeur: [null, 20, 40, 60], memoire: [null, 50, 50, 70], maintenant: [80, 72] };
 const repondre = (url) => {
   demandes.push(url);
-  return rendre(url.endsWith('/donnees') ? donnees : url === '/traitements.json' ? projet.traitements() : url === '/traitements.json?courbe=1' ? { v: 1, t: T, courbe } : url.endsWith('/usage') ? usage : {});
+  return rendre(url.endsWith('/donnees') ? (muet ? null : donnees) : url === '/traitements.json' ? projet.traitements() : url === '/traitements.json?courbe=1' ? { v: 1, t: T, courbe } : url.endsWith('/usage') ? usage : {});
 };
 const dit = (el) => (el ? el.textContent.replace(/[\s\u00a0\u202f]+/g, ' ').trim() : null);
 
 finir(async () => {
-  const { window, $, clic } = await ouvrir(page, repondre, { garde: garde && { [CLE]: JSON.stringify(garde) } });
+  const { window, $, clic } = await ouvrir(page, repondre, { garde: garde && { [CLE]: JSON.stringify(garde), ...(parcours === 'deroulee' && { [MACHINE]: '1' }) } });
   await souffle(30);
   const { document } = window, tous = (s) => [...document.querySelectorAll(s)];
   const cases = () => [...$('#vues').children].map((x) => x.dataset.visu || x.dataset.bande), retenu = () => JSON.parse(window.localStorage.getItem(CLE));
@@ -61,6 +62,18 @@ finir(async () => {
     vu.retenu = retenu();
     for (const id of ['compte-principal', 'compte-codex', 'machine', 'charge']) await touche('retirer', id);
     return { ...vu, vide: cases() };
+  }
+  if (parcours === 'coupure' || parcours === 'deroulee') { // la machine retirée de la bande : touchée pendant une coupure, ou restée déroulée d'avant
+    const etat = () => [cases()[0], !!$('#machine').firstChild, window.localStorage.getItem(MACHINE)], vu = { ouverte: etat() };
+    muet = true;
+    await clic('#refresh');
+    await souffle(20);
+    if (parcours === 'coupure') await clic('[data-visu="machine"] button');
+    vu.coupee = etat();
+    muet = false;
+    await clic('[data-act="recharger"]');
+    await souffle(20);
+    return { ...vu, revenue: etat() };
   }
   if (parcours === 'charge') { // le grand graphique : au doigt, au clavier, et ses chiffres
     await clic('[data-visu="charge"] button');

@@ -81,6 +81,8 @@ function poser(ids) { // une case par visualisation, dans l'ordre, le « + » au
 export function renderAgents() {
   // Sans les données, la machine se montre seule, même retirée de la bande : c'est elle qui dit pourquoi rien ne vient.
   const ids = seul() ? ['machine'] : vues, arrivent = $('#vues').lastElementChild.hidden && !seul();
+  // Retirée, elle a pu être touchée pendant ce temps-là : son détail n'aurait plus de tuile pour le refermer.
+  if (!seul() && machineOuverte() && !ids.some((id) => DE_LA_MACHINE.includes(id))) replierMachine();
   poser(ids);
   $('#vues').lastElementChild.hidden = seul();
   for (const id of ids) {
@@ -150,10 +152,9 @@ const GESTES = {
     caseDe(id).scrollIntoView({ block: 'nearest', inline: 'center' });
     toast(`${nomDe(id)} : ajoutée`);
   },
-  retirer: (id) => { // son détail part avec la dernière tuile qui l'ouvre
+  retirer: (id) => { // le détail d'un compte part avec la dernière tuile qui l'ouvre ; celui de la machine : `renderAgents`
     vues = vues.filter((x) => x !== id);
     if (compteOuvert() && !vues.some((x) => VUES[x].ouvre === compteOuvert())) replierCompte();
-    if (!vues.some((x) => DE_LA_MACHINE.includes(x))) replierMachine();
     changer('retirer', id);
   },
   monter: (id) => deplacer(id, -1),

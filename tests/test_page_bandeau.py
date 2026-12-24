@@ -59,6 +59,15 @@ class Bande(unittest.TestCase):
         self.assertEqual(vu["vide"], [PLUS])
         self.assertEqual(jouer("relu", {"vues": [], "retirees": ORIGINE})["cases"], [PLUS])  # une bande vidée le reste
 
+    def test_la_machine_retiree_ne_laisse_pas_son_detail_ouvert(self):
+        """Pendant une coupure elle se montre, retirée ou non, et se touche ; au retour des données, plus aucune tuile ne refermerait son détail."""
+        garde = {"vues": ORIGINE[:3], "retirees": ["machine", "charge"]}
+        vu = jouer("coupure", garde)
+        self.assertEqual((vu["ouverte"][:2], vu["coupee"], vu["revenue"]), (["compte-principal", False], ["machine", True, "1"], ["compte-principal", False, ""]))
+        self.assertEqual(jouer("deroulee", garde)["ouverte"], ["compte-principal", False, ""])  # déroulée avant d'être retirée, page rouverte
+        reste = {"vues": [*ORIGINE[:3], "charge"], "retirees": ["machine"]}
+        self.assertEqual(jouer("coupure", reste)["revenue"], ["compte-principal", True, "1"])  # sa charge, elle, la referme
+
     def test_une_bande_abimee_ou_ancienne_se_complete(self):
         """Une visualisation disparue, un doublon ; un compte arrivé depuis se montre après celui qui le précède."""
         garde = {"vues": ["machine", "parti", "machine", 7, "constructor", "compte-principal"], "retirees": ["charge"]}
