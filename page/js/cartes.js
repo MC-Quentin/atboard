@@ -16,7 +16,6 @@ import { reelTexte } from './modele.js';
 import { renderOutil } from './outil.js';
 import { renderPastille } from './parametres.js';
 import { APERCU, APP, COMPTES, connecteurDe, CONNECTEURS, estClaude, PRETS, relecteur, RISK, RISQUE } from './reglages.js';
-import { quickHtml } from './reponses.js';
 import { age, descOf, fullDate, hhmm, jetons, parseSubj, plural, rel, short, titleOf } from './textes.js';
 
 export function render() {
@@ -213,8 +212,7 @@ function renderBranches() {
       ${branchChips(b) ? `<div class="chips">${branchChips(b)}</div>` : ''}
       ${stepsHtml(b)}${bilanHtml(b)}${voitHtml(b.pr)}
       ${demandeHtml(b)}
-      <div class="actions">${cardActions(b)}</div>
-      ${quickHtml(b)}</div>`;
+      <div class="actions">${cardActions(b)}</div></div>`;
   }
   if (others.length) {
     const kind = { dormante: 'dormante', livraison: 'livraison', fermee: 'PR fermée' };
@@ -224,7 +222,7 @@ function renderBranches() {
         ${APERCU ? voirHtml(b.tete, 'sec sm', 'Voir', false) : ''}</div>`).join('') + '</div></details>';
   }
   const el = $('#encours');
-  if (h === renderBranches.html) return; // rien de neuf : une liste de réponses qu'on fait défiler ne saute pas
+  if (h === renderBranches.html) return; // rien de neuf : ce qu'on touche ou lit ne saute pas
   renderBranches.html = h;
   const open = el.querySelector('details.others')?.open;
   el.innerHTML = h;

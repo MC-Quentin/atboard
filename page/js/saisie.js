@@ -44,7 +44,7 @@ export function renderComposer(b, force) {
   const garde = cotes[b.nom] ? `<button class="garde" data-reprend><b>Message gardé</b><span>${esc(cotes[b.nom].replace(/\s+/g, ' ').trim().slice(0, 120))}</span></button>` : '';
   const haut = garde + (cmds.length ? `<div class="cmds">${cmds.map((x) => `<button data-cmd="${esc(x.nom)}"><b>/${esc(x.nom)}</b><span>${esc(x.description)}</span></button>`).join('')}</div>` : '') + coutDe(b) +
     (b.neuve ? sujetHtml(b.nom) : '') + jointesHtml(b.nom) +
-    (cites.length ? `<div class="cites">${cites.map((c) => `<div><span><b>${esc(c.titre)}</b> ${esc(c.ou)}</span><button data-decite="${esc(c.id)}" aria-label="Retirer">×</button></div>`).join('')}</div>` : '') + (cmds.length ? '' : quickHtml(b, true));
+    (cites.length ? `<div class="cites">${cites.map((c) => `<div><span><b>${esc(c.titre)}</b> ${esc(c.ou)}</span><button data-decite="${esc(c.id)}" aria-label="Retirer">×</button></div>`).join('')}</div>` : '') + (cmds.length ? '' : quickHtml(b));
   if (haut !== renderComposer.haut) $('#c-haut').innerHTML = renderComposer.haut = haut;
   renderDemande(b);
   renderReglage(b, force);

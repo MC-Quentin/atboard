@@ -87,6 +87,14 @@ Toucher une carte ouvre sa fiche, avec jusqu'à quatre onglets : « Conversation
 entre deux, ses sous-agents), « Points » (ce qu'une relecture ou la CI ont relevé), « Images » (si un module du projet
 en prend) et « Détails ». L'historique montre les commits, les branches et les fusions ; un champ y cherche.
 
+L'historique a deux colonnes : l'arbre des branches à gauche, la liste des PR et des commits à droite.
+
+- Sur un téléphone, l'arbre montre quatre branches, `main` comprise. S'il y en a d'autres à cette hauteur, « +3 › » le dit en
+  haut de l'arbre : fais-le glisser du doigt, ou touche ce signe. La liste ne bouge pas.
+- Sur un ordinateur, l'arbre montre aussi les conversations, chacune à la tête de sa branche : son nom ou le numéro de sa PR,
+  et où en est son agent. La toucher ouvre sa fiche.
+- Toucher la ligne d'une PR passée déplie ses commits ; la toucher de nouveau les range.
+
 Depuis un terminal :
 
 ```bash
@@ -101,7 +109,8 @@ Une tâche se désigne par son nom, un bout de son nom s'il n'y en a qu'une, sa 
 Dans l'onglet « Conversation », la saisie du bas envoie un message à l'agent.
 
 - Sous le message, des réponses rapides remplissent la saisie, que tu relis avant d'envoyer : « Où en es-tu ? »,
-  « Ouvrir la PR », « Terminer », « Faire le point »… Elles changent selon l'état de la tâche.
+  « Ouvrir la PR », « Terminer », « Faire le point »… Elles changent selon l'état de la tâche, et ne sont qu'ici : une carte ne
+  porte que ses boutons.
 - « / » propose ce qui se lance dans la session : `/compact`, et les skills qu'elle a annoncés.
 - Le modèle et l'effort se changent pour cette session. Un autre modèle relit toute la conversation ; un autre effort
   ne le fait pas.

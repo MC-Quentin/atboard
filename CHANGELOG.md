@@ -41,6 +41,10 @@ l'étiquette `vX.Y.Z` que pose « Monter une version » ; le fichier `VERSION` n
 - « Voir » dit avant le clic où en est la version : prête, en construction, construite d'avance, ou à construire. Les aperçus ouverts
   se lisent et se ferment depuis la page.
 - Sur un ordinateur, les tâches en cours se lisent sur deux colonnes, et l'historique défile dans sa case.
+- L'historique a deux colonnes : l'arbre des branches, et la liste des PR et des commits, qui garde sa largeur quel que soit leur
+  nombre. Sur un téléphone, l'arbre montre quatre branches et glisse de côté pour les autres ; « +3 › » dit combien il en reste.
+  Sur un ordinateur, il montre au bout de chaque branche la conversation qui la porte et où en est son agent.
+- Les réponses rapides (« Que regarder ? », « Faire le point »…) ne sont plus sur les cartes, seulement dans la conversation.
 - Plusieurs projets sur une page (`[page] chez`) : le nom du projet devient un menu, chaque projet garde son installation, et
   la commande d'une version installée trouve ses réglages quel que soit le dossier courant.
 - « Réglages », en haut de la page : l'état de chaque compte et de GitHub, et s'y connecter sans ouvrir de
