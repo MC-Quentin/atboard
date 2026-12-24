@@ -1,7 +1,7 @@
 # Contribuer
 
-Merci de ton intérêt. Ce qui aide le plus aujourd'hui : le récit d'une première installation réelle, avec ce qui a
-coincé. Une faille de sécurité ne se signale pas ici, mais en privé : [SECURITY.md](SECURITY.md).
+Merci de ton intérêt. Ce qui aide le plus aujourd'hui : le récit d'une installation sur une autre machine, ou avec un autre agent, et ce
+qui a coincé. Une faille de sécurité ne se signale pas ici, mais en privé : [SECURITY.md](SECURITY.md).
 
 ## Lancer les tests
 
@@ -19,6 +19,16 @@ python3 -m unittest tests.test_exemple
 Pendant le travail, lance le fichier de ce que tu touches ; la suite entière, une fois, avant de rendre la PR prête. La CI du dépôt joue
 la même suite sous Python 3.11 et 3.13, avec Node 22 : une fois par version d'une PR prête, puis une fois sur `main`. Un brouillon ne la
 lance pas, et une poussée ne la lance pas deux fois.
+
+## Vérifier une vraie machine
+
+- **La tienne** : `./install.sh --config /etc/atboard/<nom>.toml --verifier` essaie ce que l'outil lui demandera et n'y pose rien ;
+  `atboard verifier` y ajoute les comptes, les services et la page, une fois l'outil installé.
+- **Celle de la CI** : le travail « Installation » installe l'outil pour de vrai sur une machine jetable, l'y fait travailler avec chaque
+  agent seul, le met à jour et le retire (`tests/installation_reelle.py`). Il refuse de partir ailleurs. Une étape neuve de l'installation,
+  une unité, une épreuve : vérifie qu'il la joue. Les programmes d'agents y sont faux (`tests/faux_agents.py`), et ne joignent personne.
+
+## Essayer sans installer
 
 Pour voir tourner la commande sans rien installer, donne-lui les réglages des tests :
 
@@ -61,7 +71,7 @@ vraies. `./essai.sh --a-blanc` dit ce qui serait lancé, sans rien changer.
 
 ## Signaler un défaut
 
-Ouvre un ticket sur le dépôt, avec : la version (« Réglages », « Version »), celles de Claude Code, de tmux, de git et de `gh`, ce
-que tu as fait, ce que tu attendais, ce qui s'est passé. Les lignes utiles des journaux aident
+Ouvre un ticket sur le dépôt, avec ce que tu as fait, ce que tu attendais, ce qui s'est passé, et ce que dit `atboard verifier` : la
+version de l'outil et celles de tes programmes y sont, comme ce qui manque à la machine. Les lignes utiles des journaux aident
 (`journalctl -u atboard-versions.service`). Relis-les avant de les coller : elles peuvent nommer tes tâches et ton
 projet.

@@ -42,7 +42,7 @@ Ces points sont voulus, et dits dans la documentation. Ils restent des limites �
 
 - **Le propriétaire peut tout faire sur la machine** : c'est l'objet de l'outil. Un agent exécute ce qu'on lui
   demande, avec les droits du service.
-- **La v0.1 tourne en root**, agents compris. Tourner sans root est prévu.
+- **Atboard tourne en root**, agents compris. Tourner sans root est prévu.
 - **Sans session, depuis les réseaux autorisés**, se lisent : la page sans donnée, ses réglages d'affichage
   (`js/installation.js`) et ce qui tourne sur la machine (`/traitements.json`), sessions d'agents des autres projets
   comprises, par leur nom, avec la charge de la machine (processeur et mémoire) sur les dernières 24 heures. À part
@@ -50,8 +50,8 @@ Ces points sont voulus, et dits dans la documentation. Ils restent des limites �
 - **« Mettre à jour » exécute en root le code du dépôt de l'outil**, à l'étiquette de la version choisie, comme le ferait
   `git pull` puis `./install.sh`. Qui peut pousser dans ce dépôt peut donc publier ce que tu installeras.
 - **Un module du projet** tourne avec les droits de l'outil : c'est du code que le propriétaire a choisi de brancher.
-- **Ce que fait un agent** dans son worktree (ce qu'il lit, écrit, pousse sur GitHub) relève de Claude Code, de ses
-  autorisations et du compte connecté par `gh`, pas d'Atboard.
+- **Ce que fait un agent** dans son worktree (ce qu'il lit, écrit, pousse sur GitHub) relève de son programme, des autorisations que ce
+  programme lui laisse et du compte connecté par `gh`, pas d'Atboard. Un agent que tu déclares a celles que tu écris dans ses arguments.
 
 Une idée pour durcir l'un de ces points est la bienvenue, dans un ticket ordinaire.
 

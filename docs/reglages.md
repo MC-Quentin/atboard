@@ -126,7 +126,7 @@ Ce que chaque connecteur permet, quand une installation n'a que lui :
 | Point quotidien rédigé | oui | oui | oui | oui | oui, si `relire` est écrit |
 | Quota affiché | oui | oui | non | non | non |
 | Titre d'une tâche écrit par l'agent | oui | non : tiré de la consigne | idem | idem | idem |
-| Se connecter depuis la page | oui | oui | oui | oui | non : dans un terminal |
+| Se connecter depuis la page | oui | oui | non : dans un terminal | oui | non : dans un terminal |
 
 ## `[connecteurs.<nom>]`
 
@@ -427,6 +427,19 @@ Où l'outil se pose et ce qu'il écrit. Presque tout porte le préfixe : rien à
 | `docker` | `/var/lib/docker` | le `data-root` de Docker, lu pour dire ce qui tourne |
 
 Ce que ces dossiers contiennent : [fonctionnement.md](fonctionnement.md).
+
+## Ce qui ne se règle pas
+
+Dit ici pour que tu ne le cherches pas. Si l'un de ces points te gêne, ouvre un ticket.
+
+- **Une tâche, un worktree, une branche `tache/<nom>`**, et une fusion à ton geste : c'est ce que l'outil est.
+- **GitHub** par `gh`, **systemd**, **nginx** et **tmux** : il ne sait pas s'en passer.
+- **Le rythme de ses minuteurs** : l'arbre principal et la consommation toutes les deux minutes, les PR toutes les trois. Aucun de ces
+  tours ne dépense de jeton, sauf une relecture que tu as demandée.
+- **La mémoire de ses propres services** : 300 Mo pour la page, 150 Mo pour le relevé de la machine. Ils doivent répondre quand les agents
+  saturent la machine, quelle qu'elle soit.
+- **La taille d'un fichier joint** : 25 Mo, et 4 Mo pour une image.
+- **Le français** de la page et des messages.
 
 ## Variables d'environnement
 

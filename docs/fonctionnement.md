@@ -1,39 +1,42 @@
 # Comment Atboard fonctionne
 
-Ce document dit ce qui tourne sur la machine, ce que l'outil y écrit, et ce qu'il lit de Claude Code. Il sert à
+Ce document dit ce qui tourne sur la machine, ce que l'outil y écrit, et ce qu'il lit de chaque agent. Il sert à
 comprendre une installation, à la surveiller, et à savoir quoi retirer si on la défait.
 
 Les noms d'unités et de dossiers portent le préfixe de l'installation. Ils sont écrits ici pour le préfixe par
-défaut, `atboard`.
+défaut, `atboard`. De même, `main` est la branche principale du projet (`[projet] branche` en nomme une autre), et `https://dev.<domaine>`
+l'adresse de sa page (`[page] hote` en donne une autre).
 
 ## Le principe
 
-Atboard n'est pas un agent, et il n'en contient pas. Il fait travailler des programmes officiels, installés et
-connectés par toi :
+Atboard n'est pas un agent, et il n'en contient pas. Il fait travailler des programmes installés et connectés par toi. Il lui en faut
+deux : celui de GitHub, et **un** agent, n'importe lequel.
 
+- **GitHub CLI** (`gh`) : les PR, leur CI, leurs étiquettes et la fusion passent par lui ;
 - **Claude Code** (`claude`), pour un compte Claude : chaque tâche est une session de ce programme, lancée dans un terminal caché (tmux),
   dans un worktree du dépôt du projet, avec le compte que tu as connecté toi-même ;
-- **GitHub CLI** (`gh`) : les PR, leur CI, leurs étiquettes et la fusion passent par lui ;
-- **Codex** (`codex`), **Vibe** (`vibe`) et **Antigravity** (`agy`), facultatifs, pour un compte ChatGPT, Mistral ou Gemini :
-  chaque message est un lancement de ce programme, sans écran ; l'outil tient la conversation d'un lancement à l'autre.
+- **Codex** (`codex`), **Vibe** (`vibe`), **Antigravity** (`agy`), pour un compte ChatGPT, Mistral ou Gemini, **ou un agent que tes réglages
+  déclarent** (`[connecteurs.<nom>]`) : chaque message est un lancement de ce programme, sans écran, dans le même terminal caché et le
+  même worktree ; l'outil tient la conversation d'un lancement à l'autre.
 
-Chacun de ces comptes peut aussi relire une PR, en lecture seule.
+Chacun de ces comptes peut aussi relire une PR, en lecture seule (un agent déclaré, si `relire` est écrit).
 
 Le trajet d'un geste fait sur la page :
 
 ```text
 navigateur ──https──> nginx ──socket Unix──> service de la page ──> commande `atboard`
-                                                                      ├─> tmux caché ──> Claude Code, ou `atboard session-agent` ──> Codex, Vibe, Antigravity
+                                                                      ├─> tmux caché ──> Claude Code, ou `atboard session-agent` ──> Codex, Vibe, Antigravity, le tien
                                                                       ├─> git (worktrees, branches)
                                                                       └─> gh (PR, CI, fusion)
 ```
 
-Dans l'autre sens, l'outil **lit** : les journaux que Claude Code écrit, l'écran de son terminal, le dépôt git, et ce
-que `gh` répond.
+Dans l'autre sens, l'outil **lit** : ce qu'écrivent les agents, les journaux de Claude Code et l'écran de son terminal, le dépôt git,
+et ce que `gh` répond.
 
 ## Ce qui tourne
 
-L'installation pose dix-sept fichiers d'unités dans `/etc/systemd/system/`. En v0.1, toutes tournent en root.
+L'installation pose dix-sept fichiers d'unités dans `/etc/systemd/system/`, et un de plus si `[charge] memoire` plafonne les agents. Toutes
+tournent en root.
 
 ### Trois services permanents
 
@@ -94,8 +97,11 @@ Ces unités naissent d'un geste et disparaissent quand elles ont fini.
   détaché s'arrête avec elle : l'outil le reconnaît aux variables `TMUX` et `TMUX_PANE` que tout ce qui y naît porte dans son
   environnement. Il ne touche ni à un autre tmux, ni à une unité de systemd, ni à un conteneur. Le ménage de la nuit fait de même
   dans un worktree qu'il retire.
-- Une tâche lancée sans titre se fait nommer par Claude Code (`claude -p --model haiku`, sans outil, sans les réglages ni les règles
-  du projet, sans garder de conversation), dans une unité passagère de la tranche des agents, vingt secondes au plus.
+- Une tâche lancée sans titre sur un compte Claude se fait nommer par Claude Code (`claude -p --model haiku`, sans outil, sans les
+  réglages ni les règles du projet, sans garder de conversation), dans une unité passagère de la tranche des agents, vingt secondes au
+  plus. Avec un autre agent, son nom se tire de la consigne.
+- Une vérification (`install.sh --verifier`, `atboard verifier`, et toute installation) ouvre un instant une unité `atboard-epreuve-…` et
+  un tmux à elle, puis les ferme.
 - Ce que la page fait faire passe par la commande `atboard`, dans une unité passagère : `atboard-lance-…`,
   `atboard-reprise-…`, `atboard-clore-…`, `atboard-installation`. Un projet qui s'ajoute ou se retire : `atboard-projet-…`, et
   une mise à jour de l'outil : `atboard-mise-a-jour-…`, hors de la tranche des agents, car ils posent des services.
@@ -225,14 +231,16 @@ Ses journaux : `/var/log/nginx/atboard.access.log` et `/var/log/nginx/atboard.er
 | `/usr/local/bin/atboard` | la commande, un lien vers la version en service |
 | `/usr/local/libexec/atboard/` | les lanceurs des services |
 | `/etc/systemd/system/atboard-*` | les unités |
+| `/etc/systemd/system/agents.slice.d/atboard.conf` | le plafond de mémoire de tous les agents, si `[charge] memoire` en demande un |
 | `/var/lib/atboard-taches/` (0700) | le dossier d'état |
 | `/var/lib/atboard-discord/` (0700) | l'état des automatismes de Discord |
 | le dossier de `[projet] worktrees` | s'il n'existe pas encore |
 
 Et dans le dépôt du projet, sans écraser ce qui s'y trouve :
 
-- deux crochets de Claude Code, `WorktreeCreate` et `WorktreeRemove`, dans `.claude/settings.json` ; si ce fichier est
-  versionné par le projet, l'outil n'y touche pas et les écrit dans `.claude/settings.local.json` ;
+- deux crochets de Claude Code, `WorktreeCreate` et `WorktreeRemove`, dans `.claude/settings.json`, là où ce programme sert ou pourrait
+  servir, et nulle part ailleurs ; si ce fichier est versionné par le projet, l'outil n'y touche pas et les écrit dans
+  `.claude/settings.local.json` ;
 - le crochet git `pre-push` : depuis le worktree d'une tâche, il refuse de pousser `main`.
 
 ### En service
@@ -244,7 +252,7 @@ Presque tout est dans le dossier d'état, `/var/lib/atboard-taches/` :
 | `taches/<nom>.json` | la fiche d'une tâche : sa consigne (500 caractères), son compte, son titre |
 | `departs/`, `brouillons/` | une tâche entre sa demande et son premier message ; les brouillons de la page |
 | `comptes.json` | les comptes ajoutés ou réglés dans la page (connecteur, dossier, nom, sigle, modèle et réflexion par défaut), le nom de ceux qu'elle a retirés ; jamais un identifiant |
-| `agents/<compte>/` | les conversations des comptes ChatGPT, Mistral et Gemini, sous la forme de celles de Claude Code |
+| `agents/<compte>/` | les conversations des agents autres que Claude Code, sous la forme des siennes |
 | `serveurs-eteints/<compte>` | un fichier vide : le serveur des sessions de l'app de ce compte est éteint, au choix du propriétaire |
 | `projets.json` | où en est le dernier projet ajouté ou retiré |
 | `mise-a-jour.json` | où en est la dernière mise à jour de l'outil |
@@ -268,8 +276,8 @@ Ailleurs :
 - `/run/atboard-taches/` : le tmux caché, et sous `attentes/` une fiche et une socket par question ou autorisation en
   attente ;
 - `/run/atboard-rc/` : un tmux par compte, pour les sessions ouvertes depuis l'app Claude ;
-- `/run/lock/atboard-heavy.lock` et son voisin `.holder` : le verrou des traitements lourds
-  ([MODE_EMPLOI.md](../MODE_EMPLOI.md)) ;
+- `/run/lock/atboard-heavy.lock` et son voisin `.holder` : le verrou des traitements lourds, et `atboard-heavy-2.lock` et la suite quand
+  `[charge] lourds` en laisse passer plusieurs ([MODE_EMPLOI.md](../MODE_EMPLOI.md)) ;
 - `/var/lib/atboard-discord/` : `journal.jsonl`, les points quotidiens, la dernière relecture de nuit.
 
 Ce qui est sous `/run` disparaît au redémarrage de la machine.
@@ -319,9 +327,9 @@ seulement à Claude Code quel dossier prendre (`CLAUDE_CONFIG_DIR`), et retire `
 des sessions qu'il lance. Du fichier `.claude.json`, il ne retient que le quota. Le seul secret qu'il lit est le jeton
 du bot Discord, si tu en as posé un (`[discord] env`).
 
-## Ce que l'outil fait de Codex, Vibe et Antigravity
+## Ce que l'outil fait des autres agents
 
-`atboard session-agent` est la session d'une tâche confiée à l'un d'eux. Elle vit dans le tmux caché, lance le programme pour
+`atboard session-agent` est la session d'une tâche confiée à l'un d'eux : Codex, Vibe, Antigravity, ou un agent déclaré. Elle vit dans le tmux caché, lance le programme pour
 chaque message, traduit ce qu'il écrit, et range la conversation dans l'état de l'outil. Les messages qui attendent leur tour y sont
 aussi, chacun avec son modèle : une session coupée les laisse à la suivante. Arrêter l'agent arrête ce programme et
 tout ce qu'il avait lancé.
@@ -331,10 +339,12 @@ tout ce qu'il avait lancé.
 | Codex | `codex exec --json`, puis `resume <fil>` | `CODEX_HOME` | ses journaux (jetons), ses modèles, ses limites (`codex app-server`) |
 | Vibe | `vibe -p … --output streaming`, puis `--resume` | `VIBE_HOME` | ce qu'il écrit et son bilan ; si `.env` existe, jamais ce qu'il contient |
 | Antigravity | `agy -p … --output-format stream-json`, puis `--conversation` | `HOME` | ce qu'il écrit |
+| un agent déclaré | `commencer`, puis `reprendre`, tels que tu les écris | `variable` (défaut `HOME`) | ce qu'il écrit, pris pour sa réponse |
 
 Personne n'est là pour répondre à une autorisation : `autonomie = "prudente"` (le défaut) prend le mode de chaque programme qui
-juge lui-même et refuse ce qui est risqué ; `"totale"` lève ses gardes. Une relecture les lance en lecture seule. Vibe et
-Antigravity n'ont été essayés que devant de faux programmes, d'après leur documentation.
+juge lui-même et refuse ce qui est risqué ; `"totale"` lève ses gardes. Ce qu'un agent déclaré a le droit de faire est dans ses
+arguments. Une relecture les lance en lecture seule. Vibe, Antigravity et un agent déclaré n'ont été essayés que devant de faux
+programmes, les deux premiers d'après leur documentation.
 
 ## La version de l'outil
 
@@ -367,7 +377,7 @@ Un projet ajouté depuis la page se retire d'où il vient (`atboard projet retir
 L'installation qui a la page d'autres projets ne se retire qu'après eux.
 
 Il n'existe pas de désinstallation complète. Ce qu'il faut retirer est ce que ce document vient de nommer :
-arrêter et désactiver les unités `atboard-*`, puis retirer leurs fichiers, le lien de la commande, le dossier des
+arrêter et désactiver les unités `atboard-*`, puis retirer leurs fichiers, le plafond des agents, le lien de la commande, le dossier des
 versions, les lanceurs, la configuration de nginx, les deux dossiers d'état et, dans le dépôt du projet, les deux
 crochets de Claude Code et le crochet `pre-push`. Les worktrees et les branches des tâches restent où ils sont : c'est
 à toi de les garder ou de les retirer.

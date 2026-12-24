@@ -3,20 +3,24 @@
 L'usage d'Atboard au quotidien, geste par geste. L'installation est dans le [README](README.md) ; les réglages, dans
 [docs/reglages.md](docs/reglages.md).
 
-Presque tout se fait depuis la page, `https://dev.<domaine>`. La commande `atboard` fait les mêmes gestes depuis un
-terminal de la machine ; `atboard aide` les liste. En v0.1, elle se lance en root. Les noms d'unités et de dossiers sont
-écrits ici pour le préfixe par défaut, `atboard`.
+Presque tout se fait depuis la page, `https://dev.<domaine>` (ou l'adresse que tu as donnée dans `[page] hote`). La commande `atboard`
+fait les mêmes gestes depuis un terminal de la machine ; `atboard aide` les liste. Elle se lance en root. Les noms d'unités et de
+dossiers sont écrits ici pour le préfixe par défaut, `atboard`, et la branche principale s'y appelle `main` : la tienne peut avoir un autre
+nom (`[projet] branche`).
+
+Un seul agent suffit, et tout ce guide vaut pour lui, quel qu'il soit. Ce qui n'existe qu'avec Claude Code est dit au passage, et
+[réuni plus bas](#avec-un-autre-agent-que-claude-code).
 
 La règle qui tient tout : **une tâche = une conversation = un worktree = une branche**. Une PR n'est pas obligatoire :
 [l'agent va jusqu'où le travail le demande](#jusquoù-va-une-tâche).
 
 Avec l'accès par mot de passe, la page demande celui que tu as choisi par `atboard acces`. Une session dure trente
-jours sur cet appareil ; « Se déconnecter » est tout en bas de la page.
+jours sur cet appareil (`[acces] jours`) ; « Se déconnecter » est tout en bas de la page.
 
 ## Connecter ses comptes
 
 Le bouton « Réglages », en haut de la page (au propriétaire seul), s'ouvre sur « Comptes » : les tiens, rangés par
-connecteur (Claude, ChatGPT, Mistral, Gemini), et GitHub. « Ajouter un compte » en relie un de plus, autant que tu en as par
+connecteur (Claude, ChatGPT, Mistral, Gemini, et ceux que tes réglages déclarent), et GitHub. « Ajouter un compte » en relie un de plus, autant que tu en as par
 connecteur. Un compte a un nom et un **sigle** de trois lettres ou chiffres au plus (« Compte perso 1 », « Cp1 ») : c'est le sigle que
 montrent les carrés, les cartes et les fiches. Le crayon les change, ou retire un compte que la page a ajouté ; son dossier
 reste sur la machine.
@@ -31,7 +35,7 @@ pas leurs modèles : il faut les écrire dans les réglages (`modeles`) pour en 
 - **Claude** : ouvre le lien, connecte-toi, puis colle sur la page le code qu'il te donne. Le compte connecté est celui
   que ton navigateur a ouvert : avec deux abonnements, vérifie lequel.
 - **Gemini** : de même, le lien puis le code à coller.
-- **Mistral** : Vibe ne se connecte que dans un terminal ; la page donne la commande à y lancer.
+- **Mistral** : Vibe ne se connecte que dans un terminal ; la page donne la commande à y lancer. Un agent déclaré, de même.
 - **ChatGPT et GitHub** : copie le code court, ouvre le lien, donne-le. La page voit seule que c'est fait.
 
 Le lien vaut un quart d'heure. Abandonner ne change rien, sauf pour ChatGPT : Codex efface sa connexion dès
@@ -42,8 +46,8 @@ réglages de sécurité de ton compte ChatGPT.
 
 **Depuis la page.** Le bouton « Tâche », en haut (« + » sur un téléphone), ouvre une fiche :
 
-- le titre est facultatif. Sans lui, un petit modèle (Haiku) lit la consigne et nomme la tâche, en deux ou trois secondes et
-  pour une fraction de centime, sur le compte Claude choisi ([son nom](#le-nom-dune-tâche)) ;
+- le titre est facultatif. Sans lui, la tâche reçoit [son nom](#le-nom-dune-tâche) : d'un petit modèle (Haiku) qui lit la consigne, en
+  deux ou trois secondes et pour une fraction de centime, si le compte choisi est chez Claude ; sinon, de la consigne elle-même ;
 - avec plusieurs comptes, tu choisis celui qui travaille, quel que soit son connecteur ; la fiche dit ce qu'il lui reste de quota ;
 - le message est la consigne (de 10 à 12 000 caractères) ; tu peux y joindre des fichiers ;
 - le modèle et l'effort de réflexion se choisissent sous le message ; sans choix, ceux du compte, ou ceux que
@@ -68,7 +72,7 @@ Il se donne une fois, au lancement, et reste le même jusqu'au bout : sur sa car
 nom de sa branche, de son worktree et de sa session. L'ouverture d'une PR n'y change rien, et l'agent apprend ce nom pour le
 donner aussi à sa PR, si elle en a une.
 
-Si aucun modèle ne peut le donner (un compte ChatGPT, Mistral ou Gemini, un quota épuisé, une réponse trop lente), la branche se
+Si aucun modèle ne peut le donner (un compte qui n'est pas chez Claude, un quota épuisé, une réponse trop lente), la branche se
 nomme d'après la consigne, sans ses formules (« Peux-tu », « Est-ce qu'on peut »), et l'agent donne le titre, une seule fois. Pour
 renommer une tâche : `atboard decrire --titre "Le nouveau titre" --tache <nom>` ; sa branche garde son nom.
 
@@ -76,13 +80,12 @@ renommer une tâche : `atboard decrire --titre "Le nouveau titre" --tache <nom>`
 ce compte, tu ouvres une session sur la machine. Elle part elle aussi dans son propre worktree, et la page la montre.
 Elle ne se pilote pas depuis la page, et ce serveur peut s'éteindre : voir « Les sessions ouvertes depuis l'app Claude ».
 
-**Ce qui se passe alors.** Atboard lance Claude Code dans un terminal caché. Claude Code demande un worktree : l'outil
-le crée dans le dossier des worktrees, sur une branche `tache/<nom>` partie d'`origin/main`, y relie les fichiers de
-`[worktree] liens` et lance la commande de `[worktree] preparer`. À ta consigne, l'outil ajoute un paragraphe qui dit
-à l'agent ses règles : travailler sur sa branche, jamais sur `main` ; choisir le plus léger de ce qui convient (répondre, un
+**Ce qui se passe alors.** Atboard crée un worktree dans le dossier des worktrees, sur une branche `tache/<nom>` partie
+d'`origin/main`, y relie les fichiers de `[worktree] liens`, lance la commande de `[worktree] preparer`, et y ouvre l'agent dans un
+terminal caché. À ta consigne, l'outil ajoute un paragraphe qui dit à l'agent ses règles : travailler sur sa branche, jamais sur `main` ; choisir le plus léger de ce qui convient (répondre, un
 commit, une PR) ; ne lancer pendant le travail que les tests de ce qu'il touche, et la suite entière une fois, à la fin ; te
 laisser fusionner ; dire d'abord en une phrase ce qu'il change par `atboard decrire`. Les règles que ton projet se donne
-passent avant celles-là.
+passent avant celles-là. Pour dire autrement jusqu'où aller et quoi essayer, écris-le dans `[taches] consignes`.
 
 ## Jusqu'où va une tâche
 
@@ -103,7 +106,8 @@ changé depuis que tu regardes ; ni si GitHub protège `main` : il faut alors un
 passe après.
 
 **« Terminer »** ferme la conversation d'une tâche qui n'a rien à livrer et retire son worktree. Il refuse s'il y reste une
-modification ou un commit à elle. Sans ce geste, le ménage de la nuit s'en charge deux jours après le dernier message.
+modification ou un commit à elle. Sans ce geste, le ménage de la nuit s'en charge deux jours après le dernier message
+(`[taches] menage`).
 
 **Plusieurs conversations pour une PR.** L'agent lance `atboard rejoindre <N° de PR>` avant de rien changer : son worktree part de la
 tête de cette PR, et il pousse sur sa branche. Sa carte dit « Pour la PR #12 », et celle de la PR combien de conversations y
@@ -230,19 +234,20 @@ même worktree et sur la même branche. C'est une conversation neuve : l'outil l
 échanges et ton message ; l'ancienne reste dans son journal. Revenir au premier compte en commence une neuve aussi : son
 ancien fil ignore ce qui s'est fait depuis. L'agent d'avant doit avoir fini son tour, ou être arrêté.
 
-## Avec un compte ChatGPT, Mistral ou Gemini
+## Avec un autre agent que Claude Code
 
-Les gestes sont les mêmes : lancer, écrire, arrêter, reprendre, faire relire. Ce qui diffère tient à leurs programmes, que
-l'outil lance un message à la fois :
+ChatGPT, Mistral, Gemini, ou un agent que tes réglages déclarent : les gestes sont les mêmes, lancer, écrire, arrêter, reprendre, faire
+relire. Ce qui diffère tient à leurs programmes, que l'outil lance un message à la fois :
 
 - l'agent ne pose pas de question en cours de route et ne demande pas d'autorisation : son programme juge lui-même ce qu'il
   peut lancer, et refuse le reste (`autonomie`, dans [docs/reglages.md](docs/reglages.md)) ;
 - un message envoyé pendant qu'il travaille attend la fin de son tour, puis part avec le modèle choisi au moment de l'envoi. Si la
   session se coupe entre-temps, il part à la reprise ;
 - ses commandes « / », sa place dans le contexte et l'app de son éditeur ne se montrent pas ici ;
-- le compte ChatGPT montre ses limites ; Mistral et Gemini n'en donnent pas à l'outil.
+- le compte ChatGPT montre ses limites ; les autres n'en donnent pas à l'outil.
 
-Vibe et Antigravity n'ont encore été essayés que devant de faux programmes : commence par une petite tâche.
+Ce que chacun permet, ligne par ligne : [docs/reglages.md](docs/reglages.md), `[comptes.<nom>]`. Vibe, Antigravity et un agent déclaré
+n'ont encore été essayés que devant de faux programmes : commence par une petite tâche.
 
 ## Les sessions ouvertes depuis l'app Claude
 
@@ -442,17 +447,17 @@ sa consommation des quatorze derniers jours. Pour la machine : son état du mome
 
 ## Les projets de la page
 
-Chaque projet qui a son domaine a sa page, `https://dev.<domaine>`, et son mot de passe. Une page ne propose ni ne liste les projets qui
+Chaque projet qui a son domaine a sa page, à son adresse, et son mot de passe. Une page ne propose ni ne liste les projets qui
 ont la leur : garde leurs adresses dans tes favoris.
 
 Un projet sans domaine peut se montrer dans la page d'un autre. « Réglages », « Projets » liste ceux de cette page, et les ouvre. Qui a une
 session sur cette page les ouvre tous. En ajouter un demande son dépôt GitHub (`compte/depot`, ou son
-adresse), dont la branche principale s'appelle `main`. L'outil le clone à côté de celui de ce projet, ou prend le clone qui y est déjà,
-écrit ses réglages avec tes comptes, et pose ses services ; la page se recharge alors, et ce volet le propose. Il
+adresse). L'outil le clone à côté de celui de ce projet, ou prend le clone qui y est déjà, retient sa branche principale telle que GitHub
+la nomme, écrit ses réglages avec tes comptes, et pose ses services ; la page se recharge alors, et ce volet le propose. Il
 naît sans session depuis l'app Claude (`capacite = 0`) : c'est un réglage de son fichier, comme sa CI (`[pr] ci_requise`).
 
-Claude Code demande une fois par compte de faire confiance à un dossier : ouvre `claude` dans le dépôt du nouveau projet avant
-sa première tâche.
+Avec un compte Claude, Claude Code demande une fois de faire confiance à un dossier : ouvre `claude` dans le dépôt du nouveau projet
+avant sa première tâche.
 
 « Retirer » arrête ses services et le sort de la page. Son dépôt, ses worktrees et son historique restent, et ses réglages sont
 mis de côté dans `/etc/atboard/retires/` : ajouté de nouveau, le même dépôt retrouve son historique ; un autre n'en hérite jamais. La page ne retire que ce qu'elle a ajouté et montre encore : un projet que tu as réglé à la main, ou qui a maintenant son adresse, se
@@ -609,9 +614,10 @@ Le protocole entier est écrit en tête d'`atboard/machine/lourdes.py`.
 
 ## Quand quelque chose ne marche pas
 
-Commence par l'état d'ensemble :
+Commence par l'état d'ensemble. La première commande essaie tout, de la mémoire à l'adresse de la page, et dit ce qui manque :
 
 ```bash
+atboard verifier
 atboard taches
 systemctl status atboard-versions.service atboard-traitements.service 'atboard-rc@*'
 systemctl list-timers 'atboard-*'
@@ -647,6 +653,6 @@ tmux -S /run/atboard-rc/<compte>.sock capture-pane -p        # l'écran du serve
 Attention : dans le premier, ce que tu tapes va à l'agent.
 
 **Après une mise à jour de Claude Code.** Atboard lit l'écran et les journaux de Claude Code : une nouvelle version
-peut changer ce qu'il y trouve. `./install.sh --config /etc/atboard/<nom>.toml --a-blanc` compare les versions de la
-machine à celles avec lesquelles l'outil a été essayé (`installation/COMPATIBILITE`) et prévient, sans rien changer.
+peut changer ce qu'il y trouve. `atboard verifier` compare les versions de la machine à celles avec lesquelles l'outil a été essayé
+(`installation/COMPATIBILITE`) et prévient, sans rien changer.
 Si la page se met à mal lire les conversations ou si les messages ne partent plus, c'est la première piste.

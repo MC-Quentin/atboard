@@ -1,7 +1,8 @@
 # Les réglages d'UNE installation d'Atboard : un projet, sur une machine.
 #
 # À copier dans /etc/atboard/<nom>.toml (un fichier par projet), puis :
-#     sudo ./install.sh --config /etc/atboard/<nom>.toml --a-blanc      dit ce qui serait fait, sans rien écrire
+#     sudo ./install.sh --config /etc/atboard/<nom>.toml --verifier     essaie la machine, sans rien poser
+#     sudo ./install.sh --config /etc/atboard/<nom>.toml --a-blanc      dit chaque geste qui serait fait, sans rien écrire
 #     sudo ./install.sh --config /etc/atboard/<nom>.toml [--nginx]
 #
 # Seul le début est à remplir. Chaque ligne « #cle = valeur » montre la valeur par défaut d'un réglage : n'enlève son
@@ -17,7 +18,7 @@
 
 [projet]
 nom = "Projet"                # le nom que la page affiche
-depot = "/srv/projet"         # l'arbre principal du dépôt git du projet, sur `main` : Atboard le ramène sur origin/main
+depot = "/srv/projet"         # l'arbre principal du dépôt git du projet, sur sa branche principale : Atboard l'y tient à jour
 domaine = "example.org"       # la page est à https://dev.<domaine> (ou à `[page] hote`) ; son DNS et son certificat sont à ta charge
 # Où naissent les worktrees des tâches, un dossier par tâche.
 #worktrees = "/srv/projet-worktrees"

@@ -32,9 +32,9 @@ L'outil publie dans cinq salons, chacun désigné par une clé. Aucun n'est obli
 | Clé | Ce qui s'y écrit | Par |
 |---|---|---|
 | `taches` | tâches lancées ou reprises, PR ouvertes, prêtes, fusionnées, CI, relectures ; le bilan du jour | la commande `atboard`, `pr/suivi.py` |
-| `alertes` | relecture impossible, quota d'un relecteur épuisé, dépôt principal qui ne suit plus `origin/main` | `relecture/`, `taches/synchro.py` |
+| `alertes` | relecture impossible, quota d'un relecteur épuisé, arbre principal qui ne suit plus GitHub | `relecture/`, `taches/synchro.py` |
 | `brief` | le point quotidien | `discord/brief.py` |
-| `relecture` | la relecture de nuit des commits poussés sur `main` sans PR | `relecture/nuit.py` |
+| `relecture` | la relecture de nuit des commits poussés sur la branche principale sans PR | `relecture/nuit.py` |
 | `idees` | rien : le propriétaire y note ses idées, le point quotidien les relit | — |
 
 Deux façons de les avoir :
@@ -79,9 +79,9 @@ mention ne notifie personne.
 
 Le script relève des faits sur la machine : commits des dernières 24 h, tâches des agents et leurs PR (`atboard taches
 --json`), idées du salon `idees`, dernière relecture de nuit, mémoire et disque, quotas des comptes, consommation de la
-veille (`conso.py` : par compte, coût équivalent API compté par `../jetons/`, reprises à froid). Claude (le compte par
-défaut de l'installation, sans outil, lancé hors du projet pour ne pas charger son contexte) les met en forme ; s'il
-échoue, les faits partent bruts. Une copie reste dans `<état de Discord>/brief/AAAA-MM-JJ.md` (`[chemins] etat_discord`).
+veille (`conso.py` : par compte, coût équivalent API compté par `../jetons/`, reprises à froid). Un de tes agents les met en forme : le
+compte de `[discord] compte`, ou celui par défaut, sans outil ou en lecture seule, lancé hors du projet pour ne pas charger son contexte.
+S'il échoue, ou si aucun ne peut le faire, les faits partent bruts. Une copie reste dans `<état de Discord>/brief/AAAA-MM-JJ.md` (`[chemins] etat_discord`).
 
 - `python3 -m atboard.discord.brief --essai` : affiche sans publier.
 - Sans salon `brief` ou sans jeton, il ne rédige rien : aucun jeton n'est dépensé.
@@ -89,11 +89,11 @@ défaut de l'installation, sans outil, lancé hors du projet pour ne pas charger
 
 ## La relecture de nuit (`../relecture/nuit.py`)
 
-Codex, en lecture seule, relit les commits arrivés sur `main` sans passer par une PR depuis sa dernière relecture (les PR
-ont la leur, à la demande : `atboard relire`). Le résultat va dans le salon `relecture` et dans `<état de
-Discord>/relecture/` (`derniere.md` pour le point quotidien) ; un échec, dans `alertes`. Aucun commit : rien n'est publié.
-Elle ne part que si Codex est actif et installé, et si le salon `relecture` est réglé. Elle lit beaucoup : à lancer à la
-main ou par son minuteur, selon ce que le quota de Codex permet.
+Le relecteur de l'installation (celui qu'une relecture prend sans choix : `[relecture]`), en lecture seule, relit les commits arrivés sur
+la branche principale sans passer par une PR depuis sa dernière relecture (les PR ont la leur, à la demande : `atboard relire`). Le
+résultat va dans le salon `relecture` et dans `<état de Discord>/relecture/` (`derniere.md` pour le point quotidien) ; un échec, dans
+`alertes`. Aucun commit : rien n'est publié. Elle ne part que si un compte peut relire sur cette machine, et si le salon `relecture` est
+réglé. Elle lit beaucoup : à lancer à la main ou par son minuteur, selon ce que le quota de ce compte permet.
 
 ## Les unités
 

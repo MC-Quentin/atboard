@@ -5,6 +5,20 @@ l'étiquette `vX.Y.Z` que pose la publication d'une version ; le fichier `VERSIO
 
 ## À venir
 
+- **Un seul agent suffit, n'importe lequel.** Atboard n'a plus besoin de Claude Code : une installation marche avec Codex, Vibe ou Antigravity
+  seul, ou avec un autre programme que tu déclares en quelques lignes (`[connecteurs.<nom>]` : quoi lancer, avec quels arguments). Les
+  relectures, le point quotidien et la relecture de nuit prennent les agents que tu as. L'installation n'en exige aucun par son nom.
+- **À savoir avant de mettre à jour** : l'outil n'ajoute plus de lui-même un compte Claude à ceux que tu as écrits. Si le tien ne venait que de
+  là, écris `[comptes.principal]`. Sans aucun compte dans les réglages, il prend le premier agent qu'il trouve sur la machine. Le compte de
+  `[codex]` ne se montre que là où Codex est installé.
+- **Ta machine peut-elle le faire tourner ?** `./install.sh --verifier` le dit sans rien installer : il essaie une fois, pour de vrai, ce que
+  l'outil demandera (une session cachée et son plafond de mémoire, la socket de la page, un worktree, GitHub en lecture et en écriture à
+  blanc, le démarrage de chaque agent, l'heure des minuteurs, la place). Une installation neuve fait de même avant de rien poser, et s'arrête
+  là si quelque chose manque. Après, `atboard verifier` recommence, et regarde aussi les comptes, les services et l'adresse de la page.
+- La branche principale du projet se règle (`[projet] branche`) : `master`, `trunk`… Un projet ajouté depuis la page prend la sienne.
+- Des réglages essayés ailleurs que dans `/etc/atboard` ont leur propre mot de passe et leur propre jeton Discord, à côté d'eux : jusqu'ici, ils
+  remplaçaient ceux de l'installation en service qui a le même préfixe.
+- La CI du dépôt installe l'outil pour de vrai sur une machine jetable, l'y fait travailler avec chaque agent seul, le met à jour et le retire.
 - Le serveur qui permet d'ouvrir une session depuis l'app Claude se garde ou s'éteint, compte par compte : « Réglages », « Comptes »,
   « Sessions depuis l'app Claude ». Oui par défaut, comme avant. Éteint, il le reste après un redémarrage, une réinstallation ou une mise à
   jour, et la carte du compte ne le dit plus en panne. Les sessions qu'il fermerait se disent avant. Les tâches lancées de la page n'en
