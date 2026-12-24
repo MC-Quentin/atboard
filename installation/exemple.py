@@ -12,7 +12,7 @@ import tomllib
 CHEMIN = os.path.join(os.path.dirname(os.path.abspath(__file__)), "reglages.exemple.toml")
 REGLAGE = re.compile(r"^#([a-z_]+ = \S.*)$")
 # Les tables dont les clés sont au choix de l'installation : un compte par nom, un salon par clé, un dossier par nom, un script par nom.
-LIBRES = (("comptes",), ("discord", "salons"), ("pr", "hors_apercu"), ("machine", "scripts"))
+LIBRES = (("comptes",), ("discord", "salons"), ("pr", "hors_apercu"), ("machine", "scripts"), ("lab", "cibles"), ("lab", "budgets"))
 
 
 def texte(decommente=False):

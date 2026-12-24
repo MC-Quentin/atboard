@@ -11,6 +11,7 @@ Un module peut :
 - agir quand un worktree est créé ou retiré, et au ménage de la nuit ;
 - répondre à une adresse du service de la page ;
 - prendre la suite d'une mise à jour que le propriétaire a préparée depuis la page ;
+- dire au Lab ce qu'il peut mesurer en plus ;
 - déclarer une capacité (servir un commit à l'essai, tenir des images avant/après), que la page montre alors.
 
 Tout passe par un seul fichier de l'outil, `atboard/socle/modules.py`. Ce document le décrit en entier.
@@ -377,6 +378,56 @@ la bascule et lance d'abord `atboard livraison verifier <commit>`, qui rend 1 si
 met lui-même en production ; le bouton dit « Mettre en production », et ce geste est l'accord.
 
 Un exemple complet est dans `exemples/module_livraison/`.
+
+### Le Lab : `modules.lab(sorte, nom, …)`
+
+Le Lab ([lab.md](lab.md)) mesure ce que consomme ton logiciel, si `[lab] actif` est vrai. Un module lui ajoute quatre sortes de choses.
+Éteint, rien n'en est lu. Ce qui ne se lit pas est dit sur la sortie d'erreur et laissé de côté.
+
+| Sorte | Ce qu'on en dit |
+| --- | --- |
+| `"cible"` | les mêmes clés que `[lab.cibles.<nom>]` ([reglages.md](reglages.md)) ; les réglages l'emportent sur un même nom |
+| `"scenario"` | `genres` : ceux des cibles pour lesquelles il vaut ; et, au choix, `titre`, `consigne`, `duree`, `passages`, `chauffe`, `sans_gestes`, `recharge`, `agir` |
+| `"mesure"` | `lire` : `"module:fonction"` ; et, au choix, `titre`, `unite`, `sens` (`"moins"`, `"plus"`), `plancher`, `cumul`, `genres` |
+| `"budget"` | un nombre ; le nom est la clé qu'aurait `[lab.budgets]` |
+
+- **Un scénario** dit sa `consigne` au propriétaire, ou se joue seul. Pour un programme, `agir` est appelée dans son propre fil au début
+  de la chauffe et de chaque passage : `agir(cible, secondes, arret)`, où `arret` est un `threading.Event` levé à la fin du passage. Si
+  elle échoue, la mesure échoue. Pour une page, c'est l'app qui le joue (plus bas). `recharge` : la page se recharge à chaque passage.
+  `sans_gestes` : un geste fait refaire le passage.
+- **Une mesure** : `lire(cible)` rend un nombre, ou `None`, qui s'écrit « absent ». Elle est relue une fois par seconde, et sa médiane
+  gardée ; avec `cumul`, au début et à la fin du passage, et c'est l'écart qui est gardé. Son nom prend le préfixe `app_` : un budget
+  s'écrit donc `"atelier.app_demandes"`. Sans `sens`, elle se montre et ne se juge pas. Elle ne vaut pas pour une page : là, l'app donne
+  ses mesures elle-même.
+- `lire` et `agir` tournent dans le programme qui mesure, avec ses droits. Leur propre coût compte dans celui de la mesure (`cout`).
+
+`exemples/module_lab/__init__.py` montre les quatre, et `tests/test_lab_module.py` le fait tourner contre un vrai programme :
+
+```python
+def brancher():
+    modules.lab("cible", "atelier", titre="L'atelier", genre="processus", motif=r"python3? \S*atelier\.py")
+    modules.lab("scenario", "rafale", titre="Sous une rafale de demandes", genres=("processus",), agir="module_lab.essai:rafale")
+    modules.lab("mesure", "demandes", titre="Demandes servies", sens="plus", cumul=True, genres=("processus",), lire="module_lab.essai:faites")
+    modules.lab("budget", "atelier.rafale.memoire", 200)
+    # Joué par l'app elle-même : `atboardLab.scenario("defilement", …)` dans son code.
+    modules.lab("scenario", "defilement", titre="En faisant défiler la liste", genres=("page",))
+```
+
+**Dans une page**, l'app parle à la sonde par `globalThis.atboardLab`, qui n'existe que si la sonde est chargée, et ne fait rien hors
+d'une mesure :
+
+```js
+// Une mesure à elle : la médiane des valeurs reçues pendant le passage. Un nom en minuscules, une unité courte, un sens.
+globalThis.atboardLab?.mesure('temps_gpu', 4.2, {unite: 'ms', sens: 'moins'});
+
+// Un scénario qu'elle joue elle-même. `signal` se lève à la fin du passage, ou si la mesure est arrêtée.
+globalThis.atboardLab?.scenario('defilement', async ({secondes, signal}) => {
+  while (!signal.aborted) {
+    scrollBy(0, 40);
+    await new Promise(requestAnimationFrame);
+  }
+});
+```
 
 ## Ce que la page montre de ce qu'un module ajoute
 
