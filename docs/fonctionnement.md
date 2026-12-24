@@ -41,7 +41,7 @@ L'installation pose dix-sept fichiers d'unités dans `/etc/systemd/system/`. En 
 | --- | --- |
 | `atboard-versions.service` | la page : elle la sert, calcule ses données, reçoit ses actions |
 | `atboard-traitements.service` | le relevé de la machine : mémoire, charge, tâches et traitements en cours |
-| `atboard-rc@<compte>.service` | un par compte (sauf `capacite = 0`) : les sessions ouvertes depuis l'app Claude |
+| `atboard-rc@<compte>.service` | un par compte Claude, sauf à `capacite = 0` ou éteint dans « Réglages » : les sessions ouvertes depuis l'app Claude |
 
 - Les deux premiers écoutent chacun sur une socket Unix (`/run/atboard-versions/page.sock`,
   `/run/atboard-traitements/page.sock`), ouverte au seul groupe de nginx. Ils vivent **hors** de la tranche des
@@ -51,7 +51,8 @@ L'installation pose dix-sept fichiers d'unités dans `/etc/systemd/system/`. En 
   part, par `gh`, une fois par minute au plus.
 - `atboard-rc@<compte>.service` lance le serveur Remote Control de Claude Code (`claude remote-control`) dans un tmux
   caché. Une session ouverte depuis l'app Claude part alors dans son propre worktree. `[comptes.<nom>] capacite`
-  dit combien il en ouvre à la fois.
+  dit combien il en ouvre à la fois. Éteint dans « Réglages », il ne démarre plus : l'unité elle-même regarde si un fichier à son nom est
+  dans `serveurs-eteints/`, et l'installateur aussi.
 
 ### Quatre minuteurs activés à l'installation
 
@@ -244,6 +245,7 @@ Presque tout est dans le dossier d'état, `/var/lib/atboard-taches/` :
 | `departs/`, `brouillons/` | une tâche entre sa demande et son premier message ; les brouillons de la page |
 | `comptes.json` | les comptes ajoutés ou réglés dans la page (connecteur, dossier, nom, sigle, modèle et réflexion par défaut), le nom de ceux qu'elle a retirés ; jamais un identifiant |
 | `agents/<compte>/` | les conversations des comptes ChatGPT, Mistral et Gemini, sous la forme de celles de Claude Code |
+| `serveurs-eteints/<compte>` | un fichier vide : le serveur des sessions de l'app de ce compte est éteint, au choix du propriétaire |
 | `projets.json` | où en est le dernier projet ajouté ou retiré |
 | `mise-a-jour.json` | où en est la dernière mise à jour de l'outil |
 | `livraison.json` | la dernière mise à jour préparée : son commit, ce qui part, ce qui reste |

@@ -11,7 +11,7 @@ import re
 import subprocess
 import time
 
-from atboard.socle import commun, depot, reglages
+from atboard.socle import commun, depot, reglages, systeme
 
 SOURCE = "source.json"  # écrit par installation/installer.py
 GARDE, ESSAI_SUIVANT, FRAIS = 3600, 600, 10  # s entre deux demandes à GitHub ; après un échec ; quand on regarde le volet
@@ -140,8 +140,8 @@ def _unites():
     yield "Relevé de la machine", (reglages.MACHINE_UNITE,)
     for nom, dit in MINUTEURS.items():
         yield dit, (f"{reglages.PREFIXE}-{nom}.timer", f"{reglages.PREFIXE}-{nom}.service")
-    for compte, places in reglages.RC_CAPACITY.items():
-        if places:
+    for compte in reglages.RC_CAPACITY:
+        if systeme.serveur_voulu(compte):  # éteint exprès, il ne manque à personne
             yield f"Sessions de l'app Claude · {reglages.NOMS_COMPTES[compte]}", (reglages.RC_UNITE.format(compte),)
 
 

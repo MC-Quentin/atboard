@@ -102,6 +102,8 @@ chaque compte, une fois : depuis la page, ou sur la machine (pour un autre compt
 - `capacite` (défaut `2`) : Claude seulement ; combien de sessions ce compte ouvre à la fois depuis l'app Claude, de 1 à 32.
   `0` : aucune. Ce compte n'a alors pas de serveur Remote Control pour ce projet ; ses tâches se lancent de la page ou
   par la commande. Deux projets sur une petite machine : un seul garde ses serveurs, et leurs sessions ne s'ajoutent pas.
+  À `1` ou plus, « Réglages », « Comptes » de la page l'éteint ou le rallume (« Sessions depuis l'app Claude ») : ce choix passe devant
+  ce fichier, tient après un redémarrage, une réinstallation ou une mise à jour, et ne vaut que pour ce projet.
 - `modeles` (défaut `["opus", "sonnet", "haiku"]` pour Claude, vide ailleurs) : les modèles que ce compte accepte, le
   premier d'abord. Ceux de Claude sont des alias : chacun suit la dernière version de sa famille. Vide : Codex dit les
   siens ; Vibe et Antigravity prennent le leur, et la page n'en propose pas.

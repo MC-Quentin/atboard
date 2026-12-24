@@ -92,6 +92,8 @@ Le propriétaire seulement :
                                   et rend son lien ; lui passe le code recollé ; ou l'abandonne
   POST /__versions/compte         {"connecteur", "nom", "sigle"} : ajoute un compte ; avec "id", change celui-là, et le "modele" et
                                   l'"effort" qu'une tâche y prend sans choix ; {"retirer": id} : retire un compte ajouté ici (parametres.py)
+  POST /__versions/serveur        {"compte", "voulu", "sessions"} : allume ou éteint, pour ce projet, le serveur des sessions de l'app de
+                                  ce compte ; 409 s'il en fermerait plus que la page n'en a montré (`sessions`)
   GET  /__versions/usage          ce que chaque compte a consommé, jour par jour (jetons/releve.py)
   GET  /__versions/projets        les projets de la page, et où en est le dernier geste (outil/projets.py)
   POST /__versions/projet         {"github", "nom"} : ajoute ce dépôt aux projets de la page ; {"retirer": préfixe} : en retire un
@@ -145,7 +147,7 @@ MAX_BODY = 64 * 1024
 TYPES_IMAGE = {"jpg": "image/jpeg", "png": "image/png", "webp": "image/webp", "gif": "image/gif"}
 ACTIONS = ("choisir", "voir", "arreter")  # une session suffit, sauf `au_proprietaire`
 FONT_TRAVAILLER = ("voir", "arreter")  # celles-là lancent ou arrêtent quelque chose sur la machine
-DU_PROPRIETAIRE = ("tache", "ecrire", "repondre", "interrompre", "poser", "terminer", "classer", "brouillon", "brouillon-retirer", "corriger", "relire", "fusionner", "installer", "connecter", "compte", "projet", "mettre-a-jour", "publier", "livraison-essai", "livraison-preparer")
+DU_PROPRIETAIRE = ("tache", "ecrire", "repondre", "interrompre", "poser", "terminer", "classer", "brouillon", "brouillon-retirer", "corriger", "relire", "fusionner", "installer", "connecter", "compte", "serveur", "projet", "mettre-a-jour", "publier", "livraison-essai", "livraison-preparer")
 POINT_RE = re.compile(r"^[A-Za-z]{1,3}\d{1,4}$")  # la référence d'un point de relecture : R12
 AU_PROPRIETAIRE, SANS_PROPRIETAIRE = "réservé au compte du propriétaire", "compte du propriétaire non déclaré"
 INCONNU = (404, {"erreur": "inconnu"})
@@ -536,6 +538,8 @@ class Handler(serveur.Reponses):
                 except ValueError as exc:
                     return self.send(400, {"erreur": str(exc)})
                 return self.send(200, {"compte": fait})
+            if route == "serveur":
+                return self.send(*parametres.regler_serveur(data))
             if route == "projet":
                 err = parametres.changer_projet(data)
                 return self.send(400, {"erreur": err}) if err else self.send(202, {"etat": "en_cours"})

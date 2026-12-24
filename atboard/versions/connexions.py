@@ -22,6 +22,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 from atboard.socle import commun, comptes, connecteurs, depot, reglages, systeme
 from atboard.socle.connecteurs import CHATGPT, CLAUDE, GEMINI, GITHUB, MISTRAL
+from atboard.taches import rc
 from atboard.versions import gardees, quotas
 
 UNITE = f"{reglages.PREFIXE}-connexion-{{}}"  # .format(compte)
@@ -160,10 +161,13 @@ def tous():
 
 
 def identite(compte):
-    """Son nom, son sigle, ce qu'une tâche y prend sans choix ; `retirable` : la page l'a ajouté, elle peut le retirer (parametres.py)."""
+    """Son nom, son sigle, ce qu'une tâche y prend sans choix ; `retirable` : la page l'a ajouté, elle peut le retirer (parametres.py) ;
+    `serveur` : celui des sessions de l'app, s'il y en a un à régler ici (taches/rc.py)."""
     if compte == GITHUB:
         return {"nom": "GitHub"}
-    return {"nom": comptes.nom(compte), "sigle": reglages.SIGLES.get(compte, ""), "defaut": comptes.defaut(compte), "retirable": getattr(reglages.COMPTES.get(compte), "source", "") == "page"}
+    serveur = rc.etat(compte)
+    return {"nom": comptes.nom(compte), "sigle": reglages.SIGLES.get(compte, ""), "defaut": comptes.defaut(compte), "retirable": getattr(reglages.COMPTES.get(compte), "source", "") == "page",
+            **({"serveur": serveur} if serveur else {})}  # fmt: skip
 
 
 def oublier(compte):

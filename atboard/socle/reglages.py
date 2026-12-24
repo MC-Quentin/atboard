@@ -282,6 +282,9 @@ SOCK = SOCK_DIR + "/tmux.sock"  # le tmux caché des sessions lancées par `atbo
 ATTENTES = SOCK_DIR + "/attentes"  # ce que Claude Code attend du propriétaire : une fiche et une socket par demande ouverte
 RC_DIR = _lu("chemins", "rc", f"/run/{PREFIXE}-rc")  # les serveurs Remote Control, un tmux par compte (bin/atboard-rc)
 RC_UNITE = f"{PREFIXE}-rc@{{}}.service"  # .format(compte)
+# Les comptes dont le propriétaire a éteint ce serveur dans la page : un fichier vide au nom de chacun, que l'unité regarde avant de démarrer.
+# Dans l'état de CETTE installation : deux projets d'une même page ne commandent pas les serveurs l'un de l'autre.
+RC_ETEINTS = STATE + "/serveurs-eteints"
 
 # ── Les PR ─────────────────────────────────────────────────────────────────────────────────────
 

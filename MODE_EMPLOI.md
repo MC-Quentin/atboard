@@ -74,7 +74,7 @@ renommer une tâche : `atboard decrire --titre "Le nouveau titre" --tache <nom>`
 
 **Depuis l'app Claude.** Chaque compte Claude a sur la machine un serveur Remote Control de Claude Code : dans l'app Claude de
 ce compte, tu ouvres une session sur la machine. Elle part elle aussi dans son propre worktree, et la page la montre.
-Elle ne se pilote pas depuis la page : voir plus bas.
+Elle ne se pilote pas depuis la page, et ce serveur peut s'éteindre : voir « Les sessions ouvertes depuis l'app Claude ».
 
 **Ce qui se passe alors.** Atboard lance Claude Code dans un terminal caché. Claude Code demande un worktree : l'outil
 le crée dans le dossier des worktrees, sur une branche `tache/<nom>` partie d'`origin/main`, y relie les fichiers de
@@ -249,6 +249,17 @@ La page les montre comme les autres, avec leur branche et leur PR, mais ne peut 
 demandes, ni les interrompre : à la place de la saisie, elle propose « Répondre dans l'app Claude ». Seules les
 sessions lancées par `atboard tache` ou reprises par `atboard reprendre` se pilotent depuis la page. Une fois une
 telle session terminée, écrire à sa tâche depuis la page la rouvre dans le terminal caché : elle se pilote alors d'ici.
+
+**Garder ce service, ou non.** Pour qu'une session s'ouvre depuis l'app, un petit serveur reste allumé sur la machine, un par compte
+Claude. C'est un secours si la page ne répond plus ; il garde de la mémoire en permanence. « Réglages », « Comptes », « Sessions depuis
+l'app Claude » le règle par Oui ou Non, compte par compte, et montre ce qu'il occupe en ce moment.
+
+- **Non** : il s'arrête, et le reste après un redémarrage de la machine, une réinstallation ou une mise à jour. S'il a des sessions
+  ouvertes, la page dit combien et demande avant de les fermer. Leur travail reste dans leur worktree : écris à leur tâche pour les reprendre.
+- **Oui** : il repart. C'est aussi le geste à faire s'il est noté « Arrêté », ou quand tu viens de connecter ce compte.
+
+Les tâches lancées de la page ou par `atboard tache` n'en ont pas besoin, dans les deux cas. Le choix ne vaut que pour ce projet. Un compte
+réglé à `capacite = 0` n'a pas de serveur : la page ne propose alors rien.
 
 ## La PR, la CI, la fusion
 
@@ -620,7 +631,7 @@ journalctl -u atboard-versions.service -n 50
 | « Mise à jour ratée » | la raison est dite dans le volet ; le détail : `journalctl -u 'atboard-mise-a-jour-*'` |
 | « Your login expires in … » | renouvelle la connexion de ce compte : « Réglages », en haut de la page, ou `claude` puis `/login` avec ce compte |
 | la préparation d'un worktree échoue | `/var/lib/atboard-taches/logs/<nom>.preparation.log`, puis `atboard deps` |
-| l'app Claude ne voit plus la machine | `journalctl -u atboard-rc@<compte>.service` |
+| l'app Claude ne voit plus la machine | « Réglages », « Comptes », « Sessions depuis l'app Claude » : allumé pour ce compte ? Puis `journalctl -u atboard-rc@<compte>.service` |
 | un minuteur ne fait rien | `journalctl -u atboard-suivi-pr.service` (ou `sync-main`, `jetons`, `menage`) |
 | tout semble décalé après une mise à jour de Claude Code | voir ci-dessous |
 

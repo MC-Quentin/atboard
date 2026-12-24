@@ -138,6 +138,14 @@ def peuple(unite):
     return "populated 1" in commun.lire(f"{reglages.CGROUPS}/{reglages.SLICE}/{unite}/cgroup.events")
 
 
+def serveur_voulu(compte):
+    """Ce compte a-t-il ici un serveur pour les sessions de l'app de son éditeur ? None : non, ses réglages n'en veulent pas (`capacite = 0`) ou
+    son connecteur n'en a pas. Sinon vrai, ou faux quand le propriétaire l'a éteint dans la page : ce choix passe devant le fichier."""
+    if not reglages.RC_CAPACITY.get(compte):
+        return None
+    return not os.path.exists(f"{reglages.RC_ETEINTS}/{compte}")
+
+
 def codex():
     """Le programme de Codex, ou None."""
     return connecteurs.chercher(connecteurs.CHATGPT, reglages.CODEX, reglages.DOMICILE)

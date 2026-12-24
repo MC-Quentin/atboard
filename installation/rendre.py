@@ -196,6 +196,7 @@ def valeurs_des_unites():
         "RUN_PAGE": _sous_run(reglages.SOCKET_PAGE),
         "RUN_MACHINE": _sous_run(reglages.SOCKET_MACHINE),
         "RC_DIR": _chemin("`[chemins] rc`", reglages.RC_DIR),
+        "RC_ETEINTS": _chemin("`[chemins] etat`", reglages.RC_ETEINTS),
         "PAGE_ENV": _chemin("le fichier d'environnement de la page", PAGE_ENV),
         "CHEMIN": chemin_des_unites(),
         "DELAI_RELECTURE": reglages.RELECTURE_DELAI + 300,  # s : le relecteur, puis de quoi publier ce qu'il a dit

@@ -201,15 +201,16 @@ def _minuteurs(m, e):
     m.lancer(["systemctl", "enable", "--now", *minuteurs], "les minuteurs ne s'activent pas")
     for compte, dossier in reglages.PROFILS.items():
         serveur = reglages.RC_UNITE.format(compte)
-        if not reglages.RC_CAPACITY[compte]:  # pas de sessions depuis l'app Claude ici ; celui d'avant ce réglage s'arrête
+        eteint = m.existe(f"{reglages.RC_ETEINTS}/{compte}")
+        if eteint or not reglages.RC_CAPACITY[compte]:  # pas de sessions depuis l'app Claude ici ; celui d'avant ce réglage s'arrête
             if m.sonder(["systemctl", "is-enabled", "--quiet", serveur], delai=20)[0] == 0:
                 m.lancer(["systemctl", "disable", "--now", serveur], "", tolere=True)
-            m.dit(f"le compte « {compte} » n'a pas de serveur ici (`capacite = 0`)")
+            m.dit(f"le compte « {compte} » n'a pas de serveur ici (`capacite = 0`)" if not reglages.RC_CAPACITY[compte] else f"le serveur du compte « {compte} » reste éteint, comme choisi dans « Réglages »")
             continue
         e.actives.append(serveur)
         m.lancer(["systemctl", "enable", serveur], f"le serveur du compte « {compte} » ne s'active pas")
         if not m.existe(dossier):  # jamais connecté sur cette machine : il redémarrerait en boucle
-            m.dit(f"⚠ le compte « {compte} » n'a pas encore son dossier ({dossier}) : connecte-le, puis `systemctl start {serveur}`")
+            m.dit(f"⚠ le compte « {compte} » n'a pas encore son dossier ({dossier}) : connecte-le, puis touche « Oui » dans « Réglages », ou `systemctl start {serveur}`")
         elif m.a_blanc:
             m.geste(f"systemctl start {serveur} (s'il ne tourne pas déjà)")
         elif m.sonder(["systemctl", "is-active", "--quiet", serveur], delai=20)[0] != 0:
