@@ -178,10 +178,9 @@ Tout ce que la page montre hors des fiches tient dans des widgets, rangés par `
 - L'arbre est un seul élément, `#colonne`, que `logerArbre` (`page/js/arbre.js`) met dans la case `arbre` sur un ordinateur, et devant
   la marge gauche des lignes de l'historique ailleurs ; la case `arbre`, vide, ne se voit alors pas. Dans sa case, il a les hauteurs de
   la liste et son défilement : celle des deux qu'on touche mène, l'autre suit.
-- Les carrés (un par compte, puis la machine) sont des widgets comme les autres, ajoutés selon l'installation. D'origine ils
-  remplissent leurs rangées : quatre par rangée sur un téléphone et une tablette, et sur un ordinateur la place que leur laisse
-  `main`, au bout ; ceux qui restent s'élargissent. Ce qu'un carré déroule s'ouvre sous sa rangée, sur toute la largeur, et pousse
-  la suite vers le bas.
+- La bande du haut est un seul widget, `bandeau` (`page/js/bandeau.js`, `page/styles/bandeau.css`) : ses tuiles défilent de côté, et la
+  dernière case, « + », en ajoute. Elle prend toujours deux lignes de la grille. Ce qu'une tuile déroule s'ouvre sous sa rangée, sur
+  toute la largeur, et pousse la suite vers le bas. Sans les données, elle ne montre que la machine.
 - Le rangement choisi reste dans le navigateur ; le service n'en sait rien.
 
 Ajouter un widget à l'outil :
@@ -193,6 +192,13 @@ Ajouter un widget à l'outil :
 
 Son contenu se règle sur la largeur de sa case (`@container widget (…)`), jamais sur celle de l'écran : le même widget est petit
 sur un grand écran, ou large sur un téléphone. Un rangement déjà gardé reçoit le nouveau à sa place d'origine.
+
+Ajouter une sorte de visualisation à la bande : sa ligne dans `VUES` (`page/js/bandeau.js`), avec de qui elle parle, son nom, la fonction qui
+écrit sa tuile, et `origine: true` si elle se montre sans qu'on l'ait demandée. Une tuile fait 84 pixels de haut. Ce que la bande ne montre pas ne
+se demande pas au service. Le choix et l'ordre restent dans le navigateur, les mêmes sur tous ses écrans.
+
+La charge vient du service de la machine, qui note le processeur et la mémoire toutes les cinq minutes et garde 24 heures
+(`atboard/machine/courbe.py`) ; `/traitements.json?courbe=1` la rend seule. Un moment où il ne tournait pas reste un blanc.
 
 ### nginx
 
@@ -247,6 +253,7 @@ Presque tout est dans le dossier d'état, `/var/lib/atboard-taches/` :
 | `suivi.json` | où en était chaque PR au dernier tour du suivi |
 | `jetons/` | le relevé de la consommation (`journaux.json`, `resume.json`) |
 | `traitements.jsonl` | les traitements lourds finis, une ligne chacun |
+| `charge.json` | le processeur et la mémoire de la machine sur 24 heures, un point toutes les cinq minutes |
 | `sessions.json` | les sessions ouvertes sur la page : l'empreinte de leur jeton, leur fin |
 | `apercus-ouverts.json`, `rendu-declare.json` | les commits dont le propriétaire a ouvert l'aperçu ; ce qu'un agent a déclaré « ne se voit pas » |
 | `installation*.json` | où en est l'installation que décrit le dépôt du projet (`[outil]`) |

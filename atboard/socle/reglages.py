@@ -172,6 +172,7 @@ DEPARTS = STATE + "/departs"  # une tâche, de sa demande à son premier message
 # Les traitements finis, une ligne chacun : écrits par ceux qui prennent le verrou des tâches lourdes (avec leur résultat
 # s'ils le disent), par le service de la machine pour les autres.
 TRAITEMENTS = os.environ.get("ATBOARD_TRAITEMENTS_JOURNAL", STATE + "/traitements.jsonl")
+CHARGE = os.path.dirname(TRAITEMENTS) + "/charge.json"  # celle de la machine sur 24 heures (machine/courbe.py) ; une page à l'essai a la sienne
 STATE_DISCORD = _lu("chemins", "etat_discord", A_LUI[2].format(PREFIXE))
 JOURNAL_DISCORD = STATE_DISCORD + "/journal.jsonl"  # ce que consomment les automatismes
 JETONS = STATE + "/jetons"  # ce que consomment les comptes et les tâches : le relevé (journaux.json), ce qu'on en lit (resume.json)
@@ -379,7 +380,7 @@ RELECTURE_CONSIGNES = _lu("relecture", "consignes", "")
 
 # ── La machine ─────────────────────────────────────────────────────────────────────────────────
 
-MACHINE_NOM = _lu("machine", "nom", "Machine")  # le nom du carré de la machine, dans le bandeau de la page (court : « VPS »)
+MACHINE_NOM = _lu("machine", "nom", "Machine")  # le nom du carré de la machine, dans la bande de la page (court : « VPS »)
 VEILLE = _lu("machine", "veille", 12)  # heures sans rien dire avant qu'une session se ferme pour rendre sa mémoire ; 0 : jamais
 FUSEAU = _lu("machine", "fuseau", "")  # le fuseau des minuteurs à heure fixe (« Europe/Paris ») ; vide : l'heure de la machine
 # Les scripts du projet qui passent par le verrou des traitements lourds (machine/lourdes.py), par leur nom, et le libellé à
