@@ -120,6 +120,9 @@ def _scenario(nom, dit):
     return s
 
 
+_dits = set()  # une faute dans les réglages se dit une fois par programme, pas à chaque lecture
+
+
 def _retenir(quoi, declares, faire):
     """{nom: fait} de ce qui se lit ; ce qui ne se lit pas est dit et laissé de côté, le reste marche."""
     faits = {}
@@ -127,7 +130,10 @@ def _retenir(quoi, declares, faire):
         try:
             faits[nom] = faire(nom, dit)
         except (ValueError, TypeError) as exc:
-            commun.dire(f"Lab, {quoi} « {str(nom)[:40]} » laissé de côté : {exc}")
+            faute = f"Lab, {quoi} « {str(nom)[:40]} » laissé de côté : {exc}"
+            if faute not in _dits:
+                _dits.add(faute)
+                commun.dire(faute)
     return faits
 
 

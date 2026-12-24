@@ -29,6 +29,7 @@ class AvecLab(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.etat = tmp.name
         self.regler(STATE=tmp.name, LAB=True, LAB_CIBLES=dict(CIBLES), LAB_BUDGETS={}, LAB_GARDER=200)
+        cibles._dits.clear()
         declares = mock.patch.object(modules, "_lab", [])
         declares.start()
         self.addCleanup(declares.stop)
@@ -62,8 +63,9 @@ class Declarer(AvecLab):
         self.regler(LAB_CIBLES={**mauvaises, **CIBLES})
         with contextlib.redirect_stderr(io.StringIO()) as dit:
             self.assertEqual(set(cibles.toutes()), {"app", *CIBLES})
+            cibles.toutes()
         for nom in mauvaises:
-            self.assertIn(f"« {nom} »", dit.getvalue())
+            self.assertEqual(dit.getvalue().count(f"« {nom} »"), 1)  # une fois, pas à chaque lecture
 
     def test_la_page_du_projet_est_une_cible_si_atboard_la_sert(self):
         self.assertEqual(cibles.toutes()["app"].genre, "page")

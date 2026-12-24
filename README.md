@@ -46,6 +46,8 @@ en a été retiré ; ce dépôt n'a pas encore vécu ailleurs.
 - **La consommation**, par compte, par tâche et jour par jour : les jetons, et pour Claude un coût « équivalent API » qui
   n'est pas une facture (les jetons seuls pour un modèle dont l'outil n'a pas le prix).
 - **Les réglages** : tes comptes, les projets que montre la page, la version de l'outil et l'état de ses services.
+- **Le Lab**, facultatif : de courtes mesures de ce que consomme ton logiciel, une page sur ton appareil ou un programme de la machine,
+  et ce qui a changé d'une version à l'autre ([docs/lab.md](docs/lab.md)).
 - **Discord**, facultatif : les annonces de l'outil dans les salons de ton choix.
 
 Le détail de chaque geste : [MODE_EMPLOI.md](MODE_EMPLOI.md).

@@ -228,3 +228,13 @@ class Suivre(AvecLab):
             programme.annoncer(c, s, cibles.protocole(s))
         with mock.patch.object(programme, "DEMARRE", -1):
             self.assertIn("démarré", programme.constater()["erreur"])
+
+    def test_un_arret_demande_pendant_qu_elle_demarre_vaut_pour_elle_seule(self):
+        c, s = cibles.choisir("tri")
+        programme.annoncer(c, s, cibles.protocole(s))
+        self.assertTrue(programme.arreter())
+        with self.assertRaises(programme.Arretee), programme._seule():
+            programme._tenir(0)
+        programme.rater("arrêtée")
+        with programme._seule():
+            programme._tenir(0)  # la suivante n'en sait rien

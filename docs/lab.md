@@ -49,7 +49,7 @@ leur médiane, et leur étendue (le plus haut moins le plus bas), qui est le bru
 | --- | --- | --- |
 | `repos` | une page, un programme | personne n'y touche : que consomme-t-il quand même ? |
 | `usage` | une page, un programme | tu t'en sers normalement pendant les passages |
-| `chargement` | une page | elle se recharge à chaque passage, cache du navigateur gardé |
+| `chargement` | une page | elle se recharge à chaque passage, cache du navigateur gardé ; la première fois ne compte pas |
 | `execution` | une commande | elle est relancée tant que dure le passage, au moins une fois ; 60 secondes au plus par exécution |
 
 ### Une page, sur ton appareil
@@ -62,8 +62,8 @@ scripts :
 <script src="/__vue/lab/sonde.js" defer></script>
 ```
 
-Ensuite : la fiole, dans l'en-tête de la page d'Atboard, choisis l'app et un scénario, « Lancer », puis « Ouvrir l'app ». L'app montre un petit
-bandeau ; « Commencer » lance la mesure, « Arrêter » (ou la touche Échap) la coupe à tout moment.
+Ensuite, touche la fiole dans l'en-tête de la page d'Atboard, choisis l'app et un scénario, « Lancer », puis « Ouvrir l'app ». L'app
+montre un petit bandeau ; « Commencer » lance la mesure, « Arrêter » (ou la touche Échap) la coupe à tout moment.
 
 - La sonde ne fait rien sans mesure demandée : une seule question au service quand la page s'ouvre ou redevient visible, aucun
   minuteur.

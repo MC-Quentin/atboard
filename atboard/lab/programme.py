@@ -42,6 +42,11 @@ def _arret():
     return releves.dossier() + "/arret"
 
 
+def _oublier_l_arret():
+    with contextlib.suppress(FileNotFoundError):
+        os.unlink(_arret())
+
+
 def constater():
     """Ce que dit la dernière mesure d'un programme ; vide s'il n'y en a pas eu. Une mesure dont le programme est mort a échoué."""
     dit = commun.lire_json(_etat())
@@ -57,6 +62,7 @@ def annoncer(cible, scenario, protocole):
     dit = constater()
     if dit.get("etat") in ("lancee", "en_cours"):
         raise Occupee(f"une autre mesure est en cours sur cette machine ({dit['cible']})")
+    _oublier_l_arret()
     commun.ecrire_json(_etat(), {"cible": cible.nom, "scenario": scenario.nom, "protocole": protocole, "etat": "lancee", "passage": 0, "debut": time.time(), "releve": None, "erreur": None})
 
 
@@ -65,8 +71,8 @@ def rater(erreur):
 
 
 def arreter():
-    """Demande l'arrêt de la mesure en cours ; faux s'il n'y en a pas."""
-    if constater().get("etat") != "en_cours":
+    """Demande l'arrêt de la mesure en cours, ou qui démarre ; faux s'il n'y en a pas."""
+    if constater().get("etat") not in ("lancee", "en_cours"):
         return False
     commun.ecrire(_arret(), "")
     return True
@@ -81,8 +87,8 @@ def _seule():
         except BlockingIOError:
             dit = constater()
             raise Occupee(f"une autre mesure est en cours sur cette machine ({dit.get('cible') or '?'}) : elles se fausseraient l'une l'autre") from None
-        with contextlib.suppress(FileNotFoundError):
-            os.unlink(_arret())
+        if constater().get("etat") != "lancee":  # annoncée par la page : un arrêt demandé depuis vaut pour elle
+            _oublier_l_arret()
         yield
 
 

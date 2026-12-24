@@ -1,6 +1,6 @@
 /* La fenêtre du Lab. Chargée par js/lab.js, seulement si le Lab est allumé. */
 #reglages[hidden]+#lab{display:none} /* au propriétaire seul */
-.top:has(#lab) #projet{min-width:0;overflow:hidden;text-overflow:ellipsis} /* un bouton de plus : sur un téléphone, le nom du projet cède */
+.top:has(#lab) .brand>span{min-width:0;margin:-6px;padding:6px;overflow:hidden;text-overflow:ellipsis} /* un bouton de plus : sur un téléphone, le nom du projet cède */
 .mesurant{margin:14px 0 0;background:var(--surface-2);box-shadow:none}
 .mesurant progress{display:block;width:100%;height:6px;margin-top:12px;border:0;border-radius:3px;overflow:hidden;background:var(--line);accent-color:var(--p1)}
 .mesurant progress::-webkit-progress-bar{background:var(--line)}
