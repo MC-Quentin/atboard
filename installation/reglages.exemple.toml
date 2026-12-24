@@ -88,9 +88,8 @@ connecteur = "claude"
 #domicile = "/root"
 # Le groupe de nginx : lui seul joint les sockets de la page et du relevé de la machine.
 #groupe_socket = "www-data"
-# La tranche de systemd où vit tout ce que lancent les agents. C'est à elle qu'on pose un plafond de mémoire
-# (`systemctl set-property agents.slice MemoryHigh=… MemoryMax=…`) : la page et le relevé de la machine restent dehors,
-# pour répondre quand les agents saturent.
+# La tranche de systemd où vit tout ce que lancent les agents : c'est elle que plafonne `[charge] memoire`. La page et le relevé de la
+# machine restent dehors, pour répondre quand les agents saturent.
 #tranche = "agents.slice"
 # Le nom du carré de la machine dans la bande du haut de la page : court (« VPS », « Serveur »).
 #nom = "Machine"
@@ -104,6 +103,32 @@ connecteur = "claude"
 # programme, et le libellé que la page montre tant qu'ils ATTENDENT leur tour : { "mes-tests.sh" = "tests : app" }.
 # Le verrou pris, c'est leur annonce qui compte.
 #scripts = {}
+# Ce que la page reconnaît comme un travail lourd quand un agent le lance, en plus des outils de build, de tests, de types et de lint
+# qu'elle connaît déjà : le nom du programme, et ce qu'elle en dit : { "mon-build" = "build : le site" }.
+#programmes = {}
+
+[charge]
+# Ce que la machine porte à la fois, et quand la page dit qu'elle peine. À toi de régler, selon sa taille et ce que tes agents y font :
+# une session qui attend prend de 150 à 250 Mo, une compilation de quelques centaines de Mo à plusieurs Go.
+# Combien de tâches de ce projet gardent leur session ouverte à la fois. Une de plus prend la place de celle qui se tait depuis le plus
+# longtemps, qui se met en veille (un message la rouvre) ; si toutes travaillent, elle ne part pas, et la page dit pourquoi.
+# 0 : pas de limite.
+#sessions = 0
+# Combien de traitements lourds passent à la fois ; les autres attendent leur tour. C'est `atboard lourd <commande>` qui fait passer un
+# build ou des tests (« atboard lourd npm test ») : dis-le aux agents dans les règles du dépôt. Tous les projets de la machine partagent la file.
+#lourds = 1
+# La mémoire de tous les agents ensemble (« 6G », ou une part de la machine : « 75% »). Au-delà, le noyau les ralentit ; un dixième
+# plus haut, il arrête ce qui dépasse. Posée par install.sh. Vide : il ne pose rien.
+#memoire = ""
+# La machine est dite « chargée » quand il lui reste moins de mémoire que cela, en Mo (0 : un huitième de la sienne), quand un travail
+# y attend de la mémoire plus de tant de % du temps, ou le processeur plus de tant de %.
+#alerte_libre = 0
+#alerte_attente = 5
+#alerte_processeur = 50
+# Et « saturée » quand TOUT y est arrêté par la mémoire plus de tant de % du temps.
+#alerte_blocage = 20
+# Un programme que la page ne connaît pas se montre quand il dépasse tant de Mo, s'il est à un agent.
+#gros = 400
 
 [outils]
 # Le programme de chaque agent : Claude Code, Codex, Vibe (Mistral), Antigravity (Gemini). Vide : celui du PATH, sinon le plus récent des

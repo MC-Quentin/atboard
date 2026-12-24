@@ -25,7 +25,7 @@ Il doit répondre PENDANT une saturation : c'est là qu'on en a besoin. Donc : u
 pour répondre ; l'état de la machine se mesure à chaque demande, et une liste des traitements qui traîne laisse place à la
 précédente, avec son heure.
 Il ne charge pas ce qu'il observe : une mesure seulement quand on la demande (gardée 3 s), GitHub au plus une fois par
-minute et seulement si quelqu'un regarde. Sans demande, deux gestes : lire toutes les 20 s qui tient le verrou des
+minute et seulement si quelqu'un regarde. Sans demande, deux gestes : lire toutes les 20 s qui tient chaque place des
 traitements lourds (machine/lourdes.py), pour noter la durée de ceux qui ne la notent pas eux-mêmes (plus courts, ils
 peuvent manquer) ; et noter toutes les cinq minutes la charge du moment (machine/courbe.py).
 """
@@ -49,17 +49,17 @@ def construire():
     now = time.time()
     procs = processus.processus()
     fils = processus.enfants(procs)
-    tient, pris = lourdes.tache_lourde(procs, fils)
+    tiennent, pris = lourdes.taches_lourdes(procs, fils)
     ci_cours, ci_file, ci_finies = autres.passes_ci(releve_github._github["runs"])
     par_pr = autres.relecteurs(procs, fils)
     relisent = set().union(*par_pr.values())
-    cours = [*([tient] if tient else []), *autres.hors_verrou(procs, fils, pris | relisent), *autres.conteneurs(), *autres.relectures(procs, par_pr), *autres.apercu(), *ci_cours]
+    cours = [*tiennent, *autres.hors_verrou(procs, fils, pris | relisent), *autres.conteneurs(), *autres.relectures(procs, par_pr), *autres.apercu(), *ci_cours]
     attente = lourdes.en_attente(procs, fils, pris) + ci_file
     ouvertes = agents.sessions(procs, fils, ailleurs=relisent)
     taches = agents.par_tache(ouvertes, cours + attente, procs, releve.lire())
     finis = termines.lire_finis()
     termines.juger(cours, termines.habitudes(finis), now)
-    recents = [{**{k: x[k] for k in x if k != "dossier"}, **rattachement.appartenance(x["dossier"])} for x in finis[:TERMINES]]
+    recents = [{**{k: x[k] for k in x if k not in ("dossier", "pid")}, **rattachement.appartenance(x["dossier"])} for x in finis[:TERMINES]]
     return {
         "releve": int(now),
         "taches": taches,
@@ -127,7 +127,7 @@ class Handler(serveur.Reponses):
 
 
 def main():
-    for veille in (termines.veiller, courbe.veiller):
-        threading.Thread(target=veille, daemon=True).start()
+    for veille, args in (*((termines.veiller, place) for place in lourdes.places()), (courbe.veiller, ())):
+        threading.Thread(target=veille, args=args, daemon=True).start()
     commun.dire(f"{NOM} : {reglages.SOCKET_MACHINE}")
     serveur.ServeurUnix(reglages.SOCKET_MACHINE, Handler).serve_forever()

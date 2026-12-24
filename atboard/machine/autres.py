@@ -25,7 +25,7 @@ def hors_verrou(procs, fils, pris):
         connu = processus.outil(nom, args)
         if connu and connu[0] == "serveur" and not p.cgroup.startswith(sessions):
             continue  # un serveur de développement que tient une unité de la machine : un service, pas un traitement
-        if not connu and p.mo >= 400 and p.cgroup.startswith(sessions) and not processus.est_agent(p, nom, procs):
+        if not connu and p.mo >= reglages.GROS and p.cgroup.startswith(sessions) and not processus.est_agent(p, nom, procs):
             connu = "autre", (nom or p.nom)[:40]
         if connu:
             racines[pid] = connu
@@ -75,12 +75,12 @@ def relecteurs(procs, fils, lu=rattachement.cwd):
 
 
 def relectures(procs, par_pr):
-    """Les relectures de PR en cours, d'après leur fichier d'état (40 min au plus, comme la page), avec leur mémoire."""
+    """Les relectures de PR en cours, d'après leur fichier d'état (aussi longtemps que la page les montre), avec leur mémoire."""
     etats = {}
     for path in glob.glob(f"{reglages.RELECTURE}/*.etat.json"):
         data, numero = commun.lire_json(path), mesure.entier(os.path.basename(path).split(".")[0])
         quand = commun.epoch(data.get("quand"))
-        if data.get("etat") == "en_cours" and quand and time.time() - quand < 2400:
+        if data.get("etat") == "en_cours" and quand and time.time() - quand < reglages.RELECTURE_FIN:
             etats[numero] = quand, reglages.NOMS_COMPTES.get(data.get("relecteur") or "codex", "Codex")
     out = []
     for numero in {**etats, **par_pr}:

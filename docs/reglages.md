@@ -180,9 +180,8 @@ incomplète est refusée, et l'installation dit pourquoi.
   rangent ce qui est à eux, et c'est là que l'outil lit leurs journaux.
 - `groupe_socket` (défaut `"www-data"`) : le groupe de nginx. Lui seul joint les sockets de la page et du relevé de
   la machine. L'installation s'arrête si ce groupe n'existe pas.
-- `tranche` (défaut `"agents.slice"`) : la tranche de systemd où vit tout ce que lancent les agents. C'est à elle
-  qu'on pose un plafond de mémoire (`systemctl set-property agents.slice MemoryHigh=… MemoryMax=…`). La page et le
-  relevé de la machine restent dehors, pour répondre quand les agents saturent.
+- `tranche` (défaut `"agents.slice"`) : la tranche de systemd où vit tout ce que lancent les agents, celle que plafonne
+  `[charge] memoire`. La page et le relevé de la machine restent dehors, pour répondre quand les agents saturent.
 - `nom` (défaut `"Machine"`) : le nom du carré de la machine dans la bande du haut de la page. Court : « VPS », « Serveur ».
 - `fuseau` (défaut vide) : le fuseau des minuteurs à heure fixe (« Europe/Paris »). Vide : l'heure de la machine.
 - `veille` (défaut `12`) : au bout de combien d'heures sans rien dire la session d'une tâche se ferme, pour rendre sa mémoire
@@ -195,6 +194,37 @@ incomplète est refusée, et l'installation dit pourquoi.
   `{ "mes-tests.sh" = "tests : app" }`. Sans ce réglage, la page lit ce que leur ligne de commande dit qu'ils
   lanceront, sinon leur nom. Le verrou pris, c'est l'annonce du script qui compte (le protocole est écrit en tête de
   `atboard/machine/lourdes.py`).
+- `programmes` (défaut `{}`) : ce que la page reconnaît comme un travail lourd quand un agent le lance à côté du verrou, en
+  plus des outils courants de build, de tests, de types, de lint et de dépendances (npm, pytest, cargo, go, make, maven…) : le
+  nom du programme, et ce qu'elle en dit : `{ "mon-build" = "build : le site" }`.
+
+## `[charge]`
+
+Ce que la machine porte à la fois, et à partir de quand la page dit qu'elle peine. Rien ici ne dépend d'un agent ni d'un projet :
+à toi de régler, selon la taille de la machine et ce que tes agents y font. `atboard verifier` met ces réglages en face de la
+mémoire et du processeur de la machine.
+
+- `sessions` (défaut `0`) : combien de tâches de ce projet gardent leur session ouverte à la fois. Une de plus prend la place de
+  celle qui se tait depuis le plus longtemps : celle-là se met en veille, et un message la rouvre. Une session qui travaille,
+  attend une réponse, a un brouillon ou a laissé tourner un programme garde sa place ; si toutes en sont là, la nouvelle ne
+  part pas, la page dit pourquoi et garde son texte. `0` : pas de limite. Les sessions ouvertes depuis l'app Claude ont la leur
+  (`[comptes.<nom>] capacite`), et les relectures passent toujours l'une après l'autre.
+- `lourds` (défaut `1`) : combien de traitements lourds (un build, des tests, un contrôle de types) passent à la fois ; les autres
+  attendent, dans l'ordre. Tous les projets de la machine partagent la file. Un projet y fait passer une commande en l'écrivant
+  derrière `atboard lourd` : `atboard lourd npm test`, `atboard lourd --quoi "tests : api" pytest`. Dis-le aux agents dans les
+  règles du dépôt (`AGENTS.md`, `CLAUDE.md`…) : l'outil, de lui-même, n'y met rien. Un script peut aussi suivre le protocole
+  lui-même (en tête d'`atboard/machine/lourdes.py`).
+- `memoire` (défaut vide) : la mémoire de tous les agents ensemble, une taille (`"6G"`, `"6144M"`) ou une part de la machine
+  (`"75%"`). Au-delà, le noyau les ralentit ; un dixième plus haut, il arrête ce qui dépasse. `install.sh` la pose sur leur
+  tranche, et l'enlève si tu vides ce réglage. Vide : il ne pose rien, et un plafond posé à la main
+  (`systemctl set-property`) reste, comme il passe devant celui-ci. Si plusieurs installations partagent une tranche, une seule
+  doit la régler.
+- `alerte_libre` (défaut `0`), `alerte_attente` (défaut `5`), `alerte_processeur` (défaut `50`) : la machine est dite
+  « chargée » quand il lui reste moins de tant de Mo (`0` : un huitième de sa mémoire), quand un travail y attend de la mémoire
+  plus de tant de % du temps, ou le processeur plus de tant de %.
+- `alerte_blocage` (défaut `20`) : elle est dite « saturée » quand tout y est arrêté par la mémoire plus de tant de % du
+  temps sur une minute, ou le double sur dix secondes.
+- `gros` (défaut `400`) : un programme que la page ne connaît pas se montre à partir de tant de Mo, s'il est à un agent.
 
 ## `[outils]`
 

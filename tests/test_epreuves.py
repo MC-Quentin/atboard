@@ -264,7 +264,7 @@ class Verifier(Banc):
         return subprocess.run(cmd, cwd=self.t, env={**propre, "PATH": f"{self.t}/bin:{os.environ['PATH']}", "ATBOARD_CONFIG": f"{self.t}/projet.toml"}, capture_output=True, text=True, timeout=120)
 
     def test_avant_l_installation_tout_se_dit_et_rien_ne_se_pose(self):
-        self.programme("systemctl", "#!/bin/sh\necho appelé >>%s/appels\n" % self.t)
+        self.programme("systemctl", "#!/bin/sh\necho $1 >>%s/appels\n" % self.t)
         fait = self.lancer(f"{OUTIL}/install.sh", "--config", f"{self.t}/projet.toml", "--verifier")
         self.assertEqual(fait.stderr, "")
         for titre in ("Ce qu'il faut à la machine", "essayé pour de vrai", "Les comptes"):
@@ -272,7 +272,9 @@ class Verifier(Banc):
         # Ses réglages ne sont pas dans /etc/atboard : la vraie installation s'arrêterait, et c'est la seule raison.
         croix = [ligne for ligne in fait.stdout.splitlines() if ligne.startswith("  ✗")]
         self.assertTrue(croix and "n'est pas dans /etc/atboard/" in croix[0], fait.stdout)
-        self.assertEqual((fait.returncode, os.path.exists(f"{self.t}/lib"), os.path.exists(f"{self.t}/appels")), (1, False, False))
+        self.assertEqual((fait.returncode, os.path.exists(f"{self.t}/lib")), (1, False))
+        with open(f"{self.t}/appels", encoding="utf-8") as f:
+            self.assertEqual(set(f.read().split()), {"show"})  # à systemd, elle ne demande que ce qu'il sait de la tranche
         self.assertNotIn("Ce qui est en service", fait.stdout)
         self.assertEqual(self.lancer(f"{OUTIL}/install.sh", "--config", f"{self.t}/projet.toml", "--verifier", "--a-blanc").returncode, 2)
 
@@ -287,7 +289,7 @@ class Verifier(Banc):
             self.assertEqual(verifier.verifier(m), 1)
         dit = "\n".join(lignes)
         for attendu in ("✓ « principal » (Claude Code) est connecté", "⚠ « second » (Claude Code) n'est pas connecté : `cd /srv/projet && CLAUDE_CONFIG_DIR=/root/.claude-second claude`", "· « codex » (Codex) : son programme ne dit pas",
-                        "⚠ « Suivi des PR » est en échec", "✗ « Ménage » est pas posé", "✓ la page répond", "✗ le relevé de la machine ne répond pas", "✗ 2 chose(s) à régler"):  # fmt: skip
+                        "⚠ « Suivi des PR » est en échec", "✗ « Ménage » n'est pas posé", "✓ la page répond", "✗ le relevé de la machine ne répond pas", "✗ 2 chose(s) à régler"):  # fmt: skip
             self.assertIn(attendu, dit)
         self.assertNotIn("github", dit)
 

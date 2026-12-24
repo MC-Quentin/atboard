@@ -3,8 +3,8 @@
 
     ATBOARD_CONFIG=/etc/atboard/<nom>.toml python3 installation/verifier.py [--nginx]
 
-Dans l'ordre : ce qu'il faut à la machine (prerequis.py) ; ce que l'outil lui demandera, essayé pour de vrai (epreuves.py) ; les comptes,
-chaque programme disant lui-même s'il est connecté ; et, une fois l'outil installé, ses services et sa page, à son adresse. Rien n'est
+Dans l'ordre : ce qu'il faut à la machine (prerequis.py) ; ce que l'outil lui demandera, essayé pour de vrai (epreuves.py) ; ce que ses
+réglages y laissent tourner à la fois ; les comptes, chaque programme disant lui-même s'il est connecté ; et, une fois l'outil installé, ses services et sa page, à son adresse. Rien n'est
 posé, rien n'est changé. Sort avec 1 s'il reste une croix.
 """
 
@@ -25,7 +25,7 @@ from installation.prerequis import ATTENTION, BLOQUE, OK  # noqa: E402
 
 NEUTRE = "·"  # ce qui se dit sans être ni bon ni mauvais
 FIN_PROCHE = 10  # jours ; un certificat se renouvelle un mois avant sa fin : à dix jours, c'est que rien ne le renouvelle
-ETATS = {"arrete": "arrêté", "echec": "en échec", "absent": "pas posé"}
+ETATS = {"arrete": "est arrêté", "echec": "est en échec", "absent": "n'est pas posé"}
 # Ce que la page montre, demandé au même code qu'elle.
 SERVICES = "import json\nfrom atboard.outil import nouveaute\nprint(json.dumps(nouveaute.services()))"
 CONNEXIONS = """import json
@@ -63,7 +63,7 @@ def en_service(m):
     vus = _demander(m, SERVICES, 60)
     for x in vus:
         if x["etat"] != "ok":
-            yield BLOQUE if x["etat"] == "absent" else ATTENTION, f"« {x['nom']} » est {ETATS.get(x['etat'], x['etat'])} (`systemctl list-units --all '{reglages.PREFIXE}-*'`)"
+            yield BLOQUE if x["etat"] == "absent" else ATTENTION, f"« {x['nom']} » {ETATS.get(x['etat'], x['etat'])} (`systemctl list-units --all '{reglages.PREFIXE}-*'`)"
     if vus and all(x["etat"] == "ok" for x in vus):
         yield OK, f"ses {len(vus)} services tournent"
     for quoi, chemin, demande, unite in (("la page", reglages.SOCKET_PAGE, "/", reglages.PAGE_UNITE), ("le relevé de la machine", reglages.SOCKET_MACHINE, "/traitements.json", reglages.MACHINE_UNITE)):
@@ -71,6 +71,31 @@ def en_service(m):
             yield OK, f"{quoi} répond"
         else:
             yield BLOQUE, f"{quoi} ne répond pas (`journalctl -u {unite}`)"
+
+
+def _tranche(m):
+    """{« MemoryHigh » : octets, ou None sans limite} que systemd applique à la tranche des agents, d'où que cela vienne."""
+    lu = m.sonder(["systemctl", "show", "--property=MemoryHigh,MemoryMax", reglages.SLICE], delai=20)[1]
+    return {cle: int(valeur) if valeur.isdigit() else None for cle, _, valeur in (x.strip().partition("=") for x in lu.splitlines())}
+
+
+def la_charge(m, installe):
+    """Ce que les réglages laissent tourner à la fois, en face de ce qu'a la machine : c'est à son propriétaire d'en juger (`[charge]`)."""
+    total = os.sysconf("SC_PHYS_PAGES") * os.sysconf("SC_PAGE_SIZE")
+    des = lambda n, mots: f"{n} " + (" ".join(f"{mot}s" for mot in mots.split()) if n > 1 else mots)  # noqa: E731
+    sessions = f"{des(reglages.SESSIONS_MAX, 'session')} de tâche au plus" if reglages.SESSIONS_MAX else "autant de sessions que de tâches"
+    yield NEUTRE, f"{total >> 20} Mo de mémoire et {des(os.cpu_count(), 'cœur')}, pour {sessions} et {des(reglages.LOURDS, 'traitement lourd')} à la fois (`[charge] sessions`, `lourds`)"
+    voulu, pose = rendre.plafond(), _tranche(m).get("MemoryHigh")
+    if not voulu:
+        yield (OK, f"les agents sont freinés à {pose >> 20} Mo, posés hors de ces réglages") if pose else (NEUTRE, "rien ne limite la mémoire des agents : `[charge] memoire` (« 75% ») garde la machine debout quand ils s'emballent")
+        return
+    attendu = total * int(voulu[0][:-1]) // 100 if voulu[0].endswith("%") else int(voulu[0][:-1]) << 20
+    if not installe:
+        yield NEUTRE, f"les agents seront freinés à {attendu >> 20} Mo"
+    elif pose and abs(pose - attendu) <= attendu // 50:
+        yield OK, f"les agents sont freinés à {pose >> 20} Mo"
+    else:
+        yield ATTENTION, f"les agents sont {f'freinés à {pose >> 20} Mo' if pose else 'sans frein'}, et `[charge] memoire` demande {attendu >> 20} Mo : relance install.sh, ou `systemctl cat {reglages.SLICE}` dit qui passe devant"
 
 
 def adresse(hote, port=443):
@@ -107,7 +132,7 @@ def verifier(m, avec_nginx=False):
     installe, croix = m.existe(f"{reglages.INSTALLATION}/courant"), 0
     servie = bool(reglages.CHEZ) or m.existe(installer.site_nginx(m)[0])  # nginx a la configuration de cette page
     etapes = [("Ce qu'il faut à la machine", iter(prerequis.verifier(m, avec_nginx or installe and servie and not reglages.CHEZ))),
-              ("Ce que l'outil lui demandera, essayé pour de vrai", epreuves.jouer(m)), ("Les comptes", _sans_casser("les comptes", les_comptes(m)))]  # fmt: skip
+              ("Ce que l'outil lui demandera, essayé pour de vrai", epreuves.jouer(m)), ("Ce qu'elle portera à la fois", _sans_casser("la charge", la_charge(m, installe))), ("Les comptes", _sans_casser("les comptes", les_comptes(m)))]  # fmt: skip
     if installe:
         etapes.append(("Ce qui est en service", _sans_casser("les services", en_service(m))))
     if installe and servie and reglages.DOMAINE:

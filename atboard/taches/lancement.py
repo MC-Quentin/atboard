@@ -16,7 +16,7 @@ from atboard.discord import annonces
 from atboard.moteurs import ecriture, tour
 from atboard.pr import github
 from atboard.socle import commun, comptes, connecteurs, reglages, systeme
-from atboard.taches import attente, depart, nommer, registre, trouver, worktrees
+from atboard.taches import attente, depart, nommer, place, registre, trouver, worktrees
 
 
 def tmux(*args, check=True):
@@ -76,6 +76,8 @@ def launch_hidden(name, cwd, command, account):
     except Exception:
         os.unlink(script)
         raise
+    finally:
+        place.rendre(name)
 
 
 class Echec(Exception):
@@ -122,6 +124,13 @@ def exiger_crochet():
         raise Echec(f"{reglages.MAIN} n'a pas encore le crochet qui donne son worktree à Claude Code : relance l'installation d'Atboard (install.sh --config {reglages.CONFIG})")
 
 
+def exiger_place(name):
+    """La session de cette tâche en serait-elle une de trop (`[charge] sessions`) ?"""
+    manque = place.faire(name)
+    if manque:
+        raise Echec(manque)
+
+
 def lancer_agent(name, path, account, message, modele=None, effort=None, neuve=True):
     """La session d'un agent autre que Claude, dans ce worktree qui existe déjà ; elle commence par ce message."""
     exiger_programme(account)
@@ -136,6 +145,8 @@ def lancer_tache(name, prompt, account, modele, effort):
     exiger_programme(account)  # avant le worktree : rien ne reste d'une tâche qui ne peut pas partir
     if comptes.est_claude(account):
         exiger_crochet()
+    exiger_place(name)  # en dernier : elle peut en mettre une autre en veille
+    if comptes.est_claude(account):
         launch_hidden(name, reglages.MAIN, [reglages.CLAUDE, "-w", name, "--remote-control", name, "-n", name, *attente.reglage_session(name), *reglage(account, modele, effort), prompt], account)
         return attendre_worktree(name)
     path, branch = worktrees.create_worktree(name)
@@ -169,6 +180,7 @@ def attendre_worktree(name, delai=120):
 
 def renoncer(name, raison):
     """Rien ne reste d'un départ manqué, que sa raison : le même envoi doit pouvoir repartir."""
+    place.rendre(name)
     if not os.path.isdir(f"{reglages.WT_ROOT}/{name}"):
         conversations.effacer_jointes(name)
         registre.reg_effacer(name)
@@ -308,6 +320,9 @@ def cmd_reprendre(argv):
         has_conversation = not manque and not ailleurs and bool(ecriture.derniere(account, path)[0])
     modele, effort = (a.modele, effort) if has_conversation else avec_defaut(account, a.modele, effort)
     options = reglage(account, modele, effort)
+    complet = place.faire(name)
+    if complet:
+        commun.die(complet, 1)
     tmux("kill-session", "-t", f"={name}", check=False)
     if has_conversation:
         command = [reglages.CLAUDE, "--continue", "--remote-control", name, "-n", name, *attente.reglage_session(name), *options] + ([as_prompt(consigne)] if consigne else [])
@@ -326,6 +341,7 @@ def cmd_reprendre(argv):
         try:
             lancer_agent(name, path, account, consigne if has_conversation else prompt, modele, effort, neuve=not has_conversation)
         except Echec as exc:
+            place.rendre(name)
             commun.die(str(exc), 1)
     if consigne:
         resume = consigne if len(consigne) <= 160 else consigne[:157] + "…"

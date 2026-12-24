@@ -5,6 +5,13 @@ l'étiquette `vX.Y.Z` que pose la publication d'une version ; le fichier `VERSIO
 
 ## À venir
 
+- Ce que la machine porte à la fois se règle, dans une section neuve, `[charge]` : combien de sessions restent ouvertes (`sessions`), combien
+  de traitements lourds passent ensemble (`lourds`), la mémoire de tous les agents (`memoire`, que pose `install.sh`), et à partir de quand la
+  page dit la machine chargée ou saturée (`alerte_…`). Sans rien régler, rien ne change, sauf un seuil : « chargée » se dit quand il reste
+  moins d'un huitième de la mémoire, au lieu de 1000 Mo sur toutes les machines.
+- `atboard lourd <commande>` fait passer un build ou des tests à son tour, sans script à écrire : `atboard lourd npm test`.
+- La page reconnaît les builds, les tests, les types et le lint d'autres langages que JavaScript (pytest, cargo, go, make, maven, gradle,
+  dotnet…) ; `[machine] programmes` y ajoute ceux du projet.
 - Les comptes et la machine tiennent dans une bande qui défile de côté, avec une dernière case « + » : elle ajoute une visualisation, en
   change l'ordre ou en retire une. Neuves : la charge de la machine sur 24 heures (processeur et mémoire), les limites d'un compte en jauges, sa
   consommation des quatorze derniers jours. « Organiser » place la bande entière ; un ordre donné aux anciens carrés est à refaire dans le « + ».

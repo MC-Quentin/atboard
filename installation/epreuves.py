@@ -198,7 +198,7 @@ def _session(m):
         return
     en_tranche = os.geteuid() == 0
     with _provisoire(m, "/run") as d:
-        sock, unite = f"{d}/tmux.sock", f"{reglages.PREFIXE}-epreuve-{os.getpid()}.scope"
+        sock, unite = f"{d}/essai.sock", f"{reglages.PREFIXE}-epreuve-{os.getpid()}.scope"
         depart = ["tmux", "-S", sock, "new-session", "-d", "-s", "essai", "-x", "200", "-y", "50", "-c", d, "cat"]
         if en_tranche:
             depart = ["systemd-run", "--scope", "--quiet", "--collect", f"--unit={unite}", f"--slice={reglages.SLICE}", "-p", f"MemoryMax={PLAFOND}", "-p", "MemorySwapMax=0", *depart]

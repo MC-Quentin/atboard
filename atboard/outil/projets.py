@@ -88,7 +88,12 @@ def reglages_de(prefixe, nom, dossier, github, branche="main"):
     machine = {k: v for k, v in simples(reglages.table(ici, "machine")).items() if k != "scripts"}  # ses scripts sont au projet
     if machine:
         texte += _table("machine", machine)
-    texte += _table("chemins", {"verrou": reglages.VERROU})  # une machine, un seul traitement lourd à la fois
+    # Une machine, une seule file de traitements lourds, à autant de places pour tous. Le plafond de mémoire est à la tranche des agents, que
+    # les projets partagent : il se règle dans l'installation qui l'a posé.
+    texte += _table("chemins", {"verrou": reglages.VERROU})
+    charge = {k: v for k, v in simples(reglages.table(ici, "charge")).items() if k != "memoire"}
+    if charge:
+        texte += _table("charge", charge)
     outils = {k: v for k, v in reglages.table(ici, "outils").items() if k in ("claude", "codex", "vibe", "agy") and isinstance(v, str)}
     if outils:
         texte += _table("outils", outils)

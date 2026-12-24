@@ -409,6 +409,7 @@ DISCORD_COMPTE = _lu("discord", "compte", "")  # celui qui rédige le point quot
 # Ce que le projet ajoute aux consignes du relecteur (ses règles, son modèle de menace) : un fichier texte de son dépôt.
 RELECTURE_CONSIGNES = _lu("relecture", "consignes", "")
 RELECTURE_DELAI = max(60, _lu("relecture", "delai", 1800))  # s : au-delà, un relecteur est arrêté, et la relecture ratée
+RELECTURE_FIN = RELECTURE_DELAI + 600  # au-delà, « en cours » ne se croit plus : son relecteur est mort sans le dire
 RELECTURE_NUIT_DELAI = max(3000, RELECTURE_DELAI)  # celle de la nuit lit souvent plusieurs commits, et personne ne l'attend
 
 # ── La machine ─────────────────────────────────────────────────────────────────────────────────
@@ -419,9 +420,24 @@ FUSEAU = _lu("machine", "fuseau", "")  # le fuseau des minuteurs à heure fixe (
 # Les scripts du projet qui passent par le verrou des traitements lourds (machine/lourdes.py), par leur nom, et le libellé à
 # montrer tant qu'ils ATTENDENT leur tour : { "mes-tests.sh" = "tests : app" }. Le verrou pris, leur annonce compte seule.
 SCRIPTS_LOURDS = {str(k): str(v) for k, v in _lu("machine", "scripts", {}).items()}
+# Ce que la page reconnaît comme un traitement lourd, en plus de ce que l'outil connaît (machine/processus.py) : { "mon-build" = "build : site" }.
+PROGRAMMES_LOURDS = {str(k): str(v).strip() for k, v in _lu("machine", "programmes", {}).items() if str(v).strip()}
 SOCKET_GROUP = _lu("machine", "groupe_socket", "www-data")  # nginx, et lui seul, joint les deux services
 SLICE = _lu("machine", "tranche", "agents.slice")
 CGROUPS = "/sys/fs/cgroup"
 # Le verrou des tâches lourdes, et qui le tient : « pid<TAB>heure UTC<TAB>tâche ».
 VERROU = os.environ.get("HEAVY_LOCK", _lu("chemins", "verrou", f"/run/lock/{PREFIXE}-heavy.lock"))
 DETENTEUR = os.path.splitext(VERROU)[0] + ".holder"
+
+# ── La charge : ce que la machine porte à la fois ──────────────────────────────────────────────
+
+# Rien ici ne tient à un projet ni à un agent : chacun le règle selon sa machine et ce que ses agents y font.
+SESSIONS_MAX = max(0, _lu("charge", "sessions", 0))  # les tâches de ce projet dont la session reste ouverte à la fois (taches/place.py) ; 0 : pas de limite
+LOURDS = min(32, max(1, _lu("charge", "lourds", 1)))  # les traitements lourds à la fois, derrière le verrou (machine/lourdes.py)
+MEMOIRE_AGENTS = _lu("charge", "memoire", "").strip()  # le plafond de la tranche des agents, posé par install.sh ; vide : il n'y touche pas
+# À partir de quand la page dit la machine chargée, puis saturée (machine/mesure.py) ; des parts du temps en %, et des Mo.
+ALERTE_LIBRE = max(0, _lu("charge", "alerte_libre", 0))  # Mo de mémoire libre ; 0 : un huitième de celle de la machine
+ALERTE_ATTENTE = max(1, _lu("charge", "alerte_attente", 5))
+ALERTE_PROCESSEUR = max(1, _lu("charge", "alerte_processeur", 50))
+ALERTE_BLOCAGE = max(1, _lu("charge", "alerte_blocage", 20))
+GROS = max(1, _lu("charge", "gros", 400))  # Mo : un programme inconnu d'un agent se montre à partir de là

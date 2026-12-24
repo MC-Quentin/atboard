@@ -527,14 +527,40 @@ atboard menage --oui    # le fait
 atboard deps            # dans un worktree : refait sa préparation, après un changement de dépendances
 ```
 
-## Le verrou des traitements lourds
+## Ce que la machine porte à la fois
 
-Sur une machine d'agents, deux compilations à la fois suffisent à tout étouffer. Atboard propose un **protocole** :
-ce qui pèse (build, tests, contrôle de types) passe l'un après l'autre, derrière un verrou, et la page montre qui le
-tient, qui attend, et ce qui vient de finir. L'outil ne lance rien lui-même sous ce verrou : c'est aux scripts de ton
-projet de le suivre, et à tes consignes de dire aux agents de passer par ces scripts.
+Plusieurs agents sur une machine se partagent sa mémoire et son processeur. Atboard ne sait pas ce que la tienne supporte : c'est toi
+qui le règles, dans `[charge]` de ton fichier de réglages (chaque clé est dans [docs/reglages.md](docs/reglages.md)). Sans rien
+régler, le nombre de sessions n'a pas de limite, les traitements lourds passent un par un, et rien ne plafonne la mémoire des agents.
 
-Un script fait quatre choses, dans l'ordre :
+```toml
+[charge]
+sessions = 4        # quatre tâches gardent leur session ouverte ; une de plus prend la place de la plus silencieuse
+lourds = 2          # deux builds ou suites de tests à la fois, les autres attendent leur tour
+memoire = "75%"     # tous les agents ensemble ; le reste est à la page, à nginx et au système
+```
+
+Relance `install.sh` après un changement : il pose le plafond de mémoire et redémarre la page. Les agents continuent. `atboard
+verifier` montre ces réglages en face de ce qu'a la machine. Pour choisir : regarde le carré de la machine et sa charge sur
+24 heures, dans la bande du haut de la page, un jour de travail. « Saturée », ou souvent « Chargée » : baisse. Toujours « Calme » alors que tes agents attendent : monte.
+
+- **Une session de trop** met en veille celle qui se tait depuis le plus longtemps ; un message la rouvre. Si toutes travaillent, la
+  nouvelle tâche ne part pas : la page dit pourquoi, et son texte est gardé.
+- **Un traitement lourd** (un build, des tests, un contrôle de types) attend son tour si on le lance derrière `atboard lourd` :
+
+  ```bash
+  atboard lourd npm test
+  atboard lourd --quoi "tests : api" pytest -q     # ce que la page en dit, à la place de « Tests »
+  ```
+
+  La commande garde sa sortie, son code et son dossier. L'outil n'y met rien de lui-même : dis à tes agents de passer par là, dans les
+  règles de ton dépôt (`AGENTS.md`, `CLAUDE.md`…). La page montre qui passe, qui attend et ce qui vient de finir, et signale « hors
+  verrou » un build, des tests, un contrôle de types ou un lint qui tournent à côté. Un outil qu'elle ne connaît pas se déclare dans
+  `[machine] programmes`.
+
+### Faire passer un script sans `atboard lourd`
+
+C'est un **protocole** ouvert, qu'un script peut suivre seul. Il fait quatre choses, dans l'ordre :
 
 ```bash
 #!/usr/bin/env bash
@@ -565,8 +591,8 @@ exit "$CODE"
   128 et plus coupé ; pour des tests, 5 veut dire qu'aucun n'a tourné. Sans cette dernière ligne, l'outil note le
   traitement lui-même, sans son résultat.
 
-La page signale « hors verrou » un build, des tests, un contrôle de types ou un lint qui tournent à côté. Le protocole
-entier est écrit en tête d'`atboard/machine/lourdes.py`.
+Ce script attend toujours la première place, même quand `[charge] lourds` en donne plusieurs ; `atboard lourd` prend la première libre.
+Le protocole entier est écrit en tête d'`atboard/machine/lourdes.py`.
 
 ## Quand quelque chose ne marche pas
 

@@ -84,7 +84,7 @@ def retirer(m):
     m.titre("Ses services")
     if unites:
         _arreter(m, unites)
-        for nom in unites:
+        for nom in (*unites, rendre.fichier_du_plafond()):
             m.effacer(f"{SYSTEMD}/{nom}")
         m.lancer(["systemctl", "daemon-reload"], "systemd ne relit pas ses unités")
     m.titre("Le dépôt du projet")

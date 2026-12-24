@@ -169,7 +169,9 @@ def _comptes(m):
 def _unites(m, e):
     m.titre("Les unités de systemd")
     e.unites = True
-    poses = [m.ecrire(f"{SYSTEMD}/{nom}", texte) for nom, texte in rendre.unites().items()]
+    poses = [m.ecrire(f"{SYSTEMD}/{nom}", texte) for nom, texte in {**rendre.unites(), **rendre.tranche()}.items()]
+    if not rendre.plafond():  # celui d'avant, si les réglages n'en demandent plus
+        poses.append(m.effacer(f"{SYSTEMD}/{rendre.fichier_du_plafond()}"))
     if not any(poses):
         m.dit("elles sont déjà celles-là")
     m.lancer(["systemctl", "daemon-reload"], "systemd ne relit pas ses unités")
@@ -305,9 +307,9 @@ def _rappels(m, avec_nginx):
     m.titre("À savoir")
     m.dit(f"· la page : {reglages.ADRESSE_PAGE}" + ("" if avec_nginx else f" — celle de {reglages.CHEZ}, où l'on choisit le projet : ni adresse, ni nginx, ni accès à régler ici" if reglages.CHEZ else " — nginx n'a pas été touché : `--nginx` rend, vérifie et pose sa configuration"))
     m.dit("· posés, pas activés (ils parlent dans Discord, et prennent sur le quota d'un compte) : " + ", ".join(f"`systemctl enable --now {unite(nom)}.timer`" for nom in A_LA_DEMANDE))
-    plafond = (m.lire(f"{reglages.CGROUPS}/{reglages.SLICE}/memory.max") or "max").strip()
-    if plafond == "max":
-        m.dit(f"· {reglages.SLICE} n'a pas de plafond de mémoire : `systemctl set-property {reglages.SLICE} MemoryHigh=… MemoryMax=…` garde la machine debout quand les agents s'emballent")
+    if not reglages.MEMOIRE_AGENTS and (m.lire(f"{reglages.CGROUPS}/{reglages.SLICE}/memory.max") or "max").strip() == "max":
+        m.dit("· rien ne limite la mémoire des agents : `memoire = \"75%\"` dans `[charge]`, puis cette commande de nouveau, garde la machine debout quand ils s'emballent")
+    m.dit("· ce qui tourne à la fois (sessions, traitements lourds) se règle dans `[charge]`, selon ta machine")
     m.dit(f"· l'état : `{os.path.basename(reglages.ATBOARD)} taches` ; `systemctl status {PAGE} {RELEVE} '{reglages.RC_UNITE.format('*')}'`")
 
 

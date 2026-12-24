@@ -24,16 +24,17 @@ def pression(text):
     return out
 
 
-def etat_machine(memoire, cpu, dispo_mo, agents_freines):
-    """(état, cause). Seuils choisis pour une petite machine partagée par plusieurs agents : « tout arrêté par la mémoire plus
-    de 20 % du temps » y désigne ses étouffements, et rien d'autre ; le plus clair du temps, elle reste loin en dessous."""
+def etat_machine(memoire, cpu, dispo_mo, agents_freines, total_mo=0):
+    """(état, cause), aux seuils des réglages (`[charge] alerte_…`). « Tout arrêté par la mémoire plus de 20 % du temps » désigne un
+    étouffement, et rien d'autre : une machine qui travaille sans peiner reste loin en dessous. Sur dix secondes, le double, pour le dire
+    sans attendre la minute."""
     bloque, attend = memoire["full"], memoire["some"]
-    if bloque.get("avg60", 0) >= 20 or bloque.get("avg10", 0) >= 40:
+    if bloque.get("avg60", 0) >= reglages.ALERTE_BLOCAGE or bloque.get("avg10", 0) >= 2 * reglages.ALERTE_BLOCAGE:
         # La tranche des agents à son frein (MemoryHigh) : ils étouffent alors que la machine a encore de la mémoire.
         return "saturee", "plafond_agents" if agents_freines else "memoire"
-    if attend.get("avg60", 0) >= 5 or dispo_mo < 1000:
+    if attend.get("avg60", 0) >= reglages.ALERTE_ATTENTE or dispo_mo < (reglages.ALERTE_LIBRE or total_mo // 8):
         return "chargee", "plafond_agents" if agents_freines else "memoire"
-    if cpu["some"].get("avg60", 0) >= 50:
+    if cpu["some"].get("avg60", 0) >= reglages.ALERTE_PROCESSEUR:
         return "chargee", "processeur"
     return "calme", None
 
@@ -48,7 +49,7 @@ def machine():
     agents, frein = entier(commun.lire(f"{tranche}/memory.current")), entier(commun.lire(f"{tranche}/memory.high"))
     memoire, cpu = pression(commun.lire("/proc/pressure/memory")), pression(commun.lire("/proc/pressure/cpu"))
     agents_freines = bool(agents and frein and agents >= 0.95 * frein)
-    etat, cause = etat_machine(memoire, cpu, mo("MemAvailable"), agents_freines)
+    etat, cause = etat_machine(memoire, cpu, mo("MemAvailable"), agents_freines, mo("MemTotal"))
     return {
         "etat": etat,
         "cause": cause,

@@ -49,6 +49,10 @@
                                   y touche « Corriger ») ; --annuler les remet ouverts
   atboard jetons                  ce que chaque compte (24 h, 7 jours) et chaque tâche ont consommé, en jetons et en coût
                                   équivalent API ; relève d'abord ce qui s'est ajouté (minuteur, 2 min)
+  atboard lourd [--quoi "tests : site"] <commande…>
+                                  fait passer cette commande à son tour : un build, des tests… autant à la fois que le veut
+                                  `[charge] lourds`, les autres attendent ; la page montre qui passe et qui attend ; --quoi : ce
+                                  qu'elle en dit (« genre : précision »), sinon le genre de ce qui est lancé
   atboard deps [nom]              refait la préparation du worktree (ses dépendances), après un changement de paquets
   atboard menage [--oui]          retire les worktrees dont la PR est fusionnée ou fermée, dont le commit est posé d'un geste,
                                   ou qui n'ont rien à garder et se taisent depuis deux jours (à blanc sans --oui)
@@ -107,6 +111,7 @@ COMMANDES = {
     "decrire": "taches.liste:cmd_decrire",
     "se-voit": "taches.liste:cmd_se_voit",
     "jetons": "jetons.releve:cmd_jetons",
+    "lourd": "machine.passage:cmd_lourd",
     "deps": "taches.worktrees:cmd_deps",
     "menage": "taches.menage:cmd_menage",
     "sync-main": "taches.synchro:cmd_sync_main",
