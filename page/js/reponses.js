@@ -76,10 +76,10 @@ export function basculerDepart(k) {
   noter(nom);
 }
 
-export function quickHtml(b, fiche) { // sur la carte, « Corriger » a déjà son bouton ; dans la fiche, après elles : ce qui se lance par « / »
+export function quickHtml(b) { // au-dessus de la saisie ; après elles, ce qui se lance par « / »
   if (!canWrite(b) || departDe(b) || attentesDe(b).length) return ''; // pas encore parlé ; ou une demande ouverte, qui prendrait le message
   if (b.neuve) return `<div class="quick">${DEPARTS.map(([nom, texte], k) => `<button data-depart="${k}" aria-pressed="${(drafts[b.nom] || '').includes(texte)}">${nom}</button>`).join('')}</div>`;
-  return `<div class="quick">${repliesFor(b).map((r, k) => !fiche && r.fix ? '' : `<button data-quick="${k}" data-nom="${esc(b.nom)}">${esc(r.label)}</button>`).join('')}${fiche && F && (F.cmds || []).length ? '<button class="autre" data-slash>Commandes</button>' : ''}</div>`;
+  return `<div class="quick">${repliesFor(b).map((r, k) => `<button data-quick="${k}" data-nom="${esc(b.nom)}">${esc(r.label)}</button>`).join('')}${F && (F.cmds || []).length ? '<button class="autre" data-slash>Commandes</button>' : ''}</div>`;
 }
 
 // Une réponse rapide remplit la saisie (elle se relit avant de partir) ; « Corriger … » joint les points et part.
