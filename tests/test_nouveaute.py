@@ -21,8 +21,8 @@ A, B, C = "a" * 40, "b" * 40, "c" * 40
 class GitHub:
     """Ce que `gh api` rendrait d'un dépôt de l'outil, une fois passé par `--jq`."""
 
-    def __init__(self, etiquettes, sujets=(), pousse=True, controles=(("completed", "success"),)):
-        self.etiquettes, self.sujets, self.pousse, self.controles, self.demandes = etiquettes, list(sujets), pousse, controles, []
+    def __init__(self, etiquettes, sujets=(), pousse=True, controles=(("completed", "success"),), notes=()):
+        self.etiquettes, self.sujets, self.pousse, self.controles, self.notes, self.demandes = etiquettes, list(sujets), pousse, controles, notes, []
 
     def __call__(self, *args, **_):
         route = args[1].removeprefix("repos/exemple/atboard").partition("?")[0]
@@ -33,6 +33,8 @@ class GitHub:
             return self.pousse
         if route == "/tags":
             return [{"nom": nom, "commit": commit} for nom, commit in self.etiquettes.items()]
+        if route == "/releases":
+            return None if self.notes is None else [{"nom": nom, "date": date, "notes": notes} for nom, date, notes in self.notes]
         if route.startswith("/compare/"):
             return {"nombre": len(self.sujets), "tete": C, "sujets": self.sujets}
         return [{"status": s, "conclusion": c} for s, c in self.controles]
@@ -53,6 +55,7 @@ class Avec(unittest.TestCase):
         self.tmp = os.path.realpath(tmp.name)
         self.remplacer(reglages, STATE=f"{self.tmp}/etat", MAIN=self.tmp, OUTIL_INSTALLE=None, OUTIL_DEPOT="")
         self.remplacer(nouveaute, posee=lambda: self.ICI, _vu={"cle": None, "a": 0.0, "dit": None})
+        self.remplacer(publication, _vu={"a": None, "dit": None})
         self.remplacer(commun, dire=lambda *_: None)
 
     def github(self, *args, **options):
@@ -87,6 +90,18 @@ class Voir(Avec):
             gh = self.github({"v9.0.0": B}, ["x"])
             self.remplacer(nouveaute, posee=lambda source=source: source)
             self.assertEqual((nouveaute.constater()["etat"], gh.demandes), ("inconnu", []))
+
+    def test_toutes_les_versions_et_ce_que_dit_leur_publication(self):
+        self.remplacer(nouveaute, posee=lambda: {**self.ICI, "version": "0.2.0+3"})
+        self.github({"v0.1.0": A, "v0.2.0": B, "v0.10.0": C, "essai": C}, notes=[("v0.10.0", 9, "- Un (#12)\r\n- Deux, voir (#3) aussi\n"), ("v0.2.0", 7, "Des mots à la main."), ("v9.9.9", 8, "- sans étiquette")])
+        un = "- Un ([#12](https://github.com/exemple/atboard/pull/12))\n- Deux, voir (#3) aussi"
+        self.assertEqual(nouveaute.versions(), [{"version": "0.10.0", "date": 9, "notes": un, "nombre": 2, "etat": "nouvelle"}, {"version": "0.2.0", "date": 7, "notes": "Des mots à la main.", "nombre": 0, "etat": "en_service"},
+                                                {"version": "0.1.0", "date": None, "notes": "", "nombre": 0, "etat": ""}])  # fmt: skip
+
+    def test_sans_reponse_de_github_la_liste_est_inconnue_pas_vide(self):
+        for options, attendu in (({"etiquettes": None}, None), ({"etiquettes": {"v0.1.0": A}, "notes": None}, None), ({"etiquettes": {}}, [])):
+            self.github(**options)
+            self.assertEqual(nouveaute.versions(), attendu)
 
     def test_les_services_et_ce_qui_echoue_derriere_un_minuteur(self):
         def dit(unite):
@@ -187,12 +202,18 @@ class MettreAJour(Avec):
 
     def test_pendant_ce_temps_github_n_est_pas_redemande(self):
         gh = self.github({"v0.2.0": self.deux}, ["Neuf (#2)"])
-        self.remplacer(nouveaute, services=lambda: [])
-        nouveaute.constater()
-        deja = len(gh.demandes)
         miseajour.GESTE.noter("en_cours", "0.2.0")
-        vu = parametres.outil()
-        self.assertEqual((vu["geste"]["etat"], vu["publication"], len(gh.demandes)), ("en_cours", None, deja))
+        vu = parametres.a_proposer({"etat": "nouvelle"})
+        self.assertEqual((vu["etat"], vu["geste"]["etat"], vu["installee"], vu["par_le_projet"], gh.demandes), ("nouvelle", "en_cours", True, False, []))
+
+    def test_une_version_publiee_a_l_instant_s_installe_sans_attendre(self):
+        """La page publie puis installe d'un même geste ; et un refus ne garde pas la réponse qui l'a causé."""
+        self.remplacer(lancer, in_unit=lambda *a, **k: None)
+        self.github({"v0.1.0": A})
+        self.assertEqual(nouveaute.constater()["etat"], "a_jour")
+        self.assertIn("plus la dernière", parametres.mettre_a_jour({"version": "0.2.0"}))
+        self.github({"v0.1.0": A, "v0.2.0": B}, ["Neuf (#2)"])
+        self.assertIsNone(parametres.mettre_a_jour({"version": "0.2.0"}))
 
 
 class Gestes(Avec):
@@ -225,10 +246,26 @@ class Publier(Avec):
         self.assertEqual(publication.constater(), {"derniere": "0.4.2", "nombre": 2, "branches": 2, "titres": ["Deux `x`", "Un"], "commit": C, "tests": "verts",
                                                    "choix": {"corrective": "0.4.3", "classique": "0.5.0", "principale": "1.0.0"}})  # fmt: skip
 
+    def test_la_page_le_montre_sans_redemander_a_chaque_fois(self):
+        gh, heure = self.github({"v0.1.0": A}, self.SUJETS, controles=[("in_progress", None)]), [1000.0]
+        self.remplacer(publication.time, monotonic=lambda: heure[0])
+        self.assertEqual((publication.constater()["tests"], publication.constater()["nombre"], len(gh.demandes)), ("en_cours", 2, 4))
+        heure[0] += publication.TESTS + 1  # les tests de main tournent : on y revient vite
+        gh.controles = [("completed", "success")]
+        self.assertEqual((publication.constater()["tests"], len(gh.demandes)), ("verts", 8))
+        heure[0] += publication.TESTS + 1
+        publication.constater()
+        self.assertEqual(len(gh.demandes), 8)
+        gh.sujets.append("Trois (#3)")
+        publication.oublier()  # une fusion, faite de cette page
+        self.assertEqual(publication.constater()["nombre"], 3)
+
     def test_ailleurs_que_chez_qui_tient_l_outil_la_page_n_en_dit_rien(self):
         for options in ({"pousse": False}, {"pousse": None}):
+            publication.oublier()
             gh = self.github({"v0.1.0": A}, self.SUJETS, **options)
             self.assertEqual((publication.constater(), gh.demandes), (None, [""]))
+        publication.oublier()
         self.github(None)
         self.assertIsNone(publication.constater())
 

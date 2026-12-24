@@ -1,14 +1,15 @@
-"""« Monter une version » : publier ce qui a été fusionné depuis la dernière, au geste du propriétaire.
+"""Publier une version : ce qui a été fusionné depuis la dernière, au geste du propriétaire.
 
 Une version est une étiquette `vX.Y.Z` sur un commit de `main`, avec ses notes : une « release » de GitHub, posée d'un seul geste. Aucun
 commit n'est ajouté à `main`, qui peut donc n'accepter que des PR. Toutes les installations de l'outil la voient ensuite
 (outil/nouveaute.py) et leur propriétaire s'y met d'un bouton.
 
-Seul qui tient le dépôt de l'outil le peut : le compte GitHub de la machine doit avoir le droit d'y pousser. Ailleurs, la page n'en dit
-rien. Ce qui part est ce que la page a montré : le numéro et le commit reviennent avec la demande, et tout est redemandé à GitHub."""
+Seul qui tient le dépôt de l'outil le peut : le compte GitHub de la machine doit avoir le droit d'y pousser. À lui, la page principale
+propose la mise à jour dès qu'une PR est fusionnée après la dernière version ; ailleurs, elle n'en dit rien. Ce qui part est ce que la page a montré : le numéro et le commit reviennent avec la demande, et tout est redemandé à GitHub."""
 
 import re
 import subprocess
+import time
 
 from atboard.outil import nouveaute
 from atboard.relecture import passe
@@ -17,6 +18,8 @@ from atboard.versions import gardees
 
 NIVEAUX = ("corrective", "classique", "principale")
 NUMERO_PR = re.compile(r"\(#\d+\)$")
+TESTS = 30  # s entre deux demandes à GitHub tant que les tests de main tournent ; sinon nouveaute.GARDE
+_vu = {"a": None, "dit": None}
 
 
 def suivante(numero, niveau):
@@ -53,12 +56,30 @@ def _attend():
 
 
 def constater():
-    """{derniere, nombre, branches, titres, commit, tests, choix: {niveau: numéro}} de ce qui attend une version, ou None."""
-    return _attend()[0]
+    """{derniere, nombre, branches, titres, commit, tests, choix: {niveau: numéro}} de ce qui attend une version, ou None. La page le montre
+    en continu : GitHub n'est redemandé que de temps en temps, et à chaque geste."""
+    garde = TESTS if _vu["dit"] and _vu["dit"]["tests"] == "en_cours" else nouveaute.GARDE
+    if _vu["a"] is None or time.monotonic() > _vu["a"] + garde:
+        _vu.update(dit=_attend()[0], a=time.monotonic())
+    return _vu["dit"]
+
+
+def oublier():
+    """Une PR vient d'être fusionnée, ou une version publiée : la prochaine demande le voit."""
+    _vu.update(a=None)
 
 
 def publier(data):
-    """(le numéro publié, None), ou (None, pourquoi pas)."""
+    """(le numéro publié, None), ou (None, pourquoi pas). Dans les deux cas, ce que la page montrait se relit."""
+    try:
+        return _publier(data)
+    finally:
+        oublier()
+        nouveaute.oublier()
+        gardees.expire_payload()
+
+
+def _publier(data):
     niveau = data.get("niveau")
     if niveau not in NIVEAUX:
         return None, "une version est corrective, classique ou principale"
@@ -81,6 +102,4 @@ def publier(data):
                           input=notes, cwd=reglages.MAIN, capture_output=True, text=True, timeout=90)  # fmt: skip
     if fait.returncode:
         return None, (fait.stderr or fait.stdout).strip()[-300:] or "publication refusée"
-    nouveaute.oublier()
-    gardees.expire_payload()
     return numero, None

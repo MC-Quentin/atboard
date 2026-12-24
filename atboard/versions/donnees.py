@@ -17,7 +17,7 @@ from atboard.livraison import contenu
 from atboard.outil import nouveaute
 from atboard.pr import github, regles, rendu
 from atboard.socle import commun, depot, modules, reglages, systeme
-from atboard.versions import cartes, gardees, historique, quotas
+from atboard.versions import cartes, gardees, historique, publication, quotas
 
 SQUASH_RE = re.compile(r"\(#(\d+)\)$")
 SESSION_URL_RE = re.compile(r"^https://claude\.ai/code/session_[A-Za-z0-9]+$")
@@ -181,7 +181,7 @@ def build_data():
         "commits": commits,
         "fusions": merged,
         "agents": cartes.agents_info(procs, codex_busy),
-        "nouveaute": nouveaute.constater()["etat"] == "nouvelle",  # le détail : la route « outil »
+        "nouveaute": {**nouveaute.constater(), "publication": publication.constater()},  # au propriétaire seul (service.py)
     }
     du_noyau = set(donnees)
     modules.appeler("donnees", donnees)

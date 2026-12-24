@@ -1,9 +1,18 @@
 # Journal des versions
 
 Ce qui change d'une version à l'autre, la plus récente en tête. Le numéro est celui de
-l'étiquette `vX.Y.Z` que pose « Monter une version » ; le fichier `VERSION` ne sert qu'à un code pris sans git.
+l'étiquette `vX.Y.Z` que pose la publication d'une version ; le fichier `VERSION` ne sert qu'à un code pris sans git.
 
 ## À venir
+
+- « Réglages », « Version » liste toutes les versions publiées ; chacune se déroule sur ses nouveautés, avec le lien de chaque PR. Celle qui
+  est en service est marquée, comme celles qui sont plus récentes.
+- La mise à jour se propose sur la page principale, dans une carte, et plus dans les réglages ; la pastille du bouton « Réglages » disparaît.
+  L'outil demande à GitHub toutes les cinq minutes, au lieu d'une fois par heure.
+- Pour qui tient le dépôt de l'outil, cette carte paraît dès qu'une PR est fusionnée après la dernière version. Un seul geste publie la
+  version, au numéro choisi, puis l'installe ; il en fallait deux.
+
+## 0.3.1 — 2026-12-24
 
 - Une tâche reçoit un vrai nom à son lancement, et le garde. Sans titre, un petit modèle (Haiku) la nomme d'après sa consigne, en deux ou
   trois secondes ; sa branche, son worktree et sa session en découlent. L'ouverture de la PR ne change plus le nom de la carte, et
@@ -16,6 +25,16 @@ l'étiquette `vX.Y.Z` que pose « Monter une version » ; le fichier `VERSION` n
   service, contre une quarantaine maintenant. Ce que les services gardent en mémoire a une borne.
 - Les prix d'Opus 5.6 et de Sonnet 5.6 : leur coût revient, y compris pour ce qui est déjà fait. Un modèle dont l'outil n'a pas le prix montre
   ses jetons à la place de « coût inconnu ».
+- Le modèle et la réflexion par défaut de chaque compte se choisissent dans « Réglages », « Comptes » (le crayon). `atboard tache` et
+  `atboard reprendre --compte` les prennent aussi : jusqu'ici, sans `--modele` ni `--effort`, le programme prenait les siens.
+- Sur un ordinateur, la page a trois colonnes égales, qui commencent à la même hauteur et défilent chacune dans sa case : les tâches
+  en cours, l'arbre des branches, la liste des PR et des commits. L'arbre et la liste défilent ensemble, un commit à la même hauteur
+  des deux côtés ; survoler ou toucher l'un vaut pour l'autre. Un rangement déjà choisi garde son ordre et fait sa place à l'arbre.
+- Sur une tablette et un téléphone, l'arbre est à gauche de la liste, dans la même case, et la liste garde sa largeur quel que soit le
+  nombre de branches. Un téléphone en montre quatre et glisse de côté pour les autres ; « +3 › » dit combien il en reste.
+
+## 0.3.0 — 2026-12-24
+
 - « Livraison », dans l'en-tête de l'historique : ce qui est en production, ce qui n'y est pas encore, et cocher ce qui part dans la
   prochaine mise à jour. Une PR qui ne s'applique pas sans une autre se dit avant de confirmer. Ce qui n'est pas parti reste dans la
   liste. L'outil prépare et pousse le commit exact, puis passe la main au module du projet (`modules.livraison`) ou à une tâche d'agent,
@@ -23,12 +42,24 @@ l'étiquette `vX.Y.Z` que pose « Monter une version » ; le fichier `VERSION` n
 - Une branche `release/…` dit si elle est en production, préparée ou remplacée, et les PR qu'elle porte.
 - `atboard livraison` dit ce qui attend ; `atboard livraison verifier <commit>` refuse une mise à jour préparée si `main` ou la production
   ont bougé depuis.
+- Plusieurs aperçus ouverts à la fois, un par commit, chacun à son adresse : en ouvrir un n'éteint plus celui que quelqu'un regarde.
+  Au-delà de `[apercu] max` (3), celui qui n'a pas été regardé depuis le plus longtemps cède sa place. Il faut un module qui suive le
+  nouveau protocole (`modules.apercus`, exemple dans `exemples/module_apercu/`) ; un module écrit pour l'ancien marche sans changement.
+- `atboard apercu <tâche | PR | branche | commit>` : le même geste pour la page, une personne et un agent, avec `--json`. Une version
+  déjà servie se rend tout de suite ; demandée deux fois, elle ne se prépare qu'une.
+- « Voir » dit avant le clic où en est la version : prête, en construction, construite d'avance, ou à construire. Les aperçus ouverts
+  se lisent et se ferment depuis la page.
+- L'historique a deux colonnes : l'arbre des branches, et la liste des PR et des commits, qui garde sa largeur quel que soit leur
+  nombre. Sur un téléphone, l'arbre montre quatre branches et glisse de côté pour les autres ; « +3 › » dit combien il en reste.
+  Sur un ordinateur, il montre au bout de chaque branche la conversation qui la porte et où en est son agent.
+- Les réponses rapides (« Que regarder ? », « Faire le point »…) ne sont plus sur les cartes, seulement dans la conversation.
+
+## 0.2.0 — 2026-12-22
+
 - Quatre connecteurs d'agents : Claude (Claude Code), ChatGPT (Codex), Mistral (Vibe) et Gemini (Antigravity), avec autant de
   comptes que l'on veut par connecteur. Chaque compte lance une tâche, y écrit, la reprend, et relit une PR. Vibe et Antigravity
   n'ont été essayés que devant de faux programmes, d'après leur documentation.
 - Un sigle de trois caractères au plus par compte, montré partout où son nom ne tient pas.
-- Le modèle et la réflexion par défaut de chaque compte se choisissent dans « Réglages », « Comptes » (le crayon). `atboard tache` et
-  `atboard reprendre --compte` les prennent aussi : jusqu'ici, sans `--modele` ni `--effort`, le programme prenait les siens.
 - Une tâche passe d'un compte à un autre depuis la page (ou `atboard reprendre --compte`) : une conversation neuve, sur le même travail.
 - « Réglages » a quatre volets. **Comptes** : en ajouter, les nommer, les connecter, les retirer. **Utilisation** : ce que chaque
   compte a consommé jour par jour, sur 7, 30 ou 90 jours, par les tâches, par les relectures, et hors de l'outil. **Projets** :
@@ -47,19 +78,7 @@ l'étiquette `vX.Y.Z` que pose « Monter une version » ; le fichier `VERSION` n
 - La page est une grille, sur toute la largeur de l'écran : quatre colonnes sur un téléphone, huit sur une tablette, douze sur
   un ordinateur. Chaque compte, la machine et chaque bloc y ont leur case, de petite à très grande. « Réglages », puis
   « Organiser », en change la taille et la place ; chaque sorte d'écran garde son rangement.
-- Plusieurs aperçus ouverts à la fois, un par commit, chacun à son adresse : en ouvrir un n'éteint plus celui que quelqu'un regarde.
-  Au-delà de `[apercu] max` (3), celui qui n'a pas été regardé depuis le plus longtemps cède sa place. Il faut un module qui suive le
-  nouveau protocole (`modules.apercus`, exemple dans `exemples/module_apercu/`) ; un module écrit pour l'ancien marche sans changement.
-- `atboard apercu <tâche | PR | branche | commit>` : le même geste pour la page, une personne et un agent, avec `--json`. Une version
-  déjà servie se rend tout de suite ; demandée deux fois, elle ne se prépare qu'une.
-- « Voir » dit avant le clic où en est la version : prête, en construction, construite d'avance, ou à construire. Les aperçus ouverts
-  se lisent et se ferment depuis la page.
-- Sur un ordinateur, la page a trois colonnes égales, qui commencent à la même hauteur et défilent chacune dans sa case : les tâches
-  en cours, l'arbre des branches, la liste des PR et des commits. L'arbre et la liste défilent ensemble, un commit à la même hauteur
-  des deux côtés ; survoler ou toucher l'un vaut pour l'autre. Un rangement déjà choisi garde son ordre et fait sa place à l'arbre.
-- Sur une tablette et un téléphone, l'arbre est à gauche de la liste, dans la même case, et la liste garde sa largeur quel que soit le
-  nombre de branches. Un téléphone en montre quatre et glisse de côté pour les autres ; « +3 › » dit combien il en reste.
-- Les réponses rapides (« Que regarder ? », « Faire le point »…) ne sont plus sur les cartes, seulement dans la conversation.
+- Sur un ordinateur, les tâches en cours se lisent sur deux colonnes, et l'historique défile dans sa case.
 - Plusieurs projets sur une page (`[page] chez`) : le nom du projet devient un menu, chaque projet garde son installation, et
   la commande d'une version installée trouve ses réglages quel que soit le dossier courant.
 - « Réglages », en haut de la page : l'état de chaque compte et de GitHub, et s'y connecter sans ouvrir de

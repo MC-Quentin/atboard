@@ -363,17 +363,18 @@ atboard projet retirer mon-projet
 
 ## La version de l'outil
 
-« Réglages », « Version » dit celle qui tourne, si une plus récente est publiée, ce qu'elle apporte, et l'état de chaque service. Une
-pastille sur le bouton « Réglages » l'annonce. L'outil demande à GitHub une fois par heure, et à chaque fois que tu ouvres ce volet.
+« Réglages », « Version » dit celle qui tourne et l'état de chaque service, et liste toutes les versions publiées, la plus récente en
+tête : touche une ligne pour lire ses nouveautés. « En service » marque la tienne, « Nouvelle » celles qui sont plus récentes.
 
-**S'y mettre.** « Mettre à jour » télécharge la version publiée et l'installe avec tes réglages. La page se tait un instant, puis se
-recharge d'elle-même ; ouverte sur un autre appareil, elle propose « Recharger la page ». Les agents continuent leur travail. Si la
-nouvelle version ne démarre pas, l'ancienne reprend et le volet dit pourquoi. L'outil ne se met jamais à jour seul, et chaque projet de la
-page a sa propre installation : chacun se met à jour depuis son volet. Le bouton manque quand c'est le dépôt du projet qui fixe la
-version (`[outil] chemins`).
+**S'y mettre.** La carte « Mise à jour d'Atboard » paraît sur la page principale, sous les comptes, dès qu'il y a du neuf ; elle est à toi
+seul, et disparaît quand tu es à jour. L'outil demande à GitHub toutes les cinq minutes, tant que la page est ouverte. « Mettre à jour »
+télécharge la version publiée et l'installe avec tes réglages. La page se tait un instant, puis se recharge d'elle-même ; ouverte sur un
+autre appareil, elle propose « Recharger la page ». Les agents continuent leur travail. Si la nouvelle version ne démarre pas, l'ancienne
+reprend et la carte dit pourquoi. L'outil ne se met jamais à jour seul, et chaque projet de la page a sa propre installation : chacun se met
+à jour depuis sa page. Le bouton manque quand c'est le dépôt du projet qui fixe la version (`[outil] chemins`).
 
-**En publier une.** Ce bloc ne se montre que si le compte GitHub de la machine a le droit de pousser dans le dépôt de l'outil. Le bouton
-« Monter une version » dit combien de branches ont été fusionnées depuis la dernière. Tu choisis ensuite son niveau :
+**Si tu tiens le dépôt de l'outil**, c'est-à-dire si le compte GitHub de la machine a le droit d'y pousser, la carte n'attend pas qu'une
+version soit publiée : une seule PR fusionnée de plus que la dernière suffit. « Mettre à jour » demande alors quel numéro lui donner :
 
 | Niveau | Depuis la 0.4.2 | Quand |
 | --- | --- | --- |
@@ -381,9 +382,10 @@ version (`[outil] chemins`).
 | Classique | 0.5.0 | des nouveautés, rien à refaire |
 | Principale | 1.0.0 | un grand changement |
 
-« Publier » pose l'étiquette de cette version sur `main`, avec la liste de ce qu'elle emporte. Rien n'est ajouté à `main`. Une version ne se
-publie pas tant que les tests de `main` tournent ou s'ils échouent, ni si `main` a bougé depuis que tu regardes. Tant qu'une branche fusionnée
-n'est dans aucune version, personne ne se la voit proposer.
+« Publier la 0.5.0 et mettre à jour » pose l'étiquette de cette version sur `main`, avec la liste de ce qu'elle emporte, puis l'installe
+ici ; tous ceux qui utilisent l'outil la voient ensuite. Rien n'est ajouté à `main`. Une version ne se publie pas tant que les tests de
+`main` tournent ou s'ils échouent, ni si `main` a bougé depuis que tu regardes. Tant qu'une branche fusionnée n'est dans aucune version,
+personne d'autre ne se la voit proposer.
 
 ## Le ménage
 

@@ -175,7 +175,7 @@ class Donnees(unittest.TestCase):
         self.logs = []
         self.tache = {"nom": "x", "compte": "second", "conversation": None}
         for module, name, value in (
-            (donnees.nouveaute, "constater", lambda: {"etat": "a_jour"}),  # sans demander à GitHub
+            (donnees.nouveaute, "constater", lambda: {"etat": "a_jour"}), (donnees.publication, "constater", lambda: None),  # sans demander à GitHub
             (reglages, "MAIN", self.local), (quotas, "refresh_quotas", lambda: None), (github, "refresh_remote", lambda: None), (github, "github_prs", lambda: []),
             (systeme, "processes", lambda: ([], False)), (cartes, "worktree_info", lambda procs: {"tache/x": self.tache}),
             (cartes, "agents_info", lambda procs, codex: {"comptes": {}, "quotas": {}}), (donnees.releve, "lire", lambda: {}), (commun, "dire", self.logs.append),
