@@ -39,7 +39,7 @@ finir(async () => {
     recaler();
     return { avant, vus, apres: vue(), lignes: +$('#deroule').style.getPropertyValue('--lignes') };
   }
-  if (parcours === 'droite') { // la machine rangée tout à droite : ce qu'elle déroule reste de son côté
+  if (parcours === 'droite') { // la machine rangée tout à droite
     await clic('[data-act="machine"]');
     return { vue: vue(), ou: deroule() };
   }
@@ -57,13 +57,25 @@ finir(async () => {
   if (parcours === 'hauteurs') { // le contenu, arrondi aux lignes ; deux petits de front ont la même hauteur
     mesurer('compte-principal', 84); mesurer('main', 60); mesurer('outil', 130); mesurer('encours', 5000);
     recaler();
-    return Object.fromEntries(['compte-principal', 'machine', 'main', 'outil', 'encours', 'historique'].map((id) => [id, lignes(id)]));
+    return Object.fromEntries(['compte-principal', 'machine', 'main', 'outil', 'encours', 'arbre', 'historique'].map((id) => [id, lignes(id)]));
+  }
+  if (parcours === 'bande') { // au-dessus d'une des listes, une case plus haute que les autres ; puis plus rien ne dépasse
+    const hauts = (...px) => ['encours', 'arbre', 'historique'].forEach((id, i) => Object.defineProperty(caseDe(id), 'offsetTop', { value: px[i], configurable: true })), rangs = () => ['encours', 'arbre', 'historique'].map((id) => caseDe(id).style.getPropertyValue('--rang'));
+    hauts(96, 96, 192);
+    recaler();
+    const inegales = rangs();
+    hauts(96, 96, 96);
+    recaler();
+    return { inegales, egales: rangs() };
   }
   if (parcours === 'carres') {
     const telephone = vue();
     window.innerWidth = 800;
     recaler();
-    return { telephone, tablette: vue() };
+    const tablette = vue();
+    window.innerWidth = 1440;
+    recaler();
+    return { telephone, tablette, ordinateur: vue() };
   }
   if (parcours === 'ecrans') { // la fenêtre change de largeur : chaque écran a son rangement
     const suite = [vue()];

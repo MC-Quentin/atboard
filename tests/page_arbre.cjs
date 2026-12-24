@@ -13,9 +13,9 @@ finir(async () => {
   if (parcours !== 'deux') for (let i = 1; i <= 5; i++) tache(`lot-${i}`, i);
   const { window, $, clic, module } = await ouvrir(page, (url) => (url.endsWith('/donnees') ? rendre(donnees) : url.includes('/conversation/') ? rendre(projet.echanges()) : null));
   const tous = (s) => [...window.document.querySelectorAll(s)], dit = (el) => el.textContent.replace(/\s+/g, ' ').trim(), arbre = $('#arbre');
-  const { renderGraph } = await module('arbre'), relire = async () => { await clic('#refresh'); await souffle(20); };
+  const relire = async () => { await clic('#refresh'); await souffle(20); };
   const colonnes = () => ({ cadre: $('.hist').style['--arbre'], dessin: $('#arbre .dessin').style.width, lignes: tous('#graph .row').length, noeuds: tous('#arbre .dessin g').length, dessins: tous('#graph .row > svg').length });
-  const enseignes = () => tous('#arbre .enseigne').map((x) => [x.dataset.branch, dit(x), x.getAttribute('aria-label')]);
+  const chez = () => $('#colonne').closest('[data-widget]').dataset.widget;
   return ({
     cartes: async () => {
       const carte = tous('#encours .quick').length;
@@ -47,18 +47,16 @@ finir(async () => {
       await souffle(160);
       return colonnes();
     },
-    ordinateur: async () => {
-      $('#grille').dataset.ecran = 'ordinateur';
-      Object.defineProperty($('.hist'), 'clientWidth', { value: 456 });
-      renderGraph(true);
-      const vu = { enseignes: enseignes(), colonnes: colonnes() }, dessin = $('#arbre .dessin').firstElementChild;
-      const { D } = await module('etat');
-      D.branches.find((b) => b.nom === `tache/${A}`).tache.conversation = { etat: 'attend', joignable: true, question: 'Je pousse ?', extrait: null };
-      renderGraph();
-      Object.assign(vu, { ensuite: enseignes().find((x) => x[0] === `tache/${A}`), redessine: $('#arbre .dessin').firstElementChild !== dessin });
-      await clic(`#arbre [data-branch="tache/${B}"]`);
-      await souffle(30);
-      return { ...vu, fiche: dit($('#sheet-title')) };
+    ordinateur: async () => { // la fenêtre s'élargit, on cherche, puis elle revient à un téléphone
+      const elargir = (l) => { window.innerWidth = l; window.dispatchEvent(new window.Event('resize')); };
+      const chercher = async (mot) => { $('#q').value = mot; $('#q').dispatchEvent(new window.Event('input', { bubbles: true })); await souffle(160); };
+      elargir(1440);
+      const vu = { ou: chez(), colonnes: colonnes(), boutons: tous('#arbre button').length, texte: dit(arbre), fonds: tous('#arbre .fond').length, passees: tous('#graph .row.fusion').length, compte: [dit($('#arbre-count')), dit($('#hist-count'))] };
+      await chercher('panneau');
+      vu.recherche = colonnes();
+      await chercher('');
+      elargir(390);
+      return { ...vu, retour: { ou: chez(), colonnes: colonnes(), compte: dit($('#hist-count')) } };
     }
   })[parcours]();
 });

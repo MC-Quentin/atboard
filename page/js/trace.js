@@ -5,7 +5,7 @@ import { D } from './etat.js';
 import { PALETTE } from './reglages.js';
 import { dayMonth, short } from './textes.js';
 
-const LANE = 14, JOINT = 15;
+const LANE = 14, LARGE = 28, JOINT = 15; // l'écart entre deux branches, serré à côté de la liste, au plus large dans la case de l'arbre
 export const ROW = 52, DAY = 36, TRAIT = 24, PLI = 40, PAD = 12; // hauteurs : les mêmes que dans les styles
 
 // `plie` : l'arbre par défaut, où une PR passée (fusionnée ou fermée) tient sur UNE ligne. Ses commits de travail n'y sont
@@ -136,7 +136,13 @@ export function traitHtml(r, i) {
   const prod = t.prod.length ? `${t.prod.some((x) => x.service) ? '<span class="dot"></span>' : ''}<b>${esc(t.prod.map((x) => x.texte).join(' · '))}</b> en production ${esc(dayMonth(t.prod[0].date))}` : '';
   return `<div class="trait${prod ? ' prod' : ''}" role="button" tabindex="0" data-i="${i}"><i></i><span>${[prod, t.versions.map(esc).join(' · ')].filter(Boolean).join(' · ')}</span></div>`;
 }
-export const X = (i) => PAD + i * LANE;
+let ecart = LANE, bord = PAD;
+export function etaler(largeur) { // dans sa case, l'arbre s'écarte et se tient au milieu ; à côté de la liste (0), il se serre
+  const n = L.maxL - 1;
+  ecart = largeur ? Math.max(LANE, Math.min(LARGE, Math.floor((largeur - PAD * 2) / Math.max(n, 1)))) : LANE;
+  bord = Math.max(PAD, Math.round((largeur - n * ecart) / 2));
+}
+export const X = (i) => bord + i * ecart;
 const courbe = (x1, y1, x2, y2, c) => { const m = (y1 + y2) / 2; return `<path d="M${x1} ${y1}C${x1} ${m} ${x2} ${m} ${x2} ${y2}" fill="none" stroke="${c}" stroke-width="2"/>`; };
 
 export function nodeSvg(r, cx, mid, isHead, isPrev) {
@@ -155,15 +161,21 @@ export function nodeSvg(r, cx, mid, isHead, isPrev) {
 // Le dessin d'un lot de lignes, en une image : `haut` est la hauteur où il commence, les autres se comptent depuis le haut de l'arbre.
 // Une branche qui passe tout droit d'une ligne à la suivante est UN trait, aussi long qu'il faut.
 export function dessiner(haut) {
-  const droits = [], cours = new Map(), formes = [];
+  const fonds = [], droits = [], cours = new Map(), formes = [];
   const droit = (i, y, h, c, plus = '') => {
     const d = cours.get(i), couleur = c || 'var(--grey)';
     if (d && d.y + d.h === y && d.couleur === couleur && d.plus === plus) d.h += h;
     else { const neuf = { i, y, h, couleur, plus }; cours.set(i, neuf); droits.push(neuf); }
   };
   const passe = (voies, couleurs, y, h, plus) => voies.forEach((sha, i) => { if (sha) droit(i, y, h, couleurs[i], plus); });
+  const noeud = (r, y, isHead, isPrev, plus = '', traits = '') => { // le fond d'une PR passée continue celui de sa ligne (arbre.css)
+    const q = L.fusions.get(r.c.s) || L.lignes.get(r.c.s);
+    if (q) fonds.push(`<rect class="fond" y="${y - haut}" width="100%" height="${ROW}" fill="${L.color['pr:' + num(q.numero)] || 'var(--grey)'}"/>`);
+    formes.push(`<g${plus}>${traits}${nodeSvg(r, X(r.col), y + ROW / 2 - haut, isHead, isPrev)}</g>`);
+  };
   return {
     passe, // les branches qui passent, sans commit
+    noeud, // un commit seul, sans ses branches : un résultat de recherche
     ligne: (r, y, isHead, isPrev, hors) => {
       const mid = y + ROW / 2, cx = X(r.col), plus = hors ? ' opacity=".38"' : '';
       let s = '';
@@ -174,9 +186,9 @@ export function dessiner(haut) {
       });
       if (r.bas) droit(r.col, mid, ROW / 2, r.ac[r.col] || r.color, plus);
       for (const k of r.edges) s += courbe(cx, mid - haut, X(k), y - haut + ROW, r.ac[k] || 'var(--grey)');
-      formes.push(`<g${plus}>${s}${nodeSvg(r, cx, mid - haut, isHead, isPrev)}</g>`);
+      noeud(r, y, isHead, isPrev, plus, s);
     },
-    svg: (bas) => `<svg width="${graphWidth()}" height="${bas - haut}">${droits.map((d) => `<path d="M${X(d.i)} ${d.y - haut}v${d.h}" stroke="${d.couleur}" stroke-width="2"${d.plus}/>`).join('')}${formes.join('')}</svg>`
+    svg: (bas) => `<svg width="${graphWidth()}" height="${bas - haut}">${fonds.join('')}${droits.map((d) => `<path d="M${X(d.i)} ${d.y - haut}v${d.h}" stroke="${d.couleur}" stroke-width="2"${d.plus}/>`).join('')}${formes.join('')}</svg>`
   };
 }
-export const graphWidth = (voies = L.maxL) => PAD * 2 + (voies - 1) * LANE;
+export const graphWidth = (voies = L.maxL) => bord * 2 + (voies - 1) * ecart;

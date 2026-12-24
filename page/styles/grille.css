@@ -3,7 +3,7 @@
 .grille{--ecart:8px;position:relative;display:grid;grid-template-columns:repeat(var(--cols,4),minmax(0,1fr));grid-auto-flow:row dense;gap:var(--ecart)}
 .grille:not([data-ecran="telephone"]){--ecart:12px;grid-auto-rows:36px}
 .widget{position:relative;min-width:0;grid-column:var(--col,auto)/span var(--large,4);scroll-margin:calc(var(--top) + env(safe-area-inset-top) + 12px) 0 12px;container:widget/inline-size}
-.grille:not([data-ecran="telephone"])>.widget{grid-row:span var(--lignes,2)}
+.grille:not([data-ecran="telephone"])>.widget{grid-row:var(--rang,auto)/span var(--lignes,2)}
 .widget:has(>.corps:empty){display:none}
 .corps{display:flow-root}
 /* Un widget d'un seul bloc : sa case est la carte, jusqu'à ses bords */
@@ -39,12 +39,14 @@
   #encours .bilan span{gap:4px}
 }
 .boite>#encours>h2{margin-top:4px}
+[data-ecran="ordinateur"]>.boite>#encours>h2{margin:var(--titre,27px) 4px calc(var(--titre,27px) - var(--ecart) - 2px)} /* sur la ligne des deux autres titres */
 /* L'historique : sa tête reste, ses lignes défilent */
 .tete{display:grid;gap:10px;padding:14px 12px 12px}
 .tete h2{min-width:0;margin:0 4px;white-space:nowrap}
 .tete small{min-width:0;overflow:hidden;text-overflow:ellipsis}
 @container widget (min-width:600px){.tete{grid-template-columns:minmax(0,1fr) 300px;align-items:center}}
-.plein:has(>.hist){justify-content:flex-start}
+.plein:has(>.hist),.plein:has(>.corps>#colonne){justify-content:flex-start}
+.boite>.corps:has(>#colonne){height:100%}
 .boite>.hist{display:flex;flex-direction:column;height:100%}
 .boite .defile{flex:1;min-height:0;overflow:auto;scrollbar-width:thin;border-radius:0 0 var(--r) var(--r)}
 /* main et l'outil, en petit : l'essentiel sur deux lignes */
@@ -59,6 +61,15 @@
   .plein .outil-ligne .btn{width:100%;margin-top:6px}
 }
 @container widget (max-width:160px){.plein .main-card{gap:6px;padding:10px 8px 10px 14px}.plein .main-card .btn{padding:0 8px}}
+/* Sur toute la largeur : les aperçus de front, et l'outil à installer avec son bouton à droite */
+@container widget (min-width:900px){
+  .plein .ouverts{display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));column-gap:32px;align-items:start}
+  .plein .ouverts h2{grid-column:1/-1}
+  .plein .ouvert{border-top:0}
+  .plein .card.outil{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:24px}
+  .plein .card.outil>*{grid-column:1}
+  .plein .card.outil>.actions{grid-column:2;grid-row:1/span 4;align-self:center;margin:0}
+}
 /* Organiser la page */
 #rangement{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));z-index:6;display:flex;gap:8px;padding:8px;border-radius:18px;background:var(--surface);box-shadow:0 4px 28px rgba(0,0,0,.22);transform:translateX(-50%)}
 .organise{padding-bottom:80px;-webkit-user-select:none;user-select:none}

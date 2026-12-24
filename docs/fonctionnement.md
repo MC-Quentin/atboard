@@ -145,12 +145,17 @@ Tout ce que la page montre hors des fiches tient dans des widgets, rangés par `
 | tablette | de 640 à 1023 px | 8 |
 | ordinateur | 1024 px et plus | 12 |
 
-- Une taille est un nombre de colonnes : petit 1, moyen 2, grand 4, très grand 8. La hauteur est celle du contenu, arrondie à un nombre
+- Une taille est un nombre de colonnes : petit 1, moyen 2, grand 4, très grand 8, toute la largeur 12. La hauteur est celle du contenu, arrondie à un nombre
   entier de lignes ; sur un téléphone, elle reste celle du contenu.
-- Sur un ordinateur, les tâches et l'historique défilent dans leur case, qui s'arrête au bas de l'écran. Ailleurs, la page défile.
+- Sur un ordinateur, trois listes défilent dans leur case, qui s'arrête au bas de l'écran : les tâches, l'arbre, l'historique. Elles
+  se placent sous tout le reste et commencent à la même hauteur (`placer`, `aligner`). Ailleurs, la page défile.
+- L'arbre est un seul élément, `#colonne`, que `logerArbre` (`page/js/arbre.js`) met dans la case `arbre` sur un ordinateur, et devant
+  la marge gauche des lignes de l'historique ailleurs ; la case `arbre`, vide, ne se voit alors pas. Dans sa case, il a les hauteurs de
+  la liste et son défilement : celle des deux qu'on touche mène, l'autre suit.
 - Les carrés (un par compte, puis la machine) sont des widgets comme les autres, ajoutés selon l'installation. D'origine ils
-  sont quatre par rangée ; s'il en reste moins de quatre, ils s'élargissent pour la remplir. Ce qu'un carré déroule s'ouvre
-  sous sa rangée et pousse la suite vers le bas.
+  remplissent leurs rangées : quatre par rangée sur un téléphone et une tablette, et sur un ordinateur la place que leur laisse
+  `main`, au bout ; ceux qui restent s'élargissent. Ce qu'un carré déroule s'ouvre sous sa rangée, sur toute la largeur, et pousse
+  la suite vers le bas.
 - Le rangement choisi reste dans le navigateur ; le service n'en sait rien.
 
 Ajouter un widget à l'outil :
