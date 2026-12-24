@@ -114,7 +114,7 @@ chaque compte, une fois : depuis la page, ou sur la machine (pour un autre compt
 - `tranche` (défaut `"agents.slice"`) : la tranche de systemd où vit tout ce que lancent les agents. C'est à elle
   qu'on pose un plafond de mémoire (`systemctl set-property agents.slice MemoryHigh=… MemoryMax=…`). La page et le
   relevé de la machine restent dehors, pour répondre quand les agents saturent.
-- `nom` (défaut `"Machine"`) : le nom du carré de la machine dans le bandeau de la page. Court : « VPS », « Serveur ».
+- `nom` (défaut `"Machine"`) : le nom du carré de la machine dans la bande du haut de la page. Court : « VPS », « Serveur ».
 - `fuseau` (défaut vide) : le fuseau des minuteurs à heure fixe (« Europe/Paris »). Vide : l'heure de la machine.
 - `veille` (défaut `12`) : au bout de combien d'heures sans rien dire la session d'une tâche se ferme, pour rendre sa mémoire
   (150 à 250 Mo chacune). Sa carte dit « En veille », et un message la rouvre là où elle en était ; d'ici là, elle ne se

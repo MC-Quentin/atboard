@@ -1,4 +1,4 @@
-/* Les carrés : un par compte, un pour la machine ; et ce que déroule celui de la machine. */
+/* Les tuiles d'un compte et de la machine, dans la bande (bandeau.css) ; et ce que déroule celle de la machine. */
 .agent .nom{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .agent{display:flex;flex-direction:column;gap:1px;width:100%;min-width:0;padding:9px 12px;border-radius:var(--r);background:none;text-decoration:none}
 .agent .k{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:4px;white-space:nowrap}

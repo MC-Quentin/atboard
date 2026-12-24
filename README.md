@@ -30,10 +30,11 @@ en a été retiré ; ce dépôt n'a pas encore vécu ailleurs.
 
 ## Ce que montre la page
 
-- **Une grille** : chaque compte, la machine et chaque bloc de la page y prennent une case, de petite à très grande.
+- **Une grille** : la bande du haut et chaque bloc de la page y prennent une case, de petite à très grande.
   « Organiser » les déplace et change leur taille ; un téléphone, une tablette et un ordinateur gardent chacun leur rangement.
-- **Un bandeau** : un carré par compte, avec son sigle (la part de la semaine déjà prise, ses sessions, sa limite des
-  5 heures), et un pour la machine (calme, chargée ou saturée, et ce qui y tourne).
+- **Une bande qui défile** : un carré par compte, avec son sigle (la part de la semaine déjà prise, ses sessions, sa limite des
+  5 heures), un pour la machine (calme, chargée ou saturée, et ce qui y tourne), et sa charge sur 24 heures. Le « + », au bout, ajoute
+  d'autres graphiques.
 - **Les cartes des tâches en cours** : qui la porte, où en est l'agent, où en est son travail. Celles qui t'attendent passent devant.
 - **« Poser sur main »** : un petit changement part en un commit, sans PR. Et plusieurs conversations peuvent travailler à une même PR.
 - **L'historique** : l'arbre des commits, avec les branches en cours, les PR fusionnées ou fermées, et une recherche.
@@ -119,7 +120,7 @@ Ce qui se lit **sans session**, depuis les réseaux autorisés seulement :
 - ses réglages d'affichage (`js/installation.js`) : la version de l'outil, le nom du projet et de la machine, les
   noms des comptes et de leurs abonnements, leurs modèles, ce qui est branché ;
 - ce qui tourne sur la machine (`/traitements.json`) : les tâches en cours par leur nom et leur titre, la mémoire,
-  les traitements. Le relevé vaut pour toute la machine : une session d'agent ouverte pour un autre projet y paraît sous
+  la charge des dernières 24 heures, les traitements. Le relevé vaut pour toute la machine : une session d'agent ouverte pour un autre projet y paraît sous
   son nom. Le texte des consignes et des conversations n'y est pas. Mais le nom d'une tâche lancée sans
   titre résume sa consigne, ou en reprend les premiers mots : donne un titre quand son sujet ne doit pas se lire ainsi.
 

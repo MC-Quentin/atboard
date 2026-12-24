@@ -17,7 +17,7 @@ import time
 import unittest
 from unittest import mock
 
-from atboard.machine import autres, lourdes, mesure, processus, rattachement, releve_github, service, termines
+from atboard.machine import autres, courbe, lourdes, mesure, processus, rattachement, releve_github, service, termines
 from atboard.socle import commun, reglages, serveur
 from tests import NGINX, OUTIL, lire
 from tests.aides import UnixConnection
@@ -389,6 +389,66 @@ class Reponse(unittest.TestCase):
             self.assertEqual(self.ask()[0], 503)
 
 
+    def test_la_courbe_se_demande_seule(self):
+        with mock.patch.object(service, "construire", side_effect=AssertionError("la liste n'a pas à être lue")):
+            status, data = self.ask(f"{service.CHEMIN}?courbe=1")
+        self.assertEqual((status, set(data), set(data["courbe"])), (200, {"v", "t", "courbe"}, {"pas", "fin", "processeur", "memoire", "maintenant"}))
+        self.assertEqual({len(data["courbe"][k]) for k in ("processeur", "memoire")}, {courbe.POINTS})
+        self.assertLess(len(json.dumps(data)), 5000)
+
+
+class Courbe(unittest.TestCase):
+    """Vingt-quatre heures de charge, un point toutes les cinq minutes."""
+
+    T = 1_800_000_000  # un multiple du pas
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.stat, self.dispo = (1000, 9000), 4000
+        for patch in (mock.patch.object(reglages, "CHARGE", f"{tmp.name}/etat/charge.json"), mock.patch.dict(courbe._points, clear=True), mock.patch.dict(courbe._compteurs, {"avant": self.stat}),
+                      mock.patch.object(courbe, "compteurs", lambda _: self.stat), mock.patch.object(mesure, "machine", lambda: {"dispo_mo": self.dispo, "memoire_mo": 8000})):  # fmt: skip
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def passer(self, occupe, total):
+        self.stat = (self.stat[0] + occupe, self.stat[1] + total)
+
+    def test_un_point_est_la_moyenne_depuis_le_precedent(self):
+        self.passer(30000, 120000)
+        courbe.noter(self.T)
+        self.passer(90000, 120000)
+        self.dispo = 2000
+        courbe.noter(self.T + courbe.PAS + 0.2)
+        self.passer(100, 200)  # deux secondes plus tard : trop peu pour une moyenne
+        lue = courbe.lire(self.T + courbe.PAS + 2)
+        self.assertEqual((lue["fin"], lue["processeur"][-3:], lue["memoire"][-3:], lue["maintenant"]), (self.T + courbe.PAS, [None, 25, 75], [None, 50, 75], [None, 75]))
+
+    def test_un_arret_laisse_un_trou_et_un_jour_efface_le_precedent(self):
+        for apres in (0, 3, courbe.POINTS):
+            self.passer(600, 1200)
+            courbe.noter(self.T + apres * courbe.PAS)
+        lue = courbe.lire(self.T + courbe.POINTS * courbe.PAS)
+        self.assertEqual([i for i, x in enumerate(lue["processeur"]) if x is not None], [2, courbe.POINTS - 1])
+        self.assertEqual(len(courbe._points), 2)
+
+    def test_elle_survit_a_un_redemarrage_et_a_un_fichier_abime(self):
+        self.passer(600, 1200)
+        courbe.noter(self.T)
+        courbe._points.clear()
+        courbe.reprendre()
+        self.assertEqual(courbe.lire(self.T)["processeur"][-1], 50)
+        for abime in ("", "{", "7", '{"a": 1}', "[[1, 2]]", '[[1, "x", 2]]', "[[1, 200, 2]]"):
+            commun.ecrire(reglages.CHARGE, abime)
+            courbe.reprendre()
+            self.assertEqual(courbe._points, {}, abime)
+
+    def test_attendre_le_disque_n_est_pas_travailler(self):
+        self.assertEqual(COMPTEURS("cpu  100 0 50 800 40 0 10 0 0 0\ncpu0 1 1 1 1 1"), (160, 1000))
+        self.assertEqual(COMPTEURS(""), (0, 0))
+
+
+COMPTEURS = courbe.compteurs  # la vraie : les essais ci-dessus donnent la leur
 GABARIT = re.compile(r"@\w+@")  # ce qu'un gabarit de l'installation laisse au rendu
 
 

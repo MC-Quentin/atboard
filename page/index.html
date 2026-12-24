@@ -18,6 +18,7 @@
 <link rel="stylesheet" href="styles/base.css">
 <link rel="stylesheet" href="styles/cartes.css">
 <link rel="stylesheet" href="styles/machine.css">
+<link rel="stylesheet" href="styles/bandeau.css">
 <link rel="stylesheet" href="styles/arbre.css">
 <link rel="stylesheet" href="styles/fiche.css">
 <link rel="stylesheet" href="styles/comptes.css">
@@ -37,10 +38,12 @@
 <link rel="modulepreload" href="js/apercu.js">
 <link rel="modulepreload" href="js/arbre.js">
 <link rel="modulepreload" href="js/attente.js">
+<link rel="modulepreload" href="js/bandeau.js">
 <link rel="modulepreload" href="js/base.js">
 <link rel="modulepreload" href="js/branches.js">
 <link rel="modulepreload" href="js/brouillons.js">
 <link rel="modulepreload" href="js/cartes.js">
+<link rel="modulepreload" href="js/charge.js">
 <link rel="modulepreload" href="js/citer.js">
 <link rel="modulepreload" href="js/comptes.js">
 <link rel="modulepreload" href="js/connexions.js">
@@ -84,16 +87,20 @@
   <button class="icon-btn" id="reglages" aria-label="Réglages" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7h-9"/><path d="M14 17H5"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/></svg></button>
   <button class="icon-btn" id="refresh" aria-label="Actualiser"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg></button>
 </header>
-<!-- La machine et ce que déroule un carré : seuls ici tant que les données manquent, puis dans la grille (js/grille.js, `loger`). -->
+<!-- La bande des visualisations (js/bandeau.js) et ce que déroule une tuile : seuls ici tant que les données manquent, puis dans la
+     grille (js/grille.js, `loger`). La case du « + » reste la dernière. -->
 <div id="avant">
-  <section class="widget plein" data-widget="machine" aria-label="Machine"><div class="corps"></div></section>
-  <section class="widget" id="deroule" aria-label="Détail"><div class="corps"><div id="compte"></div><div id="machine"></div></div></section>
+  <section class="widget" data-widget="bandeau" aria-label="Visualisations"><div class="corps">
+    <div id="vues"><button class="plus-visu" data-bande="ouvrir" aria-label="Ajouter une visualisation" title="Ajouter une visualisation" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg></button></div>
+    <button class="glisse" data-bande="glisser" data-sens="-1" tabindex="-1" aria-hidden="true" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button>
+    <button class="glisse" data-bande="glisser" data-sens="1" tabindex="-1" aria-hidden="true" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></button></div></section>
+  <section class="widget" id="deroule" aria-label="Détail"><div class="corps"><div id="compte"></div><div id="charge"></div><div id="machine"></div></div></section>
 </div>
 <div id="state"><div class="state"><h1 style="color:var(--muted);font-weight:500">Chargement…</h1></div></div>
 <div class="wrap" id="content" hidden>
   <div id="avis" role="status"></div>
-  <!-- La grille : une <section> par widget, vide tant qu'il n'a rien à montrer. Ses tailles et sa place d'origine : js/grille.js, qui
-       y ajoute un carré par compte de l'installation. -->
+  <!-- La grille : une <section> par widget, vide tant qu'il n'a rien à montrer. Ses tailles et sa place d'origine : js/grille.js. La
+       bande y vient en tête. -->
   <div class="grille" id="grille">
     <section class="widget plein" data-widget="main" aria-label="main"><div class="corps" id="main-card"></div></section>
     <section class="widget plein" data-widget="outil" aria-label="Atboard"><div class="corps" id="outil"></div></section>

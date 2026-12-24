@@ -16,6 +16,8 @@ Lu par la page, et par qui veut le même état ailleurs (un widget). Format (v =
     termines        les derniers finis : genre, nom, ou, debut, fin, duree_s, resultat (ok, echec, memoire, coupe, vide ou null)
     github_releve   l'heure du dernier relevé de GitHub
 
+  GET /traitements.json?courbe=1   la charge des dernières 24 heures, seule : v, t, et courbe (machine/courbe.py)
+
 Un titre est celui de la PR, sinon le titre déclaré de la tâche, sinon son nom : jamais un mot de la consigne.
 
 Il doit répondre PENDANT une saturation : c'est là qu'on en a besoin. Donc : un service à part, HORS de la tranche des agents
@@ -23,9 +25,9 @@ Il doit répondre PENDANT une saturation : c'est là qu'on en a besoin. Donc : u
 pour répondre ; l'état de la machine se mesure à chaque demande, et une liste des traitements qui traîne laisse place à la
 précédente, avec son heure.
 Il ne charge pas ce qu'il observe : une mesure seulement quand on la demande (gardée 3 s), GitHub au plus une fois par
-minute et seulement si quelqu'un regarde. Sans demande, un seul geste : lire toutes les 20 s qui tient le verrou des
+minute et seulement si quelqu'un regarde. Sans demande, deux gestes : lire toutes les 20 s qui tient le verrou des
 traitements lourds (machine/lourdes.py), pour noter la durée de ceux qui ne la notent pas eux-mêmes (plus courts, ils
-peuvent manquer).
+peuvent manquer) ; et noter toutes les cinq minutes la charge du moment (machine/courbe.py).
 """
 
 import json
@@ -33,7 +35,7 @@ import threading
 import time
 
 from atboard.jetons import releve
-from atboard.machine import agents, autres, lourdes, mesure, processus, rattachement, releve_github, termines
+from atboard.machine import agents, autres, courbe, lourdes, mesure, processus, rattachement, releve_github, termines
 from atboard.socle import commun, reglages, serveur, voisins
 
 NOM = reglages.MACHINE_UNITE.removesuffix(".service")
@@ -96,7 +98,11 @@ def reponse():
             threading.Thread(target=_mesurer, args=(fini,), daemon=True).start()
     if fini:
         fini.wait(max(0.0, _mesure["debut"] + 2 - now))
-    return json.dumps({"v": 1, "t": int(time.time()), "machine": mesure.machine(), **_mesure["liste"]}, ensure_ascii=False, separators=(",", ":")).encode()
+    return _json(machine=mesure.machine(), **_mesure["liste"])
+
+
+def _json(**dit):
+    return json.dumps({"v": 1, "t": int(time.time()), **dit}, ensure_ascii=False, separators=(",", ":")).encode()
 
 
 class Handler(serveur.Reponses):
@@ -106,10 +112,11 @@ class Handler(serveur.Reponses):
         reglages.rafraichir()  # un compte ajouté dans la page depuis le démarrage
         if voisins.relayer(self, "traitements"):
             return None
-        if self.path.split("?", 1)[0] != CHEMIN:
+        chemin, _, demande = self.path.partition("?")
+        if chemin != CHEMIN:
             return self.send(404, b'{"erreur":"inconnu"}')
         try:
-            corps = reponse()
+            corps = _json(courbe=courbe.lire()) if "courbe=1" in demande.split("&") else reponse()
         except Exception as exc:  # noqa: BLE001
             commun.dire(f"réponse : {type(exc).__name__} : {exc}")
             return self.send(503, b'{"erreur":"mesure impossible"}')
@@ -120,6 +127,7 @@ class Handler(serveur.Reponses):
 
 
 def main():
-    threading.Thread(target=termines.veiller, daemon=True).start()
+    for veille in (termines.veiller, courbe.veiller):
+        threading.Thread(target=veille, daemon=True).start()
     commun.dire(f"{NOM} : {reglages.SOCKET_MACHINE}")
     serveur.ServeurUnix(reglages.SOCKET_MACHINE, Handler).serve_forever()

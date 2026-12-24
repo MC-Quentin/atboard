@@ -3,6 +3,7 @@ import { deroulerFaites, deroulerFinis, ouvrirSousAgent } from './activite.js';
 import { arreter, ouvrirApercu, voir } from './apercu.js';
 import { L, mettreEnAvant, quitterMise, unfold } from './arbre.js';
 import { decider } from './attente.js';
+import { gererBande } from './bandeau.js';
 import { $, toast, unfail } from './base.js';
 import { branchByName } from './branches.js';
 import { annulerSuppression, confierBrouillon, ecarter, reprendre, reprendreBrouillons, supprimer } from './brouillons.js';
@@ -97,6 +98,8 @@ document.addEventListener('click', (e) => {
   if ((el = pick('[data-abandonner]'))) return abandonner(el.dataset.abandonner);
   if ((el = pick('[data-copier]'))) return copierCode(el.dataset.copier);
   if ((el = pick('[data-recoller]'))) return recoller(el.dataset.recoller, el);
+  if ((el = pick('[data-bande]'))) return gererBande(el);
+  if (pick('[data-act="usage"]')) return ouvrirReglages('usage');
   if ((el = pick('[data-compte]'))) return deroulerCompte(el.dataset.compte);
   if (pick('[data-act="suite"]')) return deroulerSuite();
   if (pick('[data-act="machine"]')) return deroulerMachine();

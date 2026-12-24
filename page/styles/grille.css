@@ -13,12 +13,8 @@
 /* Une longue liste dans sa case : c'est elle qui défile, pas la page */
 .widget.boite{overflow:auto;scrollbar-width:thin}
 [data-ecran="telephone"]>.boite{height:70dvh}
-/* Un carré (compte, machine) : déroulé, c'est sa case qui est cernée */
-.grille:not([data-ecran="telephone"]) .agent{min-height:84px;justify-content:space-between}
-.widget:has(>.corps>.agent[aria-expanded="true"]){box-shadow:inset 0 0 0 2px var(--accent)}
-.widget:has(>.corps>.agent.vps.ko){outline:2px solid var(--ko);outline-offset:-2px}
-/* Ce qu'il déroule, sous sa rangée */
-#deroule:not(:has(#compte>*,#machine>*)),.organise>#deroule{display:none}
+/* Ce que déroule une tuile de la bande (bandeau.css), sous sa rangée */
+#deroule:not(:has(#compte>*,#charge>*,#machine>*)),.organise>#deroule{display:none}
 /* Les tâches : une carte par case grande, donc deux de front dans une très grande, et quatre sur un écran très large */
 #encours{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--ecart)}
 @container widget (min-width:600px){#encours{grid-template-columns:repeat(2,minmax(0,1fr))}}

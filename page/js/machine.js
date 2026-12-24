@@ -1,7 +1,7 @@
 // Ce qui tourne sur la machine : son carré, et ce qu'il déroule.
+import { renderAgents } from './bandeau.js';
 import { $, esc, num } from './base.js';
 import { apercus, branchByName, plusieurs } from './branches.js';
-import { renderAgents } from './cartes.js';
 import { replierCompte } from './comptes.js';
 import { marque, neufs, usageHtml } from './conso.js';
 import { ICON } from './icones.js';
@@ -15,6 +15,7 @@ const RESULTAT = { ok: ['ok', '✓', 'Réussi'], echec: ['ko', '✗', 'En échec
 const SOUS_VERROU = ['build', 'types', 'tests', 'lint']; // ce qui devrait passer l'un après l'autre
 let T = null, manques = 0, tTimer = null, deroule = localStorage.getItem(cle('versions-machine')) === '1';
 export const seul = () => $('#content').hidden; // l'arbre n'est pas là : la machine s'affiche seule, déroulée
+export const machineOuverte = () => deroule || seul();
 let jetonsDe = null; // la tâche dont la barre est ouverte
 
 export async function refreshTraitements() {
@@ -34,7 +35,7 @@ const maintenant = () => T.t + ageReponse();
 const vieux = () => ageReponse() > 30;
 
 export function machineTile() {
-  const open = deroule || seul(), fleche = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+  const open = machineOuverte(), fleche = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
   const m = T && !vieux() && T.machine, [cls, nom] = (m && MACHINE[m.etat]) || ['', '—'];
   if (!T && !manques) return ''; // pas encore lue
   const w = m ? `<span class="w">${Math.round(100 * (1 - m.dispo_mo / m.memoire_mo))}\u202f%</span>` : '';
@@ -55,7 +56,7 @@ function ligneHtml(x, now, fini) {
 
 export function renderMachine() {
   const el = $('#machine'), now = T ? maintenant() : 0;
-  if (!T || !(deroule || seul())) { el.innerHTML = renderMachine.html = ''; return; }
+  if (!T || !machineOuverte()) { el.innerHTML = renderMachine.html = ''; return; }
   const m = T.machine, cause = [CAUSE[m.cause], m.etat === 'saturee' ? `bloquée ${num(m.attente_memoire_pct)}\u202f% du temps` : '', !T.releve ? 'Liste en attente' : now - T.releve > 20 ? `Liste d'il y a ${duree(now - T.releve)}` : ''].filter(Boolean).join(' · ');
   const lignes = [...T.en_cours, ...T.attente];
   let h = `${cause ? `<div class="cause ${m.etat === 'saturee' ? '' : 'wait'}">${esc(cause)}</div>` : ''}<div class="pr tete"><span class="d">Durée</span><span class="x m">Mémoire</span><span class="x k">Jetons</span></div>`;
