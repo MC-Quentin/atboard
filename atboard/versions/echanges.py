@@ -7,7 +7,7 @@ from collections import defaultdict
 
 from atboard import conversations
 from atboard.socle import commun, comptes, reglages, systeme
-from atboard.taches import depart, lancement, registre
+from atboard.taches import depart, lancement, nommer, registre
 from atboard.versions import cartes, gardees, lancer
 
 MAX_MESSAGE = 12000
@@ -37,17 +37,20 @@ def launch_task(consigne, compte, titre="", modele="", effort="", fichiers=(), c
     options, err = setting_args(compte, modele, effort)
     if err:
         return None, err
+    # Son nom se cherche avant de fermer la porte aux autres lancements : quelques secondes. Le même envoi refait n'en cherche pas un second.
+    titre = titre or ("" if depart.deja(cle) else nommer.nommer(consigne, compte))
     dit, brouillon = titre or conversations.titrer(consigne)[0], conversations.brouillons.reconnaitre(brouillon, consigne, fichiers)
     with _ecritures[""]:
         partie = depart.deja(cle)
         if partie:
+            dit = registre.reg_read(partie).get("titre") or dit
             if depart.lire(partie).get("etat") != "demarre":  # sinon, `atboard tache` le fera quand elle sera là
                 conversations.brouillons.envoyes(cle)
             return {"tache": partie, "titre": dit}, None
         chemins, err = conversations.chemins_joints(conversations.BROUILLON, fichiers)  # après : déjà partie, elle les a emportés
         if err:
             return None, err
-        name = lancement.reserver(lancement.nom_de(consigne, titre), cle, brouillon)
+        name = lancement.reserver(nommer.base(consigne, titre), cle, brouillon)
     err = lancer.in_unit(f"{reglages.PREFIXE}-lance-{name}-{int(time.time())}", "tache", "--reserve", f"--nom={name}", "--compte", compte, *options,
                          *([f"--titre={titre}"] if titre else []), *(f"--joindre={c}" for c in chemins),
                          *([f"--brouillon={brouillon}"] if brouillon else []), "--", consigne)  # fmt: skip
@@ -69,7 +72,7 @@ def save_draft(data):
     sa tâche, "titre"}, pour que la page la suive."""
     partie = depart.deja(str(data.get("cle") or ""))
     if partie:
-        return {"partie": partie, "titre": str(data.get("titre") or "") or conversations.titrer(str(data.get("texte") or ""))[0]}, None
+        return {"partie": partie, "titre": registre.reg_read(partie).get("titre") or str(data.get("titre") or "") or conversations.titrer(str(data.get("texte") or ""))[0]}, None
     return conversations.brouillons.enregistrer(data)
 
 

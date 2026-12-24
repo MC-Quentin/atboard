@@ -97,7 +97,7 @@ def worktree_info(procs):
         alive = systeme.session_alive(path, procs)
         titre, description = named(name, path, reg)
         jetons = releve.de_tache(resume, name)
-        out[branch] = {"nom": name, "titre": titre, "description": description, "jetons": jetons,
+        out[branch] = {"nom": name, "titre": titre, "nommee": bool(reg.get("titre")), "description": description, "jetons": jetons,
                        "cree": commun.epoch(reg.get("cree")) or (jetons or {}).get("debut"),
                        "compte": reg.get("compte"), "session": alive,
                        "conversation": conversation_of(name, path, alive, reg.get("veille")),

@@ -48,11 +48,11 @@ def branche_de(path):
 
 
 def titre_tache(nom):
-    """Le titre DÉCLARÉ de la tâche (`atboard decrire`, `--titre`), sinon son nom. Jamais le texte de la consigne : cette
+    """Le titre DÉCLARÉ de la tâche (donné au lancement, ou par `atboard decrire`), sinon None. Jamais le texte de la consigne : cette
     réponse se lit sans session, et ce que le propriétaire écrit à un agent n'est qu'à lui (versions/service.py). Limite
-    connue : le NOM d'une tâche lancée sans titre est tiré des premiers mots de sa consigne (taches/lancement.py), et il se
-    lit ici ; qui ne veut pas les montrer donne un titre."""
-    return str(commun.lire_json(f"{reglages.REGISTRE}/{nom}.json").get("titre") or nom.replace("-", " "))
+    connue : ce titre résume la consigne, et le NOM d'une tâche qui n'en a pas est tiré de ses premiers mots (taches/nommer.py) ;
+    il se lit ici. Qui ne veut pas les montrer donne un titre."""
+    return commun.lire_json(f"{reglages.REGISTRE}/{nom}.json").get("titre")
 
 
 def sans_prefixe(titre):
@@ -62,18 +62,17 @@ def sans_prefixe(titre):
 
 
 def appartenance(path=None, branche=None):
-    """{tache, branche, titre, pr} : la PR de cette branche, sinon la tâche, sinon main."""
+    """{tache, branche, titre, pr} : le nom donné à la tâche, sinon la PR de cette branche, sinon le nom du worktree, sinon main."""
     nom = os.path.basename(path) if path and path != reglages.MAIN else None
     branche = branche or (branche_de(path) if path else None)
     pr = releve_github._github["prs"].get(branche)
     if not nom and branche and branche.startswith("tache/") and os.path.isdir(reglages.WT_PREFIXES[0] + branche[6:]):
         nom = branche[6:]
-    if pr:
-        titre = sans_prefixe(pr["titre"])
-    elif nom:
-        titre = titre_tache(nom)
+    declare = titre_tache(nom) if nom else None
+    if declare or not pr:
+        titre = declare or (nom.replace("-", " ") if nom else branche)
     else:
-        titre = branche
+        titre = sans_prefixe(pr["titre"])
     return {"tache": nom, "branche": branche, "titre": commun.court(titre), "pr": pr["numero"] if pr else None}
 
 

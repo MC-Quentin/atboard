@@ -13,7 +13,7 @@ from unittest import mock
 
 from atboard.pr import github, regles, rendu
 from atboard.socle import commun, reglages, systeme
-from atboard.taches import depart, lancement, registre
+from atboard.taches import depart, lancement, nommer, registre
 from atboard.versions import cartes, echanges, fusion, lancer
 from tests.aides import TETE, pr
 
@@ -64,13 +64,15 @@ class Conversations(unittest.TestCase):
         self.faux.chemins_joints.side_effect = lambda place, noms: ([f"/b/{n}" for n in noms], None)
         self.procs, self.units, self.logs, self.effaces = [], [], [], []
         self.depart = self.deja = None
+        self.nom = ""  # ce que rend le modèle qui nomme les tâches
         for module, name, value in (
             (echanges, "conversations", self.faux), (cartes, "conversations", self.faux), (reglages, "WT_PREFIXES", (self.prefix,)),
             (systeme, "processes", lambda: (self.procs, False)), (commun, "dire", self.logs.append),
             (lancer, "in_unit", lambda unit, *args, wait=False: self.units.append((unit.rsplit("-", 1)[0], *args, wait))),
             (cartes, "task_worktrees", lambda: [("route", self.prefix + "route", "tache/route")]),
             (lancement, "reserver", lambda base, cle="", brouillon="": base), (depart, "constater", lambda name: self.depart), (depart, "deja", lambda cle: self.deja),
-            (depart, "effacer", lambda name: self.effaces.append(name)),
+            (depart, "effacer", lambda name: self.effaces.append(name)), (nommer, "nommer", lambda consigne, compte: self.nom),
+            (nommer, "conversations", self.faux),
         ):  # fmt: skip
             patch = mock.patch.object(module, name, value)
             patch.start()
@@ -158,6 +160,11 @@ class Conversations(unittest.TestCase):
             with mock.patch.object(lancer, "in_unit", return_value="refusé"):
                 self.assertEqual(echanges.launch_task(consigne, "principal"), (None, "refusé"))
             self.assertEqual(self.effaces, ["corrige-la-page"])  # rien n'est parti : aucun départ à suivre
+            self.nom = "Tri de la liste"  # la page l'attend, et le donne à `atboard tache`, qui n'en cherche pas un autre
+            self.assertEqual(echanges.launch_task(consigne, "second"), ({"tache": "tri-de-la-liste", "titre": "Tri de la liste"}, None))
+            self.assertIn("--titre=Tri de la liste", self.units[-1])
+            self.assertEqual(echanges.launch_task(consigne, "second", "Le mien")[0]["titre"], "Le mien")
+            self.nom = ""
             self.assertIsNone(echanges.launch_task("é" * 12000, "principal")[1])
             self.assertIn("12 000", echanges.launch_task("é" * 12001, "principal")[1])
             self.assertIn("titre", echanges.launch_task(consigne, "second", "x" * 91)[1])

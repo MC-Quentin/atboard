@@ -162,10 +162,7 @@ def remove_worktree(path, force_branch=False):
     if branch and branch.startswith("tache/") and (force_branch or github.pr_state(branch) in ("MERGED", "CLOSED")):
         depot.git("branch", "-D", branch, check=False)
     name = os.path.basename(path)
-    try:
-        os.unlink(registre.reg_path(name))
-    except OSError:
-        pass
+    registre.reg_effacer(name)
     images.effacer(name)
     conversations.effacer_jointes(name)
     depart.effacer(name)

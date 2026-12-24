@@ -47,8 +47,8 @@ export function parseSubj(m) {
 export const short = (name) => (name || '').replace(/^tache\//, '');
 export const cap = (t) => (t && !/^\S+\.\w/.test(t) ? t[0].toUpperCase() + t.slice(1) : t || ''); // un nom de fichier ou d'hôte en tête (« main.js … ») reste tel quel
 
-// Ce que fait une branche, en clair : sa PR, sinon ce que la tâche a déclaré, sinon sa consigne.
-export const titleOf = (b) => cap(b.pr ? parseSubj(b.pr.titre).text : (b.tache && b.tache.titre) || short(b.nom));
+// Le nom d'une branche : celui donné à sa tâche, qui ne change plus ; sans lui, le titre de sa PR, sinon les mots de sa consigne.
+export const titleOf = (b) => cap(b.tache && b.tache.nommee ? b.tache.titre : b.pr ? parseSubj(b.pr.titre).text : (b.tache && b.tache.titre) || short(b.nom));
 export const descOf = (b) => cap((b.pr && b.pr.description) || (b.tache && b.tache.description) || '');
 export const accountName = (c) => NOMS[c] || ''; // le nom que l'installation lui donne ; un compte qu'elle n'a pas : rien
 export const plural = (n, w) => `${n} ${w}${n > 1 ? 's' : ''}`;
