@@ -3,12 +3,13 @@
 // des modèles de la période n'a de prix ici).
 import { $, esc, fail, num } from './base.js';
 import { marque } from './conso.js';
+import { projets } from './menu.js';
 import { attendre } from './parametres.js';
-import { COMPTES, estClaude, NOMS, PROJETS } from './reglages.js';
+import { COMPTES, estClaude, NOMS } from './reglages.js';
 import { api } from './reseau.js';
 import { dayMonth, dollars, jetons, rel } from './textes.js';
 
-const PARTS = [['taches', 'Tâches'], ['relectures', 'Relectures et points'], ['autres', PROJETS.length > 1 ? 'Hors de ce projet' : 'Hors d\'Atboard']];
+let PARTS = []; // [[clé, nom]] : posé à l'ouverture du volet, où l'on sait si ce projet est seul
 const DUREES = [7, 30, 90];
 let lu = null, duree = 30; // la dernière réponse ; combien de jours
 
@@ -58,6 +59,7 @@ function rendre() {
 }
 
 export async function montrerUsage(el) {
+  PARTS = [['taches', 'Tâches'], ['relectures', 'Relectures et points'], ['autres', projets().length ? 'Hors de ce projet' : 'Hors d\'Atboard']];
   el.innerHTML = '<div id="usage"></div>';
   rendre(); // la dernière lecture reste, le temps de la suivante
   const r = await api('usage').catch(() => null);

@@ -215,12 +215,18 @@ class Projets(unittest.TestCase):
         self.assertEqual((ecrits["machine"], ecrits["chemins"]), ({"tranche": "agents.slice"}, {"verrou": reglages.VERROU}))  # la même machine : ses scripts à lui, non
         cmd, options = self.lances[-1]
         self.assertEqual((cmd[1], options["env"]["ATBOARD_CONFIG"], [k for k in options["env"] if k.startswith("ATBOARD_")]), (f"{OUTIL}/installation/installer.py", chemin, ["ATBOARD_CONFIG"]))
-        self.assertEqual([(p["id"], p["nom"], p["porte"], p["retirable"]) for p in projets.lister()], [("porte", "Porte", True, False), ("jeu-neuf", "Jeu", False, True)])
+        self.assertEqual([tuple(p.values()) for p in projets.lister()], [("porte", "Porte", "/", True, f"{self.t}/srv/porte", "exemple/porte", False),
+                                                                         ("jeu-neuf", "Jeu", "/__versions/?projet=jeu-neuf", True, f"{self.t}/srv/Jeu.Neuf", "Exemple/Jeu.Neuf", True)])  # fmt: skip
         self.assertEqual((projets.GESTE.dernier()["etat"], projets.GESTE.dernier()["projet"], [x["id"] for x in voisins.projets()]), ("ok", "jeu-neuf", ["porte", "jeu-neuf"]))
         with mock.patch.object(systeme, "processes", lambda: ([(f"{self.t}/srv/Jeu.Neuf-worktrees/x", "principal", [])], False)):
             self.assertEqual((self.commande("retirer", "jeu-neuf"), projets.GESTE.dernier()["raison"]), (1, "un agent y travaille encore : ferme sa conversation d'abord"))
         self.assertEqual(self.commande("retirer", "jeu-neuf"), 0)
         self.assertEqual((self.lances[-1][0][1], self.lances[-1][1]["env"]["ATBOARD_CONFIG"]), (f"{OUTIL}/installation/retirer.py", chemin))
+
+    def test_celui_qui_a_sa_propre_adresse_s_ouvre_et_ne_se_regle_pas_d_ici(self):
+        ecrit(f"{self.t}/conf/loin.toml", f'{projets.MARQUE}\nprefixe = "loin"\n[projet]\nnom = "Loin"\ndepot = "/srv/loin"\ngithub = "exemple/loin"\ndomaine = "example.net"\n')
+        self.assertEqual(tuple(projets.lister()[0].values()), ("loin", "Loin", "https://dev.example.net/", False, "", "", False))  # ce qu'en dit le menu, et rien de plus
+        self.assertEqual((self.commande("retirer", "loin"), projets.GESTE.dernier()["raison"], self.lances), (1, "projet inconnu", []))
 
     def test_un_projet_neuf_n_herite_pas_d_un_projet_retire(self):
         """L'état reste sous le préfixe : ses demandes de relecture ne disent qu'un numéro de PR."""
@@ -361,7 +367,7 @@ class Retirer(Banc):
         self.assertEqual(lire(f"{victime}/settings.json"), avant)
 
     def test_celle_qui_a_la_page_d_autres_projets_reste(self):
-        with mock.patch.object(voisins, "projets", lambda: [{"id": "a"}, {"id": "b"}]), self.assertRaisesRegex(retirer.machine.Refus, "retire-les d'abord"):
+        with mock.patch.object(voisins, "d_ici", lambda: ["a", "b"]), self.assertRaisesRegex(retirer.machine.Refus, "retire-les d'abord"):
             retirer.retirer(self.machine())
 
     def test_le_crochet_d_un_autre_reste(self):
@@ -455,7 +461,7 @@ class DansLaPage(unittest.TestCase):
 
     def test_les_projets(self):
         vu = self.voir("projets")
-        self.assertEqual(vu["rangs"], [["Un", "exemple/un", ["Ouvert ici"]], ["Deux", "exemple/deux", ["Ouvrir", "Retirer"]]])
+        self.assertEqual(vu["rangs"], [["Un", "exemple/un", ["Ouvert ici"], None], ["Deux", "exemple/deux", ["Ouvrir", "Retirer"], "/__versions/?projet=deux"], ["Loin", "dev.example.net", ["Ouvrir"], "https://dev.example.net/"]])
         self.assertEqual((vu["pendant"], vu["apres"]), ("Ajout de exemple/trois : quelques minutes", [["projet", {"github": "exemple/trois", "nom": ""}], 1, "projets"]))
 
     def test_toutes_les_versions_se_deroulent_et_se_mettre_a_la_derniere_recharge_la_page(self):

@@ -122,12 +122,35 @@ où elle en est. `atboard apercu` seul les liste, `atboard apercu stop <version>
 
 ### Plusieurs projets
 
-Un projet, c'est une installation : ses réglages, son préfixe, son état, ses services, ses minuteurs. Une seule a la page.
-Une autre s'y montre par `[page] chez`, et le nom du projet, dans l'en-tête, devient un menu.
+Un projet, c'est une installation : ses réglages, son préfixe, son état, ses services, ses minuteurs. Deux façons de la montrer, qui
+vivent ensemble sur la même machine :
+
+- **à son adresse** : le projet a son domaine, et sa page est à `https://dev.<domaine>`. Elle a son accès, son mot de passe, son nginx ;
+- **chez un autre** : le projet n'a pas de domaine, et se montre dans la page d'un autre par `[page] chez`.
+
+Dès qu'il y en a deux, le nom du projet, dans l'en-tête, devient un menu : le même, dans le même ordre, quelle que soit la page d'où on
+le regarde. `atboard/socle/voisins.py` le tire des réglages de `/etc/atboard`. Un fichier qui ne se lit pas, un nom de domaine mal
+écrit, un projet sans page ou qui ne veut pas y paraître (`[page] menu = false`) en sont absents, et ne gênent pas les autres.
+
+**D'une adresse à l'autre**, le menu est un lien, rien de plus.
+
+- Ni demande, ni donnée, ni session ne passe de l'une à l'autre. Un cookie ne se partage pas entre deux domaines : on se connecte une
+  fois à chaque adresse, avec le mot de passe de ce projet-là, et la page de connexion dit d'abord lequel.
+- L'adresse vient des réglages de l'autre installation, jamais du navigateur.
+- Le menu arrive avec les données, donc avec une session valide. Sans session, une page ne dit ni quels autres projets vivent sur la
+  machine, ni leurs adresses, et `?projet=<préfixe>` répond la même chose que ce préfixe existe ou non. Une exception, le relevé de la
+  machine (`/traitements.json`), qui se lit sans session : il répond pour un projet de la même page dont on connaît le préfixe, et montre
+  par leur nom les sessions d'agents ouvertes pour d'autres projets.
+- Un projet qui était montré ici et qui a maintenant son adresse : avec une session, l'ancien lien `?projet=<préfixe>` y mène. Une
+  donnée ou une action partie d'un onglet resté ouvert est refusée (410), jamais portée là-bas.
+- Ce que le navigateur retient reste à l'adresse où il l'a retenu : [MODE_EMPLOI.md](../MODE_EMPLOI.md), « Donner son adresse à un
+  projet », dit quoi.
+
+**Dans une même page**, les projets se parlent par leurs sockets.
 
 - Le navigateur nomme le projet à **chaque** demande (`?projet=<préfixe>`). Rien n'est retenu dans un cookie : deux
   onglets peuvent montrer deux projets, et une action part toujours vers celui qu'on a sous les yeux.
-- Le service qui a la page passe la demande telle quelle à la socket de l'autre (`atboard/socle/voisins.py`). Il n'y joint
+- Le service qui a la page vérifie la session, puis passe la demande telle quelle à la socket de l'autre. Il n'y joint
   que les projets que `/etc/atboard` déclare chez lui. L'autre refait lui-même les trois gardes (origine, session,
   propriétaire), avec les réglages d'accès de la page.
 - Ce que les deux peuvent partager : la page, la tranche des agents (son plafond de mémoire vaut alors pour les deux), le
@@ -140,7 +163,8 @@ Une autre s'y montre par `[page] chez`, et le nom du projet, dans l'en-tête, de
 retire ce fichier et garde le clone. Le préfixe n'est à aucune installation, présente ou passée : l'état d'un projet retiré reste sous
 le sien. Un dépôt dont `.claude` est un lien versionné vers le reste de la machine est refusé. Le retrait lance
 `installation/retirer.py`, qui remet tout, services compris, s'il échoue en route. Les deux sont réservés au propriétaire, et refusés à une
-page à l'essai. Les comptes ajoutés dans la page (`comptes.json`) valent pour tous ses projets.
+page à l'essai. Les comptes ajoutés dans la page (`comptes.json`) valent pour tous ses projets ; celui qui la quitte pour sa propre adresse
+en emporte une copie.
 
 ### La page, une grille de widgets
 

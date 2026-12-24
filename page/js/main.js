@@ -3,7 +3,7 @@ import { deroulerFaites, deroulerFinis, ouvrirSousAgent } from './activite.js';
 import { arreter, ouvrirApercu, voir } from './apercu.js';
 import { L, mettreEnAvant, quitterMise, unfold } from './arbre.js';
 import { decider } from './attente.js';
-import { $, esc, go, toast, unfail } from './base.js';
+import { $, toast, unfail } from './base.js';
 import { branchByName } from './branches.js';
 import { annulerSuppression, confierBrouillon, ecarter, reprendre, reprendreBrouillons, supprimer } from './brouillons.js';
 import { deroulerCompte, deroulerSuite } from './comptes.js';
@@ -24,7 +24,7 @@ import { citer, corriger, doRelire, renderPointsFoot } from './points.js';
 import { installer } from './outil.js';
 import { retirer } from './jointes.js';
 import { basculerDepart, quick } from './reponses.js';
-import { ACCES, ICI, pageDe, PROJET, PROJETS } from './reglages.js';
+import { ACCES, PROJET } from './reglages.js';
 import { schedule, tick } from './reseau.js';
 import { citerElement, ecrireDans, envoyerSansChanger, renderComposer, reprendreCote, toucherEnvoi } from './saisie.js';
 import { choisirCompte, openNewTask, reprendreDeparts } from './taches.js';
@@ -131,15 +131,6 @@ document.title = PROJET ? `Atboard · ${PROJET}` : 'Atboard';
 $('#projet').textContent = PROJET ? `.${PROJET}` : '';
 $('.brand').setAttribute('aria-label', `DEV ${PROJET}`.trim());
 $('#pied').hidden = ACCES.mode !== 'proprietaire';
-
-// Plusieurs projets sur cette page : le nom est aussi le menu qui en change. Chacun a son adresse, à garder ou à partager.
-if (PROJETS.length > 1) {
-  const choix = $('#projets select');
-  choix.innerHTML = PROJETS.map((p) => `<option value="${esc(p.id)}"${p.id === ICI ? ' selected' : ''}>${esc(p.nom)}</option>`).join('');
-  $('#projets').hidden = false;
-  choix.addEventListener('change', () => { if (choix.value !== ICI) go(pageDe(choix.value)); });
-  window.addEventListener('pageshow', () => { choix.value = ICI; }); // revenu par « Précédent » : le navigateur garderait l'autre
-}
 
 reprendreBrouillons();
 reprendreDeparts();

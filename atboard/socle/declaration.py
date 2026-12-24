@@ -5,7 +5,7 @@ de la page le remplace par ceux de l'installation (versions/page.py)."""
 
 import json
 
-from atboard.socle import comptes, connecteurs, modules, reglages, systeme, voisins
+from atboard.socle import comptes, connecteurs, modules, reglages, systeme
 
 
 def pour_la_page():
@@ -27,8 +27,7 @@ def pour_la_page():
     return {
         "version": reglages.VERSION,
         "projet": reglages.PROJET,
-        # Les projets de cette page, s'il y en a plusieurs ; et si celui-ci est montré chez un autre, dont l'adresse est la page nue.
-        "projets": voisins.projets(),
+        # Montré dans la page d'un autre projet : lequel, et quels autres vivent ici, ne se dit qu'avec une session (versions/service.py).
         "chez": bool(reglages.CHEZ),
         "hote": reglages.HOTE,
         "machine": reglages.MACHINE_NOM,

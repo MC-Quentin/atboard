@@ -8,6 +8,7 @@ import { closeSheet } from './fiche.js';
 import { loger } from './grille.js';
 import { renderLivraison } from './livraison.js';
 import { refreshTraitements } from './machine.js';
+import { renderMenu } from './menu.js';
 import { enInstallation } from './outil.js';
 import { ACCES, APP, cle, vers } from './reglages.js';
 
@@ -41,6 +42,7 @@ async function refreshData() {
     $('#reglages').hidden = !(D.moi && D.moi.proprietaire);
     loger();
     render();
+    renderMenu();
     renderLivraison();
     checkPending();
   } catch {
@@ -103,13 +105,13 @@ function porte() {
 const versMain = (cls = '') => (APP ? `<a class="btn ${cls}" href="${esc(APP)}/__vue/main">Ouvrir main</a>` : ''); // sans app servie : rien à ouvrir
 
 export function showState(status) {
-  if (status === 401 || status === 403) closeSheet();
+  if (status === 401 || status === 403) { closeSheet(); renderMenu(false); }
   $('#content').hidden = true;
   $('#new-task').hidden = $('#reglages').hidden = true;
   loger();
   renderAgents();
   $('#avant').hidden = status === 401 || status === 403;
   const retry = `<button class="btn" data-act="recharger">Réessayer</button> ${versMain('sec')}`;
-  const s = { 401: ['Session expirée', porte()], 403: ['Accès réservé au propriétaire', versMain()], 503: [ACCES.mode === 'delegue' ? 'API injoignable' : 'Service indisponible', retry] }[status] || ['Page indisponible', retry];
+  const s = { 401: ['Session expirée', porte()], 403: ['Accès réservé au propriétaire', versMain()], 410: ['Ce projet a maintenant sa propre adresse', '<button class="btn" data-act="neuve">Y aller</button>'], 503: [ACCES.mode === 'delegue' ? 'API injoignable' : 'Service indisponible', retry] }[status] || ['Page indisponible', retry];
   $('#state').innerHTML = `<div class="state"><h1>${s[0]}</h1>${s[1]}</div>`;
 }

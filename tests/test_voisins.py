@@ -109,12 +109,41 @@ class Deux(unittest.TestCase):
         code, _, corps = self.demander(*args, **options)
         return code, json.loads(corps)
 
-    def test_les_projets_de_la_page_celui_qui_l_a_en_tete(self):
-        deux = [{"id": "atboard", "nom": "Projet"}, {"id": "autre", "nom": "Autre"}]
-        self.assertEqual(voisins.projets(), deux)  # ni celui qui a sa page à lui, ni le fichier cassé
-        self.assertEqual(declaration.pour_la_page()["projets"], deux)
+    def test_ceux_que_montre_la_page_celui_qui_l_a_en_tete(self):
+        self.assertEqual([(p.id, p.nom, p.adresse, p.porte) for p in voisins.d_ici()], [("atboard", "Projet", "/", True), ("autre", "Autre", "/__versions/?projet=autre", False)])
         with mock.patch.object(reglages, "CONFIG", f"{self.tmp}/etc/etranger.toml"):
-            self.assertEqual(voisins.projets(), [])  # seul : pas de menu
+            self.assertEqual([p.id for p in voisins.d_ici()], ["etranger"])  # celui-là est seul sur la sienne
+
+    def test_sans_session_rien_ne_dit_quels_projets_sont_la(self):
+        """Le menu, les adresses, et même qu'un préfixe existe : une page ouverte à tous ne doit rien en dire. Celui de cette page, celui qui a
+        la sienne, et celui qui n'existe pas reçoivent la même réponse."""
+        self.assertEqual({"projets", "voisins"} & set(declaration.pour_la_page()), set())
+        ici = self.demander("GET", "/", session=False)
+        self.assertEqual(ici[0], 200)
+        module = f"/__versions/page/~%s/{page.contenu()[0]}/js/installation.js"
+        for prefixe in ("autre", "etranger", "absent"):
+            code, entetes, corps = self.demander("GET", f"/__versions/?projet={prefixe}", session=False)
+            self.assertEqual((code, entetes.get("Location"), corps), (200, None, ici[2]), prefixe)  # notre page, avec de quoi se connecter
+            for methode, chemin in (("GET", f"/__versions/donnees?projet={prefixe}"), ("GET", module % prefixe), ("GET", f"/__vue/connexion?projet={prefixe}"), ("POST", f"/__versions/tache?projet={prefixe}")):
+                code, dit = self.dit(methode, chemin, b"{}" if methode == "POST" else None, session=False, Origin=ORIGINE)
+                self.assertEqual((code, dit), (401, {"erreur": "anonymous"}), chemin)
+        for prefixe in ("etranger", "absent"):  # le relevé de la machine n'a pas de session : il ne dit pas qu'un projet a une autre adresse
+            self.ouvrir(machine.Handler, "machine")
+            self.assertEqual(self.dit("GET", f"/traitements.json?projet={prefixe}", nom="machine"), (404, {"erreur": "projet inconnu"}))
+
+    def test_l_ancien_lien_d_un_projet_qui_a_maintenant_son_adresse_y_mene(self):
+        for chemin in ("/?projet=etranger", "/__versions/?projet=etranger", "/__versions?projet=etranger&x=1"):
+            for methode in ("GET", "HEAD"):
+                code, entetes, corps = self.demander(methode, chemin)
+                self.assertEqual((code, entetes["Location"], entetes["Cache-Control"], corps), (302, "https://dev.example.net/", "no-store", b""), chemin)
+        for methode, chemin in (("GET", "/__versions/donnees?projet=etranger"), ("POST", "/__versions/tache?projet=etranger"), ("POST", "/?projet=etranger")):  # un onglet resté ouvert : rien n'est porté là-bas
+            code, dit = self.dit(methode, chemin, b"x" * 100_000 if methode == "POST" else None, Origin=ORIGINE)
+            self.assertEqual((code, dit), (410, {"erreur": "ce projet a maintenant sa propre adresse : https://dev.example.net/"}), chemin)
+
+    def test_les_donnees_portent_le_menu(self):
+        with mock.patch.object(service.donnees, "data_payload", lambda: b'{"branches": []}'), mock.patch.object(service.apercus, "constater", lambda: {}), mock.patch.object(service.version, "constater", lambda: {}):
+            dit = self.dit("GET", "/__versions/donnees")[1]
+        self.assertEqual(dit["projets"], [{"id": "atboard", "nom": "Projet", "adresse": "/"}, {"id": "autre", "nom": "Autre", "adresse": "/__versions/?projet=autre"}, {"id": "etranger", "nom": "Étranger", "adresse": "https://dev.example.net/"}])
 
     def test_la_page_de_l_autre_et_ses_modules(self):
         ici, la_bas = self.demander("GET", "/")[2].decode(), self.demander("GET", "/__versions/?projet=autre")[2].decode()
@@ -157,12 +186,14 @@ class Deux(unittest.TestCase):
 
     def test_l_autre_refait_lui_meme_les_trois_gardes(self):
         for origine, session, attendu in (("https://dev.example.org:8443", True, (403, "origine")), ("https://dev.ailleurs.example.net", True, (403, "origine")), (ORIGINE, False, (401, "anonymous"))):
-            code, dit = self.dit("POST", "/__versions/tache?projet=autre", b"{}", session=session, Origin=origine)
-            self.assertEqual((code, dit["erreur"]), attendu)
-        self.assertEqual(self.dit("GET", "/__versions/brouillons?projet=autre", session=False)[0], 401)
+            for nom in ("page", "autre-versions"):  # par la page ; et chez lui, sans elle
+                code, dit = self.dit("POST", "/__versions/tache?projet=autre", b"{}", nom=nom, session=session, Origin=origine)
+                self.assertEqual((code, dit["erreur"]), attendu)
+        for nom in ("page", "autre-versions"):
+            self.assertEqual(self.dit("GET", "/__versions/brouillons?projet=autre", nom=nom, session=False)[0], 401)
 
     def test_seul_un_projet_de_cette_page_est_joint(self):
-        for faux in ("etranger", "absent", "../../run/x", "autre-versions.sock%2f"):
+        for faux in ("absent", "casse", "../../run/x", "autre-versions.sock%2f"):
             for methode in ("GET", "POST"):
                 self.assertEqual(self.dit(methode, f"/__versions/brouillons?projet={faux}", b"x" * 100_000 if methode == "POST" else None), (404, {"erreur": "projet inconnu"}), faux)
 

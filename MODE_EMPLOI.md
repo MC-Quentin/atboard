@@ -422,9 +422,13 @@ que les journaux des programmes portent encore.
 
 Le carré de la machine dit « Calme », « Chargée » ou « Saturée », et déroule ce qui y tourne.
 
-## Les projets de la page
+## Les projets de la machine
 
-« Réglages », « Projets » : ceux que montre cette page. En ajouter un demande son dépôt GitHub (`compte/depot`, ou son
+Le nom du projet, dans l'en-tête, est aussi le menu des autres. Choisir un projet qui a son domaine ouvre son adresse,
+`https://dev.<domaine>`, dans le même onglet ; un projet sans domaine s'ouvre dans la page où il est montré. La première fois, chaque
+adresse demande son mot de passe : la page de connexion dit de quel projet il s'agit.
+
+« Réglages », « Projets » les liste aussi. En ajouter un, à cette page, demande son dépôt GitHub (`compte/depot`, ou son
 adresse), dont la branche principale s'appelle `main`. L'outil le clone à côté de celui de ce projet, ou prend le clone qui y est déjà,
 écrit ses réglages avec tes comptes, et pose ses services ; la page se recharge alors, et le menu du nom du projet le propose. Il
 naît sans session depuis l'app Claude (`capacite = 0`) : c'est un réglage de son fichier, comme sa CI (`[pr] ci_requise`).
@@ -433,13 +437,66 @@ Claude Code demande une fois par compte de faire confiance à un dossier : ouvre
 sa première tâche.
 
 « Retirer » arrête ses services et le sort de la page. Son dépôt, ses worktrees et son historique restent, et ses réglages sont
-mis de côté dans `/etc/atboard/retires/` : ajouté de nouveau, le même dépôt retrouve son historique ; un autre n'en hérite jamais. La page ne retire que ce qu'elle a ajouté : un projet que tu as réglé à la main se
+mis de côté dans `/etc/atboard/retires/` : ajouté de nouveau, le même dépôt retrouve son historique ; un autre n'en hérite jamais. La page ne retire que ce qu'elle a ajouté et montre encore : un projet que tu as réglé à la main, ou qui a maintenant son adresse, se
 retire à la main.
 
 ```bash
 atboard projet ajouter exemple/mon-projet --nom "Mon projet"
 atboard projet retirer mon-projet
 ```
+
+### Donner son adresse à un projet
+
+Un projet montré dans la page d'un autre peut avoir la sienne dès qu'il a un domaine. Il garde son préfixe, donc ses tâches, ses
+conversations et son historique ; ses agents continuent. Dans cet ordre, avec `example.com` pour domaine et `second` pour préfixe :
+
+1. **Les versions.** Mets les deux installations à jour : la page qui le montre doit savoir mener à son adresse.
+2. **Le DNS.** `dev.example.com` mène à la machine, par une adresse que tes appareils peuvent joindre.
+3. **Le certificat** de `dev.example.com`. L'outil le cherche dans `/etc/letsencrypt/live/dev.example.com/` ; un autre se nomme par
+   `[page] certificat` et `cle`.
+4. **Les réglages**, dans `/etc/atboard/second.toml`. Retire `chez`, ajoute le domaine :
+
+   ```toml
+   [projet]
+   domaine = "example.com"
+
+   [page]
+   # chez = "/etc/atboard/mon-projet.toml"
+   ```
+
+   Tant que `chez` était là, `[acces]` et le reste de `[page]` n'étaient pas lus dans ce fichier : ils le sont maintenant. Reprends de
+   l'autre fichier ce qui vaut aussi pour celui-ci (`[page] reseaux` et `machine`, `[acces]` si la session est celle de ton projet). Dès
+   que ce fichier est écrit, le menu de l'autre page mène à la nouvelle adresse : enchaîne avec la suite.
+5. **Le mot de passe** de ce projet, une fois `chez` retiré (avant, la commande changerait celui de l'autre page) :
+
+   ```bash
+   atboard-second acces
+   ```
+
+6. **L'installation**, depuis le clone d'Atboard. D'abord à blanc, elle dit ce qui manque et ne change rien :
+
+   ```bash
+   ./install.sh --config /etc/atboard/second.toml --nginx --a-blanc
+   sudo ./install.sh --config /etc/atboard/second.toml --nginx
+   ```
+
+   Les deux configurations de nginx vivent côte à côte, sur les mêmes ports. Si tu tiens nginx à la main, lance-la sans `--nginx` et
+   ajoute toi-même le nouvel hôte ; un modèle à recopier s'écrit dans un dossier de ton choix, sans rien toucher d'autre :
+
+   ```bash
+   ATBOARD_CONFIG=/etc/atboard/second.toml python3 installation/rendre.py --sortie /tmp/modele --nginx
+   ```
+
+7. **Ouvre** `https://dev.example.com`, connecte-toi, et reviens par le menu.
+
+Les comptes ajoutés ou réglés dans l'autre page sont recopiés pour ce projet ; ensuite, chacun règle les siens. L'ancien lien
+(`?projet=second`) mène à la nouvelle adresse pour qui a une session sur l'ancienne page.
+
+**Ce qui ne suit pas**, parce que le navigateur le garde par adresse : la session, le rangement de la grille, un message en cours
+d'écriture que le service n'avait pas encore gardé, le compte choisi pour la prochaine tâche, ce qui était déjà vu. Les brouillons
+gardés par le service suivent.
+
+**Revenir en arrière** : remets `chez`, relance l'installation sans `--nginx`, et retire de nginx l'hôte `dev.example.com` (`/etc/nginx/conf.d/second.conf`).
 
 ## La version de l'outil
 

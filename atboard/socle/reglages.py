@@ -97,6 +97,35 @@ def _lu(section, cle, defaut, source=None):
     return trouve if isinstance(trouve, type(defaut)) and not isinstance(trouve, bool) or isinstance(trouve, bool) and isinstance(defaut, bool) else defaut
 
 
+# Ce qu'une installation lit des réglages d'une autre : pour la montrer dans son menu (socle/voisins.py), et pour quitter sa page
+# (installation/installer.py). Cela, et rien de plus.
+
+
+def nom_de(contenu):
+    return _lu("projet", "nom", "", contenu).strip() or prefixe_de(contenu)
+
+
+def domaine_de(contenu):
+    """Le domaine tel que l'adresse le prend. Rien ne dit ici qu'il est bien écrit."""
+    return _lu("projet", "domaine", "", contenu).strip().lower().strip(".")
+
+
+def chez_de(contenu):
+    """Les réglages de l'installation dans la page de laquelle celle-ci se montre ; vide : elle a sa page."""
+    ecrit = _lu("page", "chez", "", contenu)
+    return os.path.abspath(ecrit) if ecrit else ""
+
+
+def comptes_poses(contenu):
+    """Ce que la page de cette installation règle des comptes."""
+    return _lu("chemins", "etat", A_LUI[1].format(prefixe_de(contenu)), contenu) + "/comptes.json"
+
+
+def au_menu(contenu):
+    """Se montre-t-elle dans le menu des projets qui ont une autre adresse ?"""
+    return _lu("page", "menu", True, contenu)
+
+
 # ── L'installation, le projet et ses worktrees ─────────────────────────────────────────────────
 
 PREFIXE = prefixe_de(_C)
@@ -275,21 +304,21 @@ ADRESSE_RE = re.compile(r"^\d{1,3}\.\d{1,3}\.\d{1,3}$")
 
 # ── La page ────────────────────────────────────────────────────────────────────────────────────
 
-# Une seule page peut montrer plusieurs projets, chacun avec SON installation : `[page] chez` nomme les réglages de celle qui a la
+# Une page peut montrer plusieurs projets, chacun avec SON installation : `[page] chez` nomme les réglages de celle qui a la
 # page. Son service relaie alors vers le nôtre (socle/voisins.py), et tout ce qui dit où est la page et qui l'ouvre (le domaine,
 # l'accès, le cookie, le mot de passe et ses sessions) est le SIEN : une seule porte, les mêmes gardes des deux côtés.
-CHEZ = os.path.abspath(_lu("page", "chez", "")) if _lu("page", "chez", "") else ""
+CHEZ = chez_de(_C)
 _PORTE = _lire(CHEZ) if CHEZ else _C
 if CHEZ and (table(_PORTE, "page").get("chez") or CHEZ == os.path.abspath(CONFIG)):
     raise SystemExit(f"atboard : `[page] chez` ({CHEZ}) doit nommer l'installation qui a la page, pas une autre qui y est montrée.")
 PREFIXE_PORTE = prefixe_de(_PORTE)
 # Ce que la page règle des comptes, pour tous les projets qu'elle montre : un seul fichier, dans l'état de l'installation qui l'a.
 # Des noms et des dossiers, jamais un identifiant. Vide : aucun (les tests).
-COMPTES_POSES = os.environ.get("ATBOARD_COMPTES", _lu("chemins", "etat", A_LUI[1].format(PREFIXE_PORTE), _PORTE) + "/comptes.json")
+COMPTES_POSES = os.environ.get("ATBOARD_COMPTES", comptes_poses(_PORTE))
 _POSES, _poses = _lire_poses()
 poser_comptes(_poses)
 # La règle : la page d'un projet est au sous-domaine `dev.` de son domaine. Sans domaine (un essai), elle n'a que `localhost`.
-DOMAINE = _lu("projet", "domaine", "", _PORTE).strip().lower().strip(".")
+DOMAINE = domaine_de(_PORTE)
 HOTE = "dev." + DOMAINE if DOMAINE else "localhost"
 ORIGINE_PAGE = "https://" + HOTE
 ADRESSE_PAGE = ORIGINE_PAGE + (f"/__versions/?projet={PREFIXE}" if CHEZ else "")  # ce qu'on dit : elle s'ouvre sur CE projet

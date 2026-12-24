@@ -72,7 +72,7 @@ def _crochets(m):
 
 def retirer(m):
     m.sortie(f"Atboard {reglages.VERSION} — retirer l'installation « {reglages.PREFIXE} » du projet {reglages.PROJET}")
-    if not reglages.CHEZ and voisins.projets():
+    if not reglages.CHEZ and len(voisins.d_ici()) > 1:
         raise machine.Refus("cette installation a la page d'autres projets : retire-les d'abord")
     config = os.path.abspath(reglages.CONFIG)
     texte = m.lire(config)

@@ -1,9 +1,11 @@
 // Ce que la page montre selon l'installation : ses comptes, ce qu'elle a branché, comment on y entre (page_faux.cjs). Chaque
 // parcours règle INSTALLATION avant que la page ne la lise : `modules` et `acces` se complètent, toute autre clé remplace la
-// sienne ; `ajouts` n'est pas un réglage : les données portent alors ce qu'un module du projet y ajoute (versions, livraisons).
+// sienne ; `ajouts` et `projets` ne sont pas des réglages : les données portent alors ce qu'un module du projet y ajoute (versions,
+// livraisons), et les projets de la machine.
 // Rend en JSON ce que la page montre. Lancé par test_page_installation.py : parcours, réglage (JSON), code du service.
 const path = require('path'), { finir, ouvrir, rendre, souffle } = require('./page_faux.cjs'), projet = require('./page_donnees.cjs');
 const page = path.resolve(process.argv[2]), [parcours, reglage = '{}', code = '200'] = process.argv.slice(3), appels = [], choisis = [];
+let rendu = Number(code); // ce que répond le service à qui demande les données
 const A = `tache/${projet.A}`, B = `tache/${projet.B}`;
 let donnees = null, reponse = [200, {}]; // reponse : ce que le service répond à qui demande ou éteint un aperçu ; null : il se tait
 // L'heure est celle des données : les âges et « aujourd'hui » en partent.
@@ -11,7 +13,7 @@ const Vraie = Date;
 globalThis.Date = class extends Vraie { constructor(...x) { super(...(x.length ? x : [projet.T * 1000])); } static now() { return projet.T * 1000; } };
 
 function regler(I) {
-  const { modules = {}, acces = {}, ajouts, sans_serveur, ...reste } = JSON.parse(reglage);
+  const { modules = {}, acces = {}, ajouts, sans_serveur, projets, ...reste } = JSON.parse(reglage);
   Object.assign(I, reste);
   Object.assign(I.modules, modules);
   Object.assign(I.acces, acces);
@@ -32,7 +34,7 @@ function accorder(d, I) {
   for (const [c, x] of Object.entries(I.comptes)) d.agents.comptes[c] ||= { sessions: 0, capacite: x.capacite, serveur: false };
   for (const c of JSON.parse(reglage).sans_serveur || []) Object.assign(d.agents.comptes[c], { capacite: 0, serveur: false });
   d.outil = { etat: 'attente', date: projet.T - 7200, fusions: [{ numero: 42, titre: 'feat(liste): le panneau des filtres se range sous la recherche (#42)' }] };
-  return Object.assign(d, JSON.parse(reglage).ajouts ? projet.ajouts() : {});
+  return Object.assign(d, { projets: JSON.parse(reglage).projets || [] }, JSON.parse(reglage).ajouts ? projet.ajouts() : {});
 }
 const repondre = (entiere, opts) => {
   const [url] = entiere.split('?'); // un projet montré chez un autre se nomme à chaque demande
@@ -40,7 +42,7 @@ const repondre = (entiere, opts) => {
   if (url.endsWith('/choisir')) choisis.push(JSON.parse(opts.body).sha);
   if (/\/(voir|arreter)$/.test(url)) return reponse ? rendre(reponse[1], reponse[0]) : Promise.reject(new Error('réseau'));
   if (url.endsWith('/etat')) return rendre((donnees && donnees.apercu) || {});
-  if (url.endsWith('/donnees')) return rendre(code === '200' ? donnees : {}, Number(code));
+  if (url.endsWith('/donnees')) return rendre(rendu === 200 ? donnees : {}, rendu);
   return rendre(url === '/traitements.json' ? projet.traitements() : url.includes('/conversation/') ? projet.echanges() : {});
 };
 
@@ -50,12 +52,15 @@ finir(async () => {
   const liens = (s) => tous(s).map((a) => [dit(a), a.getAttribute('href')]);
   const tete = { titre: document.title, marque: [$('.brand').getAttribute('aria-label'), dit($('.brand > span'))], pied: !$('#pied').hidden };
   const menu = $('#projets').hidden ? null : tous('#projets option').map((o) => [o.value, dit(o), o.selected]);
-  if (parcours === 'projets') { // le menu, où mène chaque autre projet, et ce que la page demande au service
+  if (parcours === 'projets') { // le menu, où mène chaque autre projet, ce que la page demande au service, et le menu une fois la session finie
     const mene = {}, choix = $('#projets select');
     (await module('fiche')).openBranch(A);
     await souffle(20);
     for (const [id, , ici] of menu) if (!ici) { choix.value = id; choix.dispatchEvent(new window.Event('change', { bubbles: true })); mene[id] = window.location.href; }
-    return { ...tete, projets: menu, mene, demandes: appels.map(([, url]) => url) };
+    rendu = 401;
+    await clic('#refresh');
+    await souffle(20);
+    return { ...tete, projets: menu, mene, demandes: appels.map(([, url]) => url), sorti: [$('#projets').hidden, tous('#projets option').length] };
   }
   // Ce qui se montre à qui n'entre pas, ou quand le service ne répond pas.
   const ecran = () => ({ ...tete, dit: dit($('#state h1')), liens: liens('#state a'), mot: dit($('#state p')), boutons: tous('#state button').map(dit), contenu: !$('#content').hidden, tache: !$('#new-task').hidden });
