@@ -1,13 +1,13 @@
-// Le volet « Comptes » des réglages : ceux que l'outil fait travailler, rangés par connecteur (Claude, ChatGPT, Mistral, Gemini),
-// et GitHub. En ajouter, les nommer, dire ce qu'une tâche y prend sans choix, s'y connecter. Le programme officiel de chacun fait la
-// connexion ; la page montre le lien et le code qu'il donne, et lui passe celui qu'il demande de recoller. Mistral se connecte dans un
-// terminal : la page dit la commande.
+// Le volet « Comptes » des réglages : ceux que l'outil fait travailler, rangés par connecteur (Claude, ChatGPT, Mistral, Gemini, et
+// ceux que l'installation déclare), et GitHub. En ajouter, les nommer, dire ce qu'une tâche y prend sans choix, s'y connecter. Le programme officiel de chacun fait la
+// connexion ; la page montre le lien et le code qu'il donne, et lui passe celui qu'il demande de recoller. Mistral et un connecteur déclaré
+// se connectent dans un terminal : la page dit la commande.
 import { $, busy, esc, fail, toast } from './base.js';
 import { marque } from './conso.js';
 import { ICON } from './icones.js';
 import { court, modelesDe } from './modele.js';
 import { recharger, refaire } from './parametres.js';
-import { CONNECTEURS, EFFORTS } from './reglages.js';
+import { CONNECTEURS, EFFORTS, reflechit } from './reglages.js';
 import { api, post } from './reseau.js';
 import { cap, dayMonth } from './textes.js';
 
@@ -22,7 +22,7 @@ const enCours = (x) => x.en_cours && ['depart', 'attente', 'verifie'].includes(x
 
 function etatDe(x) { // [le point, le mot]
   if (x.absent) return ['gris', 'Programme absent de la machine'];
-  if (x.inconnu) return ['gris', 'État inconnu'];
+  if (x.inconnu) return ['gris', x.commande ? 'Se connecte dans un terminal' : 'État inconnu'];
   if (!x.connecte) return ['ko', x.commande ? 'Pas connecté : à faire dans un terminal' : 'Pas connecté'];
   const fin = x.fin && x.fin - Date.now() / 1000 < BIENTOT ? `expire le ${dayMonth(x.fin)}` : '';
   return ['', [x.genre === 'claude' ? `Claude ${cap(x.offre || '')}`.trim() : x.offre === 'clé d\'API' ? 'Connecté par une clé d\'API' : x.qui ? '' : 'Connecté', x.qui, fin].filter(Boolean).join(' · ')];
@@ -55,7 +55,7 @@ function defautHtml(x) {
   const liste = (nom, cle, choix, pris) => `<label>${nom} par défaut<select id="r-${cle}-${esc(x.id)}">${[...seul, ...choix].map(([v, dit]) =>
     `<option value="${esc(v)}"${v === pris ? ' selected' : ''}>${esc(dit)}</option>`).join('')}</select></label>`;
   const modeles = [...new Set([...offre, modele])].filter(Boolean).map((m) => [m, court(m)]); // un nom complet écrit dans le fichier n'est pas dans l'offre
-  return `<div class="champs">${offre.length ? liste('Modèle', 'modele', modeles, modele) : ''}${liste('Réflexion', 'effort', Object.entries(EFFORTS), effort)}</div>`;
+  return `<div class="champs">${offre.length ? liste('Modèle', 'modele', modeles, modele) : ''}${reflechit(x.genre) ? liste('Réflexion', 'effort', Object.entries(EFFORTS), effort) : ''}</div>`;
 }
 
 // Régler un compte : son nom, le sigle qui le montre partout, et ce qu'une tâche y prend. Un compte de plus se connecte ensuite, comme les autres.
@@ -76,7 +76,8 @@ function raccordHtml(x) {
 }
 
 function connecteurHtml([genre, c]) { // un connecteur, ses comptes, et de quoi en relier un de plus
-  const plus = c.pret === false ? `<a class="relier" href="${esc(c.installer)}" target="_blank" rel="noopener noreferrer">${esc(c.agent)} n'est pas sur la machine ${ICON.ext}</a>`
+  const absent = `${esc(c.agent)} n'est pas sur la machine`;
+  const plus = c.pret === false ? (c.installer ? `<a class="relier" href="${esc(c.installer)}" target="_blank" rel="noopener noreferrer">${absent} ${ICON.ext}</a>` : `<span class="relier">${absent}</span>`)
     : fiche === `+${genre}` ? ficheHtml(fiche, {}) : `<button class="relier" data-regler="compte-ouvrir" data-id="+${esc(genre)}">${ICON.plus}Ajouter un compte</button>`;
   return `<section class="bloc"><h4>${esc(c.nom)}<small>${esc(c.agent)}</small></h4>${lus.filter((x) => x.genre === genre).map(raccordHtml).join('')}${plus}</section>`;
 }

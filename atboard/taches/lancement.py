@@ -112,7 +112,14 @@ def avec_fichiers(name, message, chemins):
 def exiger_programme(account):
     connu = connecteurs.CONNECTEURS[comptes.connecteur(account)]
     if not systeme.pret(account):
-        raise Echec(f"{connu.agent} n'est pas installé sur cette machine ({connu.installer})")
+        raise Echec(f"{connu.agent} n'est pas installé sur cette machine" + (f" ({connu.installer})" if connu.installer else ""))
+
+
+def exiger_crochet():
+    """Claude Code demande le worktree d'une tâche à l'outil, par un crochet que l'installation pose si un compte Claude peut servir. Un
+    compte ajouté depuis sur une machine qui n'en avait pas : sans lui, Claude Code ferait son worktree ailleurs, et rien ne le suivrait."""
+    if reglages.INSTALLE and not any(worktrees.CROCHET in commun.lire(f"{reglages.MAIN}/.claude/{nom}") for nom in ("settings.json", "settings.local.json")):
+        raise Echec(f"{reglages.MAIN} n'a pas encore le crochet qui donne son worktree à Claude Code : relance l'installation d'Atboard (install.sh --config {reglages.CONFIG})")
 
 
 def lancer_agent(name, path, account, message, modele=None, effort=None, neuve=True):
@@ -126,10 +133,11 @@ def lancer_agent(name, path, account, message, modele=None, effort=None, neuve=T
 
 def lancer_tache(name, prompt, account, modele, effort):
     """Le worktree et la session d'une tâche neuve ; rend le worktree. Echec, ou l'erreur de git, si elle n'est pas partie."""
+    exiger_programme(account)  # avant le worktree : rien ne reste d'une tâche qui ne peut pas partir
     if comptes.est_claude(account):
+        exiger_crochet()
         launch_hidden(name, reglages.MAIN, [reglages.CLAUDE, "-w", name, "--remote-control", name, "-n", name, *attente.reglage_session(name), *reglage(account, modele, effort), prompt], account)
         return attendre_worktree(name)
-    exiger_programme(account)  # avant le worktree : rien ne reste d'une tâche qui ne peut pas partir
     path, branch = worktrees.create_worktree(name)
     registre.reg_write(name, {"nom": name, "chemin": path, "branche": branch, "cree": commun.now_iso(), "compte": account})
     lancer_agent(name, path, account, prompt, modele, effort)
@@ -176,7 +184,7 @@ def _niveaux():
     return (
         "Si le propriétaire ne dit pas jusqu'où aller, choisis le plus léger qui convient. Une question, une analyse : réponds ici, sans commit "
         "ni PR. Un petit changement sûr : un commit sur ta branche, poussé (git push -u origin HEAD), sans PR ; le propriétaire le pose sur "
-        "main depuis la page. Un changement plus gros ou risqué : une PR (gh pr create --draft tant que ce n'est pas fini, gh pr ready "
+        f"{reglages.BRANCHE} depuis la page. Un changement plus gros ou risqué : une PR (gh pr create --draft tant que ce n'est pas fini, gh pr ready "
         f"ensuite), puis attends sa CI ({commande()} pr-attendre). S'il complète une PR déjà ouverte, rejoins-la avant de rien changer "
         f"({commande()} rejoindre <numéro>) au lieu d'en ouvrir une autre."
     )
@@ -191,12 +199,12 @@ def accueil(name, account=reglages.COMPTE_DEFAUT, titre=""):
     rien du projet, dont il ne suppose ni les règles ni les commandes. Son nom est donné (`titre`), ou à donner une fois. Son
     début, jusqu'au premier point, est ce que la conversation reconnaît pour ne montrer que les mots du propriétaire
     (conversations/transcription.py) : seul le nom de la commande y varie d'une installation à l'autre."""
-    regles = "" if comptes.est_claude(account) else tour.REGLES
+    regles = "" if comptes.est_claude(account) else tour.regles()
     nom = f" Elle s'appelle « {titre} », du début à la fin : si elle a sa PR, donne-lui ce nom, sous la forme que veut le projet." if titre else ""
     decrire = '"<une phrase>"' if titre else '"<titre précis, qui ne changera plus>" "<une phrase>"'
     return (
         f"(Tâche « {name} », lancée par `{reglages.NOM} tache`. Tu travailles dans ton worktree, sur la branche tache/{name} du projet, "
-        f"jamais sur main. {_niveaux()} {ESSAIS} Le propriétaire fusionne, jamais toi.{nom} {regles}Les règles que le projet se donne "
+        f"jamais sur {reglages.BRANCHE}. {_niveaux()} {ESSAIS} Le propriétaire fusionne, jamais toi.{nom} {regles}Les règles que le projet se donne "
         f"passent avant celles-ci. Pour commencer, dis ce que tu fais : {commande()} decrire {decrire}.)"
     )
 
@@ -207,13 +215,13 @@ def contexte(name, branch, pr, path, titre="", rejointe=None):
     `rejointe` : {numero, branche} de la PR d'une autre tâche, à laquelle celle-ci contribue (taches/rejoindre.py)."""
     numero = pr["number"] if pr else rejointe["numero"] if rejointe else None
     where = f"branche {branch}" + (f", PR #{numero}" if numero else "") + (f", nommée « {titre} »" if titre else "")
-    look = f"gh pr view {numero} --comments, puis {commande()} pr-attendre {numero}" if numero else "git log origin/main..HEAD et git status"
+    look = f"gh pr view {numero} --comments, puis {commande()} pr-attendre {numero}" if numero else f"git log {reglages.ORIGINE}..HEAD et git status"
     if pr:
-        suite = "Tout passe par cette branche et sa PR, jamais par main"
+        suite = f"Tout passe par cette branche et sa PR, jamais par {reglages.BRANCHE}"
     elif rejointe:
-        suite = f"Cette PR est celle d'une autre tâche, à laquelle tu contribues : pousse par git push origin HEAD:{rejointe['branche']}, jamais sur main"
+        suite = f"Cette PR est celle d'une autre tâche, à laquelle tu contribues : pousse par git push origin HEAD:{rejointe['branche']}, jamais sur {reglages.BRANCHE}"
     else:
-        suite = f"{_niveaux()} Rien ne va sur main par toi"
+        suite = f"{_niveaux()} Rien ne va sur {reglages.BRANCHE} par toi"
     return (f"Tu reprends la tâche « {name} » ({where}), dans son worktree {path}. Commence par voir où elle en est : {look}. "
             f"{suite} ; le propriétaire fusionne, et les règles que le projet se donne passent avant celles-ci.")  # fmt: skip
 

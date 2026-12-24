@@ -73,7 +73,8 @@ def read_claude_usage(account, limit=45):
     dossier = systeme.dossier_claude(account)  # None : le dossier que Claude Code prend de lui-même
     profile = [f"--setenv=CLAUDE_CONFIG_DIR={dossier}"] if dossier else []
     done = subprocess.run(["systemd-run", f"--unit={UNITE.format(account)}", "--collect", "--quiet", "--pipe", "--wait", f"--slice={reglages.SLICE}",
-                           "-p", f"RuntimeMaxSec={limit}", "-p", "MemoryMax=700M", "-p", "WorkingDirectory=/run", f"--setenv=HOME={reglages.DOMICILE}", *profile,
+                           "-p", f"RuntimeMaxSec={limit}", "-p", "MemoryMax=700M", "-p", "WorkingDirectory=/run", f"--setenv=HOME={reglages.DOMICILE}",
+                           f"--setenv=PATH={os.path.dirname(reglages.CLAUDE)}:/usr/local/bin:/usr/bin:/bin", *profile,
                            reglages.CLAUDE, "-p", "/usage", "--output-format", "json", "--no-session-persistence"],
                           capture_output=True, text=True, timeout=limit + 15, stdin=subprocess.DEVNULL)  # fmt: skip
     return str(json.loads(done.stdout).get("result") or "") if done.returncode == 0 else ""

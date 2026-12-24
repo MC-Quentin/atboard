@@ -138,7 +138,7 @@ _REGLAGES = {}  # {compte: (date du fichier, ce qu'il dit de la fenêtre)}
 
 
 def _reglages(compte):
-    fichier = os.path.join(reglages.PROFILS.get(compte) or reglages.PROFILS[reglages.COMPTE_CLAUDE], "settings.json")
+    fichier = os.path.join(reglages.PROFILS.get(compte) or reglages.PROFILS.get(reglages.COMPTE_CLAUDE) or reglages.CLAUDE_NATIF, "settings.json")
     try:
         date = os.stat(fichier).st_mtime_ns
     except OSError:

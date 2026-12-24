@@ -89,12 +89,17 @@ def claude(debut, fin):
 def automatismes(debut, fin):
     """Ce qui tourne sans conversation enregistrée. ({compte: compteurs} du point quotidien, compteurs des relectures de Codex,
     {compte: {modèle: compteurs}} des autres relectures : par compte puis par modèle, comme une session). Une ligne au nom
-    d'un compte qui n'est plus de l'installation : le point quotidien va au premier compte Claude, une relecture ne se range nulle part."""
+    d'un compte qui n'est plus de l'installation : le point quotidien va au premier compte Claude, s'il y en a un ; une relecture ne se
+    range nulle part."""
     briefs, relectures = collections.defaultdict(collections.Counter), collections.Counter()
-    chatgpt = les_comptes.de(connecteurs.CHATGPT)
-    par_compte = {compte: collections.defaultdict(collections.Counter) for compte in les_comptes.tous() if compte not in chatgpt}
+    ici, chatgpt = les_comptes.tous(), les_comptes.de(connecteurs.CHATGPT)
+    par_compte = {compte: collections.defaultdict(collections.Counter) for compte in ici if compte not in chatgpt}
     for tache, compte, quand, appels in journaux.automatismes():
         if not debut.timestamp() <= quand < fin.timestamp():
+            continue
+        if tache == 'brief' and compte not in ici:
+            compte = reglages.COMPTE_CLAUDE
+        if not compte:
             continue
         if tache != 'brief' and compte in par_compte:
             for a in appels:
@@ -102,7 +107,7 @@ def automatismes(debut, fin):
             continue
         if tache != 'brief' and compte not in chatgpt:
             continue
-        c = briefs[compte if compte in reglages.PROFILS else reglages.COMPTE_CLAUDE] if tache == 'brief' else relectures
+        c = briefs[compte] if tache == 'brief' else relectures
         c['executions'] += 1
         for a in appels:
             lus, _, _, relus, ecrits = a.nombres
@@ -128,7 +133,8 @@ def codex(debut, fin):
 
 def resume(jour):
     """{jour, claude: {« Nom (abonnement) »: compteurs}, autres: {« Nom (abonnement) »: jetons}, codex: {sessions, relectures}} ;
-    `autres` (Mistral, Gemini) seulement s'ils ont servi, `codex` seulement s'il y a un compte ChatGPT."""
+    `autres` (Mistral, Gemini, connecteurs déclarés, et le point quotidien rédigé par un compte qui n'est pas à Claude) seulement
+    s'ils ont servi, `codex` seulement s'il y a un compte ChatGPT."""
     debut, fin = fenetre(jour)
     sessions = claude(debut, fin)
     comptes = collections.defaultdict(lambda: {'sessions': 0, 'requetes': 0, 'jetons_traites': 0, 'sortie': 0,
@@ -165,10 +171,13 @@ def resume(jour):
             'cout_par_modele_usd': {k: round(v, 2) for k, v in c['usd_par_modele'].most_common()},
             **({'cout_inconnu': sorted(c['sans_prix'])} if c['sans_prix'] else {}),
         }
-    for compte, b in briefs.items():
-        out['claude'][f'Point quotidien ({reglages.NOMS_COMPTES[compte]})'] = {
-            'executions': b['executions'], 'jetons_traites': b['jetons_traites'], 'cout_usd_api': round(b['usd'], 2)}
     autres = {nom_de(nom): {k: comptes[nom][k] for k in ('sessions', 'requetes', 'jetons_traites')} for nom in les_comptes.autres() if nom in comptes}
+    for compte, b in briefs.items():
+        dit = {'executions': b['executions'], 'jetons_traites': b['jetons_traites']}
+        if les_comptes.est_claude(compte):
+            out['claude'][f'Point quotidien ({les_comptes.nom(compte)})'] = {**dit, 'cout_usd_api': round(b['usd'], 2)}
+        else:  # sans coût : l'outil ne connaît les prix que de Claude
+            autres[f'Point quotidien ({les_comptes.nom(compte)})'] = dit
     if autres:
         out['autres'] = autres
     if les_comptes.de(connecteurs.CHATGPT):

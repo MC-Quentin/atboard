@@ -7,7 +7,7 @@ import { render } from './cartes.js';
 import { AP, asked, D, poserAP, poserAskedMin } from './etat.js';
 import { closeSheet } from './fiche.js';
 import { ICON } from './icones.js';
-import { APERCU, APP, STEPS, cle } from './reglages.js';
+import { APERCU, APP, BRANCHE, cle, STEPS } from './reglages.js';
 import { post, schedule } from './reseau.js';
 import { rel, short } from './textes.js';
 
@@ -138,7 +138,7 @@ export function voirHtml(sha, cls = '', mot = 'Voir', oeil = true) {
 }
 
 export function voirButton(sha, label) { // '' : rien à ouvrir ici
-  if (sha === D.main.locale) return APP ? `<a class="btn" href="${esc(APP)}/__vue/main">${ICON.eye}Ouvrir main</a>` : '';
+  if (sha === D.main.locale) return APP ? `<a class="btn" href="${esc(APP)}/__vue/main">${ICON.eye}Ouvrir ${BRANCHE}</a>` : '';
   if (!APERCU) return '';
   if (plusieurs()) return voirHtml(sha);
   if (isPreviewed(sha)) return `<button class="btn" data-ouvrir="${esc(AP.sha)}">${ICON.eye}Ouvrir l'aperçu</button>`;

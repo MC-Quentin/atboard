@@ -88,7 +88,8 @@ class Comptes(Remplace):
 
     def test_claude_code_se_reconnait_a_son_programme(self):
         self.remplacer(reglages, "CLAUDE", "/x/outils/claude-code")
-        self.assertEqual([systeme.est_claude(p) for p in ("claude", "/x/bin/claude", "/x/outils/claude-code", "node", "/x/claude-code", "")], [True, True, True, False, False, False])
+        self.assertEqual([systeme.est_claude(p) for p in (["claude"], ["/x/bin/claude", "-p"], ["/x/outils/claude-code"], ["node", "/n/bin/claude", "-w"], ["node"], ["cat", "/x/claude"], ["/x/claude-code"], [])],
+                         [True, True, True, True, False, False, False, False])  # fmt: skip
 
     @unittest.skipUnless(os.path.isdir("/proc/self") and shutil.which("sleep"), "ni /proc, ni sleep")
     def test_les_sessions_vivantes_et_leur_compte(self):

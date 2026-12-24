@@ -40,7 +40,8 @@ SOURCE = "source.json"  # d'où vient cette version : ce qui permet à la page d
 DATEE = re.compile(r"^\d{8}-\d{6}")
 GARDEES = 3
 MINUTEURS = ("sync-main", "suivi-pr", "jetons", "menage")  # activés ici
-A_LA_DEMANDE = ("brief", "bilan", "relecture")  # posés ; ils parlent dans Discord, ou font relire Codex : au propriétaire de les activer
+A_LA_DEMANDE = ("brief", "bilan", "relecture")  # posés ; ils parlent dans Discord et dépensent des jetons : au propriétaire de les activer
+CONNEXIONS = {connecteurs.CHATGPT: "codex login", connecteurs.MISTRAL: "vibe --setup", connecteurs.GEMINI: "agy login"}  # Claude Code : `claude`, puis /login
 REPONSE = 10  # secondes laissées à un service redémarré pour répondre
 PAGE, RELEVE = reglages.PAGE_UNITE, reglages.MACHINE_UNITE
 
@@ -303,23 +304,23 @@ def _github(m):
 def _rappels(m, avec_nginx):
     """Ce qui reste au propriétaire : ses comptes, que personne d'autre ne peut connecter, et ce que l'installation n'active pas."""
     m.titre("À faire toi-même : l'installation ne lit ni ne pose aucun identifiant")
-    for compte in reglages.PROFILS:
-        dossier = reglages.PROFILS[compte]
-        avec = "" if dossier == reglages.CLAUDE_NATIF else f"CLAUDE_CONFIG_DIR={dossier} "
-        m.dit(f"· Claude Code, compte « {compte} » : `cd {reglages.MAIN} && {avec}claude` ; accepte de faire confiance au dossier, puis /login s'il n'est pas connecté")
-    m.dit("  Claude Code demande cette confiance une fois par dossier et par compte : sans elle, aucune tâche ne part")
-    for compte in comptes.autres():
+    for compte in comptes.tous():
         connu = connecteurs.CONNECTEURS[comptes.connecteur(compte)]
         avec = "".join(f"{k}={v} " for k, v in systeme.variables(compte).items())
-        geste = {connecteurs.CHATGPT: "codex login", connecteurs.MISTRAL: "vibe --setup", connecteurs.GEMINI: "agy login"}[comptes.connecteur(compte)]
-        m.dit(f"· {connu.agent}, compte « {compte} » (facultatif) : `{avec}{geste}`")
+        if comptes.est_claude(compte):
+            m.dit(f"· Claude Code, compte « {compte} » : `cd {reglages.MAIN} && {avec}claude` ; accepte de faire confiance au dossier, puis /login s'il n'est pas connecté")
+        else:
+            geste = CONNEXIONS.get(comptes.connecteur(compte)) or connu.lignes.connexion or connu.programme
+            m.dit(f"· {connu.agent}, compte « {compte} » : `{avec}{geste}`")
+    if reglages.PROFILS:
+        m.dit("  Claude Code demande cette confiance une fois par dossier et par compte : sans elle, aucune de ses tâches ne part")
     m.dit("· GitHub : `gh auth login`")
     m.dit("  ou, une fois la page ouverte : son bouton « Réglages » les connecte sans terminal")
     if reglages.ACCES_MODE == "proprietaire" and not reglages.CHEZ:
         m.dit(f"· le mot de passe de la page : `{os.path.basename(reglages.ATBOARD)} acces` (personne n'entre tant qu'il n'est pas choisi ; la même commande le change)")
     m.titre("À savoir")
     m.dit(f"· la page : {reglages.ADRESSE_PAGE}" + ("" if avec_nginx else f" — celle de {reglages.CHEZ}, où l'on choisit le projet : ni adresse, ni nginx, ni accès à régler ici" if reglages.CHEZ else " — nginx n'a pas été touché : `--nginx` rend, vérifie et pose sa configuration"))
-    m.dit("· posés, pas activés (ils parlent dans Discord, ou font relire Codex) : " + ", ".join(f"`systemctl enable --now {unite(nom)}.timer`" for nom in A_LA_DEMANDE))
+    m.dit("· posés, pas activés (ils parlent dans Discord, et prennent sur le quota d'un compte) : " + ", ".join(f"`systemctl enable --now {unite(nom)}.timer`" for nom in A_LA_DEMANDE))
     plafond = (m.lire(f"{reglages.CGROUPS}/{reglages.SLICE}/memory.max") or "max").strip()
     if plafond == "max":
         m.dit(f"· {reglages.SLICE} n'a pas de plafond de mémoire : `systemctl set-property {reglages.SLICE} MemoryHigh=… MemoryMax=…` garde la machine debout quand les agents s'emballent")

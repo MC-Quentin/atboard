@@ -23,14 +23,18 @@ domaine = "example.org"       # la page est TOUJOURS à https://dev.<domaine> ; 
 #worktrees = "/srv/projet-worktrees"
 # « compte/depot » sur GitHub. Vide : `gh` le lit dans l'adresse d'`origin`, et install.sh dit ce qu'il y trouve.
 #github = ""
+# La branche principale du dépôt, d'où partent les tâches et où reviennent leurs PR : "master", "trunk"…
+#branche = "main"
+# Où le dépôt écrit ses règles pour les agents : ce qu'une tâche et une relecture lisent d'abord, s'ils y sont.
+#regles = ["AGENTS.md", "CLAUDE.md", "GEMINI.md"]
 
-# Un compte = un abonnement (Claude, ChatGPT, Mistral, Gemini) et le dossier où son programme range ce qui est à lui. Le premier
-# écrit est celui par défaut ; son nom : une minuscule, puis des minuscules ou des chiffres ; pas « codex » ni « github ».
-# On s'y connecte SOI-MÊME, une fois, de la page (« Réglages ») ou d'un terminal. Atboard ne lit ni ne garde aucun identifiant.
-# Un compte s'ajoute aussi depuis la page, sans toucher à ce fichier.
+# Un compte = un abonnement et le dossier où son programme range ce qui est à lui. Il en faut un, chez l'agent que tu veux ; aucun
+# n'est obligatoire. Le premier écrit est celui par défaut ; son nom : une minuscule, puis des minuscules ou des chiffres ; pas
+# « codex » ni « github ». On s'y connecte SOI-MÊME, une fois, de la page (« Réglages ») ou d'un terminal. Atboard ne lit ni ne garde
+# aucun identifiant. Un compte s'ajoute aussi depuis la page, sans toucher à ce fichier.
 [comptes.principal]
-# À qui est ce compte : "claude" (Claude Code), "chatgpt" (Codex), "mistral" (Vibe) ou "gemini" (Antigravity).
-#connecteur = "claude"
+# À qui il est : "claude" (Claude Code), "chatgpt" (Codex), "mistral" (Vibe), "gemini" (Antigravity), ou un connecteur déclaré plus bas.
+connecteur = "claude"
 # Trois lettres ou chiffres au plus : le compte, tel que la page le montre partout. Vide : tiré de son nom.
 #sigle = "Pri"
 # Le dossier de son programme pour ce compte (CLAUDE_CONFIG_DIR, CODEX_HOME, VIBE_HOME ; un dossier personnel pour Antigravity).
@@ -60,8 +64,27 @@ domaine = "example.org"       # la page est TOUJOURS à https://dev.<domaine> ; 
 #   [comptes.mistral]
 #   connecteur = "mistral"
 
+# Un autre agent que ces quatre-là se déclare : Atboard lance son programme avec les arguments écrits ici, un lancement par message, et
+# montre ce qu'il écrit comme sa réponse. Ses comptes s'écrivent ensuite comme les autres (`connecteur = "interne"`).
+# Entre accolades, ce qu'Atboard remplit : {message}, {modele}, {effort}, {fil} (la conversation à reprendre), {tache} (son nom) et
+# {dossier} (son worktree). Un argument dont la valeur manque s'en va, avec l'option qui le précède.
+# Ce que l'agent a le droit de faire se dit dans ces arguments : `autonomie` ne le règle pas. Jamais une clé d'API ici : elle reste
+# là où le programme la range.
+#   [connecteurs.interne]
+#   nom = "Interne"                       # ce que la page affiche
+#   agent = "Mon agent"                   # le nom du programme
+#   programme = "mon-agent"               # sa commande, ou son chemin
+#   commencer = ["run", "--model", "{modele}", "{message}"]          # le premier message d'une tâche
+#   reprendre = ["run", "--session", "{fil}", "{message}"]           # les suivants ; absent : il ne se souvient de rien
+#   relire = ["run", "--read-only", "{message}"]                     # lire sans rien changer ; absent : il ne relit pas les PR
+#   fil = 'session: (\S+)'                # ce qui reconnaît sa conversation dans ce qu'il écrit ; absent : `reprendre` s'en passe
+#   dossier = ".mon-agent"                # le dossier qu'il prend de lui-même, dans le dossier personnel
+#   variable = "MON_AGENT_HOME"           # ce qui lui en donne un autre, pour un second compte ; absent : HOME
+#   connexion = "mon-agent login"         # ce que tu tapes pour t'y connecter
+#   installer = "https://example.org/mon-agent"      # la page qui dit comment l'installer
+
 [machine]
-# Le dossier personnel du compte qui fait tourner l'outil : Claude Code et Codex y rangent leurs journaux.
+# Le dossier personnel du compte qui fait tourner l'outil : les programmes des agents y rangent ce qui est à eux.
 #domicile = "/root"
 # Le groupe de nginx : lui seul joint les sockets de la page et du relevé de la machine.
 #groupe_socket = "www-data"
@@ -69,7 +92,7 @@ domaine = "example.org"       # la page est TOUJOURS à https://dev.<domaine> ; 
 # (`systemctl set-property agents.slice MemoryHigh=… MemoryMax=…`) : la page et le relevé de la machine restent dehors,
 # pour répondre quand les agents saturent.
 #tranche = "agents.slice"
-# Le nom du carré de la machine dans le bandeau de la page : court (« VPS », « Serveur »).
+# Le nom du carré de la machine dans la bande du haut de la page : court (« VPS », « Serveur »).
 #nom = "Machine"
 # Le fuseau des minuteurs à heure fixe (le ménage de la nuit, le point quotidien) : « Europe/Paris ». Vide : l'heure de
 # la machine.
@@ -83,11 +106,10 @@ domaine = "example.org"       # la page est TOUJOURS à https://dev.<domaine> ; 
 #scripts = {}
 
 [outils]
-# Le programme de Claude Code. Vide : celui du PATH, sinon <domicile>/.local/bin/claude.
+# Le programme de chaque agent : Claude Code, Codex, Vibe (Mistral), Antigravity (Gemini). Vide : celui du PATH, sinon le plus récent des
+# endroits où il se pose d'habitude (<domicile>/.local/bin, le Node de nvm…). Seuls ceux de tes comptes servent.
 #claude = ""
-# Le programme de Codex. Vide : celui du PATH, sinon le plus récent des endroits où il se pose d'habitude.
 #codex = ""
-# Ceux de Mistral (Vibe) et de Gemini (Antigravity). Vides : celui du PATH, sinon <domicile>/.local/bin.
 #vibe = ""
 #agy = ""
 # La commande `atboard` de cette installation : un lien vers la version en service. Une seconde installation sur la
@@ -95,8 +117,9 @@ domaine = "example.org"       # la page est TOUJOURS à https://dev.<domaine> ; 
 #commande = "/usr/local/bin/atboard"
 
 [codex]
-# Le compte ChatGPT déjà connecté dans ~/.codex, sans table à lui : son identifiant est « codex ».
-#actif = true                 # il relit des PR, fait des tâches et son quota se montre, si Codex est installé
+# Le compte ChatGPT que Codex tient dans ~/.codex, sans table à lui : son identifiant est « codex ». Il n'existe que là où Codex est
+# installé.
+#actif = true                 # il fait des tâches, relit des PR, et son quota se montre
 #abonnement = "ChatGPT"       # ce que la page en dit
 #modeles = []                 # les modèles proposés, le premier d'abord ; vide : ceux que Codex annonce pour ce compte
 #autonomie = "prudente"       # comme pour un autre compte (plus haut)
@@ -206,6 +229,10 @@ domaine = "example.org"       # la page est TOUJOURS à https://dev.<domaine> ; 
 # Ce que le projet ajoute aux consignes du relecteur (ses règles, son modèle de menace) : un fichier texte de son dépôt,
 # chemin relatif, lu au commit relu.
 #consignes = ""
+# Le compte qui relit quand on n'en choisit pas (son nom ; « codex » pour celui de [codex]), et chaque nuit si ce minuteur est activé.
+# Vide : un compte d'un autre connecteur que celui par défaut, s'il y en a un, car un autre modèle voit ce que l'auteur n'a pas vu.
+#relecteur = ""
+#delai = 1800                 # secondes ; au-delà, un relecteur est arrêté, et la relecture ratée
 
 [outil]
 # Pour un projet dont le DÉPÔT décrit sa propre installation d'Atboard (ses réglages, ses modules, un installateur qui
@@ -232,6 +259,7 @@ domaine = "example.org"       # la page est TOUJOURS à https://dev.<domaine> ; 
 # table [discord.salons].
 #salons = {}
 #env = "/etc/atboard/atboard.discord.env"   # DISCORD_BOT_TOKEN=…, lisible du seul compte de l'outil
+#compte = ""                  # le compte qui rédige le point quotidien ; vide : celui par défaut
 
 [chemins]
 # Où l'outil se pose et ce qu'il écrit. Presque tout porte le préfixe : rien à régler pour une seconde installation.

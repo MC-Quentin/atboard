@@ -25,7 +25,7 @@ def hors_verrou(procs, fils, pris):
         connu = processus.outil(nom, args)
         if connu and connu[0] == "serveur" and not p.cgroup.startswith(sessions):
             continue  # un serveur de développement que tient une unité de la machine : un service, pas un traitement
-        if not connu and p.mo >= 400 and p.cgroup.startswith(sessions) and not processus.est_agent(nom, args):
+        if not connu and p.mo >= 400 and p.cgroup.startswith(sessions) and not processus.est_agent(p, nom, procs):
             connu = "autre", (nom or p.nom)[:40]
         if connu:
             racines[pid] = connu

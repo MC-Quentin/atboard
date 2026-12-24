@@ -5,6 +5,7 @@ import { coutTexte } from './conso.js';
 import { D } from './etat.js';
 import { closeSheet } from './fiche.js';
 import { ICON } from './icones.js';
+import { BRANCHE } from './reglages.js';
 import { lastSeen } from './reseau.js';
 import { cap, dayKey, dayLabel, dayMonth, hhmm, parseSubj, plural, short, titleOf } from './textes.js';
 import { computeLayout, DAY, dessiner, etaler, graphWidth, nodeSvg, PAD, PLI, ROW, TRAIT, traitHtml, X } from './trace.js';
@@ -22,7 +23,7 @@ const apercuDans = (s) => isPreviewed(s) || (L.dedans.get(s) || []).some(isPrevi
 function rowTags(r, flat) {
   const c = r.c, heads = L.lignes.has(c.s) ? [] : L.heads.get(c.s) || []; // la ligne d'une PR dit déjà son nom
   let tags = '';
-  if (c.s === D.main.locale) tags += '<span class="tag ver">main</span>';
+  if (c.s === D.main.locale) tags += `<span class="tag ver">${BRANCHE}</span>`;
   else if (c.s === D.main.tete) tags += '<span class="tag ver">GitHub</span>';
   for (const h of heads) tags += h.cle ? `<button class="tag" data-mise="${esc(h.cle)}" style="--c:${h.c || 'var(--grey)'}">${esc(h.texte)}</button>` : `<span class="tag" style="--c:${h.c || 'var(--grey)'}">${esc(h.texte)}</span>`;
   if (apercuDans(c.s)) tags += '<span class="tag live">aperçu</span>';
@@ -41,7 +42,7 @@ function rowHtml(r, i, flat) { // `flat` : un résultat de recherche, qui porte 
   const svg = flat && !aPart() ? `<svg width="${PAD * 2}" height="${ROW}" aria-hidden="true">${nodeSvg(r, PAD, ROW / 2, head, apercuDans(c.s))}</svg>` : '';
   const fresh = (lastSeen && c.t > lastSeen ? ' nouveau' : '') + (!flat && estHors(c) ? ' hors' : ''), f = L.fusions.get(c.s), q = f || L.lignes.get(c.s);
   if (q) { // la ligne d'une PR passée ; dans l'arbre, la toucher montre ses commits, la retoucher les range
-    const cle = 'pr:' + num(q.numero), pli = !flat && num(q.commits) > 0, quoi = `#${num(q.numero)} ${f ? 'fusionnée<span class="dans"> dans main</span>' : q.etat === 'MERGED' ? 'fusionnée' : 'fermée'}`;
+    const cle = 'pr:' + num(q.numero), pli = !flat && num(q.commits) > 0, quoi = `#${num(q.numero)} ${f ? `fusionnée<span class="dans"> dans ${BRANCHE}</span>` : q.etat === 'MERGED' ? 'fusionnée' : 'fermée'}`;
     return `<div class="row fusion${fresh}" style="--c:${L.color[cle] || 'var(--grey)'}" role="listitem" tabindex="0" data-i="${i}"${pli ? ` data-mise="${cle}" aria-expanded="${!!mise && mise.cle === cle}"` : ''}>${svg}
     <div class="txt"><div class="subj">${esc(parseSubj(q.titre).text)}</div>
     <div class="meta2"><span>${flat ? dayMonth(c.t) + ' ' : ''}${hhmm(c.t)}</span>${pli ? `<span class="quoi">${quoi}</span>` : `<button class="quoi" data-mise="${cle}">${quoi}</button>`}<span class="nb">${plural(num(q.commits), 'commit')}${q.jetons ? ` · ${coutTexte(q.jetons)}` : ''}${pli ? ICON.bas : ''}</span>${rowTags(r, flat)}</div></div></div>`;

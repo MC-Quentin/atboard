@@ -62,7 +62,7 @@ def evenements(prs, suivi):
             annonces.dire("taches", f"🆕 PR {lien} ({pr['headRefName']}), {etat} — {pr['url']}")
             continue
         if avant["etat"] == "OPEN" and pr["state"] == "MERGED":
-            annonces.dire("taches", f"✅ PR {lien} fusionnée dans main.")
+            annonces.dire("taches", f"✅ PR {lien} fusionnée dans {reglages.BRANCHE}.")
         elif avant["etat"] == "OPEN" and pr["state"] == "CLOSED":
             annonces.dire("taches", f"✖ PR {lien} fermée sans fusion.")
         elif pr["state"] == "OPEN":

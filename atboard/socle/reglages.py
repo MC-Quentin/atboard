@@ -40,6 +40,11 @@ def table(contenu, section):
     return trouve if isinstance(trouve, dict) else {}
 
 
+def branche_valide(nom):
+    """Un nom de branche que git accepte, et que rien n'interprète : il s'écrit dans des commandes, un crochet et des unités."""
+    return isinstance(nom, str) and bool(re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_./-]{0,100}", nom)) and ".." not in nom and not nom.endswith(("/", ".", ".lock"))
+
+
 def prefixe_de(contenu):
     ecrit = contenu.get("prefixe")
     return ecrit if isinstance(ecrit, str) and re.fullmatch(r"[a-z][a-z0-9-]{0,30}", ecrit) else "atboard"
@@ -132,6 +137,11 @@ WT_FALLBACK = MAIN + "/.claude/worktrees"
 WT_RACINES = (WT_ROOT, WT_FALLBACK)
 WT_PREFIXES = tuple(racine + "/" for racine in WT_RACINES)
 DEPOT_GITHUB = _lu("projet", "github", "")  # « compte/depot » : install.sh le lit dans l'adresse d'`origin` s'il manque
+_branche = _lu("projet", "branche", "main")  # la branche principale du dépôt : les tâches en partent, et y reviennent
+BRANCHE = _branche if branche_valide(_branche) else "main"
+ORIGINE = "origin/" + BRANCHE  # la même, telle que GitHub l'a
+# Où le dépôt écrit ses règles pour un agent : ce qu'on lui dit de lire d'abord, s'il ne les lit pas de lui-même.
+REGLES = tuple(x for x in _lu("projet", "regles", ["AGENTS.md", "CLAUDE.md", "GEMINI.md"]) if isinstance(x, str) and x.strip())
 # Le dossier personnel du compte qui fait tourner l'outil : c'est là que Claude Code et Codex rangent leurs journaux.
 DOMICILE = _lu("machine", "domicile", os.path.expanduser("~")).rstrip("/") or "/root"
 try:
@@ -183,12 +193,14 @@ DOCKER = _lu("chemins", "docker", "/var/lib/docker").rstrip("/") + "/containers"
 
 # ── Les comptes et leurs sessions ──────────────────────────────────────────────────────────────
 
-# Chacun se connecte LUI-MÊME à son programme (Claude Code, Codex, Vibe, Antigravity) : l'outil ne lit ni ne garde aucun identifiant.
+# Chacun se connecte LUI-MÊME à son programme (Claude Code, Codex, Vibe, Antigravity…) : l'outil ne lit ni ne garde aucun identifiant.
 # Un compte = un dossier de ce programme (socle/connecteurs.py) ; ce qui se demande d'un compte, quel qu'il soit : socle/comptes.py.
-CLAUDE = _lu("outils", "claude", "") or shutil.which("claude") or f"{DOMICILE}/.local/bin/claude"
+CONNECTEURS_REFUSES = connecteurs.declarer(_section("connecteurs"))  # {nom: pourquoi} des connecteurs déclarés qui ne peuvent pas servir (install.sh le dit)
 CLAUDE_NATIF = f"{DOMICILE}/.claude"  # le dossier que Claude Code prend sans qu'on lui dise rien
-PROGRAMMES = {connecteurs.CHATGPT: _lu("outils", "codex", ""), connecteurs.MISTRAL: _lu("outils", "vibe", ""), connecteurs.GEMINI: _lu("outils", "agy", "")}  # vide : cherché (socle/systeme.py)
-CODEX_ACTIF = _lu("codex", "actif", True)  # le compte ChatGPT que `~/.codex` tient déjà : il relit des PR et son quota se montre, si Codex est installé
+# Le programme de chaque connecteur ; vide : cherché (connecteurs.chercher). Celui d'un connecteur déclaré est dans sa table.
+PROGRAMMES = {connecteurs.CLAUDE: _lu("outils", "claude", ""), connecteurs.CHATGPT: _lu("outils", "codex", ""), connecteurs.MISTRAL: _lu("outils", "vibe", ""), connecteurs.GEMINI: _lu("outils", "agy", "")}
+CLAUDE = PROGRAMMES[connecteurs.CLAUDE] or connecteurs.chercher(connecteurs.CLAUDE, "", DOMICILE) or f"{DOMICILE}/.local/bin/claude"
+CODEX_ACTIF = _lu("codex", "actif", True)  # le compte ChatGPT que `~/.codex` tient déjà, là où Codex est installé
 EFFORTS = connecteurs.EFFORTS
 AGENTS = STATE + "/agents"  # les conversations des agents autres que Claude, un dossier par compte (atboard/moteurs/)
 
@@ -208,16 +220,30 @@ def _lire_poses():
         return 0, {}
 
 
+def _codex_ici():
+    """Le compte de `[codex]` n'existe que là où Codex est installé : une installation qui ne s'en sert pas n'en voit rien."""
+    return CODEX_ACTIF and connecteurs.chercher(connecteurs.CHATGPT, PROGRAMMES[connecteurs.CHATGPT], DOMICILE) is not None
+
+
+def _trouve():
+    """Un fichier sans aucune table `[comptes.<nom>]` : un compte, chez le premier programme d'agent que cette machine a (ChatGPT a
+    déjà celui de `[codex]`). Sans aucun programme, aucun compte."""
+    voulus = (c for c in connecteurs.CONNECTEURS if not (c == connecteurs.CHATGPT and CODEX_ACTIF))
+    trouve = next((c for c in voulus if connecteurs.chercher(c, PROGRAMMES.get(c, ""), DOMICILE)), None)
+    return {"principal": {"connecteur": trouve}} if trouve else {}
+
+
 def poser_comptes(poses):
     """Les comptes de l'installation, tels que ses réglages et la page les disent. Chaque tableau se remplace d'un geste : un fil qui
     lisait l'ancien le finit."""
-    global COMPTES, PROFILS, COMPTE_CLAUDE, COMPTE_DEFAUT, CLAUDE_STATE, RC_CAPACITY, AUTRES, MODELES, NOMS_COMPTES, SIGLES, ABONNEMENTS, DEFAUTS_COMPTES, RELECTEURS
+    global _CODEX_VU, COMPTES, PROFILS, COMPTE_CLAUDE, COMPTE_DEFAUT, CLAUDE_STATE, RC_CAPACITY, AUTRES, MODELES, NOMS_COMPTES, SIGLES, ABONNEMENTS, DEFAUTS_COMPTES, RELECTEURS
     codex = {"abonnement": _lu("codex", "abonnement", "ChatGPT"), "modeles": _lu("codex", "modeles", []), "autonomie": _lu("codex", "autonomie", "prudente")}
-    COMPTES = connecteurs.lire(_section("comptes"), codex if CODEX_ACTIF else None, poses, DOMICILE)
+    _CODEX_VU = _codex_ici()
+    COMPTES = connecteurs.lire(_section("comptes") or _trouve(), codex if _CODEX_VU else None, poses, DOMICILE)
     claude = {nom: c for nom, c in COMPTES.items() if c.connecteur == connecteurs.CLAUDE}
-    PROFILS = {nom: c.dossier for nom, c in claude.items()}  # les comptes Claude, et leur dossier
-    COMPTE_CLAUDE = next(iter(PROFILS))  # le premier : ce que l'outil demande lui-même à Claude (le point quotidien)
-    COMPTE_DEFAUT = next((nom for nom in _section("comptes") if nom in COMPTES), COMPTE_CLAUDE)  # à qui va une tâche, sans choix : le premier du fichier
+    PROFILS = {nom: c.dossier for nom, c in claude.items()}  # les comptes Claude, et leur dossier ; peut-être aucun
+    COMPTE_CLAUDE = next(iter(PROFILS), "")  # le premier : à qui est un `~/.claude` que rien ne nomme ; « » sans compte Claude
+    COMPTE_DEFAUT = next(iter(COMPTES), "")  # à qui va une tâche, sans choix : le premier écrit ; « » : aucun compte encore
     # Ce que Claude Code note de lui-même pour un compte (quota, réglages) : à côté du dossier natif, dans les autres.
     CLAUDE_STATE = {nom: f"{DOMICILE}/.claude.json" if dossier == CLAUDE_NATIF else f"{dossier}/.claude.json" for nom, dossier in PROFILS.items()}
     # Sessions ouvertes depuis l'app Claude (bin/atboard-rc) ; 0 : aucune, ce compte n'a pas de serveur ici.
@@ -228,19 +254,23 @@ def poser_comptes(poses):
     SIGLES = {nom: c.sigle for nom, c in COMPTES.items()}  # le même, en trois caractères
     ABONNEMENTS = {"codex": _lu("codex", "abonnement", "ChatGPT"), **{nom: c.abonnement for nom, c in COMPTES.items()}}
     DEFAUTS_COMPTES = {nom: c.defaut for nom, c in COMPTES.items()}  # sans choix, ce que le compte ferait : {modele, effort}
-    # Qui peut relire une PR : le compte de `[codex]` d'abord, puis chaque compte.
-    RELECTEURS = {**({"codex": "Codex"} if "codex" in COMPTES else {}),
-                  **{nom: f"{connecteurs.CONNECTEURS[c.connecteur].nom} ({c.nom})" for nom, c in COMPTES.items() if nom != "codex"}}  # fmt: skip
+    # Qui peut relire une PR, dans l'ordre où l'outil les prend sans choix : celui de `[relecture] relecteur` ; puis ceux d'un autre
+    # connecteur que le compte par défaut, car un autre modèle voit ce que l'auteur n'a pas vu (celui de `[codex]` d'abord) ; puis le reste.
+    auteur, voulu = COMPTES[COMPTE_DEFAUT].connecteur if COMPTE_DEFAUT else "", _lu("relecture", "relecteur", "")
+    ordre = sorted(COMPTES, key=lambda nom: (nom != voulu, COMPTES[nom].connecteur == auteur, nom != connecteurs.CODEX))
+    RELECTEURS = {nom: "Codex" if nom == connecteurs.CODEX else f"{connecteurs.CONNECTEURS[COMPTES[nom].connecteur].nom} ({COMPTES[nom].nom})"
+                  for nom in ordre if connecteurs.peut_relire(COMPTES[nom].connecteur)}  # fmt: skip
 
 
 def rafraichir():
-    """Relit ce que la page a réglé des comptes, s'il a changé : un service qui dure n'a pas à redémarrer pour un compte de plus."""
+    """Relit ce que la page a réglé des comptes, s'il a changé, et voit Codex arriver ou partir : un service qui dure n'a pas à
+    redémarrer pour un compte de plus."""
     global _POSES
     try:
         signe = _signe(os.stat(COMPTES_POSES)) if COMPTES_POSES else 0
     except OSError:
         signe = 0
-    if signe != _POSES:
+    if signe != _POSES or _codex_ici() != _CODEX_VU:
         _POSES, poses = _lire_poses()
         poser_comptes(poses)
 
@@ -372,11 +402,14 @@ PROPRIETAIRE = "proprietaire" if ACCES_MODE == "proprietaire" else (os.environ.g
 # {"serveur": id, "salons": {"taches": id, …}} : sans salon, rien n'est publié et rien n'échoue.
 DISCORD = {"serveur": _lu("discord", "serveur", ""), "salons": {str(k): str(v) for k, v in _lu("discord", "salons", {}).items()}}
 DISCORD_ENV = _lu("discord", "env", f"{DOSSIER_CONFIG}/{PREFIXE}.discord.env")  # DISCORD_BOT_TOKEN=…, lisible du seul compte de l'outil
+DISCORD_COMPTE = _lu("discord", "compte", "")  # celui qui rédige le point quotidien ; vide : le compte par défaut
 
 # ── La relecture ───────────────────────────────────────────────────────────────────────────────
 
 # Ce que le projet ajoute aux consignes du relecteur (ses règles, son modèle de menace) : un fichier texte de son dépôt.
 RELECTURE_CONSIGNES = _lu("relecture", "consignes", "")
+RELECTURE_DELAI = max(60, _lu("relecture", "delai", 1800))  # s : au-delà, un relecteur est arrêté, et la relecture ratée
+RELECTURE_NUIT_DELAI = max(3000, RELECTURE_DELAI)  # celle de la nuit lit souvent plusieurs commits, et personne ne l'attend
 
 # ── La machine ─────────────────────────────────────────────────────────────────────────────────
 

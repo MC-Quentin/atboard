@@ -12,8 +12,8 @@ domaine = "example.org"
 domicile = "/root"
 
 [outils]
-claude = "/root/.local/bin/claude"
 # Des programmes « installés » qui ne font rien : la page des tests est la même sur toute machine.
+claude = "/usr/bin/true"
 codex = "true"
 vibe = "true"
 agy = "true"

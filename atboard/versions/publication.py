@@ -46,7 +46,7 @@ def _attend():
     if not publiees:  # la toute première se pose à la main : rien ici ne dirait de quel numéro partir
         return None, []
     derniere = next(iter(publiees))
-    lu = nouveaute.comparer(ou, f"v{derniere}", "main")
+    lu = nouveaute.comparer(ou, f"v{derniere}", reglages.BRANCHE)
     if lu is None:
         return None, []
     tests = _tests(ou, lu["tete"]) if lu["nombre"] else "verts"
@@ -93,7 +93,7 @@ def _publier(data):
     if (data.get("version"), data.get("commit")) != (numero, vu["commit"]):
         return None, "main a changé entre-temps : relis ce que cette version emporte"
     if vu["tests"] != "verts":
-        return None, "les tests de main échouent" if vu["tests"] == "echec" else "les tests de main tournent encore"
+        return None, f"les tests de {reglages.BRANCHE} échouent" if vu["tests"] == "echec" else f"les tests de {reglages.BRANCHE} tournent encore"
     notes = "\n".join(f"- {x}" for x in sujets) + "\n"
     try:
         passe.controler(notes)

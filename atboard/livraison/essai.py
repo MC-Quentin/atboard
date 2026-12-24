@@ -45,7 +45,7 @@ def poser(tete, commit):
 
 def _enchainer(base, elements, choix):
     """(la tête obtenue, None), ou (None, (l'élément, le commit, ses fichiers en conflit)). Dans l'ordre de main."""
-    ordre = {sha: i for i, sha in enumerate(depot.brut("rev-list", "--first-parent", "--reverse", "origin/main").split())}
+    ordre = {sha: i for i, sha in enumerate(depot.brut("rev-list", "--first-parent", "--reverse", reglages.ORIGINE).split())}
     a_poser = sorted(((ordre.get(sha, -1), sha, e) for e in elements if e["cle"] in choix for sha in e["commits"]), key=lambda x: x[0])
     tete = base
     for _, sha, element in a_poser:
@@ -58,7 +58,7 @@ def _enchainer(base, elements, choix):
 
 def _manquent(etat, choix, rang, fichiers):
     """Les lignes écartées qui règlent ce conflit : une seule si elle suffit, sinon toutes celles qui touchent les mêmes fichiers avant."""
-    ordre = {sha: i for i, sha in enumerate(depot.brut("rev-list", "--first-parent", "--reverse", "origin/main").split())}
+    ordre = {sha: i for i, sha in enumerate(depot.brut("rev-list", "--first-parent", "--reverse", reglages.ORIGINE).split())}
 
     def touche(e):
         return any(ordre.get(sha, rang) < rang and set(depot.brut("diff-tree", "-r", "-z", "--name-only", f"{sha}^1", sha).split("\0")) & set(fichiers) for sha in e["commits"])
@@ -86,7 +86,7 @@ def essayer(etat, choix):
     if choix == connues:  # contenu inconnu compris : tout main est la seule chose sûre
         return {"tout": True, "commit": etat["main"], "conflit": None}
     if not etat["partiel"]:
-        raise ValueError("ici, seul tout main peut partir")
+        raise ValueError(f"ici, seul tout {reglages.BRANCHE} peut partir")
     commit, conflit = _enchainer(etat["base"], etat["elements"], choix)
     if conflit:
         element, rang, fichiers = conflit

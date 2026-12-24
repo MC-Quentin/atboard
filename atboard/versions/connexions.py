@@ -7,8 +7,8 @@ n'est lu que pour en tirer le lien, le code court et le mot de la fin ; rien n'e
 
 Une connexion abandonnée ne change rien pour Claude et pour GitHub : l'ancienne reste jusqu'à ce que la neuve réussisse. Codex,
 lui, efface la sienne dès le départ (`coupe`) : la page le dit avant. Vibe, de Mistral, ne se connecte que dans un terminal : la page
-donne la commande, et voit seulement si son fichier de clé existe. Essayé avec Claude Code 2.1.354, Codex 0.177 et gh 2.108 ;
-Antigravity et Vibe suivent leur documentation."""
+donne la commande, et voit seulement si son fichier de clé existe. D'un connecteur déclaré dans les réglages, elle donne la commande, et
+ne sait rien de plus. Essayé avec Claude Code 2.1.354, Codex 0.177 et gh 2.108 ; Antigravity et Vibe suivent leur documentation."""
 
 import json
 import os
@@ -57,9 +57,7 @@ def programme(compte):
     if compte == GITHUB:
         return shutil.which("gh"), env
     trouve = systeme.programme(genre(compte))
-    if genre(compte) != CLAUDE:  # son interpréteur est souvent à côté de lui
-        env["PATH"] = f"{os.path.dirname(trouve or '')}:{os.defpath}"
-    return trouve, {**env, **systeme.variables(compte)}
+    return trouve, {**env, "PATH": f"{os.path.dirname(trouve or '')}:{os.defpath}", **systeme.variables(compte)}  # son interpréteur est souvent à côté de lui
 
 
 def protocole():
@@ -106,14 +104,23 @@ def lire_etat(compte, code, texte):
     return {"connecte": code == 0}  # un gh d'avant `--json`
 
 
+def lignes(compte):
+    """Ce que les réglages disent du programme de ce compte ; None pour un connecteur que l'outil connaît, et pour GitHub."""
+    return None if compte == GITHUB else connecteurs.CONNECTEURS[genre(compte)].lignes
+
+
+def au_terminal(compte, commande):
+    """Cette commande, telle qu'elle se tape : avec ce qui dit au programme quel compte prendre."""
+    return " ".join([*(f"{k}={shlex.quote(v)}" for k, v in systeme.variables(compte).items()), commande])
+
+
 def etat_de_vibe(compte):
     """Vibe n'a pas de commande qui dise s'il est connecté : le fichier où il range sa clé est là, et n'est pas vide. Il n'est pas lu."""
-    dossier, dit = comptes.dossier(compte), " ".join(f"{k}={shlex.quote(v)}" for k, v in systeme.variables(compte).items())
     try:
-        la = os.stat(f"{dossier}/.env").st_size > 0
+        la = os.stat(f"{comptes.dossier(compte)}/.env").st_size > 0
     except OSError:
         la = False
-    return {"connecte": la, "commande": f"{dit} vibe --setup".strip()}
+    return {"connecte": la, "commande": au_terminal(compte, "vibe --setup")}
 
 
 def demander_etat(compte):
@@ -122,6 +129,8 @@ def demander_etat(compte):
         return {"absent": True}
     if genre(compte) == MISTRAL:
         return etat_de_vibe(compte)
+    if lignes(compte):  # son programme ne dit rien que l'outil sache lire
+        return {"inconnu": True, "commande": au_terminal(compte, lignes(compte).connexion or connecteurs.CONNECTEURS[genre(compte)].programme)}
     suite = {CLAUDE: ["auth", "status"], CHATGPT: ["login", "status"], GEMINI: ["login", "--status"], GITHUB: ["auth", "status", "--hostname", "github.com", "--json", "hosts"]}[genre(compte)]
     for essai in (suite, suite[:-2]) if compte == GITHUB else (suite,):
         fait = subprocess.run(dans_son_unite(UNITE_ETAT.format(compte), compte, env, [outil, *essai], 60), capture_output=True, text=True, timeout=75, stdin=subprocess.DEVNULL)
@@ -172,8 +181,8 @@ class Connexion:
         outil, env = programme(compte)
         if not outil:
             raise RuntimeError("ce programme n'est pas sur la machine")
-        if genre(compte) == MISTRAL:
-            raise ValueError("Mistral se connecte dans un terminal de la machine")
+        if genre(compte) == MISTRAL or lignes(compte):
+            raise ValueError(f"{connecteurs.CONNECTEURS[genre(compte)].nom} se connecte dans un terminal de la machine")
         self.compte, self.unite, self.debut = compte, UNITE.format(compte), time.monotonic()
         self.etat, self.lien, self.court, self.erreur, self.texte, self.recolle = "depart", None, None, None, "", ""
         arreter_unite(self.unite)  # ce qu'un service redémarré entre-temps aurait laissé

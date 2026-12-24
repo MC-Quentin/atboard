@@ -1,4 +1,4 @@
-"""Le dépôt principal du projet (`reglages.MAIN`) suit origin/main (un minuteur, toutes les 2 min)."""
+"""Le dépôt principal du projet (`reglages.MAIN`) suit la branche principale d'origin (un minuteur, toutes les 2 min)."""
 
 import contextlib
 import fcntl
@@ -10,7 +10,7 @@ from atboard.socle import commun, depot, reglages
 
 @contextlib.contextmanager
 def tenir(attendre):
-    """L'arbre principal à un seul : qui le ramène sur main, ou qui en installe l'outil. Faux s'il est pris (sans attendre)."""
+    """L'arbre principal à un seul : qui le ramène sur la branche principale, ou qui en installe l'outil. Faux s'il est pris (sans attendre)."""
     os.makedirs(reglages.STATE, exist_ok=True)
     with open(f"{reglages.STATE}/sync-main.lock", "w") as lock:
         try:
@@ -37,34 +37,34 @@ def alerter(cause, texte):
 
 
 def avancer():
-    """Ramène le dépôt principal (celui que sert la page du projet) sur origin/main. Jamais de rebase, de stash ni de
+    """Ramène le dépôt principal (celui que sert la page du projet) sur `reglages.ORIGINE`. Jamais de rebase, de stash ni de
     reset : avance rapide, ou fusion quand l'arbre a ses propres commits ; git refuse de lui-même
     tout ce qui toucherait un fichier modifié par une session — on réessaie au tour suivant. Si git regarde un autre dossier,
     rien n'est touché : ni ici, ni là-bas."""
     ailleurs = depot.detourne()
     if ailleurs:
         commun.dire(f"atboard : {ailleurs}. Rien n'est touché.")
-        alerter("detourne", f"{reglages.MAIN} ne suit plus origin/main : {ailleurs}.\nRien n'est touché tant que ce n'est pas réparé ; nouvel essai toutes les 2 min.")
+        alerter("detourne", f"{reglages.MAIN} ne suit plus {reglages.ORIGINE} : {ailleurs}.\nRien n'est touché tant que ce n'est pas réparé ; nouvel essai toutes les 2 min.")
         return 1
     if commun.lire(f"{reglages.STATE}/sync-main.alerte").strip() == "detourne":  # réparé : la prochaine fois se dira aussi
         os.unlink(f"{reglages.STATE}/sync-main.alerte")
-    if depot.git("symbolic-ref", "-q", "--short", "HEAD", check=False) != "main":
+    if depot.git("symbolic-ref", "-q", "--short", "HEAD", check=False) != reglages.BRANCHE:
         return 0
     if os.path.exists(f"{reglages.MAIN}/.git/MERGE_HEAD") or os.path.isdir(f"{reglages.MAIN}/.git/rebase-merge") or os.path.isdir(f"{reglages.MAIN}/.git/rebase-apply"):
         return 0
-    depot.git("fetch", "-q", "origin", "main", timeout=60)
-    local, remote = depot.git("rev-parse", "main"), depot.git("rev-parse", "origin/main")
+    depot.git("fetch", "-q", "origin", reglages.BRANCHE, timeout=60)
+    local, remote = depot.git("rev-parse", reglages.BRANCHE), depot.git("rev-parse", reglages.ORIGINE)
     if local == remote:
         return 0
     base = depot.git("merge-base", local, remote)
     if base == remote:
         return 0  # commits locaux pas encore poussés : leur auteur pousse
     if base == local:
-        done = commun.run(["git", "merge", "--ff-only", "-q", "origin/main"], check=False, quiet=True)
+        done = commun.run(["git", "merge", "--ff-only", "-q", reglages.ORIGINE], check=False, quiet=True)
     else:
-        done = commun.run(["git", "merge", "--no-edit", "-q", "origin/main"], check=False, quiet=True)
+        done = commun.run(["git", "merge", "--no-edit", "-q", reglages.ORIGINE], check=False, quiet=True)
         if done.returncode == 0:
-            pushed = commun.run(["git", "push", "-q", "origin", "main"], check=False, quiet=True, timeout=120)
+            pushed = commun.run(["git", "push", "-q", "origin", reglages.BRANCHE], check=False, quiet=True, timeout=120)
             if pushed.returncode != 0:
                 commun.dire(f"atboard : fusion faite, push refusé : {pushed.stderr.strip()[-300:]}")
         elif os.path.exists(f"{reglages.MAIN}/.git/MERGE_HEAD"):
@@ -74,6 +74,6 @@ def avancer():
         return 0
     # Refus (fichier modifié localement, index occupé…) : une alerte par tête distante, pas à chaque tour.
     why = (done.stderr or done.stdout).strip().splitlines()
-    alerter(remote, f"{reglages.MAIN} ne suit plus origin/main ({remote[:8]}) : {' '.join(why[-3:])[:600]}\n"
+    alerter(remote, f"{reglages.MAIN} ne suit plus {reglages.ORIGINE} ({remote[:8]}) : {' '.join(why[-3:])[:600]}\n"
                     "Une session y a des modifications qui touchent les mêmes fichiers ; nouvel essai toutes les 2 min.")  # fmt: skip
     return 1

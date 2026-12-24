@@ -6,7 +6,7 @@ import { confier } from './points.js';
 import { D } from './etat.js';
 import { F, openBranch } from './fiche.js';
 import { cotes, drafts, ecrireDans } from './saisie.js';
-import { COMMANDE } from './reglages.js';
+import { BRANCHE, COMMANDE } from './reglages.js';
 import { departDe } from './taches.js';
 import { plural } from './textes.js';
 
@@ -38,12 +38,12 @@ function repliesFor(b) {
   if (open && ko.length) add(ko.length > 1 ? `Corriger les ${ko.length} bloquants` : `Corriger ${ko[0].id.startsWith('ci:') ? 'la CI' : ko[0].id === 'conflit' ? 'le conflit' : 'le bloquant'}`, '', ko);
   else if (open && pts.length) add(`Corriger ${plural(pts.length, 'point')}`, '', pts);
   if (b.avance && !p && !b.tache.rejointe && D.github) add('Ouvrir la PR', `Pousse ta branche et ouvre la PR en brouillon. Si le travail est fini, vérifie-le, passe-la en prête et attends la CI. ${BILAN}`);
-  if (open && p.brouillon) add('Terminer', `Finis la tâche : termine ce qui reste, vérifie-le (les vérifications du projet, les tests des fichiers touchés), reprends main si ta branche a du retard, pousse, passe la PR en prête et attends la CI (${COMMANDE} pr-attendre), que tu corriges si elle échoue. ${BILAN}`);
+  if (open && p.brouillon) add('Terminer', `Finis la tâche : termine ce qui reste, vérifie-le (les vérifications du projet, les tests des fichiers touchés), reprends ${BRANCHE} si ta branche a du retard, pousse, passe la PR en prête et attends la CI (${COMMANDE} pr-attendre), que tu corriges si elle échoue. ${BILAN}`);
   if (b.non_poussee && !live) add('Pousser', "Pousse tes commits, puis dis-moi en deux phrases ce qu'ils changent.");
-  if (open && !p.conflit && num(b.retard) >= 20) add('Reprendre main', "Ta branche a du retard sur main : fusionne origin/main dedans (pas de rebase), règle les conflits, relance les vérifications des fichiers touchés et pousse. Dis-moi ensuite ce que main change pour ta tâche, s'il y a quelque chose.");
+  if (open && !p.conflit && num(b.retard) >= 20) add(`Reprendre ${BRANCHE}`, `Ta branche a du retard sur ${BRANCHE} : fusionne origin/${BRANCHE} dedans (pas de rebase), règle les conflits, relance les vérifications des fichiers touchés et pousse. Dis-moi ensuite ce que ${BRANCHE} change pour ta tâche, s'il y a quelque chose.`);
   if (open && !p.brouillon && p.ci === 'ok' && !pts.length) {
     add('Que regarder ?', "Avant que je fusionne : dis-moi quoi regarder, où (l'adresse ou l'écran) et avec quels gestes, puis ce que tu n'as pas pu vérifier. Dix lignes au plus.");
-    add('Relis-toi', "Relis ton diff contre main comme un relecteur exigeant : bugs, cas limites, règles de CLAUDE.md. Sans sous-agent. Corrige ce qui est sûr, pousse, attends la CI, puis liste-moi ce que tu as corrigé et ce qui reste à décider.");
+    add('Relis-toi', `Relis ton diff contre ${BRANCHE} comme un relecteur exigeant : bugs, cas limites, règles du dépôt. Sans sous-agent. Corrige ce qui est sûr, pousse, attends la CI, puis liste-moi ce que tu as corrigé et ce qui reste à décider.`);
   }
   // Le contexte se remplit : le résumer maintenant, plutôt qu'au milieu d'une action.
   if (sessionLive(b) && c.joignable && num(c.fenetre) && num(c.contexte) / c.fenetre >= 0.75) add('Résumer', '/compact');

@@ -47,8 +47,8 @@ def _de_la_branche(nom):
 
 def trouver(cible):
     """{sha, branche, pr, libelle} d'une tâche, d'une PR (« 12 », « #12 »), d'une branche ou d'un commit."""
-    if cible == "main":  # ce que sert l'app du projet : l'arbre principal
-        return {"sha": _sha("refs/heads/main"), "branche": "main", "pr": None, "libelle": "main"}
+    if cible == reglages.BRANCHE:  # ce que sert l'app du projet : l'arbre principal
+        return {"sha": _sha(f"refs/heads/{cible}"), "branche": cible, "pr": None, "libelle": cible}
     if re.fullmatch(r"#\d+|\d{1,6}", cible):
         pr = depot.gh("pr", "view", cible.lstrip("#"), *depot.depot_gh(), "--json", "number,headRefName,headRefOid,isCrossRepository")
         if not pr:
@@ -63,7 +63,7 @@ def trouver(cible):
         raise RuntimeError(f"« {cible} » n'est ni une tâche, ni une PR, ni une branche, ni un commit d'ici")
     sha = _sha(cible)
     refs = depot.git("for-each-ref", f"--points-at={sha}", "--format=%(refname)", "refs/heads", "refs/remotes/origin", check=False).split()
-    noms = [n for n in (re.sub(r"^refs/(heads|remotes/origin)/", "", ref) for ref in refs) if n not in ("main", "HEAD") and not n.startswith("pr/")]
+    noms = [n for n in (re.sub(r"^refs/(heads|remotes/origin)/", "", ref) for ref in refs) if n not in (reglages.BRANCHE, "HEAD") and not n.startswith("pr/")]
     return {"sha": sha, "branche": noms[0] if noms else None, "pr": None, "libelle": noms[0].removeprefix("tache/") if noms else sha[:7]}
 
 
@@ -93,7 +93,7 @@ def _de_l_ancien(voulu, commande):
 
 def ouvrir(cible, ancienne=None, **options):
     voulu = trouver(cible)
-    if reglages.APP_MAIN and voulu["sha"] == _sha("refs/heads/main"):  # l'app du projet le sert déjà
+    if reglages.APP_MAIN and voulu["sha"] == _sha(f"refs/heads/{reglages.BRANCHE}"):  # l'app du projet le sert déjà
         return {**voulu, "etat": "pret", "adresse": reglages.APP_MAIN}
     return _de_l_ancien(voulu, ancienne) if ancienne else ouverts.demander(**voulu, **options)
 

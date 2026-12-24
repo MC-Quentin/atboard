@@ -131,7 +131,7 @@ def versions():
 
 # ── Ce qui tourne ─────────────────────────────────────────────────────────────────────────────
 
-MINUTEURS = {"suivi-pr": "Suivi des PR", "jetons": "Relevé des jetons", "sync-main": "Synchro de main", "menage": "Ménage"}
+MINUTEURS = {"suivi-pr": "Suivi des PR", "jetons": "Relevé des jetons", "sync-main": f"Synchro de {reglages.BRANCHE}", "menage": "Ménage"}
 
 
 def _unites():

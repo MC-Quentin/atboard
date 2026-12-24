@@ -14,8 +14,8 @@
 # dossier daté ; les unités de systemd ; la page redémarrée, qui doit répondre ; les crochets du dépôt du projet ; les
 # minuteurs. Tout ou rien : au premier échec, l'ancienne version reprend, et la dernière ligne dit pourquoi (« ✗ … ; … »).
 #
-# Aucun identifiant n'est lu ni écrit : chacun connecte lui-même Claude Code (`claude`, puis /login), Codex
-# (`codex login`) et GitHub (`gh auth login`), et choisit le mot de passe de la page (`atboard acces`).
+# Aucun identifiant n'est lu ni écrit : chacun connecte lui-même ses comptes d'agents (de la page, ou d'un terminal par la commande que la
+# fin rappelle) et GitHub (`gh auth login`), et choisit le mot de passe de la page (`atboard acces`).
 set -euo pipefail
 ICI="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PYTHON=/usr/bin/python3 # celui des lanceurs de bin/ et des unités

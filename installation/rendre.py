@@ -29,7 +29,7 @@ import urllib.parse
 ICI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(ICI))
 
-from atboard.socle import reglages  # noqa: E402
+from atboard.socle import connecteurs, reglages  # noqa: E402
 
 # Celui des lanceurs de bin/ (leur première ligne) : les unités ne dépendent du PATH de personne.
 PYTHON = "/usr/bin/python3"
@@ -150,10 +150,11 @@ def _bouclage(adresse):
 
 
 def _chemin_des_unites():
-    """Le PATH des unités qui lancent Claude Code, Codex ou `gh` : celui du système, précédé des dossiers que nomment les
-    réglages (`[outils] codex`, `claude`). Rien n'est cherché sur la machine : un Codex posé ailleurs (avec son Node) se
-    dit dans les réglages, et installation/prerequis.py le rappelle."""
-    dossiers = [_chemin("`[outils]`", os.path.dirname(programme)) for programme in (reglages.CODEX, reglages.CLAUDE) if programme and os.path.isabs(programme)]
+    """Le PATH des unités qui lancent un agent ou `gh` : celui du système, précédé des dossiers que nomment les réglages (`[outils]`,
+    `[connecteurs.<nom>] programme`). Un programme que les réglages ne nomment pas se lance avec le sien (`systeme.env_agent`) ; s'il
+    est là où aucun service ne le cherche, installation/prerequis.py le dit."""
+    nommes = [*reglages.PROGRAMMES.values(), *(c.programme for c in connecteurs.CONNECTEURS.values() if c.lignes)]
+    dossiers = [_chemin("`[outils]`", os.path.dirname(programme)) for programme in nommes if os.path.isabs(programme)]
     return ":".join(dict.fromkeys([*dossiers, *CHEMIN_SYSTEME]))
 
 
@@ -181,6 +182,7 @@ def valeurs_des_unites():
         "HOTE": _hote(reglages.ORIGINE_PAGE, "`[projet] domaine`")[0],
         "CONFIG": _chemin("le fichier de réglages", os.path.abspath(reglages.CONFIG)),
         "DEPOT": _chemin("`[projet] depot`", reglages.MAIN),
+        "BRANCHE": reglages.BRANCHE,
         "DOMICILE": _chemin("`[machine] domicile`", reglages.DOMICILE),
         "COMMANDE": _chemin("`[outils] commande`", reglages.ATBOARD),
         "LIBEXEC": _chemin("`[chemins] libexec`", reglages.LIBEXEC),
@@ -195,6 +197,8 @@ def valeurs_des_unites():
         "RC_DIR": _chemin("`[chemins] rc`", reglages.RC_DIR),
         "PAGE_ENV": _chemin("le fichier d'environnement de la page", PAGE_ENV),
         "CHEMIN": _chemin_des_unites(),
+        "DELAI_RELECTURE": reglages.RELECTURE_DELAI + 300,  # s : le relecteur, puis de quoi publier ce qu'il a dit
+        "DELAI_NUIT": reglages.RELECTURE_NUIT_DELAI + 300,
         "FUSEAU": f" {FUSEAU}" if FUSEAU else "",
     }
 

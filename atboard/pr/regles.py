@@ -149,8 +149,8 @@ def merge_refusal(pr, tete, regarde, accord, opened, files, vu=None, malgre=Fals
     il l'a vu et dit, et ils restent dans la liste des points ouverts (relecture/points.py)."""
     if pr["state"] != "OPEN" or pr["isDraft"]:
         return "PR fermée ou en brouillon"
-    if pr.get("baseRefName") != "main":
-        return "cette PR ne vise pas main"
+    if pr.get("baseRefName") != reglages.BRANCHE:
+        return f"cette PR ne vise pas {reglages.BRANCHE}"
     if not tete or pr["headRefOid"] != tete:
         return "la PR a changé depuis : relis sa carte"
     if ci_state(pr) != "ok":

@@ -38,7 +38,10 @@ depot = "/srv/mon-projet"
 domaine = "example.org"
 
 [comptes.principal]
+connecteur = "claude"   # ou "chatgpt", "mistral", "gemini", ou un connecteur déclaré
 ```
+
+Un seul compte suffit, chez l'agent de ton choix : aucun n'est obligatoire, et l'outil n'en ajoute pas un de lui-même.
 
 ## Hors section
 
@@ -52,8 +55,12 @@ domaine = "example.org"
 ## `[projet]`
 
 - `nom` (défaut `"Projet"`) : le nom que la page affiche (« DEV.<nom> » en tête, « Atboard · <nom> » dans l'onglet).
-- `depot` (défaut `"/srv/projet"`) : l'arbre principal du dépôt git du projet, sur `main`. Atboard le ramène sur
-  `origin/main` toutes les deux minutes.
+- `depot` (défaut `"/srv/projet"`) : l'arbre principal du dépôt git du projet, sur sa branche principale. Atboard le ramène
+  sur celle d'`origin` toutes les deux minutes.
+- `branche` (défaut `"main"`) : la branche principale du dépôt (`"master"`, `"trunk"`…). Les tâches en partent, leurs PR y
+  reviennent, et c'est elle que la page montre. Là où cette documentation dit `main`, lis cette branche.
+- `regles` (défaut `["AGENTS.md", "CLAUDE.md", "GEMINI.md"]`) : où le dépôt écrit ses règles pour les agents, en chemins
+  relatifs. Une tâche et une relecture lisent d'abord ceux qui y sont.
 - `domaine` (défaut vide) : la page est **toujours** à `https://dev.<domaine>`. Le DNS de ce nom et son certificat
   sont à ta charge. Sans domaine, la page n'a que `localhost` pour adresse.
 - `worktrees` (défaut : `depot` suivi de `-worktrees`) : où naissent les worktrees des tâches, un dossier par tâche.
@@ -62,11 +69,12 @@ domaine = "example.org"
 
 ## `[comptes.<nom>]`
 
-Un compte, c'est un abonnement chez l'un des quatre connecteurs et le dossier où le programme de son éditeur range ce qui
-est à lui. Autant de comptes que tu veux par connecteur. Le premier écrit est le compte par défaut, celui des tâches lancées sans
-en choisir un ; le point quotidien va au premier compte Claude. Si aucune table n'est à Claude, l'outil en ajoute un de
-lui-même, au dossier que Claude Code prend seul, sous un nom qui n'est à personne. Le nom de la table est une minuscule suivie de minuscules ou de chiffres (21 caractères au plus), et jamais `codex` ni `github`. Sans
-aucune table, l'installation a un seul compte, `principal`.
+Un compte, c'est un abonnement chez un connecteur et le dossier où le programme de son éditeur range ce qui est à lui. Autant
+de comptes que tu veux par connecteur, et aucun connecteur n'est obligatoire : une installation peut n'avoir qu'un compte
+Mistral, qu'un compte Gemini, ou que l'agent que tu déclares (`[connecteurs.<nom>]`, plus bas). Le premier écrit est le compte
+par défaut, celui des tâches lancées sans en choisir un. Le nom de la table est une minuscule suivie de minuscules ou de
+chiffres (21 caractères au plus), et jamais `codex` ni `github`. Sans aucune table, l'installation a un seul compte,
+`principal`, chez le premier des quatre programmes du tableau qu'elle trouve sur la machine.
 
 | `connecteur` | Le programme | Son dossier | Se connecter sur la machine |
 | --- | --- | --- | --- |
@@ -81,7 +89,7 @@ donné à un autre : ses conversations sont rangées dessous. On se connecte **s
 chaque compte, une fois : depuis la page, ou sur la machine (pour un autre compte que le premier, le dossier devant :
 `CLAUDE_CONFIG_DIR=<son dossier> claude`).
 
-- `connecteur` (défaut `"claude"`) : l'un des quatre du tableau.
+- `connecteur` (défaut `"claude"`) : l'un des quatre du tableau, ou le nom d'un connecteur déclaré.
 - `sigle` (défaut : tiré du nom) : trois lettres ou chiffres au plus, ce que la page montre partout où la place manque.
   Deux comptes n'ont jamais le même. Celui choisi dans la page passe devant celui-ci.
 - `dossier` : le dossier du programme pour ce compte. Défaut : le dossier du programme pour le premier compte de ce
@@ -89,7 +97,8 @@ chaque compte, une fois : depuis la page, ou sur la machine (pour un autre compt
   ailleurs.
 - `autonomie` (défaut `"prudente"`) : hors de Claude, ce que l'agent fait sans demander. Ces programmes n'ont personne à qui
   poser une question pendant qu'ils travaillent ici. `"prudente"` : leur mode qui juge chaque action et refuse ce qui est
-  risqué. `"totale"` : sans aucune garde, pour une machine qui n'a rien d'autre à protéger.
+  risqué. `"totale"` : sans aucune garde, pour une machine qui n'a rien d'autre à protéger. Un connecteur déclaré ne la lit
+  pas : ce que son agent a le droit de faire est dans ses arguments.
 - `capacite` (défaut `2`) : Claude seulement ; combien de sessions ce compte ouvre à la fois depuis l'app Claude, de 1 à 32.
   `0` : aucune. Ce compte n'a alors pas de serveur Remote Control pour ce projet ; ses tâches se lancent de la page ou
   par la commande. Deux projets sur une petite machine : un seul garde ses serveurs, et leurs sessions ne s'ajoutent pas.
@@ -105,10 +114,70 @@ chaque compte, une fois : depuis la page, ou sur la machine (pour un autre compt
   (« Réglages », « Comptes », le crayon) passe devant celui-ci, et vaut pour tous ses projets. Une relecture garde le modèle que
   son programme prend de lui-même.
 
+Ce que chaque connecteur permet, quand une installation n'a que lui :
+
+| | Claude | ChatGPT | Mistral | Gemini | Déclaré |
+| --- | --- | --- | --- | --- | --- |
+| Tâches, conversation, reprise | oui | oui | oui | oui | oui, si `reprendre` est écrit |
+| Suivre et ouvrir ses sessions dans l'app Claude | oui | non | non | non | non |
+| Relire une PR, relire la nuit | oui | oui | oui | oui | oui, si `relire` est écrit |
+| Point quotidien rédigé | oui | oui | oui | oui | oui, si `relire` est écrit |
+| Quota affiché | oui | oui | non | non | non |
+| Titre d'une tâche écrit par l'agent | oui | non : tiré de la consigne | idem | idem | idem |
+| Se connecter depuis la page | oui | oui | oui | oui | non : dans un terminal |
+
+## `[connecteurs.<nom>]`
+
+Un autre agent que ces quatre-là. Atboard n'en sait rien d'avance : cette table dit quel programme lancer et avec quels
+arguments. Il est lancé une fois par message, dans le worktree de la tâche, et ce qu'il écrit sur sa sortie est sa réponse. Le
+nom de la table est une minuscule suivie de minuscules ou de chiffres ; ce n'est aucun des quatre du tableau. Ses comptes
+s'écrivent ensuite comme les autres : `[comptes.maison]`, `connecteur = "interne"`.
+
+```toml
+[connecteurs.interne]
+nom = "Interne"
+agent = "Mon agent"
+programme = "mon-agent"
+commencer = ["run", "--model", "{modele}", "{message}"]
+reprendre = ["run", "--session", "{fil}", "{message}"]
+relire = ["run", "--read-only", "{message}"]
+fil = 'session: (\S+)'
+
+[comptes.maison]
+connecteur = "interne"
+```
+
+Entre accolades, ce qu'Atboard remplit : `{message}`, `{modele}` et `{effort}` (ceux choisis pour la tâche), `{fil}` (la
+conversation à reprendre), `{tache}` (le nom de la tâche) et `{dossier}` (son worktree). Un argument dont la valeur manque
+s'en va, avec l'option écrite juste devant lui.
+
+- `programme` (obligatoire) : sa commande, cherchée comme les autres (le `PATH`, puis là où il se pose d'habitude), ou son
+  chemin entier.
+- `commencer` (obligatoire) : ses arguments pour le premier message d'une tâche. `{message}` doit y être.
+- `reprendre` (défaut `[]`) : ses arguments pour les messages suivants. Vide : chaque message repart de `commencer`, et
+  l'agent ne se souvient pas du précédent.
+- `relire` (défaut `[]`) : ses arguments pour lire et répondre **sans rien changer** : une relecture de PR, le point quotidien.
+  L'agent doit pouvoir lire les fichiers de son dossier. Vide : ses comptes ne relisent pas.
+- `fil` (défaut vide) : une expression régulière qui reconnaît, dans ce qu'il écrit, l'identifiant de sa conversation ; son
+  premier groupe est l'identifiant. Vide : `reprendre` s'en passe (un programme qui reprend seul la dernière conversation de
+  son dossier).
+- `nom` (défaut : le nom de la table, avec une majuscule), `agent` (défaut : le même) : ce que la page affiche, le connecteur et
+  son programme.
+- `dossier` (défaut : le nom de la table, précédé d'un point), `variable` (défaut `"HOME"`) : le dossier que prend le programme, dans
+  le dossier personnel, et la variable d'environnement qui lui en donne un autre, pour un second compte.
+- `connexion` (défaut vide) : la commande à taper dans un terminal de la machine pour s'y connecter. La page la montre, et
+  dit seulement si le programme est là : elle ne sait pas s'il est connecté.
+- `installer` (défaut vide) : la page qui dit comment l'installer.
+
+Une clé d'API ne s'écrit **jamais** ici : elle reste là où le programme la range, ou dans un script à toi, lisible de root
+seul, qui la lit et lance le programme (`programme = "/usr/local/bin/mon-agent"`). Ce que l'agent a le droit de faire se dit dans
+ces arguments : relis sa documentation avant de les écrire, il tourne avec les droits de l'outil. Une déclaration
+incomplète est refusée, et l'installation dit pourquoi.
+
 ## `[machine]`
 
-- `domicile` (défaut : le dossier personnel du compte qui lance l'outil, `/root` sous root) : Claude Code et Codex y
-  rangent leurs journaux, et c'est là que l'outil les lit.
+- `domicile` (défaut : le dossier personnel du compte qui lance l'outil, `/root` sous root) : les programmes des agents y
+  rangent ce qui est à eux, et c'est là que l'outil lit leurs journaux.
 - `groupe_socket` (défaut `"www-data"`) : le groupe de nginx. Lui seul joint les sockets de la page et du relevé de
   la machine. L'installation s'arrête si ce groupe n'existe pas.
 - `tranche` (défaut `"agents.slice"`) : la tranche de systemd où vit tout ce que lancent les agents. C'est à elle
@@ -129,9 +198,9 @@ chaque compte, une fois : depuis la page, ou sur la machine (pour un autre compt
 
 ## `[outils]`
 
-- `claude` (défaut vide) : le programme de Claude Code. Vide : celui du `PATH`, sinon `<domicile>/.local/bin/claude`.
-- `codex` (défaut vide) : le programme de Codex. Vide : celui du `PATH`, sinon là où il se pose d'habitude.
-- `vibe`, `agy` (défaut vides) : de même pour Vibe et Antigravity.
+- `claude`, `codex`, `vibe`, `agy` (défaut vides) : le programme de Claude Code, de Codex, de Vibe et d'Antigravity. Vide :
+  celui du `PATH`, sinon le plus récent des endroits où il se pose d'habitude (`<domicile>/.local/bin`, le Node de nvm…).
+  Seuls ceux de tes comptes servent : les autres peuvent manquer.
 - `commande` (défaut `"/usr/local/bin/atboard"`) : la commande de cette installation, un lien vers la version en
   service. Avec un autre préfixe, le défaut devient `/usr/local/bin/atboard-<préfixe>`. Son nom est celui que disent
   l'aide, les messages de l'outil et ce qu'il écrit aux agents : avec `/usr/local/bin/atboard-jeu`, ils lisent
@@ -139,8 +208,8 @@ chaque compte, une fois : depuis la page, ou sur la machine (pour un autre compt
 
 ## `[codex]`
 
-Le compte ChatGPT que Codex tient déjà dans `~/.codex`, nommé `codex` : il est là sans rien régler. Il est facultatif :
-Codex installé et connecté par toi (« Réglages » de la page, ou `codex login`), il prend des tâches, relit des PR, et son
+Le compte ChatGPT que Codex tient dans `~/.codex`, nommé `codex` : il est là sans rien régler, là où Codex est installé, et
+nulle part ailleurs. Connecté par toi (« Réglages » de la page, ou `codex login`), il prend des tâches, relit des PR, et son
 quota se montre. Un autre compte ChatGPT est un compte comme les autres (`[comptes.<nom>]`, `connecteur = "chatgpt"`).
 
 - `actif` (défaut `true`) : `false` retire ce compte.
@@ -241,6 +310,10 @@ voir [modules.md](modules.md).
 
 - `consignes` (défaut vide) : ce que le projet ajoute aux consignes du relecteur. Un fichier texte de son dépôt, en
   chemin relatif, lu au commit relu.
+- `relecteur` (défaut vide) : le compte qui relit quand on n'en choisit pas, et chaque nuit si ce minuteur est activé. Vide :
+  un compte d'un autre connecteur que celui par défaut, s'il y en a un, car un autre modèle voit ce que l'auteur n'a pas vu ;
+  sinon le compte par défaut.
+- `delai` (défaut `1800`) : au bout de combien de secondes un relecteur est arrêté, et la relecture ratée. `60` au moins.
 
 Une relecture se demande aussi depuis GitHub, par une étiquette `relire:<relecteur>` (`relire:codex`,
 `relire:principal`…). Ces étiquettes se créent à la main dans le dépôt GitHub : l'outil ne les crée pas.
@@ -276,6 +349,7 @@ Facultatif. Sans salon ni jeton, rien n'est publié et rien n'échoue. Le détai
 - `salons` (défaut `{}`) : clé = identifiant du salon. Les clés : `taches`, `alertes`, `brief`, `relecture`, `idees`.
 - `env` (défaut `"/etc/atboard/<préfixe>.discord.env"`) : le fichier qui porte `DISCORD_BOT_TOKEN=…`, lisible du seul
   compte de l'outil.
+- `compte` (défaut vide) : le compte qui rédige le point quotidien. Vide : celui par défaut.
 
 ## `[chemins]`
 

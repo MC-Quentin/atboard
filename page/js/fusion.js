@@ -5,7 +5,7 @@ import { blockingOf, bloquants, branchByName, mergeable, openOf, voitDe } from '
 import { branchMeta } from './cartes.js';
 import { closeSheet, openBranch, openSheet } from './fiche.js';
 import { ICON } from './icones.js';
-import { APERCU, OUTIL, RISK, RISQUE } from './reglages.js';
+import { APERCU, BRANCHE, OUTIL, RISK, RISQUE } from './reglages.js';
 import { post, schedule } from './reseau.js';
 import { cap, parseSubj, plural } from './textes.js';
 
@@ -20,7 +20,7 @@ export function openMerge(name, tete) {
   const left = blockingOf(openOf(b)).length; // bloquants que personne n'a marqués corrigés
   // Une installation sans aperçu ne montre rien de lui, et ne retient jamais le bouton pour lui : le service tranche.
   const need = p.exige, prev = APERCU && !!p.apercu_ouvert, blocked = APERCU && need.rendu && !prev, voit = voitDe(p);
-  const head = `<div class="kicker">${branchMeta(b)} · ${esc(p.tete.slice(0, 7))}</div><h3 id="sheet-title">Fusionner #${num(p.numero)} dans main</h3>`;
+  const head = `<div class="kicker">${branchMeta(b)} · ${esc(p.tete.slice(0, 7))}</div><h3 id="sheet-title">Fusionner #${num(p.numero)} dans ${BRANCHE}</h3>`;
   openSheet(head, `<div class="msg" style="margin-top:6px">${esc(parseSubj(p.titre).text)}</div>
     <ul class="checks">
       <li>CI<b style="color:var(--ok)">✓</b></li>
@@ -28,7 +28,7 @@ export function openMerge(name, tete) {
       ${need.site || !APERCU ? '' : '<li>Site<b style="color:var(--muted)">inchangé</b></li>'}
       ${voit ? `<li><span>Se voit</span><b class="dit" style="color:var(--${voit.compte ? 'text' : 'wait'})">${esc(voit.texte)}</b></li>` : ''}
       ${APERCU && (need.rendu || prev) ? `<li>Aperçu ouvert<b style="color:${prev ? 'var(--ok)' : 'var(--muted)'}">${prev ? '✓' : '—'}</b></li>` : ''}
-      ${b.non_poussee ? '<li>Commits non poussés<b style="color:var(--wait)">restent hors de main</b></li>' : ''}
+      ${b.non_poussee ? `<li>Commits non poussés<b style="color:var(--wait)">restent hors de ${BRANCHE}</b></li>` : ''}
       ${APERCU && (need.hors || []).length ? `<li>Hors de l'aperçu<b style="color:var(--wait)">${esc(need.hors.join(', '))}</b></li>` : ''}
       ${OUTIL && need.installe ? '<li>Atboard<b>installé après la fusion</b></li>' : ''}
       ${RISQUE || p.fichiers != null ? `<li>${RISQUE ? `<span class="chip ${risk[0]}">${risk[1]}</span>` : 'Changement'}<b>${p.fichiers != null ? plural(num(p.fichiers), 'fichier') : ''}</b></li>` : ''}
@@ -50,7 +50,7 @@ export async function doMerge(btn) {
   merging = null;
   if (!r || !r.ok) return fail(`Pas fusionnée : ${(r && r.body.erreur) || 'service injoignable'}`);
   closeSheet();
-  const suite = { lancee: 'installation en cours', ratee: 'installation pas partie', attente: 'Atboard à installer' }[r.body.installation] || 'main se met à jour';
+  const suite = { lancee: 'installation en cours', ratee: 'installation pas partie', attente: 'Atboard à installer' }[r.body.installation] || `${BRANCHE} se met à jour`;
   toast(`#${btn.dataset.pr} fusionnée · ${suite}${r.body.conversation ? ' · conversation close' : ''}`);
   schedule(2500);
 }

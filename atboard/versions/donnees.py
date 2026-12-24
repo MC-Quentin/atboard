@@ -55,8 +55,8 @@ def build_data():
     with ThreadPoolExecutor(2) as pool:  # le réseau, tout ensemble
         asked = [pool.submit(f) for f in (github.refresh_remote, github.github_prs)]
     remote, prs = (a.result() for a in asked)
-    main_sha = depot.brut("rev-parse", "origin/main").strip()
-    local_main = depot.brut("rev-parse", "main").strip()
+    main_sha = depot.brut("rev-parse", reglages.ORIGINE).strip()
+    local_main = depot.brut("rev-parse", reglages.BRANCHE).strip()
     by_branch = {}
     for pr in prs or []:
         if not pr.get("isCrossRepository"):  # la branche d'un fork porte parfois le nom d'une des nôtres
@@ -77,7 +77,7 @@ def build_data():
             name, side = ref[20:], "distant"
             if name == "HEAD" or name.startswith("pr/") or (remote is not None and name not in remote):
                 continue
-        if name == "main":
+        if name == reglages.BRANCHE:
             continue
         entry = refs.setdefault(name, {"nom": name})
         entry[side] = sha

@@ -5,7 +5,7 @@ import re
 import time
 
 from atboard.machine import mesure
-from atboard.socle import commun
+from atboard.socle import commun, connecteurs, systeme
 
 HZ = os.sysconf("SC_CLK_TCK")
 PAGE_OCTETS = os.sysconf("SC_PAGE_SIZE")
@@ -126,5 +126,8 @@ def outil(nom, args):
     return None
 
 
-def est_agent(nom, args):
-    return nom in ("claude", "codex", "@openai/codex", "vibe", "agy") or (nom or "").startswith("codex-")
+def est_agent(p, nom, procs):
+    """Le programme d'un connecteur (déclaré compris), ou ce que lance la session d'un agent : un script peut en cacher un autre."""
+    connus = {"@openai/codex", *(os.path.basename(c.programme) for c in connecteurs.CONNECTEURS.values())}
+    parent = procs.get(p.ppid)
+    return nom in connus or (nom or "").startswith("codex-") or bool(parent and systeme.session_agent(parent.argv))

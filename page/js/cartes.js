@@ -16,7 +16,7 @@ import { reelTexte } from './modele.js';
 import { renderOutil } from './outil.js';
 import { ouvertsHtml } from './ouverts.js';
 import { renderPastille } from './parametres.js';
-import { APERCU, APP, relecteur, RISK, RISQUE } from './reglages.js';
+import { APERCU, APP, BRANCHE, relecteur, RISK, RISQUE } from './reglages.js';
 import { age, descOf, fullDate, hhmm, jetons, parseSubj, plural, rel, short, titleOf } from './textes.js';
 
 export function render() {
@@ -47,7 +47,7 @@ function renderMain() {
   const late = D.main.locale !== D.main.tete;
   const here = APERCU && D.moi && D.moi.vue === 'main';
   $('#main-card').innerHTML = `<div class="card main-card lane" style="--lane:var(--accent)">
-    <div class="grow"><div class="title">main${late ? ' <span class="chip wait" style="vertical-align:2px">synchro en cours</span>' : ''}</div>
+    <div class="grow"><div class="title">${BRANCHE}${late ? ' <span class="chip wait" style="vertical-align:2px">synchro en cours</span>' : ''}</div>
     <div class="meta">${head ? rel(head.t) : ''}<span class="reste"> · ${esc(s.text)}${here ? ' · ouvert ici' : ''}</span></div></div>
     ${APP ? `<a class="btn" href="${esc(APP)}/__vue/main">Ouvrir</a>` : ''}</div>`;
 }
@@ -60,7 +60,7 @@ function workSteps(b) {
   add('Commits', k ? 'wait' : n ? 'ok' : 'off', k ? `${k} à pousser` : n || 'Aucun');
   if (p) { add('PR', 'wait', 'Brouillon'); add('Fusion', 'off', 'Pas encore'); }
   else if (b.tache && b.tache.rejointe) add('PR', 'ok', `#${num(b.tache.rejointe)}`, "Elle contribue à la PR d'une autre tâche");
-  else if (n) add('Sur main', posable(b) ? 'ok' : 'off', !D.github ? '—' : posable(b) ? 'À poser' : 'Pas encore', "Sans PR : son changement se pose sur main d'un geste"); // sans commit, rien n'est à livrer
+  else if (n) add(`Sur ${BRANCHE}`, posable(b) ? 'ok' : 'off', !D.github ? '—' : posable(b) ? 'À poser' : 'Pas encore', `Sans PR : son changement se pose sur ${BRANCHE} d'un geste`); // sans commit, rien n'est à livrer
   return out;
 }
 
@@ -87,7 +87,7 @@ function stepsOf(b) {
   if (APERCU && need.rendu) add('Aperçu', p.apercu_ouvert ? 'ok' : 'wait', p.apercu_ouvert ? 'Ouvert' : 'À regarder');
   else if (APERCU) add('Aperçu', p.apercu_ouvert ? 'ok' : 'off', p.apercu_ouvert ? 'Ouvert' : need.invisible ? 'Facultatif' : p.exige ? 'Pas requis' : '—', need.site === false ? 'Rien du site ne change' : '');
   if (merging === p.numero) add('Fusion', 'now', 'En cours');
-  else if (p.conflit) add('Fusion', travaille ? 'wait' : 'ko', travaille ? 'En correction' : 'Conflit', 'Conflit avec main');
+  else if (p.conflit) add('Fusion', travaille ? 'wait' : 'ko', travaille ? 'En correction' : 'Conflit', `Conflit avec ${BRANCHE}`);
   else if (mergeable(b) && num(b.a_pousser)) add('Fusion', 'wait', 'À pousser', `${plural(num(b.a_pousser), 'commit')} que GitHub n'a pas`);
   else if (mergeable(b) && travaille) add('Fusion', 'off', "Après l'agent", "Son tour n'est pas fini : cette version va peut-être changer");
   else if (mergeable(b)) add('Fusion', apres ? 'off' : bloquants(b) ? 'wait' : 'ok', apres ? 'Après aperçu' : bloquants(b) ? 'À confirmer' : 'Prête', bloquants(b) ? 'Sa relecture a des points bloquants ouverts' : '');
@@ -165,7 +165,7 @@ function cardActions(b) {
   else if ((convOf(b) || {}).question && canWrite(b)) btns.push(`<button class="btn" data-onglet="conversation" data-nom="${name}">Répondre</button>`);
   const fusion = mergeable(b) && !auTravail(b) && !num(b.a_pousser), bouton = () => btns.push(`<button class="btn ${btns.length ? 'sec' : ''}" data-merge="${name}" data-tete="${esc(b.pr.tete)}">${ICON.merge}Fusionner</button>`);
   if (fusion && !bloquants(b)) bouton();
-  if (posable(b)) btns.push(`<button class="btn ${btns.length ? 'sec' : ''}" data-poser="${name}" data-tete="${esc(b.tete)}">${ICON.merge}Poser sur main</button>`);
+  if (posable(b)) btns.push(`<button class="btn ${btns.length ? 'sec' : ''}" data-poser="${name}" data-tete="${esc(b.tete)}">${ICON.merge}Poser sur ${BRANCHE}</button>`);
   if (terminable(b)) btns.push(`<button class="btn sec" data-terminer="${name}">Terminer</button>`);
   if (pts.length && canWrite(b)) btns.push(`<button class="btn ${btns.length ? 'sec' : ''}" data-onglet="points" data-nom="${name}">${ICON.fix}Corriger · ${pts.length}</button>`);
   if (fusion && bloquants(b)) bouton(); // après « Corriger » : possible, pas conseillé
@@ -197,7 +197,7 @@ function renderBranches() {
     const kind = { dormante: 'dormante', fermee: 'PR fermée' };
     h += `<details class="others" data-garde="branches"><summary>Autres branches (${others.length})</summary><div class="card" style="padding:0">` +
       others.map((b) => `<div class="line-item" data-branch="${esc(b.nom)}"><div class="grow"><div class="n">${esc(titleOf(b))}</div>
-        <div class="m">${b.tache && b.tache.titre || b.pr ? esc(short(b.nom)) + ' · ' : ''}${esc(livraisonDite(b) || kind[b.type])} · ${rel(b.date)}${b.type === 'livraison' ? '' : ` · ${plural(num(b.avance), 'commit')} hors de main`}</div></div>
+        <div class="m">${b.tache && b.tache.titre || b.pr ? esc(short(b.nom)) + ' · ' : ''}${esc(livraisonDite(b) || kind[b.type])} · ${rel(b.date)}${b.type === 'livraison' ? '' : ` · ${plural(num(b.avance), 'commit')} hors de ${BRANCHE}`}</div></div>
         ${APERCU ? voirHtml(b.tete, 'sec sm', 'Voir', false) : ''}</div>`).join('') + '</div></details>';
   }
   h += ouvertsHtml();

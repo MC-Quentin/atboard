@@ -19,12 +19,13 @@ import shutil
 import sys
 import tomllib
 
-from atboard.socle import comptes, connecteurs, reglages, systeme
+from atboard.socle import commun, comptes, connecteurs, reglages, systeme
 from installation import exemple, forme, machine, rendre
 
 OK, ATTENTION, BLOQUE = "✓", "⚠", "✗"
 ICI = os.path.dirname(os.path.abspath(__file__))
 COMPATIBILITE = os.path.join(ICI, "COMPATIBILITE")
+ESSAYES = {connecteurs.CLAUDE: "claude", connecteurs.CHATGPT: "codex"}  # les agents dont ce fichier dit une version
 VERSION = re.compile(r"\d+(?:\.\d+)+[a-z]?")
 GITHUB = re.compile(r"github\.com[:/]+([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+?)(?:\.git)?/?$")
 # Ce que deux installations de la même machine ne peuvent pas partager : son nom dans reglages.py, et comment on le dit.
@@ -64,14 +65,36 @@ def groupe_existe(nom):
     return True
 
 
+def _git(m, *args):
+    """(code, sortie, erreur) de git dans `[projet] depot` ; en anglais, pour lire pourquoi il refuse."""
+    return m.sonder(["git", "-C", m.ici(reglages.MAIN), *args], env={**os.environ, "LC_ALL": "C"}, delai=20)
+
+
 def est_un_depot(m):
     """`[projet] depot` est-il un dépôt git ?"""
-    return m.sonder(["git", "-C", m.ici(reglages.MAIN), "rev-parse", "--git-dir"], delai=20)[0] == 0
+    return _git(m, "rev-parse", "--git-dir")[0] == 0
+
+
+def _depot(m):
+    """Le dépôt du projet : git le lit, y travaille vraiment, et il a la branche que les réglages disent principale."""
+    code, _, erreur = _git(m, "rev-parse", "--git-dir")
+    if code and "dubious ownership" in erreur:
+        return [(BLOQUE, f"`[projet] depot` : {reglages.MAIN} n'est pas au compte qui lance l'outil, et git refuse d'y travailler — `git config --global --add safe.directory {reglages.MAIN}` l'autorise")]
+    if code:
+        return [(BLOQUE, f"`[projet] depot` : {reglages.MAIN} n'est pas un dépôt git — clone le projet d'abord")]
+    if ailleurs := detourne(m):
+        return [(BLOQUE, f"`[projet] depot` : dans {reglages.MAIN}, git travaille en fait dans {ailleurs} — regarde `git config --local core.worktree`")]
+    ici = _git(m, "symbolic-ref", "--short", "-q", "HEAD")[1].strip()
+    if ici == reglages.BRANCHE:
+        return []
+    if _git(m, "rev-parse", "--verify", "-q", f"refs/heads/{reglages.BRANCHE}")[0]:
+        return [(BLOQUE, f"`[projet] branche` : {reglages.MAIN} n'a pas de branche « {reglages.BRANCHE} »" + (f" ; il est sur « {ici} » : si c'est sa branche principale, écris `branche = \"{ici}\"`" if ici else ""))]
+    return [(ATTENTION, f"{reglages.MAIN} est sur « {ici or 'aucune branche'} », pas sur « {reglages.BRANCHE} » : l'outil ne le ramènera pas sur GitHub tant qu'il n'y revient pas")]
 
 
 def detourne(m):
     """Le dossier où git travaille quand on le lance dans `[projet] depot`, si ce n'est pas celui-là ; None sinon."""
-    code, sortie, _ = m.sonder(["git", "-C", m.ici(reglages.MAIN), "rev-parse", "--show-toplevel"], delai=20)
+    code, sortie, _ = _git(m, "rev-parse", "--show-toplevel")
     vu = sortie.strip()
     return None if code == 0 and os.path.realpath(vu) == os.path.realpath(m.ici(reglages.MAIN)) else vu or "un dossier qui n'existe plus"
 
@@ -79,7 +102,7 @@ def detourne(m):
 def depot_github(m):
     """« compte/depot », lu dans l'adresse d'`origin` du dépôt du projet ; None si elle ne mène pas à GitHub. Rien d'autre
     de cette adresse n'est repris ni dit : elle peut porter un jeton."""
-    code, sortie, _ = m.sonder(["git", "-C", m.ici(reglages.MAIN), "remote", "get-url", "origin"], delai=20)
+    code, sortie, _ = _git(m, "remote", "get-url", "origin")
     trouve = GITHUB.search(sortie.strip()) if code == 0 else None
     return f"{trouve[1]}/{trouve[2]}" if trouve else None
 
@@ -106,28 +129,31 @@ def _programmes(m):
     yield OK, f"Python {sys.version.split()[0]} ({rendre.PYTHON})"
     yield (OK, "systemd") if shutil.which("systemctl") else (BLOQUE, "systemd est absent (`systemctl`) : l'outil vit dans ses unités")
     yield _programme(m, "git", ["git", "--version"], essaye["git"], (BLOQUE, "git est absent"))
-    yield _programme(m, "tmux", ["tmux", "-V"], essaye["tmux"], (BLOQUE, "tmux est absent : Claude Code y tourne, caché"))
+    yield _programme(m, "tmux", ["tmux", "-V"], essaye["tmux"], (BLOQUE, "tmux est absent : les sessions des agents y tournent, cachées"))
     gh = _programme(m, "gh", ["gh", "--version"], essaye["gh"], (BLOQUE, "gh (GitHub CLI) est absent : les PR se lisent par lui"))
     yield gh
     if gh[0] != BLOQUE and m.sonder(["gh", "auth", "status"], env=_environnement(), delai=30, muet=True)[0] != 0:
         yield BLOQUE, "gh n'est pas connecté à GitHub : `gh auth login`, par toi (l'installation ne lit ni ne pose aucun identifiant)"
-    yield _programme(m, "Claude Code", [reglages.CLAUDE, "--version"], essaye["claude"],
-                     (BLOQUE, f"Claude Code est introuvable ({reglages.CLAUDE}) : installe-le, ou dis où il est (`[outils] claude`)"))  # fmt: skip
-    if reglages.CODEX_ACTIF:
-        codex = systeme.codex()
-        yield _programme(m, "Codex", [codex or "codex", "--version"], essaye["codex"],
-                         (OK, "Codex n'est pas installé : il ne relira rien et son quota ne se montrera pas (facultatif)"))  # fmt: skip
-        if codex and not reglages.CODEX and os.path.dirname(codex) not in rendre.CHEMIN_SYSTEME:
-            yield ATTENTION, f"Codex est à {codex}, hors du PATH des unités : écris `codex = \"{codex}\"` dans [outils], elles le lanceront avec ce qui l'accompagne"
 
 
-def _autres_agents(m):
-    """Les programmes des comptes Mistral et Gemini, si l'installation en a : facultatifs, ils ne bloquent rien."""
-    for voulu in (connecteurs.MISTRAL, connecteurs.GEMINI):
-        connu = connecteurs.CONNECTEURS[voulu]
-        if comptes.de(voulu):
-            trouve = systeme.programme(voulu)
-            yield (OK, f"{connu.agent} ({trouve})") if trouve else (ATTENTION, f"{connu.agent} n'est pas installé : les comptes {connu.nom} attendent (`{connu.programme}`, {connu.installer})")
+def _agents(m):
+    """Les programmes d'agents : ceux des comptes de CETTE installation, et d'eux seuls. Aucun n'est exigé par son nom : il en faut un,
+    n'importe lequel, que les services sachent trouver aussi bien que ce terminal."""
+    essaye, utilisables = essayees(), 0
+    for voulu in dict.fromkeys(comptes.connecteur(nom) for nom in comptes.tous()):
+        connu, trouve = connecteurs.CONNECTEURS[voulu], systeme.programme(voulu)
+        siens = commun.enumerer([f"« {nom} »" for nom in comptes.de(voulu)])
+        reglage = f"`[connecteurs.{voulu}] programme`" if connu.lignes else f"`[outils] {connu.programme}`"
+        if not trouve:
+            yield ATTENTION, f"{connu.agent} n'est pas sur cette machine : {siens} ne travaillera pas — installe-le{f' ({connu.installer})' if connu.installer else ''}, ou dis où il est ({reglage})"
+        elif not connecteurs.chercher(voulu, reglages.PROGRAMMES.get(voulu, ""), reglages.DOMICILE, os.pathsep.join(rendre.CHEMIN_SYSTEME)):
+            yield ATTENTION, f"{connu.agent} est à {trouve}, que ce terminal trouve et que les services ne trouveront pas : écris ce chemin dans les réglages ({reglage})"
+        else:
+            utilisables += 1
+            yield _programme(m, connu.agent, [trouve, "--version"], essaye[ESSAYES[voulu]], None) if voulu in ESSAYES else (OK, f"{connu.agent} ({trouve})")
+    if not utilisables:
+        connus = commun.enumerer([c.agent for c in connecteurs.CONNECTEURS.values()], "ou")
+        yield BLOQUE, f"aucun programme d'agent n'est utilisable ici : il en faut un, celui que tu veux ({connus} ; un autre se déclare dans `[connecteurs.<nom>]`)"
 
 
 def _nginx(m):
@@ -167,12 +193,15 @@ def _reglages(m):
         yield BLOQUE, f"le préfixe « {contenu['prefixe']} » n'en est pas un : une minuscule, puis des minuscules, des chiffres ou des tirets (31 au plus)"
     for nom, pourquoi in exemple.ecarts(contenu):
         yield ATTENTION, f"réglage {nom} : {pourquoi}"
+    for nom, pourquoi in reglages.CONNECTEURS_REFUSES.items():
+        yield ATTENTION, f"le connecteur « {nom} » est ignoré : {pourquoi}"
     ecrits = contenu.get("comptes") if isinstance(contenu.get("comptes"), dict) else {}
     for nom in ecrits:
         if nom not in reglages.COMPTES:
             yield ATTENTION, f"le compte « {nom} » est ignoré : son nom est une minuscule suivie de minuscules ou de chiffres (ni « codex » ni « github »), et son `connecteur` l'un de {', '.join(connecteurs.CONNECTEURS)}"
-    if not ecrits:
-        yield ATTENTION, f"aucun compte dans les réglages (`[comptes.<nom>]`) : un seul, « {reglages.COMPTE_DEFAUT} », avec le dossier que Claude Code prend de lui-même"
+    if not ecrits and reglages.COMPTE_DEFAUT:
+        agent = connecteurs.CONNECTEURS[comptes.connecteur(reglages.COMPTE_DEFAUT)].agent
+        yield ATTENTION, f"aucun compte dans les réglages (`[comptes.<nom>]`) : un seul, « {reglages.COMPTE_DEFAUT} », pour {agent}, qui est sur cette machine"
     if not reglages.DOMAINE:
         yield ATTENTION, "`[projet] domaine` manque : la page n'a pas d'adresse (elle est toujours à https://dev.<domaine>)"
     if reglages.ACCES_MODE == "delegue" and not reglages.ACCES_ROUTES:
@@ -230,13 +259,10 @@ def _voisines(m):
 
 def verifier(m, avec_nginx=False):
     """Les constats, dans l'ordre où on les dit : [(niveau, texte)]."""
-    vus = [*_programmes(m), *_autres_agents(m), *_reglages(m)]
+    vus = [*_programmes(m), *_agents(m), *_reglages(m)]
     if not groupe_existe(reglages.SOCKET_GROUP):
         vus.append((BLOQUE, f"le groupe « {reglages.SOCKET_GROUP} » n'existe pas : c'est à lui que les sockets de la page s'ouvrent (celui de nginx ; `[machine] groupe_socket`)"))
-    if not est_un_depot(m):
-        vus.append((BLOQUE, f"`[projet] depot` : {reglages.MAIN} n'est pas un dépôt git — clone le projet d'abord"))
-    elif ailleurs := detourne(m):
-        vus.append((BLOQUE, f"`[projet] depot` : dans {reglages.MAIN}, git travaille en fait dans {ailleurs} — regarde `git config --local core.worktree`"))
+    vus += _depot(m)
     try:
         rendre.unites()
     except rendre.Erreur as exc:
