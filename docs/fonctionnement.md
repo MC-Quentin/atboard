@@ -101,6 +101,8 @@ Ces unités naissent d'un geste et disparaissent quand elles ont fini.
 - Les quotas sont demandés au programme de chaque compte, dans une unité `atboard-quota-<compte>`, au plus toutes les
   dix minutes et sans dépenser de jeton.
 - Une relecture pose un worktree détaché dans `/var/tmp`, le temps de relire (trente minutes au plus).
+- Une mesure du Lab, si `[lab] actif` : celle d'un programme, lancée depuis la page, tourne dans l'unité `atboard-lab`, quelques minutes au
+  plus. Celle d'une page se fait dans le navigateur : ici, rien ne tourne ([lab.md](lab.md)).
 - Un aperçu, si un module du projet en sert : deux unités par commit, celle qui le prépare et celle qui le sert, nommées
   d'après ses douze premiers caractères. Un module qui n'en sert qu'un à la fois lance `atboard-apercu-prep` et
   `atboard-apercu.service`.
@@ -246,6 +248,7 @@ Presque tout est dans le dossier d'état, `/var/lib/atboard-taches/` :
 | `relecture/` | les relectures de chaque PR, leurs demandes, les points écartés, les relecteurs en pause |
 | `suivi.json` | où en était chaque PR au dernier tour du suivi |
 | `jetons/` | le relevé de la consommation (`journaux.json`, `resume.json`) |
+| `lab/` | si le Lab est allumé : ses relevés (`releves/`), les références choisies, où en est la mesure en cours |
 | `traitements.jsonl` | les traitements lourds finis, une ligne chacun |
 | `sessions.json` | les sessions ouvertes sur la page : l'empreinte de leur jeton, leur fin |
 | `apercus-ouverts.json`, `rendu-declare.json` | les commits dont le propriétaire a ouvert l'aperçu ; ce qu'un agent a déclaré « ne se voit pas » |

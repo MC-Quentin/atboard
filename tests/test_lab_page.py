@@ -187,7 +187,9 @@ class UneMesure(Service):
                 idents.append(self.app("POST", "releve", envoi)[1]["releve"])
         vu = self.ici(f"releve/{idents[1]}")[1]
         self.assertEqual({x["mesure"]: x["verdict"] for x in vu["comparaison"]["lignes"]}["images_app"], "mieux")
-        self.assertEqual([x["valeurs"]["images_app"] for x in vu["serie"]], [60, 5])
+        self.assertEqual([x["valeurs"]["images_app"] for x in vu["serie"]], [[60, "60/s"], [5, "5/s"]])
+        self.assertEqual({x["mesure"]: x["dits"] for x in vu["comparaison"]["lignes"]}["octets"], ["120\u00a0Ko", "120\u00a0Ko"])
+        self.assertEqual(vu["dits"]["images_app"], ["5/s"] * 3)
         self.assertEqual(self.ici("reference", {"releve": idents[0]})[1]["references"], {"app/repos/0123456789abcdef": idents[0]})
         self.assertTrue(self.ici(f"comparer/{idents[0]}/{idents[1]}")[1]["comparaison"]["comparable"])
         self.assertEqual(self.ici("effacer", {"releve": idents[0]})[0], 200)

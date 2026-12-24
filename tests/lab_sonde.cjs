@@ -1,5 +1,5 @@
 // La sonde du Lab (atboard/lab/sonde.js) dans un navigateur de papier : ce qu'elle demande, ce qu'elle rend, quand elle s'arrête.
-// node tests/lab_sonde.cjs   (lancé par tests/test_lab_page.py). Un vrai navigateur reste à essayer à la main : docs/lab.md.
+// node tests/lab_sonde.cjs   (lancé par tests/test_lab_page.py). Un vrai navigateur s'essaie à la main.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');

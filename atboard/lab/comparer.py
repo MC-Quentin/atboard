@@ -31,7 +31,8 @@ def reserves(avant, apres):
     dits = []
     if apres["scenario"] == "usage":
         dits.append("ce que tu as fait n'est pas le même d'une fois à l'autre")
-    dits += [f"{nom} : {dit}" for nom, r in (("avant", avant), ("après", apres)) for dit in r["avertissements"]]
+    a, b = avant["avertissements"], apres["avertissements"]
+    dits += [f"{'avant et après' if dit in a and dit in b else 'avant' if dit in a else 'après'} : {dit}" for dit in dict.fromkeys([*a, *b])]
     if avant["protocole"]["passages"] != apres["protocole"]["passages"]:
         dits.append("pas le même nombre de passages")
     return dits

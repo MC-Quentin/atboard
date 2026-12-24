@@ -62,7 +62,7 @@ scripts :
 <script src="/__vue/lab/sonde.js" defer></script>
 ```
 
-Ensuite : « Lab » dans la page d'Atboard, choisis `app` et un scénario, « Lancer », puis « Ouvrir l'app ». L'app montre un petit
+Ensuite : la fiole, dans l'en-tête de la page d'Atboard, choisis l'app et un scénario, « Lancer », puis « Ouvrir l'app ». L'app montre un petit
 bandeau ; « Commencer » lance la mesure, « Arrêter » (ou la touche Échap) la coupe à tout moment.
 
 - La sonde ne fait rien sans mesure demandée : une seule question au service quand la page s'ouvre ou redevient visible, aucun

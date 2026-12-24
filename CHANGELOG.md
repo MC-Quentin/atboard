@@ -7,7 +7,7 @@ l'étiquette `vX.Y.Z` que pose la publication d'une version ; le fichier `VERSIO
 
 - Le Lab, facultatif (`[lab] actif`) : de courtes mesures de ce que consomme une page de ton app, dans ton navigateur, ou un service, un
   conteneur, des processus, une commande de la machine. `atboard lab` mesure, compare deux relevés, et ne dit « mieux » ou « moins bien » que si l'écart dépasse le bruit. Une mesure qui
-  manque s'écrit « absent », avec la raison. Le guide : `docs/lab.md`.
+  manque s'écrit « absent », avec la raison. Dans la page, une fenêtre lance, suit, compare et montre l'évolution. Le guide : `docs/lab.md`.
 - Un projet, une adresse, une page : le nom du projet, dans l'en-tête, n'est plus un menu. Une page ne propose ni ne liste un projet qui a
   sa propre adresse, même avec une session ; `?projet=` répond la même chose qu'il existe ou non. Un projet montré dans la page d'un autre
   (`[page] chez`) s'ouvre depuis « Réglages », « Projets ».

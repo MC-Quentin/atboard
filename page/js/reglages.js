@@ -44,4 +44,5 @@ export const ACCES = I.acces || {};
 export const APERCU = !!(APP && modules.apercu);
 export const CAPTURES = !!modules.captures;
 export const OUTIL = !!modules.outil;
+export const LAB = !!modules.lab;
 export const RISQUE = !!I.risque_etiquete;

@@ -45,7 +45,7 @@ def pour_la_page():
         "risque_etiquete": reglages.RISQUE_ETIQUETE,
         "acces": {"mode": reglages.ACCES_MODE, "connexion": reglages.ACCES_CONNEXION},
         # Ce que le projet a branché : la page ne montre rien de ce qui manque.
-        "modules": {"apercu": "apercu" in capacites, "captures": "captures" in capacites, "outil": bool(reglages.OUTIL_INSTALLE), "discord": bool(reglages.DISCORD["salons"])},
+        "modules": {"apercu": "apercu" in capacites, "captures": "captures" in capacites, "outil": bool(reglages.OUTIL_INSTALLE), "discord": bool(reglages.DISCORD["salons"]), "lab": bool(reglages.LAB)},
     }
 
 

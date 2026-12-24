@@ -423,6 +423,21 @@ que les journaux des programmes portent encore.
 
 Le carré de la machine dit « Calme », « Chargée » ou « Saturée », et déroule ce qui y tourne.
 
+## Mesurer ce que ton projet consomme
+
+Le Lab est facultatif : `[lab] actif = true` dans les réglages de l'installation, puis le service de la page redémarre. Le propriétaire
+voit alors une fiole à côté des réglages.
+
+1. Choisis quoi mesurer (l'app, ou un programme déclaré dans les réglages) et comment : au repos, pendant que tu t'en sers, au chargement.
+2. « Lancer ». Pour l'app, ouvre-la sur l'appareil à mesurer et touche « Commencer » dans son bandeau ; « Arrêter » coupe à tout moment.
+3. Le relevé s'ouvre seul : ce qui va, ce qui est à surveiller, ce qui pèse le plus, puis l'écart avec la référence, ou avec le relevé
+   d'avant. Toucher une mesure montre son évolution.
+
+« Mieux » et « moins bien » ne se disent que si l'écart dépasse le bruit de la mesure. Une mesure que ton navigateur ne donne pas est
+« absente », avec la raison.
+
+Un agent s'en sert par `atboard lab`, avant et après son travail. Le guide, avec ce qu'il faut ajouter à ton app : [docs/lab.md](docs/lab.md).
+
 ## Les projets de la page
 
 Chaque projet qui a son domaine a sa page, `https://dev.<domaine>`, et son mot de passe. Une page ne propose ni ne liste les projets qui

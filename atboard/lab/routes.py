@@ -22,7 +22,7 @@ import json
 import os
 import urllib.parse
 
-from atboard.lab import cibles, comparer, missions, programme, recevoir, releves
+from atboard.lab import cibles, comparer, metriques, missions, programme, recevoir, releves
 from atboard.lab.metriques import PAGE
 from atboard.socle import modules, reglages
 
@@ -122,13 +122,28 @@ def etat():
     }  # fmt: skip
 
 
+def _dire(nom, ligne, *valeurs):
+    """Ces valeurs telles qu'elles se lisent : la page les montre, elle ne les arrondit pas à sa façon."""
+    decimales = metriques.du_releve(nom, ligne).decimales
+    return [metriques.dire(x, ligne["unite"], decimales) for x in valeurs]
+
+
+def ecart(avant, apres):
+    dit = comparer.comparer(avant, apres)
+    for ligne in dit["lignes"]:
+        ligne["dits"] = _dire(ligne["mesure"], ligne, ligne["avant"], ligne["apres"])
+    return dit
+
+
 def detail(releve):
     contre = releves.reference_de(releve)
     serie = [r for r in releves.liste(releve["cible"]) if releves.cle(r) == releves.cle(releve) and not comparer.obstacles(r, releve)][:SERIE]
     return {
-        "releve": releve, "synthese": comparer.synthese(releve), "comparaison": comparer.comparer(contre, releve) if contre else None,
+        "releve": releve, "synthese": comparer.synthese(releve), "comparaison": ecart(contre, releve) if contre else None,
+        "dits": {nom: _dire(nom, m, m["valeur"], m["min"], m["max"]) for nom, m in releve["mesures"].items()},
+        "titres_absents": {nom: m.titre if (m := metriques.de(nom)) else nom for nom in releve["absents"]},
         "reference": releves.references().get(releves.cle(releve)) == releve["id"],
-        "serie": [{"id": r["id"], "t": r["t"], "etiquette": r["etiquette"], "commit": r["version"]["commit"], "valeurs": {nom: m["valeur"] for nom, m in r["mesures"].items()}} for r in reversed(serie)],
+        "serie": [{"id": r["id"], "t": r["t"], "etiquette": r["etiquette"], "commit": r["version"]["commit"], "valeurs": {nom: [m["valeur"], *_dire(nom, m, m["valeur"])] for nom, m in r["mesures"].items()}} for r in reversed(serie)],
     }  # fmt: skip
 
 
@@ -144,7 +159,7 @@ def lire(handler, adresse):
             return handler.send(200, detail(releves.trouver(noms[0])))
         if genre == "comparer" and len(noms) == 2:
             avant, apres = map(releves.trouver, noms)
-            return handler.send(200, {"comparaison": comparer.comparer(avant, apres)})
+            return handler.send(200, {"comparaison": ecart(avant, apres)})
     except RuntimeError as exc:
         return handler.send(404, {"erreur": str(exc)})
     return handler.send(*INCONNU)

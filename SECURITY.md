@@ -35,6 +35,9 @@ Seule la dernière version publiée reçoit des corrections.
 - Un **identifiant ou un jeton de session** qui se retrouve dans un fichier, un journal ou une réponse.
 - Contourner le mot de passe ou son frein aux essais répétés ; garder une session après un changement de mot de passe.
 - **Fusionner, installer ou publier autre chose** que ce que la page a montré et vérifié.
+- Par le Lab, s'il est allumé : lancer **autre chose qu'une cible déclarée** ; faire entrer dans un relevé un texte de la page mesurée, une
+  adresse avec ses paramètres ou de quoi reconnaître quelqu'un ; rendre un relevé sans le jeton de sa mesure, ou deux fois ; lire un relevé
+  sans être le propriétaire.
 
 ## Ce qui n'en est pas une
 
@@ -49,6 +52,10 @@ Ces points sont voulus, et dits dans la documentation. Ils restent des limites �
 - **« Mettre à jour » exécute en root le code du dépôt de l'outil**, à l'étiquette de la version choisie, comme le ferait
   `git pull` puis `./install.sh`. Qui peut pousser dans ce dépôt peut donc publier ce que tu installeras.
 - **Un module du projet** tourne avec les droits de l'outil : c'est du code que le propriétaire a choisi de brancher.
+- **Une page mesurée par le Lab peut mentir sur ses propres chiffres** : c'est elle qui se mesure, et la sonde tourne dans la même page que
+  son code. Elle ne peut fausser que son relevé, qui dit si c'était un aperçu et de quel commit, d'après nginx.
+- **Une cible du Lab de genre « commande »** s'exécute avec les droits de l'outil, dans le worktree d'où un agent l'appelle : c'est une
+  commande que le propriétaire a écrite dans ses réglages, sur un code qu'un agent a pu changer.
 - **Ce que fait un agent** dans son worktree (ce qu'il lit, écrit, pousse sur GitHub) relève de Claude Code, de ses
   autorisations et du compte connecté par `gh`, pas d'Atboard.
 
