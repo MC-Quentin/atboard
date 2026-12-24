@@ -3,7 +3,7 @@
 Atboard is a self-hosted dashboard for putting coding agents (Claude Code, Codex, Vibe, Antigravity) to work
 on a git repository.
 
-Its rule: **one task = one worktree = one branch = one pull request**. You write an instruction on a web page;
+Its rule: **one task = one conversation = one worktree = one branch**, and a pull request only when the work calls for one. You write an instruction on a web page;
 Atboard opens a worktree of your repository and starts the agent of the account you picked: Claude, ChatGPT,
 Mistral or Gemini. You follow the
 conversation from your phone or your computer, answer the agent's questions, look at its pull request and its CI,

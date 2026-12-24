@@ -224,7 +224,7 @@ Presque tout est dans le dossier d'état, `/var/lib/atboard-taches/` :
 | `livraison.json` | la dernière mise à jour préparée : son commit, ce qui part, ce qui reste |
 | `jointes/<tâche>/` | les fichiers joints aux messages |
 | `captures/<tâche>/` | les images d'une tâche, si un module du projet en prend |
-| `relecture/` | les relectures de chaque PR, leurs demandes, les relecteurs en pause |
+| `relecture/` | les relectures de chaque PR, leurs demandes, les points écartés, les relecteurs en pause |
 | `suivi.json` | où en était chaque PR au dernier tour du suivi |
 | `jetons/` | le relevé de la consommation (`journaux.json`, `resume.json`) |
 | `traitements.jsonl` | les traitements lourds finis, une ligne chacun |
@@ -254,8 +254,10 @@ Ce qui est sous `/run` disparaît au redémarrage de la machine.
   commentaire de relecture par PR, mis à jour ; les étiquettes `relecture:ok` et `relecture:bloquant`, que l'outil crée
   au besoin ; le retrait d'une étiquette `relire:<relecteur>` une fois la demande prise.
 - Une branche `release/<date>-<commit>` quand tu prépares une mise à jour partielle : la production actuelle, plus les PR choisies,
-  recopiées par `git merge-tree` sans toucher à aucun dossier de travail. L'outil n'écrit jamais sur `main`.
-- Les commits, les poussées et l'ouverture des PR sont faits par l'agent, dans sa session.
+  recopiées par `git merge-tree` sans toucher à aucun dossier de travail.
+- Sur `main`, l'outil n'écrit qu'à ton geste : la fusion d'une PR, et « Poser sur main », qui y pousse en un commit le travail d'une tâche
+  sans PR (`git merge-tree` encore, une poussée jamais forcée) et supprime la branche de cette tâche sur GitHub du même geste.
+- Les autres commits et poussées, et l'ouverture des PR, sont faits par l'agent, dans sa session.
 
 ## Ce que l'outil lit de Claude Code
 
