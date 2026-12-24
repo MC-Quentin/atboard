@@ -170,7 +170,8 @@ class Commande(Faux):
         fermees, dit = self.jouer("--oui")
         self.assertEqual((fermees, dit), (["ma-tache"], "En veille : ma-tache ; un message la rouvre.\n"))
         self.assertTrue(self.fiche["veille"])
-        self.assertEqual(self.jouer()[0], [])  # à blanc
+        self.assertEqual(self.jouer(), ([], "À mettre en veille (à blanc ; --oui pour le faire) : ma-tache\n"))
+        self.assertEqual(self.jouer(dernier=60), ([], "Aucune session muette depuis 12 h.\n"))
         for quoi in ({"heures": 0}, {"heures": 24}, {"ouverte": 60}, {"dernier": 60}, {"vivante": False}, {"etat": "travaille"}):
             self.assertEqual(self.jouer("--oui", **quoi)[0], [], quoi)
 

@@ -16,6 +16,7 @@ def cmd_veille(argv):
         print("La veille est coupée (`[machine] veille = 0`).")
         return 0
     avant, chemins = time.time() - reglages.VEILLE * 3600, {w["nom"]: w["chemin"] for w in depot.worktrees()}
+    a_blanc, muettes = "--oui" not in argv, 0
     for nom, ouverte in suivi.sessions_tmux().items():
         # Rouverte sans rien dire, sa dernière parole est vieille : c'est son ouverture qui compte.
         if ouverte > avant or nom not in chemins or not systeme.session_alive(chemins[nom]):
@@ -23,9 +24,12 @@ def cmd_veille(argv):
         dit = conversations.resume(chemins[nom], True) or {}
         if not dit.get("dernier") or dit["dernier"] > avant or dit["etat"] != "attend":
             continue
-        if "--oui" not in argv:
+        muettes += 1
+        if a_blanc:
             print(f"À mettre en veille (à blanc ; --oui pour le faire) : {nom}")
         elif conversations.endormir(nom, avant):
             registre.reg_write(nom, {"nom": nom, "veille": commun.now_iso()})
             print(f"En veille : {nom} ; un message la rouvre.")
+    if a_blanc and not muettes:
+        print(f"Aucune session muette depuis {reglages.VEILLE} h.")
     return 0

@@ -4,9 +4,10 @@
                                   lance un agent dans un worktree neuf, sur le compte choisi (Claude, ChatGPT, Mistral ou
                                   Gemini) ; celui de Claude se suit aussi dans l'app Claude, sous le nom de la tâche ; --joindre : un fichier de cette machine (image, PDF, texte, .gz, .zip ; 25 Mo),
                                   que l'agent lit par son chemin ; sans --modele ni --effort : ceux réglés par défaut pour ce compte
-  atboard decrire "<titre>" ["<description>"] [--tache N]
-                                  (agents) ce que la tâche change, en clair : sa carte le montre jusqu'à l'ouverture de sa PR
-                                  (défaut : la tâche de ce worktree)
+  atboard decrire ["<titre>"] "<description>" [--titre T] [--tache N]
+                                  (agents) ce que la tâche change, en clair (défaut : la tâche de ce worktree). Son titre se
+                                  donne une fois, au lancement ou ici, et ne change plus ; --titre la renomme, si le
+                                  propriétaire le demande
   atboard se-voit non "<raison>" [--tache N]
                                   (agents) du code du site change, mais rien ne se voit : l'aperçu n'est plus exigé pour
                                   fusionner, la page montre la raison. Vaut pour ce commit : à refaire si le code du site

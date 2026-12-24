@@ -46,7 +46,8 @@ L'installation pose dix-sept fichiers d'unités dans `/etc/systemd/system/`. En 
 - Les deux premiers écoutent chacun sur une socket Unix (`/run/atboard-versions/page.sock`,
   `/run/atboard-traitements/page.sock`), ouverte au seul groupe de nginx. Ils vivent **hors** de la tranche des
   agents, avec un petit plafond de mémoire (300 Mo et 150 Mo) : ils doivent répondre quand les agents saturent la
-  machine. Pour répondre, le relevé ne lit que `/proc` et les cgroups ; ce qu'il sait de la CI de GitHub est relevé à
+  machine. Une conversation se lit depuis sa fin, par morceaux de 1 Mo, quelle que soit la taille de son journal ; ce qui se garde
+  d'une lecture à l'autre a une borne ; et `MALLOC_ARENA_MAX=2` empêche la libc de garder une réserve de mémoire par demande. Pour répondre, le relevé ne lit que `/proc` et les cgroups ; ce qu'il sait de la CI de GitHub est relevé à
   part, par `gh`, une fois par minute au plus.
 - `atboard-rc@<compte>.service` lance le serveur Remote Control de Claude Code (`claude remote-control`) dans un tmux
   caché. Une session ouverte depuis l'app Claude part alors dans son propre worktree. `[comptes.<nom>] capacite`
@@ -57,7 +58,7 @@ L'installation pose dix-sept fichiers d'unités dans `/etc/systemd/system/`. En 
 | Minuteur | Rythme | Ce qu'il lance |
 | --- | --- | --- |
 | `atboard-sync-main.timer` | 2 min | `atboard sync-main` : l'arbre principal du projet suit `origin/main` |
-| `atboard-suivi-pr.timer` | 3 min | le suivi des PR : leurs événements, une relecture demandée, les fermetures |
+| `atboard-suivi-pr.timer` | 3 min | le suivi des PR : leurs événements, une relecture demandée, les fermetures, la mise en veille |
 | `atboard-jetons.timer` | 2 min | `atboard jetons` : ce que chaque compte et chaque tâche ont consommé |
 | `atboard-menage.timer` | 04:30 | `atboard menage --oui` : retire les worktrees devenus inutiles |
 
@@ -68,7 +69,8 @@ Deux précisions, parce qu'elles touchent à ton dépôt :
   `main`**. Si git refuse (un fichier modifié sur place), il réessaie au tour suivant et le signale une fois. Si git
   travaille en fait dans un autre dossier (un `core.worktree` resté dans la configuration du dépôt), il le dit et ne
   touche à rien ; l'installation s'arrête de même.
-- **`suivi-pr`** ferme la conversation d'une tâche dont la PR est fusionnée, dès que son agent attend. Il lance au
+- **`suivi-pr`** ferme la conversation d'une tâche dont la PR est fusionnée, dès que son agent attend, et met en veille celles où
+  rien ne se passe depuis `[machine] veille` heures (`atboard veille --oui`). Il lance au
   plus une relecture par tour, et seulement si elle a été demandée.
 
 ### Trois minuteurs posés, pas activés
@@ -87,7 +89,12 @@ Ils parlent dans Discord ou dépensent le quota de Codex : c'est à toi de les a
 Ces unités naissent d'un geste et disparaissent quand elles ont fini.
 
 - Le **tmux caché des tâches** (`/run/atboard-taches/tmux.sock`) : une fenêtre par tâche lancée par `atboard tache` ou
-  reprise par `atboard reprendre`. Il vit dans la tranche des agents (`agents.slice`).
+  reprise par `atboard reprendre`. Il vit dans la tranche des agents (`agents.slice`). Quand une session se ferme, ce qu'elle avait
+  détaché s'arrête avec elle : l'outil le reconnaît aux variables `TMUX` et `TMUX_PANE` que tout ce qui y naît porte dans son
+  environnement. Il ne touche ni à un autre tmux, ni à une unité de systemd, ni à un conteneur. Le ménage de la nuit fait de même
+  dans un worktree qu'il retire.
+- Une tâche lancée sans titre se fait nommer par Claude Code (`claude -p --model haiku`, sans outil, sans les réglages ni les règles
+  du projet, sans garder de conversation), dans une unité passagère de la tranche des agents, vingt secondes au plus.
 - Ce que la page fait faire passe par la commande `atboard`, dans une unité passagère : `atboard-lance-…`,
   `atboard-reprise-…`, `atboard-clore-…`, `atboard-installation`. Un projet qui s'ajoute ou se retire : `atboard-projet-…`, et
   une mise à jour de l'outil : `atboard-mise-a-jour-…`, hors de la tranche des agents, car ils posent des services.

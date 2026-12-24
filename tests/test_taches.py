@@ -249,6 +249,7 @@ class Lancer(Dossiers):
         self.assertEqual((nom, registre.reg_read(nom)["titre"]), ("tri-de-la-liste", "Tri de la liste"))
         self.assertIn("Elle s'appelle « Tri de la liste », du début à la fin", commande[-1])
         self.tache(consigne, "--titre", "Le mien, tel quel")
+        registre.reg_write("de-la-page", {"titre": "Une tâche d'avant, du même nom", "veille": "2026-01-05T08:00:00Z"})
         self.tache("--reserve", "--nom", "de-la-page", consigne)
         self.assertEqual(([x[0] for x in self.lancees[1:]], len(self.nommees)), (["le-mien-tel-quel", "de-la-page"], 2))  # aucun autre nom cherché
         self.assertNotIn("titre", registre.reg_read("de-la-page"))  # l'agent le donnera, une fois

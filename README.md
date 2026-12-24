@@ -42,7 +42,7 @@ en a été retiré ; ce dépôt n'a pas encore vécu ailleurs.
 - **Les PR et leur CI**, puis la **fusion, à ton geste** : la page revérifie tout sur GitHub avant de fusionner.
 - **La relecture à la demande** : par n'importe lequel de tes comptes, en lecture seule ; ses points se confient à l'agent.
 - **La consommation**, par compte, par tâche et jour par jour : les jetons, et pour Claude un coût « équivalent API » qui
-  n'est pas une facture.
+  n'est pas une facture (les jetons seuls pour un modèle dont l'outil n'a pas le prix).
 - **Les réglages** : tes comptes, les projets que montre la page, la version de l'outil et l'état de ses services.
 - **Discord**, facultatif : les annonces de l'outil dans les salons de ton choix.
 
@@ -118,7 +118,7 @@ Ce qui se lit **sans session**, depuis les réseaux autorisés seulement :
   noms des comptes et de leurs abonnements, leurs modèles, ce qui est branché ;
 - ce qui tourne sur la machine (`/traitements.json`) : les tâches en cours par leur nom et leur titre, la mémoire,
   les traitements. Le texte des consignes et des conversations n'y est pas. Mais le nom d'une tâche lancée sans
-  titre est tiré des premiers mots de sa consigne : donne un titre quand ces mots ne doivent pas se lire ainsi.
+  titre résume sa consigne, ou en reprend les premiers mots : donne un titre quand son sujet ne doit pas se lire ainsi.
 
 Les données du projet, les conversations et toutes les actions exigent une session.
 

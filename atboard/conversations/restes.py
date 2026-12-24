@@ -12,8 +12,8 @@ import time
 from atboard.conversations import session
 from atboard.socle import commun, reglages, systeme
 
-# (secondes laissées, puis le signal) : Claude Code finit d'écrire son journal, le reste s'arrête de lui-même s'il le peut.
-ARRETS = ((5, signal.SIGTERM), (3, signal.SIGKILL), (1, None))
+ADIEU = 5  # s laissées à l'agent pour finir d'écrire son journal
+ARRETS = ((0.5, signal.SIGTERM), (3, signal.SIGKILL), (1, None))  # à ce qui lui survit : (secondes laissées, puis le signal)
 
 
 def _nes(serveur, pane="", dossier=""):
@@ -65,6 +65,7 @@ def fermer(nom):
     vu = _panneau(nom)
     session.tmux("kill-session", "-t", f"={nom}")
     if vu:
+        session.attendre(lambda: systeme.depart(vu[2]) is None, ADIEU)
         _arreter(lambda: _nes(vu[0], vu[1]))
 
 

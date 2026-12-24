@@ -172,9 +172,9 @@ commande = commun.commande  # la commande de l'outil, telle qu'un agent doit l'�
 
 def accueil(name, account=reglages.COMPTE_DEFAUT, titre=""):
     """Ce que l'outil ajoute à la consigne d'une tâche neuve : ses règles à lui (une tâche = une branche = une PR), rien du
-    projet, dont il ne suppose ni les règles ni les commandes. Son nom est donné (`titre`), ou à donner une fois. Son début, jusqu'au premier point, est ce que la conversation
-    reconnaît pour ne montrer que les mots du propriétaire (conversations/transcription.py) : seul le nom de la commande y
-    varie d'une installation à l'autre."""
+    projet, dont il ne suppose ni les règles ni les commandes. Son nom est donné (`titre`), ou à donner une fois. Son début,
+    jusqu'au premier point, est ce que la conversation reconnaît pour ne montrer que les mots du propriétaire
+    (conversations/transcription.py) : seul le nom de la commande y varie d'une installation à l'autre."""
     atboard = commande()
     regles = "" if comptes.est_claude(account) else tour.REGLES
     nom = f" Elle s'appelle « {titre} », du début à la fin : donne ce nom à sa PR, sous la forme que veut le projet." if titre else ""
@@ -219,6 +219,7 @@ def cmd_tache(argv):
     name = a.nom if a.reserve and a.nom else reserver(commun.slug(a.nom) if a.nom else nommer.base(consigne, titre))
     declare = {k: x for k, x in (("titre", titre), ("description", (a.description or "").strip())) if x}
     try:
+        registre.reg_effacer(name)  # celle d'une tâche partie sans la reprendre : son titre ne serait pas le bon
         if declare:
             registre.reg_write(name, {"nom": name, **declare})  # avant son worktree : sa carte naît avec son nom
         prompt = f"{as_prompt(avec_fichiers(name, consigne, a.joindre))}\n\n{accueil(name, a.compte, titre)}"
