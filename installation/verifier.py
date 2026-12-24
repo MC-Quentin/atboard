@@ -135,7 +135,7 @@ def verifier(m, avec_nginx=False):
               ("Ce que l'outil lui demandera, essayé pour de vrai", epreuves.jouer(m)), ("Ce qu'elle portera à la fois", _sans_casser("la charge", la_charge(m, installe))), ("Les comptes", _sans_casser("les comptes", les_comptes(m)))]  # fmt: skip
     if installe:
         etapes.append(("Ce qui est en service", _sans_casser("les services", en_service(m))))
-    if installe and servie and reglages.DOMAINE:
+    if installe and servie and reglages.HOTE != "localhost":
         etapes.append(("Son adresse", iter([adresse(reglages.HOTE)])))
     m.sortie(f"Atboard {reglages.VERSION} — cette machine, pour l'installation « {reglages.PREFIXE} » du projet {reglages.PROJET} ({os.path.abspath(reglages.CONFIG)})")
     if os.geteuid() != 0:

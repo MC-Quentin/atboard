@@ -2,7 +2,7 @@
 Description=Atboard (@PREFIXE@) — relecture de nuit
 
 [Timer]
-OnCalendar=*-*-* 01:30:00@FUSEAU@
+OnCalendar=*-*-* @HEURE_RELECTURE@:00@FUSEAU@
 Persistent=true
 RandomizedDelaySec=2min
 

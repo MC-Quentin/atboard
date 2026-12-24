@@ -58,8 +58,8 @@ def comparer(ou, de, a):
 
 
 def titres(sujets):
-    """Les premiers, sans leur numéro de PR."""
-    return [re.sub(r"\s*\(#\d+\)$", "", x) for x in sujets[:TITRES]]
+    """Les premiers, sans leur numéro de PR ; un commit de fusion ne dit rien de plus que ceux qu'il apporte."""
+    return [re.sub(r"\s*\(#\d+\)$", "", x) for x in sujets if not x.startswith("Merge pull request #")][:TITRES]
 
 
 def _demander(ou, commit):

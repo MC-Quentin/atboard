@@ -61,8 +61,8 @@ Un seul compte suffit, chez l'agent de ton choix : aucun n'est obligatoire, et l
   reviennent, et c'est elle que la page montre. Là où cette documentation dit `main`, lis cette branche.
 - `regles` (défaut `["AGENTS.md", "CLAUDE.md", "GEMINI.md"]`) : où le dépôt écrit ses règles pour les agents, en chemins
   relatifs. Une tâche et une relecture lisent d'abord ceux qui y sont.
-- `domaine` (défaut vide) : la page est **toujours** à `https://dev.<domaine>`. Le DNS de ce nom et son certificat
-  sont à ta charge. Sans domaine, la page n'a que `localhost` pour adresse.
+- `domaine` (défaut vide) : la page est à `https://dev.<domaine>`, ou à l'hôte que dit `[page] hote`. Le DNS de ce nom et son
+  certificat sont à ta charge. Sans l'un ni l'autre, la page n'a que `localhost` pour adresse.
 - `worktrees` (défaut : `depot` suivi de `-worktrees`) : où naissent les worktrees des tâches, un dossier par tâche.
 - `github` (défaut vide) : « compte/depot » sur GitHub. Vide : `gh` le lit dans l'adresse d'`origin`, et
   l'installation dit ce qu'elle y trouve.
@@ -228,6 +228,24 @@ mémoire et du processeur de la machine.
   temps sur une minute, ou le double sur dix secondes.
 - `gros` (défaut `400`) : un programme que la page ne connaît pas se montre à partir de tant de Mo, s'il est à un agent.
 
+## `[taches]`
+
+- `consignes` (défaut vide) : ce que l'outil dit à chaque agent de la façon de livrer et d'essayer. Vide, ce sont ses mots à lui : aller au
+  plus léger qui convient (répondre, un commit, une PR), ne lancer que les tests de ce qu'on touche, et la suite entière une fois à la fin.
+  Ton texte les remplace tous : `"Toujours une PR. Lance toute la suite avant de la passer prête."`. Le reste ne change pas : l'agent
+  travaille dans son worktree, sur sa branche, et c'est toi qui fusionnes. Les règles de ton dépôt (`[projet] regles`) passent avant.
+- `menage` (défaut `2`) : après combien de jours sans un message la nuit retire une tâche qui n'a rien à livrer. `0` : jamais. Une
+  tâche dont la PR est fusionnée ou fermée est retirée la nuit suivante ; un fichier modifié ou un commit jamais poussé garde toujours la sienne.
+
+## `[horaires]`
+
+L'heure de ce qui passe une fois par jour, en `"HH:MM"`, au fuseau de `[machine] fuseau`. L'installation les écrit dans ses minuteurs :
+relance `install.sh` après un changement. Une heure qui ne se lit pas l'arrête avant qu'elle n'ait rien touché.
+
+- `menage` (défaut `"04:30"`) : le ménage des worktrees.
+- `relecture` (défaut `"01:30"`), `brief` (défaut `"07:00"`), `bilan` (défaut `"18:00"`) : la relecture de nuit, le point et le bilan du
+  jour dans Discord. Ces trois minuteurs ne partent que si tu les actives.
+
 ## `[outils]`
 
 - `claude`, `codex`, `vibe`, `agy` (défaut vides) : le programme de Claude Code, de Codex, de Vibe et d'Antigravity. Vide :
@@ -261,6 +279,8 @@ Qui ouvre la page. Deux modes.
     projet n'est alors gardée que par les réseaux de la page et par sa propre connexion.
 - `fichier` (défaut `"/etc/atboard/<préfixe>.acces"`) : mode « proprietaire ». L'empreinte du mot de passe, en 0600 ;
   jamais le mot de passe.
+- `jours` (défaut `30`, de 1 à 400) : mode « proprietaire ». Combien de temps un appareil reste connecté après le mot de passe. Un
+  changement vaut pour les sessions ouvertes ensuite.
 
 Le reste ne sert qu'au mode « delegue ». Ce que l'outil demande au serveur du projet, et ce qu'il doit répondre, est
 écrit en tête d'`atboard/versions/acces.py`.
@@ -284,6 +304,8 @@ Le reste ne sert qu'au mode « delegue ». Ce que l'outil demande au serveur du 
   donne à chacun son adresse. Comment les deux se parlent : [fonctionnement.md](fonctionnement.md), « Plusieurs projets ».
   Retirer ce réglage donne au projet sa propre adresse, sans rien perdre :
   [MODE_EMPLOI.md](../MODE_EMPLOI.md), « Donner son adresse à un projet ».
+- `hote` (défaut vide) : l'adresse de la page, si ce n'est pas `dev.<domaine>` : `"agents.example.org"`. Un nom d'hôte à elle seule, sans
+  `https://` ni chemin. Relance `install.sh --nginx` après un changement ; l'adresse d'avant ne répond plus.
 - `reseaux` (défaut `["100.64.0.0/10", "fd7a:115c:a1e0::/48", "127.0.0.1", "::1"]`) : les réseaux d'où la page se
   laisse ouvrir. Par défaut : les plages d'un réseau privé (celles de Tailscale) et la machine elle-même. La page
   lance des agents qui exécutent du code : ne l'ouvre pas à tout Internet.
@@ -291,8 +313,8 @@ Le reste ne sert qu'au mode « delegue ». Ce que l'outil demande au serveur du 
   laisse passer ni données ni actions, comme pour ses adresses de bouclage.
 - `style` (défaut vide) : le chemin d'une feuille de style à toi, servie après celles de la page (200 000 octets au
   plus). Elle change les couleurs par les variables de `page/styles/base.css` : `:root{--accent:…}`.
-- `certificat`, `cle` (défaut vides) : le certificat et la clé de `dev.<domaine>`, pour nginx. Vides : ceux que
-  Let's Encrypt range dans `/etc/letsencrypt/live/dev.<domaine>/` (`fullchain.pem`, `privkey.pem`).
+- `certificat`, `cle` (défaut vides) : le certificat et la clé de l'hôte de la page, pour nginx. Vides : ceux que
+  Let's Encrypt range dans `/etc/letsencrypt/live/<hôte>/` (`fullchain.pem`, `privkey.pem`).
 
 ## `[apercu]`
 
@@ -312,6 +334,9 @@ voir [modules.md](modules.md).
 
 ## `[pr]`
 
+- `fusion` (défaut `"squash"`) : comment la page fusionne. `"squash"` : la PR devient un seul commit sur `main`. `"merge"` : un commit de
+  fusion, et ceux de la branche sont gardés. Le dépôt doit le permettre sur GitHub. `rebase` n'est pas proposé : plus rien, sur `main`,
+  n'y dirait de quelle PR vient un commit, et l'historique comme la livraison de la page en vivent.
 - `ci_requise` (défaut vide) : le contrôle de la CI qui tourne sur toute PR prête. **À nommer dès que le projet a une
   CI** : vide, une PR prête qui n'a encore aucun contrôle passe pour verte.
 - `ci_controles` (défaut : `ci_requise` seul, s'il est réglé) : les contrôles attendus, dans l'ordre où la CI les

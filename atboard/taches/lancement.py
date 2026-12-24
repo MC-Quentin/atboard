@@ -191,8 +191,11 @@ commande = commun.commande  # la commande de l'outil, telle qu'un agent doit l'�
 
 
 # Jusqu'où va une tâche : l'agent en décide si le propriétaire ne l'a pas dit. Une PR à chaque conversation ferait payer une CI et une
-# fusion à une simple question.
+# fusion à une simple question. `[taches] consignes` le dit autrement, essais compris ; ce qui tient l'outil debout (le worktree, la branche,
+# qui fusionne) reste dit à côté.
 def _niveaux():
+    if reglages.CONSIGNES:
+        return reglages.CONSIGNES + ("" if reglages.CONSIGNES[-1] in ".!?…" else ".")
     return (
         "Si le propriétaire ne dit pas jusqu'où aller, choisis le plus léger qui convient. Une question, une analyse : réponds ici, sans commit "
         "ni PR. Un petit changement sûr : un commit sur ta branche, poussé (git push -u origin HEAD), sans PR ; le propriétaire le pose sur "
@@ -216,7 +219,7 @@ def accueil(name, account=reglages.COMPTE_DEFAUT, titre=""):
     decrire = '"<une phrase>"' if titre else '"<titre précis, qui ne changera plus>" "<une phrase>"'
     return (
         f"(Tâche « {name} », lancée par `{reglages.NOM} tache`. Tu travailles dans ton worktree, sur la branche tache/{name} du projet, "
-        f"jamais sur {reglages.BRANCHE}. {_niveaux()} {ESSAIS} Le propriétaire fusionne, jamais toi.{nom} {regles}Les règles que le projet se donne "
+        f"jamais sur {reglages.BRANCHE}. {_niveaux()} {'' if reglages.CONSIGNES else ESSAIS + ' '}Le propriétaire fusionne, jamais toi.{nom} {regles}Les règles que le projet se donne "
         f"passent avant celles-ci. Pour commencer, dis ce que tu fais : {commande()} decrire {decrire}.)"
     )
 

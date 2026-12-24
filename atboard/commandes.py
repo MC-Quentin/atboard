@@ -55,7 +55,7 @@
                                   qu'elle en dit (« genre : précision »), sinon le genre de ce qui est lancé
   atboard deps [nom]              refait la préparation du worktree (ses dépendances), après un changement de paquets
   atboard menage [--oui]          retire les worktrees dont la PR est fusionnée ou fermée, dont le commit est posé d'un geste,
-                                  ou qui n'ont rien à garder et se taisent depuis deux jours (à blanc sans --oui)
+                                  ou qui n'ont rien à garder et se taisent depuis `[taches] menage` jours (à blanc sans --oui)
   atboard projet ajouter <compte/depot> [--nom N] [--dossier D]
                                   montre un dépôt GitHub de plus dans cette page : le clone s'il n'est pas là, écrit ses
                                   réglages, installe l'outil pour lui ; c'est ce que font les réglages de la page

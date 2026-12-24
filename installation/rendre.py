@@ -167,6 +167,14 @@ def _sous_run(socket):
     return dossier[5:]
 
 
+def _heure(nom):
+    """« 04:30 », telle que systemd la lit ; refusée si elle ne se lit pas, car un minuteur sans heure ne partirait jamais."""
+    dite = reglages.HORAIRES[nom].strip()
+    if not re.fullmatch(r"([01]?\d|2[0-3]):[0-5]\d", dite):
+        raise Erreur(f"`[horaires] {nom}` : « {dite} » n'est pas une heure (« 04:30 »)")
+    return dite.zfill(5)
+
+
 def traits():
     return {"APP": bool(reglages.APP_MAIN), "PROPRIETAIRE": reglages.ACCES_MODE == "proprietaire", "SERVICE": not reglages.ESSAI}
 
@@ -180,7 +188,7 @@ def valeurs_des_unites():
         raise Erreur(f"« {FUSEAU} » n'est pas un fuseau horaire")
     return {
         "PREFIXE": reglages.PREFIXE,
-        "HOTE": _hote(reglages.ORIGINE_PAGE, "`[projet] domaine`")[0],
+        "HOTE": _hote(reglages.ORIGINE_PAGE, "l'adresse de la page (`[projet] domaine`, `[page] hote`)")[0],
         "CONFIG": _chemin("le fichier de réglages", os.path.abspath(reglages.CONFIG)),
         "DEPOT": _chemin("`[projet] depot`", reglages.MAIN),
         "BRANCHE": reglages.BRANCHE,
@@ -202,6 +210,7 @@ def valeurs_des_unites():
         "DELAI_RELECTURE": reglages.RELECTURE_DELAI + 300,  # s : le relecteur, puis de quoi publier ce qu'il a dit
         "DELAI_NUIT": reglages.RELECTURE_NUIT_DELAI + 300,
         "FUSEAU": f" {FUSEAU}" if FUSEAU else "",
+        **{f"HEURE_{nom.upper()}": _heure(nom) for nom in reglages.HORAIRES},
     }
 
 

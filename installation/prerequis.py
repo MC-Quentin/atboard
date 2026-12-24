@@ -32,7 +32,7 @@ GITHUB = re.compile(r"github\.com[:/]+([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+?)(?:\.g
 # La tranche des agents, le verrou des traitements lourds et les dossiers des comptes peuvent, eux, être communs ; et l'adresse, quand
 # l'une se montre dans la page de l'autre (`[page] chez`).
 A_SOI = {
-    "PREFIXE": "le préfixe (`prefixe`)", "MAIN": "`[projet] depot`", "WT_ROOT": "`[projet] worktrees`", "HOTE": "`[projet] domaine`",
+    "PREFIXE": "le préfixe (`prefixe`)", "MAIN": "`[projet] depot`", "WT_ROOT": "`[projet] worktrees`", "HOTE": "l'adresse de la page (`[projet] domaine`, `[page] hote`)",
     "ATBOARD": "`[outils] commande`", "INSTALLATION": "`[chemins] installation`", "LIBEXEC": "`[chemins] libexec`", "STATE": "`[chemins] etat`",
     "STATE_DISCORD": "`[chemins] etat_discord`", "SOCK_DIR": "`[chemins] sessions`", "RC_DIR": "`[chemins] rc`",
     "APERCU_STATE": "`[chemins] apercu`", "APERCU_ACTIF": "`[chemins] apercu_actif`",
@@ -202,8 +202,8 @@ def _reglages(m):
     if not ecrits and reglages.COMPTE_DEFAUT:
         agent = connecteurs.CONNECTEURS[comptes.connecteur(reglages.COMPTE_DEFAUT)].agent
         yield ATTENTION, f"aucun compte dans les réglages (`[comptes.<nom>]`) : un seul, « {reglages.COMPTE_DEFAUT} », pour {agent}, qui est sur cette machine"
-    if not reglages.DOMAINE:
-        yield ATTENTION, "`[projet] domaine` manque : la page n'a pas d'adresse (elle est toujours à https://dev.<domaine>)"
+    if reglages.HOTE == "localhost":
+        yield ATTENTION, "`[projet] domaine` manque : la page n'a pas d'adresse (https://dev.<domaine>, ou celle de `[page] hote`)"
     if reglages.ACCES_MODE == "delegue" and not reglages.ACCES_ROUTES:
         yield ATTENTION, "accès « delegue » sans adresse où demander (`[acces] routes`) : personne n'entrera"
 

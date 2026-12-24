@@ -20,7 +20,6 @@ from atboard.relecture import points
 from atboard.socle import commun, depot, modules, reglages, systeme
 from atboard.versions import cartes, gardees, historique, publication, quotas
 
-SQUASH_RE = re.compile(r"\(#(\d+)\)$")
 SESSION_URL_RE = re.compile(r"^https://claude\.ai/code/session_[A-Za-z0-9]+$")
 
 
@@ -164,9 +163,8 @@ def build_data():
             continue
         sha, parents, when, subject = parts[:4]
         item = {"s": sha[:12], "p": [p[:12] for p in parents.split()], "t": int(when), "m": subject}
-        m = SQUASH_RE.search(subject)
-        if m:
-            item["pr"] = int(m.group(1))
+        if numero := contenu.numero(subject):
+            item["pr"] = numero
         url = parts[4].split(",")[0].strip() if len(parts) > 4 else ""
         if SESSION_URL_RE.match(url):
             item["c"] = url  # la conversation Claude qui a écrit ce commit

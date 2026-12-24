@@ -61,7 +61,7 @@ L'installation pose dix-sept fichiers d'unités dans `/etc/systemd/system/`. En 
 | `atboard-sync-main.timer` | 2 min | `atboard sync-main` : l'arbre principal du projet suit `origin/main` |
 | `atboard-suivi-pr.timer` | 3 min | le suivi des PR : leurs événements, une relecture demandée, les fermetures, la mise en veille |
 | `atboard-jetons.timer` | 2 min | `atboard jetons` : ce que chaque compte et chaque tâche ont consommé |
-| `atboard-menage.timer` | 04:30 | `atboard menage --oui` : retire les worktrees devenus inutiles |
+| `atboard-menage.timer` | 04:30, ou `[horaires] menage` | `atboard menage --oui` : retire les worktrees devenus inutiles |
 
 Deux précisions, parce qu'elles touchent à ton dépôt :
 
@@ -80,10 +80,10 @@ Deux précisions, parce qu'elles touchent à ton dépôt :
 | --- | --- | --- |
 | `atboard-brief.timer` | 07:00 | le point quotidien du projet, dans Discord |
 | `atboard-bilan.timer` | 18:00 | le bilan du jour des tâches et des PR, dans Discord |
-| `atboard-relecture.timer` | 01:30 | la relecture, par Codex, des commits arrivés sur `main` sans PR |
+| `atboard-relecture.timer` | 01:30 | la relecture, par le relecteur de l'installation, des commits arrivés sur `main` sans PR |
 
-Ils parlent dans Discord ou dépensent le quota de Codex : c'est à toi de les activer
-(`systemctl enable --now atboard-brief.timer`). Sans salon ou sans jeton, ils ne font rien.
+Ils parlent dans Discord ou dépensent le quota d'un compte : c'est à toi de les activer
+(`systemctl enable --now atboard-brief.timer`). Sans salon ou sans jeton, ils ne font rien. Leurs heures : `[horaires]`.
 
 ### Ce qui se lance à la demande
 

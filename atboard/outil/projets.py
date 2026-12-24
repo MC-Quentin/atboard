@@ -94,6 +94,9 @@ def reglages_de(prefixe, nom, dossier, github, branche="main"):
     charge = {k: v for k, v in simples(reglages.table(ici, "charge")).items() if k != "memoire"}
     if charge:
         texte += _table("charge", charge)
+    for section in ("horaires", "taches"):  # les habitudes de la même personne
+        if ecrites := simples(reglages.table(ici, section)):
+            texte += _table(section, ecrites)
     outils = {k: v for k, v in reglages.table(ici, "outils").items() if k in ("claude", "codex", "vibe", "agy") and isinstance(v, str)}
     if outils:
         texte += _table("outils", outils)

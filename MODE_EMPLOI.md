@@ -86,7 +86,8 @@ passent avant celles-là.
 
 ## Jusqu'où va une tâche
 
-Dis-le dans ta consigne si tu y tiens (« sans PR », « ouvre une PR ») ; sinon l'agent en juge.
+Dis-le dans ta consigne si tu y tiens (« sans PR », « ouvre une PR ») ; sinon l'agent en juge. Pour le dire une fois pour toutes, avec tes
+mots : `[taches] consignes`.
 
 | Ce que tu demandes | Ce que fait l'agent | Comment cela finit |
 | --- | --- | --- |
@@ -294,7 +295,8 @@ Des points bloquants dans une relecture de cette version n'empêchent pas : le b
 ils restent dans les [points ouverts](#les-points-ouverts).
 
 La fusion écrase la branche en **un** commit sur `main` (`gh pr merge --squash`). Ensuite l'arbre principal du projet
-suit `main`, la conversation de la tâche se ferme, et le ménage de la nuit retire son worktree.
+suit `main`, la conversation de la tâche se ferme, et le ménage de la nuit retire son worktree. Pour garder sur `main` les commits de la
+branche : `[pr] fusion`.
 
 L'aperçu d'un commit n'existe que si un module de ton projet le fournit ([docs/modules.md](docs/modules.md)) : sans
 lui, rien n'en dépend. Si ce module en sert plusieurs, « Voir » dit avant le clic si la version est prête, en construction,
@@ -529,8 +531,8 @@ version (`[outil] chemins`).
 ## Le ménage
 
 Chaque nuit, à 4 h 30, l'outil retire les worktrees dont la PR est fusionnée ou fermée, et ceux qui n'ont rien à livrer (aucun
-commit, ou un commit déjà posé sur `main`) deux jours après le dernier message. Il garde toujours une tâche dont la session tourne, et tout worktree qui a un fichier modifié ou un
-commit jamais poussé.
+commit, ou un commit déjà posé sur `main`) deux jours après le dernier message. Il garde toujours une tâche dont la session tourne, et tout
+worktree qui a un fichier modifié ou un commit jamais poussé. L'heure et les jours se règlent : `[horaires] menage`, `[taches] menage`.
 
 ```bash
 atboard menage          # à blanc : dit ce qui serait retiré, et pourquoi le reste est gardé

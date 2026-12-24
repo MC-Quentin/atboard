@@ -82,7 +82,7 @@ Le propriétaire seulement :
   POST /__versions/classer        {"pr", "points", "annuler"} : écarte ces points, ni à corriger ni à compter, ou les rouvre
   POST /__versions/poser          {"tache", "tete"} : pose sur main, en un commit, le petit changement d'une tâche sans PR (poser.py)
   POST /__versions/terminer       {"tache"} : retire une tâche qui n'a plus rien à elle (`atboard terminer`)
-  POST /__versions/fusionner      {"pr", "tete", "regarde", "accord", "installer", "malgre"} : squash dans main de CETTE tête, CI verte,
+  POST /__versions/fusionner      {"pr", "tete", "regarde", "accord", "installer", "malgre"} : fusion dans main de CETTE tête, CI verte,
                                   et ce qu'elle exige (merge_requirements) ; malgre : avec des points bloquants encore ouverts ; la conversation
                                   de la tâche se ferme ensuite (`atboard clore`) ; une PR qui change l'installation de l'outil
                                   la met en service, si le bouton le disait (`installer`)

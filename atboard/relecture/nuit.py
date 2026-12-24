@@ -77,6 +77,16 @@ def relire(compte, tete, log):
         return seul.demander(compte, dossier, demande + (relecteurs.SANS_SHELL.format(diff=diff) if diff else ''), delai=reglages.RELECTURE_NUIT_DELAI)
 
 
+def venus_d_une_pr(plage):
+    """Les commits qu'une PR fusionnée sans être écrasée (`[pr] fusion = "merge"`) a apportés, en abrégé comme `%h`."""
+    venus = set()
+    for ligne in git('log', '--merges', '--format=%h %s', *plage).splitlines():
+        fusion, _, sujet = ligne.partition(' ')
+        if sujet.startswith('Merge pull request #') or re.search(r'\(#\d+\)$', sujet):
+            venus.update(git('rev-list', '--abbrev-commit', f'{fusion}^1..{fusion}^2').split())
+    return venus
+
+
 def main():
     essai = '--essai' in sys.argv
     compte = relecteurs.defaut()
@@ -91,10 +101,10 @@ def main():
     marque = f'{STATE}/derniere_tete'
     tete = git('rev-parse', reglages.BRANCHE)
     plage = [f'{lire(marque)}..{tete}'] if lire(marque) else ['--since=24 hours ago', tete]
-    log = git('log', '--no-merges', '--format=%h %s', *plage)
-    # Les PR fusionnées (« titre (#N) ») ont leur relecture à elles, à la demande (passe.py) : restent les
+    log, venus = git('log', '--no-merges', '--format=%h %s', *plage), venus_d_une_pr(plage)
+    # Les PR fusionnées (« titre (#N) », ou les commits d'une fusion) ont leur relecture à elles, à la demande (passe.py) : restent les
     # poussées directes sur la branche principale.
-    log = '\n'.join(l for l in log.splitlines() if not re.search(r'\(#\d+\)$', l))
+    log = '\n'.join(l for l in log.splitlines() if not re.search(r'\(#\d+\)$', l) and l.split()[0] not in venus)
     if not log:
         if os.path.isdir(STATE):
             with open(marque, 'w') as f:

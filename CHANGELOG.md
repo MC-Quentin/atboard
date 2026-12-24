@@ -13,6 +13,11 @@ l'étiquette `vX.Y.Z` que pose la publication d'une version ; le fichier `VERSIO
   de traitements lourds passent ensemble (`lourds`), la mémoire de tous les agents (`memoire`, que pose `install.sh`), et à partir de quand la
   page dit la machine chargée ou saturée (`alerte_…`). Sans rien régler, rien ne change, sauf un seuil : « chargée » se dit quand il reste
   moins d'un huitième de la mémoire, au lieu de 1000 Mo sur toutes les machines.
+- Ce qui restait écrit dans le code se règle aussi : l'heure du ménage, de la relecture de nuit, du point et du bilan du jour (`[horaires]`) ;
+  les jours de silence avant qu'une tâche sans rien à livrer soit retirée (`[taches] menage`) ; ce que l'outil dit aux agents de la façon de
+  livrer et d'essayer, avec tes mots (`[taches] consignes`) ; l'adresse de la page, si ce n'est pas `dev.<domaine>` (`[page] hote`) ; ce que
+  dure une session de la page (`[acces] jours`) ; la fusion d'une PR en un commit ou en gardant ceux de sa branche (`[pr] fusion`). Sans rien
+  régler, rien ne change.
 - `atboard lourd <commande>` fait passer un build ou des tests à son tour, sans script à écrire : `atboard lourd npm test`.
 - La page reconnaît les builds, les tests, les types et le lint d'autres langages que JavaScript (pytest, cargo, go, make, maven, gradle,
   dotnet…) ; `[machine] programmes` y ajoute ceux du projet.

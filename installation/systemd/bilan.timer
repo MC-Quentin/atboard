@@ -1,8 +1,8 @@
 [Unit]
-Description=Atboard (@PREFIXE@) — bilan du jour dans Discord (18 h)
+Description=Atboard (@PREFIXE@) — bilan du jour dans Discord
 
 [Timer]
-OnCalendar=*-*-* 18:00:00@FUSEAU@
+OnCalendar=*-*-* @HEURE_BILAN@:00@FUSEAU@
 Persistent=true
 
 [Install]

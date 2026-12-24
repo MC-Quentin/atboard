@@ -286,10 +286,23 @@ RC_UNITE = f"{PREFIXE}-rc@{{}}.service"  # .format(compte)
 # Dans l'état de CETTE installation : deux projets d'une même page ne commandent pas les serveurs l'un de l'autre.
 RC_ETEINTS = STATE + "/serveurs-eteints"
 
+# ── Les heures, et ce qu'on dit aux agents ─────────────────────────────────────────────────────
+
+# L'heure de ce qui passe une fois par jour (« HH:MM », au fuseau de `[machine] fuseau`), que l'installation écrit dans ses minuteurs.
+HORAIRES = {"menage": _lu("horaires", "menage", "04:30"), "relecture": _lu("horaires", "relecture", "01:30"),
+            "brief": _lu("horaires", "brief", "07:00"), "bilan": _lu("horaires", "bilan", "18:00")}  # fmt: skip
+# Les jours de silence après lesquels la nuit retire une tâche qui n'a rien à livrer (taches/menage.py) ; 0 : jamais.
+MENAGE_JOURS = max(0, _lu("taches", "menage", 2))
+# Jusqu'où va une tâche et ce qu'elle essaie, dit à l'agent avec les mots du propriétaire ; vide : ceux de l'outil (taches/lancement.py).
+CONSIGNES = " ".join(_lu("taches", "consignes", "").split())
+
 # ── Les PR ─────────────────────────────────────────────────────────────────────────────────────
 
 # Le contrôle qui tourne sur toute PR prête : sans lui, rien n'a été vérifié. Vide : la CI est verte dès que tous ses contrôles le sont.
 CI_REQUISE = _lu("pr", "ci_requise", "")
+# Comment la page fusionne : « squash », un commit par PR ; « merge », un commit de fusion, et ceux de la branche gardés. Pas « rebase » :
+# plus rien, sur la branche principale, n'y dirait de quelle PR vient un commit, et l'historique comme la livraison en vivent.
+FUSION = _lu("pr", "fusion", "squash") if _lu("pr", "fusion", "squash") in ("squash", "merge") else "squash"
 # Les contrôles attendus, dans l'ordre où la CI les passe : absent, l'un d'eux n'a pas encore tourné.
 CI_CONTROLES = tuple(_lu("pr", "ci_controles", [CI_REQUISE] if CI_REQUISE else []))
 RISQUES = ("faible", "moyen", "eleve")
@@ -346,9 +359,9 @@ PREFIXE_PORTE = prefixe_de(_PORTE)
 COMPTES_POSES = os.environ.get("ATBOARD_COMPTES", comptes_poses(_PORTE))
 _POSES, _poses = _lire_poses()
 poser_comptes(_poses)
-# La règle : la page d'un projet est au sous-domaine `dev.` de son domaine. Sans domaine (un essai), elle n'a que `localhost`.
+# Sans rien de dit, la page d'un projet est au sous-domaine `dev.` de son domaine. Sans domaine non plus (un essai), elle n'a que `localhost`.
 DOMAINE = domaine_de(_PORTE)
-HOTE = "dev." + DOMAINE if DOMAINE else "localhost"
+HOTE = _lu("page", "hote", "", _PORTE).strip().lower().strip(".") or ("dev." + DOMAINE if DOMAINE else "localhost")
 ORIGINE_PAGE = "https://" + HOTE
 ADRESSE_PAGE = ORIGINE_PAGE + (f"/__versions/?projet={PREFIXE}" if CHEZ else "")  # ce qu'on dit : elle s'ouvre sur CE projet
 # Deux origines (installation/nginx.conf) : la page, et l'app du projet qu'elle ouvre (main ou un aperçu). Réglables pour un essai (essai.sh).
@@ -380,7 +393,7 @@ PAGE_MACHINE = tuple(x for x in _lu("page", "machine", []) if isinstance(x, str)
 PAGE_STYLE = _lu("page", "style", "")
 PAGE_ENV = f"/etc/{PREFIXE_PORTE}-versions.env"  # lu par l'unité de la page : ATBOARD_PROPRIETAIRE_ID, hors d'un fichier lu de tous
 TEMOIN_VUE = f"__Host-{PREFIXE}_vue"  # le choix de ce navigateur : main, ou l'aperçu d'un commit (versions/apercus.py, nginx)
-TLS_CERTIFICAT = _lu("page", "certificat", "")  # pour nginx (install.sh) : le certificat et la clé de `dev.<domaine>`
+TLS_CERTIFICAT = _lu("page", "certificat", "")  # pour nginx (install.sh) : le certificat et la clé de l'hôte de la page
 TLS_CLE = _lu("page", "cle", "")
 
 # ── Qui ouvre la page (versions/acces.py) ──────────────────────────────────────────────────────
@@ -390,6 +403,7 @@ TLS_CLE = _lu("page", "cle", "")
 ACCES_MODE = _lu("acces", "mode", "proprietaire", _PORTE) if _lu("acces", "mode", "proprietaire", _PORTE) in ("proprietaire", "delegue") else "proprietaire"
 ACCES_FICHIER = _lu("acces", "fichier", f"{DOSSIER_CONFIG}/{PREFIXE_PORTE}.acces", _PORTE)  # l'empreinte du mot de passe, jamais le mot de passe
 TEMOIN_SESSION = f"__Host-{PREFIXE_PORTE}_session"  # le cookie de la session ouverte par ce mot de passe
+ACCES_JOURS = min(max(_lu("acces", "jours", 30, _PORTE), 1), 400)  # ce que dure cette session ; un navigateur ne garde pas un cookie plus de 400 jours
 ACCES_SESSIONS = _lu("chemins", "etat", A_LUI[1].format(PREFIXE_PORTE), _PORTE) + "/sessions.json"  # les sessions ouvertes : l'empreinte de leur jeton, leur fin
 # Mode « delegue » : à qui demander [(hôte, port, chemin)], sous quel nom d'hôte, quel cookie porte la session, quel rôle ouvre la page.
 ACCES_ROUTES = tuple((str(r[0]), int(r[1]), str(r[2])) for r in _lu("acces", "routes", [], _PORTE) if isinstance(r, list) and len(r) == 3)

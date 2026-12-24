@@ -510,6 +510,23 @@ class Nuit(Projet):
         note = commun.lire_json(journal.FICHIER)
         self.assertEqual((note["tache"], note["relecteur"], note["ok"], note["commits"], note["jetons"]), ("relecture", "codex", True, 2, [{"input_tokens": 9, "output_tokens": 2}]))
 
+    def test_une_pr_fusionnee_sans_etre_ecrasee_ne_se_relit_pas(self):
+        """`[pr] fusion = "merge"` : ses commits sont sur la branche principale ; ceux que rien n'a relus aussi, avant et après son départ."""
+        depuis = nuit.git("rev-parse", "HEAD")
+        self.commit({"c.py": "c = 1\n"}, "fix: poussé avant qu'elle parte")
+        nuit.git("checkout", "-q", "-b", "tache/tri")
+        self.commit({"d.py": "d = 1\n"}, "feat: le tri")
+        nuit.git("checkout", "-q", "main")
+        self.commit({"e.py": "e = 1\n"}, "fix: poussé pendant")
+        nuit.git("merge", "-q", "--no-ff", "-m", "Merge pull request #13 from moi/tri", "tache/tri")
+        venus = nuit.venus_d_une_pr([f"{depuis}..HEAD"])
+        self.assertEqual({nuit.git("log", "-1", "--format=%s", sha) for sha in venus}, {"feat: le tri"})
+        os.makedirs(self.etat)
+        with open(f"{self.etat}/derniere_tete", "w", encoding="utf-8") as f:
+            f.write(depuis)
+        self.nuit("--essai")
+        self.assertEqual([x in self.lances[0][-1] for x in ("poussé avant", "poussé pendant", "le tri")], [True, True, False])
+
     def test_discord_refuse_ces_commits_ne_se_relisent_pas(self):
         self.avec_discord()
         with mock.patch.object(api, "publier", side_effect=api.Erreur("POST /channels/1004/messages : 403")):
