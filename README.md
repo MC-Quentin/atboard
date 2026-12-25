@@ -206,6 +206,7 @@ toutes les versions et leurs nouveautés ; « Mettre à jour » installe la dern
 reprend ; les
 trois dernières restent sur la machine. À la main : `git pull` dans le clone, puis la même commande `./install.sh`,
 avec `--nginx` si le journal des versions dit que la configuration de nginx a changé : le bouton n'y touche jamais.
+Sans rien toucher : `[outil] automatique = true` installe chaque version dès sa publication ; c'est éteint par défaut.
 
 ## L'adresse de la page
 

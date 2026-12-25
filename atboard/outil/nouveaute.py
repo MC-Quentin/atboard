@@ -5,7 +5,7 @@ dernière version PUBLIÉE : l'étiquette `vX.Y.Z` la plus haute du dépôt de l
 fusionnée n'est donc proposée à personne tant qu'aucune version ne la porte (versions/publication.py en publie, depuis le projet de l'outil
 lui-même). Le commit est celui que l'installateur a noté à la racine de la version (`source.json` : {depot, commit, version, t}) ; lancé
 depuis un clone, celui du clone.
-Rien ne se met à jour seul : la page le dit, et son bouton lance miseajour.py."""
+La page le dit, et son bouton lance miseajour.py. Rien ne se met à jour seul, sauf `[outil] automatique` (versions/automatique.py)."""
 
 import re
 import subprocess

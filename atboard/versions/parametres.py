@@ -156,7 +156,8 @@ def outil():
     sienne (`geste`), ou la PR du projet qui fixe la version (`par_pr`). Tant qu'elle dure, la page revient toutes les trois secondes :
     GitHub n'est plus redemandé."""
     versions = None if miseajour.GESTE.en_cours() or maj_par_pr.GESTE.en_cours() else nouveaute.versions()
-    return {**nouveaute.ici(), "versions": versions, "services": nouveaute.services(), "par_le_projet": bool(reglages.OUTIL_INSTALLE), "installee": reglages.INSTALLE and not reglages.ESSAI,
+    return {**nouveaute.ici(), "versions": versions, "services": nouveaute.services(), "par_le_projet": bool(reglages.OUTIL_INSTALLE) and not reglages.OUTIL_AUTOMATIQUE,
+            "automatique": reglages.OUTIL_AUTOMATIQUE, "installee": reglages.INSTALLE and not reglages.ESSAI,
             "geste": miseajour.GESTE.dernier(), "par_pr": maj_par_pr.constater(versions)}  # fmt: skip
 
 
@@ -168,7 +169,7 @@ def mettre_a_jour(data):
         return essai
     if fixee.reglee():
         return maj_par_pr.preparer(data)
-    if reglages.OUTIL_INSTALLE:
+    if reglages.OUTIL_INSTALLE and not reglages.OUTIL_AUTOMATIQUE:
         return "la version est fixée par le dépôt du projet : c'est là qu'elle se change"
     if miseajour.GESTE.en_cours():
         return "une mise à jour est déjà en cours"

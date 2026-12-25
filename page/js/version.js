@@ -2,6 +2,7 @@
 // mettre à la dernière (d'ici, ou par une PR si le dépôt du projet fixe la version), et l'état des services de l'outil.
 import { $, busy, esc, fail, num, toast } from './base.js';
 import { branchByName, mergeable } from './branches.js';
+import { D } from './etat.js';
 import { ICON } from './icones.js';
 import { md } from './markdown.js';
 import { depassee, installer } from './outil.js';
@@ -39,8 +40,9 @@ function parPrHtml(p, v) {
   if (p.etat === 'refus') return refus(p.raison);
   if (p.etat === 'inconnu') return `${posee}<p class="note">Où en est la mise à jour ne se lit pas pour l'instant : rouvre ce volet dans un moment.</p>`;
   if (p.etat === 'a_jour') return posee || '<p class="note">Le projet fixe déjà cette version, mais son installation ne se lit pas d\'ici.</p>';
+  const seule = lu.automatique && !p.raison ? "Elle se prépare seule dans le quart d'heure. " : '';
   if (!pr) return `${posee}${p.raison ? refus(`PR pas ouverte : ${p.raison}`) : ''}${actions(preparer(p.raison ? 'Réessayer' : 'Mettre à jour'))}
-    <p class="note">Prépare une PR dans le dépôt du projet, qui fixe la version. Sa CI la teste, puis tu la fusionnes et tu l'installes.</p>`;
+    <p class="note">${seule}Prépare une PR dans le dépôt du projet, qui fixe la version. Sa CI la teste, puis tu la fusionnes et tu l'installes.</p>`;
   const nom = `PR #${num(pr.numero)}`, retard = pr.version !== p.version;
   const voir = b ? `<button class="btn sec" data-branch="${esc(b.nom)}">Voir la ${nom}</button>` : `<a class="btn sec" href="${esc(pr.url)}" target="_blank" rel="noopener">Voir la ${nom} ${ICON.ext}</a>`;
   const agent = p.tache && branchByName(p.tache.branche) ? `<button class="btn sec" data-onglet="conversation" data-nom="${esc(p.tache.branche)}">${ICON.chat}Conversation</button>` : '';
@@ -54,6 +56,14 @@ function parPrHtml(p, v) {
   return `${posee}${etat}${retard && p.raison && p.etat !== 'echec' ? refus(p.raison) : ''}${actions(geste, agent, voir)}${note ? `<p class="note">${esc(note)}</p>` : ''}`;
 }
 
+// `[outil] automatique` : ce qui va se passer si personne ne touche à rien (versions/automatique.py).
+function delleMeme(x, v, rate) {
+  if (!x.automatique || (x.geste && x.geste.etat === 'ok' && x.geste.version === v.version)) return ''; // posée puis quittée à la main : elle ne revient pas
+  if (rate) return 'Nouvel essai sans toi demain. ';
+  if (D && D.outil && !['a_jour', 'non_suivie'].includes(D.outil.etat)) return "Elle s'installera seule une fois les changements du projet installés. ";
+  return "Elle s'installe seule dans le quart d'heure. ";
+}
+
 // Sous la plus récente, si elle est plus récente que celle d'ici : s'y mettre, ou pourquoi ce n'est pas d'ici.
 function installerHtml(x, v) {
   if (enCours() || depassee()) return '';
@@ -62,7 +72,7 @@ function installerHtml(x, v) {
   if (x.par_pr) return parPrHtml(x.par_pr, v);
   const rate = x.geste && x.geste.etat === 'echec' && x.geste.version === v.version ? x.geste.raison || 'échec' : '';
   return `${rate ? `<div class="pas refus" role="alert">Mise à jour ratée : ${esc(rate)}</div>` : ''}<div class="actions"><button class="btn" data-regler="version-installer" data-version="${esc(v.version)}">${rate ? 'Réessayer' : 'Mettre à jour'}</button></div>
-    <p class="note">La page redémarre, puis se recharge sur cette version. Les agents continuent leur travail.</p>`;
+    <p class="note">${delleMeme(x, v, rate)}La page redémarre, puis se recharge sur cette version. Les agents continuent leur travail.</p>`;
 }
 
 function publieeHtml(x, v, i, ouverte) {

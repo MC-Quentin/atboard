@@ -12,7 +12,7 @@ const gpt = { id: 'codex', genre: 'chatgpt', nom: 'ChatGPT', sigle: 'GPT', conne
 const regles = { projets: [{ id: 'atboard', nom: 'Un', adresse: '/', github: 'exemple/un', depot: '/srv/un', retirable: false }, { id: 'deux', nom: 'Deux', adresse: '/__versions/?projet=deux', github: 'exemple/deux', depot: '/srv/deux', retirable: true }],
   geste: null, ici: 'atboard' };
 const jours = { principal: { '2026-01-10': { taches: [3e6, 6], relectures: [1e6, 2] }, '2026-01-12': { taches: [1e6, 2.5], autres: [5e5, null] }, '2025-12-01': { taches: [9e9, 900] } }, gem: { '2026-01-12': { taches: [2e6, null] } } };
-const outil = { version: '0.2.0', commit: 'abcdef12', date: 1767225600, installee: true, par_le_projet: parcours === 'fixee', geste: null, services: [{ nom: 'Page', etat: 'ok', depuis: 1767225600 }, { nom: 'Ménage', etat: 'echec', depuis: null }],
+const outil = { version: '0.2.0', commit: 'abcdef12', date: 1767225600, installee: true, par_le_projet: parcours === 'fixee', automatique: parcours === 'seule', geste: null, services: [{ nom: 'Page', etat: 'ok', depuis: 1767225600 }, { nom: 'Ménage', etat: 'echec', depuis: null }],
   versions: parcours === 'muet' ? null : [{ version: '0.3.0', date: 1768200000, notes: '- Neuf <i> ([#3](https://github.com/exemple/atboard/pull/3))\n- Autre', nombre: 2, etat: 'nouvelle' },
     { version: '0.2.0', date: 1767225600, notes: '- Un seul', nombre: 1, etat: 'en_service' }, { version: '0.1.1', date: null, notes: '', nombre: 0, etat: '' }, { version: '0.1.0', date: null, notes: '', nombre: 0, etat: '' }] };
 
@@ -175,6 +175,14 @@ finir(async () => {
     await clic('[data-regler="version-installer"]');
     await souffle(80);
     return { raison: dit($('#version .refus')), bouton: dit($('[data-regler="version-installer"]')), relue };
+  }
+  if (parcours === 'seule') { // `[outil] automatique` : ce que dit la note, selon ce qui va se passer
+    const note = async () => { await volet('version'); return dit($('#version .publiee .note')).split('. ')[0]; }, vu = [await note()], etat = await module('etat');
+    outil.geste = { etat: 'echec', version: '0.3.0', raison: 'x' }; vu.push(await note());
+    outil.geste = { etat: 'ok', version: '0.3.0' }; vu.push(await note());
+    outil.geste = null; etat.D.outil = { etat: 'attente' }; vu.push(await note());
+    outil.par_pr = { ...ici, etat: 'possible' }; vu.push(await note());
+    return vu;
   }
   if (parcours === 'depassee') { // mise à jour depuis un autre appareil
     const pastille = $('#reglages').classList.contains('neuf');

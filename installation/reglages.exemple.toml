@@ -225,6 +225,9 @@ domaine = "example.org"       # la page est TOUJOURS à https://dev.<domaine> ; 
 # Le dépôt GitHub d'Atboard (« compte/depot ») où la page cherche une version plus récente que celle qui tourne. Vide :
 # celui du clone d'où install.sh a été lancé.
 #depot = ""
+# Se mettre seul à chaque version publiée, dans le quart d'heure, sans rien demander. La version neuve s'exécute avec les droits de
+# l'outil sans que personne l'ait relue. Avec `fichier_version` : la PR se prépare seule, la fusionner reste à toi.
+#automatique = false
 
 [modules]
 # Ce que le projet ajoute à l'outil (atboard/socle/modules.py) : des dossiers à ajouter au chemin de Python, et les noms

@@ -150,6 +150,7 @@ OUTIL_INSTALLE = re.compile(_lu("outil", "chemins", "")) if _lu("outil", "chemin
 OUTIL_DEPOT = _lu("outil", "depot", "")  # « compte/depot » de l'outil lui-même, où chercher une version plus récente ; vide : celui d'où il a été installé
 OUTIL_INSTALLER = _lu("outil", "installer", "")  # le programme du dépôt du projet qui installe : « outil/install.sh »
 OUTIL_FICHIER_VERSION = _lu("outil", "fichier_version", "")  # le fichier de ce dépôt qui fixe la version à poser (outil/fixee.py) ; vide : la page n'y touche pas
+OUTIL_AUTOMATIQUE = _lu("outil", "automatique", False)  # se mettre seul à chaque version publiée (versions/automatique.py)
 
 SHA_RE = re.compile(r"^[0-9a-f]{7,40}$")
 NAME_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,60}$")  # le nom d'une tâche
