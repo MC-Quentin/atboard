@@ -77,9 +77,9 @@ class Documentation(unittest.TestCase):
 
     def test_l_interface_des_modules_est_dite_en_entier(self):
         guide = self.textes["docs/modules.md"]
-        for mot in (*modules.POINTS, *modules.ORIGINES, *modules.CAPACITES):
+        for mot in (*modules.POINTS, *modules.ORIGINES, *modules.CAPACITES, *modules.LAB):
             self.assertIn(f'`"{mot}"`', guide)
-        for fonction in ("commande", "brancher", "route", "declarer", "livraison"):
+        for fonction in ("commande", "brancher", "route", "declarer", "livraison", "lab"):
             self.assertIn(f"modules.{fonction}(", guide)
 
 

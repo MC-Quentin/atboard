@@ -573,8 +573,17 @@ class Server(serveur.ServeurUnix):
     request_queue_size = 64
 
 
+def brancher_le_lab():
+    """Éteint, son code n'est pas même lu. Il reçoit de quoi se lancer dans une unité : il ne dépend pas du service."""
+    if reglages.LAB:
+        from atboard.lab import routes
+
+        routes.brancher(lancer.in_unit)
+
+
 def main():
     modules.charger()  # au démarrage : un module qui ne se charge pas le dit ici, pas à la première demande
+    brancher_le_lab()
     for manque in acces.avertissements():
         commun.dire(manque)
     automatique.demarrer()

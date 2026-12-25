@@ -440,6 +440,14 @@ RELECTURE_DELAI = max(60, _lu("relecture", "delai", 1800))  # s : au-delà, un r
 RELECTURE_FIN = RELECTURE_DELAI + 600  # au-delà, « en cours » ne se croit plus : son relecteur est mort sans le dire
 RELECTURE_NUIT_DELAI = max(3000, RELECTURE_DELAI)  # celle de la nuit lit souvent plusieurs commits, et personne ne l'attend
 
+# ── Le Lab (facultatif : atboard/lab/) ─────────────────────────────────────────────────────────
+
+LAB = _lu("lab", "actif", False)  # faux : rien n'en est chargé, ni montré, ni servi
+LAB_DUREE, LAB_PASSAGES = _lu("lab", "duree", 15), _lu("lab", "passages", 3)  # les secondes d'un passage, et combien
+LAB_GARDER = _lu("lab", "garder", 200)  # les relevés gardés, en plus des références
+LAB_CIBLES = _lu("lab", "cibles", {})  # ce qui se mesure sur la machine (lab/cibles.py)
+LAB_BUDGETS = _lu("lab", "budgets", {})
+
 # ── La machine ─────────────────────────────────────────────────────────────────────────────────
 
 MACHINE_NOM = _lu("machine", "nom", "Machine")  # le nom du carré de la machine, dans la bande de la page (court : « VPS »)

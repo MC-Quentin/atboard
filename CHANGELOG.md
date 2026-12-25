@@ -37,6 +37,13 @@ l'étiquette `vX.Y.Z` que pose la publication d'une version ; le fichier `VERSIO
 - La page reconnaît les builds, les tests, les types et le lint d'autres langages que JavaScript (pytest, cargo, go, make, maven, gradle,
   dotnet…) ; `[machine] programmes` y ajoute ceux du projet.
 
+## 0.5.0 — 2026-12-25
+
+- Le Lab, facultatif (`[lab] actif`) : de courtes mesures de ce que consomme une page de ton app, dans ton navigateur, ou un service, un
+  conteneur, des processus, une commande de la machine. `atboard lab` mesure, compare deux relevés, et ne dit « mieux » ou « moins bien »
+  que si l'écart dépasse le bruit. Une mesure qui manque s'écrit « absent », avec la raison. Dans la page, une fenêtre lance, suit, compare
+  et montre l'évolution ; le « + » de la bande y ajoute le dernier relevé. Le guide : `docs/lab.md`.
+
 ## 0.4.0 — 2026-12-25
 
 - « Mettre à jour » marche aussi quand le dépôt du projet fixe la version d'Atboard : il y prépare une PR, avec les nouveautés des versions

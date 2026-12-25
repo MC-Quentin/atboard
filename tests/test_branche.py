@@ -116,14 +116,15 @@ class Branche(unittest.TestCase):
         self.assertEqual([nom for nom in ("main", "release/2.x", "développement", "a b", "-x", "a..b", "x.lock", "x/", "$(x)", "x\n", "", None) if reglages.branche_valide(nom)], ["main", "release/2.x"])
 
     def test_aucune_n_est_ecrite_dans_le_code(self):
-        """« main » n'y est plus qu'une clé de ce que l'outil range, ou le réglage de ce nom."""
+        """« main » n'y est plus qu'une clé de ce que l'outil range, le réglage de ce nom, ou la vue de l'app que nginx appelle ainsi."""
         for chemin in [c for d in ("atboard", "installation") for c in glob.glob(f"{OUTIL}/{d}/**/*.py", recursive=True)]:
             with open(chemin, encoding="utf-8") as f:
                 arbre = ast.parse(f.read())
             cles = {id(x) for n in ast.walk(arbre) for x in ([n.slice] if isinstance(n, ast.Subscript) else n.keys if isinstance(n, ast.Dict) else n.args if isinstance(n, ast.Call) and getattr(n.func, "id", "") == "_lu" else ())}
             docs = {id(n.body[0].value) for n in ast.walk(arbre) if isinstance(n, (ast.Module, ast.FunctionDef, ast.ClassDef)) and n.body and isinstance(n.body[0], ast.Expr)}
             ecrits = [n.value for n in ast.walk(arbre) if isinstance(n, ast.Constant) and isinstance(n.value, str) and id(n) not in cles | docs and (n.value == "main" or "origin/main" in n.value or "heads/main" in n.value)]
-            self.assertEqual(set(ecrits), {"main"} if chemin.endswith(("socle/reglages.py", "outil/projets.py")) else set(), chemin)  # sa valeur par défaut
+            permis = ("socle/reglages.py", "outil/projets.py", "lab/missions.py")  # sa valeur par défaut ; et `X-Atboard-Vue`, le même pour toute branche
+            self.assertEqual(set(ecrits), {"main"} if chemin.endswith(permis) else set(), chemin)
 
 
 if __name__ == "__main__":

@@ -436,6 +436,29 @@ Ce que le projet ajoute à l'outil : voir [modules.md](modules.md). Ce code tour
 - `chemins` (défaut `[]`) : des dossiers à ajouter au chemin de Python.
 - `noms` (défaut `[]`) : les paquets à y charger au démarrage.
 
+## `[lab]`
+
+Facultatif. De courtes mesures de ce que consomme le logiciel du projet : [lab.md](lab.md). Le service de la page lit cette section à
+son démarrage.
+
+- `actif` (défaut `false`) : faux, rien n'en est montré, servi ni chargé.
+- `duree` (défaut `15`) : les secondes d'un passage, de 10 à 60.
+- `passages` (défaut `3`) : combien, au plus 9.
+- `garder` (défaut `200`) : les relevés gardés, les plus récents ; les références restent toujours.
+- `cibles` (défaut `{}`) : ce qui se mesure sur la machine, une table `[lab.cibles.<nom>]` par cible. `titre` : son nom dans la page
+  (celui de la table, sinon). `genre`, et ce qui la désigne :
+
+| `genre` | Ce qui la désigne |
+| --- | --- |
+| `"service"` | `unite` : le nom entier de l'unité systemd, `"mon-api.service"` |
+| `"conteneur"` | `nom` : celui du conteneur de Docker |
+| `"processus"` | `motif` : une expression régulière cherchée dans la ligne de commande ; leurs enfants comptent |
+| `"commande"` | `commande` : une liste, le programme puis ses arguments ; `dossier` : d'où la lancer, dans le dépôt |
+| `"page"` | `chemin` : celui d'une page de l'app, sans paramètres. La cible `app`, toute l'app, existe déjà |
+
+- `budgets` (défaut `{}`) : ce que le projet ne veut pas dépasser. La clé est une mesure (`"memoire"`), une mesure d'une cible
+  (`"api.memoire"`) ou d'un scénario de cette cible (`"api.repos.memoire"`) : la plus précise gagne.
+
 ## `[discord]`
 
 Facultatif. Sans salon ni jeton, rien n'est publié et rien n'échoue. Le détail : `atboard/discord/README.md`.
