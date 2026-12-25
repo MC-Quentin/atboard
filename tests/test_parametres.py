@@ -418,7 +418,7 @@ class Routes(test_page.AvecService):
         ici = {"version": "0.2.0", "commit": "abcdef12", "date": 5}
         with mock.patch.object(nouveaute, "ici", lambda: ici), mock.patch.object(nouveaute, "services", lambda: []), mock.patch.object(nouveaute, "versions", lambda: []), \
                 mock.patch.object(miseajour.GESTE, "dernier", lambda: None):  # fmt: skip
-            self.assertEqual(self.ask("GET", "outil"), (200, {**ici, "versions": [], "services": [], "par_le_projet": bool(reglages.OUTIL_INSTALLE), "installee": False, "geste": None}))
+            self.assertEqual(self.ask("GET", "outil"), (200, {**ici, "versions": [], "services": [], "par_le_projet": bool(reglages.OUTIL_INSTALLE), "installee": False, "geste": None, "par_pr": None}))
         self.assertEqual(sorted(self.ask("GET", "usage")[1]), ["jour", "jours", "releve"])
         self.assertEqual(self.ask("GET", "projets")[1]["ici"], reglages.PREFIXE)
         self.assertEqual([self.post("compte", {"connecteur": "claude", "nom": "A", "sigle": "trop"}), self.post("compte", {"retirer": "principal"}), self.post("projet", {"github": "x"})], [400, 400, 400])
@@ -479,6 +479,24 @@ class DansLaPage(unittest.TestCase):
 
     def test_ailleurs_que_sur_la_page_installee_rien_ne_se_met_a_jour(self):
         self.assertEqual(self.voir("fixee"), {"note": "La version est fixée par le dépôt du projet : c'est là qu'elle se change.", "boutons": [], "services": 2})
+
+    def test_fixee_par_le_projet_une_pr_la_met_a_jour_et_le_volet_dit_ou_elle_en_est(self):
+        vu = self.voir("parpr")
+        cas = {nom: [x[0], x[1]] for nom, x in vu["cas"].items()}
+        prete, voir = "Prépare une PR dans le dépôt du projet, qui fixe la version. Sa CI la teste, puis tu la fusionnes et tu l'installes.", "Voir la PR #43"
+        self.assertEqual(cas, {
+            "possible": [prete, ["Mettre à jour"]], "ratee": ["PR pas ouverte : GitHub <muet>", ["Réessayer"]], "preparation": ["PR en préparation, vers la 0.3.0", []],
+            "tests": ["PR #43 : tests en cours", [voir]], "ailleurs": ["PR #9 : tests en cours", ["Voir la PR #9"]], "brouillon": ["PR #43 : encore en brouillon", [voir]],
+            "prete": ["PR #43 : prête à fusionner", ["Fusionner", voir]], "echec": ["PR #43 : la CI échoue : Vérifications", ["Confier à un agent", voir]],
+            "confiee": ["PR #43 : la CI échoue : Vérifications", ["Conversation", voir]], "retard": ["PR #43, vers la 0.2.5 : prête à fusionner", ["Passer la PR à la 0.3.0", voir]],
+            "autrui": ["PR #43, vers la 0.2.5 : tests en cours", [voir]], "fusionnee": ["Fusionnée, pas encore installée", ["Installer"]], "installation": ["Installation en cours", []],
+            "bloquee": ["Installation ratée : nginx refuse", ["Réessayer"]], "refus": ["outil/version est mal formé", []], "inconnu": ["Où en est la mise à jour ne se lit pas pour l'instant : rouvre ce volet dans un moment.", []],
+        })  # fmt: skip
+        self.assertEqual((vu["cas"]["confiee"][2], vu["cas"]["autrui"][2]), ("Un agent y travaille : « Corriger ».", "Fusionne-la ou ferme-la avant de passer à la 0.3.0."))
+        self.assertEqual((vu["seule"], vu["geste"][1], vu["preparee"][0], vu["installe"]), (0, ["Mettre à jour"], "PR #43 : tests en cours", "Installation en cours"))
+        self.assertEqual(vu["confiee"], ["Confiée à un agent : « Corriger »", "Un agent y travaille : « Corriger »."])
+        self.assertEqual(vu["envois"], [["mettre-a-jour", {"version": "0.3.0", "commit": "c" * 40}], ["corriger-mise-a-jour", {"pr": 43}], ["installer", {}]])
+        self.assertEqual((vu["fusion"], vu["relue"]), ("Fusionner #43 dans main", 0))  # la feuille de toutes les fusions
 
     def test_github_muet_la_liste_le_dit_et_les_services_restent(self):
         self.assertEqual(self.voir("muet"), {"note": "GitHub ne dit pas quelles versions sont publiées : rouvre ce volet dans un moment.", "boutons": [], "services": 2})

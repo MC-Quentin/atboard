@@ -3,7 +3,7 @@ import { L } from './arbre.js';
 import { num } from './base.js';
 import { AP, D } from './etat.js';
 import { ICON } from './icones.js';
-import { APERCU, GRAVITE, RISK } from './reglages.js';
+import { APERCU, GRAVITE, RISK, TOUJOURS_PR } from './reglages.js';
 import { short } from './textes.js';
 
 // { nom: branche } que le projet ne montre pas : un brouillon de nouvelle tâche (`neuve`, brouillons.js), une tâche qui démarre
@@ -57,7 +57,7 @@ export const bloquants = (b) => { const r = b.pr && b.pr.relecture; return r && 
 
 // Sans PR à elle : ce que sa tâche a rendu se pose sur main d'un geste (finir.js), ou n'a rien à livrer.
 const seule = (b) => !!(proprio() && D.github && b.tache && b.type === 'active' && !b.pr && !b.neuve && !auTravail(b));
-export const posable = (b) => seule(b) && !b.tache.rejointe && num(b.avance) > 0 && !!b.tete;
+export const posable = (b) => !TOUJOURS_PR && seule(b) && !b.tache.rejointe && num(b.avance) > 0 && !!b.tete;
 export const terminable = (b) => seule(b) && !num(b.avance) && !!convOf(b) && !attendMoi(b);
 export const contributeurs = (p) => D.branches.filter((x) => p && x.tache && x.tache.rejointe === p.numero); // les autres conversations qui travaillent à cette PR
 

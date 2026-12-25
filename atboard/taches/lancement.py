@@ -173,10 +173,13 @@ commande = commun.commande  # la commande de l'outil, telle qu'un agent doit l'�
 # Jusqu'où va une tâche : l'agent en décide si le propriétaire ne l'a pas dit. Une PR à chaque conversation ferait payer une CI et une
 # fusion à une simple question.
 def _niveaux():
+    # Si le projet passe toujours par une PR, pas un mot d'un commit sans elle : l'agent s'y arrêterait, et personne ne pourrait le poser.
+    code = ("Du code, même un petit changement : toujours" if reglages.TOUJOURS_PR else
+            "Un petit changement sûr : un commit sur ta branche, poussé (git push -u origin HEAD), sans PR ; le propriétaire le pose sur "
+            "main depuis la page. Un changement plus gros ou risqué :")  # fmt: skip
     return (
         "Si le propriétaire ne dit pas jusqu'où aller, choisis le plus léger qui convient. Une question, une analyse : réponds ici, sans commit "
-        "ni PR. Un petit changement sûr : un commit sur ta branche, poussé (git push -u origin HEAD), sans PR ; le propriétaire le pose sur "
-        "main depuis la page. Un changement plus gros ou risqué : une PR (gh pr create --draft tant que ce n'est pas fini, gh pr ready "
+        f"ni PR. {code} une PR (gh pr create --draft tant que ce n'est pas fini, gh pr ready "
         f"ensuite), puis attends sa CI ({commande()} pr-attendre). S'il complète une PR déjà ouverte, rejoins-la avant de rien changer "
         f"({commande()} rejoindre <numéro>) au lieu d'en ouvrir une autre."
     )

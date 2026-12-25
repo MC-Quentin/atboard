@@ -171,6 +171,9 @@ domaine = "example.org"       # la page est TOUJOURS à https://dev.<domaine> ; 
 #ci_requise = ""
 # Les contrôles attendus, dans l'ordre où la CI les passe (défaut : `ci_requise` seul, s'il est réglé).
 #ci_controles = []
+# Vrai : du code passe toujours par une PR. « Poser sur main » disparaît de la page, le service le refuse, et les agents n'entendent
+# plus parler d'un commit sans PR. Une question se répond toujours sans commit.
+#toujours = false
 # Vrai : la CI du projet pose sur chaque PR une étiquette « risque:faible », « risque:moyen » ou « risque:eleve », et la
 # fusion l'attend. Faux : toute PR vaut `risque_defaut`.
 #risque_etiquete = false
@@ -215,6 +218,10 @@ domaine = "example.org"       # la page est TOUJOURS à https://dev.<domaine> ; 
 # l'install.sh d'Atboard). Vides : la page ne suit pas l'installation, et install.sh n'en note rien.
 #chemins = ""
 #installer = ""
+# Le fichier de ce dépôt qui fixe la version (« outil/version-atboard »), parmi ceux que suit `chemins` : des commentaires en « # »,
+# une ligne avec l'adresse GitHub d'Atboard, une ligne avec un commit de 40 caractères. « Mettre à jour » prépare alors une PR qui
+# change ce commit, et lui seul. Vide : la page dit qu'une version plus récente existe, sans rien proposer.
+#fichier_version = ""
 # Le dépôt GitHub d'Atboard (« compte/depot ») où la page cherche une version plus récente que celle qui tourne. Vide :
 # celui du clone d'où install.sh a été lancé.
 #depot = ""

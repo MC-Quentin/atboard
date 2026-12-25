@@ -14,7 +14,7 @@ const relecture = (plus) => ({ a_jour: true, sha: b.pr.tete, date: '2026-12-19T1
   { id: 'R1', gravite: 'bloquant', ou: 'tri.ts:21', texte: "L'ordre saute", titre: "L'ordre saute", statut: 'nouveau', corrige: false, en_cours: null }], ...plus });
 
 finir(async () => {
-  if (parcours === 'poser') repos(a);
+  if (parcours === 'poser' || parcours === 'toujours') repos(a);
   if (parcours === 'terminer') { repos(a); Object.assign(a, { avance: 0 }); }
   if (parcours === 'attend') {
     repos(a, { question: 'Je garde les accents ?' });
@@ -24,7 +24,7 @@ finir(async () => {
   if (parcours === 'malgre') { repos(b); b.tache.session = true; b.pr.exige = { ...b.pr.exige, rendu: false }; b.pr.relecture = relecture(); }
   const point = (id, plus) => ({ id, gravite: 'important', ou: 'filtres.ts:4', texte: 'Le filtre se perd au retour', titre: 'Filtre perdu', statut: 'nouveau', corrige: false, en_cours: null, ...plus });
   if (parcours === 'ouverts') donnees.points = [{ pr: 42, titre: 'feat(liste): le panneau (#42)', etat: 'MERGED', branche: 'tache/panneau-filtres', relecteur: 'codex', points: [point('R3'), point('R4', { titre: '<b>Libellé</b>', gravite: 'mineur' }), point('R5', { corrige: true })] }];
-  const { window, $, clic } = await ouvrir(page, repondre, { donnees });
+  const { window, $, clic } = await ouvrir(page, repondre, { donnees, installation: (I) => { I.toujours_pr = parcours === 'toujours'; } });
   const dit = (el) => (el ? el.textContent.replace(/[\s\u00a0\u202f]+/g, ' ').trim() : null), tous = (s, el = window.document) => [...el.querySelectorAll(s)].map(dit);
   const carte = (nom) => $(`.card[data-branch="tache/${nom}"]`), touche = (key) => { const e = new window.KeyboardEvent('keydown', { bubbles: true, cancelable: true }); e.key = key; $('#c-msg').dispatchEvent(e); return e.defaultPrevented; };
   const erreur = () => ($('#sheet-err').hidden ? '' : dit($('#sheet-err span')));
@@ -40,6 +40,15 @@ finir(async () => {
       refus = null;
       await clic('#p-go');
       return { etapes, boutons, fiche, manque, envois, toast: dit($('#toast')), ouverte: $('#sheet-root').classList.contains('open') };
+    },
+    toujours: async () => { // du code passe toujours par une PR : rien ne se pose, ni d'une carte, ni de sa fiche
+      const etapes = tous('.avance li', carte(A)), cartes = tous('.actions .btn', carte(A));
+      await clic(`.card[data-branch="tache/${A}"] [data-onglet="conversation"]`);
+      const rapides = tous('.quick button');
+      await clic('[data-onglet="details"]');
+      const fiche = tous('#sheet-body .btn'), poser = window.document.querySelectorAll('[data-poser]').length;
+      await clic('#new-task');
+      return { etapes, cartes, rapides, fiche, poser, departs: tous('[data-depart]'), rangs: [...window.document.querySelectorAll('[data-depart]')].map((x) => x.dataset.depart) };
     },
     terminer: async () => {
       const etapes = tous('.avance li', carte(A)), boutons = tous('.actions .btn', carte(A));

@@ -149,6 +149,7 @@ COMMANDE = OUTIL + "/bin/atboard"
 OUTIL_INSTALLE = re.compile(_lu("outil", "chemins", "")) if _lu("outil", "chemins", "") else None
 OUTIL_DEPOT = _lu("outil", "depot", "")  # « compte/depot » de l'outil lui-même, où chercher une version plus récente ; vide : celui d'où il a été installé
 OUTIL_INSTALLER = _lu("outil", "installer", "")  # le programme du dépôt du projet qui installe : « outil/install.sh »
+OUTIL_FICHIER_VERSION = _lu("outil", "fichier_version", "")  # le fichier de ce dépôt qui fixe la version à poser (outil/fixee.py) ; vide : la page n'y touche pas
 
 SHA_RE = re.compile(r"^[0-9a-f]{7,40}$")
 NAME_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,60}$")  # le nom d'une tâche
@@ -259,6 +260,9 @@ RC_UNITE = f"{PREFIXE}-rc@{{}}.service"  # .format(compte)
 CI_REQUISE = _lu("pr", "ci_requise", "")
 # Les contrôles attendus, dans l'ordre où la CI les passe : absent, l'un d'eux n'a pas encore tourné.
 CI_CONTROLES = tuple(_lu("pr", "ci_controles", [CI_REQUISE] if CI_REQUISE else []))
+# Vrai : du code ne va sur main que par une PR. La page ne propose plus « Poser sur main », le service le refuse, et la consigne d'une
+# tâche ne parle plus d'un commit sans PR.
+TOUJOURS_PR = _lu("pr", "toujours", False)
 RISQUES = ("faible", "moyen", "eleve")
 # Le niveau de risque d'une PR, posé par la CI du projet en étiquette « risque:<niveau> ». Faux : le projet n'en pose pas,
 # et toute PR vaut `RISQUE_DEFAUT`.

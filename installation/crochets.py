@@ -146,7 +146,10 @@ def _pre_push(m):
     if en_place is not None and MARQUE not in en_place:
         return None, [f"un autre crochet est déjà là ({chemin}) : il est gardé, et le garde-fou « pre-push » n'est pas posé"]
     with open(f"{ICI}/pre-push", encoding="utf-8") as f:
-        return (chemin, f.read(), 0o755), []
+        texte = f.read()
+    if reglages.TOUJOURS_PR:  # l'agent qui le lit n'a que sa PR à attendre
+        texte = texte.replace("la pose sur main depuis la page, ou fusionne sa PR", "fusionne sa PR")
+    return (chemin, texte, 0o755), []
 
 
 def prevoir(m):
