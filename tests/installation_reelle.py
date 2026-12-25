@@ -25,7 +25,7 @@ DEPOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PYTHON = "/usr/bin/python3"
 CLONE, CASSE = "/opt/atboard", "/opt/atboard-casse"  # un clone à root, comme chez un propriétaire ; et sa version qui ne démarre pas
 UNITES, REGLAGES, VERSIONS, NGINX = "/etc/systemd/system", "/etc/atboard", "/usr/local/lib/{}-dev", "/etc/nginx/sites-{}/{}.conf"
-TRACES = (REGLAGES, "/usr/local/lib/atboard-dev", "/usr/local/bin/atboard", "/var/lib/atboard-taches", f"{UNITES}/atboard-*", "/run/atboard-*")
+TRACES = (REGLAGES, "/usr/local/lib/atboard-dev", "/usr/local/bin/atboard", "/var/lib/atboard-taches", f"{UNITES}/atboard-*", f"{UNITES}/agents.slice.d/atboard.conf", "/run/atboard-*")
 # Le terminal de qui installe, et rien de celui de la CI.
 ENV = {"HOME": "/root", "PATH": "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin", "LANG": "C.UTF-8", "TERM": "dumb"}
 MOT = "un mot de passe d'essai"
@@ -212,7 +212,7 @@ class Page:
         code, _, texte = self.demander(f"/__versions/{route}")
         return json.loads(texte) if code == 200 else {}
 
-    def faire(self, route, voulu, **donnees):
+    def faire(self, route, voulu, /, **donnees):
         code, _, texte = self.demander(f"/__versions/{route}", json.dumps(donnees))
         if code != voulu:
             raise Rate(f"« {route} » : {code}, et non {voulu} : {texte.decode(errors='replace')[:600]}")
