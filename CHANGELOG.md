@@ -5,6 +5,21 @@ l'étiquette `vX.Y.Z` que pose la publication d'une version ; le fichier `VERSIO
 
 ## À venir
 
+- **Discord ne sonne plus que pour toi, et change de comportement sur toutes les installations.** Trois niveaux, un par genre de message
+  (`[discord.niveaux]`). Sonnent : une PR prête à décider, la question ou l'autorisation d'un agent. Vont au prochain point du matin ou
+  bilan du soir : une PR fusionnée ou fermée, une relecture rendue, une livraison. Ne se disent plus : une tâche lancée ou reprise, une PR
+  ouverte, sa CI. Pour que ton téléphone sonne, règle `[discord] proprietaire` ; sans lui, ces messages partent en silence. Pour retrouver
+  une annonce d'avant, mets son genre à `maintenant`. Les alertes ne changent pas.
+- Discord : une PR a un seul message, tenu à jour de son ouverture à sa fusion, avec ce qui t'attend et des boutons vers la page et la PR.
+  Celles déjà ouvertes à l'installation de cette version ne s'annoncent pas.
+- Discord : la question d'un agent arrive entière, avec ses réponses possibles et le lien vers la conversation. Un rappel au bout d'une heure,
+  puis elle ouvre les points du matin et du soir, avec depuis quand. Répondue, son message s'efface. Son texte part donc chez Discord :
+  `question = "jamais"` l'évite.
+- Le point du matin et le bilan du soir commencent par « Ce qui t'attend », écrit sans modèle de langage. Un module du projet peut y mettre ses
+  lignes : `modules.brancher("brief", …)`, décrit dans `docs/modules.md`.
+- `#tache=<texte encodé>`, au bout de l'adresse de la page, ouvre « + Tâche » avec ce texte. Rien ne part avant que tu n'envoies.
+- `/traitements.json` dit ce qui t'attend (`a_decider`), le plus ancien d'abord, sans jamais le texte d'une question. Il se lit sans session.
+  Une mise à jour simplement possible n'y est pas : une liste vide veut dire « rien à faire ».
 - Le Lab, facultatif (`[lab] actif`) : de courtes mesures de ce que consomme une page de ton app, dans ton navigateur, ou un service, un
   conteneur, des processus, une commande de la machine. `atboard lab` mesure, compare deux relevés, et ne dit « mieux » ou « moins bien »
   que si l'écart dépasse le bruit. Une mesure qui manque s'écrit « absent », avec la raison. Dans la page, une fenêtre lance, suit, compare

@@ -3,7 +3,7 @@ import { L } from './arbre.js';
 import { num } from './base.js';
 import { AP, D } from './etat.js';
 import { ICON } from './icones.js';
-import { APERCU, GRAVITE, RISK, TOUJOURS_PR } from './reglages.js';
+import { APERCU, GRAVITE, TOUJOURS_PR } from './reglages.js';
 import { short } from './textes.js';
 
 // { nom: branche } que le projet ne montre pas : un brouillon de nouvelle tâche (`neuve`, brouillons.js), une tâche qui démarre
@@ -48,10 +48,10 @@ export const auTravail = (b) => { const c = convOf(b); return !!(sessionLive(b) 
 // Il attend le propriétaire : une question, à choix ou en clair, ou une autorisation.
 export const attendMoi = (b) => agentDe(b)[0] === 'wait';
 
-export function mergeable(b) { // la relecture est facultative, et ses points n'empêchent pas : ils se confirment (`bloquants`)
-  const p = b.pr;
-  return !!(proprio() && p && p.etat === 'OPEN' && !p.brouillon && p.base === 'main' && p.tete && p.exige && RISK[p.risque] && p.ci === 'ok' && !p.conflit);
-}
+// Les deux règles d'une PR, faites par le service : Discord et traitements.json disent les mêmes. Elle peut se fusionner
+// (atboard/pr/regles.py) ; elle n'attend plus que le propriétaire, son agent ayant fini et tout poussé (atboard/pr/decider.py).
+export const mergeable = (b) => !!(proprio() && b.pr && b.pr.fusionnable);
+export const decidable = (b) => !!(proprio() && b.a_decider);
 // Les points bloquants d'une relecture de CETTE version : fusionner quand même se dit, et ils restent dans les points ouverts.
 export const bloquants = (b) => { const r = b.pr && b.pr.relecture; return r && r.a_jour ? num(r.bloquantes) : 0; };
 

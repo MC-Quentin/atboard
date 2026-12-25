@@ -16,7 +16,7 @@ from unittest import mock
 from atboard import commandes, conversations
 from atboard.apercu import etat
 from atboard.conversations import transcription
-from atboard.discord import annonces
+from atboard.discord import annonces, niveaux
 from atboard.moteurs import ecriture
 from atboard.pr import github
 from atboard.socle import commun, connecteurs, depot, modules, reglages, systeme
@@ -42,7 +42,7 @@ class Conversations(unittest.TestCase):
         self.inscrit, self.prs = "principal", {}  # le compte de sa fiche ; les PR ouvertes
         for module, nom, valeur in (
             (lancement, "conversations", self.module), (trouver, "find_task", lambda nom: {"nom": "t", "chemin": "/w/t", "branche": "tache/t"}),
-            (systeme, "session_alive", lambda chemin: self.vivante), (lancement, "launch_hidden", mock.Mock()), (annonces, "publish", mock.Mock()),
+            (systeme, "session_alive", lambda chemin: self.vivante), (lancement, "launch_hidden", mock.Mock()), (niveaux, "signaler", mock.Mock()),
             (lancement, "tmux", mock.Mock()), (registre, "reg_read", lambda nom: {"compte": self.inscrit}), (github, "prs", lambda: self.prs), (commun, "dire", mock.Mock()),
             (depart, "en_route", lambda nom: self.en_route),
         ):  # fmt: skip
@@ -70,9 +70,9 @@ class Conversations(unittest.TestCase):
         for inscrit in ("parti", None):  # un compte retiré des réglages depuis ; une tâche née sans fiche
             self.inscrit = inscrit
             self.assertEqual(self.compte(), reglages.COMPTE_DEFAUT)
-        annonces.publish.assert_not_called()  # sans consigne, rien à annoncer
+        niveaux.signaler.assert_not_called()  # sans consigne, rien à annoncer
         self.lance(lancement.cmd_reprendre, "t", "--compte", "second", "--consigne", "corrige")
-        annonces.publish.assert_called_once_with("taches", f"↻ Tâche « t » reprise ({reglages.NOMS_COMPTES['second']}) : corrige")
+        niveaux.signaler.assert_called_once_with("tache", f"↻ Tâche « t » reprise ({reglages.NOMS_COMPTES['second']}) : corrige", detache=True)
 
     def test_une_session_neuve_recoit_le_contexte_de_la_tache_avant_la_consigne(self):
         self.lance(lancement.cmd_reprendre, "t", "--consigne", "- corrige")
@@ -199,6 +199,7 @@ class Dossiers(unittest.TestCase):
         for module, nom, valeur in (
             (reglages, "WT_ROOT", f"{self.tmp}/wt"), (reglages, "PROFILS", {"principal": f"{self.tmp}/principal", "second": f"{self.tmp}/second"}), (lancement, "launch_hidden", self.lancer),
             (lancement, "tmux", self.tmux), (annonces, "publish", lambda salon, texte: self.annonces.append(texte)), (commun, "dire", self.annonces.append),
+            (niveaux, "signaler", lambda genre, texte, detache=False: self.annonces.append(texte)),
             (commun, "run", lambda *a, **k: "tache/prise"), (time, "sleep", lambda s: None), (nommer, "_demander", self.modele),
         ):  # fmt: skip
             self.remplacer(module, nom, valeur)
@@ -308,8 +309,8 @@ class Lancer(Dossiers):
         self.assertEqual([lancement.reserver("carte") for _ in range(3)], ["carte", "carte-2", "carte-3"])
         self.assertEqual(lancement.reserver("prise"), "prise-2")  # la branche existe déjà
         self.tache("--nom", "carte", "corrige la carte")
-        self.tache("--reserve", "--nom", "carte-2", "corrige la carte")  # celui que la page a retenu
-        self.assertEqual([x[0] for x in self.lancees], ["carte-4", "carte-2"])
+        self.tache("--reserve", "--nom", "carte-2", "--livraison", "corrige la carte")  # celui que la page a retenu
+        self.assertEqual([(x[0], registre.reg_read(x[0]).get("livraison")) for x in self.lancees], [("carte-4", None), ("carte-2", True)])
 
     def test_un_depart_manque_dit_pourquoi_et_ne_laisse_rien(self):
         with open(f"{self.tmp}/a.csv", "w", encoding="utf-8") as f:

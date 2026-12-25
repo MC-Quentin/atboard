@@ -1,7 +1,8 @@
 """La conversation d'une tâche : la lire dans le journal de Claude Code, écrire à l'agent, la fermer.
 
     resume(chemin, vivante)          état, cache encore chaud, question posée (appelé toutes les 30 s par tâche)
-    lire(chemin, vivante, limite)    la même chose et les messages
+    situation(chemin, vivante, veille)   la même chose, pour une tâche que l'outil a pu mettre en veille
+    lire(chemin, vivante, limite)    la même chose que resume, et les messages
     autre_demande(chemin)            quand le propriétaire a demandé autre chose que des points à corriger
     envoyer(nom, message)            écrit dans la session vivante (tmux caché) ; None, ou l'erreur
     regler(nom, modele, effort)      change le modèle et la réflexion de la session vivante ; None, ou l'erreur
@@ -10,6 +11,7 @@
     chemins_joints(place, noms), avec_jointes(place, message, noms), ouvrir_jointe(place, nom)   le retrouver, le nommer à l'agent
     brouillons.lister(), brouillons.enregistrer(data), brouillons.retirer(marque), brouillons.envoyes(cle)   ce qui s'écrit pour une tâche pas encore lancée
     attentes.de(nom), attentes.repondre(nom, ident, empreinte, reponse)   ce que Claude Code attend de lui (question, autorisation), y répondre
+    contenu.questions(entree), contenu.NOMS   une demande, réduite à ce qui se montre
     lire_sous_agent(chemin, ident, vivante), actions(chemin, message, vivante, ident)   ce que font ses sous-agents ; ce qu'il a fait entre deux messages
     interrompre(nom, chemin)         arrête l'agent, ou ses sous-agents quand eux seuls travaillent ; (ce qui s'est arrêté, erreur)
     joignable(nom), fermer(nom, attente)
@@ -23,10 +25,10 @@
 dedans, chaque fichier lit seul.
 """
 
-from atboard.conversations import attentes, brouillons, restes
+from atboard.conversations import attentes, brouillons, contenu, restes
 from atboard.conversations.arret import interrompre
 from atboard.conversations.demandes import autre_demande
-from atboard.conversations.etat import actions, lire, lire_sous_agent, resume
+from atboard.conversations.etat import actions, lire, lire_sous_agent, resume, situation
 from atboard.conversations.fermeture import endormir, fermer
 from atboard.conversations.jointes import (
     BROUILLON, OCTETS_FICHIER, avec_jointes, chemins_joints, effacer_jointes, joindre, joindre_fichier, menage_jointes, oublier_brouillon, ouvrir_jointe, rapatrier,
@@ -39,7 +41,7 @@ from atboard.conversations.session import commander, envoyer, joignable, libre, 
 from atboard.conversations.skills import commande_de, commandes
 
 __all__ = [
-    "BROUILLON", "OCTETS_FICHIER", "actions", "attentes", "autre_demande", "avec_jointes", "brouillons", "chemins_joints", "commande_de", "commander", "commandes", "effacer_jointes", "endormir", "envoyer",
+    "BROUILLON", "OCTETS_FICHIER", "actions", "attentes", "autre_demande", "avec_jointes", "brouillons", "chemins_joints", "commande_de", "commander", "commandes", "contenu", "effacer_jointes", "endormir", "envoyer",
     "extrait_pr", "fermer", "interrompre", "joignable", "joindre", "joindre_fichier", "journal", "libre", "lire", "lire_sous_agent", "menage_jointes", "oublier_brouillon",
-    "ouvrir_jointe", "presenter", "propre", "rapatrier", "recit", "regler", "restes", "resume", "titrer",
+    "ouvrir_jointe", "presenter", "propre", "rapatrier", "recit", "regler", "restes", "resume", "situation", "titrer",
 ]  # fmt: skip

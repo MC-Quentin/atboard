@@ -12,7 +12,7 @@ import subprocess
 import time
 
 from atboard import conversations
-from atboard.discord import annonces
+from atboard.discord import annonces, niveaux
 from atboard.moteurs import ecriture, tour
 from atboard.pr import github
 from atboard.socle import commun, comptes, connecteurs, reglages, systeme
@@ -229,6 +229,7 @@ def cmd_tache(argv):
     p.add_argument("--nom")
     p.add_argument("--reserve", action="store_true", help=argparse.SUPPRESS)  # la page a déjà retenu ce --nom (reserver)
     p.add_argument("--brouillon", help=argparse.SUPPRESS)  # <id>:<version>, celui de la page dont elle part : retiré une fois la tâche là
+    p.add_argument("--livraison", action="store_true", help=argparse.SUPPRESS)  # elle prépare une mise en production (versions/livrer.py)
     p.add_argument("--compte", default=reglages.COMPTE_DEFAUT, help=f"un de : {', '.join(comptes.tous())}")
     reglage_args(p, fichiers=True)
     a = p.parse_args(argv)
@@ -239,7 +240,7 @@ def cmd_tache(argv):
     # La page a déjà cherché le nom de celles qu'elle a réservées.
     titre = " ".join((a.titre or "").split()) or ("" if a.reserve else nommer.nommer(consigne, a.compte))
     name = a.nom if a.reserve and a.nom else reserver(commun.slug(a.nom) if a.nom else nommer.base(consigne, titre))
-    declare = {k: x for k, x in (("titre", titre), ("description", (a.description or "").strip())) if x}
+    declare = {k: x for k, x in (("titre", titre), ("description", (a.description or "").strip()), ("livraison", a.livraison)) if x}
     try:
         registre.reg_effacer(name)  # celle d'une tâche partie sans la reprendre : son titre ne serait pas le bon
         if declare:
@@ -257,7 +258,7 @@ def cmd_tache(argv):
     registre.reg_write(name, {"nom": name, "consigne": consigne[:500], "compte": a.compte, "lancee_par": "atboard tache"})
     resume = titre or conversations.titrer(consigne)[0] or (consigne if len(consigne) <= 160 else consigne[:157] + "…")
     msg = f"▶ Tâche « {name} » lancée ({reglages.NOMS_COMPTES[a.compte]}) : {resume}\nSuivre : {suivre_ou(name, a.compte)}."
-    annonces.publish("taches", msg)
+    niveaux.signaler("tache", msg, detache=True)
     print(msg)
     print(f"Worktree : {path} · branche tache/{name}")
     return 0
@@ -324,7 +325,7 @@ def cmd_reprendre(argv):
             commun.die(str(exc), 1)
     if consigne:
         resume = consigne if len(consigne) <= 160 else consigne[:157] + "…"
-        annonces.publish("taches", f"↻ Tâche « {name} » reprise ({reglages.NOMS_COMPTES[account]}) : {resume}")
+        niveaux.signaler("tache", f"↻ Tâche « {name} » reprise ({reglages.NOMS_COMPTES[account]}) : {resume}", detache=True)
     print(f"« {name} » reprise ({account}) : {suivre_ou(name, account)}.")
     return 0
 

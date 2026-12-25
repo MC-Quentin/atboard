@@ -1,8 +1,8 @@
 # Discord (facultatif)
 
-Atboard peut dire dans un serveur Discord ce qui se passe sur la machine : une tâche lancée, une PR ouverte, sa CI, une
-relecture, une fusion, le bilan du jour, un point quotidien. C'est un canal en plus de la page, à sens unique : l'outil y
-écrit par l'API REST d'un bot, il n'y reçoit aucun ordre.
+Atboard peut te dire dans un serveur Discord ce qui t'attend : ton téléphone sonne quand une PR est prête à décider ou qu'un agent te
+pose une question, et le reste tient dans une ligne par PR et deux points par jour. C'est un canal en plus de la page, à sens unique :
+l'outil y écrit par l'API REST d'un bot, il n'y reçoit aucun ordre. On n'y répond pas à un agent : les boutons mènent à la page.
 
 **Sans salon réglé ou sans jeton, rien n'est publié et rien n'échoue** : chaque annonce se tait, le reste de l'outil ne
 change pas. On peut donc ne rien régler du tout, ou seulement les salons qu'on veut.
@@ -31,7 +31,7 @@ L'outil publie dans cinq salons, chacun désigné par une clé. Aucun n'est obli
 
 | Clé | Ce qui s'y écrit | Par |
 |---|---|---|
-| `taches` | tâches lancées ou reprises, PR ouvertes, prêtes, fusionnées, CI, relectures ; le bilan du jour | la commande `atboard`, `pr/suivi.py` |
+| `taches` | une ligne par PR, tenue à jour ; ce qui t'attend ; une tâche qui n'a pas pu se lancer ; le bilan du soir | `pr/suivi.py`, `pr/questions.py`, la commande `atboard` |
 | `alertes` | relecture impossible, quota d'un relecteur épuisé, dépôt principal qui ne suit plus `origin/main` | `relecture/`, `taches/synchro.py` |
 | `brief` | le point quotidien | `discord/brief.py` |
 | `relecture` | la relecture de nuit des commits poussés sur `main` sans PR | `relecture/nuit.py` |
@@ -60,6 +60,7 @@ Dans le fichier de réglages de l'installation :
 ```toml
 [discord]
 serveur = "…"            # l'identifiant du serveur : seul `organiser` s'en sert
+proprietaire = "…"       # ton identifiant (clic droit sur ton nom › « Copier l'identifiant ») : sans lui, rien ne sonne
 # env = "/etc/atboard/atboard.discord.env"    # où est le jeton, si ce n'est pas l'emplacement par défaut
 
 [discord.salons]         # clé = identifiant du salon ; une clé absente : rien n'y est publié
@@ -68,12 +69,66 @@ alertes = "…"
 brief = "…"
 relecture = "…"
 idees = "…"
+
+[discord.niveaux]        # facultatif : ce que fait chaque genre de message ; un genre absent garde sa valeur
+relecture = "maintenant"
 ```
 
 Les identifiants restent dans ce fichier, sur la machine : aucun n'est écrit dans le code ni dans un dépôt.
 
-Essayer : `python3 -m atboard.discord.publier taches "Bonjour"`. Un message se découpe sous 2 000 caractères ; aucune
-mention ne notifie personne.
+Un message se découpe sous 2 000 caractères. Seul un message de niveau `maintenant` notifie quelqu'un, et c'est toi ; aucune autre
+mention, dans un titre de PR ou une question, ne notifie personne.
+
+## Trois niveaux (`niveaux.py`)
+
+| Niveau | Ce que ça fait | Au départ |
+|---|---|---|
+| `maintenant` | un message qui te mentionne : le téléphone sonne | PR prête à décider ; question ou autorisation demandée par un agent |
+| `point` | rien sur le moment, une ligne dans le prochain point, regroupée par sorte | PR fusionnée ou fermée, relecture rendue, livraison |
+| `jamais` | rien : cela se lit dans la page et sur la ligne de la PR | tâche lancée ou reprise, PR ouverte, CI |
+
+Chaque genre se règle : [docs/reglages.md](../../docs/reglages.md). Les alertes de l'outil (salon `alertes`) partent toujours.
+
+## Une ligne par PR (`fils.py`)
+
+Chaque PR a **un** message dans `taches`, créé en silence à son ouverture puis modifié : son numéro, son titre, son étape, ce qui
+t'attend, et deux boutons, la page et la PR. Fusionnée ou fermée, il tient sur une ligne.
+
+- Quand c'est à toi de décider (la page te propose « Fusionner » : même règle), un court message part à part et sonne. Il s'efface une
+  fois la décision prise, ou si l'agent se remet au travail. Une même version de la PR ne sonne qu'une fois.
+- Discord ne répond pas : le tour suivant rattrape (`suivi-pr`, toutes les 3 minutes), sans jamais écrire deux fois la même PR.
+- Un message effacé à la main ne revient pas.
+- Les PR déjà ouvertes quand cette version s'installe n'ont ni ligne ni sonnerie. Une PR prête ne sonne alors qu'à sa prochaine version ;
+  d'ici là, elle est en tête des points.
+
+## La question d'un agent (`questions.py`)
+
+Le message porte la question entière, ses réponses possibles et le lien vers la conversation. Il part dix secondes après une question à
+choix ou une autorisation, cinq minutes après une question en clair au bout d'un message. Si elle attend encore une heure après, un
+rappel, un seul ; puis elle est en tête des deux points, avec depuis combien de temps. Répondue, où que ce soit, ses messages s'effacent.
+
+- Le silence n'est jamais une réponse. Quand la question parle de production, le message le dit.
+- D'une autorisation, il ne dit que l'outil demandé : une commande peut porter un secret, elle se lit dans la page.
+- **Le texte d'une question part donc chez Discord.** Si tes agents peuvent y écrire ce qui ne doit pas sortir de ta machine, règle
+  `question = "point"` : elle ne sera citée que sur 200 caractères dans les points ; `question = "jamais"` ne l'envoie pas du tout.
+
+## Essayer sans déranger personne
+
+- `python3 -m atboard.pr.suivi --essai` affiche la ligne de chaque PR, ce qui sonnerait et les questions en attente ; `python3 -m
+  atboard.pr.suivi --bilan --essai` et `python3 -m atboard.discord.brief --essai`, les deux points. Rien n'est publié, et rien
+  ne compte comme dit : le vrai point suivant dira tout. Le brief à l'essai demande sa rédaction à Claude : il coûte quelques jetons.
+- Pour voir de vrais messages : un serveur Discord à toi seul, et une copie du fichier de réglages avec les salons de ce serveur et un
+  autre dossier `[chemins] etat_discord`. Puis `ATBOARD_CONFIG=<la copie> python3 -m atboard.discord.publier --sonne taches "Bonjour"`.
+
+## La tête des deux points (`point.py`)
+
+Le point du matin et le bilan du soir commencent de la même façon, écrits par l'outil sans modèle de langage :
+
+- **Ce qui t'attend** : les questions de tes agents et depuis quand, les PR à décider, et ce que les modules de ton projet y
+  mettent ([docs/modules.md](../../docs/modules.md), `"brief"`) ;
+- **À savoir** : les autres lignes des modules ;
+- **Depuis le dernier point** : ce qui est arrivé aux genres de niveau `point`. Si Discord ne prend pas le message, ces lignes restent
+  pour le suivant.
 
 ## Le point quotidien (`brief.py`)
 

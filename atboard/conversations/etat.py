@@ -190,6 +190,16 @@ def resume(chemin, vivante):
     return _dit(chemin, compte, garde[3], mtime, garde[2], vivante, fichier)
 
 
+def situation(chemin, vivante, veille=None):
+    """resume(), pour une tâche dont on sait quand l'outil a fermé la session de lui-même (`veille`) : la question qui finissait son
+    dernier message attend alors toujours sa réponse. Fermée autrement, il n'y a plus rien à attendre."""
+    vu = resume(chemin, vivante)
+    if not vu or vu["etat"] != "arretee":
+        return vu
+    endormie = (commun.epoch(veille) or 0) >= vu["dernier"]
+    return {**vu, "veille": endormie, "question": vu["question"] if endormie else None}
+
+
 def _lire(fichier, taille, vivante, limite, laterale=False):
     """(les faits, ce que la page montre du fil) : les `limite` derniers messages, du plus ancien au plus récent."""
     # Un de plus que demandé : sinon le premier message rendu pourrait avoir des actions comptées à moitié.

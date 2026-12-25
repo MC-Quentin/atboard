@@ -8,7 +8,7 @@ import subprocess
 import tempfile
 import time
 
-from atboard.discord import annonces
+from atboard.discord import annonces, niveaux
 from atboard.discord.journal import noter
 from atboard.relecture import consignes, relecteurs
 from atboard.socle import commun, depot, reglages
@@ -137,4 +137,4 @@ def relire(pr, relecteur):
         etat = f"rien de bloquant ({compte['important']} importante(s), {compte['mineur']} mineure(s))"
     else:
         etat = "rien à signaler"
-    annonces.dire("taches", f"🔎 PR #{n} « {pr['title']} » — relecture ({qui}{', suivi' if suite else ''}) : {etat}. {pr['url']}")
+    niveaux.signaler("relecture", f"🔎 PR #{n} « {pr['title']} » — relecture ({qui}{', suivi' if suite else ''}) : {etat}. {pr['url']}")

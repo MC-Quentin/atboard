@@ -11,6 +11,7 @@ import time
 import unittest
 from unittest import mock
 
+from atboard.conversations import etat
 from atboard.pr import github, regles, rendu
 from atboard.socle import commun, reglages, systeme
 from atboard.taches import depart, lancement, nommer, registre
@@ -142,10 +143,10 @@ class Conversations(unittest.TestCase):
         consigne = "corrige la page"
         with mock.patch.object(lancement, "conversations", self.faux):
             self.assertEqual(echanges.launch_task(consigne, "principal", " Page \n du jour ", "fable", "max", ["a.csv"], "cle", "b1:3"), ({"tache": "page-du-jour", "titre": "Page du jour"}, None))
-            self.assertEqual(echanges.launch_task(consigne, "second", brouillon="--x"), ({"tache": "corrige-la-page", "titre": consigne}, None))
+            self.assertEqual(echanges.launch_task(consigne, "second", brouillon="--x", livraison=True), ({"tache": "corrige-la-page", "titre": consigne}, None))
             self.assertEqual([u[1:-1] for u in self.units], [
                 ("tache", "--reserve", "--nom=page-du-jour", "--compte", "principal", "--modele=fable", "--effort=max", "--titre=Page du jour", "--joindre=/b/a.csv", "--brouillon=b1:3", "--", consigne),
-                ("tache", "--reserve", "--nom=corrige-la-page", "--compte", "second", "--", consigne)])  # fmt: skip
+                ("tache", "--reserve", "--nom=corrige-la-page", "--compte", "second", "--livraison", "--", consigne)])  # fmt: skip
             self.faux.chemins_joints.assert_called_with(self.faux.BROUILLON, ())
             self.deja = "page-du-jour"  # la réponse s'était perdue : le même envoi ne lance rien de plus
             self.faux.chemins_joints.side_effect = lambda place, noms: (None, "« a.csv » n'est plus là")  # la tâche l'a déjà emporté
@@ -237,17 +238,18 @@ class Conversations(unittest.TestCase):
         self.assertEqual(echanges.task_commands("inconnue"), [])
 
     def test_un_journal_illisible_ne_prive_que_sa_carte(self):
-        self.faux.resume.side_effect = KeyError("mot du propriétaire")
+        self.faux.situation.side_effect = KeyError("mot du propriétaire")
         self.assertIsNone(cartes.conversation_of("route", self.prefix + "route", True))
         self.assertEqual(self.logs, ["conversation de route : KeyError"])
-        self.faux.resume.side_effect = None
-        self.faux.resume.return_value = {"etat": "attend"}
+        self.faux.situation.side_effect = None
+        self.faux.situation.return_value = {"etat": "attend"}
         self.assertEqual(cartes.conversation_of("route", "x", True), {"etat": "attend", "joignable": False})
 
     def test_une_session_mise_en_veille_garde_sa_question(self):
-        self.faux.resume.return_value = {"etat": "arretee", "dernier": 1_767_600_000, "question": "On y va ?"}  # 2026-01-05T08:00:00Z
+        dit = {"etat": "arretee", "dernier": 1_767_600_000, "question": "On y va ?"}  # 2026-01-05T08:00:00Z
         for veille, attendu in (("2026-01-05T20:00:00Z", (True, "On y va ?")), ("2026-01-04T20:00:00Z", (False, None)), (None, (False, None))):  # rouverte depuis, puis fermée
-            vu = cartes.conversation_of("route", "x", False, veille)
+            with mock.patch.object(etat, "resume", lambda *_: dit):
+                vu = etat.situation("x", False, veille)
             self.assertEqual((vu["veille"], vu["question"]), attendu, veille)
 
     def test_repondre_a_une_demande(self):

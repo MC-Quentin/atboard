@@ -2,6 +2,7 @@
 
 Aucune session : le crochet tourne ici, dans un fil ou un processus, devant une fiche et un journal inventés."""
 
+import io
 import json
 import os
 import re
@@ -16,7 +17,6 @@ from unittest import mock
 
 from atboard import commandes
 from atboard.conversations import attentes, contenu, etat
-from atboard.discord import annonces
 from atboard.socle import commun, reglages, systeme
 from atboard.taches import attente
 from tests import OUTIL, lire
@@ -235,11 +235,23 @@ class Tenue(unittest.TestCase):
         self.attendre(lambda: self.annonces)
         time.sleep(0.1)
         self.assertEqual(len(self.annonces), 1)
-        with mock.patch.object(annonces, "publish") as publier:
-            attente.annoncer({"tache": "route", "outil": "Bash", "entree": {"command": "rm -rf SECRET", "description": "SECRET"}})
-            attente.annoncer({"tache": "route", "outil": "AskUserQuestion", "entree": {"questions": [{"question": "SECRET ?"}]}})
-            self.assertEqual([c.args for c in publier.call_args_list], [("taches", f"⏸ « route » attend ton autorisation : {reglages.ADRESSE_PAGE}"),
-                                                                       ("taches", f"⏸ « route » a une question pour toi : {reglages.ADRESSE_PAGE}")])  # fmt: skip
+
+    def test_le_crochet_dit_qu_elle_attend_puis_qu_elle_n_attend_plus(self):
+        """Une fois quand la demande dure, une fois quand elle finit ; une demande aussitôt répondue ne dérange personne. Rien de son
+        texte ne passe par la ligne de commande, que toute la machine peut lire."""
+        demande = {"tool_name": "Bash", "tool_input": {"command": "rm -rf SECRET"}}
+        for dure, attendu in ((True, 2), (False, 0)):
+            def tenir(d, claude, annoncer, dure=dure):
+                if dure:
+                    annoncer(d)
+                raise SystemExit(0)  # coupée net : son message s'efface quand même
+
+            with mock.patch.object(attente.subprocess, "Popen") as lance, mock.patch.object(attentes, "tenir", tenir), mock.patch.object(attente.signal, "signal"), \
+                    mock.patch.object(sys, "stdin", mock.Mock(buffer=io.BytesIO(json.dumps(demande).encode()))), mock.patch.dict(os.environ, {"CLAUDE_PID": str(os.getpid())}):  # fmt: skip
+                with self.assertRaises(SystemExit):
+                    attente.cmd_hook_demande(["route"])
+            self.assertEqual([c.args[0][1:] for c in lance.call_args_list], [["-m", "atboard.pr.questions"]] * attendu)
+            self.assertNotIn("SECRET", str(lance.call_args_list))
 
 
 class Crochet(unittest.TestCase):
