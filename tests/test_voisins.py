@@ -54,7 +54,7 @@ class Deux(unittest.TestCase):
         r, groupe = cls.tmp, grp.getgrgid(os.getgid()).gr_name
         ecrit(f"{r}/etc/porte.toml", f'[projet]\nnom = "Projet"\ndomaine = "example.org"\n[acces]\nfichier = "{r}/porte.acces"\n[chemins]\netat = "{r}/etat"\n')
         ecrit(f"{r}/etc/autre.toml", f'prefixe = "autre"\n[projet]\nnom = "Autre"\ndepot = "{r}/depot"\nworktrees = "{r}/worktrees"\ndomaine = "ailleurs.example.net"\n'
-                                     f'[machine]\ngroupe_socket = "{groupe}"\n[page]\nchez = "{r}/etc/porte.toml"\n[chemins]\netat = "{r}/etat-autre"\nsessions = "{r}/sessions"\n')  # fmt: skip
+                                     f'[machine]\ngroupe_socket = "{groupe}"\n[page]\nchez = "{r}/etc/porte.toml"\n[comptes.principal]\n[chemins]\netat = "{r}/etat-autre"\nsessions = "{r}/sessions"\n')  # fmt: skip
         ecrit(f"{r}/etc/etranger.toml", 'prefixe = "etranger"\n[projet]\nnom = "Étranger"\ndomaine = "example.net"\n')  # sa page à lui
         ecrit(f"{r}/etc/casse.toml", "[projet\n")
         for d in ("etat", "etat-autre", "depot", "worktrees"):

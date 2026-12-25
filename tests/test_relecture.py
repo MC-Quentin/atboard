@@ -518,7 +518,7 @@ class Nuit(Projet):
         self.commit({"d.py": "d = 1\n"}, "feat: le tri")
         nuit.git("checkout", "-q", "main")
         self.commit({"e.py": "e = 1\n"}, "fix: poussé pendant")
-        nuit.git("merge", "-q", "--no-ff", "-m", "Merge pull request #13 from moi/tri", "tache/tri")
+        self.git("merge", "-q", "--no-ff", "-m", "Merge pull request #13 from moi/tri", "tache/tri")
         venus = nuit.venus_d_une_pr([f"{depuis}..HEAD"])
         self.assertEqual({nuit.git("log", "-1", "--format=%s", sha) for sha in venus}, {"feat: le tri"})
         os.makedirs(self.etat)

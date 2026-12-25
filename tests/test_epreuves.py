@@ -200,6 +200,7 @@ class GitEtGitHub(Banc):
 
     def test_ce_qu_un_refus_dit_de_lui(self):
         for dit, attendu in (("git@github.com: Permission denied (publickey).\nfatal: Could not read from remote repository.\n\nPlease make sure you have the correct access rights\nand the repository exists.\n", "git@github.com: Permission denied (publickey)."),
+                             ("env: 'node': No such file or directory\nenv: use -[v]S to pass options in shebang lines\n", "env: 'node': No such file or directory"),
                              ("Traceback (most recent call last):\n  File x\nModuleNotFoundError: No module named 'tomllib'\n", "ModuleNotFoundError: No module named 'tomllib'"), ("", "il ne dit pas pourquoi")):  # fmt: skip
             self.assertEqual(epreuves.raison(dit), attendu)
 

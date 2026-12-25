@@ -46,8 +46,9 @@ except (AttributeError, OSError):
     suivi = False
 print(json.dumps([lourdes.verrou_pris(), suivi, mesure.machine()]))"""
 CLIENT = "import socket, sys\nsocket.socket(socket.AF_UNIX).connect(sys.argv[1])"
-# Ce qui, dans ce que dit un programme, dit pourquoi il refuse : git et ssh finissent par un conseil, pas par la raison.
-REFUS = re.compile(r"denied|not found|refused|timed out|read.only|resolve|failed|unable|^(?:error|fatal)\b", re.I)
+# Ce qui, dans ce que dit un programme, dit pourquoi il refuse : git, ssh et `env` finissent par un conseil, pas par la raison. À défaut du
+# premier motif, le second.
+REFUS = (re.compile(r"denied|not found|refused|timed out|read.only|resolve|failed|unable|^(?:error|fatal)\b", re.I), re.compile(r"no such file", re.I))
 
 
 def environnement():
@@ -58,7 +59,7 @@ def environnement():
 def raison(*textes):
     """Ce qu'un programme dit de son refus, en une ligne ; sans ce que peut porter une adresse (`https://jeton@…`)."""
     lignes = [x.strip() for texte in textes for x in (texte or "").splitlines() if x.strip()]
-    dite = next((x for x in lignes if REFUS.search(x)), lignes[-1] if lignes else "il ne dit pas pourquoi")
+    dite = next((x for motif in REFUS for x in lignes if motif.search(x)), lignes[-1] if lignes else "il ne dit pas pourquoi")
     return re.sub(r"(\w+://)[^/@\s]+@", r"\1", dite)[:240]
 
 

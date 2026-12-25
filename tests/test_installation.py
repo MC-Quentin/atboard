@@ -172,8 +172,9 @@ certificat = "{self.tmp}/cert.pem"
 cle = "{self.tmp}/cle.pem"
 {plus}""")
 
-    def lance(self, programme, *args, **env):
-        """(code, sortie, erreur, ce que les faux programmes ont reçu) ; rien d'autre n'a changé dans le dossier de l'essai."""
+    def lance(self, programme, *args, ensemble=False, **env):
+        """(code, sortie, erreur, ce que les faux programmes ont reçu) ; rien d'autre n'a changé dans le dossier de l'essai. `ensemble` : les
+        deux sorties dans un même fichier."""
         # Le garde-fou de ce module : sans `--a-blanc`, seulement `install.sh` sans réglages, qu'il refuse (ceux des tests,
         # ATBOARD_CONFIG, ne lui parviennent jamais). En root, il installerait ; et `essai.sh` trouve seul les réglages
         # d'une machine qui n'a qu'une installation.
@@ -181,7 +182,7 @@ cle = "{self.tmp}/cle.pem"
         propre = {cle: valeur for cle, valeur in os.environ.items() if not cle.startswith("ATBOARD_") and cle != "PORT"}
         ecrit(f"{self.tmp}/journal", "")
         avant = contenu(self.tmp, sauf=("journal",))
-        fait = subprocess.run([f"{OUTIL}/{programme}", *args], capture_output=True, text=True, cwd=self.tmp, timeout=120,
+        fait = subprocess.run([f"{OUTIL}/{programme}", *args], stdout=subprocess.PIPE, stderr=subprocess.STDOUT if ensemble else subprocess.PIPE, text=True, cwd=self.tmp, timeout=120,
                               env={**propre, **GIT, "PATH": f"{self.tmp}/bin:{os.environ['PATH']}", "FAUX_JOURNAL": f"{self.tmp}/journal", **env})  # fmt: skip
         self.assertEqual(contenu(self.tmp, sauf=("journal",)), avant)
         with open(f"{self.tmp}/journal", encoding="utf-8") as f:
@@ -227,6 +228,12 @@ cle = "{self.tmp}/cle.pem"
         ecrit(self.config, "[projet\n")
         code, _, erreur, _ = self.lance("install.sh", "--config", self.config, "--a-blanc")
         self.assertEqual((code != 0, "réglages illisibles" in erreur, "Traceback" in erreur), (True, True, False))
+
+    def test_la_conclusion_reste_la_derniere_ligne_dans_un_fichier(self):
+        self.regler('[horaires]\nmenage = "26:99"\n')
+        code, sortie, _, _ = self.lance("install.sh", "--config", self.config, "--a-blanc", ensemble=True)
+        self.assertEqual((code, "✓ gh" in sortie), (1, True), sortie)
+        self.assertRegex(sortie.rstrip().splitlines()[-1], r"^✗ .*26:99.* ; rien n'est changé\.$")
 
     def test_un_essai_a_ses_unites_ses_sockets_et_son_adresse(self):
         config = f"{OUTIL}/tests/config.toml"

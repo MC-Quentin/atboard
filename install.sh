@@ -66,4 +66,5 @@ done
 
 ATBOARD_CONFIG="$(cd "$(dirname "$CONFIG")" && pwd)/$(basename "$CONFIG")"
 export ATBOARD_CONFIG
-exec "$PYTHON" -B "$ICI/installation/$PROGRAMME.py" ${ARGS[@]+"${ARGS[@]}"}
+# -u : chaque ligne sort quand elle est dite, même vers un fichier ou `tee` ; sinon la conclusion y passerait devant tout le reste.
+exec "$PYTHON" -B -u "$ICI/installation/$PROGRAMME.py" ${ARGS[@]+"${ARGS[@]}"}
