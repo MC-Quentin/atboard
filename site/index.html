@@ -88,13 +88,14 @@
 
   <section class="agents" id="agents">
     <h2>Tes agents, avec tes comptes</h2>
-    <p class="chapeau">Atboard lance les programmes officiels, où tu t'es connecté toi-même. Il ne lit, ne garde et ne transmet aucun de leurs identifiants.</p>
+    <p class="chapeau">Un seul suffit, celui que tu veux. Atboard lance les programmes officiels, où tu t'es connecté toi-même. Il ne lit, ne garde et ne transmet aucun de leurs identifiants.</p>
     <ul>
       <li><h3>Claude Code</h3><p class="sorte oui">Essayé pour de vrai</p><p>Piloté par son terminal. Ses questions se répondent depuis la page.</p></li>
       <li><h3>Codex</h3><p class="sorte oui">Essayé pour de vrai</p><p>Un message à la fois, sans question en cours de route.</p></li>
       <li><h3>Vibe</h3><p class="sorte">Pas encore essayé pour de vrai</p><p>Seulement devant un faux programme. Attends-toi à des écarts.</p></li>
       <li><h3>Antigravity</h3><p class="sorte">Pas encore essayé pour de vrai</p><p>Seulement devant un faux programme. Attends-toi à des écarts.</p></li>
     </ul>
+    <p class="note">Un autre agent qui se lance en une commande se déclare dans les réglages, en quelques lignes.</p>
     <p class="note">Projet indépendant, sans aucun lien avec Anthropic, OpenAI, Mistral AI, Google, GitHub ou Microsoft.</p>
   </section>
 
@@ -102,7 +103,7 @@
     <h2>À savoir avant de l'installer</h2>
     <dl>
       <div><dt>C'est une version jeune</dt><dd>L'outil sert chaque jour à son premier utilisateur. Il n'a pas encore vécu ailleurs.</dd></div>
-      <div><dt>L'installation reste à éprouver</dt><dd>Elle n'a été jouée qu'à blanc et par les tests. Attends-toi à des défauts, et signale-les.</dd></div>
+      <div><dt>Ta machine n'est pas la nôtre</dt><dd>L'installation est jouée pour de vrai à chaque version, sur une machine d'essai et avec de faux agents. Sur la tienne, commence par la vérification, et signale ce qui coince.</dd></div>
       <div><dt>Une mise à jour de Claude Code peut le casser</dt><dd>Il passe par son terminal, qui n'est pas une interface promise.</dd></div>
       <div><dt>Tout tourne en root, les agents compris</dt><dd>Une machine dédiée est préférable.</dd></div>
       <div><dt>L'accès, tu le protèges à ta façon</dt><dd>Par un réseau privé ou autrement. Soigne-le : qui entre en propriétaire peut faire tourner ce qu'il veut sur ta machine. La page demande une session, par un mot de passe ou par la connexion de ton projet.</dd></div>
@@ -112,7 +113,7 @@
   <section class="installer" id="installer">
     <div>
       <h2>L'essayer sur ta machine</h2>
-      <p>Commence à blanc : l'installation dit ce qui manque et ce qu'elle ferait, sans rien changer.</p>
+      <p>Commence par la vérification : elle essaie ta machine pour de vrai, dit ce qui manque, et n'installe rien.</p>
       <p class="gestes"><a class="bouton" href="https://github.com/MC-Quentin/atboard#installer-pas-%C3%A0-pas">Installer, pas à pas</a><a href="https://github.com/MC-Quentin/atboard/blob/main/MODE_EMPLOI.md">Lire le mode d'emploi</a></p>
     </div>
     <pre tabindex="0" role="region" aria-label="Les premières commandes"><code>git clone https://github.com/MC-Quentin/atboard
@@ -121,10 +122,10 @@ mkdir -p /etc/atboard
 cp installation/reglages.exemple.toml \
   /etc/atboard/mon-projet.toml
 
-<i># remplis le début du fichier, puis, à blanc :</i>
-./install.sh --nginx --a-blanc \
+<i># remplis le début du fichier, puis vérifie :</i>
+./install.sh --nginx --verifier \
   --config /etc/atboard/mon-projet.toml</code></pre>
-    <p class="faut"><strong>Il te faut</strong> une machine Linux avec systemd où tu es root, Python 3.11, git, tmux, <code>gh</code> et nginx ; Claude Code et ton abonnement ; un projet sur GitHub dont la branche principale s'appelle <code>main</code> ; un nom de domaine.</p>
+    <p class="faut"><strong>Il te faut</strong> une machine Linux avec systemd où tu es root, Python 3.11, git, tmux, <code>gh</code> et nginx ; un programme d'agent, celui que tu veux, et ton abonnement ; un projet sur GitHub ; un nom de domaine.</p>
   </section>
 </main>
 <footer>
