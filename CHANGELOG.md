@@ -5,6 +5,11 @@ l'étiquette `vX.Y.Z` que pose la publication d'une version ; le fichier `VERSIO
 
 ## À venir
 
+- « Mettre à jour » marche aussi quand le dépôt du projet fixe la version d'Atboard : il y prépare une PR, avec les nouveautés des versions
+  franchies, et le volet « Version » la suit jusqu'à l'installation. Si sa CI échoue, « Confier à un agent » la fait corriger sur place. À
+  allumer : `[outil] fichier_version`.
+- Un projet peut n'accepter que des PR : `[pr] toujours = true` retire « Poser sur main », de la page et du service, et la consigne des
+  agents ne parle plus d'un commit sans PR.
 - Les comptes et la machine tiennent dans une bande qui défile de côté, avec une dernière case « + » : elle ajoute une visualisation, en
   change l'ordre ou en retire une. Neuves : la charge de la machine sur 24 heures (processeur et mémoire), les limites d'un compte en jauges, sa
   consommation des quatorze derniers jours. « Organiser » place la bande entière ; un ordre donné aux anciens carrés est à refaire dans le « + ».

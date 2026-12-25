@@ -541,6 +541,20 @@ class Accueil(unittest.TestCase):
             self.assertNotIn("\n", texte)  # un seul paragraphe : la consigne commence après la première ligne vide
             self.assertIn("le propriétaire fusionne", texte)
 
+    def test_toujours_une_pr_aucun_commit_sans_elle_n_est_propose(self):
+        avant = lancement.accueil("t"), lancement.contexte("t", "tache/t", None, "/w/t")
+        with mock.patch.object(reglages, "TOUJOURS_PR", True):
+            textes = lancement.accueil("t"), lancement.contexte("t", "tache/t", None, "/w/t")
+        for eteint, texte in zip(avant, textes, strict=True):
+            self.assertIn("Du code, même un petit changement : toujours une PR", texte)
+            self.assertIn("Une question, une analyse : réponds ici, sans commit ni PR.", texte)
+            for mot in ("sans PR", "pose sur main", "petit changement sûr"):
+                self.assertNotIn(mot, texte)
+                self.assertIn(mot, eteint)
+            for mot in ("pr-attendre)", "rejoindre <numéro>)", "--draft"):
+                self.assertIn(mot, texte)
+        self.assertEqual(transcription.ATBOARD_APRES.sub("", "ma consigne\n\n" + textes[0]), "ma consigne")
+
     def test_rien_n_est_suppose_du_depot(self):
         for texte in (lancement.accueil("t"), lancement.contexte("t", "tache/t", {"number": 7}, "/w/t"), lancement.contexte("t", "tache/t", None, "/w/t")):
             for mot in ("CLAUDE.md", "AGENTS.md", "§", "npm", "aperçu", "relecture"):

@@ -45,3 +45,4 @@ export const APERCU = !!(APP && modules.apercu);
 export const CAPTURES = !!modules.captures;
 export const OUTIL = !!modules.outil;
 export const RISQUE = !!I.risque_etiquete;
+export const TOUJOURS_PR = !!I.toujours_pr; // du code ne va sur main que par une PR : rien ne s'y pose d'un geste

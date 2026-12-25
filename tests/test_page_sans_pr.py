@@ -28,6 +28,14 @@ class SansPR(unittest.TestCase):
         self.assertEqual((vu["manque"], vu["toast"], vu["ouverte"]), ("Pas posé : conflit avec main (a.txt)", "Sur main · abcdef1 · conversation close", False))
         self.assertEqual([(route, x["tache"], len(x["tete"])) for route, x in vu["envois"]], [("poser", A, 12)] * 2)
 
+    def test_toujours_une_pr_rien_ne_se_pose_sur_main(self):
+        vu = self.jouer("toujours")
+        self.assertEqual((vu["etapes"], vu["poser"]), (["AgentEn pause", "Commits3", "PRÀ ouvrir"], 0))
+        for boutons in (vu["cartes"], vu["fiche"]):
+            self.assertNotIn("Poser sur main", boutons)
+        self.assertIn("Ouvrir la PR", vu["rapides"])
+        self.assertEqual((vu["departs"], vu["rangs"]), (["Plan d'abord", "Enquête", "Avec une PR"], ["0", "1", "3"]))
+
     def test_une_question_repondue_se_termine_sans_rien_livrer(self):
         vu = self.jouer("terminer")
         self.assertEqual((vu["etapes"], vu["boutons"][0]), (["AgentEn pause", "CommitsAucun"], "Terminer"))  # ni PR ni fusion « pas encore »

@@ -246,6 +246,7 @@ Presque tout est dans le dossier d'état, `/var/lib/atboard-taches/` :
 | `agents/<compte>/` | les conversations des comptes ChatGPT, Mistral et Gemini, sous la forme de celles de Claude Code |
 | `projets.json` | où en est le dernier projet ajouté ou retiré |
 | `mise-a-jour.json` | où en est la dernière mise à jour de l'outil |
+| `mise-a-jour-par-pr.json` | la dernière PR de mise à jour préparée, ou pourquoi elle ne l'a pas été |
 | `livraison.json` | la dernière mise à jour préparée : son commit, ce qui part, ce qui reste |
 | `jointes/<tâche>/` | les fichiers joints aux messages |
 | `captures/<tâche>/` | les images d'une tâche, si un module du projet en prend |
@@ -281,9 +282,14 @@ Ce qui est sous `/run` disparaît au redémarrage de la machine.
   au besoin ; le retrait d'une étiquette `relire:<relecteur>` une fois la demande prise.
 - Une branche `release/<date>-<commit>` quand tu prépares une mise à jour partielle : la production actuelle, plus les PR choisies,
   recopiées par `git merge-tree` sans toucher à aucun dossier de travail.
+- Une branche `mise-a-jour-atboard-<version>` et sa PR, quand ton dépôt fixe la version de l'outil (`[outil] fichier_version`) et que tu
+  touches « Mettre à jour ». Un seul commit, un seul fichier, fait dans les objets de git : aucun dossier de travail ne bouge. Avant de
+  pousser, l'outil redemande à GitHub quel commit porte l'étiquette de la version, et refuse si ce n'est pas celui que la page montrait. Une
+  version plus récente ajoute un commit à la même PR, sans forcer la poussée. La fusion et l'installation restent tes gestes.
 - Sur `main`, l'outil n'écrit qu'à ton geste : la fusion d'une PR, et « Poser sur main », qui y pousse en un commit le travail d'une tâche
   sans PR (`git merge-tree` encore, une poussée jamais forcée) et supprime la branche de cette tâche sur GitHub du même geste.
-- Les autres commits et poussées, et l'ouverture des PR, sont faits par l'agent, dans sa session.
+  Avec `[pr] toujours`, la fusion d'une PR est la seule voie : le service refuse « Poser sur main ».
+- Les autres commits et poussées, et l'ouverture des autres PR, sont faits par l'agent, dans sa session.
 
 ## Ce que l'outil lit de Claude Code
 

@@ -21,6 +21,7 @@ from atboard.pr import github
 from atboard.socle import commun, depot, reglages, systeme
 from atboard.taches import menage, registre, rejoindre, terminer, worktrees
 from atboard.versions import donnees, echanges, poser, service
+from installation import crochets, machine
 from tests import test_page
 from tests.aides import TETE
 
@@ -143,6 +144,15 @@ class PoserSurMain(SansPR):
         self.pousser(autre)
         self.refus("la machine n'a pas", tete)
 
+    def test_un_projet_qui_passe_toujours_par_une_pr_ne_pose_rien(self):
+        path = self.tache("t")
+        tete = self.commit("fix: le tri", {"b.txt": "b\n"}, cwd=path)
+        with mock.patch.object(reglages, "TOUJOURS_PR", True):
+            self.refus("passe toujours par une PR", tete)
+            (_, garde_fou, _), notes = crochets._pre_push(machine.Machine())  # ce que lit un agent qui pousse main
+        self.assertEqual((notes, "Le propriétaire fusionne sa PR." in garde_fou, "pose sur main" in garde_fou), ([], True, False))
+        self.assertIsNone(poser.poser("t", tete)[1])  # éteint : comme avant
+
     def test_un_conflit_se_dit_et_nomme_le_fichier(self):
         path = self.tache("t")
         tete = self.commit("fix: deux", {"a.txt": "un\nDEUX\ntrois\n"}, cwd=path)
@@ -262,6 +272,11 @@ class Routes(test_page.AvecService):
             self.assertEqual((code, "non poussé" in dit["erreur"]), (400, True))
             self.assertEqual(dire("terminer", tache="--oui; ls")[0], 400)
         self.assertEqual(self.calls, [("route", TETE), ("route", ""), ("terminer", "question"), ("terminer", "route")])
+
+    def test_toujours_une_pr_le_service_refuse_lui_meme(self):
+        with mock.patch.object(reglages, "TOUJOURS_PR", True), mock.patch.object(service.poser, "_git", side_effect=AssertionError("rien ne part")):
+            code, dit = self.ask("POST", "poser", body=json.dumps({"tache": "route", "tete": TETE}), Origin=reglages.ORIGIN)
+        self.assertEqual((code, "passe toujours par une PR" in dit["erreur"]), (400, True))
 
     def test_fusionner_malgre_un_point_bloquant(self):
         self.assertEqual(self.post("fusionner", {"pr": 7, "tete": TETE, "regarde": True, "malgre": True}), 200)

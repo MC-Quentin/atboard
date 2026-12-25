@@ -57,6 +57,22 @@ def comparer(ou, de, a):
     return {"nombre": lu["nombre"], "sujets": [str(x) for x in reversed(lu.get("sujets") or [])], "tete": str(lu.get("tete") or "")}
 
 
+def franchies(ou, trouvees, commit):
+    """Les versions de `trouvees` (« publiees ») que ce commit n'a pas encore, la plus haute en tête ; None si GitHub ne répond pas. Un
+    commit pris entre deux versions se compare à chacune : aucune étiquette ne dit où il en est."""
+    if commit in trouvees.values():
+        return list(trouvees)[:list(trouvees.values()).index(commit)]
+    out = []
+    for numero in trouvees:
+        lu = comparer(ou, commit, f"v{numero}")
+        if lu is None:
+            return None
+        if not lu["nombre"]:  # il l'a déjà, et donc celles d'avant
+            break
+        out.append(numero)
+    return out
+
+
 def titres(sujets):
     """Les premiers, sans leur numéro de PR."""
     return [re.sub(r"\s*\(#\d+\)$", "", x) for x in sujets[:TITRES]]
@@ -109,8 +125,8 @@ def _notes(ou):
 
 
 def versions():
-    """[{version, date, notes, nombre, etat: en_service | nouvelle | ""}] de toutes les versions publiées, la plus récente en tête ; None si
-    GitHub ne répond pas. `notes` : du Markdown, où chaque PR a son lien ; `nombre` : ce qu'elles énumèrent."""
+    """[{version, commit, date, notes, nombre, etat: en_service | nouvelle | ""}] de toutes les versions publiées, la plus récente en tête ;
+    None si GitHub ne répond pas. `notes` : du Markdown, où chaque PR a son lien ; `nombre` : ce qu'elles énumèrent."""
     ou = chez()
     trouvees = publiees(ou) if ou else None
     notees = _notes(ou) if trouvees else {}
@@ -125,7 +141,7 @@ def versions():
         notes = str(notee.get("notes") or "").replace("\r", "").strip()[:NOTES]
         notes = re.sub(r"\(#(\d+)\)$", rf"([#\1](https://github.com/{ou}/pull/\1))", notes, flags=re.M)
         etat = "en_service" if numero == pose else "nouvelle" if ETIQUETTE.fullmatch(f"v{pose}") and rang(numero) > rang(pose) else ""
-        out.append({"version": numero, "date": notee.get("date"), "notes": notes, "nombre": len(re.findall(r"^[-*] ", notes, re.M)), "etat": etat})
+        out.append({"version": numero, "commit": trouvees[numero], "date": notee.get("date"), "notes": notes, "nombre": len(re.findall(r"^[-*] ", notes, re.M)), "etat": etat})
     return out
 
 
