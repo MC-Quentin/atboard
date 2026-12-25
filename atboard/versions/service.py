@@ -140,7 +140,7 @@ from atboard.captures import images
 from atboard.outil import miseajour, version
 from atboard.relecture import points as relectures
 from atboard.socle import commun, comptes, modules, reglages, serveur, voisins
-from atboard.versions import acces, apercus, connexions, donnees, echanges, fusion, gardees, historique, installation, lancer, livrer, maj_par_pr, page, parametres, poser, publication
+from atboard.versions import acces, apercus, automatique, connexions, donnees, echanges, fusion, gardees, historique, installation, lancer, livrer, maj_par_pr, page, parametres, poser, publication
 
 SOCKET = reglages.SOCKET_PAGE
 PARAMETRES = {"usage": parametres.usage, "projets": parametres.les_projets, "outil": parametres.outil}  # ce que lisent les réglages de la page
@@ -573,5 +573,6 @@ def main():
     modules.charger()  # au démarrage : un module qui ne se charge pas le dit ici, pas à la première demande
     for manque in acces.avertissements():
         commun.dire(manque)
+    automatique.demarrer()
     commun.dire(f"atboard-versions : {SOCKET}")
     Server(SOCKET, Handler).serve_forever()

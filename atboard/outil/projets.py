@@ -89,6 +89,8 @@ def reglages_de(prefixe, nom, dossier, github):
     if machine:
         texte += _table("machine", machine)
     texte += _table("chemins", {"verrou": reglages.VERROU})  # une machine, un seul traitement lourd à la fois
+    if reglages.OUTIL_AUTOMATIQUE:
+        texte += _table("outil", {"automatique": True})
     outils = {k: v for k, v in reglages.table(ici, "outils").items() if k in ("claude", "codex", "vibe", "agy") and isinstance(v, str)}
     if outils:
         texte += _table("outils", outils)

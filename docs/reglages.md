@@ -251,7 +251,7 @@ Une relecture se demande aussi depuis GitHub, par une étiquette `relire:<relect
 
 ## `[outil]`
 
-Pour un projet dont le **dépôt** décrit sa propre installation d'Atboard.
+Pour un projet dont le **dépôt** décrit sa propre installation d'Atboard. `depot` et `automatique`, eux, valent pour tous.
 
 - `chemins` (défaut vide) : une expression régulière sur les chemins de ce dépôt, lue depuis le début (`"outil/"`).
   Une fusion qui y touche se met en service au geste du propriétaire, depuis la page.
@@ -278,6 +278,25 @@ git@github.com:<compte>/<depot>.git
   celle qui tourne. Vide : celui du clone d'où `install.sh` a été lancé. Un autre installateur note lui-même ce qu'il a
   posé, dans `source.json` à la racine de la version : `{"depot": "compte/depot", "commit": "<les 40 caractères>", "version": "0.2.0"}`. Sans ce
   fichier, la page dit qu'elle ne sait pas.
+
+- `automatique` (défaut `false`) : l'outil se met seul à chaque version publiée, dans le quart d'heure, comme si tu avais touché
+  « Mettre à jour ». Si elle ne démarre pas, l'ancienne reprend, et la même version n'est retentée que le lendemain. Une version que tu as
+  quittée à la main ne revient pas ; la suivante, si.
+
+Ce que cela veut dire : le code publié s'exécute sur ta machine, avec les droits de l'outil, sans que personne d'ici l'ait relu. Quand le
+journal des versions demande `--nginx`, ce geste reste à faire à la main. Selon le projet :
+
+| Le dépôt du projet… | `automatique = true` |
+| --- | --- |
+| ne décrit pas l'installation | la version s'installe |
+| fixe la version (`fichier_version`) | la PR qui la change se prépare seule ; la fusionner et l'installer restent tes gestes |
+| a son installateur (`chemins`, `installer`), sans `fichier_version` | cet installateur est lancé avec la version à poser |
+
+Dans le dernier cas, `installer` reçoit `ATBOARD_CONFIG`, et `ATBOARD_SOURCE` : le dossier d'un clone d'Atboard, à l'étiquette de la version à
+poser, qui disparaît ensuite. Il pose ce code-là et note son commit dans `source.json` ; sinon la mise à jour est dite ratée.
+L'`install.sh` d'Atboard, lancé depuis ce dossier, fait les deux. Tant qu'un changement du projet attend « Installer », rien ne part :
+l'installateur le poserait aussi. « Installer », lui, le lance sans `ATBOARD_SOURCE` : qu'il pose alors la dernière version publiée, pas une
+version écrite dans le dépôt, sinon ce geste ramènerait l'ancienne.
 
 ## `[modules]`
 

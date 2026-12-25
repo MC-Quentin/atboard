@@ -514,8 +514,12 @@ sur le bouton « Réglages » annonce qu'il y en a une. L'outil demande à GitHu
 
 **S'y mettre.** « Mettre à jour », sous la plus récente, la télécharge et l'installe avec tes réglages. La page se tait un instant, puis se
 recharge d'elle-même ; ouverte sur un autre appareil, elle propose « Recharger la page ». Les agents continuent leur travail. Si la
-nouvelle version ne démarre pas, l'ancienne reprend et le volet dit pourquoi. L'outil ne se met jamais à jour seul, et chaque projet de la
-page a sa propre installation : chacun se met à jour depuis son volet.
+nouvelle version ne démarre pas, l'ancienne reprend et le volet dit pourquoi. Chaque projet de la page a sa propre
+installation : chacun se met à jour depuis son volet.
+
+**Sans y penser.** `automatique = true` dans `[outil]` des réglages, puis une installation : chaque version publiée s'installe seule, dans le
+quart d'heure, et le volet le dit. C'est éteint par défaut, car le code d'une version s'exécute alors sur ta machine sans que tu l'aies
+choisi ([docs/reglages.md](docs/reglages.md#outil)). Un projet ajouté ensuite depuis la page a le même réglage.
 
 **Quand le dépôt de ton projet fixe la version** (`[outil] chemins`), rien ne se télécharge d'ici : c'est une PR de ce dépôt qui la change.
 Dis à l'outil dans quel fichier elle est (`[outil] fichier_version`, [docs/reglages.md](docs/reglages.md#outil)) et « Mettre à jour »

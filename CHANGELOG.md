@@ -8,6 +8,9 @@ l'étiquette `vX.Y.Z` que pose la publication d'une version ; le fichier `VERSIO
 - « Mettre à jour » marche aussi quand le dépôt du projet fixe la version d'Atboard : il y prépare une PR, avec les nouveautés des versions
   franchies, et le volet « Version » la suit jusqu'à l'installation. Si sa CI échoue, « Confier à un agent » la fait corriger sur place. À
   allumer : `[outil] fichier_version`.
+- Atboard peut se mettre à jour seul : `[outil] automatique = true` installe chaque version dans le quart d'heure qui suit sa publication, et
+  l'ancienne reprend si elle ne démarre pas. Éteint par défaut. Quand le dépôt du projet fixe la version, c'est la PR qui se prépare
+  seule ; un projet qui a son propre installateur y reçoit la version à poser (`ATBOARD_SOURCE`).
 - Un projet peut n'accepter que des PR : `[pr] toujours = true` retire « Poser sur main », de la page et du service, et la consigne des
   agents ne parle plus d'un commit sans PR.
 - Les comptes et la machine tiennent dans une bande qui défile de côté, avec une dernière case « + » : elle ajoute une visualisation, en

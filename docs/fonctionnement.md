@@ -344,13 +344,18 @@ Antigravity n'ont été essayés que devant de faux programmes, d'après leur do
 
 Une version est une étiquette `vX.Y.Z` du dépôt de l'outil. `install.sh` note dans ce qu'il pose d'où cela vient (`source.json` : le dépôt, le
 commit, le numéro ; « 0.2.0+3 » : trois commits après la 0.2.0). Une fois par heure, et quand on ouvre le volet « Version », le service de la
-page compare ce commit à l'étiquette la plus haute, par `gh`. Rien d'autre n'en part, et rien ne se met à jour seul. Les nouveautés que
+page compare ce commit à l'étiquette la plus haute, par `gh`. Rien d'autre n'en part, et rien ne se met à jour seul, sauf réglage contraire. Les nouveautés que
 liste ce volet sont les notes de chaque « release » de GitHub, lues quand on l'ouvre.
 
 **« Mettre à jour »** (`atboard/outil/miseajour.py`) est au propriétaire seul, et ne prend que la dernière version, celle que la page a
 montrée. Dans une unité à part, il clone l'étiquette par `gh` dans un dossier temporaire, vérifie que le clone est au commit que GitHub
 annonce pour elle, puis lance son `install.sh` avec les réglages de cette installation, sans `--nginx`. Le clone de la première installation ne
 sert pas. Aucune commande ne le fait depuis un terminal ou la session d'un agent : `atboard mettre-a-jour` refuse hors de cette unité.
+
+**Seule** (`[outil] automatique`, éteint par défaut ; `atboard/versions/automatique.py`) : un fil du service de la page regarde cinq minutes après
+son démarrage, puis tous les quarts d'heure, et lance ce même geste. La fiche du dernier (`mise-a-jour.json`) dit ce qui a déjà eu son
+tour : une version ratée attend un jour, une version posée ne se repose pas. Rien ne part pendant qu'un projet s'ajoute, ni tant que le
+dépôt du projet a des changements à installer.
 
 ## La mise à jour du projet
 

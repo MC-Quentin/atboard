@@ -245,6 +245,13 @@ class Projets(unittest.TestCase):
         self.assertEqual(ecrits, {"mis": {"connecteur": "mistral", "capacite": 0}, "principal": {"dossier": f"{self.t}/.claude", "capacite": 0}})  # ni `[codex]`, ni ceux de la page
         self.assertEqual([*ecrits], ["mis", "principal"])  # le premier reste le premier
 
+    def test_un_projet_de_plus_se_met_a_jour_comme_celui_qui_a_la_page(self):
+        dits = []
+        for voulu in (False, True):
+            with mock.patch.object(reglages, "OUTIL_AUTOMATIQUE", voulu):
+                dits.append(projets.voisins.tomllib.loads(projets.reglages_de("jeu", "Jeu", "/x", "a/jeu")).get("outil"))
+        self.assertEqual(dits, [None, {"automatique": True}])
+
     def test_ce_qui_ne_s_ajoute_pas_ne_laisse_rien(self):
         avant = os.listdir(f"{self.t}/conf")
         for github, vu, dit in (("exemple", self.vu, "s'écrit"), ("../x", self.vu, "s'écrit"), ("Exemple/Porte", self.vu, "déjà un projet"), ("a/b", None, "introuvable"), ("a/b", {**self.vu, "isEmpty": True}, "vide"),
@@ -418,7 +425,7 @@ class Routes(test_page.AvecService):
         ici = {"version": "0.2.0", "commit": "abcdef12", "date": 5}
         with mock.patch.object(nouveaute, "ici", lambda: ici), mock.patch.object(nouveaute, "services", lambda: []), mock.patch.object(nouveaute, "versions", lambda: []), \
                 mock.patch.object(miseajour.GESTE, "dernier", lambda: None):  # fmt: skip
-            self.assertEqual(self.ask("GET", "outil"), (200, {**ici, "versions": [], "services": [], "par_le_projet": bool(reglages.OUTIL_INSTALLE), "installee": False, "geste": None, "par_pr": None}))
+            self.assertEqual(self.ask("GET", "outil"), (200, {**ici, "versions": [], "services": [], "par_le_projet": bool(reglages.OUTIL_INSTALLE), "automatique": False, "installee": False, "geste": None, "par_pr": None}))
         self.assertEqual(sorted(self.ask("GET", "usage")[1]), ["jour", "jours", "releve"])
         self.assertEqual(self.ask("GET", "projets")[1]["ici"], reglages.PREFIXE)
         self.assertEqual([self.post("compte", {"connecteur": "claude", "nom": "A", "sigle": "trop"}), self.post("compte", {"retirer": "principal"}), self.post("projet", {"github": "x"})], [400, 400, 400])
@@ -476,6 +483,10 @@ class DansLaPage(unittest.TestCase):
     def test_une_mise_a_jour_ratee_dit_pourquoi_et_se_relance(self):
         vu = self.voir("ratee")
         self.assertEqual(vu, {"raison": "Mise à jour ratée : la page ne répond pas ; l'ancienne version est toujours en service", "bouton": "Réessayer", "relue": 0})
+
+    def test_seule_le_volet_dit_ce_qui_va_se_passer(self):
+        self.assertEqual(self.voir("seule"), ["Elle s'installe seule dans le quart d'heure", "Nouvel essai sans toi demain", "La page redémarre, puis se recharge sur cette version",
+                                              "Elle s'installera seule une fois les changements du projet installés", "Elle se prépare seule dans le quart d'heure"])  # fmt: skip
 
     def test_ailleurs_que_sur_la_page_installee_rien_ne_se_met_a_jour(self):
         self.assertEqual(self.voir("fixee"), {"note": "La version est fixée par le dépôt du projet : c'est là qu'elle se change.", "boutons": [], "services": 2})

@@ -48,7 +48,8 @@ Ces points sont voulus, et dits dans la documentation. Ils restent des limites �
   comprises, par leur nom, avec la charge de la machine (processeur et mémoire) sur les dernières 24 heures. À part
   cela, une page ne dit rien d'un projet qui a sa propre adresse, même avec une session.
 - **« Mettre à jour » exécute en root le code du dépôt de l'outil**, à l'étiquette de la version choisie, comme le ferait
-  `git pull` puis `./install.sh`. Qui peut pousser dans ce dépôt peut donc publier ce que tu installeras.
+  `git pull` puis `./install.sh`. Qui peut pousser dans ce dépôt peut donc publier ce que tu installeras. Avec
+  `[outil] automatique = true` (éteint par défaut), ce code s'exécute dans le quart d'heure, sans geste ni relecture de ta part.
 - **Un module du projet** tourne avec les droits de l'outil : c'est du code que le propriétaire a choisi de brancher.
 - **Ce que fait un agent** dans son worktree (ce qu'il lit, écrit, pousse sur GitHub) relève de Claude Code, de ses
   autorisations et du compte connecté par `gh`, pas d'Atboard.

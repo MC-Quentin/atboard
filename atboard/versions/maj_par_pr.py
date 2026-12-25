@@ -287,7 +287,7 @@ def _corps(ou, franchies, trouvees, fixe, commit):
     """Le texte de la PR : ce qui change, et les nouveautés de chaque version franchie, la plus récente en tête."""
     avant, apres = next((n for n, c in trouvees.items() if c == fixe), fixe[:8]), franchies[0]["version"]
     corps = (f"Met à jour Atboard de la {avant} à la {apres}. Dans `{fixee.chemin()}`, seul le commit fixé change :\n\n- avant : `{fixe}`\n- après : `{commit}`, "
-             f"celui de l'étiquette `v{apres}`, vérifié auprès de GitHub\n\nPréparée par Atboard à la demande du propriétaire. Fusionnée, elle s'installe depuis la page.\n\n## Nouveautés\n")  # fmt: skip
+             f"celui de l'étiquette `v{apres}`, vérifié auprès de GitHub\n\nPréparée par Atboard{'' if reglages.OUTIL_AUTOMATIQUE else ' à la demande du propriétaire'}. Fusionnée, elle s'installe depuis la page.\n\n## Nouveautés\n")  # fmt: skip
     for i, x in enumerate(franchies):
         bloc = f"\n### {x['version']}\n\n{_neutres(x['notes'], ou) or 'Cette version n’a pas de notes.'}\n"
         if len(corps) + len(bloc) > CORPS:
