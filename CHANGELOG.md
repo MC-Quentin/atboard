@@ -18,6 +18,7 @@ l'étiquette `vX.Y.Z` que pose la publication d'une version ; le fichier `VERSIO
 - La branche principale du projet se règle (`[projet] branche`) : `master`, `trunk`… Un projet ajouté depuis la page prend la sienne.
 - Des réglages essayés ailleurs que dans `/etc/atboard` ont leur propre mot de passe et leur propre jeton Discord, à côté d'eux : jusqu'ici, ils
   remplaçaient ceux de l'installation en service qui a le même préfixe.
+- `./install.sh` dit chaque étape au moment où il la fait, même vers un fichier ou par `tee` ; sa conclusion est toujours la dernière ligne.
 - La CI du dépôt installe l'outil pour de vrai sur une machine jetable, l'y fait travailler avec chaque agent seul, le met à jour et le retire.
 - Le serveur qui permet d'ouvrir une session depuis l'app Claude se garde ou s'éteint, compte par compte : « Réglages », « Comptes »,
   « Sessions depuis l'app Claude ». Oui par défaut, comme avant. Éteint, il le reste après un redémarrage, une réinstallation ou une mise à

@@ -286,7 +286,7 @@ Ce qui est sous `/run` disparaît au redémarrage de la machine.
 
 - Un worktree et une branche `tache/<nom>` par tâche, partie d'`origin/main`. La branche n'a pas `origin/main` pour
   amont : un `git push` nu ne vise jamais `main`.
-- Sur GitHub, par `gh` et avec **ton** compte : la fusion d'une PR (en un commit, `--squash`) à ton geste ; un
+- Sur GitHub, par `gh` et avec **ton** compte : la fusion d'une PR (en un commit, `--squash`, ou en gardant ceux de sa branche : `[pr] fusion`) à ton geste ; un
   commentaire de relecture par PR, mis à jour ; les étiquettes `relecture:ok` et `relecture:bloquant`, que l'outil crée
   au besoin ; le retrait d'une étiquette `relire:<relecteur>` une fois la demande prise.
 - Une branche `release/<date>-<commit>` quand tu prépares une mise à jour partielle : la production actuelle, plus les PR choisies,

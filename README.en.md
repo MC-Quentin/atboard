@@ -21,8 +21,8 @@ Atboard is young, and published early.
 - The test suite passes: more than 1,100 tests, `python3 -m unittest discover -s tests -t .`, a few minutes.
 - **The installation is run for real by the CI** (`tests/installation_reelle.py`), on a fresh Ubuntu machine that is thrown away afterwards:
   `install.sh`, systemd, nginx and its certificate, the password, a task taken from the page to the main branch, the timers, an update,
-  a broken version that gives way to the previous one, the removal. All of it again with each agent, alone on the machine. The agents'
-  programs and `gh` are fakes there: this proves Atboard, not those programs.
+  a broken version that gives way to the previous one, the removal. The installation, the task, the timers and the removal are played again
+  with each agent, alone on the machine. The agents' programs and `gh` are fakes there: this proves Atboard, not those programs.
 - A task has been carried out for real by Claude Code and by Codex. **Vibe (Mistral), Antigravity (Gemini) and an agent you declare have
   only been tried against fake programs**, the first two written from their documentation.
 - Your machine is not the CI's: `./install.sh --verifier` tells whether it will do, without installing anything.
