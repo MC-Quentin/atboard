@@ -3,6 +3,7 @@
 import { $, busy, esc, fail } from './base.js';
 import { ICON } from './icones.js';
 import { attendre, recharger, refaire } from './parametres.js';
+import { COMPTES, estClaude } from './reglages.js';
 import { api, post } from './reseau.js';
 
 const SUIVI = 3000; // ms entre deux regards sur un projet qui s'ajoute ou s'en va
@@ -26,7 +27,7 @@ function rendre() {
     <section class="bloc"><h4>Ajouter un projet</h4>${enCours() ? attendre(`${connu ? 'Retrait' : 'Ajout'} de ${g.projet} : quelques minutes`)
     : `<div class="pas"><div class="champs"><label>Dépôt GitHub<input id="p-github" placeholder="compte/depot" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="next"></label>
       <label>Nom<input id="p-nom" maxlength="40" placeholder="Celui du dépôt" autocomplete="off" enterkeyhint="done"></label></div>
-      <p class="note">Le dépôt est cloné sur la machine et reçoit ses propres services. Claude Code demande une fois, dans un terminal, de faire confiance à son dossier.</p>
+      <p class="note">Le dépôt est cloné sur la machine et reçoit ses propres services.${COMPTES.some(estClaude) ? ' Claude Code demande une fois, dans un terminal, de faire confiance à son dossier.' : ''}</p>
       <div class="actions"><button class="btn" data-regler="projet-ajouter">${ICON.plus}Ajouter</button></div></div>`}
     ${g && g.etat === 'echec' ? `<div class="pas refus" role="alert">${esc(`${g.projet} : ${g.raison || 'échec'}`)}</div>` : ''}</section>`;
   if (h !== rendre.html) refaire(corps, rendre.html = h);

@@ -52,7 +52,7 @@ def code_change(a, b, garder):
 
 def depart(commit):
     """Le commit de main d'où part celui-ci."""
-    return (depot.essayer("merge-base", "origin/main", commit, cwd=reglages.MAIN) or "").strip()
+    return (depot.essayer("merge-base", reglages.ORIGINE, commit, cwd=reglages.MAIN) or "").strip()
 
 
 def site_change(commit):
@@ -74,7 +74,7 @@ def declarer(commit, raison):
 def declaration(commit):
     """(raison, valable) de la dernière déclaration faite sur cette branche, ou None."""
     dites = commun.lire_json(DECLARATIONS)
-    liste = (depot.essayer("rev-list", "--max-count=1000", commit, "^origin/main", cwd=reglages.MAIN) or "").split() if dites else []
+    liste = (depot.essayer("rev-list", "--max-count=1000", commit, f"^{reglages.ORIGINE}", cwd=reglages.MAIN) or "").split() if dites else []
     ici = [c for c in liste if isinstance(dites.get(c), dict)]
     if not ici:
         return None

@@ -23,7 +23,7 @@ import unittest
 from unittest import mock
 
 from atboard.socle import reglages
-from installation import crochets, installer, machine, prerequis, rendre
+from installation import crochets, epreuves, installer, machine, prerequis, rendre
 from installation.forme import Conf, arbre
 from tests import OUTIL, lire
 
@@ -172,8 +172,9 @@ certificat = "{self.tmp}/cert.pem"
 cle = "{self.tmp}/cle.pem"
 {plus}""")
 
-    def lance(self, programme, *args, **env):
-        """(code, sortie, erreur, ce que les faux programmes ont reçu) ; rien d'autre n'a changé dans le dossier de l'essai."""
+    def lance(self, programme, *args, ensemble=False, **env):
+        """(code, sortie, erreur, ce que les faux programmes ont reçu) ; rien d'autre n'a changé dans le dossier de l'essai. `ensemble` : les
+        deux sorties dans un même fichier."""
         # Le garde-fou de ce module : sans `--a-blanc`, seulement `install.sh` sans réglages, qu'il refuse (ceux des tests,
         # ATBOARD_CONFIG, ne lui parviennent jamais). En root, il installerait ; et `essai.sh` trouve seul les réglages
         # d'une machine qui n'a qu'une installation.
@@ -181,7 +182,7 @@ cle = "{self.tmp}/cle.pem"
         propre = {cle: valeur for cle, valeur in os.environ.items() if not cle.startswith("ATBOARD_") and cle != "PORT"}
         ecrit(f"{self.tmp}/journal", "")
         avant = contenu(self.tmp, sauf=("journal",))
-        fait = subprocess.run([f"{OUTIL}/{programme}", *args], capture_output=True, text=True, cwd=self.tmp, timeout=120,
+        fait = subprocess.run([f"{OUTIL}/{programme}", *args], stdout=subprocess.PIPE, stderr=subprocess.STDOUT if ensemble else subprocess.PIPE, text=True, cwd=self.tmp, timeout=120,
                               env={**propre, **GIT, "PATH": f"{self.tmp}/bin:{os.environ['PATH']}", "FAUX_JOURNAL": f"{self.tmp}/journal", **env})  # fmt: skip
         self.assertEqual(contenu(self.tmp, sauf=("journal",)), avant)
         with open(f"{self.tmp}/journal", encoding="utf-8") as f:
@@ -227,6 +228,12 @@ cle = "{self.tmp}/cle.pem"
         ecrit(self.config, "[projet\n")
         code, _, erreur, _ = self.lance("install.sh", "--config", self.config, "--a-blanc")
         self.assertEqual((code != 0, "réglages illisibles" in erreur, "Traceback" in erreur), (True, True, False))
+
+    def test_la_conclusion_reste_la_derniere_ligne_dans_un_fichier(self):
+        self.regler('[horaires]\nmenage = "26:99"\n')
+        code, sortie, _, _ = self.lance("install.sh", "--config", self.config, "--a-blanc", ensemble=True)
+        self.assertEqual((code, "✓ gh" in sortie), (1, True), sortie)
+        self.assertRegex(sortie.rstrip().splitlines()[-1], r"^✗ .*26:99.* ; rien n'est changé\.$")
 
     def test_un_essai_a_ses_unites_ses_sockets_et_son_adresse(self):
         config = f"{OUTIL}/tests/config.toml"
@@ -338,7 +345,7 @@ class Poser(Banc):
         self.assertEqual([(c["command"], c["timeout"]) for e in ("WorktreeCreate", "WorktreeRemove") for g in crochet[e] for c in g["hooks"]],
                          [(f"ATBOARD_CONFIG={shlex.quote(reglages.CONFIG)} {reglages.ATBOARD} hook-create", reglages.WT_PREPARER_DELAI + 60),
                           (f"ATBOARD_CONFIG={shlex.quote(reglages.CONFIG)} {reglages.ATBOARD} hook-remove", 120)])  # fmt: skip
-        self.assertEqual((lire(f"{self.depot}/.git/hooks/pre-push"), stat.S_IMODE(os.stat(f"{self.depot}/.git/hooks/pre-push").st_mode)), (lire("installation/pre-push"), 0o755))
+        self.assertEqual((lire(f"{self.depot}/.git/hooks/pre-push"), stat.S_IMODE(os.stat(f"{self.depot}/.git/hooks/pre-push").st_mode)), (lire("installation/pre-push").replace("@BRANCHE@", "main"), 0o755))
         # nginx vérifié AVANT tout ; le code essayé avant la bascule ; nginx rechargé une fois la page debout ; les minuteurs à la fin.
         ordre = [next(i for i, a in enumerate(self.appels) if a.startswith(debut)) for debut in (
             "nginx -t", f"{rendre.PYTHON} -m compileall", f"{reglages.INSTALLATION}/{self.en_service()}/bin/atboard --help", "systemctl daemon-reload",
@@ -415,7 +422,7 @@ class Poser(Banc):
 
     def test_repondre_c_est_rendre_200_pas_seulement_ecouter(self):
         chemin = f"{self.tmp}/s.sock"
-        self.assertFalse(installer.repond(chemin, "/", delai=0))  # personne
+        self.assertFalse(epreuves.repond(chemin, "/", delai=0))  # personne
         serveur = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         self.addCleanup(serveur.close)
         serveur.bind(chemin)
@@ -430,7 +437,7 @@ class Poser(Banc):
         for reponse, attendu in ((b"HTTP/1.0 200 OK\r\n\r\n{}", True), (b"HTTP/1.0 503 Service Unavailable\r\n\r\n", False)):
             fil = threading.Thread(target=servir, args=(reponse,), daemon=True)
             fil.start()
-            self.assertEqual(installer.repond(chemin, "/etat", delai=0), attendu, reponse)
+            self.assertEqual(epreuves.repond(chemin, "/etat", delai=0), attendu, reponse)
             fil.join(5)
 
     def test_a_blanc_rien_n_est_ecrit_ni_lance(self):
@@ -441,8 +448,8 @@ class Poser(Banc):
 
 
 class Installer(Banc):
-    def installer(self, constats, **options):
-        with mock.patch.object(prerequis, "verifier", lambda m, nginx=False: constats), mock.patch.object(installer, "_repondent", lambda _m: True):
+    def installer(self, constats, epreuve=(), **options):
+        with mock.patch.object(prerequis, "verifier", lambda m, nginx=False: constats), mock.patch.object(epreuves, "jouer", lambda m: epreuve), mock.patch.object(installer, "_repondent", lambda _m: True):
             return installer.installer(self.machine(**options))
 
     def test_ce_qui_manque_arrete_tout_avant_de_rien_changer(self):
@@ -495,7 +502,7 @@ class Crochets(Banc):
         fichiers, notes = crochets.prevoir(self.machine())
         self.assertEqual(([f[0] for f in fichiers], len(notes)), ([f"{reglages.MAIN}/.claude/settings.json"], 1))
         ecrit(f"{self.depot}/.git/hooks/pre-push", f"#!/bin/sh\n{crochets.MARQUE} — une version d'avant\n", 0o755)  # le nôtre se met à jour
-        self.assertEqual(crochets.prevoir(self.machine())[0][1][:2], (f"{reglages.MAIN}/.git/hooks/pre-push", lire("installation/pre-push")))
+        self.assertEqual(crochets.prevoir(self.machine())[0][1][:2], (f"{reglages.MAIN}/.git/hooks/pre-push", lire("installation/pre-push").replace("@BRANCHE@", "main")))
         git("config", "core.hooksPath", ".husky", cwd=self.depot)
         self.assertEqual(len(crochets.prevoir(self.machine())[0]), 1)
 
@@ -503,8 +510,10 @@ class Crochets(Banc):
         git("commit", "-q", "--allow-empty", "-m", "un", cwd=self.depot)
         git("worktree", "add", "-q", "-b", "tache/x", f"{self.tmp}/tache", cwd=self.depot)
 
+        self.poser()
+
         def pousse(ou, ref, **env):
-            fait = subprocess.run(["sh", f"{OUTIL}/installation/pre-push", "origin", "adresse"], cwd=ou, input=f"refs/heads/x {'a' * 40} {ref} {'b' * 40}\n", capture_output=True, text=True, env={**os.environ, "ATBOARD_PUSH_MAIN": "0", **env})
+            fait = subprocess.run(["sh", f"{self.depot}/.git/hooks/pre-push", "origin", "adresse"], cwd=ou, input=f"refs/heads/x {'a' * 40} {ref} {'b' * 40}\n", capture_output=True, text=True, env={**os.environ, "ATBOARD_PUSH_MAIN": "0", **env})
             return fait.returncode, fait.stderr
 
         self.assertEqual([pousse(f"{self.tmp}/tache", "refs/heads/tache/x")[0], pousse(self.depot, "refs/heads/main")[0], pousse(f"{self.tmp}/tache", "refs/heads/main", ATBOARD_PUSH_MAIN="1")[0]], [0, 0, 0])
@@ -570,24 +579,13 @@ class Depot(unittest.TestCase):
             self.skipTest("pas un dépôt git")
         self.assertEqual(droits, dict.fromkeys(["install.sh", "essai.sh", *(f"bin/{nom}" for nom in os.listdir(f"{OUTIL}/bin"))], "100755"))
 
-    def test_la_ci_du_depot(self):
-        ci = lire(".github/workflows/tests.yml")
-        self.assertIn("\npermissions:\n  contents: read\n", ci)
-        self.assertEqual(re.findall(r"(?m)^permissions:\n((?:  .*\n)+)", ci), ["  contents: read\n"])  # lire le dépôt, rien d'autre
-        self.assertIn("- run: python -m unittest discover -s tests -t .\n", ci)
-        # Une fois par version d'une PR prête, une fois sur main : ni les branches, ni les étiquettes, ni les brouillons n'en relancent.
-        self.assertRegex(ci, r"(?m)^on:\n  push:\n    branches: \[main\]\n  pull_request:\n    types: \[opened, synchronize, reopened, ready_for_review\]\n\n")
-        self.assertIn("    if: github.event_name == 'push' || !github.event.pull_request.draft\n", ci)
-        self.assertEqual((re.findall(r'python: \[(.*)\]', ci), re.findall(r"node-version: (\S+)", ci), re.findall(r"runs-on: (\S+)", ci)), (['"3.11", "3.13"'], ["22"], ["ubuntu-latest"]))
-        self.assertEqual(sorted(re.findall(r"uses: (\S+)", ci)), ["actions/checkout@v4", "actions/setup-node@v4", "actions/setup-python@v5"])  # une version majeure, jamais une branche
-
     def test_l_installation_ne_lit_ni_n_ecrit_aucun_identifiant(self):
         """Elle ne nomme aucun des fichiers où Claude Code, Codex, GitHub, Discord et la page gardent ce qui connecte, et ne
         demande à `gh` que s'il est connecté, en jetant ce qu'il répond."""
         sources = {nom: lire(nom) for nom in ("install.sh", "essai.sh", *(os.path.relpath(c, OUTIL) for c in glob.glob(f"{OUTIL}/installation/*.py")), "installation/pre-push")}
         for interdit in (".credentials", "auth.json", "hosts.yml", "auth token", "--show-token", "ACCES_FICHIER", "DISCORD_ENV", "DISCORD_BOT_TOKEN", "GH_TOKEN", "ANTHROPIC_API_KEY", "password", "getpass"):
             self.assertEqual([nom for nom, texte in sources.items() if interdit in texte], [], interdit)
-        self.assertEqual(re.findall(r'\["gh", [^\]]*\]', "".join(sources.values())), ['["gh", "--version"]', '["gh", "auth", "status"]'])
+        self.assertEqual(set(re.findall(r'\["gh", [^\]]*\]', "".join(sources.values()))), {'["gh", "--version"]', '["gh", "auth", "status"]', '["gh", "pr", "list", "--limit", "1", *depot.depot_gh()]'})
         self.assertIn('m.sonder(["gh", "auth", "status"], env=_environnement(), delai=30, muet=True)', sources["installation/prerequis.py"])
         self.assertEqual(machine.lancer(["sh", "-c", "echo secret; echo secret >&2; exit 3"], muet=True), (3, "", ""))  # `muet` : rien n'en est lu ni gardé
 

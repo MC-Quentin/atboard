@@ -6,12 +6,12 @@
 
 Le script relève les faits sur la machine : les commits du jour, les tâches des agents et leurs PR, les idées du salon
 « idees », la dernière relecture de nuit, la mémoire et le disque, les quotas des comptes, la consommation de la veille
-(conso.py). Claude (le premier compte Claude de l'installation, sans outil, hors du projet pour ne pas charger son contexte) ne
-fait que les mettre en forme ; s'il échoue, les faits partent tels quels. Sans salon « brief » ou sans jeton, rien n'est
+(conso.py). Un agent (`[discord] compte`, sinon le compte par défaut ; sans outil, hors du projet pour ne pas charger son contexte)
+ne fait que les mettre en forme ; s'il échoue, les faits partent tels quels. Sans salon « brief » ou sans jeton, rien n'est
 rédigé ni publié : aucun jeton n'est dépensé pour un texte que personne ne lirait.
 
 Au-dessus, ce qui attend le propriétaire et ce qui est arrivé depuis le dernier point (point.py) : écrit tel quel, jamais donné à
-Claude, qui ne peut donc ni le déformer ni le répéter.
+cet agent, qui ne peut donc ni le déformer ni le répéter.
 """
 import datetime as dt
 import glob
@@ -25,7 +25,8 @@ import time
 
 from atboard.discord import api, conso, point
 from atboard.discord.journal import noter
-from atboard.socle import reglages, systeme
+from atboard.moteurs import seul
+from atboard.socle import comptes, connecteurs, reglages, systeme
 
 ROOT = reglages.MAIN
 STATE = reglages.STATE_DISCORD
@@ -41,11 +42,11 @@ def sh(*args, cwd=ROOT, timeout=60):
 
 
 def git():
-    log = sh('git', 'log', '--since=24 hours ago', '--format=%h|%an|%s', 'main')
+    log = sh('git', 'log', '--since=24 hours ago', '--format=%h|%an|%s', reglages.BRANCHE)
     commits = [dict(zip(('sha', 'auteur', 'sujet'), l.split('|', 2))) for l in log.splitlines() if l]
     pending = sh('git', 'status', '--porcelain')
     return {'commits_24h': commits, 'fichiers_non_commites': len(pending.splitlines()) if pending else 0,
-            'non_pousses': sh('git', 'rev-list', '--count', 'origin/main..main') or '0'}
+            'non_pousses': sh('git', 'rev-list', '--count', f'{reglages.ORIGINE}..{reglages.BRANCHE}') or '0'}
 
 
 def idees():
@@ -86,7 +87,7 @@ def quotas():
                 'releve_le': dt.datetime.fromtimestamp(cu['fetchedAtMs'] / 1000, dt.timezone.utc).isoformat(timespec='minutes')}
         except (OSError, KeyError, ValueError, TypeError, AttributeError):
             pass
-    if not reglages.CODEX_ACTIF:
+    if connecteurs.CODEX not in comptes.tous():
         return out
     files = sorted(glob.glob(f'{reglages.SESSIONS_CODEX}/*/*/*/*.jsonl'), key=os.path.getmtime)
     # Relevé Codex : le dernier qui porte un quota de la semaine (`secondary`). Une entrée sans lui, ou une ligne tronquée,
@@ -156,26 +157,30 @@ Sections, dans cet ordre (omets une section vide) :
    ligne par compte (ses jetons traités, sans coût) ; puis, si la donnée existe, une ligne Codex (jetons d'entrée en millions, dont cache, et les relectures)."""
 
 
+def redacteur():
+    """Le compte qui met en forme : celui des réglages, sinon le compte par défaut, sinon le premier dont le programme est là ; None : aucun."""
+    voulus = dict.fromkeys((reglages.DISCORD_COMPTE, reglages.COMPTE_DEFAUT, *comptes.tous()))
+    return next((c for c in voulus if c in comptes.tous() and systeme.pret(c) and connecteurs.peut_relire(comptes.connecteur(c))), None)
+
+
 def rediger(faits):
-    compte = reglages.COMPTE_CLAUDE
-    modele = 'sonnet' if 'sonnet' in reglages.MODELES[compte] else reglages.DEFAUTS_COMPTES[compte]['modele']  # mettre en forme : le moins cher suffit
+    compte = redacteur()
+    if not compte:
+        return None
+    # Mettre en forme : le modèle le moins cher suffit, quand on le connaît ; sinon celui que le compte prend sans choix.
+    modele = 'sonnet' if comptes.est_claude(compte) and 'sonnet' in comptes.modeles(compte) else comptes.defaut(compte)['modele']
     os.makedirs(STATE, exist_ok=True)
     debut = time.time()
     try:
-        r = subprocess.run([reglages.CLAUDE, '-p', '--model', modele, '--tools', '', '--no-session-persistence',
-                            '--output-format', 'json'],
-                           input=PROMPT.format(projet=reglages.PROJET) + '\n\n' + json.dumps(faits, ensure_ascii=False, indent=1),
-                           cwd=STATE, capture_output=True, text=True, timeout=600, env=systeme.claude_env(compte))
-        res = json.loads(r.stdout) if r.stdout.strip().startswith('{') else {}
-        noter('brief', ok=r.returncode == 0 and not res.get('is_error'), compte=compte, duree_s=round(time.time() - debut),
-              modeles=res.get('modelUsage'), jetons=res.get('usage'), cout_usd_api=res.get('total_cost_usd'),
-              essai='--essai' in sys.argv)
-        if r.returncode == 0 and not res.get('is_error') and (res.get('result') or '').strip():
-            return res['result'].strip()
-        sys.stderr.write(f'claude -p : code {r.returncode} {r.stderr[:500]}\n')
-    except (OSError, subprocess.TimeoutExpired, ValueError) as e:
-        sys.stderr.write(f'claude -p : {e}\n')
-    return None
+        r = seul.demander(compte, STATE, PROMPT.format(projet=reglages.PROJET) + '\n\n' + json.dumps(faits, ensure_ascii=False, indent=1), outils=False, modele=modele, delai=600)
+    except (OSError, RuntimeError, subprocess.SubprocessError, ValueError) as e:
+        sys.stderr.write(f'point quotidien ({compte}) : {type(e).__name__} : {str(e)[:300]}\n')
+        return None
+    fait = r.code == 0 and not r.erreur and bool(r.texte)
+    noter('brief', ok=fait, compte=compte, duree_s=round(time.time() - debut), modeles=r.modeles, jetons=r.jetons, cout_usd_api=r.cout, essai='--essai' in sys.argv)
+    if not fait:
+        sys.stderr.write(f'point quotidien ({compte}) : code {r.code} {(r.erreur or r.plainte)[:500]}\n')
+    return r.texte if fait else None
 
 
 def _consomme(v):
@@ -186,7 +191,7 @@ def _consomme(v):
 
 
 def brut(faits):
-    """Les faits tels quels, quand Claude n'a rien rendu."""
+    """Les faits tels quels, quand personne ne les a mis en forme."""
     taches_ = faits.get('taches_des_agents') or []
     avec_pr = [t for t in taches_ if t.get('pr')]
     lignes = [f"**Chez les agents** : {len(avec_pr)} PR en cours, {len(taches_) - len(avec_pr)} tâche(s) sans PR."]
@@ -197,9 +202,10 @@ def brut(faits):
     tues = m.get('processus_tues_faute_de_memoire_24h')
     lignes.append(f"**Machine** : {m['memoire_disponible_Go']} Go libres sur {m['memoire_totale_Go']}, disque {m['disque_occupe_pct']} %"
                   + (f', {tues} processus tué(s) faute de mémoire.' if tues else '.'))
-    c = faits.get('consommation_hier')
-    if c and c['claude']:
-        lignes.append("**Consommation d'hier** (équivalent API) : " + ', '.join(f'{k} {_consomme(v)}' for k, v in c['claude'].items()) + '.')
+    c = faits.get('consommation_hier') or {}
+    dits = {**(c.get('claude') or {}), **{k: {**v, 'cout_usd_api': None} for k, v in (c.get('autres') or {}).items()}}
+    if dits:
+        lignes.append("**Consommation d'hier** (équivalent API) : " + ', '.join(f'{k} {_consomme(v)}' for k, v in dits.items()) + '.')
     return '\n'.join(lignes)
 
 

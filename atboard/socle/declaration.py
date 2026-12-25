@@ -9,7 +9,7 @@ from atboard.socle import comptes, connecteurs, modules, reglages, systeme
 
 
 def pour_la_page():
-    pret = {voulu: bool(systeme.programme(voulu)) for voulu in connecteurs.CONNECTEURS if voulu != connecteurs.CLAUDE}
+    pret = {voulu: bool(systeme.programme(voulu)) for voulu in connecteurs.CONNECTEURS}
     dits = {
         nom: {
             "nom": reglages.NOMS_COMPTES[nom],
@@ -19,7 +19,7 @@ def pour_la_page():
             "modeles": list(comptes.modeles(nom)),
             "defaut": comptes.defaut(nom),
             "capacite": reglages.RC_CAPACITY.get(nom, 0),
-            "pret": pret.get(comptes.connecteur(nom), True),  # son programme est sur la machine : sinon la page ne lui propose rien
+            "pret": pret[comptes.connecteur(nom)],  # son programme est sur la machine : sinon la page ne lui propose rien
         }
         for nom in comptes.tous()
     }
@@ -34,9 +34,12 @@ def pour_la_page():
         # Le préfixe nomme ce que le navigateur garde pour la page ; la commande, ce que la page écrit à un agent.
         "prefixe": reglages.PREFIXE,
         "commande": reglages.NOM,
+        "branche": reglages.BRANCHE,  # la principale du dépôt : ce que la page appelle par son nom
         # L'app du projet (main, ou l'aperçu d'un commit), à son origine à elle ; vide : rien à ouvrir.
         "app": reglages.APP_SERVIE if reglages.APP_MAIN else "",
-        "connecteurs": {voulu: {"nom": c.nom, "agent": c.agent, "programme": c.programme, "installer": c.installer, "pret": pret.get(voulu, True)} for voulu, c in connecteurs.CONNECTEURS.items()},
+        # `reflexion` : son programme en prend-il une ? Celui d'un connecteur déclaré, si ses arguments ont où la mettre.
+        "connecteurs": {voulu: {"nom": c.nom, "agent": c.agent, "programme": c.programme, "installer": c.installer, "pret": pret[voulu],
+                                "reflexion": c.lignes is None or any("{effort}" in arg for arg in c.lignes.commencer)} for voulu, c in connecteurs.CONNECTEURS.items()},  # fmt: skip
         "comptes": dits,
         "compte_defaut": reglages.COMPTE_DEFAUT,
         # Dans l'ordre où l'outil les prend sans choix (reglages.RELECTEURS), et ceux-là seulement qui peuvent relire ici.

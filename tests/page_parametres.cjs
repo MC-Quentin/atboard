@@ -9,6 +9,9 @@ const comptes = [
   { id: 'mis', genre: 'mistral', nom: 'Mistral', sigle: 'Mis', connecte: false, commande: 'VIBE_HOME=/h/.vibe-mis vibe --setup', defaut: { modele: '', effort: 'low' }, en_cours: null },
   { id: 'github', genre: 'github', nom: 'GitHub', connecte: true, qui: 'moi', en_cours: null }];
 const gpt = { id: 'codex', genre: 'chatgpt', nom: 'ChatGPT', sigle: 'GPT', connecte: true, defaut: { modele: 'gpt-6-sol', effort: '' }, en_cours: null };
+const avecServeurs = [{ ...comptes[0], serveur: { voulu: true, tourne: true, sessions: 2, memoire: 42991616 } },
+  { id: 'second', genre: 'claude', nom: 'Second', sigle: 'Sec', connecte: true, defaut: { modele: 'opus', effort: 'medium' }, serveur: { voulu: true, tourne: false, sessions: 0, memoire: 0 }, en_cours: null },
+  { ...comptes[0], id: 'troisieme', nom: 'Troisième', sigle: 'Tro', connecte: false, serveur: { voulu: true, tourne: false, sessions: 0, memoire: 0 } }, comptes[1], comptes[3]];
 const regles = { projets: [{ id: 'atboard', nom: 'Un', adresse: '/', github: 'exemple/un', depot: '/srv/un', retirable: false }, { id: 'deux', nom: 'Deux', adresse: '/__versions/?projet=deux', github: 'exemple/deux', depot: '/srv/deux', retirable: true }],
   geste: null, ici: 'atboard' };
 const jours = { principal: { '2026-01-10': { taches: [3e6, 6], relectures: [1e6, 2] }, '2026-01-12': { taches: [1e6, 2.5], autres: [5e5, null] }, '2025-12-01': { taches: [9e9, 900] } }, gem: { '2026-01-12': { taches: [2e6, null] } } };
@@ -32,7 +35,13 @@ const repondre = (url, opts) => {
   if (corps) envois.push([route, corps]);
   if (route === 'donnees') { const d = projet.comptes(); d.nouveaute = !['usage', 'depassee'].includes(parcours); if (parcours === 'depassee') d.version = '9.9.9'; if (parcours === 'defaut') d.modeles = { principal: ['fable', 'opus', 'haiku'], codex: ['gpt-6-sol', 'gpt-6-luna'] }; return rendre(d); }
   if (url === '/traitements.json') return rendre(projet.traitements());
-  if (route === 'connexions') return rendre({ comptes: parcours === 'defaut' ? [...comptes, gpt] : comptes });
+  if (route === 'connexions') return rendre({ comptes: parcours === 'defaut' ? [...comptes, gpt] : parcours === 'serveur' ? avecServeurs : comptes });
+  if (route === 'serveur') { // une session de plus s'est ouverte depuis que la page a compté ; systemd refuse le second compte
+    if (corps.compte === 'second') return rendre({ erreur: 'le serveur ne démarre pas : essaie' }, 500);
+    if (!corps.voulu && corps.sessions < 3) return rendre({ erreur: "3 sessions de l'app se fermeraient avec lui", sessions: 3 }, 409);
+    avecServeurs[0].serveur = { voulu: corps.voulu, tourne: corps.voulu, sessions: 0, memoire: corps.voulu ? 20971520 : 0 };
+    return rendre({ serveur: avecServeurs[0].serveur });
+  }
   if (route === 'usage') return rendre({ jour: '2026-01-12', releve: 1768200000, jours });
   if (route === 'outil') {
     const g = outil.geste;
@@ -104,6 +113,29 @@ finir(async () => {
     await clic('[data-account="codex"]');
     vu.tache = tous('#c-modele option').map(dit); // réglé : « Modèle par défaut » ne dirait rien de plus
     vu.choisi = $('#c-modele').value;
+    return vu;
+  }
+  if (parcours === 'serveur') { // les sessions de l'app : oui ou non, et rien ne se coupe sans le dire
+    await volet('comptes');
+    const bloc = tous('#connexions .bloc').find((b) => b.querySelector('.rang.serveur')), rangs = () => tous('.rang.serveur').map((r) => [dit(r.querySelector('b')), dit(r.querySelector('small')), dit(r.querySelector('[aria-pressed="true"]'))]);
+    const vu = { titre: dit(bloc.querySelector('h4')), note: dit(bloc.querySelector('.note')), rangs: rangs(), blocs: tous('#connexions h4').map((h) => dit(h.firstChild)) };
+    await clic('#app-non-principal');
+    vu.demande = [dit($('.pas p')), tous('.pas .btn').map(dit), envois.length];
+    await clic('[data-regler="serveur-garder"]');
+    vu.garde = [tous('.pas').length, envois.length, rangs()[0][2]];
+    await clic('#app-non-principal');
+    await clic('.pas .btn.ko');
+    await souffle(20);
+    vu.encore = [dit($('.pas p')), envois.at(-1)];
+    await clic('.pas .btn.ko');
+    await souffle(20);
+    vu.eteint = [rangs()[0], envois.at(-1), tous('.pas').length];
+    await clic('#app-oui-principal');
+    await souffle(20);
+    vu.rallume = [rangs()[0], envois.at(-1)];
+    await clic('#app-oui-second');
+    await souffle(20);
+    vu.rate = [dit($('#sheet-err span')), rangs()[1][1]];
     return vu;
   }
   if (parcours === 'usage') {

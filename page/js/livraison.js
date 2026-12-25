@@ -4,7 +4,7 @@ import { $, busy, esc, fail, num, toast, unfail } from './base.js';
 import { mergeable, proprio } from './branches.js';
 import { D } from './etat.js';
 import { openSheet } from './fiche.js';
-import { RISK, RISQUE } from './reglages.js';
+import { BRANCHE, RISK, RISQUE } from './reglages.js';
 import { api, post, schedule } from './reseau.js';
 import { cap, dayMonth, parseSubj, plural, short } from './textes.js';
 
@@ -84,14 +84,14 @@ function prepareeHtml() {
   if (!p || p.livree) return '';
   const s = p.suite || {}, noms = p.part.map(nomDe), suite = s.erreur ? cap(s.erreur) : s.tache ? '' : s.dit || '';
   return `<div class="prep"><b>${p.perimee ? 'Mise à jour préparée, dépassée depuis' : 'Mise à jour préparée, pas encore en production'}</b>
-    <small>${p.tout ? 'Tout main' : esc(cap(liste(noms.slice(0, 6))) + (noms.length > 6 ? ` et ${noms.length - 6} de plus` : ''))} · ${esc(p.commit.slice(0, 7))}</small>
-    ${p.perimee ? '<small>main ou la production ont bougé : elle est à refaire.</small>' : ''}${suite ? `<small>${esc(suite)}</small>` : ''}
+    <small>${p.tout ? `Tout ${BRANCHE}` : esc(cap(liste(noms.slice(0, 6))) + (noms.length > 6 ? ` et ${noms.length - 6} de plus` : ''))} · ${esc(p.commit.slice(0, 7))}</small>
+    ${p.perimee ? `<small>${BRANCHE} ou la production ont bougé : elle est à refaire.</small>` : ''}${suite ? `<small>${esc(suite)}</small>` : ''}
     ${s.tache && D.branches.some((b) => b.nom === `tache/${s.tache}`) ? `<button class="btn sec sm" data-branch="tache/${esc(s.tache)}">Voir la tâche</button>` : ''}</div>`;
 }
 
-const correctifsHtml = (perdus) => { const c = V.etat.correctifs; return c.length ? `<p class="alerte">${perdus ? 'Sera retiré de la production' : 'En production, mais pas dans main'} : ${c.slice(0, 5).map((x) => esc(cap(parseSubj(x.sujet).text))).join(' · ')}${c.length > 5 ? ` et ${c.length - 5} de plus` : ''}.${perdus ? ' main ne le contient pas.' : ' Livrer tout main le retirerait.'}</p>` : ''; };
+const correctifsHtml = (perdus) => { const c = V.etat.correctifs; return c.length ? `<p class="alerte">${perdus ? 'Sera retiré de la production' : `En production, mais pas dans ${BRANCHE}`} : ${c.slice(0, 5).map((x) => esc(cap(parseSubj(x.sujet).text))).join(' · ')}${c.length > 5 ? ` et ${c.length - 5} de plus` : ''}.${perdus ? ` ${BRANCHE} ne le contient pas.` : ` Livrer tout ${BRANCHE} le retirerait.`}</p>` : ''; };
 
-const POURQUOI = { diverge: 'Les composants en production ont divergé : seul tout main peut partir.', git: 'Choisir demande git 2.38 sur la machine : ici, seul tout main peut partir.' };
+const POURQUOI = { diverge: `Les composants en production ont divergé : seul tout ${BRANCHE} peut partir.`, git: `Choisir demande git 2.38 sur la machine : ici, seul tout ${BRANCHE} peut partir.` };
 
 function dessiner() {
   const { etat } = V, foyer = (document.activeElement && document.activeElement.dataset.part) || '';
@@ -100,10 +100,10 @@ function dessiner() {
   const prod = etat.production.map((x) => `<li><span class="dot"></span><b>${esc(x.composant)} ${esc(x.version)}</b> en production depuis le ${dayMonth(x.date)}${x.livre ? '' : ' · contenu inconnu'}</li>`).join('');
   const pretes = D.branches.filter(mergeable);
   $('#livraison').innerHTML = `<ul class="enprod">${prod}</ul>${prepareeHtml()}${etat.pourquoi && POURQUOI[etat.pourquoi] ? `<p class="note">${POURQUOI[etat.pourquoi]}</p>` : ''}
-    ${!etat.connu ? '<p class="alerte">Contenu inconnu : la dernière livraison ne dit pas quel commit est vraiment parti. Impossible de lister ce qui reste ; seul tout main peut se préparer.</p>'
-    : !etat.elements.length ? `<p class="note">Tout main est en production.</p>${correctifsHtml(false)}`
+    ${!etat.connu ? `<p class="alerte">Contenu inconnu : la dernière livraison ne dit pas quel commit est vraiment parti. Impossible de lister ce qui reste ; seul tout ${BRANCHE} peut se préparer.</p>`
+    : !etat.elements.length ? `<p class="note">Tout ${BRANCHE} est en production.</p>${correctifsHtml(false)}`
       : `${correctifsHtml(false)}${groupe('Part dans cette mise à jour', choisis(), true, 'Rien : coche au moins un élément.')}${groupe('Restera à livrer', ecartes(), false, 'Rien ne reste de côté.')}`}
-    ${pretes.length ? `<h4>À fusionner d'abord<small>${pretes.length}</small></h4><div class="parts">${pretes.map((b) => `<button class="part" data-branch="${esc(b.nom)}"><span><b>${esc(cap(parseSubj(b.pr.titre).text))}</b><small>#${num(b.pr.numero)} · ${esc(short(b.nom))} · prête, pas dans main</small></span></button>`).join('')}</div>` : ''}`;
+    ${pretes.length ? `<h4>À fusionner d'abord<small>${pretes.length}</small></h4><div class="parts">${pretes.map((b) => `<button class="part" data-branch="${esc(b.nom)}"><span><b>${esc(cap(parseSubj(b.pr.titre).text))}</b><small>#${num(b.pr.numero)} · ${esc(short(b.nom))} · prête, pas dans ${BRANCHE}</small></span></button>`).join('')}</div>` : ''}`;
   if (foyer) document.querySelectorAll('[data-part]').forEach((x) => { if (x.dataset.part === foyer) x.focus({ preventScroll: true }); });
   pied();
 }
@@ -120,7 +120,7 @@ function pied() {
   const { etat, essai } = V, rien = etat.connu && !etat.elements.length, n = choisis().length;
   if (rien) { $('#sheet-foot').innerHTML = ''; return; }
   if (essai && essai.conflit) { $('#sheet-foot').innerHTML = conflitHtml(essai.conflit); return; }
-  const texte = !etat.connu ? 'Continuer avec tout main' : n === etat.elements.length ? `Continuer avec tout (${n})` : `Continuer avec ${n} sur ${etat.elements.length}`;
+  const texte = !etat.connu ? `Continuer avec tout ${BRANCHE}` : n === etat.elements.length ? `Continuer avec tout (${n})` : `Continuer avec ${n} sur ${etat.elements.length}`;
   $('#sheet-foot').innerHTML = `<div class="actions">${V.erreur ? `<p class="note">${esc(cap(V.erreur))}</p><button class="btn" data-livrer="essayer">Réessayer</button>`
     : `<button class="btn" data-livrer="recap"${essai ? '' : ' disabled'}>${!essai && (n || !etat.connu) ? `<span class="tourne"></span>Vérification` : texte}</button>`}</div>`;
 }
@@ -132,11 +132,11 @@ function recapituler() {
   V.recap = true;
   unfail();
   $('#sheet-title').textContent = suite.bascule ? 'Mettre en production ?' : 'Préparer la mise à jour ?';
-  const commit = `<code>${esc(essai.commit.slice(0, 7))}</code>`, quoi = essai.tout ? `la tête de main (${commit})` : `la production actuelle plus ce choix (${commit}), poussée sur une branche release/`;
+  const commit = `<code>${esc(essai.commit.slice(0, 7))}</code>`, quoi = essai.tout ? `la tête de ${BRANCHE} (${commit})` : `la production actuelle plus ce choix (${commit}), poussée sur une branche release/`;
   const apres = suite.bascule ? "Le module du projet met ensuite ce commit en production. C'est ton accord."
     : suite.module ? 'Le module du projet prend ensuite la suite. Rien ne part en production à ce geste.'
       : `Une tâche part ensuite sur ${esc(suite.compte || 'le compte par défaut')} : l'agent prépare tout, puis te demande ton accord juste avant la bascule. Rien ne part en production à ce geste.`;
-  $('#livraison').innerHTML = `${!etat.connu ? '<h4>Part</h4><p class="note">Tout main. Le contenu actuel de la production est inconnu : la liste de ce qui change ne peut pas être dite.</p>'
+  $('#livraison').innerHTML = `${!etat.connu ? `<h4>Part</h4><p class="note">Tout ${BRANCHE}. Le contenu actuel de la production est inconnu : la liste de ce qui change ne peut pas être dite.</p>`
     : `<h4>Part<small>${part.length}</small></h4>${noms(part)}<h4>Restera à livrer<small>${reste.length || ''}</small></h4>${reste.length ? noms(reste) : '<p class="note">Rien.</p>'}`}
     ${haut.length ? `<p class="alerte ko"><b>Risque élevé</b> : ${haut.map((e) => `${esc(cap(nomDe(e)))} ${esc(titreDe(e))}`).join(' · ')}</p>` : ''}
     ${essai.tout ? correctifsHtml(true) : ''}

@@ -45,7 +45,7 @@ Ces points sont voulus, et dits dans la documentation. Ils restent des limites �
 
 - **Le propriétaire peut tout faire sur la machine** : c'est l'objet de l'outil. Un agent exécute ce qu'on lui
   demande, avec les droits du service.
-- **La v0.1 tourne en root**, agents compris. Tourner sans root est prévu.
+- **Atboard tourne en root**, agents compris. Tourner sans root est prévu.
 - **Sans session, depuis les réseaux autorisés**, se lisent : la page sans donnée, ses réglages d'affichage
   (`js/installation.js`) et ce qui tourne sur la machine (`/traitements.json`), sessions d'agents des autres projets
   comprises, par leur nom, avec la charge de la machine (processeur et mémoire) sur les dernières 24 heures. À part
@@ -58,8 +58,8 @@ Ces points sont voulus, et dits dans la documentation. Ils restent des limites �
   son code. Elle ne peut fausser que son relevé, qui dit si c'était un aperçu et de quel commit, d'après nginx.
 - **Une cible du Lab de genre « commande »** s'exécute avec les droits de l'outil, dans le worktree d'où un agent l'appelle : c'est une
   commande que le propriétaire a écrite dans ses réglages, sur un code qu'un agent a pu changer.
-- **Ce que fait un agent** dans son worktree (ce qu'il lit, écrit, pousse sur GitHub) relève de Claude Code, de ses
-  autorisations et du compte connecté par `gh`, pas d'Atboard.
+- **Ce que fait un agent** dans son worktree (ce qu'il lit, écrit, pousse sur GitHub) relève de son programme, des autorisations que ce
+  programme lui laisse et du compte connecté par `gh`, pas d'Atboard. Un agent que tu déclares a celles que tu écris dans ses arguments.
 
 Une idée pour durcir l'un de ces points est la bienvenue, dans un ticket ordinaire.
 

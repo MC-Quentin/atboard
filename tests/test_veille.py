@@ -87,7 +87,7 @@ class Restes(Faux):
     def test_les_fichiers_des_taches_parties(self):
         ici, wt = os.path.dirname(reglages.SOCK), f"{self.tmp}/wt"
         os.makedirs(f"{wt}/ici")
-        for nom, age in (("ici.saisie", 9000), ("partie.saisie", 9000), ("partie.lancement", 9000), ("neuve.saisie", 10), ("t.sock", 9000)):
+        for nom, age in (("ici.saisie", 9000), ("partie.saisie", 9000), ("partie.lancement", 9000), ("partie.place", 9000), ("neuve.saisie", 10), ("t.sock", 9000)):
             with open(f"{ici}/{nom}", "w", encoding="utf-8"):
                 os.utime(f"{ici}/{nom}", (time.time() - age,) * 2)
         with mock.patch.object(session, "tmux", return_value=subprocess.CompletedProcess([], 0, "0 vit\n1 morte\n", "")) as faux:

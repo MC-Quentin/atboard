@@ -5,7 +5,6 @@ programme QUEL dossier prendre (CLAUDE_CONFIG_DIR, CODEX_HOME…) : il n'en lit,
 
 import glob
 import os
-import re
 import shutil
 
 from atboard.socle import commun, comptes, connecteurs, reglages
@@ -22,9 +21,10 @@ def is_codex_exec(argv):
     return False
 
 
-def est_claude(programme):
-    """Claude Code, lancé par son nom, par un chemin qui y mène, ou par celui que disent les réglages."""
-    return programme == "claude" or programme.endswith("/claude") or programme == reglages.CLAUDE
+def est_claude(argv):
+    """Claude Code, lancé par son nom, par un chemin qui y mène, par celui que disent les réglages, ou par le Node d'une installation npm."""
+    lance = argv[1:2] if argv and os.path.basename(argv[0]) in ("node", "nodejs", "bun") else argv[:1]
+    return bool(lance) and (os.path.basename(lance[0]) == "claude" or lance[0] == reglages.CLAUDE)
 
 
 def session_agent(argv):
@@ -45,7 +45,7 @@ def processes():
                 codex = codex or not os.readlink(f"/proc/{pid}/cwd").startswith(reglages.WT_PREFIXES)
             if tenue := session_agent(argv):
                 out.append((os.readlink(f"/proc/{pid}/cwd"), tenue[1], argv))
-            if not argv or not est_claude(argv[0]):
+            if not est_claude(argv):
                 continue
             with open(f"/proc/{pid}/environ", "rb") as f:
                 account = compte_de_l_environnement(f.read())
@@ -138,42 +138,29 @@ def peuple(unite):
     return "populated 1" in commun.lire(f"{reglages.CGROUPS}/{reglages.SLICE}/{unite}/cgroup.events")
 
 
-def _numeros(chemin):
-    """Les nombres d'un chemin : « node/v22.4.0 » se range après « node/v9.11.2 », pas avant."""
-    return [int(n) for n in re.findall(r"\d+", chemin)]
-
-
-def _chercher(voulu, regle):
-    """Le programme de ce connecteur, ou None s'il n'est pas sur cette machine : tout ce qui s'en sert doit savoir s'en passer.
-    Celui des réglages s'il y en a un ; sinon celui du PATH ; sinon le plus récent des endroits où il se pose d'habitude."""
-    if regle:
-        return shutil.which(regle)  # un nom ou un chemin ; None s'il ne mène à aucun programme
-    connu = connecteurs.CONNECTEURS[voulu]
-    trouve = shutil.which(connu.programme)
-    if trouve:
-        return trouve
-    for motif in connu.habituels:
-        for chemin in sorted(glob.glob(f"{reglages.DOMICILE}/{motif}"), key=_numeros, reverse=True):
-            if shutil.which(chemin):
-                return chemin
-    return None
+def serveur_voulu(compte):
+    """Ce compte a-t-il ici un serveur pour les sessions de l'app de son éditeur ? None : non, ses réglages n'en veulent pas (`capacite = 0`) ou
+    son connecteur n'en a pas. Sinon vrai, ou faux quand le propriétaire l'a éteint dans la page : ce choix passe devant le fichier."""
+    if not reglages.RC_CAPACITY.get(compte):
+        return None
+    return not os.path.exists(f"{reglages.RC_ETEINTS}/{compte}")
 
 
 def codex():
     """Le programme de Codex, ou None."""
-    return _chercher(connecteurs.CHATGPT, reglages.CODEX)
+    return connecteurs.chercher(connecteurs.CHATGPT, reglages.CODEX, reglages.DOMICILE)
 
 
 def programme(voulu):
-    """Le programme de ce connecteur, ou None s'il n'est pas sur cette machine."""
+    """Le programme de ce connecteur, ou None s'il n'est pas sur cette machine : tout ce qui s'en sert doit savoir s'en passer."""
     if voulu == connecteurs.CLAUDE:
         return shutil.which(reglages.CLAUDE)
-    return codex() if voulu == connecteurs.CHATGPT else _chercher(voulu, reglages.PROGRAMMES[voulu])
+    return codex() if voulu == connecteurs.CHATGPT else connecteurs.chercher(voulu, reglages.PROGRAMMES.get(voulu, ""), reglages.DOMICILE)
 
 
 def pret(compte):
-    """Ce compte peut-il travailler ici ? Claude Code est exigé par l'installation ; les autres programmes sont facultatifs."""
-    return comptes.est_claude(compte) or bool(programme(comptes.connecteur(compte)))
+    """Ce compte peut-il travailler ici ? Son programme est sur la machine : aucun n'est exigé par l'outil."""
+    return bool(programme(comptes.connecteur(compte)))
 
 
 # Une clé d'API de l'environnement passerait devant le compte connecté, et ferait payer un autre que lui.
@@ -190,7 +177,7 @@ def variables(compte):
         return {}
     if connu.variable != "HOME":
         return {connu.variable: dossier}
-    # Antigravity ne se déplace qu'avec son dossier personnel : git et gh gardent les réglages du vrai.
+    # Un programme qui ne se déplace qu'avec son dossier personnel (Antigravity) : git et gh gardent les réglages du vrai.
     return {"HOME": dossier, "GIT_CONFIG_GLOBAL": f"{reglages.DOMICILE}/.gitconfig", "GH_CONFIG_DIR": f"{reglages.DOMICILE}/.config/gh"}
 
 
@@ -210,8 +197,7 @@ def env_neutre():
 
 def claude_env(account):
     """L'environnement d'une session Claude de ce compte."""
-    dossier = dossier_claude(account)
-    return {**env_neutre(), **({"CLAUDE_CONFIG_DIR": dossier} if dossier else {})}
+    return env_agent(account)
 
 
 def dossier_claude(compte):
@@ -222,7 +208,7 @@ def dossier_claude(compte):
 
 def compte_du_dossier(dossier):
     """Le compte dont c'est le dossier de Claude Code (CLAUDE_CONFIG_DIR ; vide ou absent : le dossier natif).
-    Un dossier qui n'est à aucun compte : le compte par défaut."""
+    Un dossier qui n'est à aucun compte : le premier compte Claude ; « » si l'installation n'en a pas."""
     dossier = (dossier or reglages.CLAUDE_NATIF).rstrip("/")
     return next((nom for nom, sien in reglages.PROFILS.items() if sien == dossier), reglages.COMPTE_CLAUDE)
 

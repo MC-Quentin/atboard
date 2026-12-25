@@ -1,5 +1,5 @@
 [Unit]
-Description=Atboard (@PREFIXE@) — relecture de nuit, par Codex, des commits arrivés sur main sans PR (facultatif)
+Description=Atboard (@PREFIXE@) — relecture de nuit des commits arrivés sans PR (facultatif)
 Documentation=file://@OUTIL@/atboard/discord/README.md
 Wants=network-online.target
 After=network-online.target
@@ -16,4 +16,4 @@ ExecStart=@PYTHON@ -m atboard.relecture.nuit
 Slice=@TRANCHE@
 Nice=10
 IOSchedulingClass=idle
-TimeoutStartSec=55min
+TimeoutStartSec=@DELAI_NUIT@

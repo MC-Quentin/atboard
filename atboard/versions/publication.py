@@ -8,17 +8,16 @@ que des PR. Le projet de l'outil lui-même publie ainsi les versions que ses ins
 Seul qui peut pousser dans le dépôt du projet le peut ; et un projet sans aucune version n'en montre rien : la première se pose à la main.
 Ce qui part est ce que la page a montré : le numéro et le commit reviennent avec la demande, et tout est redemandé à GitHub."""
 
-import re
 import subprocess
 import time
 
+from atboard.livraison import contenu
 from atboard.outil import nouveaute
 from atboard.relecture import passe
 from atboard.socle import depot, reglages
 from atboard.versions import gardees
 
 NIVEAUX = ("corrective", "classique", "principale")
-NUMERO_PR = re.compile(r"\(#\d+\)$")
 GARDE, TESTS = 300, 30  # s entre deux demandes à GitHub ; tant que les tests de main tournent
 _vu = {"a": None, "dit": None}
 
@@ -46,13 +45,13 @@ def _attend():
     if not publiees:  # la toute première se pose à la main : rien ici ne dirait de quel numéro partir
         return None, []
     derniere = next(iter(publiees))
-    lu = nouveaute.comparer(ou, f"v{derniere}", "main")
+    lu = nouveaute.comparer(ou, f"v{derniere}", reglages.BRANCHE)
     if lu is None:
         return None, []
     tests = _tests(ou, lu["tete"]) if lu["nombre"] else "verts"
     if tests is None:
         return None, []
-    return {"derniere": derniere, "nombre": lu["nombre"], "branches": sum(bool(NUMERO_PR.search(x)) for x in lu["sujets"]), "titres": nouveaute.titres(lu["sujets"]),
+    return {"derniere": derniere, "nombre": lu["nombre"], "branches": sum(contenu.numero(x) is not None for x in lu["sujets"]), "titres": nouveaute.titres(lu["sujets"]),
             "commit": lu["tete"], "tests": tests, "choix": {n: suivante(derniere, n) for n in NIVEAUX}}, lu["sujets"]  # fmt: skip
 
 
@@ -93,7 +92,7 @@ def _publier(data):
     if (data.get("version"), data.get("commit")) != (numero, vu["commit"]):
         return None, "main a changé entre-temps : relis ce que cette version emporte"
     if vu["tests"] != "verts":
-        return None, "les tests de main échouent" if vu["tests"] == "echec" else "les tests de main tournent encore"
+        return None, f"les tests de {reglages.BRANCHE} échouent" if vu["tests"] == "echec" else f"les tests de {reglages.BRANCHE} tournent encore"
     notes = "\n".join(f"- {x}" for x in sujets) + "\n"
     try:
         passe.controler(notes)

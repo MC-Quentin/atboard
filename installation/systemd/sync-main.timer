@@ -1,5 +1,5 @@
 [Unit]
-Description=Atboard (@PREFIXE@) — @DEPOT@ suit origin/main (toutes les 2 min)
+Description=Atboard (@PREFIXE@) — @DEPOT@ suit origin/@BRANCHE@ (toutes les 2 min)
 
 [Timer]
 OnBootSec=2min

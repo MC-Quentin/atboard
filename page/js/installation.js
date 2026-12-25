@@ -8,6 +8,7 @@ export const INSTALLATION = {
   "machine": "Machine",
   "prefixe": "atboard",
   "commande": "atboard",
+  "branche": "main",
   "app": "https://dev.example.org:8443",
   "connecteurs": {
     "claude": {
@@ -15,28 +16,32 @@ export const INSTALLATION = {
       "agent": "Claude Code",
       "programme": "claude",
       "installer": "https://code.claude.com/docs",
-      "pret": true
+      "pret": true,
+      "reflexion": true
     },
     "chatgpt": {
       "nom": "ChatGPT",
       "agent": "Codex",
       "programme": "codex",
       "installer": "https://developers.openai.com/codex",
-      "pret": true
+      "pret": true,
+      "reflexion": true
     },
     "mistral": {
       "nom": "Mistral",
       "agent": "Vibe",
       "programme": "vibe",
       "installer": "https://docs.mistral.ai/mistral-vibe",
-      "pret": true
+      "pret": true,
+      "reflexion": true
     },
     "gemini": {
       "nom": "Gemini",
       "agent": "Antigravity",
       "programme": "agy",
       "installer": "https://antigravity.google/docs",
-      "pret": true
+      "pret": true,
+      "reflexion": true
     }
   },
   "comptes": {

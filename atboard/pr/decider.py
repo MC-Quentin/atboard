@@ -1,6 +1,6 @@
 """Ce qui attend le propriétaire : les questions de ses agents, et les PR qui n'attendent plus qu'un oui.
 
-Une mise à jour simplement possible (main en avance sur la production, ou sur la dernière version) n'attend personne : elle l'est
+Une mise à jour simplement possible (la branche principale en avance sur la production, ou sur la dernière version) n'attend personne : elle l'est
 presque toujours, et le relevé ne pourrait plus dire « rien à faire ». Seule la question d'une tâche de livraison (versions/livrer.py),
 qui demande l'accord de mettre en production, y a le genre « livraison ».
 
@@ -44,7 +44,7 @@ def prete(fusionnable, a_pousser, session=False, conversation=None):
 
 
 def compter_non_pousses(local, *connus):
-    """Combien de commits de cette branche locale GitHub n'a pas : ni sur main, ni sous la tête déjà poussée. Un commit amendé
+    """Combien de commits de cette branche locale GitHub n'a pas : ni sur la principale, ni sous la tête déjà poussée. Un commit amendé
     ou rebasé en est un, même si la branche a divergé au lieu d'avancer."""
     return int(depot.brut("rev-list", "--count", local, *(f"^{sha}" for sha in connus if sha), timeout=20))
 
@@ -106,7 +106,7 @@ def taches():
 
 def _non_pousses(branche, tete):
     local = depot.git("rev-parse", "--verify", "-q", f"refs/heads/{branche}", check=False)
-    return 0 if not local or local == tete else compter_non_pousses(local, depot.git("rev-parse", "origin/main"), tete)
+    return 0 if not local or local == tete else compter_non_pousses(local, depot.git("rev-parse", reglages.ORIGINE), tete)
 
 
 def fiche(pr, tache):

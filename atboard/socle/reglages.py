@@ -40,6 +40,11 @@ def table(contenu, section):
     return trouve if isinstance(trouve, dict) else {}
 
 
+def branche_valide(nom):
+    """Un nom de branche que git accepte, et que rien n'interprète : il s'écrit dans des commandes, un crochet et des unités."""
+    return isinstance(nom, str) and bool(re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_./-]{0,100}", nom)) and ".." not in nom and not nom.endswith(("/", ".", ".lock"))
+
+
 def prefixe_de(contenu):
     ecrit = contenu.get("prefixe")
     return ecrit if isinstance(ecrit, str) and re.fullmatch(r"[a-z][a-z0-9-]{0,30}", ecrit) else "atboard"
@@ -87,6 +92,12 @@ def _trouver():
 CONFIG, _C = _trouver()
 
 
+def _a_cote(config, nom):
+    """Un fichier qui se garde à côté de ces réglages, là où ils sont : essayés ailleurs que dans /etc/atboard, ils ne changent pas le mot de
+    passe de la page en service qui a le même préfixe, et ne parlent pas avec son jeton."""
+    return f"{os.path.dirname(os.path.abspath(config)) if config else DOSSIER_CONFIG}/{nom}"
+
+
 def _section(nom):
     return table(_C, nom)
 
@@ -132,6 +143,11 @@ WT_FALLBACK = MAIN + "/.claude/worktrees"
 WT_RACINES = (WT_ROOT, WT_FALLBACK)
 WT_PREFIXES = tuple(racine + "/" for racine in WT_RACINES)
 DEPOT_GITHUB = _lu("projet", "github", "")  # « compte/depot » : install.sh le lit dans l'adresse d'`origin` s'il manque
+_branche = _lu("projet", "branche", "main")  # la branche principale du dépôt : les tâches en partent, et y reviennent
+BRANCHE = _branche if branche_valide(_branche) else "main"
+ORIGINE = "origin/" + BRANCHE  # la même, telle que GitHub l'a
+# Où le dépôt écrit ses règles pour un agent : ce qu'on lui dit de lire d'abord, s'il ne les lit pas de lui-même.
+REGLES = tuple(x for x in _lu("projet", "regles", ["AGENTS.md", "CLAUDE.md", "GEMINI.md"]) if isinstance(x, str) and x.strip())
 # Le dossier personnel du compte qui fait tourner l'outil : c'est là que Claude Code et Codex rangent leurs journaux.
 DOMICILE = _lu("machine", "domicile", os.path.expanduser("~")).rstrip("/") or "/root"
 try:
@@ -186,12 +202,14 @@ DOCKER = _lu("chemins", "docker", "/var/lib/docker").rstrip("/") + "/containers"
 
 # ── Les comptes et leurs sessions ──────────────────────────────────────────────────────────────
 
-# Chacun se connecte LUI-MÊME à son programme (Claude Code, Codex, Vibe, Antigravity) : l'outil ne lit ni ne garde aucun identifiant.
+# Chacun se connecte LUI-MÊME à son programme (Claude Code, Codex, Vibe, Antigravity…) : l'outil ne lit ni ne garde aucun identifiant.
 # Un compte = un dossier de ce programme (socle/connecteurs.py) ; ce qui se demande d'un compte, quel qu'il soit : socle/comptes.py.
-CLAUDE = _lu("outils", "claude", "") or shutil.which("claude") or f"{DOMICILE}/.local/bin/claude"
+CONNECTEURS_REFUSES = connecteurs.declarer(_section("connecteurs"))  # {nom: pourquoi} des connecteurs déclarés qui ne peuvent pas servir (install.sh le dit)
 CLAUDE_NATIF = f"{DOMICILE}/.claude"  # le dossier que Claude Code prend sans qu'on lui dise rien
-PROGRAMMES = {connecteurs.CHATGPT: _lu("outils", "codex", ""), connecteurs.MISTRAL: _lu("outils", "vibe", ""), connecteurs.GEMINI: _lu("outils", "agy", "")}  # vide : cherché (socle/systeme.py)
-CODEX_ACTIF = _lu("codex", "actif", True)  # le compte ChatGPT que `~/.codex` tient déjà : il relit des PR et son quota se montre, si Codex est installé
+# Le programme de chaque connecteur ; vide : cherché (connecteurs.chercher). Celui d'un connecteur déclaré est dans sa table.
+PROGRAMMES = {connecteurs.CLAUDE: _lu("outils", "claude", ""), connecteurs.CHATGPT: _lu("outils", "codex", ""), connecteurs.MISTRAL: _lu("outils", "vibe", ""), connecteurs.GEMINI: _lu("outils", "agy", "")}
+CLAUDE = PROGRAMMES[connecteurs.CLAUDE] or connecteurs.chercher(connecteurs.CLAUDE, "", DOMICILE) or f"{DOMICILE}/.local/bin/claude"
+CODEX_ACTIF = _lu("codex", "actif", True)  # le compte ChatGPT que `~/.codex` tient déjà, là où Codex est installé
 EFFORTS = connecteurs.EFFORTS
 AGENTS = STATE + "/agents"  # les conversations des agents autres que Claude, un dossier par compte (atboard/moteurs/)
 
@@ -211,16 +229,30 @@ def _lire_poses():
         return 0, {}
 
 
+def _codex_ici():
+    """Le compte de `[codex]` n'existe que là où Codex est installé : une installation qui ne s'en sert pas n'en voit rien."""
+    return CODEX_ACTIF and connecteurs.chercher(connecteurs.CHATGPT, PROGRAMMES[connecteurs.CHATGPT], DOMICILE) is not None
+
+
+def _trouve():
+    """Un fichier sans aucune table `[comptes.<nom>]` : un compte, chez le premier programme d'agent que cette machine a (ChatGPT a
+    déjà celui de `[codex]`). Sans aucun programme, aucun compte."""
+    voulus = (c for c in connecteurs.CONNECTEURS if not (c == connecteurs.CHATGPT and CODEX_ACTIF))
+    trouve = next((c for c in voulus if connecteurs.chercher(c, PROGRAMMES.get(c, ""), DOMICILE)), None)
+    return {"principal": {"connecteur": trouve}} if trouve else {}
+
+
 def poser_comptes(poses):
     """Les comptes de l'installation, tels que ses réglages et la page les disent. Chaque tableau se remplace d'un geste : un fil qui
     lisait l'ancien le finit."""
-    global COMPTES, PROFILS, COMPTE_CLAUDE, COMPTE_DEFAUT, CLAUDE_STATE, RC_CAPACITY, AUTRES, MODELES, NOMS_COMPTES, SIGLES, ABONNEMENTS, DEFAUTS_COMPTES, RELECTEURS
+    global _CODEX_VU, COMPTES, PROFILS, COMPTE_CLAUDE, COMPTE_DEFAUT, CLAUDE_STATE, RC_CAPACITY, AUTRES, MODELES, NOMS_COMPTES, SIGLES, ABONNEMENTS, DEFAUTS_COMPTES, RELECTEURS
     codex = {"abonnement": _lu("codex", "abonnement", "ChatGPT"), "modeles": _lu("codex", "modeles", []), "autonomie": _lu("codex", "autonomie", "prudente")}
-    COMPTES = connecteurs.lire(_section("comptes"), codex if CODEX_ACTIF else None, poses, DOMICILE)
+    _CODEX_VU = _codex_ici()
+    COMPTES = connecteurs.lire(_section("comptes") or _trouve(), codex if _CODEX_VU else None, poses, DOMICILE)
     claude = {nom: c for nom, c in COMPTES.items() if c.connecteur == connecteurs.CLAUDE}
-    PROFILS = {nom: c.dossier for nom, c in claude.items()}  # les comptes Claude, et leur dossier
-    COMPTE_CLAUDE = next(iter(PROFILS))  # le premier : ce que l'outil demande lui-même à Claude (le point quotidien)
-    COMPTE_DEFAUT = next((nom for nom in _section("comptes") if nom in COMPTES), COMPTE_CLAUDE)  # à qui va une tâche, sans choix : le premier du fichier
+    PROFILS = {nom: c.dossier for nom, c in claude.items()}  # les comptes Claude, et leur dossier ; peut-être aucun
+    COMPTE_CLAUDE = next(iter(PROFILS), "")  # le premier : à qui est un `~/.claude` que rien ne nomme ; « » sans compte Claude
+    COMPTE_DEFAUT = next(iter(COMPTES), "")  # à qui va une tâche, sans choix : le premier écrit ; « » : aucun compte encore
     # Ce que Claude Code note de lui-même pour un compte (quota, réglages) : à côté du dossier natif, dans les autres.
     CLAUDE_STATE = {nom: f"{DOMICILE}/.claude.json" if dossier == CLAUDE_NATIF else f"{dossier}/.claude.json" for nom, dossier in PROFILS.items()}
     # Sessions ouvertes depuis l'app Claude (bin/atboard-rc) ; 0 : aucune, ce compte n'a pas de serveur ici.
@@ -231,19 +263,23 @@ def poser_comptes(poses):
     SIGLES = {nom: c.sigle for nom, c in COMPTES.items()}  # le même, en trois caractères
     ABONNEMENTS = {"codex": _lu("codex", "abonnement", "ChatGPT"), **{nom: c.abonnement for nom, c in COMPTES.items()}}
     DEFAUTS_COMPTES = {nom: c.defaut for nom, c in COMPTES.items()}  # sans choix, ce que le compte ferait : {modele, effort}
-    # Qui peut relire une PR : le compte de `[codex]` d'abord, puis chaque compte.
-    RELECTEURS = {**({"codex": "Codex"} if "codex" in COMPTES else {}),
-                  **{nom: f"{connecteurs.CONNECTEURS[c.connecteur].nom} ({c.nom})" for nom, c in COMPTES.items() if nom != "codex"}}  # fmt: skip
+    # Qui peut relire une PR, dans l'ordre où l'outil les prend sans choix : celui de `[relecture] relecteur` ; puis ceux d'un autre
+    # connecteur que le compte par défaut, car un autre modèle voit ce que l'auteur n'a pas vu (celui de `[codex]` d'abord) ; puis le reste.
+    auteur, voulu = COMPTES[COMPTE_DEFAUT].connecteur if COMPTE_DEFAUT else "", _lu("relecture", "relecteur", "")
+    ordre = sorted(COMPTES, key=lambda nom: (nom != voulu, COMPTES[nom].connecteur == auteur, nom != connecteurs.CODEX))
+    RELECTEURS = {nom: "Codex" if nom == connecteurs.CODEX else f"{connecteurs.CONNECTEURS[COMPTES[nom].connecteur].nom} ({COMPTES[nom].nom})"
+                  for nom in ordre if connecteurs.peut_relire(COMPTES[nom].connecteur)}  # fmt: skip
 
 
 def rafraichir():
-    """Relit ce que la page a réglé des comptes, s'il a changé : un service qui dure n'a pas à redémarrer pour un compte de plus."""
+    """Relit ce que la page a réglé des comptes, s'il a changé, et voit Codex arriver ou partir : un service qui dure n'a pas à
+    redémarrer pour un compte de plus."""
     global _POSES
     try:
         signe = _signe(os.stat(COMPTES_POSES)) if COMPTES_POSES else 0
     except OSError:
         signe = 0
-    if signe != _POSES:
+    if signe != _POSES or _codex_ici() != _CODEX_VU:
         _POSES, poses = _lire_poses()
         poser_comptes(poses)
 
@@ -255,11 +291,27 @@ SOCK = SOCK_DIR + "/tmux.sock"  # le tmux caché des sessions lancées par `atbo
 ATTENTES = SOCK_DIR + "/attentes"  # ce que Claude Code attend du propriétaire : une fiche et une socket par demande ouverte
 RC_DIR = _lu("chemins", "rc", f"/run/{PREFIXE}-rc")  # les serveurs Remote Control, un tmux par compte (bin/atboard-rc)
 RC_UNITE = f"{PREFIXE}-rc@{{}}.service"  # .format(compte)
+# Les comptes dont le propriétaire a éteint ce serveur dans la page : un fichier vide au nom de chacun, que l'unité regarde avant de démarrer.
+# Dans l'état de CETTE installation : deux projets d'une même page ne commandent pas les serveurs l'un de l'autre.
+RC_ETEINTS = STATE + "/serveurs-eteints"
+
+# ── Les heures, et ce qu'on dit aux agents ─────────────────────────────────────────────────────
+
+# L'heure de ce qui passe une fois par jour (« HH:MM », au fuseau de `[machine] fuseau`), que l'installation écrit dans ses minuteurs.
+HORAIRES = {"menage": _lu("horaires", "menage", "04:30"), "relecture": _lu("horaires", "relecture", "01:30"),
+            "brief": _lu("horaires", "brief", "07:00"), "bilan": _lu("horaires", "bilan", "18:00")}  # fmt: skip
+# Les jours de silence après lesquels la nuit retire une tâche qui n'a rien à livrer (taches/menage.py) ; 0 : jamais.
+MENAGE_JOURS = max(0, _lu("taches", "menage", 2))
+# Jusqu'où va une tâche et ce qu'elle essaie, dit à l'agent avec les mots du propriétaire ; vide : ceux de l'outil (taches/lancement.py).
+CONSIGNES = " ".join(_lu("taches", "consignes", "").split())
 
 # ── Les PR ─────────────────────────────────────────────────────────────────────────────────────
 
 # Le contrôle qui tourne sur toute PR prête : sans lui, rien n'a été vérifié. Vide : la CI est verte dès que tous ses contrôles le sont.
 CI_REQUISE = _lu("pr", "ci_requise", "")
+# Comment la page fusionne : « squash », un commit par PR ; « merge », un commit de fusion, et ceux de la branche gardés. Pas « rebase » :
+# plus rien, sur la branche principale, n'y dirait de quelle PR vient un commit, et l'historique comme la livraison en vivent.
+FUSION = _lu("pr", "fusion", "squash") if _lu("pr", "fusion", "squash") in ("squash", "merge") else "squash"
 # Les contrôles attendus, dans l'ordre où la CI les passe : absent, l'un d'eux n'a pas encore tourné.
 CI_CONTROLES = tuple(_lu("pr", "ci_controles", [CI_REQUISE] if CI_REQUISE else []))
 # Vrai : du code ne va sur main que par une PR. La page ne propose plus « Poser sur main », le service le refuse, et la consigne d'une
@@ -319,9 +371,9 @@ PREFIXE_PORTE = prefixe_de(_PORTE)
 COMPTES_POSES = os.environ.get("ATBOARD_COMPTES", comptes_poses(_PORTE))
 _POSES, _poses = _lire_poses()
 poser_comptes(_poses)
-# La règle : la page d'un projet est au sous-domaine `dev.` de son domaine. Sans domaine (un essai), elle n'a que `localhost`.
+# Sans rien de dit, la page d'un projet est au sous-domaine `dev.` de son domaine. Sans domaine non plus (un essai), elle n'a que `localhost`.
 DOMAINE = domaine_de(_PORTE)
-HOTE = "dev." + DOMAINE if DOMAINE else "localhost"
+HOTE = _lu("page", "hote", "", _PORTE).strip().lower().strip(".") or ("dev." + DOMAINE if DOMAINE else "localhost")
 ORIGINE_PAGE = "https://" + HOTE
 ADRESSE_PAGE = ORIGINE_PAGE + (f"/__versions/?projet={PREFIXE}" if CHEZ else "")  # ce qu'on dit : elle s'ouvre sur CE projet
 # Deux origines (installation/nginx.conf) : la page, et l'app du projet qu'elle ouvre (main ou un aperçu). Réglables pour un essai (essai.sh).
@@ -353,7 +405,7 @@ PAGE_MACHINE = tuple(x for x in _lu("page", "machine", []) if isinstance(x, str)
 PAGE_STYLE = _lu("page", "style", "")
 PAGE_ENV = f"/etc/{PREFIXE_PORTE}-versions.env"  # lu par l'unité de la page : ATBOARD_PROPRIETAIRE_ID, hors d'un fichier lu de tous
 TEMOIN_VUE = f"__Host-{PREFIXE}_vue"  # le choix de ce navigateur : main, ou l'aperçu d'un commit (versions/apercus.py, nginx)
-TLS_CERTIFICAT = _lu("page", "certificat", "")  # pour nginx (install.sh) : le certificat et la clé de `dev.<domaine>`
+TLS_CERTIFICAT = _lu("page", "certificat", "")  # pour nginx (install.sh) : le certificat et la clé de l'hôte de la page
 TLS_CLE = _lu("page", "cle", "")
 
 # ── Qui ouvre la page (versions/acces.py) ──────────────────────────────────────────────────────
@@ -361,8 +413,9 @@ TLS_CLE = _lu("page", "cle", "")
 # « proprietaire » : UN mot de passe, celui de l'installation (`atboard acces`), et celui qui l'a est le propriétaire.
 # « delegue » : la session du navigateur est celle du projet, que SON serveur vérifie ; le propriétaire y a un identifiant.
 ACCES_MODE = _lu("acces", "mode", "proprietaire", _PORTE) if _lu("acces", "mode", "proprietaire", _PORTE) in ("proprietaire", "delegue") else "proprietaire"
-ACCES_FICHIER = _lu("acces", "fichier", f"{DOSSIER_CONFIG}/{PREFIXE_PORTE}.acces", _PORTE)  # l'empreinte du mot de passe, jamais le mot de passe
+ACCES_FICHIER = _lu("acces", "fichier", _a_cote(CHEZ or CONFIG, f"{PREFIXE_PORTE}.acces"), _PORTE)  # l'empreinte du mot de passe, jamais le mot de passe
 TEMOIN_SESSION = f"__Host-{PREFIXE_PORTE}_session"  # le cookie de la session ouverte par ce mot de passe
+ACCES_JOURS = min(max(_lu("acces", "jours", 30, _PORTE), 1), 400)  # ce que dure cette session ; un navigateur ne garde pas un cookie plus de 400 jours
 ACCES_SESSIONS = _lu("chemins", "etat", A_LUI[1].format(PREFIXE_PORTE), _PORTE) + "/sessions.json"  # les sessions ouvertes : l'empreinte de leur jeton, leur fin
 # Mode « delegue » : à qui demander [(hôte, port, chemin)], sous quel nom d'hôte, quel cookie porte la session, quel rôle ouvre la page.
 ACCES_ROUTES = tuple((str(r[0]), int(r[1]), str(r[2])) for r in _lu("acces", "routes", [], _PORTE) if isinstance(r, list) and len(r) == 3)
@@ -383,12 +436,16 @@ DISCORD = {"serveur": _lu("discord", "serveur", ""), "salons": {str(k): str(v) f
 NIVEAUX = ("maintenant", "point", "jamais")
 _NIVEAUX = {"decision": "maintenant", "question": "maintenant", "fusion": "point", "relecture": "point", "livraison": "point", "tache": "jamais", "pr": "jamais", "ci": "jamais"}
 DISCORD["niveaux"] = {genre: dit if (dit := _lu("discord", "niveaux", _NIVEAUX).get(genre)) in NIVEAUX else defaut for genre, defaut in _NIVEAUX.items()}
-DISCORD_ENV = _lu("discord", "env", f"{DOSSIER_CONFIG}/{PREFIXE}.discord.env")  # DISCORD_BOT_TOKEN=…, lisible du seul compte de l'outil
+DISCORD_ENV = _lu("discord", "env", _a_cote(CONFIG, f"{PREFIXE}.discord.env"))  # DISCORD_BOT_TOKEN=…, lisible du seul compte de l'outil
+DISCORD_COMPTE = _lu("discord", "compte", "")  # celui qui rédige le point quotidien ; vide : le compte par défaut
 
 # ── La relecture ───────────────────────────────────────────────────────────────────────────────
 
 # Ce que le projet ajoute aux consignes du relecteur (ses règles, son modèle de menace) : un fichier texte de son dépôt.
 RELECTURE_CONSIGNES = _lu("relecture", "consignes", "")
+RELECTURE_DELAI = max(60, _lu("relecture", "delai", 1800))  # s : au-delà, un relecteur est arrêté, et la relecture ratée
+RELECTURE_FIN = RELECTURE_DELAI + 600  # au-delà, « en cours » ne se croit plus : son relecteur est mort sans le dire
+RELECTURE_NUIT_DELAI = max(3000, RELECTURE_DELAI)  # celle de la nuit lit souvent plusieurs commits, et personne ne l'attend
 
 # ── Le Lab (facultatif : atboard/lab/) ─────────────────────────────────────────────────────────
 
@@ -406,9 +463,24 @@ FUSEAU = _lu("machine", "fuseau", "")  # le fuseau des minuteurs à heure fixe (
 # Les scripts du projet qui passent par le verrou des traitements lourds (machine/lourdes.py), par leur nom, et le libellé à
 # montrer tant qu'ils ATTENDENT leur tour : { "mes-tests.sh" = "tests : app" }. Le verrou pris, leur annonce compte seule.
 SCRIPTS_LOURDS = {str(k): str(v) for k, v in _lu("machine", "scripts", {}).items()}
+# Ce que la page reconnaît comme un traitement lourd, en plus de ce que l'outil connaît (machine/processus.py) : { "mon-build" = "build : site" }.
+PROGRAMMES_LOURDS = {str(k): str(v).strip() for k, v in _lu("machine", "programmes", {}).items() if str(v).strip()}
 SOCKET_GROUP = _lu("machine", "groupe_socket", "www-data")  # nginx, et lui seul, joint les deux services
 SLICE = _lu("machine", "tranche", "agents.slice")
 CGROUPS = "/sys/fs/cgroup"
 # Le verrou des tâches lourdes, et qui le tient : « pid<TAB>heure UTC<TAB>tâche ».
 VERROU = os.environ.get("HEAVY_LOCK", _lu("chemins", "verrou", f"/run/lock/{PREFIXE}-heavy.lock"))
 DETENTEUR = os.path.splitext(VERROU)[0] + ".holder"
+
+# ── La charge : ce que la machine porte à la fois ──────────────────────────────────────────────
+
+# Rien ici ne tient à un projet ni à un agent : chacun le règle selon sa machine et ce que ses agents y font.
+SESSIONS_MAX = max(0, _lu("charge", "sessions", 0))  # les tâches de ce projet dont la session reste ouverte à la fois (taches/place.py) ; 0 : pas de limite
+LOURDS = min(32, max(1, _lu("charge", "lourds", 1)))  # les traitements lourds à la fois, derrière le verrou (machine/lourdes.py)
+MEMOIRE_AGENTS = _lu("charge", "memoire", "").strip()  # le plafond de la tranche des agents, posé par install.sh ; vide : il n'y touche pas
+# À partir de quand la page dit la machine chargée, puis saturée (machine/mesure.py) ; des parts du temps en %, et des Mo.
+ALERTE_LIBRE = max(0, _lu("charge", "alerte_libre", 0))  # Mo de mémoire libre ; 0 : un huitième de celle de la machine
+ALERTE_ATTENTE = max(1, _lu("charge", "alerte_attente", 5))
+ALERTE_PROCESSEUR = max(1, _lu("charge", "alerte_processeur", 50))
+ALERTE_BLOCAGE = max(1, _lu("charge", "alerte_blocage", 20))
+GROS = max(1, _lu("charge", "gros", 400))  # Mo : un programme inconnu d'un agent se montre à partir de là

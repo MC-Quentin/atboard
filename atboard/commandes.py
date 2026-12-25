@@ -1,9 +1,10 @@
 """Atboard — les tâches des agents d'un projet : une tâche = un worktree = une branche ; une réponse, un commit ou une PR.
 
   atboard tache "<consigne>" [--titre T] [--description D] [--nom N] [--compte C] [--modele M] [--effort E] [--joindre F]…
-                                  lance un agent dans un worktree neuf, sur le compte choisi (Claude, ChatGPT, Mistral ou
-                                  Gemini) ; celui de Claude se suit aussi dans l'app Claude, sous le nom de la tâche ; --joindre : un fichier de cette machine (image, PDF, texte, .gz, .zip ; 25 Mo),
-                                  que l'agent lit par son chemin ; sans --modele ni --effort : ceux réglés par défaut pour ce compte
+                                  lance un agent dans un worktree neuf, sur le compte choisi, ou celui par défaut ; celui d'un
+                                  compte Claude se suit aussi dans l'app Claude, sous le nom de la tâche ; --joindre : un
+                                  fichier de cette machine (image, PDF, texte, .gz, .zip ; 25 Mo), que l'agent lit par son
+                                  chemin ; sans --modele ni --effort : ceux réglés par défaut pour ce compte
   atboard decrire ["<titre>"] "<description>" [--titre T] [--tache N]
                                   (agents) ce que la tâche change, en clair (défaut : la tâche de ce worktree). Son titre se
                                   donne une fois, au lancement ou ici, et ne change plus ; --titre la renomme, si le
@@ -41,16 +42,20 @@
                                   blanc sans --oui) ; un message les rouvre
   atboard pr-attendre [N° de PR]  (agents) attend la CI de la PR, puis la résume avec la dernière relecture
   atboard relire <N° de PR> [--avec <compte>]
-                                  demande une relecture, sur le quota du compte choisi (codex : le compte ChatGPT de ~/.codex)
+                                  demande une relecture, sur le quota du compte choisi (sans --avec : celui des réglages)
   atboard corrige <N° de PR> <réf>…
                                   (agents) marque des points de la relecture comme corrigés (R40 R41…) : la page les montre
                                   ainsi en attendant une relecture ; --en-cours en les commençant (la page le fait quand on
                                   y touche « Corriger ») ; --annuler les remet ouverts
   atboard jetons                  ce que chaque compte (24 h, 7 jours) et chaque tâche ont consommé, en jetons et en coût
                                   équivalent API ; relève d'abord ce qui s'est ajouté (minuteur, 2 min)
+  atboard lourd [--quoi "tests : site"] <commande…>
+                                  fait passer cette commande à son tour : un build, des tests… autant à la fois que le veut
+                                  `[charge] lourds`, les autres attendent ; la page montre qui passe et qui attend ; --quoi : ce
+                                  qu'elle en dit (« genre : précision »), sinon le genre de ce qui est lancé
   atboard deps [nom]              refait la préparation du worktree (ses dépendances), après un changement de paquets
-  atboard menage [--oui]          retire les worktrees dont la PR est fusionnée ou fermée, dont le commit est posé sur main,
-                                  ou qui n'ont rien à garder et se taisent depuis deux jours (à blanc sans --oui)
+  atboard menage [--oui]          retire les worktrees dont la PR est fusionnée ou fermée, dont le commit est posé d'un geste,
+                                  ou qui n'ont rien à garder et se taisent depuis `[taches] menage` jours (à blanc sans --oui)
   atboard projet ajouter <compte/depot> [--nom N] [--dossier D]
                                   montre un dépôt GitHub de plus dans cette page : le clone s'il n'est pas là, écrit ses
                                   réglages, installe l'outil pour lui ; c'est ce que font les réglages de la page
@@ -58,11 +63,13 @@
                                   retire un projet ajouté ainsi ; son dépôt, ses worktrees et son état restent
   atboard livraison [verifier <commit>]
                                   ce qui est en production et ce qui reste à livrer ; verifier : (agents) cette mise à jour
-                                  préparée depuis la page vaut-elle encore ? refuse si main ou la production ont bougé
+                                  préparée depuis la page vaut-elle encore ? refuse si le projet ou la production ont bougé
   atboard lab <cibles | mesurer | comparer | liste | voir | reference | arreter> [--json]
                                   si `[lab] actif` : mesure ce que consomme une page ou un programme du projet, compare deux relevés,
                                   dit ce qui est mieux ou moins bien ; un agent s'en sert avant et après son travail (docs/lab.md)
-  atboard sync-main               (minuteur) ramène le dépôt principal sur origin/main sans toucher au travail en cours
+  atboard verifier                essaie pour de vrai ce que l'outil demande à cette machine (tmux, systemd, git, GitHub, les
+                                  programmes d'agents), puis ses comptes, ses services et sa page ; ne change rien
+  atboard sync-main               (minuteur) ramène le dépôt principal sur sa branche d'origin sans toucher au travail en cours
   atboard acces                   choisit le mot de passe de la page (mode d'accès « proprietaire ») ; rien n'en est gardé
                                   que son empreinte
   atboard installer [--pr N]      (la page seulement, au geste du propriétaire) met en service l'installation que décrit
@@ -71,7 +78,7 @@
                                   (la page seulement, au geste du propriétaire) installe cette version publiée de l'outil
 
 Crochets de Claude Code (.claude/settings.json du dépôt principal) :
-  atboard hook-create             WorktreeCreate : worktree de la tâche, branche tache/<nom> depuis origin/main, fichiers
+  atboard hook-create             WorktreeCreate : worktree de la tâche, branche tache/<nom> depuis la principale, fichiers
                                   locaux reliés, dépendances
   atboard hook-remove             WorktreeRemove : refuse s'il reste du travail non poussé
 Et dans les sessions qu'`atboard` lance (--settings) :
@@ -80,7 +87,7 @@ Et dans les sessions qu'`atboard` lance (--settings) :
 
 Et la session d'un agent autre que Claude, qu'`atboard` lance dans le même tmux caché :
   atboard session-agent <nom> <compte>
-                                  attend un message, lance un tour de Codex, de Vibe ou d'Antigravity, range ce qu'il dit
+                                  attend un message, lance un tour du programme de ce compte, range ce qu'il dit
 
 Les modules du projet ajoutent leurs commandes (réglages : `[modules]`) ; elles sont listées à la suite.
 Mode d'emploi : MODE_EMPLOI.md. Guide du code : README.md — ne pas éditer la copie installée.
@@ -107,9 +114,11 @@ COMMANDES = {
     "decrire": "taches.liste:cmd_decrire",
     "se-voit": "taches.liste:cmd_se_voit",
     "jetons": "jetons.releve:cmd_jetons",
+    "lourd": "machine.passage:cmd_lourd",
     "deps": "taches.worktrees:cmd_deps",
     "menage": "taches.menage:cmd_menage",
     "sync-main": "taches.synchro:cmd_sync_main",
+    "verifier": "outil.verifier:cmd_verifier",
     "installer": "outil.installer:cmd_installer",
     "livraison": "versions.livrer:cmd_livraison",
     "lab": "lab.commande:cmd_lab",

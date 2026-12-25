@@ -1,0 +1,393 @@
+"""La charge que porte la machine (`[charge]`) : combien de sessions, combien de traitements lourds, et quand elle peine.
+
+    python3 -m unittest tests.test_charge
+
+De vraies commandes passent derrière un vrai verrou, dans un dossier à elles ; aucune session d'agent n'est ouverte."""
+
+import contextlib
+import io
+import json
+import os
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+from unittest import mock
+
+from atboard import conversations
+from atboard.machine import autres, lourdes, mesure, passage, processus, rattachement, service, termines
+from atboard.pr import suivi
+from atboard.socle import commun, depot, reglages
+from atboard.outil import projets
+from atboard.taches import lancement, place, registre
+from installation import installer, machine, rendre, retirer, verifier
+from installation.prerequis import ATTENTION, OK
+from tests import OUTIL
+from tests.faux_machine import NODE, proc, table
+
+REGLAGES = """prefixe = "charge"
+[projet]
+depot = "{ici}/depot"
+[chemins]
+verrou = "{ici}/lourd.lock"
+etat = "{ici}/etat"
+[charge]
+lourds = {lourds}
+"""
+
+
+class Seuils(unittest.TestCase):
+    def etat(self, some=0, full=0, full10=0, cpu=0, dispo=4000, total=8000, **regles):
+        with contextlib.ExitStack() as pile:
+            for nom, valeur in regles.items():
+                pile.enter_context(mock.patch.object(reglages, nom, valeur))
+            return mesure.etat_machine({"some": {"avg60": some}, "full": {"avg10": full10, "avg60": full}}, {"some": {"avg60": cpu}, "full": {}}, dispo, False, total)
+
+    def test_la_memoire_libre_suit_la_taille_de_la_machine(self):
+        self.assertEqual((self.etat(dispo=3000, total=16000), self.etat(dispo=1900, total=16000)), (("calme", None), ("chargee", "memoire")))
+        self.assertEqual(self.etat(dispo=600, total=4000), ("calme", None))  # une petite machine n'est pas chargée de naissance
+        self.assertEqual(self.etat(dispo=600, total=4000, ALERTE_LIBRE=1000), ("chargee", "memoire"))
+        self.assertEqual(self.etat(dispo=1900, total=16000, ALERTE_LIBRE=500), ("calme", None))
+
+    def test_chaque_seuil_est_un_reglage(self):
+        for mesures, regle, etat in (({"some": 9}, {"ALERTE_ATTENTE": 10}, "calme"), ({"some": 3}, {"ALERTE_ATTENTE": 2}, "chargee"), ({"cpu": 70}, {"ALERTE_PROCESSEUR": 80}, "calme"),
+                                     ({"cpu": 30}, {"ALERTE_PROCESSEUR": 25}, "chargee"), ({"full": 12}, {"ALERTE_BLOCAGE": 10}, "saturee"), ({"full10": 60}, {"ALERTE_BLOCAGE": 40}, "calme")):  # fmt: skip
+            self.assertEqual(self.etat(**mesures, **regle)[0], etat, (mesures, regle))
+
+    def test_un_gros_programme_se_montre_a_partir_du_reglage(self):
+        procs = table(proc(5, 1, "python3", "scripts/calcul.py", mo=600))
+        with mock.patch.object(rattachement, "appartenance", lambda path=None, branche=None: {"tache": path}), mock.patch.object(rattachement, "dossier", lambda *a: None):
+            self.assertEqual([x["nom"] for x in autres.hors_verrou(*procs, set())], ["calcul.py"])
+            with mock.patch.object(reglages, "GROS", 900):
+                self.assertEqual(autres.hors_verrou(*procs, set()), [])
+
+
+class Programmes(unittest.TestCase):
+    def vu(self, *argv):
+        return processus.outil(*processus.programme(list(argv)))
+
+    def test_quel_que_soit_le_langage_du_projet(self):
+        for attendu, *argv in (
+            ("tests", "python3", "-m", "pytest", "-q"), ("tests", "/srv/projet/.venv/bin/python3.12", "/srv/projet/.venv/bin/pytest"), ("tests", "python3", "-m", "unittest", "discover"),
+            ("types", "/usr/bin/python3", "/usr/local/bin/mypy", "src"), ("lint", "ruff", "check", "."), ("tests", "cargo", "test", "--workspace"), ("types", "cargo", "check"),
+            ("lint", "cargo", "clippy"), ("build", "go", "build", "./..."), ("tests", "go", "test", "./..."), ("tests", "make", "-j4", "test"), ("build", "/w/gradlew", "assemble"),
+            ("tests", "mvn", "test"), ("tests", "dotnet", "test"), ("dependances", "pip", "install", "-r", "x.txt"), ("dependances", "uv", "sync"), ("dependances", "composer", "install"),
+            ("tests", "pnpm", "test"), ("build", "yarn", "build"), ("build", "pnpm", "run", "build:site"), ("build", NODE, "/w/node_modules/next/dist/bin/next", "build"), ("tests", "phpunit"),
+            ("serveur", NODE, "/w/node_modules/next/dist/bin/next", "dev"), ("tests", NODE, "/w/node_modules/jest/bin/jest.js"), ("tests", "npx", "playwright", "test"),
+        ):  # fmt: skip
+            self.assertEqual((self.vu(*argv) or [None])[0], attendu, argv)
+
+    def test_ce_qui_ne_pese_pas_n_est_pas_nomme(self):
+        for argv in (("make", "propre"), ("cargo", "--version"), ("go", "env"), ("pip", "list"), ("yarn", "run", "dev"), ("ng", "generate", "component"), ("make",)):
+            self.assertIsNone(self.vu(*argv), argv)
+
+    def test_le_projet_dit_les_siens(self):
+        self.assertIsNone(self.vu("bazel", "build", "//..."))
+        with mock.patch.object(reglages, "PROGRAMMES_LOURDS", {"bazel": "build : tout", "calcul.py": "Calcul de nuit", "make": "tests"}):
+            self.assertEqual([self.vu("bazel", "build", "//..."), self.vu("python3", "scripts/calcul.py"), self.vu("make", "propre")],
+                             [("build", "Build · tout"), ("autre", "Calcul de nuit"), ("tests", "Tests")])  # fmt: skip
+
+
+class Libelle(unittest.TestCase):
+    def test_ce_que_la_page_dira(self):
+        for argv, attendu in (
+            (["npm", "test"], ("tests", ["npm", "test"])), (["--quoi", "tests : site", "make"], ("tests : site", ["make"])), (["--quoi=Le calcul", "--", "x", "-v"], ("Le calcul", ["x", "-v"])),
+            (["scripts/calcul.py", "--cle", "secret"], ("calcul.py", ["scripts/calcul.py", "--cle", "secret"])), ([], ("", [])), (["--quoi", "x"], ("x", [])),
+        ):  # fmt: skip
+            self.assertEqual(lourdes.dite(argv), attendu, argv)
+
+    def test_jamais_la_ligne_de_commande(self):
+        """/traitements.json se lit sans session : ni une variable, ni un argument, ni le texte donné à un shell."""
+        for argv in (["env", "JETON=secret", "./construire", "secret"], ["sh", "-c", "deployer --jeton secret"], ["nice", "-n", "10", "/x/construire", "secret"], ["env", "JETON=secret"]):
+            self.assertNotIn("secret", lourdes.dite(argv)[0], argv)
+        self.assertEqual(lourdes.dite(["env", "JETON=secret", "./construire"])[0], "construire")
+
+
+class Passer(unittest.TestCase):
+    """`atboard lourd`, lancé pour de vrai."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.ici = os.path.realpath(tmp.name)
+        for dossier in ("depot", "etat"):
+            os.mkdir(f"{self.ici}/{dossier}")
+        for nom, valeur in (("VERROU", f"{self.ici}/lourd.lock"), ("DETENTEUR", f"{self.ici}/lourd.holder"), ("TRAITEMENTS", f"{self.ici}/etat/traitements.jsonl"), ("MAIN", f"{self.ici}/depot")):
+            patch = mock.patch.object(reglages, nom, valeur)
+            patch.start()
+            self.addCleanup(patch.stop)
+        self.regler(1)
+
+    def regler(self, lourds):
+        with open(f"{self.ici}/r.toml", "w", encoding="utf-8") as f:
+            f.write(REGLAGES.format(ici=self.ici, lourds=lourds))
+        patch = mock.patch.object(reglages, "LOURDS", lourds)
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def lancer(self, *argv, **options):
+        env = {k: v for k, v in os.environ.items() if k not in ("HEAVY_LOCK", passage.DEDANS)}
+        p = subprocess.Popen([sys.executable, f"{OUTIL}/bin/atboard", "lourd", *argv], env={**env, "ATBOARD_CONFIG": f"{self.ici}/r.toml", "ATBOARD_COMPTES": ""}, cwd=f"{self.ici}/depot",
+                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, **options)  # fmt: skip
+        self.addCleanup(lambda: (p.kill(), p.wait(), p.stdout.close(), p.stderr.close()))
+        return p
+
+    def attendre(self, essai, delai=10):
+        fin = time.monotonic() + delai
+        while not (vu := essai()) and time.monotonic() < fin:
+            time.sleep(0.05)
+        return vu
+
+    def releve(self):
+        procs = processus.processus()
+        fils = processus.enfants(procs)
+        tiennent, pris = lourdes.taches_lourdes(procs, fils)
+        return sorted(x["nom"] for x in tiennent), [x["nom"] for x in lourdes.en_attente(procs, fils, pris)]
+
+    def finis(self):
+        return [(x["genre"], x["nom"], x["resultat"]) for x in termines.lire_finis()]
+
+    def test_sa_sortie_son_code_et_sa_ligne_au_journal(self):
+        p = self.lancer("--quoi", "tests : site", "sh", "-c", "pwd; exit 3")
+        sortie, erreur = p.communicate(timeout=20)
+        self.assertEqual((p.returncode, sortie, erreur), (3, f"{self.ici}/depot\n", ""))
+        self.assertEqual(self.finis(), [("tests", "Tests · site", "echec")])
+        (ligne,) = [json.loads(x) for x in commun.lire(reglages.TRAITEMENTS).splitlines()]
+        self.assertEqual((ligne["pid"], ligne["dossier"], ligne["code"]), (p.pid, f"{self.ici}/depot", 3))
+        absente = self.lancer("absente-de-partout")
+        self.assertEqual((absente.communicate(timeout=20)[1], absente.returncode), ("absente-de-partout : No such file or directory\n", 127))
+        self.assertEqual((self.lancer("--aide").wait(20), self.lancer().wait(20)), (2, 2))
+
+    def test_une_a_la_fois_puis_deux(self):
+        """Ce que le réglage promet, sur de vrais processus : jamais plus à la fois, et tous passent."""
+        for lourds in (1, 2):
+            with self.subTest(lourds=lourds):
+                self.regler(lourds)
+                journal = f"{self.ici}/{lourds}.txt"
+                quatre = [self.lancer("sh", "-c", f"echo + >> {journal}; sleep 0.5; echo - >> {journal}") for _ in range(4)]
+                self.assertEqual([p.wait(30) for p in quatre], [0] * 4)
+                ici, plus = 0, 0
+                for signe in commun.lire(journal).split():
+                    ici += 1 if signe == "+" else -1
+                    plus = max(plus, ici)
+                self.assertEqual(plus, lourds)
+
+    def test_la_page_voit_qui_passe_et_qui_attend(self):
+        self.regler(2)
+        passent = [self.lancer("--quoi", f"build : {n}", "sleep", "20") for n in (1, 2)]
+        self.assertTrue(self.attendre(lambda: len(self.releve()[0]) == 2))
+        attendent = []
+        for n in (3, 4):  # l'un cherche une place, l'autre attend derrière lui : la page montre les deux
+            attendent.append(self.lancer("--quoi", f"tests : {n}", "true"))
+            self.assertTrue(self.attendre(lambda: len(self.releve()[1]) == len(attendent)))
+        self.assertEqual(self.releve(), (["Build · 1", "Build · 2"], ["Tests · 3", "Tests · 4"]))
+        self.assertIn("En attente de son tour, 2 à la fois ici : Build · ", attendent[0].stderr.readline())
+        passent[1].send_signal(signal.SIGTERM)  # la seconde place se libère : la file avance sans attendre la première
+        self.assertEqual([p.wait(20) for p in (passent[1], *attendent)], [143, 0, 0])
+        self.assertEqual(self.releve(), (["Build · 1"], []))
+        self.assertEqual(self.finis()[-1], ("build", "Build · 2", "coupe"))
+
+    def test_un_script_qui_ne_connait_que_la_premiere_place(self):
+        """Le protocole d'avant, suivi à la lettre par un script du projet, tient toujours : il attend la première."""
+        self.regler(2)
+        script = self.lancer("--quoi", "build : 1", "sleep", "20")
+        self.assertTrue(self.attendre(lambda: self.releve()[0]))
+        attend = subprocess.Popen(["flock", reglages.VERROU, "npm", "test"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        self.addCleanup(lambda: (attend.kill(), attend.wait()))
+        self.assertTrue(self.attendre(lambda: self.releve()[1]))
+        self.assertEqual(self.releve(), (["Build · 1"], ["Tests"]))
+        self.assertIsNone(script.poll())
+
+    def test_ce_qu_elle_lance_a_deja_sa_place(self):
+        """`atboard lourd npm test`, dont le script dit lui aussi `atboard lourd` : il s'attendrait lui-même."""
+        p = self.lancer("sh", "-c", f"{sys.executable} {OUTIL}/bin/atboard lourd echo dedans")
+        self.assertEqual((p.communicate(timeout=20)[0], p.returncode), ("dedans\n", 0))
+        self.assertEqual(len(self.finis()), 1)
+
+    def test_deux_fins_a_la_meme_seconde(self):
+        """Le service de la machine note ce qui ne se note pas seul : à la même seconde, l'un ne cache pas l'autre."""
+        debut = time.time() - 5
+        termines.noter(7, debut, "tests : a", self.ici, 0)
+        termines.noter(8, debut, "tests : b", self.ici)
+        self.assertEqual([x[1] for x in self.finis()], ["Tests · a"])  # un seul à la fois : la même date est le même travail
+        self.regler(2)
+        termines.noter(8, debut, "tests : b", self.ici)
+        self.assertEqual([x[1] for x in self.finis()], ["Tests · b", "Tests · a"])
+
+    def test_chaque_place_a_qui_la_suit(self):
+        self.regler(3)
+        base = f"{self.ici}/lourd"
+        self.assertEqual(lourdes.places(), [(f"{base}.lock", f"{base}.holder"), (f"{base}-2.lock", f"{base}-2.holder"), (f"{base}-3.lock", f"{base}-3.holder")])
+        with mock.patch.object(service.serveur, "ServeurUnix"), mock.patch.object(service.threading, "Thread") as fil, mock.patch.object(commun, "dire"):
+            service.main()
+        self.assertEqual([x.kwargs["args"] for x in fil.call_args_list if x.kwargs["target"] is termines.veiller], lourdes.places())
+
+
+class Plafond(unittest.TestCase):
+    """`[charge] memoire` : ce que `install.sh` pose sur la tranche des agents."""
+
+    GO = 1 << 30
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.appels, self.montre = [], ""
+        self.m = machine.Machine(racine=tmp.name, sortie=lambda texte: None, lancer=self.lancer)
+        self.fichier = f"{installer.SYSTEMD}/{reglages.SLICE}.d/{reglages.PREFIXE}.conf"
+        for nom, valeur in (("CONFIG", "/etc/atboard/projet.toml"), ("MEMOIRE_AGENTS", "")):
+            patch = mock.patch.object(reglages, nom, valeur)
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def lancer(self, cmd, **options):
+        self.appels.append(" ".join(cmd))
+        return 0, self.montre if "show" in cmd else "", ""
+
+    def poser(self, memoire):
+        with mock.patch.object(reglages, "MEMOIRE_AGENTS", memoire):
+            installer._unites(self.m, mock.Mock())
+        return self.m.lire(self.fichier)
+
+    def test_une_taille_ou_une_part_de_la_machine(self):
+        for ecrit, attendu in (("", None), ("6G", ("6144M", "6758M")), ("6144M", ("6144M", "6758M")), ("75%", ("75%", "82%")), ("100%", ("100%", "100%")), ("5%", ("5%", "6%"))):
+            with mock.patch.object(reglages, "MEMOIRE_AGENTS", ecrit):
+                self.assertEqual(rendre.plafond(), attendu, ecrit)
+        for faux in ("6 Go", "0G", "120%", "-1G", "infinity", "6G\nExecStart=/bin/x"):
+            with mock.patch.object(reglages, "MEMOIRE_AGENTS", faux), self.assertRaises(rendre.Erreur, msg=faux):
+                rendre.plafond()
+
+    def test_pose_changee_puis_enlevee(self):
+        self.assertEqual(self.poser("6G").splitlines()[1:], ["[Slice]", "MemoryHigh=6144M", "MemoryMax=6758M"])
+        self.assertIn("systemctl daemon-reload", self.appels)  # systemd l'applique alors à la tranche, sans arrêter personne
+        self.assertIn("MemoryHigh=75%", self.poser("75%"))
+        self.m.retours.clear()
+        self.assertIsNone(self.poser(""))
+        self.assertTrue(self.m.defaire())  # l'installation a échoué plus loin : le plafond d'avant revient
+        self.assertIn("MemoryHigh=75%", self.m.lire(self.fichier))
+        with mock.patch.object(retirer.crochets, "garde_fou_pose", lambda m: None), mock.patch.object(retirer.voisins, "d_ici", list):
+            self.assertEqual(retirer.retirer(self.m), 0)
+        self.assertIsNone(self.m.lire(self.fichier))
+
+    def dire(self, memoire="", installe=True, frein="infinity", **regles):
+        self.montre = f"MemoryHigh={frein}\nMemoryMax=infinity\n"
+        with mock.patch.object(reglages, "MEMOIRE_AGENTS", memoire), mock.patch.object(os, "sysconf", {"SC_PHYS_PAGES": 2 << 20, "SC_PAGE_SIZE": 4096}.get), contextlib.ExitStack() as pile:
+            for nom, valeur in regles.items():
+                pile.enter_context(mock.patch.object(reglages, nom, valeur))
+            return list(verifier.la_charge(self.m, installe))
+
+    def test_la_verification_dit_ce_que_la_machine_portera(self):
+        (_, une), (niveau, frein) = self.dire()
+        self.assertIn("8192 Mo de mémoire", une)
+        self.assertIn("autant de sessions que de tâches et 1 traitement lourd à la fois", une)
+        self.assertEqual((niveau, "rien ne limite la mémoire des agents" in frein), (verifier.NEUTRE, True))
+        self.assertIn("4 sessions de tâche au plus et 3 traitements lourds", self.dire(SESSIONS_MAX=4, LOURDS=3)[0][1])
+
+    def test_le_plafond_demande_est_celui_qui_s_applique(self):
+        self.assertEqual(self.dire("6G", frein=6 * self.GO)[1], (OK, "les agents sont freinés à 6144 Mo"))
+        self.assertEqual(self.dire("75%", frein=6 * self.GO - 4096)[1][0], OK)
+        self.assertEqual(self.dire("6G", installe=False)[1], (verifier.NEUTRE, "les agents seront freinés à 6144 Mo"))
+        for frein, dit in (("infinity", "sans frein"), (3 * self.GO, "freinés à 3072 Mo")):  # un autre plafond passe devant, ou l'installation n'a pas été relancée
+            niveau, texte = self.dire("6G", frein=frein)[1]
+            self.assertEqual((niveau, dit in texte, "6144 Mo" in texte), (ATTENTION, True, True))
+        self.assertEqual(self.dire(frein=3 * self.GO)[1], (OK, "les agents sont freinés à 3072 Mo, posés hors de ces réglages"))
+
+    def test_un_projet_de_plus_partage_la_machine(self):
+        """La même file, au même nombre de places ; le plafond reste à celle qui l'a posé, car la tranche est commune."""
+        ici = {"charge": {"lourds": 2, "sessions": 3, "memoire": "6G"}}
+        with mock.patch.object(projets, "_tous", lambda: [(os.path.realpath(reglages.CONFIG), ici)]):
+            ecrit = projets.reglages_de("jeu", "Jeu", "/srv/jeu", "exemple/jeu")
+        self.assertIn("\n[charge]\nlourds = 2\nsessions = 3\n", ecrit)
+        self.assertNotIn("6G", ecrit)
+
+
+class Sessions(unittest.TestCase):
+    """`[charge] sessions` : la place d'une session de plus."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.ouvertes, self.fermees, self.occupees = {}, [], set()
+        for module, nom, valeur in (
+            (reglages, "SOCK_DIR", f"{tmp.name}/sessions"), (reglages, "REGISTRE", f"{tmp.name}/registre"), (reglages, "SESSIONS_MAX", 2),
+            (suivi, "sessions_tmux", lambda: dict.fromkeys(self.ouvertes, 1)), (depot, "worktrees", lambda: [{"nom": n, "chemin": f"/wt/{n}"} for n in self.ouvertes]),
+            (conversations, "resume", lambda chemin, vivante: self.ouvertes[os.path.basename(chemin)]), (conversations, "endormir", self.endormir),
+        ):  # fmt: skip
+            patch = mock.patch.object(module, nom, valeur)
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def endormir(self, nom, avant):
+        if nom in self.occupees:  # un brouillon, un programme laissé en marche : elle garde sa place
+            return False
+        self.fermees.append(nom)
+        del self.ouvertes[nom]
+        return True
+
+    def ouvrir(self, **sessions):
+        self.ouvertes.update({nom: {"etat": etat, "dernier": dernier} for nom, (etat, dernier) in sessions.items()})
+
+    def faire(self, nom):
+        with contextlib.redirect_stdout(io.StringIO()) as self.dit:
+            return place.faire(nom)
+
+    def test_celle_qui_se_tait_depuis_le_plus_longtemps_laisse_la_sienne(self):
+        self.ouvrir(ancienne=("attend", 100), recente=("attend", 500))
+        self.assertEqual((self.faire("neuve"), self.fermees), ("", ["ancienne"]))
+        self.assertIn("ancienne", self.dit.getvalue())
+        self.assertTrue(registre.reg_read("ancienne")["veille"])
+
+    def test_une_session_qui_travaille_garde_la_sienne(self):
+        self.ouvrir(une=("travaille", 100), deux=("attend", 500))
+        self.assertEqual((self.faire("neuve"), self.fermees), ("", ["deux"]))
+        place.rendre("neuve")
+        self.ouvrir(neuve=("travaille", 900))
+        self.assertIn("2 session(s) au travail, et cette installation en garde 2 à la fois", self.faire("encore"))
+        self.occupees = {"trois"}
+        self.ouvertes = {}
+        self.ouvrir(une=("travaille", 100), trois=("attend", 50))
+        self.assertTrue(self.faire("encore"))
+
+    def test_celle_qui_vient_de_repondre_a_le_temps_de_se_taire(self):
+        """Une session ne se ferme qu'après quelques secondes de silence : la suivante les attend, sans dire au travail un agent qui a fini."""
+        self.ouvrir(une=("attend", time.time()), deux=("travaille", 500))
+        self.occupees = {"une"}
+        with mock.patch.object(place.time, "sleep", side_effect=lambda _: self.occupees.clear()) as attend:
+            self.assertEqual((self.faire("neuve"), self.fermees), ("", ["une"]))
+            place.rendre("neuve")
+            self.ouvrir(neuve=("attend", time.time() - 60))  # celle-là garde sa place depuis longtemps : un brouillon, un programme en marche
+            self.occupees = {"neuve"}
+            self.assertTrue(self.faire("encore"))
+        attend.assert_called_once()
+
+    def test_la_reprendre_ne_compte_pas_deux_fois(self):
+        self.ouvrir(une=("travaille", 100), deux=("travaille", 500))
+        self.assertEqual(self.faire("deux"), "")
+
+    def test_deux_departs_au_meme_instant(self):
+        """Aucune des deux sessions n'existe encore : la première a retenu sa place, la suivante la voit."""
+        self.ouvrir(une=("travaille", 100))
+        self.assertEqual(self.faire("a"), "")
+        self.assertTrue(self.faire("b"))
+        place.rendre("a")  # elle n'est pas partie
+        self.assertEqual(self.faire("b"), "")
+
+    def test_zero_ne_limite_rien(self):
+        self.ouvrir(**{f"t{n}": ("travaille", n) for n in range(9)})
+        with mock.patch.object(reglages, "SESSIONS_MAX", 0):
+            self.assertEqual((self.faire("neuve"), os.path.exists(reglages.SOCK_DIR)), ("", False))
+
+    def test_une_tache_de_trop_ne_part_pas_et_ne_laisse_rien(self):
+        self.ouvrir(une=("travaille", 100), deux=("travaille", 500))
+        with mock.patch.object(lancement, "exiger_programme"), mock.patch.object(lancement, "exiger_crochet"), mock.patch.object(lancement, "launch_hidden") as lance, \
+                mock.patch.object(lancement.worktrees, "create_worktree") as cree:  # fmt: skip
+            for compte in ("principal", "codex"):
+                with self.assertRaisesRegex(lancement.Echec, r"\[charge\] sessions"):
+                    lancement.lancer_tache("neuve", "consigne", compte, "", "")
+        lance.assert_not_called()
+        cree.assert_not_called()
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -6,7 +6,7 @@ de la PR. Le lien (`rejointe`, dans sa fiche) sert à la page, au ménage, et à
 import argparse
 
 from atboard.pr import github
-from atboard.socle import commun, depot
+from atboard.socle import commun, depot, reglages
 from atboard.taches import registre, trouver, worktrees
 
 
@@ -30,7 +30,7 @@ def cmd_rejoindre(argv):
     if github.pr_state(wt["branche"]) == "OPEN":
         commun.die("cette tâche a déjà sa propre PR.")
     # Sa branche va changer de commit : rien de ce qu'elle porte ne doit s'y perdre.
-    if worktrees.dirty_files(path) or depot.git("rev-list", "--count", "origin/main..HEAD", cwd=path, check=False) != "0":
+    if worktrees.dirty_files(path) or depot.git("rev-list", "--count", f"{reglages.ORIGINE}..HEAD", cwd=path, check=False) != "0":
         commun.die("cette tâche a déjà du travail à elle : une PR se rejoint avant de rien changer. Fais-la sur ta branche, ou demande au propriétaire.")
     tete = github.fetch_pr_head(pr)
     if not tete:

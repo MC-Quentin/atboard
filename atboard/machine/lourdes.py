@@ -1,9 +1,12 @@
 """Le verrou des traitements lourds : qui le tient, qui l'attend. Un PROTOCOLE ouvert, que tout script du projet peut suivre.
 
-Sur une machine d'agents, deux compilations à la fois suffisent à tout étouffer. Ce qui pèse (build, tests, contrôle de types…)
-passe donc l'un après l'autre, derrière UN verrou ; la page montre qui le tient, qui l'attend et ce qui vient de finir. L'outil
-ne lance rien sous ce verrou et ne connaît la commande d'aucun projet : il lit trois fichiers, que n'importe quel script peut
-tenir (lisibles du compte qui fait tourner l'outil).
+Sur une petite machine d'agents, deux compilations à la fois suffisent à tout étouffer. Ce qui pèse (build, tests, contrôle de
+types…) passe donc l'un après l'autre derrière un verrou, ou à autant que la machine en porte (`[charge] lourds`) ; la page montre
+qui le tient, qui l'attend et ce qui vient de finir.
+
+Le plus simple : `atboard lourd <commande>` (machine/passage.py) attend son tour, lance la commande et fait tout ce qui suit. Un
+projet n'a rien à écrire. L'outil, lui, ne met rien sous ce verrou de lui-même et ne connaît la commande d'aucun projet : il lit
+trois fichiers, qu'un script peut aussi tenir lui-même (lisibles du compte qui fait tourner l'outil).
 
     reglages.VERROU        le verrou : /run/lock/<préfixe>-heavy.lock (réglage `[chemins] verrou` ; la variable
                            d'environnement HEAVY_LOCK l'emporte, là où l'outil la reçoit)
@@ -33,6 +36,11 @@ Ce que fait un script, dans l'ordre :
    en échec ; 5 pour des tests : aucun n'a tourné). Sans cette ligne, le service note lui-même le traitement, sans résultat,
    quand le processus annoncé finit, et seulement s'il l'a vu : il regarde toutes les 20 s (machine/termines.py).
 
+PLUSIEURS À LA FOIS, si `[charge] lourds` dépasse 1 : une place chacun. La première est le verrou ci-dessus ; la place N est le même
+chemin, « -N » devant son extension (`<préfixe>-heavy-2.lock`, et son `.holder`). Un script qui ne connaît que la première reste juste : il
+n'attend qu'elle. `atboard lourd` prend la première place libre : un seul cherche, celui qui tient le verrou de la file (`.queue` à la place
+de « .lock »), et les autres attendent derrière lui, dans l'ordre où ils sont arrivés.
+
 LE LIBELLÉ est ce que la page affiche, coupé à 40 caractères. Il se lit sans session (/traitements.json) : jamais un secret,
 jamais les mots d'une consigne. Le même d'une fois à l'autre : c'est par libellé que la page apprend la durée habituelle.
 
@@ -49,79 +57,114 @@ Le genre sert à trois choses : comparer une durée à l'habitude (machine/termi
 nommer du même mot le travail que la page signale « hors verrou » quand il tourne à côté (build, types, tests, lint).
 """
 
+import itertools
 import os
 import time
 
 from atboard.machine import processus, rattachement
 from atboard.socle import commun, reglages
 
-# Les genres qu'un libellé peut annoncer, et le nom que la page leur donne.
-GENRES = {"build": "Build", "tests": "Tests", "types": "Types", "lint": "Lint", "dependances": "Dépendances"}
+GENRES = processus.GENRES  # ceux qu'un libellé peut annoncer
+COMMANDE = "lourd"  # celle de l'outil qui fait passer une commande (atboard/commandes.py)
 ENVELOPPES = ("env", "nice", "timeout", "-n")  # devant une commande : `env X=1 nice -n 10 timeout 600 …`
 PATIENTS = ("sleep", "awk", "flock")  # ce qu'un script fait tourner pendant qu'il attend : pas son travail
 CALCUL = 1  # en secondes de processeur, fils finis compris : en dessous, le détenteur n'a encore rien calculé
 LIBELLE = 40
 
 
-def _table():
-    """(le verrou est tenu ?, [pid de ceux qui l'attendent]), lus dans la table des verrous du noyau : le fichier du détenteur,
+def places():
+    """[(verrou, détenteur)], une par traitement admis à la fois. La première est celle que tout script connaît."""
+    base, fin = os.path.splitext(reglages.VERROU)
+    return [(reglages.VERROU, reglages.DETENTEUR), *((f"{base}-{n}{fin}", f"{base}-{n}.holder") for n in range(2, reglages.LOURDS + 1))]
+
+
+def file_d_attente():
+    """Le verrou de ceux qui prendront la première place libre : celui qui le tient cherche, les autres attendent derrière lui."""
+    return os.path.splitext(reglages.VERROU)[0] + ".queue"
+
+
+def _table(chemin):
+    """([pid de qui tient ce verrou], [pid de ceux qui l'attendent]), lus dans la table des verrous du noyau : le fichier du détenteur,
     lui, n'est jamais effacé."""
     try:
-        inode = str(os.stat(reglages.VERROU).st_ino)
+        inode = str(os.stat(chemin).st_ino)
     except OSError:
-        return False, []
-    tenu, attendent = False, []
+        return [], []
+    tenu, attendent = [], []
     for line in commun.lire("/proc/locks", 1 << 20).splitlines():
         fields = line.split()
         bloque = "->" in fields  # « 1: -> FLOCK … » : il attend celui de la ligne d'avant
         fields = [f for f in fields if f != "->"]
-        if len(fields) > 5 and fields[1] == "FLOCK" and fields[5].rsplit(":", 1)[-1] == inode:
-            if not bloque:
-                tenu = True
-            elif fields[4].isdigit():
-                attendent.append(int(fields[4]))
+        if len(fields) > 5 and fields[1] == "FLOCK" and fields[5].rsplit(":", 1)[-1] == inode and fields[4].lstrip("-").isdigit():
+            (attendent if bloque else tenu).append(int(fields[4]))
     return tenu, attendent
 
 
-def verrou_pris():
-    """Quelqu'un tient-il le verrou ?"""
-    return _table()[0]
+def verrou_pris(verrou=None):
+    """Quelqu'un tient-il ce verrou (sans rien dire : celui de la première place) ?"""
+    return bool(_table(verrou or reglages.VERROU)[0])
 
 
-def detenteur():
-    """(pid, prise du verrou, libellé) du dernier preneur ; None s'il ne s'est pas annoncé."""
-    parts = commun.lire(reglages.DETENTEUR).rstrip("\n").split("\t", 2)
+def detenteur(annonce=None):
+    """(pid, prise du verrou, libellé) du dernier preneur de cette place (sans rien dire : la première) ; None s'il ne s'est pas annoncé."""
+    fichier = annonce or reglages.DETENTEUR
+    parts = commun.lire(fichier).rstrip("\n").split("\t", 2)
     try:
-        return int(parts[0]), os.stat(reglages.DETENTEUR).st_mtime, parts[2]
+        return int(parts[0]), os.stat(fichier).st_mtime, parts[2]
     except (ValueError, IndexError, OSError):
         return None
 
 
+def _nue(mots):
+    """Cette ligne de commande, sans ce qui l'enveloppe : ni `env CLE=valeur`, ni `nice -n 10`."""
+    return list(itertools.dropwhile(lambda mot: mot in ENVELOPPES or "=" in mot or mot.isdigit(), mots))
+
+
 def commande(mots):
     """(genre, titre) de l'outil que lance cette ligne de commande, sans ce qui l'enveloppe ; None s'il ne s'y reconnaît pas."""
-    mots = list(mots)
-    while mots and (mots[0] in ENVELOPPES or "=" in mots[0] or mots[0].isdigit()):
-        mots.pop(0)
-    return processus.outil(*processus.programme(mots))
+    return processus.outil(*processus.programme(_nue(mots)))
 
 
 def lourde(libelle):
     """(genre, titre) d'un libellé du verrou : « genre : précision », une ligne de commande, ou un texte affiché tel quel."""
     libelle = " ".join(libelle.split())
-    genre, _, precision = (x.strip() for x in libelle.partition(":"))
-    if genre.lower() in GENRES:
-        nom = GENRES[genre.lower()]
-        return genre.lower(), (f"{nom} · {precision}" if precision else nom)[:LIBELLE]
+    dit = processus.annonce(libelle)
+    if dit:
+        return dit[0], dit[1][:LIBELLE]
     mots = libelle.split()
     # `mon-script npx eslint src` : le script du projet qui passe une commande sous le verrou s'est nommé devant elle.
     return commande(mots) or commande(mots[1:]) or ("autre", libelle[:LIBELLE] or "Tâche lourde")
 
 
-def tache_lourde(procs, fils):
-    """(le traitement qui tient le verrou, les processus à lui) ; (None, ∅) s'il est libre."""
-    if not verrou_pris():
+def dite(args):
+    """(libellé, commande) que donnent ces arguments d'`atboard lourd` : [--quoi LIBELLÉ] [--] commande…. Sans `--quoi`, le genre de ce
+    qu'elle lance, sinon le nom de son programme : jamais sa ligne entière, qui se lirait sans session et peut porter un secret."""
+    args, quoi = list(args), ""
+    if args[:1] == ["--quoi"]:
+        quoi, args = " ".join(args[1:2]), args[2:]
+    elif args and args[0].startswith("--quoi="):
+        quoi, args = args[0].partition("=")[2], args[1:]
+    args = args[1:] if args[:1] == ["--"] else args
+    genre, titre = commande(args) or (None, None)
+    nue = _nue(args)
+    return " ".join(quoi.split()) or (genre if genre in GENRES else titre) or processus.programme(nue)[0] or os.path.basename("".join(nue[:1])), args
+
+
+def taches_lourdes(procs, fils):
+    """([les traitements qui tiennent une place], les processus à eux)."""
+    out, pris = [], set()
+    for verrou, annonce in places():
+        tient, siens = tache_lourde(procs, fils, verrou, annonce)
+        out += [tient] if tient else []
+        pris |= siens
+    return out, pris
+
+
+def tache_lourde(procs, fils, verrou=None, annonce=None):
+    """(le traitement qui tient cette place, les processus à lui) ; (None, ∅) si elle est libre."""
+    if not verrou_pris(verrou):
         return None, set()
-    found = detenteur()
+    found = detenteur(annonce)
     if not found or found[0] not in procs:
         # Tenu sans annonce : celle qui reste, s'il y en a une, est d'un autre, déjà fini. Ni son libellé, ni son heure.
         return rattachement.ligne("autre", "Tâche lourde", None, verrou=True, pids=[], **rattachement.mesure([], procs), **rattachement.appartenance(reglages.MAIN)), set()
@@ -140,19 +183,21 @@ def _demande(pid, procs):
     argv = procs[pid].argv
     if os.path.basename(argv[0] if argv else "") != "flock":
         return pid, argv
-    if reglages.VERROU in argv[1:-1]:  # `flock <verrou> commande…` : ce qu'il lancera suit le verrou
-        suite = argv[argv.index(reglages.VERROU, 1) + 1 :]
+    nomme = next((verrou for verrou, _ in places() if verrou in argv[1:-1]), None)
+    if nomme:  # `flock <verrou> commande…` : ce qu'il lancera suit le verrou
+        suite = argv[argv.index(nomme, 1) + 1 :]
         return pid, suite[1].split() if suite[0] in ("-c", "--command") and suite[1:] else suite
     parent = procs[pid].ppid  # `flock 9` n'est que l'outil d'un script : c'est le script qui attend
     return (parent, procs[parent].argv) if parent in procs else (pid, argv)
 
 
 def en_attente(procs, fils, pris):
-    """Ceux qui attendent leur tour, bloqués sur le verrou : le noyau les nomme. Leur libellé n'est pas encore écrit : c'est
-    celui que les réglages donnent à ce script (`[machine] scripts`), sinon ce que sa ligne de commande dit qu'il lancera
+    """Ceux qui attendent leur tour, bloqués sur le verrou d'une place ou dans la file : le noyau les nomme. Leur libellé n'est pas encore
+    écrit : c'est celui que les réglages donnent à ce script (`[machine] scripts`), sinon ce que sa ligne de commande dit qu'il lancera
     (`mon-script npx eslint src` : ESLint), sinon son nom."""
     out, vus = [], set()
-    for bloque in _table()[1]:
+    cherche, derriere = _table(file_d_attente())
+    for bloque in [*(pid for verrou, _ in places() for pid in _table(verrou)[1]), *cherche, *derriere]:
         if bloque not in procs:
             continue
         pid, mots = _demande(bloque, procs)
@@ -160,7 +205,7 @@ def en_attente(procs, fils, pris):
             continue
         vus.add(pid)
         nom, args = processus.programme(mots)
-        annonce = reglages.SCRIPTS_LOURDS.get(nom or "", "").strip()
+        annonce = dite(args[1:])[0] if args[:1] == [COMMANDE] else reglages.SCRIPTS_LOURDS.get(nom or "", "").strip()
         genre, titre = lourde(annonce) if annonce else processus.outil(nom, args) or commande(args) or ("autre", (nom or procs[pid].nom)[:LIBELLE])
         path = rattachement.dossier(pid, procs, fils)
         out.append(rattachement.ligne(genre, titre, procs[pid].debut, etat="attend", pids=[pid], **rattachement.appartenance(path or reglages.MAIN)))

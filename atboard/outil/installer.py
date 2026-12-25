@@ -47,8 +47,8 @@ def suivre_main(pr):
         if time.monotonic() > fin:
             raise Rate(f"la fusion de #{pr} n'est pas arrivée dans {reglages.MAIN}")
         time.sleep(PAUSE)
-    if version.empreinte("HEAD") != version.empreinte("origin/main"):
-        raise Rate(f"{reglages.MAIN} ne suit pas main")
+    if version.empreinte("HEAD") != version.empreinte(reglages.ORIGINE):
+        raise Rate(f"{reglages.MAIN} ne suit pas {reglages.BRANCHE}")
     if changes := version.modifies():
         raise Rate(f"{changes[0]} est modifié dans {reglages.MAIN} sans être commité")
 
@@ -63,7 +63,7 @@ def programme():
     if relatif.startswith(("/", "-")) or ".." in relatif.split("/") or os.path.islink(chemin):
         raise Rate(f"l'installateur doit être un fichier du dépôt du projet : {relatif}")
     if (depot.essayer("cat-file", "-t", f"HEAD:{relatif}", cwd=reglages.MAIN) or "").strip() != "blob":
-        raise Rate(f"{relatif} n'est pas dans main")
+        raise Rate(f"{relatif} n'est pas dans {reglages.BRANCHE}")
     if depot.essayer("status", "--porcelain", "--", relatif, cwd=reglages.MAIN) != "":
         raise Rate(f"{relatif} est modifié dans {reglages.MAIN} sans être commité")
     return ["bash", chemin] if relatif.endswith(".sh") else [chemin]
@@ -96,7 +96,7 @@ def installer(pr=None):
         except (Rate, RuntimeError, OSError, subprocess.SubprocessError) as exc:
             raison = str(exc) if isinstance(exc, Rate) else f"{type(exc).__name__} : {exc}"[:400]
             commun.dire(f"atboard : installation ratée : {raison}")
-            version.noter("echec", pr=pr, raison=raison, empreinte=version.empreinte("origin/main"))
+            version.noter("echec", pr=pr, raison=raison, empreinte=version.empreinte(reglages.ORIGINE))
             return False
         version.noter("ok", pr=pr)
         return True

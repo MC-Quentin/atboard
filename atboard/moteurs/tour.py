@@ -17,16 +17,19 @@ import tempfile
 import time
 from typing import NamedTuple
 
-from atboard.moteurs import antigravity, boite, codex, ecriture, faits, vibe
+from atboard.moteurs import antigravity, boite, codex, declare, ecriture, faits, vibe
 from atboard.socle import commun, comptes, connecteurs, reglages, systeme
 
 PAS = 0.3  # s entre deux regards à la boîte
 ARRETS = ((0, signal.SIGINT), (8, signal.SIGTERM), (12, signal.SIGKILL))  # (s après la demande, le signal)
 REGLAGES = ("modele", "effort")
 LIGNE_MAX = 32 << 20  # une ligne plus longue est abandonnée : le résultat d'une commande folle ne prend pas la mémoire
-# Dit à l'ouverture d'une tâche : Claude Code lit les règles du dépôt de lui-même, les autres programmes ne lisent pas toutes les leurs.
-REGLES = "Lis d'abord CLAUDE.md et AGENTS.md, s'il y en a : ce sont les règles du projet. "
-TRADUCTEURS = {connecteurs.CHATGPT: codex, connecteurs.MISTRAL: vibe, connecteurs.GEMINI: antigravity}
+TRADUCTEURS = {connecteurs.CHATGPT: codex, connecteurs.MISTRAL: vibe, connecteurs.GEMINI: antigravity}  # et ceux des réglages (declare.py)
+
+
+def regles():
+    """Dit à l'ouverture d'une tâche : Claude Code lit les siennes de lui-même, les autres programmes ne lisent pas toutes celles du dépôt."""
+    return f"Lis d'abord {commun.enumerer(reglages.REGLES)}, s'il y en a : ce sont les règles du projet. " if reglages.REGLES else ""
 
 
 class Demande(NamedTuple):
@@ -43,7 +46,8 @@ class Demande(NamedTuple):
 
 class Session:
     def __init__(self, nom, compte, chemin, neuve=False):
-        self.nom, self.compte, self.traducteur = nom, compte, TRADUCTEURS[comptes.connecteur(compte)]
+        self.nom, self.compte = nom, compte
+        self.traducteur = TRADUCTEURS.get(comptes.connecteur(compte)) or declare.Traducteur(comptes.connecteur(compte))
         session, suite = (None, {}) if neuve else ecriture.derniere(compte, chemin)
         self.conversation = ecriture.Conversation(compte, chemin, session, suite)
         # Ce que la session d'avant avait pris sans avoir eu le temps de le faire : d'abord cela.
@@ -163,7 +167,7 @@ class Session:
                 if not morceau:
                     break
                 *entieres, reste = (reste + morceau).split(b"\n")
-                yield from (ligne for ligne in entieres if ligne)
+                yield from entieres  # les vides aussi : elles séparent les paragraphes de qui répond en clair
                 reste = reste if len(reste) < LIGNE_MAX else b""
             elif self.proc.poll() is not None:  # fini, mais une commande qu'il a laissée derrière lui tient encore sa sortie
                 break

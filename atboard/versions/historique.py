@@ -3,7 +3,7 @@
 import re
 
 from atboard.jetons import releve
-from atboard.socle import commun, depot
+from atboard.socle import commun, depot, reglages
 
 
 def reach(start, parents, stop=()):
@@ -35,7 +35,7 @@ def past_prs(closed, commits, on_main, resume):
         avant = on_main
         if fusion and tete in on_main and parents[fusion]:  # vraie fusion : ce qu'elle a apporté à main
             avant = reach(parents[fusion][0], parents)
-        elif fusion and fusion in on_main and tete not in on_main and pr.get("baseRefName") == "main":
+        elif fusion and fusion in on_main and tete not in on_main and pr.get("baseRefName") == reglages.BRANCHE:
             by_sha[fusion]["f"] = tete
         close = commun.epoch(pr.get("mergedAt") or pr.get("closedAt"))
         out.append({"numero": pr["number"], "titre": pr["title"], "nom": pr["headRefName"], "etat": pr["state"], "tete": tete,

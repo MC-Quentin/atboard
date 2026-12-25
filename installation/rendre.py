@@ -29,7 +29,7 @@ import urllib.parse
 ICI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(ICI))
 
-from atboard.socle import reglages  # noqa: E402
+from atboard.socle import connecteurs, reglages  # noqa: E402
 
 # Celui des lanceurs de bin/ (leur première ligne) : les unités ne dépendent du PATH de personne.
 PYTHON = "/usr/bin/python3"
@@ -49,6 +49,7 @@ PAGE_ENV = reglages.PAGE_ENV
 CERTBOT = "/etc/letsencrypt/live/{hote}/{fichier}"
 BOUCLAGE = ("127.0.0.0/8", "::1")
 CHEMIN_SYSTEME = ("/usr/local/bin", "/usr/bin", "/bin")
+MO = {"M": 1, "G": 1 << 10, "T": 1 << 20}
 
 
 class Erreur(Exception):
@@ -149,11 +150,12 @@ def _bouclage(adresse):
     return ipaddress.ip_network(adresse, strict=False).is_loopback
 
 
-def _chemin_des_unites():
-    """Le PATH des unités qui lancent Claude Code, Codex ou `gh` : celui du système, précédé des dossiers que nomment les
-    réglages (`[outils] codex`, `claude`). Rien n'est cherché sur la machine : un Codex posé ailleurs (avec son Node) se
-    dit dans les réglages, et installation/prerequis.py le rappelle."""
-    dossiers = [_chemin("`[outils]`", os.path.dirname(programme)) for programme in (reglages.CODEX, reglages.CLAUDE) if programme and os.path.isabs(programme)]
+def chemin_des_unites():
+    """Le PATH des unités qui lancent un agent ou `gh` : celui du système, précédé des dossiers que nomment les réglages (`[outils]`,
+    `[connecteurs.<nom>] programme`). Un programme que les réglages ne nomment pas se lance avec le sien (`systeme.env_agent`) ; s'il
+    est là où aucun service ne le cherche, installation/prerequis.py le dit."""
+    nommes = [*reglages.PROGRAMMES.values(), *(c.programme for c in connecteurs.CONNECTEURS.values() if c.lignes)]
+    dossiers = [_chemin("`[outils]`", os.path.dirname(programme)) for programme in nommes if os.path.isabs(programme)]
     return ":".join(dict.fromkeys([*dossiers, *CHEMIN_SYSTEME]))
 
 
@@ -163,6 +165,14 @@ def _sous_run(socket):
     if not dossier.startswith("/run/") or "/" in dossier[5:]:
         raise Erreur(f"la socket d'un service vit dans un dossier de /run : {socket}")
     return dossier[5:]
+
+
+def _heure(nom):
+    """« 04:30 », telle que systemd la lit ; refusée si elle ne se lit pas, car un minuteur sans heure ne partirait jamais."""
+    dite = reglages.HORAIRES[nom].strip()
+    if not re.fullmatch(r"([01]?\d|2[0-3]):[0-5]\d", dite):
+        raise Erreur(f"`[horaires] {nom}` : « {dite} » n'est pas une heure (« 04:30 »)")
+    return dite.zfill(5)
 
 
 def traits():
@@ -178,9 +188,10 @@ def valeurs_des_unites():
         raise Erreur(f"« {FUSEAU} » n'est pas un fuseau horaire")
     return {
         "PREFIXE": reglages.PREFIXE,
-        "HOTE": _hote(reglages.ORIGINE_PAGE, "`[projet] domaine`")[0],
+        "HOTE": _hote(reglages.ORIGINE_PAGE, "l'adresse de la page (`[projet] domaine`, `[page] hote`)")[0],
         "CONFIG": _chemin("le fichier de réglages", os.path.abspath(reglages.CONFIG)),
         "DEPOT": _chemin("`[projet] depot`", reglages.MAIN),
+        "BRANCHE": reglages.BRANCHE,
         "DOMICILE": _chemin("`[machine] domicile`", reglages.DOMICILE),
         "COMMANDE": _chemin("`[outils] commande`", reglages.ATBOARD),
         "LIBEXEC": _chemin("`[chemins] libexec`", reglages.LIBEXEC),
@@ -193,9 +204,13 @@ def valeurs_des_unites():
         "RUN_PAGE": _sous_run(reglages.SOCKET_PAGE),
         "RUN_MACHINE": _sous_run(reglages.SOCKET_MACHINE),
         "RC_DIR": _chemin("`[chemins] rc`", reglages.RC_DIR),
+        "RC_ETEINTS": _chemin("`[chemins] etat`", reglages.RC_ETEINTS),
         "PAGE_ENV": _chemin("le fichier d'environnement de la page", PAGE_ENV),
-        "CHEMIN": _chemin_des_unites(),
+        "CHEMIN": chemin_des_unites(),
+        "DELAI_RELECTURE": reglages.RELECTURE_DELAI + 300,  # s : le relecteur, puis de quoi publier ce qu'il a dit
+        "DELAI_NUIT": reglages.RELECTURE_NUIT_DELAI + 300,
         "FUSEAU": f" {FUSEAU}" if FUSEAU else "",
+        **{f"HEURE_{nom.upper()}": _heure(nom) for nom in reglages.HORAIRES},
     }
 
 
@@ -263,6 +278,34 @@ def unites():
     return rendues
 
 
+def plafond():
+    """(frein, limite) de la mémoire des agents, tels que systemd les lit, ou None si les réglages n'en posent pas (`[charge] memoire`). Au
+    frein, le noyau les ralentit et leur reprend ce qu'il peut ; à la limite, un dixième plus haut, il arrête ce qui dépasse."""
+    if not reglages.MEMOIRE_AGENTS:
+        return None
+    lue = re.fullmatch(r"([1-9]\d{0,6})([MGT%])", reglages.MEMOIRE_AGENTS)
+    if not lue or lue[2] == "%" and int(lue[1]) > 100:
+        raise Erreur(f"`[charge] memoire` : « {reglages.MEMOIRE_AGENTS} » n'est ni une taille (« 6G », « 6144M ») ni une part de la machine (« 75% »)")
+    if lue[2] == "%":
+        part = int(lue[1])
+        return f"{part}%", f"{min(100, part + max(1, part // 10))}%"
+    mo = int(lue[1]) * MO[lue[2]]
+    return f"{mo}M", f"{mo + mo // 10}M"
+
+
+def fichier_du_plafond():
+    """Où systemd le lit, dans le dossier des unités : un ajout à la tranche des agents, au nom de cette installation."""
+    return f"{reglages.SLICE}.d/{reglages.PREFIXE}.conf"
+
+
+def tranche():
+    """{nom : texte} de ce que cette installation ajoute à la tranche des agents : leur plafond, ou rien."""
+    pose = plafond()
+    if not pose:
+        return {}
+    return {fichier_du_plafond(): f"# Posé par l'installation « {reglages.PREFIXE} » d'Atboard : [charge] memoire, dans ses réglages.\n[Slice]\nMemoryHigh={pose[0]}\nMemoryMax={pose[1]}\n"}
+
+
 def pages():
     """{nom du fichier : son texte} des pages de secours que nginx sert quand le service ne répond pas."""
     return {os.path.basename(chemin): rendre(_lire(chemin), valeurs_des_pages(), traits(), f"pages/{os.path.basename(chemin)}") for chemin in sorted(glob.glob(f"{ICI}/pages/*.html"))}
@@ -280,7 +323,7 @@ def site():
 
 def ecrire(sortie, avec_nginx=False, **nginx_ou):
     """Rend tout dans ce dossier (systemd/, pages/, et nginx.conf s'il est demandé) ; les chemins écrits."""
-    rendus = {**{f"systemd/{nom}": texte for nom, texte in unites().items()}, **{f"pages/{nom}": texte for nom, texte in pages().items()}}
+    rendus = {**{f"systemd/{nom}": texte for nom, texte in {**unites(), **tranche()}.items()}, **{f"pages/{nom}": texte for nom, texte in pages().items()}}
     if avec_nginx:
         rendus["nginx.conf"] = nginx(**nginx_ou)
     for relatif, texte in rendus.items():
@@ -303,7 +346,7 @@ def main(argv=None):
     a = p.parse_args(argv)
     try:
         if a.lister or not a.sortie:
-            print("\n".join([*(f"systemd/{nom}" for nom in unites()), *(f"pages/{nom}" for nom in pages()), *(["nginx.conf"] if a.nginx else [])]))
+            print("\n".join([*(f"systemd/{nom}" for nom in (*unites(), *tranche())), *(f"pages/{nom}" for nom in pages()), *(["nginx.conf"] if a.nginx else [])]))
             return 0
         for relatif in ecrire(a.sortie, a.nginx, pages=a.pages, journaux=a.journaux, cache=a.cache):
             print(os.path.join(a.sortie, relatif))

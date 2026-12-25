@@ -511,18 +511,22 @@ class PointQuotidien(Discord):
                 "machine": {"memoire_disponible_Go": 6.4, "memoire_totale_Go": 15.6, "disque_occupe_pct": 61, "charge_1_5_15": ["0.1", "0.2", "0.3"]}, "quotas": {"claude": {}},
                 "consommation_hier": {"jour": "2030-01-14", "claude": {"Principal (Claude Max)": {"cout_usd_api": 12.4}}}}  # fmt: skip
 
-    def test_les_faits_tels_quels_quand_claude_ne_rend_rien(self):
+    def test_les_faits_tels_quels_quand_personne_ne_les_met_en_forme(self):
         texte = brief.brut(self.faits())
         for attendu in ("1 PR en cours, 1 tâche(s) sans PR", "- #7 Un titre — CI ✓ — accord explicite", "1 commit(s) en 24 h, 2 fichier(s) non commité(s)",
                         "6.4 Go libres sur 15.6, disque 61 %.", "Principal (Claude Max) 12 $"):  # fmt: skip
             self.assertIn(attendu, texte)
         couts = {"A": {"cout_usd_api": 12.4, "cout_inconnu": ["neuf"]}, "B": {"cout_usd_api": None, "cout_inconnu": ["neuf"], "jetons_traites": 58_000_000}}
         self.assertIn("A plus de 12 $, B 58 M jetons.", brief.brut({**self.faits(), "consommation_hier": {"claude": couts}}))
+        self.assertIn("(équivalent API) : Gem (Pro) 3 M jetons.", brief.brut({**self.faits(), "consommation_hier": {"claude": {}, "autres": {"Gem (Pro)": {"requetes": 4, "jetons_traites": 3_100_000}}}}))
         self.assertIn("2 processus tué(s) faute de mémoire", brief.brut({**self.faits(), "machine": {**self.faits()["machine"], "processus_tues_faute_de_memoire_24h": 2}}))
 
     def test_claude_met_en_forme_pour_le_compte_par_defaut(self):
-        regler(self, PROJET="Mon projet", CLAUDE="/chemin/de/claude", MODELES={**reglages.MODELES, DEFAUT: ("opus", "sonnet")})
+        regler(self, PROJET="Mon projet", MODELES={**reglages.MODELES, DEFAUT: ("opus", "sonnet")})
         rendu = mock.Mock(returncode=0, stderr="", stdout=json.dumps({"result": " **Chez les agents** : rien. ", "usage": {"input_tokens": 9}, "modelUsage": {}, "total_cost_usd": 0.01}))
+        la = mock.patch.object(brief.systeme, "programme", lambda voulu: "/chemin/de/claude" if voulu == "claude" else None)
+        la.start()
+        self.addCleanup(la.stop)
         with mock.patch.object(brief.subprocess, "run", return_value=rendu) as lance, mock.patch.object(brief.systeme, "claude_env", lambda compte: {"COMPTE": compte}), mock.patch.object(sys, "argv", ["brief"]):
             self.assertEqual(brief.rediger(self.faits()), "**Chez les agents** : rien.")
         (commande,), options = lance.call_args

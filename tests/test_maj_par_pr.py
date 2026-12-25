@@ -109,7 +109,7 @@ class ParPR(test_sans_pr.SansPR):
         if self.panne:
             raise RuntimeError(self.panne)
         if methode == "POST":
-            self.prs.insert(0, self.pr(20 + len(self.prs), champs["head"], title=champs["title"]))
+            self.prs.insert(0, self.pr(20 + len(self.prs), champs["head"], title=champs["title"], baseRefName=champs["base"]))
         else:
             next(x for x in self.prs if adresse.endswith(f"/{x['number']}")).update(title=champs["title"])
 
@@ -154,6 +154,24 @@ class Preparer(ParPR):
         for attendu in ("de la 0.1.0 à la 0.2.0", V1, V2, "### 0.2.0", "- Trier par date ([#12](https://redirect.github.com/Exemple/atboard/pull/12))"):
             self.assertIn(attendu, champs["body"])
         self.assertNotIn("### 0.1.0", champs["body"])  # déjà en service
+
+    def test_elle_vise_la_branche_principale_que_disent_les_reglages(self):
+        self.git("branch", "-q", "-m", "main", "trunk")
+        self.git("push", "-q", "origin", "trunk")
+        self.git("--git-dir", f"{self.tmp}/github", "symbolic-ref", "HEAD", "refs/heads/trunk")  # sa branche par défaut : l'autre peut partir
+        self.git("push", "-q", "origin", ":main")
+        self.remplacer(reglages, "BRANCHE", "trunk")
+        self.remplacer(reglages, "ORIGINE", "origin/trunk")
+        self.assertEqual((self.dit()["etat"], self.dit()["fixee"]), ("possible", "0.1.0"))
+        self.assertIsNone(self.toucher())
+        self.assertEqual((self.demandes[-1][2]["base"], self.branches()), ("trunk", ["mise-a-jour-atboard-0.2.0", "trunk"]))
+        self.prs[0].update(statusCheckRollup=VERTE, mergeable="CONFLICTING")
+        vu, ouverte = self.dit(), {"pr": self.prs[0], "version": "0.2.0"}
+        self.assertEqual((vu["pr"]["numero"], vu["raison"]), (20, "sa branche est en conflit avec trunk"))
+        consigne = maj_par_pr._consigne(ouverte, vu["raison"])
+        self.assertTrue("`origin/trunk` à intégrer" in consigne and "jamais sur trunk" in consigne and "main" not in consigne.split())
+        self.prs[0]["baseRefName"] = "main"  # une branche comme une autre, ici
+        self.assertEqual(self.dit()["etat"], "possible")
 
     def test_un_second_toucher_y_mene(self):
         self.assertIsNone(self.toucher())

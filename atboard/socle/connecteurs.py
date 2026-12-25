@@ -1,14 +1,28 @@
 """Les connecteurs : les programmes d'agents que l'outil sait faire travailler, et les comptes qu'une installation leur donne.
 
-Quatre connecteurs, un programme officiel chacun. Un compte = un DOSSIER de ce programme, que son propriétaire a connecté
-lui-même : le premier compte d'un connecteur prend le dossier du programme, chaque autre a le sien. L'outil dit au programme
-lequel prendre (`variable`) ; il n'en lit, n'en copie et n'y écrit jamais un identifiant.
+Quatre sont connus d'avance, un programme officiel chacun ; une installation en déclare d'autres dans ses réglages
+(`[connecteurs.<nom>]`, `declarer`). Aucun n'est obligatoire et aucun ne passe devant : une installation a les comptes qu'elle
+écrit, d'un seul connecteur ou de plusieurs. Un compte = un DOSSIER de ce programme, que son propriétaire a connecté lui-même : le
+premier compte d'un connecteur prend le dossier du programme, chaque autre a le sien. L'outil dit au programme lequel prendre
+(`variable`) ; il n'en lit, n'en copie et n'y écrit jamais un identifiant.
 
-Ce module ne lit rien de la machine : `lire` rend les comptes de réglages déjà lus. Les réglages du processus sont dans
-reglages.py, ce qui se demande d'un compte dans comptes.py."""
+`lire` rend les comptes de réglages déjà lus. Les réglages du processus sont dans reglages.py, ce qui se demande d'un compte dans
+comptes.py."""
 
+import glob
 import re
+import shutil
 from typing import NamedTuple
+
+
+class Lignes(NamedTuple):
+    """Ce qu'on dit au programme d'un connecteur déclaré : ses arguments, pour chacune des trois choses qu'on lui demande."""
+
+    commencer: tuple  # le premier message d'une tâche
+    reprendre: tuple  # les suivants ; vide : ce programme n'a pas de mémoire, chaque message repart de zéro
+    relire: tuple  # lire sans rien changer ; vide : ses comptes ne relisent pas
+    fil: re.Pattern | None  # ce qui reconnaît, dans ce qu'il écrit, l'identifiant de sa conversation ; None : il s'en passe
+    connexion: str  # ce que son propriétaire tape pour s'y connecter
 
 
 class Connecteur(NamedTuple):
@@ -19,19 +33,26 @@ class Connecteur(NamedTuple):
     natif: str  # celui qu'il prend de lui-même, sous le dossier personnel
     habituels: tuple  # où il se pose d'habitude, sous le dossier personnel : le PATH d'un service ne connaît pas ces endroits
     installer: str  # la page de son éditeur qui dit comment l'installer
+    lignes: Lignes | None = None  # un connecteur déclaré ; None : l'outil sait lui parler
 
 
 CLAUDE, CHATGPT, MISTRAL, GEMINI = "claude", "chatgpt", "mistral", "gemini"
+
+
+def _par_npm(programme):
+    """Où se pose un programme que l'on installe avec npm, selon ce qui gère Node sur la machine."""
+    return (f".nvm/versions/node/*/bin/{programme}", f".local/bin/{programme}", f".npm-global/bin/{programme}", f".volta/bin/{programme}", f".bun/bin/{programme}")
+
+
 CONNECTEURS = {
-    CLAUDE: Connecteur("Claude", "claude", "Claude Code", "CLAUDE_CONFIG_DIR", ".claude", (".local/bin/claude",), "https://code.claude.com/docs"),
-    CHATGPT: Connecteur("ChatGPT", "codex", "Codex", "CODEX_HOME", ".codex",
-                        (".nvm/versions/node/*/bin/codex", ".local/bin/codex", ".npm-global/bin/codex", ".volta/bin/codex", ".bun/bin/codex"), "https://developers.openai.com/codex"),
+    CLAUDE: Connecteur("Claude", "claude", "Claude Code", "CLAUDE_CONFIG_DIR", ".claude", (".local/bin/claude", *_par_npm("claude")), "https://code.claude.com/docs"),
+    CHATGPT: Connecteur("ChatGPT", "codex", "Codex", "CODEX_HOME", ".codex", _par_npm("codex"), "https://developers.openai.com/codex"),
     MISTRAL: Connecteur("Mistral", "vibe", "Vibe", "VIBE_HOME", ".vibe", (".local/bin/vibe",), "https://docs.mistral.ai/mistral-vibe"),
     # Antigravity n'a pas de variable pour son dossier : un second compte a son propre dossier personnel (comptes.py, `env`).
     GEMINI: Connecteur("Gemini", "agy", "Antigravity", "HOME", ".gemini", (".local/bin/agy",), "https://antigravity.google/docs"),
 }  # fmt: skip
 
-NOM_RE = re.compile(r"[a-z][a-z0-9]{0,20}")  # l'identifiant d'un compte
+NOM_RE = re.compile(r"[a-z][a-z0-9]{0,20}")  # l'identifiant d'un compte, ou d'un connecteur déclaré
 SIGLE_RE = re.compile(r"[^\W_]{1,3}")  # trois lettres ou chiffres au plus : « Cp1 »
 CODEX, GITHUB = "codex", "github"  # le compte ChatGPT de `[codex]` ; GitHub, qui n'est pas un agent
 PRUDENTE, TOTALE = "prudente", "totale"
@@ -55,6 +76,102 @@ class Compte(NamedTuple):
 
 def _texte(valeur, long=40):
     return " ".join(str(valeur).split())[:long] if isinstance(valeur, str) else ""
+
+
+# ── Les programmes ────────────────────────────────────────────────────────────────────────────
+
+
+def _numeros(chemin):
+    """Les nombres d'un chemin : « node/v22.4.0 » se range après « node/v9.11.2 », pas avant."""
+    return [int(n) for n in re.findall(r"\d+", chemin)]
+
+
+def chercher(voulu, regle, domicile, chemin=None):
+    """Le programme de ce connecteur, ou None s'il n'est pas sur cette machine : tout ce qui s'en sert doit savoir s'en passer.
+    Celui des réglages s'il y en a un ; sinon celui du PATH ; sinon le plus récent des endroits où il se pose d'habitude. `chemin` : un
+    autre PATH que celui de ce processus."""
+    if regle:
+        return shutil.which(regle, path=chemin)  # un nom ou un chemin ; None s'il ne mène à aucun programme
+    connu = CONNECTEURS[voulu]
+    trouve = shutil.which(connu.programme, path=chemin)
+    if trouve:
+        return trouve
+    for motif in connu.habituels:
+        for chemin in sorted(glob.glob(f"{domicile}/{motif}"), key=_numeros, reverse=True):
+            if shutil.which(chemin):
+                return chemin
+    return None
+
+
+CHAMP = re.compile(r"\{(message|modele|effort|fil|tache|dossier)\}")  # ce que l'outil remplit dans une ligne
+
+
+def arguments(ligne, **valeurs):
+    """Les arguments d'une ligne, remplis. Celui dont la valeur manque s'en va, avec l'option qui l'annonce : sans modèle choisi,
+    `"--model", "{modele}"` ne laisse ni l'un ni l'autre."""
+    out, annonce = [], False  # `annonce` : le dernier argument mis est une option, qui attend celui-ci
+    for arg in ligne:
+        champs = CHAMP.findall(arg)
+        if all(valeurs.get(champ) for champ in champs):
+            out.append(CHAMP.sub(lambda m: str(valeurs[m[1]]), arg))
+            annonce = arg.startswith("-") and not champs
+        else:
+            if annonce and CHAMP.fullmatch(arg):
+                out.pop()
+            annonce = False
+    return out
+
+
+def _ligne(dits):
+    return tuple(x for x in dits if isinstance(x, str)) if isinstance(dits, list) else ()
+
+
+def _declare(nom, declare):
+    """Le connecteur que décrit cette table ; ValueError : ce qui lui manque pour servir."""
+    if not NOM_RE.fullmatch(nom) or nom in (*CONNECTEURS, CODEX, GITHUB):
+        raise ValueError("ce nom est pris, ou n'est pas une minuscule suivie de minuscules ou de chiffres")
+    programme, fil = declare.get("programme"), declare.get("fil") or ""
+    if not isinstance(programme, str) or not programme.strip():
+        raise ValueError("il lui faut `programme`, la commande à lancer")
+    lignes = {"commencer": _ligne(declare.get("commencer")), "reprendre": _ligne(declare.get("reprendre")), "relire": _ligne(declare.get("relire"))}
+    if not lignes["commencer"]:
+        raise ValueError("il lui faut `commencer`, les arguments du premier message")
+    sans = [cle for cle, ligne in lignes.items() if ligne and not any("{message}" in arg for arg in ligne)]
+    if sans:
+        raise ValueError(f"`{sans[0]}` doit contenir {{message}}, là où va ce qu'on lui dit")
+    try:
+        motif = re.compile(fil) if isinstance(fil, str) and fil else None
+    except re.error as exc:
+        raise ValueError(f"`fil` n'est pas une expression régulière : {exc}") from None
+    if motif and not motif.groups:
+        raise ValueError("`fil` doit avoir un groupe, l'identifiant de la conversation : 'session: (\\S+)'")
+    if not motif and any("{fil}" in arg for arg in lignes["reprendre"]):
+        raise ValueError("`reprendre` demande {fil} : dis dans `fil` comment le reconnaître dans ce que le programme écrit")
+    affiche = _texte(declare.get("nom")) or nom.capitalize()
+    dossier = _texte(declare.get("dossier"), 200).strip("/") or f".{nom}"
+    installer = _texte(declare.get("installer"), 300)
+    return Connecteur(affiche, programme.strip(), _texte(declare.get("agent")) or affiche, _texte(declare.get("variable"), 80) or "HOME", dossier, (f".local/bin/{programme.strip()}",),
+                      installer if installer.startswith("https://") else "", Lignes(**lignes, fil=motif, connexion=_texte(declare.get("connexion"), 200)))  # fmt: skip
+
+
+def declarer(ecrits):
+    """Ajoute aux connecteurs ceux des réglages (`[connecteurs.<nom>]`). Rend {nom: pourquoi} de ceux qui ne peuvent pas servir."""
+    refus = {}
+    for nom, declare in ecrits.items():
+        try:
+            CONNECTEURS[nom] = _declare(nom, declare if isinstance(declare, dict) else {})
+        except ValueError as exc:
+            refus[nom] = str(exc)
+    return refus
+
+
+def peut_relire(voulu):
+    """Ses comptes savent-ils lire sans rien changer ? Un connecteur déclaré le dit par sa ligne `relire`."""
+    lignes = CONNECTEURS[voulu].lignes
+    return lignes is None or bool(lignes.relire)
+
+
+# ── Les comptes ───────────────────────────────────────────────────────────────────────────────
 
 
 def sigle_valide(texte):
@@ -105,18 +222,16 @@ def _compte(ident, ecrit, connecteur, dossier, source, retouche, pris):
 
 
 def lire(ecrits, codex, poses, domicile):
-    """{identifiant: Compte}, ceux de Claude d'abord. `ecrits` : `[comptes.<nom>]` ; `codex` : la section `[codex]` si elle sert,
-    sinon None ; `poses` : ce que la page a ajouté ({"comptes": {identifiant: …}, "retouches": {dossier: {nom, sigle, defaut}}}).
+    """{identifiant: Compte}, dans l'ordre où ils sont écrits. `ecrits` : `[comptes.<nom>]` ; `codex` : la section `[codex]` si elle
+    sert, sinon None ; `poses` : ce que la page a ajouté ({"comptes": {identifiant: …}, "retouches": {dossier: {nom, sigle, defaut}}}).
 
-    Le fichier passe devant la page : un compte ajouté qui prendrait son identifiant ou son dossier est ignoré. Un nom, un sigle ou
-    un défaut changé dans la page passe devant celui du fichier : c'est le dernier que le propriétaire a dit. Il est rangé par DOSSIER, car
-    deux projets d'une même page peuvent nommer autrement le même compte."""
+    Aucun compte n'est ajouté à ceux-là : une installation qui n'a que Gemini n'a que lui. Le fichier passe devant la page : un compte
+    ajouté qui prendrait son identifiant ou son dossier est ignoré. Un nom, un sigle ou un défaut changé dans la page passe devant celui
+    du fichier : c'est le dernier que le propriétaire a dit. Il est rangé par DOSSIER, car deux projets d'une même page peuvent nommer
+    autrement le même compte."""
     retouches = poses.get("retouches") if isinstance(poses.get("retouches"), dict) else {}
     ajoutes = poses.get("comptes") if isinstance(poses.get("comptes"), dict) else {}
     lus = [(ident, x, "fichier") for ident, x in ecrits.items() if isinstance(x, dict) and NOM_RE.fullmatch(ident) and ident not in (CODEX, GITHUB) and x.get("connecteur", CLAUDE) in CONNECTEURS]
-    if not any(x.get("connecteur", CLAUDE) == CLAUDE for _, x, _ in lus):  # l'outil en veut un ; il ne prend le nom d'aucun autre
-        pris = {*(ident for ident, _, _ in lus), *map(str, ajoutes)}
-        lus.insert(0, (next(i for i in ("principal", "claude", *(f"claude{n}" for n in range(2, 100))) if i not in pris), {}, "fichier"))
     if codex is not None:
         lus.append((CODEX, {"nom": "ChatGPT", "sigle": "GPT", **codex, "connecteur": CHATGPT, "dossier": f"{domicile}/{CONNECTEURS[CHATGPT].natif}"}, "fichier"))
     lus += [(ident, x, "page") for ident, x in ajoutes.items() if isinstance(x, dict) and NOM_RE.fullmatch(str(ident)) and ident not in (CODEX, GITHUB) and x.get("connecteur") in CONNECTEURS]
@@ -134,4 +249,4 @@ def lire(ecrits, codex, poses, domicile):
         retouche = retouches.get(dossier) if isinstance(retouches.get(dossier), dict) else {}
         out[ident] = _compte(ident, x, connecteur, dossier, source, retouche, pris)
         pris.append(out[ident].sigle)
-    return dict(sorted(out.items(), key=lambda c: c[1].connecteur != CLAUDE))
+    return out

@@ -18,8 +18,8 @@ def _git(*args, entree=None, env=None, delai=60):
 
 def _mots(tete, titre):
     """(le message, l'environnement de son auteur) : celui du commit s'il est seul, sinon le nom de la tâche et la liste des siens."""
-    seuls = depot.brut("log", "--reverse", "--no-merges", "--format=%s", f"origin/main..{tete}").splitlines()
-    dernier = depot.brut("log", "-1", "--no-merges", "--format=%an%x1f%ae%x1f%B", f"origin/main..{tete}")
+    seuls = depot.brut("log", "--reverse", "--no-merges", "--format=%s", f"{reglages.ORIGINE}..{tete}").splitlines()
+    dernier = depot.brut("log", "-1", "--no-merges", "--format=%an%x1f%ae%x1f%B", f"{reglages.ORIGINE}..{tete}")
     if not dernier.strip():
         return None, None
     nom, mel, corps = dernier.split("\x1f", 2)
@@ -29,16 +29,16 @@ def _mots(tete, titre):
 
 def _commit(tete, titre):
     """(le commit à poser sur main, None), ou (None, pourquoi pas)."""
-    main = depot.brut("rev-parse", "origin/main").strip()
+    main = depot.brut("rev-parse", reglages.ORIGINE).strip()
     fait = _git("merge-tree", "--write-tree", "--name-only", "--no-messages", "-z", main, tete)
     if fait.returncode not in (0, 1):
         raise RuntimeError(f"git merge-tree : {fait.stderr.strip()[-300:]}")
     arbre, *fichiers = [x for x in fait.stdout.split("\0") if x]
     if fait.returncode:
-        return None, f"conflit avec main ({', '.join(dict.fromkeys(fichiers))[:200]}) : demande à l'agent d'intégrer main dans sa branche"
+        return None, f"conflit avec {reglages.BRANCHE} ({', '.join(dict.fromkeys(fichiers))[:200]}) : demande à l'agent d'intégrer {reglages.BRANCHE} dans sa branche"
     message, qui = _mots(tete, titre)
     if not message or arbre == depot.brut("rev-parse", f"{main}^{{tree}}").strip():
-        return None, "main contient déjà ce changement"
+        return None, f"{reglages.BRANCHE} contient déjà ce changement"
     fait = _git("commit-tree", arbre, "-p", main, entree=message, env=qui)
     if fait.returncode:
         raise RuntimeError(f"git commit-tree : {fait.stderr.strip()[-300:]}")
@@ -80,7 +80,7 @@ def poser(nom, tete):
     # La branche poussée part du même geste, ou rien ne part : restée sur GitHub, elle passerait pour un travail en cours. Le bail :
     # un commit arrivé dessus à l'instant fait tout refuser.
     menage = [f"--force-with-lease=refs/heads/{branche}:{distante}", f":refs/heads/{branche}"] if poussee else []
-    fait = _git("push", "--atomic", *menage[:1], "origin", f"{commit}:refs/heads/main", *menage[1:], delai=120)
+    fait = _git("push", "--atomic", *menage[:1], "origin", f"{commit}:refs/heads/{reglages.BRANCHE}", *menage[1:], delai=120)
     if fait.returncode:
         return None, f"GitHub a refusé, rien n'est parti : {(fait.stderr or fait.stdout).strip()[-300:]}"
     registre.reg_write(nom, {"nom": nom, "posee": {"tete": ici, "commit": commit, "date": commun.now_iso()}})

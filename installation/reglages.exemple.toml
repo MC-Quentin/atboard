@@ -1,7 +1,8 @@
 # Les réglages d'UNE installation d'Atboard : un projet, sur une machine.
 #
 # À copier dans /etc/atboard/<nom>.toml (un fichier par projet), puis :
-#     sudo ./install.sh --config /etc/atboard/<nom>.toml --a-blanc      dit ce qui serait fait, sans rien écrire
+#     sudo ./install.sh --config /etc/atboard/<nom>.toml --verifier     essaie la machine, sans rien poser
+#     sudo ./install.sh --config /etc/atboard/<nom>.toml --a-blanc      dit chaque geste qui serait fait, sans rien écrire
 #     sudo ./install.sh --config /etc/atboard/<nom>.toml [--nginx]
 #
 # Seul le début est à remplir. Chaque ligne « #cle = valeur » montre la valeur par défaut d'un réglage : n'enlève son
@@ -17,20 +18,24 @@
 
 [projet]
 nom = "Projet"                # le nom que la page affiche
-depot = "/srv/projet"         # l'arbre principal du dépôt git du projet, sur `main` : Atboard le ramène sur origin/main
-domaine = "example.org"       # la page est TOUJOURS à https://dev.<domaine> ; son DNS et son certificat sont à ta charge
+depot = "/srv/projet"         # l'arbre principal du dépôt git du projet, sur sa branche principale : Atboard l'y tient à jour
+domaine = "example.org"       # la page est à https://dev.<domaine> (ou à `[page] hote`) ; son DNS et son certificat sont à ta charge
 # Où naissent les worktrees des tâches, un dossier par tâche.
 #worktrees = "/srv/projet-worktrees"
 # « compte/depot » sur GitHub. Vide : `gh` le lit dans l'adresse d'`origin`, et install.sh dit ce qu'il y trouve.
 #github = ""
+# La branche principale du dépôt, d'où partent les tâches et où reviennent leurs PR : "master", "trunk"…
+#branche = "main"
+# Où le dépôt écrit ses règles pour les agents : ce qu'une tâche et une relecture lisent d'abord, s'ils y sont.
+#regles = ["AGENTS.md", "CLAUDE.md", "GEMINI.md"]
 
-# Un compte = un abonnement (Claude, ChatGPT, Mistral, Gemini) et le dossier où son programme range ce qui est à lui. Le premier
-# écrit est celui par défaut ; son nom : une minuscule, puis des minuscules ou des chiffres ; pas « codex » ni « github ».
-# On s'y connecte SOI-MÊME, une fois, de la page (« Réglages ») ou d'un terminal. Atboard ne lit ni ne garde aucun identifiant.
-# Un compte s'ajoute aussi depuis la page, sans toucher à ce fichier.
+# Un compte = un abonnement et le dossier où son programme range ce qui est à lui. Il en faut un, chez l'agent que tu veux ; aucun
+# n'est obligatoire. Le premier écrit est celui par défaut ; son nom : une minuscule, puis des minuscules ou des chiffres ; pas
+# « codex » ni « github ». On s'y connecte SOI-MÊME, une fois, de la page (« Réglages ») ou d'un terminal. Atboard ne lit ni ne garde
+# aucun identifiant. Un compte s'ajoute aussi depuis la page, sans toucher à ce fichier.
 [comptes.principal]
-# À qui est ce compte : "claude" (Claude Code), "chatgpt" (Codex), "mistral" (Vibe) ou "gemini" (Antigravity).
-#connecteur = "claude"
+# À qui il est : "claude" (Claude Code), "chatgpt" (Codex), "mistral" (Vibe), "gemini" (Antigravity), ou un connecteur déclaré plus bas.
+connecteur = "claude"
 # Trois lettres ou chiffres au plus : le compte, tel que la page le montre partout. Vide : tiré de son nom.
 #sigle = "Pri"
 # Le dossier de son programme pour ce compte (CLAUDE_CONFIG_DIR, CODEX_HOME, VIBE_HOME ; un dossier personnel pour Antigravity).
@@ -60,16 +65,34 @@ domaine = "example.org"       # la page est TOUJOURS à https://dev.<domaine> ; 
 #   [comptes.mistral]
 #   connecteur = "mistral"
 
+# Un autre agent que ces quatre-là se déclare : Atboard lance son programme avec les arguments écrits ici, un lancement par message, et
+# montre ce qu'il écrit comme sa réponse. Ses comptes s'écrivent ensuite comme les autres (`connecteur = "interne"`).
+# Entre accolades, ce qu'Atboard remplit : {message}, {modele}, {effort}, {fil} (la conversation à reprendre), {tache} (son nom) et
+# {dossier} (son worktree). Un argument dont la valeur manque s'en va, avec l'option qui le précède.
+# Ce que l'agent a le droit de faire se dit dans ces arguments : `autonomie` ne le règle pas. Jamais une clé d'API ici : elle reste
+# là où le programme la range.
+#   [connecteurs.interne]
+#   nom = "Interne"                       # ce que la page affiche
+#   agent = "Mon agent"                   # le nom du programme
+#   programme = "mon-agent"               # sa commande, ou son chemin
+#   commencer = ["run", "--model", "{modele}", "{message}"]          # le premier message d'une tâche
+#   reprendre = ["run", "--session", "{fil}", "{message}"]           # les suivants ; absent : il ne se souvient de rien
+#   relire = ["run", "--read-only", "{message}"]                     # lire sans rien changer ; absent : il ne relit pas les PR
+#   fil = 'session: (\S+)'                # ce qui reconnaît sa conversation dans ce qu'il écrit ; absent : `reprendre` s'en passe
+#   dossier = ".mon-agent"                # le dossier qu'il prend de lui-même, dans le dossier personnel
+#   variable = "MON_AGENT_HOME"           # ce qui lui en donne un autre, pour un second compte ; absent : HOME
+#   connexion = "mon-agent login"         # ce que tu tapes pour t'y connecter
+#   installer = "https://example.org/mon-agent"      # la page qui dit comment l'installer
+
 [machine]
-# Le dossier personnel du compte qui fait tourner l'outil : Claude Code et Codex y rangent leurs journaux.
+# Le dossier personnel du compte qui fait tourner l'outil : les programmes des agents y rangent ce qui est à eux.
 #domicile = "/root"
 # Le groupe de nginx : lui seul joint les sockets de la page et du relevé de la machine.
 #groupe_socket = "www-data"
-# La tranche de systemd où vit tout ce que lancent les agents. C'est à elle qu'on pose un plafond de mémoire
-# (`systemctl set-property agents.slice MemoryHigh=… MemoryMax=…`) : la page et le relevé de la machine restent dehors,
-# pour répondre quand les agents saturent.
+# La tranche de systemd où vit tout ce que lancent les agents : c'est elle que plafonne `[charge] memoire`. La page et le relevé de la
+# machine restent dehors, pour répondre quand les agents saturent.
 #tranche = "agents.slice"
-# Le nom du carré de la machine dans le bandeau de la page : court (« VPS », « Serveur »).
+# Le nom du carré de la machine dans la bande du haut de la page : court (« VPS », « Serveur »).
 #nom = "Machine"
 # Le fuseau des minuteurs à heure fixe (le ménage de la nuit, le point quotidien) : « Europe/Paris ». Vide : l'heure de
 # la machine.
@@ -81,13 +104,54 @@ domaine = "example.org"       # la page est TOUJOURS à https://dev.<domaine> ; 
 # programme, et le libellé que la page montre tant qu'ils ATTENDENT leur tour : { "mes-tests.sh" = "tests : app" }.
 # Le verrou pris, c'est leur annonce qui compte.
 #scripts = {}
+# Ce que la page reconnaît comme un travail lourd quand un agent le lance, en plus des outils de build, de tests, de types et de lint
+# qu'elle connaît déjà : le nom du programme, et ce qu'elle en dit : { "mon-build" = "build : le site" }.
+#programmes = {}
+
+[charge]
+# Ce que la machine porte à la fois, et quand la page dit qu'elle peine. À toi de régler, selon sa taille et ce que tes agents y font :
+# une session qui attend prend de 150 à 250 Mo, une compilation de quelques centaines de Mo à plusieurs Go.
+# Combien de tâches de ce projet gardent leur session ouverte à la fois. Une de plus prend la place de celle qui se tait depuis le plus
+# longtemps, qui se met en veille (un message la rouvre) ; si toutes travaillent, elle ne part pas, et la page dit pourquoi.
+# 0 : pas de limite.
+#sessions = 0
+# Combien de traitements lourds passent à la fois ; les autres attendent leur tour. C'est `atboard lourd <commande>` qui fait passer un
+# build ou des tests (« atboard lourd npm test ») : dis-le aux agents dans les règles du dépôt. Tous les projets de la machine partagent la file.
+#lourds = 1
+# La mémoire de tous les agents ensemble (« 6G », ou une part de la machine : « 75% »). Au-delà, le noyau les ralentit ; un dixième
+# plus haut, il arrête ce qui dépasse. Posée par install.sh. Vide : il ne pose rien.
+#memoire = ""
+# La machine est dite « chargée » quand il lui reste moins de mémoire que cela, en Mo (0 : un huitième de la sienne), quand un travail
+# y attend de la mémoire plus de tant de % du temps, ou le processeur plus de tant de %.
+#alerte_libre = 0
+#alerte_attente = 5
+#alerte_processeur = 50
+# Et « saturée » quand TOUT y est arrêté par la mémoire plus de tant de % du temps.
+#alerte_blocage = 20
+# Un programme que la page ne connaît pas se montre quand il dépasse tant de Mo, s'il est à un agent.
+#gros = 400
+
+[taches]
+# Ce que l'outil dit à chaque agent de la façon de livrer (répondre, un commit ou une PR, selon le travail) et d'essayer (les tests de ce
+# qu'il touche, la suite une fois). Écrit ici, ton texte le remplace : « Ouvre la PR en brouillon. Lance toute la suite avant de la passer
+# prête. » Vide : les mots de l'outil. Les règles de ton dépôt (`[projet] regles`) passent toujours avant. Que des PR : `[pr] toujours`.
+#consignes = ""
+# Après combien de jours de silence la nuit retire une tâche qui n'a rien à livrer. 0 : jamais.
+#menage = 2
+
+[horaires]
+# L'heure de ce qui passe une fois par jour, au fuseau de `[machine] fuseau`. Relance install.sh après un changement.
+#menage = "04:30"             # retire les worktrees devenus inutiles
+# Ces trois-là ne sont pas activés par install.sh (`systemctl enable --now atboard-brief.timer`).
+#relecture = "01:30"          # relit les commits arrivés sans PR
+#brief = "07:00"              # le point quotidien, dans Discord
+#bilan = "18:00"              # le bilan du jour, dans Discord
 
 [outils]
-# Le programme de Claude Code. Vide : celui du PATH, sinon <domicile>/.local/bin/claude.
+# Le programme de chaque agent : Claude Code, Codex, Vibe (Mistral), Antigravity (Gemini). Vide : celui du PATH, sinon le plus récent des
+# endroits où il se pose d'habitude (<domicile>/.local/bin, le Node de nvm…). Seuls ceux de tes comptes servent.
 #claude = ""
-# Le programme de Codex. Vide : celui du PATH, sinon le plus récent des endroits où il se pose d'habitude.
 #codex = ""
-# Ceux de Mistral (Vibe) et de Gemini (Antigravity). Vides : celui du PATH, sinon <domicile>/.local/bin.
 #vibe = ""
 #agy = ""
 # La commande `atboard` de cette installation : un lien vers la version en service. Une seconde installation sur la
@@ -95,8 +159,9 @@ domaine = "example.org"       # la page est TOUJOURS à https://dev.<domaine> ; 
 #commande = "/usr/local/bin/atboard"
 
 [codex]
-# Le compte ChatGPT déjà connecté dans ~/.codex, sans table à lui : son identifiant est « codex ».
-#actif = true                 # il relit des PR, fait des tâches et son quota se montre, si Codex est installé
+# Le compte ChatGPT que Codex tient dans ~/.codex, sans table à lui : son identifiant est « codex ». Il n'existe que là où Codex est
+# installé.
+#actif = true                 # il fait des tâches, relit des PR, et son quota se montre
 #abonnement = "ChatGPT"       # ce que la page en dit
 #modeles = []                 # les modèles proposés, le premier d'abord ; vide : ceux que Codex annonce pour ce compte
 #autonomie = "prudente"       # comme pour un autre compte (plus haut)
@@ -112,6 +177,7 @@ domaine = "example.org"       # la page est TOUJOURS à https://dev.<domaine> ; 
 #                    alors gardée que par les réseaux de la page et par sa propre connexion.
 #mode = "proprietaire"
 #fichier = "/etc/atboard/atboard.acces"   # mode « proprietaire » : l'empreinte du mot de passe (0600)
+#jours = 30                   # mode « proprietaire » : ce que dure une session ouverte sur un appareil (de 1 à 400)
 # Le reste ne sert qu'au mode « delegue ».
 # À qui demander, dans l'ordre : [hôte, port, chemin], en HTTP, sur la machine ou son réseau privé, jamais par Internet.
 #   routes = [["127.0.0.1", 3000, "/api/me"]]
@@ -133,6 +199,8 @@ domaine = "example.org"       # la page est TOUJOURS à https://dev.<domaine> ; 
 # (« /etc/atboard/<nom>.toml »). Il s'ouvre alors depuis « Réglages », « Projets » de cette page, pour qui y a une session. Le domaine,
 # l'accès et nginx sont les siens ; ce que ce fichier-ci en dirait n'est pas lu. Vide : ce projet a sa page à lui.
 #chez = ""
+# L'adresse de la page, si ce n'est pas dev.<domaine> : un nom d'hôte à elle seule (« agents.example.org »). Vide : dev.<domaine>.
+#hote = ""
 # Les réseaux d'où la page se laisse ouvrir (nginx : `allow …; deny all;`). Par défaut : les plages d'un réseau privé
 # (celles de Tailscale) et la machine elle-même. La page lance des agents qui exécutent du code : ne l'ouvre pas à tout Internet.
 # Ce qui tourne sur la machine (/traitements.json) se lit de ces réseaux SANS session. Avec une app servie
@@ -144,8 +212,8 @@ domaine = "example.org"       # la page est TOUJOURS à https://dev.<domaine> ; 
 # Une feuille de style à toi, servie après celles de la page : tes couleurs (les variables de page/styles/base.css,
 # `:root{--accent:…}`). Vide : celles d'Atboard.
 #style = ""
-# Le certificat et la clé de dev.<domaine>, pour nginx (`install.sh --nginx`). Vides : ceux que Let's Encrypt (certbot)
-# range dans /etc/letsencrypt/live/dev.<domaine>/ (fullchain.pem, privkey.pem).
+# Le certificat et la clé de l'hôte de la page, pour nginx (`install.sh --nginx`). Vides : ceux que Let's Encrypt (certbot)
+# range dans /etc/letsencrypt/live/<hôte>/ (fullchain.pem, privkey.pem).
 #certificat = ""
 #cle = ""
 
@@ -165,6 +233,9 @@ domaine = "example.org"       # la page est TOUJOURS à https://dev.<domaine> ; 
 #max = 3
 
 [pr]
+# Comment la page fusionne une PR : « squash », un seul commit sur `main` ; « merge », un commit de fusion, et ceux de la branche gardés.
+# Le dépôt doit le permettre sur GitHub (Settings, General, Pull Requests).
+#fusion = "squash"
 # Le contrôle de la CI qui tourne sur toute PR prête : tant qu'il n'a pas réussi, rien n'a été vérifié. À nommer dès
 # que le projet a une CI : vide, une PR prête qui n'a encore aucun contrôle passe pour verte, et se fusionnerait pendant
 # que GitHub tarde à créer les siens.
@@ -209,6 +280,10 @@ domaine = "example.org"       # la page est TOUJOURS à https://dev.<domaine> ; 
 # Ce que le projet ajoute aux consignes du relecteur (ses règles, son modèle de menace) : un fichier texte de son dépôt,
 # chemin relatif, lu au commit relu.
 #consignes = ""
+# Le compte qui relit quand on n'en choisit pas (son nom ; « codex » pour celui de [codex]), et chaque nuit si ce minuteur est activé.
+# Vide : un compte d'un autre connecteur que celui par défaut, s'il y en a un, car un autre modèle voit ce que l'auteur n'a pas vu.
+#relecteur = ""
+#delai = 1800                 # secondes ; au-delà, un relecteur est arrêté, et la relecture ratée
 
 [outil]
 # Pour un projet dont le DÉPÔT décrit sa propre installation d'Atboard (ses réglages, ses modules, un installateur qui
@@ -257,6 +332,7 @@ domaine = "example.org"       # la page est TOUJOURS à https://dev.<domaine> ; 
 # "jamais". Sur une ligne, ou dans une table [discord.niveaux] ; un genre absent garde sa valeur.
 #niveaux = { decision = "maintenant", question = "maintenant", fusion = "point", relecture = "point", livraison = "point", tache = "jamais", pr = "jamais", ci = "jamais" }
 #env = "/etc/atboard/atboard.discord.env"   # DISCORD_BOT_TOKEN=…, lisible du seul compte de l'outil
+#compte = ""                  # le compte qui rédige le point quotidien ; vide : celui par défaut
 
 [chemins]
 # Où l'outil se pose et ce qu'il écrit. Presque tout porte le préfixe : rien à régler pour une seconde installation.

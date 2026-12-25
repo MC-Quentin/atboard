@@ -297,7 +297,7 @@ def _occupe(vu):
 
 
 def tetes_de_main():
-    return {depot.git("rev-parse", "--verify", "--quiet", ref, check=False, timeout=10) for ref in ("refs/heads/main", "refs/remotes/origin/main")} - {""}
+    return {depot.git("rev-parse", "--verify", "--quiet", ref, check=False, timeout=10) for ref in (f"refs/heads/{reglages.BRANCHE}", f"refs/remotes/{reglages.ORIGINE}")} - {""}
 
 
 def _faire_place():

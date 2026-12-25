@@ -149,7 +149,7 @@ def _constater():
     age = time.time() - (dernier.get("t") or 0)
     if tenu or dernier.get("etat") == "demandee" and age < LANCEMENT:
         return {**vu, "etat": "en_cours"}
-    main = (depot.essayer("rev-parse", "origin/main", cwd=reglages.MAIN) or "").strip()
+    main = (depot.essayer("rev-parse", reglages.ORIGINE, cwd=reglages.MAIN) or "").strip()
     voulue = cache.cached(f"outil:{main}", 3600, lambda: empreinte(main)) if main else None
     if not voulue:
         return {**vu, "etat": "inconnu"}

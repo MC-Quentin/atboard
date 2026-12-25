@@ -17,11 +17,12 @@ class Refus(Exception):
     """Ce qui arrête l'installation : la raison, en une phrase."""
 
 
-def lancer(cmd, env=None, cwd=None, delai=120, muet=False):
-    """Cette commande, pour de vrai : (code, sortie, erreur). `muet` : ce qu'elle écrit n'est ni lu ni gardé."""
+def lancer(cmd, env=None, cwd=None, delai=120, muet=False, seul=False):
+    """Cette commande, pour de vrai : (code, sortie, erreur). `muet` : ce qu'elle écrit n'est ni lu ni gardé ; `seul` : hors de ce
+    terminal, comme dans une unité (ssh y demanderait son mot de passe, quoi qu'on lui donne à lire)."""
     tuyaux = {"stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL} if muet else {"capture_output": True}
     try:
-        fait = subprocess.run(cmd, env=env, cwd=cwd, timeout=delai, stdin=subprocess.DEVNULL, text=True, errors="replace", **tuyaux)
+        fait = subprocess.run(cmd, env=env, cwd=cwd, timeout=delai, stdin=subprocess.DEVNULL, text=True, errors="replace", start_new_session=seul, **tuyaux)
     except FileNotFoundError:
         return 127, "", f"{cmd[0]} : introuvable"
     except (OSError, subprocess.SubprocessError) as exc:

@@ -45,14 +45,13 @@ class Documentation(unittest.TestCase):
             self.assertEqual(citees - connues, set(), nom)
 
     def test_les_reglages_cites_existent_et_tous_sont_documentes(self):
-        complet = exemple.complet()
-        table = lambda section: complet["comptes"]["principal"] if section.startswith("comptes") else complet.get(section) or {}  # noqa: E731
+        complet = {section: next(iter(cles.values())) if section in ("comptes", "connecteurs") else cles for section, cles in exemple.complet().items()}  # le compte et le connecteur de l'exemple
+        table = lambda section: complet.get(section.removesuffix(".<nom>")) or {}  # noqa: E731
         for nom, texte in self.textes.items():
             for section, cle in set(re.findall(r"`\[([a-z_.<>]+)\] ([a-z_]+)", texte)):
                 self.assertIn(cle, table(section), f"{nom} : [{section}] {cle}")
         reglages = self.textes["docs/reglages.md"]
         for section, cles in complet.items():
-            cles = cles["principal"] if section == "comptes" else cles
             for cle in cles if isinstance(cles, dict) else ():
                 self.assertIn(f"`{cle}`", reglages, f"[{section}] {cle} n'est pas documenté")
 

@@ -13,8 +13,9 @@ def autres():
 
 
 def tous():
-    """Les comptes de l'installation : ceux de Claude, puis les autres."""
-    return [*reglages.PROFILS, *autres()]
+    """Les comptes de l'installation, dans l'ordre où ses réglages les écrivent."""
+    rangs = {nom: rang for rang, nom in enumerate(reglages.COMPTES)}
+    return sorted([*reglages.PROFILS, *autres()], key=lambda nom: rangs.get(nom, -1))
 
 
 def connecteur(compte):

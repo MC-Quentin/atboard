@@ -13,7 +13,7 @@
    CI, fusionnée, fermée), chacun au niveau de son genre (discord/niveaux.py). L'état de chaque PR se garde ici avec ou sans
    Discord : la page y lit les échecs de CI d'un tour à l'autre.
 2. Relecture À LA DEMANDE du propriétaire, jamais à chaque poussée (une relecture lit beaucoup : le quota d'un relecteur
-   s'épuise en quelques heures) : par Codex ou par Claude (un relecteur par compte), en lecture seule. Une relecture qui
+   s'épuise en quelques heures) : par un compte de l'installation, en lecture seule. Une relecture qui
    suit une autre ne lit que les changements depuis la précédente, et reprend ses remarques (résolue / toujours
    ouverte). Un seul commentaire par PR, mis à jour ; étiquette relecture:bloquant ou relecture:ok ; résumé dans le
    salon « taches ». Quota épuisé : le relecteur est mis en pause jusqu'à sa remise à zéro, UNE alerte.
@@ -73,7 +73,7 @@ def evenements(prs, suivi):
             niveaux.signaler("pr", f"🆕 PR {lien}, {etat} — {pr['url']}")
             continue
         if avant["etat"] == "OPEN" and pr["state"] == "MERGED":
-            niveaux.signaler("fusion", f"✅ PR {lien} fusionnée dans main.")
+            niveaux.signaler("fusion", f"✅ PR {lien} fusionnée dans {reglages.BRANCHE}.")
         elif avant["etat"] == "OPEN" and pr["state"] == "CLOSED":
             niveaux.signaler("fusion", f"✖ PR {lien} fermée sans fusion.")
         elif pr["state"] == "OPEN":

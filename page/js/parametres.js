@@ -1,6 +1,6 @@
 // Les réglages : quatre volets dans une même fiche, un module par volet, et les gestes qu'on y fait.
 import { $, esc } from './base.js';
-import { fermerCompte, garderCompte, montrerComptes, ouvrirCompte, retirerCompte } from './connexions.js';
+import { fermerCompte, garderCompte, garderServeur, montrerComptes, ouvrirCompte, reglerServeur, retirerCompte } from './connexions.js';
 import { D } from './etat.js';
 import { openSheet } from './fiche.js';
 import { depassee } from './outil.js';
@@ -38,6 +38,7 @@ export function ouvrirReglages(volet = 'comptes') {
 const GESTES = {
   volet: (el) => { montrer(el.dataset.volet); $('#sheet-tabs [aria-pressed="true"]')?.focus(); },
   'compte-ouvrir': ouvrirCompte, 'compte-fermer': fermerCompte, 'compte-garder': garderCompte, 'compte-retirer': retirerCompte,
+  serveur: reglerServeur, 'serveur-garder': garderServeur,
   duree: changerDuree, 'projet-ajouter': ajouterProjet, 'projet-demander': demanderRetrait, 'projet-retirer': retirerProjet, 'version-installer': mettreAJour,
   'version-corriger': corrigerMiseAJour, 'version-poser': poserVersion
 };

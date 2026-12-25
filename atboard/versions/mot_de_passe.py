@@ -32,7 +32,7 @@ LONGUEUR_MIN, LONGUEUR_MAX = 12, 1024
 # avec elle : les changer ici ne défait pas un mot de passe déjà choisi.
 COUT = {"n": 1 << 15, "r": 8, "p": 3}
 MEMOIRE_MAX = 256 << 20  # au-delà, le fichier ne vient pas d'ici : il ne se lit pas
-DUREE = 30 * 86400  # une session, en secondes
+DUREE = reglages.ACCES_JOURS * 86400  # une session, en secondes
 SESSIONS_MAX = 50  # les dernières ouvertes
 JETON_RE = re.compile(r"^[A-Za-z0-9_-]{43}$")  # secrets.token_urlsafe(32)
 # Les essais : rien aux premiers échecs (une faute de frappe), puis 2 s, 4 s, 8 s… un quart d'heure au plus. Des échecs

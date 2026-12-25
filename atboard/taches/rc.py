@@ -3,11 +3,15 @@ machine), chaque nouvelle session part dans SON worktree (le crochet `atboard ho
 
     atboard-rc <compte> start|stop        lancé par l'unité du compte, `reglages.RC_UNITE` (bin/atboard-rc)
 
+Son propriétaire l'allume ou l'éteint dans « Réglages » (`regler`) : éteint, il le reste après un redémarrage de la machine, une
+réinstallation ou une mise à jour, car l'unité et l'installateur regardent tous deux `reglages.RC_ETEINTS`.
+
 Claude Code veut un terminal : il tourne dans un tmux caché que personne n'a besoin d'ouvrir. Son écran, en cas de doute :
 `tmux -S <reglages.RC_DIR>/<compte>.sock capture-pane -p`. C'est le binaire officiel, lancé tel quel avec le compte que son
 propriétaire a connecté lui-même : rien ici ne lit ni n'écrit un identifiant.
 """
 
+import contextlib
 import os
 import shlex
 import subprocess
@@ -16,6 +20,15 @@ from atboard.socle import commun, reglages, systeme
 
 QUI = "atboard-rc"
 SESSION = "rc"  # la seule session de ce tmux
+DELAI = 90  # s ; l'unité laisse 30 s au serveur pour finir, puis 30 à ses sessions
+
+
+class Ouvertes(ValueError):
+    """L'éteindre fermerait des sessions que le propriétaire n'a pas vues."""
+
+    def __init__(self, nombre):
+        super().__init__(f"{nombre} sessions de l'app se fermeraient avec lui" if nombre > 1 else "une session de l'app se fermerait avec lui")
+        self.nombre = nombre
 
 
 def socket(compte):
@@ -62,6 +75,59 @@ def demarrer(compte):
     return 0
 
 
+# ── Allumé ou éteint, au choix du propriétaire ─────────────────────────────────────────────────
+
+
+def _groupe(compte, fichier):
+    """Ce que le noyau dit de son unité ; vide si elle ne tourne pas."""
+    return commun.lire(f"{reglages.CGROUPS}/{reglages.SLICE}/{reglages.RC_UNITE.format(compte)}/{fichier}")
+
+
+def sessions(compte):
+    """Combien de sessions ce serveur tient ouvertes : les processus Claude de son unité, sans lui, ni ceux qu'une session lance elle-même."""
+    claudes = set()
+    for pid in _groupe(compte, "cgroup.procs").split():
+        argv = [a for a in commun.lire(f"/proc/{pid}/cmdline").split("\0") if a]
+        if systeme.est_claude(argv) and "remote-control" not in argv[1:3]:  # lancé par Node, son nom passe devant
+            claudes.add(int(pid))
+    return sum(1 for pid in claudes if not claudes.intersection(systeme.lignee(pid)[1:]))
+
+
+def etat(compte):
+    """Ce que les réglages de la page en montrent : voulu ou non, s'il tourne, ses sessions ouvertes, sa mémoire en ce moment (octets).
+    None : rien à régler. Ce compte n'a pas de serveur ici, ou cette page est à l'essai : le serveur est celui de l'installation en service."""
+    voulu = systeme.serveur_voulu(compte)
+    if voulu is None or reglages.ESSAI or not reglages.INSTALLE:
+        return None
+    prise = sum(int(x) for f in ("memory.current", "memory.swap.current") if (x := _groupe(compte, f).strip()).isdigit())
+    return {"voulu": voulu, "tourne": systeme.peuple(reglages.RC_UNITE.format(compte)), "sessions": sessions(compte), "memoire": prise}
+
+
+def regler(compte, voulu, vues=0):
+    """Allume ou éteint ce serveur, pour de bon et pour cette installation seulement ; les tâches de l'outil n'en dépendent pas. `vues` :
+    combien de sessions le propriétaire sait qu'il ferme ; s'il y en a plus, rien ne change (`Ouvertes`). Le choix se note d'abord : même
+    si systemd tarde, rien ne rallume un serveur éteint. RuntimeError : ce que systemd en dit."""
+    if etat(compte) is None:  # le nom vient de la liste des comptes, jamais de ce qu'on a reçu
+        raise ValueError("ce compte n'a pas de serveur à régler ici")
+    marque, unite = f"{reglages.RC_ETEINTS}/{compte}", reglages.RC_UNITE.format(compte)
+    os.makedirs(reglages.RC_ETEINTS, mode=0o755, exist_ok=True)
+    with commun.verrou(reglages.RC_ETEINTS):
+        if voulu:
+            with contextlib.suppress(FileNotFoundError):
+                os.unlink(marque)
+        else:
+            if (n := sessions(compte)) > vues:
+                raise Ouvertes(n)
+            commun.ecrire(marque, "")
+        rate = "le serveur ne démarre pas" if voulu else "le serveur ne s'arrête pas"
+        try:
+            fait = subprocess.run(["systemctl", "enable" if voulu else "disable", "--now", unite], capture_output=True, text=True, timeout=DELAI)
+        except subprocess.TimeoutExpired:
+            raise RuntimeError(f"{rate} encore, systemd tarde à répondre : `systemctl status {unite}`") from None
+        if fait.returncode != 0:
+            raise RuntimeError(f"{rate} : {fait.stderr.strip()[-200:] or f'`journalctl -u {unite}`'}")
+
+
 def main(argv):
     """`atboard-rc <compte> [start|stop]` : le code de sortie. Sans action : start, comme l'unité le demande."""
     if not argv or argv[0].startswith("-") or argv[1:] not in ([], ["start"], ["stop"]):
@@ -69,6 +135,8 @@ def main(argv):
     compte = systeme.exiger_compte(argv[0], qui=QUI, parmi=[*reglages.PROFILS])  # seul Claude Code a de tels serveurs
     if argv[1:] != ["stop"] and not reglages.RC_CAPACITY[compte]:
         commun.die(f"« {compte} » n'a pas de serveur ici (`[comptes.{compte}] capacite = 0`)", qui=QUI)
+    if argv[1:] != ["stop"] and not systeme.serveur_voulu(compte):
+        commun.die(f"le serveur de « {compte} » est éteint dans « Réglages » : c'est là qu'il se rallume", qui=QUI)
     os.makedirs(reglages.RC_DIR, mode=0o700, exist_ok=True)
     if argv[1:] == ["stop"]:
         return arreter(compte)

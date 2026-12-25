@@ -38,7 +38,10 @@ depot = "/srv/mon-projet"
 domaine = "example.org"
 
 [comptes.principal]
+connecteur = "claude"   # ou "chatgpt", "mistral", "gemini", ou un connecteur déclaré
 ```
+
+Un seul compte suffit, chez l'agent de ton choix : aucun n'est obligatoire, et l'outil n'en ajoute pas un de lui-même.
 
 ## Hors section
 
@@ -52,21 +55,26 @@ domaine = "example.org"
 ## `[projet]`
 
 - `nom` (défaut `"Projet"`) : le nom que la page affiche (« DEV.<nom> » en tête, « Atboard · <nom> » dans l'onglet).
-- `depot` (défaut `"/srv/projet"`) : l'arbre principal du dépôt git du projet, sur `main`. Atboard le ramène sur
-  `origin/main` toutes les deux minutes.
-- `domaine` (défaut vide) : la page est **toujours** à `https://dev.<domaine>`. Le DNS de ce nom et son certificat
-  sont à ta charge. Sans domaine, la page n'a que `localhost` pour adresse.
+- `depot` (défaut `"/srv/projet"`) : l'arbre principal du dépôt git du projet, sur sa branche principale. Atboard le ramène
+  sur celle d'`origin` toutes les deux minutes.
+- `branche` (défaut `"main"`) : la branche principale du dépôt (`"master"`, `"trunk"`…). Les tâches en partent, leurs PR y
+  reviennent, et c'est elle que la page montre. Là où cette documentation dit `main`, lis cette branche.
+- `regles` (défaut `["AGENTS.md", "CLAUDE.md", "GEMINI.md"]`) : où le dépôt écrit ses règles pour les agents, en chemins
+  relatifs. Une tâche et une relecture lisent d'abord ceux qui y sont.
+- `domaine` (défaut vide) : la page est à `https://dev.<domaine>`, ou à l'hôte que dit `[page] hote`. Le DNS de ce nom et son
+  certificat sont à ta charge. Sans l'un ni l'autre, la page n'a que `localhost` pour adresse.
 - `worktrees` (défaut : `depot` suivi de `-worktrees`) : où naissent les worktrees des tâches, un dossier par tâche.
 - `github` (défaut vide) : « compte/depot » sur GitHub. Vide : `gh` le lit dans l'adresse d'`origin`, et
   l'installation dit ce qu'elle y trouve.
 
 ## `[comptes.<nom>]`
 
-Un compte, c'est un abonnement chez l'un des quatre connecteurs et le dossier où le programme de son éditeur range ce qui
-est à lui. Autant de comptes que tu veux par connecteur. Le premier écrit est le compte par défaut, celui des tâches lancées sans
-en choisir un ; le point quotidien va au premier compte Claude. Si aucune table n'est à Claude, l'outil en ajoute un de
-lui-même, au dossier que Claude Code prend seul, sous un nom qui n'est à personne. Le nom de la table est une minuscule suivie de minuscules ou de chiffres (21 caractères au plus), et jamais `codex` ni `github`. Sans
-aucune table, l'installation a un seul compte, `principal`.
+Un compte, c'est un abonnement chez un connecteur et le dossier où le programme de son éditeur range ce qui est à lui. Autant
+de comptes que tu veux par connecteur, et aucun connecteur n'est obligatoire : une installation peut n'avoir qu'un compte
+Mistral, qu'un compte Gemini, ou que l'agent que tu déclares (`[connecteurs.<nom>]`, plus bas). Le premier écrit est le compte
+par défaut, celui des tâches lancées sans en choisir un. Le nom de la table est une minuscule suivie de minuscules ou de
+chiffres (21 caractères au plus), et jamais `codex` ni `github`. Sans aucune table, l'installation a un seul compte,
+`principal`, chez le premier des quatre programmes du tableau qu'elle trouve sur la machine.
 
 | `connecteur` | Le programme | Son dossier | Se connecter sur la machine |
 | --- | --- | --- | --- |
@@ -81,7 +89,7 @@ donné à un autre : ses conversations sont rangées dessous. On se connecte **s
 chaque compte, une fois : depuis la page, ou sur la machine (pour un autre compte que le premier, le dossier devant :
 `CLAUDE_CONFIG_DIR=<son dossier> claude`).
 
-- `connecteur` (défaut `"claude"`) : l'un des quatre du tableau.
+- `connecteur` (défaut `"claude"`) : l'un des quatre du tableau, ou le nom d'un connecteur déclaré.
 - `sigle` (défaut : tiré du nom) : trois lettres ou chiffres au plus, ce que la page montre partout où la place manque.
   Deux comptes n'ont jamais le même. Celui choisi dans la page passe devant celui-ci.
 - `dossier` : le dossier du programme pour ce compte. Défaut : le dossier du programme pour le premier compte de ce
@@ -89,10 +97,13 @@ chaque compte, une fois : depuis la page, ou sur la machine (pour un autre compt
   ailleurs.
 - `autonomie` (défaut `"prudente"`) : hors de Claude, ce que l'agent fait sans demander. Ces programmes n'ont personne à qui
   poser une question pendant qu'ils travaillent ici. `"prudente"` : leur mode qui juge chaque action et refuse ce qui est
-  risqué. `"totale"` : sans aucune garde, pour une machine qui n'a rien d'autre à protéger.
+  risqué. `"totale"` : sans aucune garde, pour une machine qui n'a rien d'autre à protéger. Un connecteur déclaré ne la lit
+  pas : ce que son agent a le droit de faire est dans ses arguments.
 - `capacite` (défaut `2`) : Claude seulement ; combien de sessions ce compte ouvre à la fois depuis l'app Claude, de 1 à 32.
   `0` : aucune. Ce compte n'a alors pas de serveur Remote Control pour ce projet ; ses tâches se lancent de la page ou
   par la commande. Deux projets sur une petite machine : un seul garde ses serveurs, et leurs sessions ne s'ajoutent pas.
+  À `1` ou plus, « Réglages », « Comptes » de la page l'éteint ou le rallume (« Sessions depuis l'app Claude ») : ce choix passe devant
+  ce fichier, tient après un redémarrage, une réinstallation ou une mise à jour, et ne vaut que pour ce projet.
 - `modeles` (défaut `["opus", "sonnet", "haiku"]` pour Claude, vide ailleurs) : les modèles que ce compte accepte, le
   premier d'abord. Ceux de Claude sont des alias : chacun suit la dernière version de sa famille. Vide : Codex dit les
   siens ; Vibe et Antigravity prennent le leur, et la page n'en propose pas.
@@ -105,15 +116,74 @@ chaque compte, une fois : depuis la page, ou sur la machine (pour un autre compt
   (« Réglages », « Comptes », le crayon) passe devant celui-ci, et vaut pour tous ses projets. Une relecture garde le modèle que
   son programme prend de lui-même.
 
+Ce que chaque connecteur permet, quand une installation n'a que lui :
+
+| | Claude | ChatGPT | Mistral | Gemini | Déclaré |
+| --- | --- | --- | --- | --- | --- |
+| Tâches, conversation, reprise | oui | oui | oui | oui | oui, si `reprendre` est écrit |
+| Suivre et ouvrir ses sessions dans l'app Claude | oui | non | non | non | non |
+| Relire une PR, relire la nuit | oui | oui | oui | oui | oui, si `relire` est écrit |
+| Point quotidien rédigé | oui | oui | oui | oui | oui, si `relire` est écrit |
+| Quota affiché | oui | oui | non | non | non |
+| Titre d'une tâche écrit par l'agent | oui | non : tiré de la consigne | idem | idem | idem |
+| Se connecter depuis la page | oui | oui | non : dans un terminal | oui | non : dans un terminal |
+
+## `[connecteurs.<nom>]`
+
+Un autre agent que ces quatre-là. Atboard n'en sait rien d'avance : cette table dit quel programme lancer et avec quels
+arguments. Il est lancé une fois par message, dans le worktree de la tâche, et ce qu'il écrit sur sa sortie est sa réponse. Le
+nom de la table est une minuscule suivie de minuscules ou de chiffres ; ce n'est aucun des quatre du tableau. Ses comptes
+s'écrivent ensuite comme les autres : `[comptes.maison]`, `connecteur = "interne"`.
+
+```toml
+[connecteurs.interne]
+nom = "Interne"
+agent = "Mon agent"
+programme = "mon-agent"
+commencer = ["run", "--model", "{modele}", "{message}"]
+reprendre = ["run", "--session", "{fil}", "{message}"]
+relire = ["run", "--read-only", "{message}"]
+fil = 'session: (\S+)'
+
+[comptes.maison]
+connecteur = "interne"
+```
+
+Entre accolades, ce qu'Atboard remplit : `{message}`, `{modele}` et `{effort}` (ceux choisis pour la tâche), `{fil}` (la
+conversation à reprendre), `{tache}` (le nom de la tâche) et `{dossier}` (son worktree). Un argument dont la valeur manque
+s'en va, avec l'option écrite juste devant lui.
+
+- `programme` (obligatoire) : sa commande, cherchée comme les autres (le `PATH`, puis là où il se pose d'habitude), ou son
+  chemin entier.
+- `commencer` (obligatoire) : ses arguments pour le premier message d'une tâche. `{message}` doit y être.
+- `reprendre` (défaut `[]`) : ses arguments pour les messages suivants. Vide : chaque message repart de `commencer`, et
+  l'agent ne se souvient pas du précédent.
+- `relire` (défaut `[]`) : ses arguments pour lire et répondre **sans rien changer** : une relecture de PR, le point quotidien.
+  L'agent doit pouvoir lire les fichiers de son dossier. Vide : ses comptes ne relisent pas.
+- `fil` (défaut vide) : une expression régulière qui reconnaît, dans ce qu'il écrit, l'identifiant de sa conversation ; son
+  premier groupe est l'identifiant. Vide : `reprendre` s'en passe (un programme qui reprend seul la dernière conversation de
+  son dossier).
+- `nom` (défaut : le nom de la table, avec une majuscule), `agent` (défaut : le même) : ce que la page affiche, le connecteur et
+  son programme.
+- `dossier` (défaut : le nom de la table, précédé d'un point), `variable` (défaut `"HOME"`) : le dossier que prend le programme, dans
+  le dossier personnel, et la variable d'environnement qui lui en donne un autre, pour un second compte.
+- `connexion` (défaut vide) : la commande à taper dans un terminal de la machine pour s'y connecter. La page la montre, et
+  dit seulement si le programme est là : elle ne sait pas s'il est connecté.
+- `installer` (défaut vide) : la page qui dit comment l'installer.
+
+Une clé d'API ne s'écrit **jamais** ici : elle reste là où le programme la range, ou dans un script à toi, lisible de root
+seul, qui la lit et lance le programme (`programme = "/usr/local/bin/mon-agent"`). Ce que l'agent a le droit de faire se dit dans
+ces arguments : relis sa documentation avant de les écrire, il tourne avec les droits de l'outil. Une déclaration
+incomplète est refusée, et l'installation dit pourquoi.
+
 ## `[machine]`
 
-- `domicile` (défaut : le dossier personnel du compte qui lance l'outil, `/root` sous root) : Claude Code et Codex y
-  rangent leurs journaux, et c'est là que l'outil les lit.
+- `domicile` (défaut : le dossier personnel du compte qui lance l'outil, `/root` sous root) : les programmes des agents y
+  rangent ce qui est à eux, et c'est là que l'outil lit leurs journaux.
 - `groupe_socket` (défaut `"www-data"`) : le groupe de nginx. Lui seul joint les sockets de la page et du relevé de
   la machine. L'installation s'arrête si ce groupe n'existe pas.
-- `tranche` (défaut `"agents.slice"`) : la tranche de systemd où vit tout ce que lancent les agents. C'est à elle
-  qu'on pose un plafond de mémoire (`systemctl set-property agents.slice MemoryHigh=… MemoryMax=…`). La page et le
-  relevé de la machine restent dehors, pour répondre quand les agents saturent.
+- `tranche` (défaut `"agents.slice"`) : la tranche de systemd où vit tout ce que lancent les agents, celle que plafonne
+  `[charge] memoire`. La page et le relevé de la machine restent dehors, pour répondre quand les agents saturent.
 - `nom` (défaut `"Machine"`) : le nom du carré de la machine dans la bande du haut de la page. Court : « VPS », « Serveur ».
 - `fuseau` (défaut vide) : le fuseau des minuteurs à heure fixe (« Europe/Paris »). Vide : l'heure de la machine.
 - `veille` (défaut `12`) : au bout de combien d'heures sans rien dire la session d'une tâche se ferme, pour rendre sa mémoire
@@ -126,12 +196,62 @@ chaque compte, une fois : depuis la page, ou sur la machine (pour un autre compt
   `{ "mes-tests.sh" = "tests : app" }`. Sans ce réglage, la page lit ce que leur ligne de commande dit qu'ils
   lanceront, sinon leur nom. Le verrou pris, c'est l'annonce du script qui compte (le protocole est écrit en tête de
   `atboard/machine/lourdes.py`).
+- `programmes` (défaut `{}`) : ce que la page reconnaît comme un travail lourd quand un agent le lance à côté du verrou, en
+  plus des outils courants de build, de tests, de types, de lint et de dépendances (npm, pytest, cargo, go, make, maven…) : le
+  nom du programme, et ce qu'elle en dit : `{ "mon-build" = "build : le site" }`.
+
+## `[charge]`
+
+Ce que la machine porte à la fois, et à partir de quand la page dit qu'elle peine. Rien ici ne dépend d'un agent ni d'un projet :
+à toi de régler, selon la taille de la machine et ce que tes agents y font. `atboard verifier` met ces réglages en face de la
+mémoire et du processeur de la machine.
+
+- `sessions` (défaut `0`) : combien de tâches de ce projet gardent leur session ouverte à la fois. Une de plus prend la place de
+  celle qui se tait depuis le plus longtemps : celle-là se met en veille, et un message la rouvre. Une session qui travaille,
+  attend une réponse, a un brouillon ou a laissé tourner un programme garde sa place ; si toutes en sont là, la nouvelle ne
+  part pas, la page dit pourquoi et garde son texte. `0` : pas de limite. Les sessions ouvertes depuis l'app Claude ont la leur
+  (`[comptes.<nom>] capacite`), et les relectures passent toujours l'une après l'autre.
+- `lourds` (défaut `1`) : combien de traitements lourds (un build, des tests, un contrôle de types) passent à la fois ; les autres
+  attendent, dans l'ordre. Tous les projets de la machine partagent la file. Un projet y fait passer une commande en l'écrivant
+  derrière `atboard lourd` : `atboard lourd npm test`, `atboard lourd --quoi "tests : api" pytest`. Dis-le aux agents dans les
+  règles du dépôt (`AGENTS.md`, `CLAUDE.md`…) : l'outil, de lui-même, n'y met rien. Un script peut aussi suivre le protocole
+  lui-même (en tête d'`atboard/machine/lourdes.py`).
+- `memoire` (défaut vide) : la mémoire de tous les agents ensemble, une taille (`"6G"`, `"6144M"`) ou une part de la machine
+  (`"75%"`). Au-delà, le noyau les ralentit ; un dixième plus haut, il arrête ce qui dépasse. `install.sh` la pose sur leur
+  tranche, et l'enlève si tu vides ce réglage. Vide : il ne pose rien, et un plafond posé à la main
+  (`systemctl set-property`) reste, comme il passe devant celui-ci. Si plusieurs installations partagent une tranche, une seule
+  doit la régler.
+- `alerte_libre` (défaut `0`), `alerte_attente` (défaut `5`), `alerte_processeur` (défaut `50`) : la machine est dite
+  « chargée » quand il lui reste moins de tant de Mo (`0` : un huitième de sa mémoire), quand un travail y attend de la mémoire
+  plus de tant de % du temps, ou le processeur plus de tant de %.
+- `alerte_blocage` (défaut `20`) : elle est dite « saturée » quand tout y est arrêté par la mémoire plus de tant de % du
+  temps sur une minute, ou le double sur dix secondes.
+- `gros` (défaut `400`) : un programme que la page ne connaît pas se montre à partir de tant de Mo, s'il est à un agent.
+
+## `[taches]`
+
+- `consignes` (défaut vide) : ce que l'outil dit à chaque agent de la façon de livrer et d'essayer. Vide, ce sont ses mots à lui : aller au
+  plus léger qui convient (répondre, un commit, une PR), ne lancer que les tests de ce qu'on touche, et la suite entière une fois à la fin.
+  Ton texte les remplace tous : `"Ouvre la PR en brouillon. Lance toute la suite avant de la passer prête."`. Le reste ne change pas : l'agent
+  travaille dans son worktree, sur sa branche, et c'est toi qui fusionnes. Pour n'accepter que des PR, ne l'écris pas ici mais dans
+  `[pr] toujours` : la page le sait alors, et l'agent le lit à la suite de ton texte. Les règles de ton dépôt (`[projet] regles`) passent avant.
+- `menage` (défaut `2`) : après combien de jours sans un message la nuit retire une tâche qui n'a rien à livrer. `0` : jamais. Une
+  tâche dont la PR est fusionnée ou fermée est retirée la nuit suivante ; un fichier modifié ou un commit jamais poussé garde toujours la sienne.
+
+## `[horaires]`
+
+L'heure de ce qui passe une fois par jour, en `"HH:MM"`, au fuseau de `[machine] fuseau`. L'installation les écrit dans ses minuteurs :
+relance `install.sh` après un changement. Une heure qui ne se lit pas l'arrête avant qu'elle n'ait rien touché.
+
+- `menage` (défaut `"04:30"`) : le ménage des worktrees.
+- `relecture` (défaut `"01:30"`), `brief` (défaut `"07:00"`), `bilan` (défaut `"18:00"`) : la relecture de nuit, le point et le bilan du
+  jour dans Discord. Ces trois minuteurs ne partent que si tu les actives.
 
 ## `[outils]`
 
-- `claude` (défaut vide) : le programme de Claude Code. Vide : celui du `PATH`, sinon `<domicile>/.local/bin/claude`.
-- `codex` (défaut vide) : le programme de Codex. Vide : celui du `PATH`, sinon là où il se pose d'habitude.
-- `vibe`, `agy` (défaut vides) : de même pour Vibe et Antigravity.
+- `claude`, `codex`, `vibe`, `agy` (défaut vides) : le programme de Claude Code, de Codex, de Vibe et d'Antigravity. Vide :
+  celui du `PATH`, sinon le plus récent des endroits où il se pose d'habitude (`<domicile>/.local/bin`, le Node de nvm…).
+  Seuls ceux de tes comptes servent : les autres peuvent manquer.
 - `commande` (défaut `"/usr/local/bin/atboard"`) : la commande de cette installation, un lien vers la version en
   service. Avec un autre préfixe, le défaut devient `/usr/local/bin/atboard-<préfixe>`. Son nom est celui que disent
   l'aide, les messages de l'outil et ce qu'il écrit aux agents : avec `/usr/local/bin/atboard-jeu`, ils lisent
@@ -139,8 +259,8 @@ chaque compte, une fois : depuis la page, ou sur la machine (pour un autre compt
 
 ## `[codex]`
 
-Le compte ChatGPT que Codex tient déjà dans `~/.codex`, nommé `codex` : il est là sans rien régler. Il est facultatif :
-Codex installé et connecté par toi (« Réglages » de la page, ou `codex login`), il prend des tâches, relit des PR, et son
+Le compte ChatGPT que Codex tient dans `~/.codex`, nommé `codex` : il est là sans rien régler, là où Codex est installé, et
+nulle part ailleurs. Connecté par toi (« Réglages » de la page, ou `codex login`), il prend des tâches, relit des PR, et son
 quota se montre. Un autre compte ChatGPT est un compte comme les autres (`[comptes.<nom>]`, `connecteur = "chatgpt"`).
 
 - `actif` (défaut `true`) : `false` retire ce compte.
@@ -158,8 +278,10 @@ Qui ouvre la page. Deux modes.
     garde.
   - `"delegue"` : la session du navigateur est celle du **projet**, que son serveur vérifie à chaque demande. L'app du
     projet n'est alors gardée que par les réseaux de la page et par sa propre connexion.
-- `fichier` (défaut `"/etc/atboard/<préfixe>.acces"`) : mode « proprietaire ». L'empreinte du mot de passe, en 0600 ;
-  jamais le mot de passe.
+- `fichier` (défaut `"/etc/atboard/<préfixe>.acces"`, à côté du fichier de réglages) : mode « proprietaire ». L'empreinte du mot
+  de passe, en 0600 ; jamais le mot de passe.
+- `jours` (défaut `30`, de 1 à 400) : mode « proprietaire ». Combien de temps un appareil reste connecté après le mot de passe. Un
+  changement vaut pour les sessions ouvertes ensuite.
 
 Le reste ne sert qu'au mode « delegue ». Ce que l'outil demande au serveur du projet, et ce qu'il doit répondre, est
 écrit en tête d'`atboard/versions/acces.py`.
@@ -183,6 +305,8 @@ Le reste ne sert qu'au mode « delegue ». Ce que l'outil demande au serveur du 
   donne à chacun son adresse. Comment les deux se parlent : [fonctionnement.md](fonctionnement.md), « Plusieurs projets ».
   Retirer ce réglage donne au projet sa propre adresse, sans rien perdre :
   [MODE_EMPLOI.md](../MODE_EMPLOI.md), « Donner son adresse à un projet ».
+- `hote` (défaut vide) : l'adresse de la page, si ce n'est pas `dev.<domaine>` : `"agents.example.org"`. Un nom d'hôte à elle seule, sans
+  `https://` ni chemin. Relance `install.sh --nginx` après un changement ; l'adresse d'avant ne répond plus.
 - `reseaux` (défaut `["100.64.0.0/10", "fd7a:115c:a1e0::/48", "127.0.0.1", "::1"]`) : les réseaux d'où la page se
   laisse ouvrir. Par défaut : les plages d'un réseau privé (celles de Tailscale) et la machine elle-même. La page
   lance des agents qui exécutent du code : ne l'ouvre pas à tout Internet.
@@ -190,8 +314,8 @@ Le reste ne sert qu'au mode « delegue ». Ce que l'outil demande au serveur du 
   laisse passer ni données ni actions, comme pour ses adresses de bouclage.
 - `style` (défaut vide) : le chemin d'une feuille de style à toi, servie après celles de la page (200 000 octets au
   plus). Elle change les couleurs par les variables de `page/styles/base.css` : `:root{--accent:…}`.
-- `certificat`, `cle` (défaut vides) : le certificat et la clé de `dev.<domaine>`, pour nginx. Vides : ceux que
-  Let's Encrypt range dans `/etc/letsencrypt/live/dev.<domaine>/` (`fullchain.pem`, `privkey.pem`).
+- `certificat`, `cle` (défaut vides) : le certificat et la clé de l'hôte de la page, pour nginx. Vides : ceux que
+  Let's Encrypt range dans `/etc/letsencrypt/live/<hôte>/` (`fullchain.pem`, `privkey.pem`).
 
 ## `[apercu]`
 
@@ -211,6 +335,9 @@ voir [modules.md](modules.md).
 
 ## `[pr]`
 
+- `fusion` (défaut `"squash"`) : comment la page fusionne. `"squash"` : la PR devient un seul commit sur `main`. `"merge"` : un commit de
+  fusion, et ceux de la branche sont gardés. Le dépôt doit le permettre sur GitHub. `rebase` n'est pas proposé : plus rien, sur `main`,
+  n'y dirait de quelle PR vient un commit, et l'historique comme la livraison de la page en vivent.
 - `ci_requise` (défaut vide) : le contrôle de la CI qui tourne sur toute PR prête. **À nommer dès que le projet a une
   CI** : vide, une PR prête qui n'a encore aucun contrôle passe pour verte.
 - `ci_controles` (défaut : `ci_requise` seul, s'il est réglé) : les contrôles attendus, dans l'ordre où la CI les
@@ -245,6 +372,10 @@ voir [modules.md](modules.md).
 
 - `consignes` (défaut vide) : ce que le projet ajoute aux consignes du relecteur. Un fichier texte de son dépôt, en
   chemin relatif, lu au commit relu.
+- `relecteur` (défaut vide) : le compte qui relit quand on n'en choisit pas, et chaque nuit si ce minuteur est activé. Vide :
+  un compte d'un autre connecteur que celui par défaut, s'il y en a un, car un autre modèle voit ce que l'auteur n'a pas vu ;
+  sinon le compte par défaut.
+- `delai` (défaut `1800`) : au bout de combien de secondes un relecteur est arrêté, et la relecture ratée. `60` au moins.
 
 Une relecture se demande aussi depuis GitHub, par une étiquette `relire:<relecteur>` (`relire:codex`,
 `relire:principal`…). Ces étiquettes se créent à la main dans le dépôt GitHub : l'outil ne les crée pas.
@@ -353,8 +484,9 @@ Facultatif. Sans salon ni jeton, rien n'est publié et rien n'échoue. Le détai
 
   Ce qui t'attend (`decision`, `question`) est toujours en tête des points, sauf à `jamais`. Les alertes de l'outil n'ont pas de niveau :
   elles partent toujours, dans leur salon.
-- `env` (défaut `"/etc/atboard/<préfixe>.discord.env"`) : le fichier qui porte `DISCORD_BOT_TOKEN=…`, lisible du seul
-  compte de l'outil.
+- `env` (défaut `"/etc/atboard/<préfixe>.discord.env"`, à côté du fichier de réglages) : le fichier qui porte
+  `DISCORD_BOT_TOKEN=…`, lisible du seul compte de l'outil.
+- `compte` (défaut vide) : le compte qui rédige le point quotidien. Vide : celui par défaut.
 
 ## `[chemins]`
 
@@ -375,6 +507,20 @@ Où l'outil se pose et ce qu'il écrit. Presque tout porte le préfixe : rien à
 | `docker` | `/var/lib/docker` | le `data-root` de Docker, lu pour dire ce qui tourne |
 
 Ce que ces dossiers contiennent : [fonctionnement.md](fonctionnement.md).
+
+## Ce qui ne se règle pas
+
+Dit ici pour que tu ne le cherches pas. Si l'un de ces points te gêne, ouvre un ticket.
+
+- **Une tâche, un worktree, une branche `tache/<nom>`**, et une fusion à ton geste : c'est ce que l'outil est.
+- **GitHub** par `gh`, **systemd**, **nginx** et **tmux** : il ne sait pas s'en passer.
+- **Le rythme de ses minuteurs** : l'arbre principal et la consommation toutes les deux minutes, les PR toutes les trois, une version neuve
+  de l'outil tous les quarts d'heure si `[outil] automatique` la demande. Aucun de ces tours ne dépense de jeton, sauf une relecture que tu
+  as demandée.
+- **La mémoire de ses propres services** : 300 Mo pour la page, 150 Mo pour le relevé de la machine. Ils doivent répondre quand les agents
+  saturent la machine, quelle qu'elle soit.
+- **La taille d'un fichier joint** : 25 Mo, et 4 Mo pour une image.
+- **Le français** de la page et des messages.
 
 ## Variables d'environnement
 

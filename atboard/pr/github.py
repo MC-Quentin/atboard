@@ -60,7 +60,7 @@ def pr_files(oid):
     """Les fichiers que la PR change par rapport à main, ou None si on ne peut pas le dire."""
 
     def compute():
-        done = subprocess.run(["git", "diff", "--name-only", "--no-renames", "-z", f"origin/main...{oid}"],
+        done = subprocess.run(["git", "diff", "--name-only", "--no-renames", "-z", f"{reglages.ORIGINE}...{oid}"],
                               cwd=reglages.MAIN, capture_output=True, text=True, timeout=30, errors="replace")  # fmt: skip
         return [f for f in done.stdout.split("\0") if f] if done.returncode == 0 else None
 

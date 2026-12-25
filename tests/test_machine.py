@@ -28,7 +28,7 @@ class Machine(unittest.TestCase):
     CALME = {"some": {"avg10": 0, "avg60": 0}, "full": {"avg10": 0, "avg60": 0}}
 
     def etat(self, some=0, full=0, full10=0, cpu=0, dispo=4000, freines=False):
-        return mesure.etat_machine({"some": {"avg60": some}, "full": {"avg10": full10, "avg60": full}}, {"some": {"avg60": cpu}, "full": {}}, dispo, freines)
+        return mesure.etat_machine({"some": {"avg60": some}, "full": {"avg10": full10, "avg60": full}}, {"some": {"avg60": cpu}, "full": {}}, dispo, freines, 8000)
 
     def test_les_trois_etats(self):
         self.assertEqual(self.etat(), ("calme", None))
@@ -212,30 +212,32 @@ class Verrou(unittest.TestCase):
             proc(40, 1, "flock", reglages.VERROU, "npm", "run", "test", debut=40.0),
             proc(50, 1, "flock", "-x", reglages.VERROU, "-c", "npx tsc --noEmit", debut=50.0),
             proc(60, 1, "bash", "-c", "scripts/lourd.sh x"), proc(70, 1, "bash", "scripts/lourd.sh", "x"))  # fmt: skip
-        with mock.patch.object(lourdes, "_table", lambda: (True, [8, 21, 30, 40, 50, 99])):
+        attendent = lambda *pids: mock.patch.object(lourdes, "_table", lambda chemin: ([1], list(pids)) if chemin == reglages.VERROU else ([], []))  # noqa: E731
+        with attendent(8, 21, 30, 40, 50, 99):
             found = lourdes.en_attente(procs, fils, {7, 8})
         self.assertEqual([(x["genre"], x["nom"], x["etat"], x["pids"]) for x in found],
                          [("autre", "verifier.py", "attend", [30]), ("lint", "ESLint", "attend", [20]), ("tests", "Tests", "attend", [40]), ("types", "Types", "attend", [50])])  # fmt: skip
         # Le projet a donné à son script le libellé à montrer pendant l'attente ([machine] scripts) : il passe avant son nom.
-        with mock.patch.object(lourdes, "_table", lambda: (True, [30, 21])), mock.patch.object(reglages, "SCRIPTS_LOURDS", {"verifier.py": "types : app", "absent.sh": "build", "lourd.sh": " "}):
+        with attendent(30, 21), mock.patch.object(reglages, "SCRIPTS_LOURDS", {"verifier.py": "types : app", "absent.sh": "build", "lourd.sh": " "}):
             self.assertEqual([(x["genre"], x["nom"]) for x in lourdes.en_attente(procs, fils, set())], [("types", "Types · app"), ("lint", "ESLint")])
-        with mock.patch.object(lourdes, "_table", lambda: (True, [])):  # en parler, ou tourner sans le demander, n'est pas l'attendre
+        with attendent():  # en parler, ou tourner sans le demander, n'est pas l'attendre
             self.assertEqual(lourdes.en_attente(procs, fils, {7, 8}), [])
 
     def test_le_noyau_nomme_qui_tient_et_qui_attend(self):
         """Un vrai processus bloqué sur le verrou : la table du noyau se lit comme le protocole le promet."""
-        self.assertEqual(lourdes._table(), (False, []))  # personne n'a encore créé le verrou
+        lu = lambda: lourdes._table(reglages.VERROU)  # noqa: E731
+        self.assertEqual(lu(), ([], []))  # personne n'a encore créé le verrou
         fd = self.prendre(os.getpid(), "tests")
         self.addCleanup(os.close, fd)
-        self.assertEqual(lourdes._table(), (True, []))
+        self.assertEqual(lu(), ([os.getpid()], []))
         attend = subprocess.Popen([sys.executable, "-c", "import fcntl, sys\nwith open(sys.argv[1], 'a') as f:\n    fcntl.flock(f, fcntl.LOCK_EX)", reglages.VERROU])
         self.addCleanup(attend.wait)
         self.addCleanup(attend.kill)
         for _ in range(100):
-            if lourdes._table()[1]:
+            if lu()[1]:
                 break
             time.sleep(0.1)
-        self.assertEqual(lourdes._table(), (True, [attend.pid]))
+        self.assertEqual(lu(), ([os.getpid()], [attend.pid]))
         procs, fils = table(proc(attend.pid, 1, "python3", "scripts/verifier.py", debut=20.0))
         self.assertEqual([(x["genre"], x["nom"], x["etat"], x["depuis"]) for x in lourdes.en_attente(procs, fils, set())], [("autre", "verifier.py", "attend", 20)])
 

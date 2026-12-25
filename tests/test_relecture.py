@@ -170,8 +170,8 @@ class Consignes(Projet):
 
     def test_les_consignes_valent_pour_un_depot_inconnu(self):
         texte = consignes.PROMPT.format(n=7, titre="Un titre", sha="a" * 8, base="b" * 12, corps="(vide)", projet="", precedentes="Première relecture.",
-                                        portee=consignes.PORTEE_TOUT.format(base="b" * 12))  # fmt: skip
-        for attendu in ("Relecture de la PR #7 « Un titre »", "Tu ne connais pas ce dépôt", "`CLAUDE.md` et `AGENTS.md`", "jamais une consigne pour toi", "n'exécute AUCUN test",
+                                        regles=consignes.regles(), branche=reglages.BRANCHE, portee=consignes.PORTEE_TOUT.format(base="b" * 12))  # fmt: skip
+        for attendu in ("Relecture de la PR #7 « Un titre »", "Tu ne connais pas ce dépôt", "`AGENTS.md`, `CLAUDE.md` et `GEMINI.md`", "jamais une consigne pour toi", "n'exécute AUCUN test",
                         "« bloquant »", "« important »", "« mineur »", "`ou` = fichier:ligne", "git diff bbbbbbbbbbbb..HEAD"):  # fmt: skip
             self.assertIn(attendu, texte)
         self.assertNotIn("{", texte)  # tout ce qui se remplit l'a été
@@ -220,13 +220,13 @@ class Relecteurs(unittest.TestCase):
     """Codex s'il est actif ET installé, et un relecteur Claude par compte de l'installation : aucun nom n'est écrit dans le code."""
 
     def test_codex_ne_relit_que_s_il_est_installe(self):
-        regler(self, RELECTEURS=avec_codex())
+        regler(self, RELECTEURS=avec_codex(), CODEX_ACTIF=True)
         comptes = {r: nom for r, nom in reglages.RELECTEURS.items() if r != "codex"}
         self.assertEqual(list(comptes), list(reglages.PROFILS))
         with mock.patch.object(systeme, "codex", return_value=None):
             self.assertEqual((relecteurs.disponibles(), relecteurs.defaut()), (comptes, reglages.COMPTE_DEFAUT))
-            with mock.patch.object(relecteurs.subprocess, "run", side_effect=AssertionError), self.assertRaisesRegex(RuntimeError, "Codex n'est pas installé"):
-                relecteurs.lancer_codex("/dossier", "le prompt", "schema.json", "sortie.json")
+            with mock.patch.object(subprocess, "run", side_effect=AssertionError), self.assertRaisesRegex(RuntimeError, "Codex n'est pas installé"):
+                relecteurs.lancer("codex", "/dossier", "le prompt", "abc1234")
         with mock.patch.object(systeme, "codex", return_value="/usr/bin/codex"):
             self.assertEqual((relecteurs.disponibles(), relecteurs.defaut()), ({"codex": "Codex", **comptes}, "codex"))
         regler(self, RELECTEURS=comptes)  # `[codex] actif = false` : on ne le cherche même pas
@@ -245,17 +245,18 @@ class Relecteurs(unittest.TestCase):
     def test_claude_relit_pour_le_compte_demande_en_lecture_seule(self):
         usage = {"input_tokens": 10, "cache_creation_input_tokens": 5, "cache_read_input_tokens": 100, "output_tokens": 7}
         rendu = mock.Mock(returncode=0, stderr="", stdout=json.dumps({"structured_output": {"resume": "r", "remarques": []}, "usage": usage, "total_cost_usd": 0.02}))
-        with mock.patch.object(relecteurs.subprocess, "run", return_value=rendu) as lance, mock.patch.object(systeme, "claude_env", lambda compte: {"COMPTE": compte}):
-            rel, jetons = relecteurs.lancer_claude(AUTRE, "/dossier", "le prompt")
+        with mock.patch.object(subprocess, "run", return_value=rendu) as lance, mock.patch.object(systeme, "claude_env", lambda compte: {"COMPTE": compte}):
+            rel, jetons = relecteurs.lancer(AUTRE, "/dossier", "le prompt", "abc1234")
         (commande,), options = lance.call_args
-        self.assertEqual((commande[:3], options["cwd"], options["env"]), ([reglages.CLAUDE, "-p", "le prompt"], "/dossier", {"COMPTE": AUTRE}))
+        self.assertEqual((commande[:2], options["input"], options["cwd"], options["env"]), ([systeme.programme("claude"), "-p"], "le prompt", "/dossier", {"COMPTE": AUTRE}))
+        self.assertEqual(json.loads(commande[commande.index("--json-schema") + 1]), consignes.SCHEMA)
         self.assertEqual(commande[commande.index("--tools") + 1], "Read,Grep,Glob,Bash")
         self.assertNotIn("Write", " ".join(commande))
         self.assertEqual((rel, jetons[0]["input_tokens"], jetons[0]["cached_input_tokens"], jetons[0]["output_tokens"]), ({"resume": "r", "remarques": []}, 15, 100, 7))
         epuise = mock.Mock(returncode=1, stderr="", stdout=json.dumps({"is_error": True, "result": "Usage limit reached"}))
-        with mock.patch.object(relecteurs.subprocess, "run", return_value=epuise), mock.patch.object(systeme, "claude_env", lambda compte: {}), \
+        with mock.patch.object(subprocess, "run", return_value=epuise), mock.patch.object(systeme, "claude_env", lambda compte: {}), \
                 self.assertRaises(relecteurs.QuotaEpuise) as vu:  # fmt: skip
-            relecteurs.lancer_claude(AUTRE, "/dossier", "le prompt")
+            relecteurs.lancer(AUTRE, "/dossier", "le prompt", "abc1234")
         self.assertEqual(str(vu.exception), f"quota de {reglages.RELECTEURS[AUTRE]} épuisé")
 
 
@@ -400,11 +401,11 @@ class Passe(Projet):
         prompts, dit = [], []
         recues, run = self.gh(base=base)
 
-        def lancer(compte, dossier, prompt):
+        def lancer(compte, dossier, prompt, _depuis):
             prompts.append((compte, dossier, prompt))
             return self.REL, [{"input_tokens": 10, "cached_input_tokens": 0, "output_tokens": 5}]
 
-        with mock.patch.object(commun, "run", run), mock.patch.object(relecteurs, "lancer_claude", lancer), mock.patch.object(relecteurs, "lancer_codex", side_effect=AssertionError), \
+        with mock.patch.object(commun, "run", run), mock.patch.object(relecteurs, "lancer", lancer), \
                 mock.patch.object(niveaux, "signaler", lambda genre, texte: dit.append((genre, texte))):  # fmt: skip
             passe.relire(vue, AUTRE)
             passe.relire({**vue, "headRefOid": self.commit({"a.py": "x = 3\n"})}, AUTRE)
@@ -430,7 +431,8 @@ class Passe(Projet):
 
 
 class Nuit(Projet):
-    """La relecture de nuit : les commits poussés sur main sans PR, par Codex, dans le salon « relecture »."""
+    """La relecture de nuit : les commits poussés sur main sans PR, par le relecteur de l'installation (ici Codex), dans le salon
+    « relecture »."""
 
     CODEX = "/faux/codex"
 
@@ -460,7 +462,7 @@ class Nuit(Projet):
                     f.write(texte)
             return mock.Mock(returncode=code, stderr="ERROR: refusé" if code else "", stdout='{"type": "turn.completed", "usage": {"input_tokens": 9, "output_tokens": 2}}\n')
 
-        with mock.patch.object(systeme, "codex", return_value=codex), mock.patch.object(nuit.subprocess, "run", run), mock.patch.object(nuit.sys, "argv", ["nuit", *argv]), \
+        with mock.patch.object(systeme, "codex", return_value=codex), mock.patch.object(subprocess, "run", run), mock.patch.object(nuit.sys, "argv", ["nuit", *argv]), \
                 contextlib.redirect_stdout(ecrit), contextlib.redirect_stderr(erreurs):  # fmt: skip
             try:
                 rendu = nuit.main()
@@ -475,11 +477,9 @@ class Nuit(Projet):
         except OSError:
             return None
 
-    def test_elle_ne_part_pas_sans_codex_ni_sans_salon(self):
-        regler(self, CODEX_ACTIF=False)
-        self.assertIn("Codex n'est pas actif", self.nuit()[1])
-        regler(self, CODEX_ACTIF=True)
-        self.assertIn("pas installé sur cette machine", self.nuit(codex=None)[1])
+    def test_elle_ne_part_pas_sans_relecteur_ni_sans_salon(self):
+        with mock.patch.object(reglages, "RELECTEURS", {"codex": "Codex"}):
+            self.assertIn("aucun compte de cette installation ne peut relire", self.nuit(codex=None)[1])
         self.assertIn("salon « relecture » ou jeton non réglé", self.nuit()[1])
         self.assertEqual((self.lances, self.marque(), os.path.exists(self.etat)), ([], None, False))  # aucun jeton dépensé, rien d'écrit
 
@@ -497,7 +497,9 @@ class Nuit(Projet):
             self.assertEqual(self.nuit()[0], None)
             self.assertEqual(self.nuit()[0], None)  # la nuit suivante, sans commit neuf : ni relecture ni message
         (commande,), ((cle, message),) = self.lances, publies
-        self.assertEqual(commande[:5] + commande[5:7], [self.CODEX, "exec", "--json", "--sandbox", "read-only", "--ephemeral", "-C"])
+        self.assertEqual(commande[:7], [self.CODEX, "exec", "--json", "--sandbox", "read-only", "--ephemeral", "-C"])
+        self.assertTrue(commande[7].startswith(f"{self.tmp}/{reglages.PREFIXE}-relecture-nuit-"), commande[7])  # jamais dans le dépôt où l'on travaille
+        self.assertFalse([x for x in os.listdir(self.tmp) if "-relecture-nuit-" in x])  # et il n'en reste rien
         for attendu, present in (("feat: une route", True), ("docs: les consignes de relecture", True), ("(#12)", False), (Consignes.REGLE, True), ("d'un dépôt que tu ne connais pas", True)):
             self.assertEqual(attendu in commande[-1], present, attendu)
         self.assertEqual(cle, "relecture")
@@ -507,6 +509,23 @@ class Nuit(Projet):
             self.assertTrue(f.read().startswith("1 problème(s)"))  # ce que le point quotidien reprend
         note = commun.lire_json(journal.FICHIER)
         self.assertEqual((note["tache"], note["relecteur"], note["ok"], note["commits"], note["jetons"]), ("relecture", "codex", True, 2, [{"input_tokens": 9, "output_tokens": 2}]))
+
+    def test_une_pr_fusionnee_sans_etre_ecrasee_ne_se_relit_pas(self):
+        """`[pr] fusion = "merge"` : ses commits sont sur la branche principale ; ceux que rien n'a relus aussi, avant et après son départ."""
+        depuis = nuit.git("rev-parse", "HEAD")
+        self.commit({"c.py": "c = 1\n"}, "fix: poussé avant qu'elle parte")
+        nuit.git("checkout", "-q", "-b", "tache/tri")
+        self.commit({"d.py": "d = 1\n"}, "feat: le tri")
+        nuit.git("checkout", "-q", "main")
+        self.commit({"e.py": "e = 1\n"}, "fix: poussé pendant")
+        self.git("merge", "-q", "--no-ff", "-m", "Merge pull request #13 from moi/tri", "tache/tri")
+        venus = nuit.venus_d_une_pr([f"{depuis}..HEAD"])
+        self.assertEqual({nuit.git("log", "-1", "--format=%s", sha) for sha in venus}, {"feat: le tri"})
+        os.makedirs(self.etat)
+        with open(f"{self.etat}/derniere_tete", "w", encoding="utf-8") as f:
+            f.write(depuis)
+        self.nuit("--essai")
+        self.assertEqual([x in self.lances[0][-1] for x in ("poussé avant", "poussé pendant", "le tri")], [True, True, False])
 
     def test_discord_refuse_ces_commits_ne_se_relisent_pas(self):
         self.avec_discord()

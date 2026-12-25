@@ -3,7 +3,7 @@
 import threading
 import time
 
-from atboard.socle import depot
+from atboard.socle import depot, reglages
 
 GITHUB_GARDE, PR_GARDE = 60, 300
 _github = {"runs": [], "prs": {}, "releve": None, "essai": 0.0, "essai_prs": 0.0}
@@ -26,7 +26,7 @@ def relever_github():
                         "workflowName,headBranch,status,conclusion,startedAt,updatedAt,url", timeout=25)
         if runs is not None:
             _github.update(runs=runs, releve=int(time.time()))
-            if any(r["headBranch"] not in _github["prs"] and r["headBranch"] != "main" and r["status"] != "completed" for r in runs):
+            if any(r["headBranch"] not in _github["prs"] and r["headBranch"] != reglages.BRANCHE and r["status"] != "completed" for r in runs):
                 _github["essai_prs"] = min(_github["essai_prs"], now - PR_GARDE + 60)  # une PR neuve : redemandée vite
     finally:
         _github_lock.release()

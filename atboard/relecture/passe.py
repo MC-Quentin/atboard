@@ -80,8 +80,8 @@ def relire(pr, relecteur):
     n, sha = pr["number"], pr["headRefOid"]
     path = f"{reglages.RELECTURE}/{n}.json"
     avant = commun.lire_json(path)
-    commun.sh("git", "fetch", "-q", "origin", "main", f"+refs/pull/{n}/head:refs/remotes/origin/pr/{n}", timeout=180)
-    base = commun.sh("git", "merge-base", "origin/main", sha)
+    commun.sh("git", "fetch", "-q", "origin", reglages.BRANCHE, f"+refs/pull/{n}/head:refs/remotes/origin/pr/{n}", timeout=180)
+    base = commun.sh("git", "merge-base", reglages.ORIGINE, sha)
     # Dans le dossier des réglages (`[chemins] relectures` ; hors de /tmp, souvent en mémoire). Ce dossier et ce nom font
     # reconnaître à la page les processus d'une relecture (machine/autres.py).
     dossier = tempfile.mkdtemp(prefix=f"{reglages.PREFIXE}-relecture-{n}-", dir=reglages.RELECTURE_TMP)
@@ -102,7 +102,7 @@ def relire(pr, relecteur):
         ancien = avant.get("sha") or ""
         suite = bool(ancien and ancien != sha and depot.est_ancetre(ancien, sha))
         portee = consignes.PORTEE_SUITE.format(avant=ancien[:12]) if suite else consignes.PORTEE_TOUT.format(base=base[:12])
-        prompt = consignes.PROMPT.format(n=n, titre=pr["title"], sha=sha[:8], base=base[:12], portee=portee, projet=consignes.du_projet(sha, base),
+        prompt = consignes.PROMPT.format(n=n, titre=pr["title"], sha=sha[:8], base=base[:12], portee=portee, projet=consignes.du_projet(sha, base), regles=consignes.regles(), branche=reglages.BRANCHE,
                                          corps=(pr.get("body") or "(vide)")[:3000], precedentes=precedentes)  # fmt: skip
         debut = time.time()
         try:

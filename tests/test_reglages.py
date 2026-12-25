@@ -63,6 +63,11 @@ def charger(toml, **env):
     return json.loads(fait.stdout)
 
 
+def a_sa_place(r):
+    """Ces réglages, comme si leur fichier était dans /etc/atboard : ce qui se garde à côté de lui ne diffère plus d'un dossier à l'autre."""
+    return {nom: x.replace(os.path.dirname(r["CONFIG"]), reglages.DOSSIER_CONFIG) if isinstance(x, str) else x for nom, x in r.items()}
+
+
 # D'autres installations que celle des tests (un accès délégué, une app), pour ce qui se rend autrement chez elles.
 ESSAI = {"ATBOARD_PAGE_ORIGINE": "https://dev.example.org:9443", "ATBOARD_APP_ORIGINE": "https://dev.example.org:9444",
          "ATBOARD_VERSIONS_SOCKET": "/run/atboard-essai/page.sock", "ATBOARD_TRAITEMENTS_SOCKET": "/run/atboard-essai/traitements.sock"}  # fmt: skip
@@ -132,6 +137,9 @@ class LecteurDeNginx(unittest.TestCase):
 # ── L'exemple de réglages ──────────────────────────────────────────────────────────────────────
 
 
+TABLES = {"ecrit": "comptes.*", "defaut": "comptes.*.defaut", "declare": "connecteurs.*"}  # la table que tient chaque variable de connecteurs.py
+
+
 class Exemple(unittest.TestCase):
     """installation/reglages.exemple.toml : tous les réglages, chacun à sa valeur par défaut."""
 
@@ -147,16 +155,17 @@ class Exemple(unittest.TestCase):
                 cible = n.func.value
                 if isinstance(cible, ast.Name) and cible.id == "contenu":
                     lus.add(("", n.args[0].value))
-        for n in ast.walk(ast.parse(lire("atboard/socle/connecteurs.py"))):  # et de ce qu'il fait d'un compte
-            if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == "get" and isinstance(n.func.value, ast.Name) and n.func.value.id in ("ecrit", "defaut"):
-                lus.add(("comptes.*" if n.func.value.id == "ecrit" else "comptes.*.defaut", n.args[0].value))
+        for n in ast.walk(ast.parse(lire("atboard/socle/connecteurs.py"))):  # et de ce qu'il fait d'un compte, ou d'un connecteur déclaré
+            if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == "get" and isinstance(n.func.value, ast.Name) and n.func.value.id in TABLES:
+                lus.add((TABLES[n.func.value.id], n.args[0].value))
         return lus | {("comptes.*", "connecteur"), ("comptes.*", "dossier")}  # ceux-là se lisent compte après compte (`lire`)
 
     def ecrits(self):
         """{(section, clé)} de ce que l'exemple écrit, ses « # » ôtés."""
         complet = exemple.complet()
         comptes = complet.pop("comptes").values()
-        ecrits = {("comptes.*", cle) for compte in comptes for cle in compte} | {(f"comptes.*.{cle}", sous) for compte in comptes for cle, valeur in compte.items() if isinstance(valeur, dict) for sous in valeur}
+        ecrits = {("connecteurs.*", cle) for declare in complet.pop("connecteurs").values() for cle in declare}
+        ecrits |= {("comptes.*", cle) for compte in comptes for cle in compte} | {(f"comptes.*.{cle}", sous) for compte in comptes for cle, valeur in compte.items() if isinstance(valeur, dict) for sous in valeur}
         for section, contenu in complet.items():
             ecrits |= {(section, cle) for cle in contenu} if isinstance(contenu, dict) else {("", section)}
         return ecrits
@@ -166,17 +175,22 @@ class Exemple(unittest.TestCase):
         self.assertGreater(len(lus), 60)
         self.assertEqual((sorted(lus - ecrits), sorted(ecrits - lus)), ([], []))
         sections = {section for section, _ in lus}
-        self.assertLessEqual({"projet", "machine", "chemins", "outils", "comptes.*", "codex", "pr", "worktree", "apercu", "page", "acces", "discord", "relecture", "outil", "modules"}, sections)
+        self.assertLessEqual({"projet", "machine", "chemins", "outils", "comptes.*", "connecteurs.*", "codex", "pr", "worktree", "apercu", "page", "acces", "discord", "relecture", "outil", "modules"}, sections)
 
     def test_le_debut_suffit_un_projet_un_domaine_un_compte(self):
         tel = tomllib.loads(exemple.texte())
-        self.assertEqual({section: contenu for section, contenu in tel.items() if contenu}, {"projet": {"nom": "Projet", "depot": "/srv/projet", "domaine": "example.org"}, "comptes": {"principal": {}}})
+        self.assertEqual({section: contenu for section, contenu in tel.items() if contenu}, {"projet": {"nom": "Projet", "depot": "/srv/projet", "domaine": "example.org"}, "comptes": {"principal": {"connecteur": "claude"}}})
 
     def test_ses_valeurs_sont_celles_que_l_outil_prend_sans_elles(self):
         """Ôter tous les « # » des réglages ne change rien : chaque valeur écrite est bien la valeur par défaut."""
-        tel, complet = charger(exemple.texte()), charger(exemple.texte(decommente=True))
+        tel, complet = a_sa_place(charger(exemple.texte())), a_sa_place(charger(exemple.texte(decommente=True)))
         self.assertEqual({nom: (tel[nom], complet[nom]) for nom in tel if tel[nom] != complet[nom] and nom != "CONFIG"}, {})
         self.assertEqual((tel["PREFIXE"], tel["HOTE"], tel["COMPTE_DEFAUT"], tel["WT_PREPARER_DELAI"]), ("atboard", "dev.example.org", "principal", 600))
+
+    def test_le_connecteur_qu_il_declare_peut_servir(self):
+        r = charger(exemple.texte() + "\n" + re.sub(r"(?m)^#   ", "", exemple.DECLARE.search(exemple.texte())[0]) + '[comptes.maison]\nconnecteur = "interne"\n')
+        self.assertEqual((r["CONNECTEURS_REFUSES"], r["AUTRES"].get("maison"), "maison" in r["RELECTEURS"]), ({}, "interne", True))
+        self.assertEqual(exemple.ecarts({"connecteurs": {"a": {"programe": "x", "commencer": "x"}}}), [("[connecteurs.a] programe", "inconnu de l'outil (une faute de frappe ?)"), ("[connecteurs.a] commencer", "ignoré : une liste est attendu")])
 
     def test_ce_qu_un_fichier_a_d_inconnu_ou_d_ignore_se_voit(self):
         faux = tomllib.loads('prefixe = 3\n[projet]\ndomain = "x"\n[apercu]\nport = "8443"\n[comptes.a]\ncapacite = 2\ndefaut = { effor = "high" }\n[discord.salons]\nlibre = "1"\n[inconnue]\na = 1\n')
@@ -196,14 +210,24 @@ class Exemple(unittest.TestCase):
 
 class Chargeur(unittest.TestCase):
     def test_sans_fichier_les_valeurs_par_defaut(self):
+        r = charger("[outils]\nclaude = \"true\"\n")
+        self.assertEqual((r["PROFILS"], r["COMPTE_DEFAUT"]), ({"principal": "/root/.claude"}, "principal"))  # aucune table : un compte, chez le programme qui est là
         r = charger(None)
         self.assertEqual((r["CONFIG"], r["PREFIXE"], r["PROJET"], r["HOTE"], r["ADRESSE_PAGE"], r["ACCES_MODE"], r["APP_MAIN"]), (None, "atboard", "Projet", "localhost", "https://localhost", "proprietaire", ""))
-        self.assertEqual((r["PROFILS"], r["COMPTE_DEFAUT"], r["DOMICILE"], r["ESSAI"]), ({"principal": "/root/.claude"}, "principal", "/root", False))
+        self.assertEqual((r["DOMICILE"], r["ESSAI"], r["BRANCHE"], r["ORIGINE"]), ("/root", False, "main", "origin/main"))
+
+    def test_des_reglages_essayes_ailleurs_ne_touchent_pas_a_la_page_en_service(self):
+        """Le mot de passe et le jeton de Discord sont à côté des réglages qui les nomment : les mêmes réglages, copiés pour un essai, ont les leurs."""
+        installe, essai = f"{reglages.DOSSIER_CONFIG}/atboard", charger(PROJET)
+        self.assertNotEqual(os.path.dirname(essai["CONFIG"]), reglages.DOSSIER_CONFIG)
+        self.assertEqual([os.path.dirname(essai[x]) for x in ("ACCES_FICHIER", "DISCORD_ENV")], [os.path.dirname(essai["CONFIG"])] * 2)
+        self.assertEqual([charger(None)[x] for x in ("ACCES_FICHIER", "DISCORD_ENV")], [f"{installe}.acces", f"{installe}.discord.env"])
+        self.assertEqual(reglages._a_cote(f"{reglages.DOSSIER_CONFIG}/mon-projet.toml", "atboard.acces"), f"{installe}.acces")  # une installation : dans /etc/atboard, comme avant
 
     def test_le_prefixe_nomme_tout_ce_qui_est_a_l_installation(self):
         a, b = charger(PROJET), charger('prefixe = "second-projet"\n' + PROJET)
         self.assertEqual((b["PAGE_UNITE"], b["STATE"], b["SOCKET_PAGE"], b["TEMOIN_SESSION"], b["RC_UNITE"], b["ACCES_FICHIER"]),
-                         ("second-projet-versions.service", "/var/lib/second-projet-taches", "/run/second-projet-versions/page.sock", "__Host-second-projet_session", "second-projet-rc@{}.service", "/etc/atboard/second-projet.acces"))  # fmt: skip
+                         ("second-projet-versions.service", "/var/lib/second-projet-taches", "/run/second-projet-versions/page.sock", "__Host-second-projet_session", "second-projet-rc@{}.service", f"{os.path.dirname(b['CONFIG'])}/second-projet.acces"))  # fmt: skip
         # Tout ce qui porte le préfixe chez l'une le porte chez l'autre : rien n'est resté écrit avec « atboard ».
         # L'outil lui-même (son dossier, sa commande par défaut, le dossier commun des réglages) n'est pas à une installation,
         # et le fichier de réglages est là où on l'a mis (un dossier temporaire peut porter n'importe quel nom).
@@ -220,7 +244,7 @@ class Chargeur(unittest.TestCase):
                          ("example.org", "dev.example.org", "https://dev.example.org", "https://dev.example.org", "https://dev.example.org:9000", "https://dev.example.org:9000", "dev.example.org"))  # fmt: skip
 
     def test_les_comptes(self):
-        r = charger('[machine]\ndomicile = "/home/outil"\n[comptes.un]\ncapacite = 5\nmodeles = ["opus", 3]\n[comptes.deux]\nnom = "Le second"\ncapacite = 99\ndefaut = { effort = "max" }\n'
+        r = charger('[machine]\ndomicile = "/home/outil"\n[outils]\ncodex = "true"\n[comptes.un]\ncapacite = 5\nmodeles = ["opus", 3]\n[comptes.deux]\nnom = "Le second"\ncapacite = 99\ndefaut = { effort = "max" }\n'
                     '[comptes.trois]\ndossier = "/ailleurs/"\ncapacite = "4"\n[comptes.zero]\ncapacite = 0\n[comptes.codex]\n[comptes.Mauvais]\n[comptes.quatre-cinq]\n')  # fmt: skip
         self.assertEqual(r["PROFILS"], {"un": "/home/outil/.claude", "deux": "/home/outil/.claude-deux", "trois": "/ailleurs", "zero": "/home/outil/.claude-zero"})
         self.assertEqual((r["COMPTE_DEFAUT"], r["RC_CAPACITY"], r["NOMS_COMPTES"]), ("un", {"un": 5, "deux": 2, "trois": 2, "zero": 0}, {"un": "Un", "deux": "Le second", "trois": "Trois", "zero": "Zero", "codex": "ChatGPT"}))
@@ -230,7 +254,7 @@ class Chargeur(unittest.TestCase):
 
     def test_le_compte_par_defaut_est_le_premier_ecrit_quel_que_soit_son_connecteur(self):
         r = charger('[machine]\ndomicile = "/h"\n[comptes.principal]\nconnecteur = "mistral"\n')
-        self.assertEqual((r["COMPTE_DEFAUT"], r["COMPTE_CLAUDE"], r["PROFILS"], r["AUTRES"]["principal"]), ("principal", "claude", {"claude": "/h/.claude"}, "mistral"))
+        self.assertEqual((r["COMPTE_DEFAUT"], r["COMPTE_CLAUDE"], r["PROFILS"], r["AUTRES"]["principal"]), ("principal", "", {}, "mistral"))  # aucun compte Claude que personne n'a demandé
         r = charger('[comptes.gem]\nconnecteur = "gemini"\n[comptes.un]\n[comptes.deux]\n')
         self.assertEqual((r["COMPTE_DEFAUT"], r["COMPTE_CLAUDE"]), ("gem", "un"))
 
@@ -288,7 +312,7 @@ class Chargeur(unittest.TestCase):
             r = charger(f'prefixe = "second"\n[projet]\ndomaine = "ignore.example.org"\n[acces]\nproprietaire = "moi"\n[page]\nchez = "{tmp}/porte.toml"\n')
             self.assertEqual((r["HOTE"], r["ORIGIN"], r["ADRESSE_PAGE"]), ("dev.example.net", "https://dev.example.net", "https://dev.example.net/__versions/?projet=second"))
             self.assertEqual((r["ACCES_MODE"], r["ACCES_TEMOIN"], r["ACCES_ROLE"], r["ACCES_ROUTES"], r["PROPRIETAIRE"]), ("delegue", "sid", "admin", [["::1", 80, "/moi"]], "x"))
-            self.assertEqual((r["TEMOIN_SESSION"], r["ACCES_FICHIER"], r["ACCES_SESSIONS"], r["PAGE_ENV"]), ("__Host-porte_session", "/etc/atboard/porte.acces", "/srv/etat/sessions.json", "/etc/porte-versions.env"))
+            self.assertEqual((r["TEMOIN_SESSION"], r["ACCES_FICHIER"], r["ACCES_SESSIONS"], r["PAGE_ENV"]), ("__Host-porte_session", f"{tmp}/porte.acces", "/srv/etat/sessions.json", "/etc/porte-versions.env"))
             self.assertEqual((r["PREFIXE"], r["STATE"], r["SOCKET_PAGE"], r["ATBOARD"]), ("second", "/var/lib/second-taches", "/run/second-versions/page.sock", "/usr/local/bin/atboard-second"))
             fait = lance(LIRE, f'[page]\nchez = "{tmp}/chaine.toml"\n')  # une page qui n'en a pas : personne ne répondrait
             self.assertTrue(fait.returncode and "doit nommer l'installation qui a la page" in fait.stderr, fait.stderr)
@@ -296,7 +320,7 @@ class Chargeur(unittest.TestCase):
     def test_un_essai_change_ses_adresses_et_ses_sockets_sans_changer_d_installation(self):
         essai = {"ATBOARD_PAGE_ORIGINE": "https://dev.example.org:9443", "ATBOARD_APP_ORIGINE": "https://dev.example.org:9444", "ATBOARD_VERSIONS_SOCKET": "/run/x/page.sock",
                  "ATBOARD_TRAITEMENTS_SOCKET": "/run/x/t.sock", "ATBOARD_COMMANDE": "/depot/bin/atboard", "ATBOARD_TRAITEMENTS_JOURNAL": "/run/x/t.jsonl"}  # fmt: skip
-        sans, avec = charger(PROJET), charger(PROJET, **essai)
+        sans, avec = a_sa_place(charger(PROJET)), a_sa_place(charger(PROJET, **essai))
         self.assertEqual((avec["ESSAI"], avec["ORIGIN"], avec["APP_SERVIE"], avec["SOCKET_PAGE"], avec["SOCKET_MACHINE"], avec["ATBOARD"], avec["TRAITEMENTS"]), (True, *essai.values()))
         differents = {nom for nom in sans if sans[nom] != avec[nom] and nom != "CONFIG"}
         self.assertEqual(differents, {"ESSAI", "ORIGIN", "APP_SERVIE", "SOCKET_PAGE", "SOCKET_MACHINE", "ATBOARD", "TRAITEMENTS", "CHARGE"})  # ni l'adresse de la page, ni l'état
@@ -355,7 +379,7 @@ class Unites(unittest.TestCase):
 
     def test_aucun_chemin_personnel_ni_fuseau_en_dur(self):
         chemins = {c for nom in self.unites for c in self.champs(nom, "Environment") if c.startswith("PATH=")}
-        self.assertEqual(chemins, {"PATH=" + ":".join([os.path.dirname(reglages.CLAUDE), *rendre.CHEMIN_SYSTEME])})  # `[outils]`, puis le système
+        self.assertEqual(chemins, {"PATH=" + ":".join(dict.fromkeys([os.path.dirname(reglages.CLAUDE), *rendre.CHEMIN_SYSTEME]))})  # `[outils]`, puis le système
         gabarits = "\n".join(lire(os.path.relpath(g, OUTIL)) for g in glob.glob(f"{OUTIL}/installation/systemd/*"))
         for interdit in ("/root", "/home/", ".nvm", "Europe/", "agents.slice", "www-data", "/usr/local", "/run/", "/etc/"):
             self.assertNotIn(interdit, gabarits)

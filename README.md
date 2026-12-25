@@ -1,10 +1,10 @@
 # Atboard
 
-Atboard est un tableau de bord auto-hébergé pour faire travailler des agents de code (Claude Code, Codex,
-Vibe, Antigravity) sur un dépôt git.
+Atboard est un tableau de bord auto-hébergé pour faire travailler des agents de code sur un dépôt git : Claude Code, Codex, Vibe,
+Antigravity, ou un autre que tu déclares. Un seul suffit, celui que tu veux.
 
 Sa règle : **une tâche = une conversation = un worktree = une branche**, et une PR seulement si le travail la demande. Tu écris une consigne sur une page ; Atboard ouvre un
-worktree de ton dépôt et y lance l'agent du compte que tu choisis : Claude, ChatGPT, Mistral ou Gemini. Tu suis la conversation depuis ton téléphone ou ton
+worktree de ton dépôt et y lance l'agent du compte que tu choisis : Claude, ChatGPT, Mistral, Gemini ou le tien. Tu suis la conversation depuis ton téléphone ou ton
 ordinateur, tu réponds aux questions de l'agent, tu regardes son commit, ou sa PR et sa CI, et c'est toi qui poses ou fusionnes. Plusieurs
 tâches avancent en même temps, chacune dans son dossier, sans se marcher dessus.
 
@@ -15,18 +15,20 @@ ta machine, pour ton projet, avec tes comptes.
 
 ## État
 
-C'est une version 0.1, publiée tôt. Ce qui est vérifié, et ce qui ne l'est pas :
+L'outil est jeune, et publié tôt. Ce qui est vérifié, et ce qui ne l'est pas :
 
-- La suite de tests passe : plus de 700 tests, `python3 -m unittest discover -s tests -t .`, une à deux minutes.
-- Le service de la page a été lancé pour de vrai sur une installation d'essai : page servie, connexion par mot de
-  passe, données, déconnexion.
-- Une tâche a été menée pour de vrai par Claude Code et par Codex. **Vibe (Mistral) et Antigravity (Gemini) n'ont été essayés que
-  devant de faux programmes**, d'après leur documentation : attends-toi à des écarts.
-- L'installation (`install.sh` : systemd, nginx) n'a été jouée **qu'à blanc** et par les tests. La première
-  installation réelle reste à faire : attends-toi à des défauts, et signale-les.
+- La suite de tests passe : plus de 1 100 tests, `python3 -m unittest discover -s tests -t .`, quelques minutes.
+- **L'installation se joue pour de vrai dans la CI** (`tests/installation_reelle.py`), sur une machine Ubuntu neuve, jetée après :
+  `install.sh`, systemd, nginx et son certificat, le mot de passe, une tâche menée de la page jusqu'à la branche principale, les
+  minuteurs, une mise à jour, une version cassée qui rend la place à l'ancienne, le retrait. L'installation, la tâche, les minuteurs et
+  le retrait recommencent avec chaque agent, seul sur la machine. Les programmes des agents et `gh` y sont faux : ce passage éprouve
+  l'outil, pas ces programmes.
+- Une tâche a été menée pour de vrai par Claude Code et par Codex. **Vibe (Mistral), Antigravity (Gemini) et un agent que tu déclares
+  n'ont été essayés que devant de faux programmes**, les deux premiers d'après leur documentation : attends-toi à des écarts.
+- Ta machine n'est pas celle de la CI : `./install.sh --verifier` dit si elle convient, sans rien y poser.
 
 L'outil est extrait d'un outil interne, en service quotidien chez son premier utilisateur. Ce qui lui était propre
-en a été retiré ; ce dépôt n'a pas encore vécu ailleurs.
+en a été retiré, et ce que chacun fait à sa façon se règle. Ce dépôt a peu vécu ailleurs : signale ce qui coince.
 
 ## Ce que montre la page
 
@@ -44,7 +46,7 @@ en a été retiré ; ce dépôt n'a pas encore vécu ailleurs.
 - **Les PR et leur CI**, puis la **fusion, à ton geste** : la page revérifie tout sur GitHub avant de fusionner.
 - **La relecture à la demande** : par n'importe lequel de tes comptes, en lecture seule ; ses points se confient à l'agent.
   Ceux qui restent ouverts, même après la fusion, se retrouvent dans une seule liste.
-- **La consommation**, par compte, par tâche et jour par jour : les jetons, et pour Claude un coût « équivalent API » qui
+- **La consommation**, par compte, par tâche et jour par jour : les jetons, quand le programme les dit, et pour Claude un coût « équivalent API » qui
   n'est pas une facture (les jetons seuls pour un modèle dont l'outil n'a pas le prix).
 - **Les réglages** : tes comptes, les projets que montre la page, la version de l'outil et l'état de ses services.
 - **Le Lab**, facultatif : de courtes mesures de ce que consomme ton logiciel, une page sur ton appareil ou un programme de la machine,
@@ -59,17 +61,17 @@ Atboard n'est pas un agent. Il lance le programme **officiel** de chaque connect
 le compte que **tu** as connecté toi-même, et parle à GitHub par `gh`.
 
 - **Claude Code** : l'outil lit les journaux qu'il écrit, et tape dans son terminal ce que tu écris sur la page.
-- **Codex, Vibe et Antigravity** : l'outil les lance un message à la fois, par leur mode sans écran, et garde lui-même la
-  conversation. Ils ne posent donc pas de question en cours de route, et n'ont pas de session dans l'app de leur éditeur.
+- **Codex, Vibe, Antigravity et un agent déclaré** : l'outil les lance un message à la fois, par leur mode sans écran, et garde
+  lui-même la conversation. Ils ne posent donc pas de question en cours de route, et n'ont pas de session dans l'app de leur éditeur.
 
-Cette première version pilote Claude Code **par son terminal**. C'est sa principale fragilité : elle dépend de
-ce que Claude Code affiche et écrit, qui n'est pas une interface promise. Elle a été essayée avec ces versions
-(`installation/COMPATIBILITE`) :
+Claude Code est donc piloté **par son terminal**. C'est la principale fragilité de l'outil, si tu t'en sers : il dépend de ce que
+Claude Code affiche et écrit, qui n'est pas une interface promise. Il a été essayé avec ces versions
+(`installation/COMPATIBILITE`), et seules comptent celles des programmes que tu as :
 
 | Programme | Version essayée |
 | --- | --- |
 | Claude Code | 2.1.353 |
-| Codex CLI (facultatif) | 0.177.4 |
+| Codex CLI | 0.177.4 |
 | tmux | 3.3a |
 | git | 2.39 |
 | gh (GitHub CLI) | 2.108 |
@@ -88,8 +90,8 @@ Ce qui tourne, ce que l'outil écrit et ce qu'il lit : [docs/fonctionnement.md](
 
 Atboard n'est un produit ni d'Anthropic, ni d'OpenAI, ni de Mistral AI, ni de Google, et n'a aucun lien avec ces sociétés.
 
-- **Il ne lit, ne garde et ne transmet aucun identifiant de tes comptes** (Claude, ChatGPT, Mistral, Gemini, GitHub). Tu te connectes
-  toi-même, dans les programmes officiels : `claude` puis `/login` ; `codex login` ; `vibe --setup` ; `agy login` ; `gh auth login`. La page peut les
+- **Il ne lit, ne garde et ne transmet aucun identifiant de tes comptes** (ceux de tes agents, et GitHub). Tu te connectes
+  toi-même, dans les programmes officiels, ceux dont tu te sers : `claude` puis `/login` ; `codex login` ; `vibe --setup` ; `agy login` ; `gh auth login`. La page peut les
   lancer pour toi (« Réglages ») : elle montre le lien et le code qu'ils donnent, et c'est eux qui rangent la
   connexion (sauf Vibe, qui se connecte dans un terminal). L'outil dit seulement à chaque programme quel dossier de compte
   prendre. Le seul secret qu'il lit est facultatif : le jeton du bot
@@ -112,7 +114,7 @@ tourner ce qu'il veut. Prends donc toutes ces précautions.
 3. **Trois gardes dans le service**, pour chaque action : l'origine (elle vient de l'adresse de la page, pas d'un
    autre site), la session (relue à chaque demande, lecture comprise), le propriétaire (lui seul lance, écrit, répond,
    fusionne, installe, ajoute un compte ou un projet).
-4. **Une machine dédiée, de préférence.** **La v0.1 tourne en root** : le service de la page, les minuteurs, et les
+4. **Une machine dédiée, de préférence.** **Atboard tourne en root** : le service de la page, les minuteurs, et les
    agents eux-mêmes. Un agent peut donc lire et modifier tout ce qui est sur la machine, et agir sur GitHub avec le
    compte que tu as connecté par `gh`. N'y laisse rien qu'un agent ne doit pas voir.
 
@@ -138,23 +140,27 @@ ne peut ni lire la page, ni déclencher ses actions. Une faille se signale en pr
 - **Python 3.11** ou plus, à `/usr/bin/python3`. Rien d'autre à installer pour Python.
 - **git**, **tmux**, la **GitHub CLI** (`gh`) et **nginx**. Si le groupe de nginx n'est pas `www-data` sur ta
   distribution, dis-le dans `[machine] groupe_socket`.
-- **Claude Code**, et un abonnement à Claude auquel tu te connectes toi-même.
-- Facultatif : **Codex CLI** (ChatGPT), **Vibe** (Mistral), **Antigravity** (Gemini), et l'abonnement de chacun.
-- **Ton projet** : un dépôt hébergé sur GitHub, cloné sur la machine, dont la branche principale s'appelle `main`.
+- **Un programme d'agent**, et l'abonnement auquel tu te connectes toi-même. N'importe lequel, et un seul suffit : **Claude Code** (Claude),
+  **Codex CLI** (ChatGPT), **Vibe** (Mistral) ou **Antigravity** (Gemini). Un autre qui se lance en une commande se déclare
+  (`[connecteurs.<nom>]`, dans [docs/reglages.md](docs/reglages.md)).
+- **Ton projet** : un dépôt hébergé sur GitHub, cloné sur la machine. Si sa branche principale ne s'appelle pas `main`, dis son nom
+  dans `[projet] branche`.
 - **Un nom de domaine**, pour l'adresse de la page (plus bas).
 
 ## Installer, pas à pas
 
-La v0.1 tourne en root : tout ce qui suit se fait dans une session root (`sudo -i`). C'est là que l'outil cherchera
+Atboard tourne en root : tout ce qui suit se fait dans une session root (`sudo -i`). C'est là que l'outil cherchera
 tes connexions.
 
-**1. Connecte les programmes, toi-même.** L'installation s'arrête si `gh` n'est pas connecté ou si Claude Code est
-introuvable.
+**1. Connecte les programmes, toi-même** : GitHub, et l'agent que tu veux. L'installation s'arrête si `gh` n'est pas connecté, ou si
+aucun programme d'agent n'est sur la machine.
 
 ```bash
-claude            # puis /login, puis quitte
 gh auth login
-codex login       # facultatif
+claude            # Claude : puis /login, puis quitte
+codex login       # ou ChatGPT
+vibe --setup      # ou Mistral
+agy login         # ou Gemini
 ```
 
 Les autres comptes s'ajoutent et se connectent ensuite depuis la page (« Réglages », « Comptes »), ou dans le fichier de
@@ -168,19 +174,22 @@ cd atboard
 ```
 
 **3. Écris les réglages de ton installation**, à partir du modèle. Seul le début est à remplir : le nom du projet,
-le chemin de son dépôt sur la machine, son domaine.
+le chemin de son dépôt sur la machine, son domaine, et à qui est ton compte (`connecteur`).
 
 ```bash
 mkdir -p /etc/atboard
 cp installation/reglages.exemple.toml /etc/atboard/mon-projet.toml
 ```
 
-**4. Regarde ce que l'installation ferait.** Le mode à blanc ne change rien. Il dit ce qui manque à la machine et
-chaque geste prévu. Une ligne marquée d'une croix arrêterait la vraie installation ; un avertissement est à lire.
+**4. Vérifie ta machine.** Rien n'est installé. L'outil regarde ce qui manque, puis essaie une fois, pour de vrai, ce qu'il lui
+demandera : une session cachée, un worktree, une poussée à blanc vers GitHub, le démarrage de ton agent, la mémoire qu'on peut lui
+limiter… Une ligne marquée d'une croix arrêterait l'installation ; un avertissement est à lire.
 
 ```bash
-./install.sh --config /etc/atboard/mon-projet.toml --nginx --a-blanc
+./install.sh --config /etc/atboard/mon-projet.toml --nginx --verifier
 ```
+
+La même commande avec `--a-blanc` dit chaque geste que ferait l'installation, sans en faire un seul.
 
 **5. Installe.** C'est tout ou rien : au premier échec, la machine revient comme avant et la dernière ligne dit
 pourquoi. Sans `--nginx`, tout est posé sauf la configuration de nginx, et la page n'est pas servie.
@@ -197,12 +206,16 @@ atboard acces
 
 **7. Ouvre `https://dev.<domaine>`** depuis un appareil de tes réseaux autorisés.
 
-À la fin, l'installation rappelle ce qui te reste à faire. Deux choses à ne pas oublier :
+À la fin, l'installation rappelle ce qui te reste à faire. À ne pas oublier :
 
-- un compte connecté **après** l'installation a besoin que son serveur soit démarré :
-  `systemctl start atboard-rc@<compte>.service` ;
-- pose un plafond de mémoire à la tranche des agents, pour que la machine reste debout quand ils s'emballent :
-  `systemctl set-property agents.slice MemoryHigh=… MemoryMax=…`.
+- **dis ce que ta machine porte à la fois**, dans `[charge]` : combien de sessions, combien de traitements lourds, et la mémoire que les
+  agents ne dépassent pas (`memoire = "75%"`), pour que la machine reste debout quand ils s'emballent. Sans rien régler, ni les
+  sessions ni leur mémoire n'ont de limite. Comment choisir : [MODE_EMPLOI.md](MODE_EMPLOI.md), « Ce que la machine porte à la fois » ;
+- avec un compte Claude connecté **après** l'installation, pour ouvrir aussi des sessions depuis son app, touche « Oui » : « Réglages »,
+  « Comptes », « Sessions depuis l'app Claude ».
+
+`atboard verifier` refait la vérification quand tu veux, et regarde aussi les comptes, les services et l'adresse de la page. C'est la
+première chose à lancer quand quelque chose ne va pas.
 
 **Mettre à jour** : quand une version plus récente est publiée, une pastille paraît sur « Réglages ». Son volet « Version » liste
 toutes les versions et leurs nouveautés ; « Mettre à jour » installe la dernière et recharge la page dessus. Si elle ne démarre pas, l'ancienne
@@ -213,8 +226,9 @@ Sans rien toucher : `[outil] automatique = true` installe chaque version dès sa
 
 ## L'adresse de la page
 
-La règle est simple : la page d'un projet est **toujours** au sous-domaine `dev.` de son domaine. Avec
-`domaine = "example.org"`, c'est `https://dev.example.org`. Deux choses sont à ta charge :
+La page d'un projet est au sous-domaine `dev.` de son domaine : avec `domaine = "example.org"`, c'est `https://dev.example.org`. Si
+cette adresse ne te va pas, donne la tienne dans `[page] hote`, et lis-la partout où ce guide dit `dev.<domaine>`. Deux choses sont à ta
+charge :
 
 - **le DNS** : un enregistrement pour `dev.<domaine>`, qui mène à la machine. Si la page ne s'ouvre que depuis ton
   réseau privé, c'est l'adresse de la machine dans ce réseau ;
@@ -239,11 +253,13 @@ depot = "/srv/mon-projet"
 domaine = "example.org"
 
 [comptes.principal]
+connecteur = "claude"      # ou "chatgpt", "mistral", "gemini", ou l'agent que tu déclares
 ```
 
-Tu y règles aussi les comptes et leurs modèles, qui ouvre la page, le contrôle de ta CI qu'une fusion attend
-(`[pr] ci_requise` : à nommer dès que tu as une CI), la commande qui prépare un worktree neuf (`[worktree] preparer`),
-Discord. Aucun identifiant ne s'y écrit. Tous les réglages, un par un : [docs/reglages.md](docs/reglages.md).
+Tu y règles aussi les autres comptes et leurs modèles, qui ouvre la page, ce que la machine porte à la fois (`[charge]`), le contrôle de ta
+CI qu'une fusion attend (`[pr] ci_requise` : à nommer dès que tu as une CI) et la façon de fusionner, la commande qui prépare un worktree
+neuf (`[worktree] preparer`), ce que l'outil dit à tes agents (`[taches] consignes`), l'heure de ce qui se fait la nuit (`[horaires]`),
+Discord. Aucun identifiant de connexion ne s'y écrit. Tous les réglages, un par un : [docs/reglages.md](docs/reglages.md).
 
 ## Les modules
 
@@ -251,13 +267,15 @@ Atboard ne sait rien de ton projet. Ce qu'il te faut en plus s'écrit dans un mo
 qui ajoute une commande, complète les données de la page, ou fournit l'aperçu d'un commit. Un exemple testé est dans
 `exemples/module_exemple/`, et un module d'aperçus dans `exemples/module_apercu/`. Le guide : [docs/modules.md](docs/modules.md).
 
-## Les limites de la v0.1
+## Les limites
 
 - **Linux, systemd et nginx** seulement.
 - **Tout tourne en root**, les agents compris.
-- **GitHub seulement**, par `gh`, et une branche principale nommée `main`.
+- **GitHub seulement**, par `gh`.
 - **Claude Code piloté par son terminal** : lié à des versions précises (plus haut).
-- **Vibe et Antigravity, jamais essayés pour de vrai** (plus haut) ; Vibe se connecte dans un terminal.
+- **Vibe, Antigravity et un agent déclaré, jamais essayés pour de vrai** (plus haut) ; Vibe se connecte dans un terminal.
+- **Répondre à une question ou à une autorisation depuis la page** ne vaut que pour Claude Code : les autres programmes n'en posent pas
+  quand ils tournent sans écran.
 - **Interface et documentation en français.**
 - **Ni aperçu ni captures génériques** : montrer un commit à l'essai, ou des images avant/après, demande un module
   écrit pour ton projet.
@@ -282,7 +300,7 @@ qui fait foi est dans `tests/test_architecture.py`.
 | `atboard/socle/` | ce dont tous les sujets ont besoin : réglages, modules, git, système. Il n'importe rien d'autre |
 | `atboard/taches/` | les tâches : une tâche = un worktree = une session = une branche |
 | `atboard/conversations/` | la conversation d'une tâche : la lire dans son journal, écrire à l'agent |
-| `atboard/moteurs/` | les agents autres que Claude Code : lancer Codex, Vibe, Antigravity, et tenir leur conversation |
+| `atboard/moteurs/` | les agents autres que Claude Code : lancer Codex, Vibe, Antigravity ou un agent déclaré, et tenir leur conversation |
 | `atboard/pr/` | les PR : GitHub, leurs règles, leur suivi |
 | `atboard/relecture/` | les relectures de PR, à la demande du propriétaire |
 | `atboard/versions/` | le service de la page : ce qu'elle lit, ce qu'elle fait faire |
@@ -292,14 +310,14 @@ qui fait foi est dans `tests/test_architecture.py`.
 | `atboard/outil/` | l'outil lui-même : sa version, sa mise à jour, ses services, les projets de la page, l'installation que décrit le dépôt du projet |
 | `atboard/apercu/` | les aperçus : `atboard apercu`, et les protocoles que suit un module du projet |
 | `atboard/captures/` | les images avant/après d'une tâche : le registre que remplit un module du projet |
-| `atboard/discord/` | Discord, facultatif : les annonces, le point quotidien, la consommation |
+| `atboard/discord/` | Discord, facultatif : ce qui t'attend, la ligne de chaque PR, les deux points du jour, la consommation |
 | `atboard/commandes.py` | la commande `atboard` : chaque commande, et la fonction qui la fait |
 
 | Autour | Ce qu'il porte |
 | --- | --- |
 | `bin/` | les quatre lanceurs : la commande, la page, le relevé de la machine, les serveurs des comptes |
 | `page/` | la page : `index.html`, puis `js/` et `styles/`, un fichier par sujet, servis sans construction |
-| `installation/` | l'installation : ce qu'il faut à la machine, les unités, nginx, l'exemple de réglages |
+| `installation/` | l'installation : ce qu'il faut à la machine, ce qu'on y essaie avant, les unités, nginx, l'exemple de réglages |
 | `install.sh`, `essai.sh` | installer ; servir la page d'un dossier à l'essai, à côté de celle en service |
 | `exemples/` | des modules de projet : le plus petit qui serve, des aperçus, une livraison, le Lab |
 | `docs/` | les réglages, les modules, le fonctionnement |
@@ -311,8 +329,8 @@ qui fait foi est dans `tests/test_architecture.py`.
 python3 -m unittest discover -s tests -t .
 ```
 
-Aucun test ne touche à la machine : ni systemd, ni nginx, ni compte. Ceux de la page tournent dans Node et sont
-sautés s'il est absent. Pour contribuer : [CONTRIBUTING.md](CONTRIBUTING.md). Ce qui change d'une version à l'autre :
+Aucun ne touche à la machine : ni systemd, ni nginx, ni compte. Ceux de la page tournent dans Node et sont
+sautés s'il est absent. L'installation réelle ne se joue que dans la CI ; pour ta machine, c'est `./install.sh --verifier`. Pour contribuer : [CONTRIBUTING.md](CONTRIBUTING.md). Ce qui change d'une version à l'autre :
 [CHANGELOG.md](CHANGELOG.md).
 
 ## Licence

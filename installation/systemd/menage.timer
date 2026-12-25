@@ -2,7 +2,7 @@
 Description=Atboard (@PREFIXE@) — ménage des worktrees de tâche (chaque nuit)
 
 [Timer]
-OnCalendar=*-*-* 04:30:00@FUSEAU@
+OnCalendar=*-*-* @HEURE_MENAGE@:00@FUSEAU@
 Persistent=true
 
 [Install]

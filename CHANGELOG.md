@@ -5,6 +5,40 @@ l'étiquette `vX.Y.Z` que pose la publication d'une version ; le fichier `VERSIO
 
 ## À venir
 
+- **Un seul agent suffit, n'importe lequel.** Atboard n'a plus besoin de Claude Code : une installation marche avec Codex, Vibe ou Antigravity
+  seul, ou avec un autre programme que tu déclares en quelques lignes (`[connecteurs.<nom>]` : quoi lancer, avec quels arguments). Les
+  relectures, le point quotidien et la relecture de nuit prennent les agents que tu as. L'installation n'en exige aucun par son nom.
+- **À savoir avant de mettre à jour** : l'outil n'ajoute plus de lui-même un compte Claude à ceux que tu as écrits. Si le tien ne venait que de
+  là, écris `[comptes.principal]`. Sans aucun compte dans les réglages, il prend le premier agent qu'il trouve sur la machine. Le compte de
+  `[codex]` ne se montre que là où Codex est installé.
+- **Ta machine peut-elle le faire tourner ?** `./install.sh --verifier` le dit sans rien installer : il essaie une fois, pour de vrai, ce que
+  l'outil demandera (une session cachée et son plafond de mémoire, la socket de la page, un worktree, GitHub en lecture et en écriture à
+  blanc, le démarrage de chaque agent, l'heure des minuteurs, la place). Une installation neuve fait de même avant de rien poser, et s'arrête
+  là si quelque chose manque. Après, `atboard verifier` recommence, et regarde aussi les comptes, les services et l'adresse de la page.
+- La branche principale du projet se règle (`[projet] branche`) : `master`, `trunk`… Un projet ajouté depuis la page prend la sienne.
+- Des réglages essayés ailleurs que dans `/etc/atboard` ont leur propre mot de passe et leur propre jeton Discord, à côté d'eux : jusqu'ici, ils
+  remplaçaient ceux de l'installation en service qui a le même préfixe.
+- `./install.sh` dit chaque étape au moment où il la fait, même vers un fichier ou par `tee` ; sa conclusion est toujours la dernière ligne.
+- La CI du dépôt installe l'outil pour de vrai sur une machine jetable, l'y fait travailler avec chaque agent seul, le met à jour et le retire.
+- Le serveur qui permet d'ouvrir une session depuis l'app Claude se garde ou s'éteint, compte par compte : « Réglages », « Comptes »,
+  « Sessions depuis l'app Claude ». Oui par défaut, comme avant. Éteint, il le reste après un redémarrage, une réinstallation ou une mise à
+  jour, et la carte du compte ne le dit plus en panne. Les sessions qu'il fermerait se disent avant. Les tâches lancées de la page n'en
+  dépendent pas.
+- Ce que la machine porte à la fois se règle, dans une section neuve, `[charge]` : combien de sessions restent ouvertes (`sessions`), combien
+  de traitements lourds passent ensemble (`lourds`), la mémoire de tous les agents (`memoire`, que pose `install.sh`), et à partir de quand la
+  page dit la machine chargée ou saturée (`alerte_…`). Sans rien régler, rien ne change, sauf un seuil : « chargée » se dit quand il reste
+  moins d'un huitième de la mémoire, au lieu de 1000 Mo sur toutes les machines.
+- Ce qui restait écrit dans le code se règle aussi : l'heure du ménage, de la relecture de nuit, du point et du bilan du jour (`[horaires]`) ;
+  les jours de silence avant qu'une tâche sans rien à livrer soit retirée (`[taches] menage`) ; ce que l'outil dit aux agents de la façon de
+  livrer et d'essayer, avec tes mots (`[taches] consignes`) ; l'adresse de la page, si ce n'est pas `dev.<domaine>` (`[page] hote`) ; ce que
+  dure une session de la page (`[acces] jours`) ; la fusion d'une PR en un commit ou en gardant ceux de sa branche (`[pr] fusion`). Sans rien
+  régler, rien ne change.
+- `atboard lourd <commande>` fait passer un build ou des tests à son tour, sans script à écrire : `atboard lourd npm test`.
+- La page reconnaît les builds, les tests, les types et le lint d'autres langages que JavaScript (pytest, cargo, go, make, maven, gradle,
+  dotnet…) ; `[machine] programmes` y ajoute ceux du projet.
+
+## 0.6.0 — 2026-12-25
+
 - **Discord ne sonne plus que pour toi, et change de comportement sur toutes les installations.** Trois niveaux, un par genre de message
   (`[discord.niveaux]`). Sonnent : une PR prête à décider, la question ou l'autorisation d'un agent. Vont au prochain point du matin ou
   bilan du soir : une PR fusionnée ou fermée, une relecture rendue, une livraison. Ne se disent plus : une tâche lancée ou reprise, une PR
@@ -20,10 +54,16 @@ l'étiquette `vX.Y.Z` que pose la publication d'une version ; le fichier `VERSIO
 - `#tache=<texte encodé>`, au bout de l'adresse de la page, ouvre « + Tâche » avec ce texte. Rien ne part avant que tu n'envoies.
 - `/traitements.json` dit ce qui t'attend (`a_decider`), le plus ancien d'abord, sans jamais le texte d'une question. Il se lit sans session.
   Une mise à jour simplement possible n'y est pas : une liste vide veut dire « rien à faire ».
+
+## 0.5.0 — 2026-12-25
+
 - Le Lab, facultatif (`[lab] actif`) : de courtes mesures de ce que consomme une page de ton app, dans ton navigateur, ou un service, un
   conteneur, des processus, une commande de la machine. `atboard lab` mesure, compare deux relevés, et ne dit « mieux » ou « moins bien »
   que si l'écart dépasse le bruit. Une mesure qui manque s'écrit « absent », avec la raison. Dans la page, une fenêtre lance, suit, compare
   et montre l'évolution ; le « + » de la bande y ajoute le dernier relevé. Le guide : `docs/lab.md`.
+
+## 0.4.0 — 2026-12-25
+
 - « Mettre à jour » marche aussi quand le dépôt du projet fixe la version d'Atboard : il y prépare une PR, avec les nouveautés des versions
   franchies, et le volet « Version » la suit jusqu'à l'installation. Si sa CI échoue, « Confier à un agent » la fait corriger sur place. À
   allumer : `[outil] fichier_version`.
