@@ -125,6 +125,14 @@ class Lignes(AvecFaux):
         self.tour(self.vue())
         self.assertEqual(self.textes(), ["**#7 · Trier la liste**\nCI réussie"])
 
+    def test_coupe_net_juste_apres_la_sonnerie(self):
+        self.tour(self.vue(), pretes=[7])
+        note = commun.lire_json(f"{reglages.STATE_DISCORD}/fils.json")
+        del note["prs"]["7"]["sonnerie"]["dite"]
+        commun.ecrire_json(f"{reglages.STATE_DISCORD}/fils.json", note)
+        self.tour(self.vue(), pretes=[7])
+        self.assertEqual(len(self.sonnent()), 1)
+
     def test_refusee_elle_se_retente_et_les_autres_partent(self):
         self.faux.panne = 400  # un message qu'il n'accepte pas
         self.tour(self.vue(), self.vue(8))

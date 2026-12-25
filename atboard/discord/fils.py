@@ -79,7 +79,7 @@ def _ligne(fil, pr, garder):
 def _sonner(fil, pr, ident, garder):
     marque, sonnerie = f"À toi : #{pr['numero']} ", fil.setdefault("sonnerie", {})
     if pr["attend"] and reglages.DISCORD["niveaux"]["decision"] == "maintenant":
-        if sonnerie.get("dite") and sonnerie.get("sha") == pr["attend"]["sha"]:
+        if sonnerie.get("sha") == pr["attend"]["sha"] and (sonnerie.get("dite") or sonnerie.get("id")):  # `id` seul : coupé juste après l'envoi
             return
         if sonnerie.get("sha") != pr["attend"]["sha"]:
             api.effacer(sonnerie, marque)
