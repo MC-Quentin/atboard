@@ -295,7 +295,8 @@ journal des versions demande `--nginx`, ce geste reste à faire à la main. Selo
 Dans le dernier cas, `installer` reçoit `ATBOARD_CONFIG`, et `ATBOARD_SOURCE` : le dossier d'un clone d'Atboard, à l'étiquette de la version à
 poser, qui disparaît ensuite. Il pose ce code-là et note son commit dans `source.json` ; sinon la mise à jour est dite ratée.
 L'`install.sh` d'Atboard, lancé depuis ce dossier, fait les deux. Tant qu'un changement du projet attend « Installer », rien ne part :
-l'installateur le poserait aussi.
+l'installateur le poserait aussi. « Installer », lui, le lance sans `ATBOARD_SOURCE` : qu'il pose alors la dernière version publiée, pas une
+version écrite dans le dépôt, sinon ce geste ramènerait l'ancienne.
 
 ## `[modules]`
 
