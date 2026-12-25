@@ -115,6 +115,7 @@ export const INSTALLATION = {
     "apercu": false,
     "captures": false,
     "outil": true,
-    "discord": false
+    "discord": false,
+    "lab": false
   }
 };

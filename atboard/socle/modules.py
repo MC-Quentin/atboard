@@ -35,6 +35,9 @@ démarrage de chaque programme de l'outil, il a une fonction `brancher()` qui d�
                                                 le projet prend la suite d'une mise à jour préparée : preparer(livraison) reçoit le commit
                                                 exact, ce qui part et ce qui reste (versions/livrer.py). `bascule` : elle met elle-même en
                                                 production, et le bouton de la page le dit
+    modules.lab("cible", "atelier", genre="processus", motif="atelier")
+                                                ce que le Lab mesure en plus, s'il est allumé : une « cible », un « scenario », un « budget »,
+                                                une « mesure » (docs/lab.md, lab/cibles.py). Éteint, rien n'en est lu
 
 Dans le crochet de création d'un worktree, ce qu'un module écrit sur sa sortie va à la sortie d'erreur : celle du crochet
 est le chemin du worktree, et rien d'autre.
@@ -56,6 +59,8 @@ _capacites = set()
 CAPACITES = ("apercu", "captures")
 _apercus = []  # (préparer, ranger), des chemins « module:fonction » ; vide : aucun module n'en sert plusieurs
 _livraison = []  # (« module:fonction », bascule) ; vide : la page lance une tâche d'agent
+_lab = []  # (sorte, nom, ce que le module en dit)
+LAB = ("cible", "scenario", "budget", "mesure")
 _charges = False
 
 
@@ -94,6 +99,18 @@ def livreur():
     """(« module:fonction », bascule) du module qui prend la suite d'une mise à jour préparée, ou None."""
     charger()
     return _livraison[0] if _livraison else None
+
+
+def lab(sorte, nom, valeur=None, /, **dit):
+    if sorte not in LAB:
+        raise ValueError(f"le Lab ne connaît pas : {sorte}")
+    _lab.append((sorte, nom, dit if valeur is None else valeur))
+
+
+def du_lab(sorte):
+    """[(nom, ce qu'en dit le module)] : au Lab de le vérifier."""
+    charger()
+    return [(nom, dit) for s, nom, dit in _lab if s == sorte]
 
 
 def capacites():

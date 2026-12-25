@@ -25,7 +25,7 @@ import { citer, corriger, doRelire, renderPointsFoot } from './points.js';
 import { installer } from './outil.js';
 import { retirer } from './jointes.js';
 import { basculerDepart, quick } from './reponses.js';
-import { ACCES, PROJET } from './reglages.js';
+import { ACCES, LAB, PROJET } from './reglages.js';
 import { schedule, tick } from './reseau.js';
 import { citerElement, ecrireDans, envoyerSansChanger, renderComposer, reprendreCote, toucherEnvoi } from './saisie.js';
 import { choisirCompte, openNewTask, reprendreDeparts } from './taches.js';
@@ -134,6 +134,10 @@ document.title = PROJET ? `Atboard · ${PROJET}` : 'Atboard';
 $('#projet').textContent = PROJET ? `.${PROJET}` : '';
 $('.brand').setAttribute('aria-label', `DEV ${PROJET}`.trim());
 $('#pied').hidden = ACCES.mode !== 'proprietaire';
+
+// Le Lab se charge à la demande : éteint, ni son code ni ses styles ne viennent. À côté de ce fichier : l'adresse des modules porte leur
+// empreinte (versions/page.py), et le même module à une autre adresse en serait un second.
+if (LAB) document.head.append(Object.assign(document.createElement('script'), { type: 'module', src: new URL('./lab.js', import.meta.url) }));
 
 reprendreBrouillons();
 reprendreDeparts();

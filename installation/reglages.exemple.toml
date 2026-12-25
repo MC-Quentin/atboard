@@ -235,6 +235,17 @@ domaine = "example.org"       # la page est TOUJOURS à https://dev.<domaine> ; 
 #chemins = []
 #noms = []
 
+[lab]
+# Facultatif (docs/lab.md) : de courtes mesures de ce que consomme le logiciel du projet. Éteint, rien n'en est montré, servi ni chargé.
+#actif = false
+#duree = 15                   # les secondes d'un passage, de 10 à 60
+#passages = 3                 # au plus 9
+#garder = 200                 # les relevés gardés, en plus des références
+# Ce qui se mesure sur la machine, une table par cible : [lab.cibles.api], genre = "service", unite = "mon-api.service".
+#cibles = {}
+# Ce que le projet ne veut pas dépasser : { "memoire" = 500, "api.repos.processeur" = 5 }.
+#budgets = {}
+
 [discord]
 # Facultatif (atboard/discord/README.md) : sans salon ni jeton, rien n'est publié et rien n'échoue.
 #serveur = ""                 # l'identifiant du serveur

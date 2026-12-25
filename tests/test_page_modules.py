@@ -22,6 +22,8 @@ PAGE = f"{OUTIL}/page"
 MODULES = sorted(os.path.basename(p) for p in glob.glob(f"{PAGE}/js/*.js"))
 STYLES = sorted(os.path.basename(p) for p in glob.glob(f"{PAGE}/styles/*.css"))
 ECRITS = [f"js/{m}" for m in MODULES if m != "installation.js"] + [f"styles/{s}" for s in STYLES] + ["index.html"]  # écrits pour toute installation
+# Ce qui ne se charge que si l'installation l'a allumé (main.js) : la page ne l'annonce pas, elle le ferait venir pour rien.
+A_LA_DEMANDE = {"lab.js", "labcourbe.js", "labreleve.js", "lab.css"}
 A, B, C = "export-csv", "tri-colonnes", "delai-de-frappe"  # les tâches du projet inventé (tests/page_donnees.cjs)
 
 
@@ -62,8 +64,11 @@ class Modules(unittest.TestCase):
     def test_la_page_les_annonce_tous(self):
         """Un module oublié ici serait découvert par un import, donc un aller-retour plus tard sur un téléphone."""
         html = lire("page/index.html")
-        self.assertEqual(sorted(re.findall(r'<link rel="modulepreload" href="js/([a-z]+\.js)">', html)), [m for m in MODULES if m != "main.js"])
-        self.assertEqual(sorted(re.findall(r'<link rel="stylesheet" href="styles/([a-z]+\.css)">', html)), STYLES)
+        self.assertEqual(sorted(re.findall(r'<link rel="modulepreload" href="js/([a-z]+\.js)">', html)), [m for m in MODULES if m not in {"main.js", *A_LA_DEMANDE}])
+        self.assertEqual(sorted(re.findall(r'<link rel="stylesheet" href="styles/([a-z]+\.css)">', html)), [s for s in STYLES if s not in A_LA_DEMANDE])
+        annonces = "".join(lire(f"page/js/{m}") for m in MODULES if m not in A_LA_DEMANDE)
+        self.assertEqual(re.findall(r"[./\w]*/lab[a-z]*\.(?:js|css)", annonces), ["./lab.js"])  # un seul endroit le charge, à côté de lui
+        self.assertIn("if (LAB) document.head.append(", annonces)  # et seulement s'il est allumé
         self.assertEqual(re.findall(r"<script[^>]*>", html), ['<script type="module" src="js/main.js">'])
         self.assertNotRegex(html, r"\son[a-z]+=")  # un module n'a pas de fonction globale à appeler
 
@@ -444,7 +449,7 @@ class Service(unittest.TestCase):
         html, (empreinte, fichiers) = page.accueil().decode(), page.contenu()
         self.assertEqual({*fichiers}, {*(f"js/{m}" for m in MODULES), *(f"styles/{s}" for s in STYLES)})
         adresses = re.findall(rf'="({page.ROUTE}[^"]+)"', html)
-        self.assertEqual(len(adresses), len(fichiers))
+        self.assertEqual(len(adresses), len(fichiers) - len(A_LA_DEMANDE))
         for adresse in adresses:
             corps, genre, garde = page.fichier(adresse)
             chemin = adresse.split(empreinte + "/", 1)[1]  # un seul n'est pas le fichier du dépôt : ce que dit l'installation

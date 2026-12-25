@@ -383,6 +383,14 @@ DISCORD_ENV = _lu("discord", "env", f"{DOSSIER_CONFIG}/{PREFIXE}.discord.env")  
 # Ce que le projet ajoute aux consignes du relecteur (ses règles, son modèle de menace) : un fichier texte de son dépôt.
 RELECTURE_CONSIGNES = _lu("relecture", "consignes", "")
 
+# ── Le Lab (facultatif : atboard/lab/) ─────────────────────────────────────────────────────────
+
+LAB = _lu("lab", "actif", False)  # faux : rien n'en est chargé, ni montré, ni servi
+LAB_DUREE, LAB_PASSAGES = _lu("lab", "duree", 15), _lu("lab", "passages", 3)  # les secondes d'un passage, et combien
+LAB_GARDER = _lu("lab", "garder", 200)  # les relevés gardés, en plus des références
+LAB_CIBLES = _lu("lab", "cibles", {})  # ce qui se mesure sur la machine (lab/cibles.py)
+LAB_BUDGETS = _lu("lab", "budgets", {})
+
 # ── La machine ─────────────────────────────────────────────────────────────────────────────────
 
 MACHINE_NOM = _lu("machine", "nom", "Machine")  # le nom du carré de la machine, dans la bande de la page (court : « VPS »)

@@ -47,6 +47,8 @@ en a été retiré ; ce dépôt n'a pas encore vécu ailleurs.
 - **La consommation**, par compte, par tâche et jour par jour : les jetons, et pour Claude un coût « équivalent API » qui
   n'est pas une facture (les jetons seuls pour un modèle dont l'outil n'a pas le prix).
 - **Les réglages** : tes comptes, les projets que montre la page, la version de l'outil et l'état de ses services.
+- **Le Lab**, facultatif : de courtes mesures de ce que consomme ton logiciel, une page sur ton appareil ou un programme de la machine,
+  et ce qui a changé d'une version à l'autre ([docs/lab.md](docs/lab.md)).
 - **Discord**, facultatif : les annonces de l'outil dans les salons de ton choix.
 
 Le détail de chaque geste : [MODE_EMPLOI.md](MODE_EMPLOI.md).
@@ -284,6 +286,7 @@ qui fait foi est dans `tests/test_architecture.py`.
 | `atboard/relecture/` | les relectures de PR, à la demande du propriétaire |
 | `atboard/versions/` | le service de la page : ce qu'elle lit, ce qu'elle fait faire |
 | `atboard/machine/` | ce qui tourne sur la machine (`/traitements.json`) |
+| `atboard/lab/` | le Lab, facultatif : mesurer ce que consomme le logiciel du projet, comparer deux versions |
 | `atboard/jetons/` | ce que consomment les comptes : le prix des modèles, la lecture des journaux, le relevé |
 | `atboard/outil/` | l'outil lui-même : sa version, sa mise à jour, ses services, les projets de la page, l'installation que décrit le dépôt du projet |
 | `atboard/apercu/` | les aperçus : `atboard apercu`, et les protocoles que suit un module du projet |
@@ -297,7 +300,7 @@ qui fait foi est dans `tests/test_architecture.py`.
 | `page/` | la page : `index.html`, puis `js/` et `styles/`, un fichier par sujet, servis sans construction |
 | `installation/` | l'installation : ce qu'il faut à la machine, les unités, nginx, l'exemple de réglages |
 | `install.sh`, `essai.sh` | installer ; servir la page d'un dossier à l'essai, à côté de celle en service |
-| `exemples/` | un module de projet, le plus petit qui serve |
+| `exemples/` | des modules de projet : le plus petit qui serve, des aperçus, une livraison, le Lab |
 | `docs/` | les réglages, les modules, le fonctionnement |
 | `tests/` | les tests |
 

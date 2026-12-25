@@ -158,6 +158,7 @@ class Element extends Noeud {
   }
   // Les champs : ce qu'on y a écrit ou coché depuis prime sur ce que dit le HTML.
   get type() { return this.attrs.get('type') || { input: 'text', button: 'submit', textarea: 'textarea', select: 'select-one' }[this.localName] || ''; }
+  set type(x) { this.attrs.set('type', String(x)); }
   get options() { return this.localName === 'select' ? this.querySelectorAll('option') : undefined; }
   get selected() { const s = this.closest('select'); return s ? s.options[s.selectedIndex] === this : this.attrs.has('selected'); }
   get selectedIndex() { const o = this.options; if (this.choisi !== undefined) return o.indexOf(this.choisi); const dit = o.filter((x) => x.attrs.has('selected')).at(-1); return dit ? o.indexOf(dit) : o.length ? 0 : -1; }
@@ -179,6 +180,7 @@ class Element extends Noeud {
   }
   setSelectionRange(a, b) { this.selectionStart = a; this.selectionEnd = b; }
   select() { this.setSelectionRange(0, this.value.length); }
+  set href(x) { this.attrs.set('href', String(x)); }
   get href() { const h = this.attrs.get('href'); return h == null ? '' : new URL(h, this.ownerDocument.defaultView.location.href).href; }
   get tabIndex() { return this.attrs.has('tabindex') ? +this.attrs.get('tabindex') : ['a', 'button', 'input', 'select', 'textarea', 'summary'].includes(this.localName) ? 0 : -1; }
   focus() { // seulement ce qui peut l'avoir ; l'ancien le perd d'abord
