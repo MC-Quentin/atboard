@@ -52,6 +52,8 @@ def _suivre():
 
 def poser(nom, tete):
     """({commit, conversation}, None), ou (None, pourquoi rien n'est parti). `tete` : le commit que la page a montré, et lui seul."""
+    if reglages.TOUJOURS_PR:  # la page ne le propose plus ; une page restée ouverte d'avant le réglage, si
+        return None, "ce projet passe toujours par une PR : demande à l'agent d'ouvrir la sienne"
     wt = next((w for w in depot.worktrees() if w["nom"] == nom), None)
     if not wt or not wt["branche"] or not reglages.SHA_RE.match(tete or ""):
         return None, "tâche inconnue"

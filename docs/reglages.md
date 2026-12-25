@@ -215,6 +215,10 @@ voir [modules.md](modules.md).
   CI** : vide, une PR prête qui n'a encore aucun contrôle passe pour verte.
 - `ci_controles` (défaut : `ci_requise` seul, s'il est réglé) : les contrôles attendus, dans l'ordre où la CI les
   passe.
+- `toujours` (défaut `false`) : `true`, du code va sur `main` par une PR, toujours. « Poser sur main » disparaît de la
+  page, le service refuse la demande (`POST /__versions/poser`), et la consigne des agents ne propose plus de commit
+  sans PR. Une question se répond toujours sans commit, et « Terminer » reste. Ce n'est pas la protection de `main` :
+  celle-là se règle sur GitHub.
 - `risque_etiquete` (défaut `false`) : `true` si la CI du projet pose sur chaque PR une étiquette `risque:faible`,
   `risque:moyen` ou `risque:eleve` ; la fusion l'attend alors. `false` : toute PR vaut `risque_defaut`.
 - `risque_defaut` (défaut `"moyen"`) : `faible`, `moyen` ou `eleve`.
@@ -224,9 +228,9 @@ voir [modules.md](modules.md).
   rendu.
 - `hors_apercu` (défaut `{}`) : les dossiers de tête que l'aperçu ne lance pas, et le nom qu'on leur donne :
   `{ api = "API" }`.
-- `controle` (défaut `[]`) : la commande qui contrôle ce que l'outil **publie** sur GitHub, le commentaire d'une
-  relecture. Elle reçoit le texte sur son entrée. Si elle rend un autre code que 0, ou si elle ne se lance pas, rien
-  n'est publié et la relecture échoue en le disant. Utile à un dépôt public tenu à côté d'un projet privé.
+- `controle` (défaut `[]`) : la commande qui contrôle ce que l'outil **publie** sur GitHub : le commentaire d'une
+  relecture, les notes d'une version, le texte d'une PR de mise à jour. Elle reçoit le texte sur son entrée. Si elle rend un autre code que 0, ou si elle ne se lance pas, rien
+  n'est publié et le geste échoue en le disant. Utile à un dépôt public tenu à côté d'un projet privé.
 
 ## `[worktree]`
 
@@ -255,6 +259,20 @@ Pour un projet dont le **dépôt** décrit sa propre installation d'Atboard.
   principal avec `ATBOARD_CONFIG`.
 
 Vides : la page ne suit pas l'installation.
+
+- `fichier_version` (défaut vide) : le fichier de ce dépôt qui fixe la version d'Atboard à installer
+  (`"outil/version-atboard"`), parmi ceux que suit `chemins`. « Mettre à jour » prépare alors une PR qui change cette
+  version, au lieu de dire qu'elle se change là-bas. Vide : la page n'y touche pas.
+
+Ce fichier est un texte : l'adresse GitHub d'Atboard sur une ligne (en `https` ou en `git@`), un commit de 40 caractères sur une ligne suivante.
+Les lignes vides et celles qui commencent par `#` sont libres. Toute autre ligne le rend mal formé : la page le dit, et
+ne prépare rien. La mise à jour ne remplace que ce commit, le reste garde ses octets.
+
+```
+# Atboard : d'où il vient, et le commit installé ici.
+git@github.com:<compte>/<depot>.git
+0123456789abcdef0123456789abcdef01234567
+```
 
 - `depot` (défaut vide) : le dépôt GitHub d'Atboard (`compte/depot`) où la page cherche une version plus récente que
   celle qui tourne. Vide : celui du clone d'où `install.sh` a été lancé. Un autre installateur note lui-même ce qu'il a

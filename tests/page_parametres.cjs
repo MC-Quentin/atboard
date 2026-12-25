@@ -16,6 +16,17 @@ const outil = { version: '0.2.0', commit: 'abcdef12', date: 1767225600, installe
   versions: parcours === 'muet' ? null : [{ version: '0.3.0', date: 1768200000, notes: '- Neuf <i> ([#3](https://github.com/exemple/atboard/pull/3))\n- Autre', nombre: 2, etat: 'nouvelle' },
     { version: '0.2.0', date: 1767225600, notes: '- Un seul', nombre: 1, etat: 'en_service' }, { version: '0.1.1', date: null, notes: '', nombre: 0, etat: '' }, { version: '0.1.0', date: null, notes: '', nombre: 0, etat: '' }] };
 
+// Le dépôt du projet fixe la version : ce que le service dit de la PR qui la change, cas par cas.
+const PR = { numero: 43, url: 'https://github.com/exemple/projet/pull/43', branche: `tache/${projet.B}`, tete: 'x', version: '0.3.0', notre: true }, ici = { version: '0.3.0', commit: 'c'.repeat(40), fixee: '0.2.0', pr: null, tache: null, raison: null, installation: null };
+const CAS = {
+  possible: {}, ratee: { etat: 'possible', raison: 'GitHub <muet>' }, tests: { pr: PR }, ailleurs: { etat: 'tests', pr: { ...PR, numero: 9, branche: 'inconnue' } }, brouillon: { pr: PR }, prete: { pr: PR },
+  echec: { pr: PR, raison: 'la CI échoue : Vérifications' }, confiee: { etat: 'echec', pr: PR, raison: 'la CI échoue : Vérifications', tache: { nom: projet.A, titre: 'Corriger', branche: `tache/${projet.A}` } },
+  retard: { etat: 'prete', pr: { ...PR, version: '0.2.5' } }, autrui: { etat: 'tests', pr: { ...PR, version: '0.2.5', notre: false } },
+  fusionnee: { etat: 'a_jour', installation: { etat: 'attente', raison: null } }, installation: { etat: 'a_jour', installation: { etat: 'en_cours', raison: null } }, bloquee: { etat: 'a_jour', installation: { etat: 'echec', raison: 'nginx refuse' } },
+  refus: { raison: 'outil/version est mal formé' }, inconnu: {}, preparation: {}
+};
+if (parcours === 'parpr') Object.assign(outil, { par_le_projet: true, par_pr: { ...ici, etat: 'possible' } });
+
 const repondre = (url, opts) => {
   const corps = opts && opts.body ? JSON.parse(opts.body) : null, route = url.split('/').at(-1);
   if (corps) envois.push([route, corps]);
@@ -28,6 +39,9 @@ const repondre = (url, opts) => {
     if (g && g.etat === 'en_cours') { g.vu += 1; if (g.vu === 2) return Promise.reject(new Error('coupé')); if (g.vu > 3) Object.assign(g, parcours === 'ratee' ? { etat: 'echec', raison: "la page ne répond pas ; l'ancienne version est toujours en service" } : { etat: 'ok' }); }
     return rendre({ ...outil, versions: g && g.etat === 'en_cours' ? null : outil.versions }); // pendant ce temps, GitHub n'est pas redemandé
   }
+  if (route === 'mettre-a-jour' && outil.par_pr) { outil.par_pr = { ...ici, etat: 'tests', pr: PR }; return rendre({ etat: 'en_cours' }, 202); }
+  if (route === 'corriger-mise-a-jour') { outil.par_pr = { ...ici, ...CAS.confiee }; return rendre({ etat: 'lancee', tache: projet.A, titre: 'Corriger' }, 202); }
+  if (route === 'installer') { outil.par_pr = { ...ici, ...CAS.installation }; return rendre({ etat: 'lancee' }, 202); }
   if (route === 'mettre-a-jour') { outil.geste = { etat: 'en_cours', version: corps.version, vu: 0 }; return rendre({ etat: 'en_cours' }, 202); }
   if (route === 'compte') return corps.sigle === 'Pri' ? rendre({ erreur: '« Pri » est déjà le sigle de Principal' }, 400) : rendre({ compte: 'x' });
   if (route === 'projets') { const g = regles.geste; if (g && g.etat === 'en_cours' && ++g.vu > 2) g.etat = 'ok'; return rendre(regles); }
@@ -130,6 +144,31 @@ finir(async () => {
     await souffle(80);
     vu.apres = [relue, window.sessionStorage.getItem('atboard-reglages')];
     return vu;
+  }
+  if (parcours === 'parpr') {
+    const bloc = () => { const d = $('.publiee > div'); return [dit(d.querySelector('.suivi,.chips,.refus,.note')), tous('.btn', d).map(dit), dit(d.querySelector('.note'))]; };
+    const cas = {}, versions = outil.versions;
+    for (const [nom, plus] of Object.entries(CAS)) { outil.par_pr = { ...ici, etat: nom, ...plus }; await volet('version'); cas[nom] = nom === 'preparation' ? [dit($('#version .suivi')), tous('#version .btn').map(dit)] : bloc(); }
+    outil.par_pr = { ...ici, etat: 'preparation' }; outil.versions = null; await volet('comptes'); await volet('version'); // rouvert pendant qu'elle se prépare : aucune liste
+    const seule = tous('#version section:first-child .note').length;
+    Object.assign(outil, { versions, par_pr: { ...ici, etat: 'possible' } });
+    outil.versions[0].commit = ici.commit;
+    await souffle(40); // le volet y revient de lui-même
+    const vu = { cas, seule, geste: bloc() };
+    await clic('[data-regler="version-installer"]');
+    await souffle(20);
+    vu.preparee = bloc();
+    outil.par_pr = { ...ici, etat: 'echec', ...CAS.echec }; await volet('version');
+    await clic('[data-regler="version-corriger"]');
+    await souffle(20);
+    vu.confiee = [dit($('#toast')), bloc()[2]];
+    outil.par_pr = { ...ici, ...CAS.fusionnee }; await volet('version');
+    await clic('[data-regler="version-poser"]');
+    await souffle(20);
+    vu.installe = bloc()[0];
+    outil.par_pr = { ...ici, etat: 'prete', pr: PR }; await volet('version');
+    await clic('#version [data-merge]');
+    return { ...vu, envois, fusion: dit($('#sheet-title')), relue };
   }
   if (parcours === 'ratee') {
     await volet('version');

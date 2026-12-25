@@ -95,13 +95,24 @@ class Voir(Avec):
         self.remplacer(nouveaute, posee=lambda: {**self.ICI, "commit": "d" * 40, "version": "0.2.0+3"})
         self.github({"v0.1.0": A, "v0.2.0": B, "v0.10.0": C, "essai": C}, notes=[("v0.10.0", 9, "- Un (#12)\r\n- Deux, voir (#3) aussi\n"), ("v0.2.0", 7, "Des mots à la main."), ("v9.9.9", 8, "- sans étiquette")])
         un = "- Un ([#12](https://github.com/exemple/atboard/pull/12))\n- Deux, voir (#3) aussi"
-        self.assertEqual(nouveaute.versions(), [{"version": "0.10.0", "date": 9, "notes": un, "nombre": 2, "etat": "nouvelle"}, {"version": "0.2.0", "date": 7, "notes": "Des mots à la main.", "nombre": 0, "etat": "en_service"},
-                                                {"version": "0.1.0", "date": None, "notes": "", "nombre": 0, "etat": ""}])  # fmt: skip
+        self.assertEqual(nouveaute.versions(), [{"version": "0.10.0", "commit": C, "date": 9, "notes": un, "nombre": 2, "etat": "nouvelle"}, {"version": "0.2.0", "commit": B, "date": 7, "notes": "Des mots à la main.", "nombre": 0, "etat": "en_service"},
+                                                {"version": "0.1.0", "commit": A, "date": None, "notes": "", "nombre": 0, "etat": ""}])  # fmt: skip
 
     def test_le_commit_dit_la_version_en_service_avant_le_numero_note(self):
         self.remplacer(nouveaute, posee=lambda: {**self.ICI, "commit": B, "version": "0.1.0+2"})  # installée depuis un clone, étiquetée ensuite
         self.github({"v0.1.0": A, "v0.2.0": B})
         self.assertEqual([x["etat"] for x in nouveaute.versions()], ["en_service", ""])
+
+    def test_les_versions_que_ce_commit_n_a_pas_encore(self):
+        trouvees = {"0.10.0": C, "0.2.0": B, "0.1.0": A}
+        gh = self.github({}, ["Un"])
+        self.assertEqual([nouveaute.franchies("exemple/atboard", trouvees, x) for x in (C, B, A)], [[], ["0.10.0"], ["0.10.0", "0.2.0"]])
+        self.assertEqual(gh.demandes, [])  # une étiquette le dit déjà
+        self.assertEqual(nouveaute.franchies("exemple/atboard", trouvees, "d" * 40), ["0.10.0", "0.2.0", "0.1.0"])
+        self.github({})  # il contient déjà la plus récente
+        self.assertEqual(nouveaute.franchies("exemple/atboard", trouvees, "d" * 40), [])
+        self.github(None)
+        self.assertIsNone(nouveaute.franchies("exemple/atboard", trouvees, "d" * 40))
 
     def test_sans_reponse_de_github_la_liste_est_inconnue_pas_vide(self):
         for options, attendu in (({"etiquettes": None}, None), ({"etiquettes": {"v0.1.0": A}, "notes": None}, None), ({"etiquettes": {}}, [])):
