@@ -1,4 +1,5 @@
 // Le service : demander, relire au bon rythme, dire quand il ne répond pas.
+import { suivreAdresse } from './adresse.js';
 import { checkPending, renderApercu } from './apercu.js';
 import { renderAgents } from './bandeau.js';
 import { $, esc } from './base.js';
@@ -44,6 +45,7 @@ async function refreshData() {
     render();
     renderLivraison();
     checkPending();
+    suivreAdresse();
   } catch {
     coupure() || showState(0);
   } finally {

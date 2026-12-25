@@ -118,7 +118,7 @@ La fonction reçoit la liste de ce qui suit le nom de la commande et rend un cod
 
 ### Un point de branchement : `modules.brancher(point, fonction)`
 
-Cinq points existent. Un autre nom lève `ValueError`.
+Six points existent. Un autre nom lève `ValueError`.
 
 | Point | La fonction reçoit | Quand, et dans quel programme |
 | --- | --- | --- |
@@ -127,6 +127,7 @@ Cinq points existent. Un autre nom lève `ValueError`.
 | `"worktree_cree"` | `(chemin)` | un worktree de tâche vient d'être créé et préparé (crochet de Claude Code) |
 | `"worktree_retire"` | `(nom)` | un worktree de tâche vient d'être retiré (crochet, ou ménage) |
 | `"menage"` | `()` | à la fin de `atboard menage --oui`, chaque nuit |
+| `"brief"` | `(moment, depuis)` | le point du matin et le bilan du soir se préparent, pour Discord |
 
 Ce qu'il faut savoir de chacun :
 
@@ -145,6 +146,35 @@ Ce qu'il faut savoir de chacun :
   gardait pour elle.
 - **`menage`** : pour ce que le module garde de son côté et que rien d'autre ne retirerait. Il n'est pas appelé par
   un ménage à blanc (`atboard menage` sans `--oui`).
+- **`brief`** est le seul dont le **retour** compte : la fonction rend les lignes que ton projet veut dire à son propriétaire.
+
+#### Parler dans le point du matin et le bilan du soir
+
+```python
+def stock(moment, depuis):
+    """`moment` : "matin" ou "soir". `depuis` : l'heure du point précédent, en secondes."""
+    return [
+        {"texte": "**Stock** : 3 fiches à relire", "lien": "https://example.org/stock", "attend": True},
+        {"texte": "12 visites depuis le dernier point"},
+    ]
+
+modules.brancher("brief", stock)
+```
+
+| Clé | Ce que c'est |
+| --- | --- |
+| `texte` | une ligne de Markdown, celui de Discord ; les retours à la ligne deviennent des espaces |
+| `lien` | une adresse en `http://` ou `https://`, ou rien : elle devient « (ouvrir) » au bout de la ligne |
+| `attend` | vrai si cela attend le propriétaire : la ligne va sous « Ce qui t'attend », les autres sous « À savoir » |
+
+- Ces lignes s'écrivent **telles quelles**, en tête du message. Aucun modèle de langage ne les lit, ni ne les répète plus bas.
+- Rends une liste vide, ou rien, quand il n'y a rien à dire.
+- **Le point part toujours.** Une fonction qui échoue, ou n'a pas répondu en 20 secondes, est laissée de côté ; un retour qui n'a pas
+  cette forme aussi. Le journal du service le dit.
+- Une fonction donne 10 lignes au plus, toutes ensemble 20, de 300 caractères chacune.
+- Elle est aussi appelée par un point à l'essai (`--essai`), et une seconde fois si Discord n'a pas pris le message : elle ne change
+  rien, elle raconte. `depuis` n'avance que quand un point est publié ; pour le tout premier, c'est la veille.
+- Sans Discord réglé, elle n'est jamais appelée.
 
 Les fonctions d'un même point sont appelées dans l'ordre où elles ont été branchées.
 
