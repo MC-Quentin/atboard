@@ -62,6 +62,18 @@ atboard tache "Corrige le tri de la liste des clients" --titre "Tri de la liste 
 Les options : `--titre`, `--description`, `--nom`, `--compte`, `--modele`, `--effort`, et `--joindre <fichier>`, qui se
 répète.
 
+### Préparer une tâche depuis un lien
+
+`https://dev.example.org/#tache=<texte encodé>` ouvre « + Tâche » avec ce texte : de quoi faire un favori, un raccourci de téléphone ou un
+bouton dans l'app de ton projet. En JavaScript : `'#tache=' + encodeURIComponent(texte)`.
+
+- Rien ne part sans toi : tu relis, puis tu envoies. Le texte vient peut-être de quelqu'un d'autre.
+- Une saisie déjà commencée n'est pas perdue : elle reste dans « Brouillons », et la page le dit.
+- Le texte ne va à aucun serveur avant l'envoi, et quitte l'adresse aussitôt lu. Sans session, il attend dans l'onglet que tu te connectes.
+- 12 000 caractères au plus, comme une consigne.
+
+`#ouvrir=<tâche>` ouvre de même la conversation d'une tâche : c'est là que mènent les boutons de Discord.
+
 ### Le nom d'une tâche
 
 Il se donne une fois, au lancement, et reste le même jusqu'au bout : sur sa carte, dans la fiche, dans `atboard taches`, et dans le

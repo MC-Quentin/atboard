@@ -9,6 +9,8 @@ démarrage de chaque programme de l'outil, il a une fonction `brancher()` qui d�
     modules.brancher("menage", fonction)        fonction() au ménage de la nuit
     modules.brancher("worktree_cree", fonction)     fonction(chemin) après la création d'un worktree
     modules.brancher("worktree_retire", fonction)   fonction(nom) après son retrait
+    modules.brancher("brief", fonction)         fonction(moment, depuis) rend les lignes que le projet met en tête du point du matin et du
+                                                bilan du soir (discord/point.py) : le seul point dont le retour compte
     modules.route("POST", "/__vue/photo", fonction, origine="app")
                                                 fonction(handler, chemin) répond à cette adresse du service de la page ; une
                                                 adresse qui finit par « / » vaut pour tout ce qui commence ainsi. `origine` dit
@@ -47,10 +49,11 @@ Un module qui échoue ne casse pas l'outil : son erreur est dite, et l'outil con
 
 import importlib
 import sys
+import threading
 
 from atboard.socle import commun, reglages
 
-POINTS = ("donnees", "carte", "menage", "worktree_cree", "worktree_retire")
+POINTS = ("donnees", "carte", "menage", "worktree_cree", "worktree_retire", "brief")
 _branches = {point: [] for point in POINTS}
 _commandes = {}  # nom → (« module:fonction », aide)
 _routes = []  # (méthode, adresse, fonction, origine)
@@ -155,6 +158,29 @@ def appeler(point, *args):
             fonction(*args)
         except Exception as exc:  # noqa: BLE001
             commun.dire(f"module ({point}) : {type(exc).__name__} : {exc}")
+
+
+def rassembler(point, *args, delai=20):
+    """[ce que rend chaque fonction branchée là], dans l'ordre. Celle qui échoue, ou n'a pas répondu en `delai` secondes, est dite et
+    laissée de côté : ce qui attend ces retours part de toute façon. Chacune tourne donc dans un fil à part, qu'on sait abandonner."""
+    charger()
+    rendus = []
+    for fonction in _branches[point]:
+        rendu = []
+
+        def appel(fonction=fonction, rendu=rendu):
+            try:
+                rendu.append(fonction(*args))
+            except Exception as exc:  # noqa: BLE001
+                commun.dire(f"module ({point}) : {type(exc).__name__} : {exc}")
+
+        fil = threading.Thread(target=appel, daemon=True)
+        fil.start()
+        fil.join(delai)
+        if fil.is_alive():
+            commun.dire(f"module ({point}) : rien au bout de {delai} s, la suite part sans lui")
+        rendus += rendu[:1]
+    return rendus
 
 
 def trouver_route(methode, chemin):

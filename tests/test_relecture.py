@@ -18,7 +18,7 @@ import time
 import unittest
 from unittest import mock
 
-from atboard.discord import annonces, api, journal
+from atboard.discord import annonces, api, journal, niveaux
 from atboard.relecture import commandes, consignes, demandes, nuit, passe, points, relecteurs
 from atboard.socle import commun, depot, reglages, systeme
 from tests.aides import TETE, pr
@@ -129,7 +129,7 @@ class Projet(unittest.TestCase):
         os.makedirs(self.ici)
         regler(self, MAIN=self.ici, RELECTURE=f"{self.tmp}/relecture", DEMANDES=f"{self.tmp}/demandes", PAUSES=f"{self.tmp}/pauses.json",
                RELECTURE_TMP=self.tmp, DEPOT_GITHUB=GITHUB, CODEX_ACTIF=True, RELECTEURS=avec_codex(),
-               DISCORD={"serveur": "", "salons": {}}, DISCORD_ENV=f"{self.tmp}/discord.env", RELECTURE_CONSIGNES="")  # fmt: skip
+               DISCORD={**reglages.DISCORD, "serveur": "", "salons": {}}, DISCORD_ENV=f"{self.tmp}/discord.env", RELECTURE_CONSIGNES="")  # fmt: skip
         self.remplacer(journal, "FICHIER", f"{self.tmp}/journal.jsonl")
         self.remplacer(annonces, "ESSAI", False)
         self.remplacer(api.urllib.request, "urlopen", mock.Mock(side_effect=AssertionError("aucun appel à Discord n'est attendu")))
@@ -405,7 +405,7 @@ class Passe(Projet):
             return self.REL, [{"input_tokens": 10, "cached_input_tokens": 0, "output_tokens": 5}]
 
         with mock.patch.object(commun, "run", run), mock.patch.object(relecteurs, "lancer_claude", lancer), mock.patch.object(relecteurs, "lancer_codex", side_effect=AssertionError), \
-                mock.patch.object(annonces, "dire", lambda salon, texte: dit.append((salon, texte))):  # fmt: skip
+                mock.patch.object(niveaux, "signaler", lambda genre, texte: dit.append((genre, texte))):  # fmt: skip
             passe.relire(vue, AUTRE)
             passe.relire({**vue, "headRefOid": self.commit({"a.py": "x = 3\n"})}, AUTRE)
         (compte, ou, premier), (_, _, suite) = prompts
@@ -420,7 +420,7 @@ class Passe(Projet):
         garde = commun.lire_json(f"{reglages.RELECTURE}/7.json")
         self.assertEqual((garde["relecteur"], garde["tours"], len(garde["remarques"]), [h["bloquant"] for h in garde["historique"]]), (AUTRE, 2, 3, [1, 1]))
         qui = reglages.RELECTEURS[AUTRE]
-        self.assertEqual(dit, [("taches", f"🔎 PR #7 « Une route » — relecture ({qui}{mot}) : 1 bloquante(s), 0 importante(s) — à corriger. {vue['url']}") for mot in ("", ", suivi")])
+        self.assertEqual(dit, [("relecture", f"🔎 PR #7 « Une route » — relecture ({qui}{mot}) : 1 bloquante(s), 0 importante(s) — à corriger. {vue['url']}") for mot in ("", ", suivi")])
         github = [c for c in recues if c[0] == "gh"]
         self.assertEqual({c[2] for c in github if c[1] == "api"}, {f"repos/{GITHUB}/issues/7/comments"})
         self.assertTrue(any(f"body={passe.MARQUE}\n## Relecture {qui} — " in c[-1] for c in github))
@@ -444,7 +444,7 @@ class Nuit(Projet):
         self.lances = []
 
     def avec_discord(self):
-        regler(self, DISCORD={"serveur": "2001", "salons": {"relecture": "1004", "alertes": "1002"}})
+        regler(self, DISCORD={**reglages.DISCORD, "serveur": "2001", "salons": {"relecture": "1004", "alertes": "1002"}})
         os.environ["DISCORD_BOT_TOKEN"] = "jeton-invente"
 
     def nuit(self, *argv, codex=CODEX, code=0, texte="1 problème(s)\n- a.py:1 (abc1234) — x vaut 1."):

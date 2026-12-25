@@ -9,6 +9,9 @@ Le script relève les faits sur la machine : les commits du jour, les tâches de
 (conso.py). Claude (le premier compte Claude de l'installation, sans outil, hors du projet pour ne pas charger son contexte) ne
 fait que les mettre en forme ; s'il échoue, les faits partent tels quels. Sans salon « brief » ou sans jeton, rien n'est
 rédigé ni publié : aucun jeton n'est dépensé pour un texte que personne ne lirait.
+
+Au-dessus, ce qui attend le propriétaire et ce qui est arrivé depuis le dernier point (point.py) : écrit tel quel, jamais donné à
+Claude, qui ne peut donc ni le déformer ni le répéter.
 """
 import datetime as dt
 import glob
@@ -20,7 +23,7 @@ import subprocess
 import sys
 import time
 
-from atboard.discord import api, conso
+from atboard.discord import api, conso, point
 from atboard.discord.journal import noter
 from atboard.socle import reglages, systeme
 
@@ -139,9 +142,9 @@ Données ci-dessous (JSON). Règles :
 - n'utilise QUE les données fournies : aucun chiffre, aucune date, aucun fait inventé ; une donnée absente ne se devine pas ;
 - des faits, jamais de verdict ni de félicitations ; pas de phrase d'introduction ni de conclusion.
 Sections, dans cet ordre (omets une section vide) :
-1. **Ce qui t'attend** (donnée taches_des_agents) : d'abord les PR à valider par le propriétaire (CI réussie, aucune relecture
-   bloquante ; `a_faire` dit ce que chacune attend de lui : aperçu à regarder, accord explicite, ou rien), puis celles à corriger
-   (CI en échec ou relecture bloquante), puis le nombre de tâches en cours ; une ligne par PR : #numéro, titre court, état.
+1. **Chez les agents** (donnée taches_des_agents) : les PR à corriger (CI en échec ou relecture bloquante), une ligne par PR : #numéro,
+   titre court, état ; puis le nombre de tâches en cours. Ce qui attend le propriétaire (une question, une PR à décider)
+   est déjà écrit au-dessus de ton texte : n'en parle pas.
 2. **Ce qui a changé** : les commits des dernières 24 h regroupés par sujet (préfixe du commit), en une ligne par sujet ; puis le
    nombre de fichiers non commités du dépôt principal s'il dépasse 0.
 3. **Relecture de nuit** : le nombre de problèmes relevés et le plus grave, en une ligne ; rien si la relecture date de plus de 20 h.
@@ -186,7 +189,7 @@ def brut(faits):
     """Les faits tels quels, quand Claude n'a rien rendu."""
     taches_ = faits.get('taches_des_agents') or []
     avec_pr = [t for t in taches_ if t.get('pr')]
-    lignes = [f"**Ce qui t'attend** : {len(avec_pr)} PR ouverte(s) par les agents, {len(taches_) - len(avec_pr)} tâche(s) sans PR."]
+    lignes = [f"**Chez les agents** : {len(avec_pr)} PR en cours, {len(taches_) - len(avec_pr)} tâche(s) sans PR."]
     lignes += [f"- #{t['pr']} {t.get('titre', '')}" + ''.join(f' — {x}' for x in [t.get('ci'), *(t.get('a_faire') or [])] if x) for t in avec_pr[:5]]
     lignes.append(f"**Ce qui a changé** : {len(faits['git']['commits_24h'])} commit(s) en 24 h, "
                   f"{faits['git']['fichiers_non_commites']} fichier(s) non commité(s).")
@@ -210,16 +213,32 @@ def taches():
     return [{k: r[k] for k in garde if r.get(k) not in (None, '')} for r in rows]
 
 
+def attend():
+    """Ce qui attend le propriétaire (atboard/pr/decider.py), ou None : illisible. Dans un autre processus, comme `taches` : ce dossier
+    ne dépend pas des PR, ce sont elles qui publient ici."""
+    try:
+        fait = subprocess.run([sys.executable, '-m', 'atboard.pr.decider'], cwd=reglages.OUTIL, capture_output=True, text=True, timeout=180,
+                              env={**os.environ, 'ATBOARD_CONFIG': reglages.CONFIG or ''})
+        return json.loads(fait.stdout)
+    except (OSError, ValueError, subprocess.SubprocessError) as e:
+        sys.stderr.write(f'ce qui attend : {type(e).__name__}\n')
+        return None
+
+
 def main():
     essai = '--essai' in sys.argv
     if not essai and not api.pret('brief'):
         print('Discord : salon « brief » ou jeton non réglé, rien à publier.', file=sys.stderr)
         return
     now = dt.datetime.now()
-    faits = {'date': f"{JOURS[now.weekday()]} {now.strftime('%d/%m/%Y')}", 'projet': reglages.PROJET, 'git': git(), 'taches_des_agents': taches(),
+    vu = attend()
+    tete, compte_rendu = point.tete('matin', vu)
+    a_lui = {p['numero'] for p in (vu or {}).get('prs', ())}
+    siennes = [t for t in taches() or [] if t.get('pr') not in a_lui]
+    faits = {'date': f"{JOURS[now.weekday()]} {now.strftime('%d/%m/%Y')}", 'projet': reglages.PROJET, 'git': git(), 'taches_des_agents': siennes,
              'idees': idees(), 'relecture_de_nuit': relecture(), 'machine': machine(), 'quotas': quotas(), 'consommation_hier': consommation()}
     texte = rediger(faits) or brut(faits)
-    message = f"## Brief du {JOURS[now.weekday()]} {now.strftime('%d/%m')}\n" + texte
+    message = f"## Brief du {JOURS[now.weekday()]} {now.strftime('%d/%m')}\n" + (f'{tete}\n' if tete else '') + texte
     os.makedirs(f'{STATE}/brief', exist_ok=True)
     with open(f"{STATE}/brief/{now.strftime('%Y-%m-%d')}.md", 'w', encoding='utf-8') as f:
         f.write(message + '\n')
@@ -231,6 +250,7 @@ def main():
         api.publier('brief', message)
     except api.Erreur as exc:
         raise SystemExit(f'Discord : {exc}') from None
+    compte_rendu()
 
 
 if __name__ == '__main__':

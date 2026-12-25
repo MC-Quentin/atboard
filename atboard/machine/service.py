@@ -15,10 +15,15 @@ Lu par la page, et par qui veut le même état ailleurs (un widget). Format (v =
     attente         ceux qui attendent : le verrou, ou une place dans la CI
     termines        les derniers finis : genre, nom, ou, debut, fin, duree_s, resultat (ok, echec, memoire, coupe, vide ou null)
     github_releve   l'heure du dernier relevé de GitHub
+    a_decider       ce qui attend le propriétaire, la plus ancienne attente d'abord : genre (question, pr, livraison), tache, titre, pr,
+                    depuis, lien (où y répondre). Relevé par le suivi des PR et par la page (pr/decider.py), lu ici
+                    (livraison : l'accord qu'une tâche de livraison demande ; une mise à jour possible n'attend personne, elle n'y est pas)
+    a_decider_releve   l'heure du dernier relevé des PR ; null : pas encore fait, et une liste vide ne dit alors rien
 
   GET /traitements.json?courbe=1   la charge des dernières 24 heures, seule : v, t, et courbe (machine/courbe.py)
 
-Un titre est celui de la PR, sinon le titre déclaré de la tâche, sinon son nom : jamais un mot de la consigne.
+Un titre est celui de la PR, sinon le titre déclaré de la tâche, sinon son nom : jamais un mot de la consigne. D'une question, on lit
+qu'elle attend et depuis quand, jamais ce qu'elle demande.
 
 Il doit répondre PENDANT une saturation : c'est là qu'on en a besoin. Donc : un service à part, HORS de la tranche des agents
 (reglages.SLICE) que le noyau freine avec eux, sans swap ; tout se lit dans /proc et les cgroups, aucune commande n'est lancée
@@ -70,6 +75,16 @@ def construire():
     }
 
 
+ATTEND = ("genre", "tache", "titre", "pr", "depuis", "lien")
+
+
+def a_decider():
+    """Du relevé de pr/decider.py, ces champs-là et eux seuls : cette adresse se lit sans session."""
+    lu = commun.lire_json(reglages.A_DECIDER)
+    elements = [{k: e.get(k) for k in ATTEND} for e in lu.get("elements") or [] if isinstance(e, dict)]
+    return {"a_decider": sorted(elements, key=lambda e: e["depuis"] or 0), "a_decider_releve": lu.get("prs")}
+
+
 VIDE = {"releve": None, "taches": [], "en_cours": [], "attente": [], "termines": [], "github_releve": None}
 _mesure = {"liste": VIDE, "quand": -GARDE, "cours": None, "debut": 0.0}
 _mesure_lock = threading.Lock()
@@ -98,7 +113,7 @@ def reponse():
             threading.Thread(target=_mesurer, args=(fini,), daemon=True).start()
     if fini:
         fini.wait(max(0.0, _mesure["debut"] + 2 - now))
-    return _json(machine=mesure.machine(), **_mesure["liste"])
+    return _json(machine=mesure.machine(), **_mesure["liste"], **a_decider())
 
 
 def _json(**dit):

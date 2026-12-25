@@ -3,9 +3,9 @@
 // avec Node seul : un découpage en jetons et les portées qu'ouvrent les accolades, les fonctions et les boucles. Ce n'est pas
 // un analyseur complet : il connaît les formes que la page emploie, et s'arrête net devant les autres (classes, étiquettes).
 const fs = require('fs'), path = require('path');
-const NAVIGATEUR = new Set(('document window location localStorage sessionStorage fetch setTimeout clearTimeout setInterval requestAnimationFrame performance CSS '
+const NAVIGATEUR = new Set(('document window location history localStorage sessionStorage fetch setTimeout clearTimeout setInterval requestAnimationFrame performance CSS '
   + 'getComputedStyle matchMedia scrollTo scrollY innerWidth crypto Uint8Array AbortController AbortSignal IntersectionObserver ResizeObserver Image URL Event Blob FileReader '
-  + 'Object Array Map Set Number String Boolean Math Date JSON Promise RegExp parseInt parseFloat isNaN undefined encodeURIComponent NaN Infinity Error').split(' '));
+  + 'Object Array Map Set Number String Boolean Math Date JSON Promise RegExp parseInt parseFloat isNaN undefined encodeURIComponent decodeURIComponent NaN Infinity Error').split(' '));
 const MOTS = new Set('const let var function return if else for while do break continue new delete typeof instanceof in void try catch finally throw await import export default class extends super this null true false switch case yield'.split(' '));
 const PHRASE = new Set('const let var return if else for while do break continue try catch finally throw import export switch case'.split(' ')); // ne commence qu'une instruction
 const SIGNES = ['>>>=', '...', '===', '!==', '**=', '<<=', '>>=', '>>>', '&&=', '||=', '??=', '=>', '==', '!=', '<=', '>=', '&&', '||', '??', '?.', '++', '--', '+=', '-=', '*=', '/=', '%=', '&=', '|=', '^=', '<<', '>>', '**'];

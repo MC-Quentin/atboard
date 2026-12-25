@@ -3,7 +3,7 @@ import { renderApercu, voirHtml } from './apercu.js';
 import { L, renderGraph } from './arbre.js';
 import { renderAgents } from './bandeau.js';
 import { $, esc, num } from './base.js';
-import { aFaire, agentDe, attendMoi, attentesDe, auTravail, blockingOf, bloquants, canWrite, contributeurs, convOf, isPreviewed, mergeable, neeLe, openOf, plusieurs, pointsOf, posable, proprio, sessionLive, terminable, urlOf, voitDe, warmChip } from './branches.js';
+import { aFaire, agentDe, attendMoi, attentesDe, auTravail, blockingOf, bloquants, canWrite, contributeurs, convOf, decidable, isPreviewed, mergeable, neeLe, openOf, plusieurs, pointsOf, posable, proprio, sessionLive, terminable, urlOf, voitDe, warmChip } from './branches.js';
 import { franc, GENRES } from './attente.js';
 import { coutTexte, marque, neufs, sansCout } from './conso.js';
 import { D } from './etat.js';
@@ -164,7 +164,7 @@ function cardActions(b) {
   if (d && (d.id || d.genre === 'question')) btns.push(`<button class="btn" data-onglet="conversation" data-nom="${name}">${d.genre === 'question' ? 'Répondre' : 'Lire la demande'}</button>`);
   else if ((convOf(b) || {}).detail === 'autorisation' && url) btns.push(`<a class="btn" href="${esc(url)}" target="_blank" rel="noopener">Autoriser ${ICON.ext}</a>`);
   else if ((convOf(b) || {}).question && canWrite(b)) btns.push(`<button class="btn" data-onglet="conversation" data-nom="${name}">Répondre</button>`);
-  const fusion = mergeable(b) && !auTravail(b) && !num(b.a_pousser), bouton = () => btns.push(`<button class="btn ${btns.length ? 'sec' : ''}" data-merge="${name}" data-tete="${esc(b.pr.tete)}">${ICON.merge}Fusionner</button>`);
+  const fusion = decidable(b), bouton = () => btns.push(`<button class="btn ${btns.length ? 'sec' : ''}" data-merge="${name}" data-tete="${esc(b.pr.tete)}">${ICON.merge}Fusionner</button>`);
   if (fusion && !bloquants(b)) bouton();
   if (posable(b)) btns.push(`<button class="btn ${btns.length ? 'sec' : ''}" data-poser="${name}" data-tete="${esc(b.tete)}">${ICON.merge}Poser sur main</button>`);
   if (terminable(b)) btns.push(`<button class="btn sec" data-terminer="${name}">Terminer</button>`);

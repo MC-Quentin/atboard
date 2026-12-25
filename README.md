@@ -49,7 +49,7 @@ en a été retiré ; ce dépôt n'a pas encore vécu ailleurs.
 - **Les réglages** : tes comptes, les projets que montre la page, la version de l'outil et l'état de ses services.
 - **Le Lab**, facultatif : de courtes mesures de ce que consomme ton logiciel, une page sur ton appareil ou un programme de la machine,
   et ce qui a changé d'une version à l'autre ([docs/lab.md](docs/lab.md)).
-- **Discord**, facultatif : les annonces de l'outil dans les salons de ton choix.
+- **Discord**, facultatif : ton téléphone sonne quand une PR ou un agent t'attend ; le reste tient dans deux points par jour.
 
 Le détail de chaque geste : [MODE_EMPLOI.md](MODE_EMPLOI.md).
 
@@ -123,7 +123,8 @@ Ce qui se lit **sans session**, depuis les réseaux autorisés seulement :
   noms des comptes et de leurs abonnements, leurs modèles, ce qui est branché ;
 - ce qui tourne sur la machine (`/traitements.json`) : les tâches en cours par leur nom et leur titre, la mémoire,
   la charge des dernières 24 heures, les traitements. Le relevé vaut pour toute la machine : une session d'agent ouverte pour un autre projet y paraît sous
-  son nom. Le texte des consignes et des conversations n'y est pas. Mais le nom d'une tâche lancée sans
+  son nom. S'y ajoute ce qui t'attend : le titre des PR à décider et des tâches dont l'agent a une question, jamais la question.
+  Le texte des consignes et des conversations n'y est pas. Mais le nom d'une tâche lancée sans
   titre résume sa consigne, ou en reprend les premiers mots : donne un titre quand son sujet ne doit pas se lire ainsi.
 
 Les données du projet, les conversations et toutes les actions exigent une session.

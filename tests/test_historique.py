@@ -9,7 +9,7 @@ import tempfile
 import unittest
 from unittest import mock
 
-from atboard.pr import github, regles
+from atboard.pr import decider, github, regles
 from atboard.relecture import points
 from atboard.socle import commun, modules, reglages, systeme
 from atboard.versions import apercus, cartes, donnees, gardees, historique, quotas
@@ -146,7 +146,7 @@ class TetesDesPr(unittest.TestCase):
         main = self.commit("main avance")
         self.git(self.local, "fetch", "-q", "origin")
         self.git(self.local, "checkout", "-q", "-b", "tache/x", "origin/tache/x")
-        count = lambda *known: donnees.count_unpushed("tache/x", *known)  # noqa: E731
+        count = lambda *known: decider.compter_non_pousses("tache/x", *known)  # noqa: E731
         self.assertEqual(count(main, pushed), 0)
         self.git(self.local, "commit", "-q", "--allow-empty", "-m", "local")
         self.assertEqual(count(main, pushed), 1)  # pas 6, ni 5
@@ -179,7 +179,7 @@ class Donnees(unittest.TestCase):
             (reglages, "MAIN", self.local), (quotas, "refresh_quotas", lambda: None), (github, "refresh_remote", lambda: None), (github, "github_prs", lambda: []),
             (systeme, "processes", lambda: ([], False)), (cartes, "worktree_info", lambda procs: {"tache/x": self.tache}),
             (cartes, "agents_info", lambda procs, codex: {"comptes": {}, "quotas": {}}), (donnees.releve, "lire", lambda: {}), (commun, "dire", self.logs.append),
-            (modules, "_charges", True),
+            (modules, "_charges", True), (reglages, "A_DECIDER", f"{tmp.name}/etat/a_decider.json"),
         ):  # fmt: skip
             patch = mock.patch.object(module, name, value)
             patch.start()

@@ -1,7 +1,6 @@
 """Une ligne du relevé : à quelle tâche revient un traitement, et la forme qu'il prend."""
 
 import os
-import re
 
 from atboard.machine import processus, releve_github
 from atboard.socle import commun, reglages
@@ -55,12 +54,6 @@ def titre_tache(nom):
     return commun.lire_json(f"{reglages.REGISTRE}/{nom}.json").get("titre")
 
 
-def sans_prefixe(titre):
-    """Le titre d'une PR sans son « feat(route): », comme sur ses cartes (« dev.example.org … » reste tel quel)."""
-    titre = re.sub(r"^\w+(\([^)]*\))?!?:\s*", "", titre or "").strip()
-    return titre if re.match(r"\S+\.\w", titre) else titre[:1].upper() + titre[1:]
-
-
 def appartenance(path=None, branche=None):
     """{tache, branche, titre, pr} : le nom donné à la tâche, sinon la PR de cette branche, sinon le nom du worktree, sinon main."""
     nom = os.path.basename(path) if path and path != reglages.MAIN else None
@@ -72,7 +65,7 @@ def appartenance(path=None, branche=None):
     if declare or not pr:
         titre = declare or (nom.replace("-", " ") if nom else branche)
     else:
-        titre = sans_prefixe(pr["titre"])
+        titre = commun.sans_prefixe(pr["titre"])
     return {"tache": nom, "branche": branche, "titre": commun.court(titre), "pr": pr["numero"] if pr else None}
 
 

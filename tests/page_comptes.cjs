@@ -33,6 +33,7 @@ finir(async () => {
     Object.assign(conv, { detail: null, question: null, url: 'https://claude.ai/code/session_x' }, x);
     Object.assign(b, { a_pousser: 0, non_poussee: false }, deB);
     Object.assign(b.pr, { ci: 'ok', echecs: [], echecs_passes: [], conflit: false }, dePr);
+    projet.jugee(b);
     render();
     return { etapes: tous('.avance li', carte()).map(dit), agent: dit(carte().querySelector('.chip')), bilan: tous('.bilan span', carte()).map(dit), boutons: tous('.actions .btn', carte()).map(dit).filter(Boolean) };
   };

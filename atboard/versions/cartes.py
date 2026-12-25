@@ -28,16 +28,10 @@ def pr_summary(pr):
 
 def conversation_of(name, path, session, veille=None):
     """Où en est la conversation d'une tâche, pour sa carte. Un journal illisible ne prive pas la page du reste, et son
-    contenu ne va pas au journal du service. `veille` : quand l'outil a fermé sa session de lui-même ; la question qui finissait
-    son dernier message attend alors toujours sa réponse. Fermée autrement, il n'y a plus rien à attendre."""
+    contenu ne va pas au journal du service. `veille` : quand l'outil a fermé sa session de lui-même."""
     try:
-        found = conversations.resume(path, session)
-        if not found:
-            return None
-        if found["etat"] == "arretee":
-            endormie = (commun.epoch(veille) or 0) >= found["dernier"]
-            found = {**found, "veille": endormie, "question": found["question"] if endormie else None}
-        return {**found, "joignable": bool(conversations.joignable(name))}
+        found = conversations.situation(path, session, veille)
+        return found and {**found, "joignable": bool(conversations.joignable(name))}
     except Exception as exc:  # noqa: BLE001
         commun.dire(f"conversation de {name} : {type(exc).__name__}")
         return None

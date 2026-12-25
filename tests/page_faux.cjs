@@ -253,24 +253,32 @@ exports.navigateur = (html, adresse = 'https://dev.example.org/') => {
   // L'image suivante vient tout de suite (requestAnimationFrame) : un parcours touche en quelques millisecondes ce qu'une main
   // touche bien après le dessin, la fiche ouverte pour de bon.
   Object.assign(fenetre, { window: fenetre, document, localStorage: new Garde(), sessionStorage: new Garde(), Event: Evenement, MouseEvent: Evenement, KeyboardEvent: Evenement, CustomEvent: Evenement, Image: Image_,
-    location: { href: url.href, origin: url.origin, protocol: url.protocol, host: url.host, hostname: url.hostname, pathname: url.pathname, search: '', hash: '', reload() {}, assign(x) { this.href = x; }, replace(x) { this.href = x; } },
+    location: { href: url.href, origin: url.origin, protocol: url.protocol, host: url.host, hostname: url.hostname, pathname: url.pathname, search: url.search, hash: url.hash, reload() {}, assign(x) { this.href = x; }, replace(x) { this.href = x; } },
     matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }), getComputedStyle: () => new Proxy({}, { get: (_, k) => (k === 'getPropertyValue' ? () => '' : '') }),
     requestAnimationFrame: (f) => setTimeout(() => f(performance.now()), 0), cancelAnimationFrame: (n) => clearTimeout(n), scrollTo() {}, scrollBy() {},
     CSS: { escape: (x) => String(x).replace(/["\\\]]/g, '\\$&') }, ResizeObserver: Rien, IntersectionObserver: Rien, scrollY: 0, innerWidth: 390, innerHeight: 844 });
+  fenetre.history = { state: null, replaceState(etat, _, vers) { const u = new URL(vers, fenetre.location.href); Object.assign(fenetre.location, { href: u.href, pathname: u.pathname, search: u.search, hash: u.hash }); } };
   for (const [nom, value] of Object.entries(fenetre)) if (nom !== 'ecoutes') Object.defineProperty(globalThis, nom, { value, configurable: true, writable: true });
   return fenetre;
 };
 
-exports.rendre = (body, status = 200) => ({ ok: status < 300, status, json: async () => structuredClone(body) });
+// Une branche part jugée, comme du vrai service, quel que soit l'état où le scénario l'a mise.
+const { jugee } = require('./page_donnees.cjs');
+exports.rendre = (body, status = 200) => ({ ok: status < 300, status, json: async () => {
+  const dit = structuredClone(body);
+  if (dit && Array.isArray(dit.branches)) dit.branches.forEach(jugee);
+  return dit;
+} });
 exports.souffle = (ms = 5) => new Promise((ok) => setTimeout(ok, ms));
 // Une horloge que le parcours avance lui-même : un garde-fou de 0,8 s se vérifie sans dépendre de la charge de la machine.
 exports.horloge = () => { let t = Date.now(); Date.now = () => t; return (ms) => { t += ms; }; };
 
-// `options` : { donnees : ce que rend /__versions/donnees, garde : ce que ce navigateur a retenu, installation : (I) => { … } qui
+// `options` : { donnees : ce que rend /__versions/donnees, garde : ce que ce navigateur a retenu, onglet : cet onglet, adresse, installation : (I) => { … } qui
 // règle l'installation de CET essai avant que la page ne la lise (un compte de plus, un module de moins…) }.
 exports.ouvrir = async (page, repondre, options = {}) => {
-  const window = exports.navigateur(fs.readFileSync(path.join(page, 'index.html'), 'utf8')), donnees = options.donnees || {};
+  const window = exports.navigateur(fs.readFileSync(path.join(page, 'index.html'), 'utf8'), options.adresse), donnees = options.donnees || {};
   for (const [cle, valeur] of Object.entries(options.garde || {})) window.localStorage.setItem(cle, valeur);
+  for (const [cle, valeur] of Object.entries(options.onglet || {})) window.sessionStorage.setItem(cle, valeur);
   globalThis.fetch = (url, opts) => { try { return Promise.resolve(repondre(url, opts) || exports.rendre(url.endsWith('/donnees') ? donnees : {})); } catch (e) { return Promise.reject(e); } };
   const $ = (s) => window.document.querySelector(s), module = (nom) => import(pathToFileURL(path.join(page, `js/${nom}.js`)));
   const clic = async (s) => { if (!$(s)) throw new Error(`absent : ${s}`); $(s).click(); await exports.souffle(); };

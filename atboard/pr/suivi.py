@@ -2,14 +2,16 @@
 
     python3 -m atboard.pr.suivi            # un tour : événements + au plus une relecture demandée
     python3 -m atboard.pr.suivi --essai    # affiche sans publier ni commenter
-    python3 -m atboard.pr.suivi --bilan    # bilan des tâches dans le salon « taches » de Discord, s'il est réglé
+    python3 -m atboard.pr.suivi --bilan    # bilan des tâches dans le salon « taches » de Discord, s'il est réglé (bilan.py)
     (demander une relecture : `atboard relire <n° de PR> [--avec <relecteur>]`, ou l'étiquette relire:<relecteur> ; un
     relecteur : « codex », ou le nom d'un compte de l'installation)
 
 À chaque tour :
-1. Événements des PR → salon « taches » (Discord est facultatif : sans lui, rien n'est annoncé) : PR ouverte, prête, CI
-   réussie ou en échec, fusionnée, fermée. L'état de chaque PR se garde ici avec ou sans Discord : la page y lit les échecs
-   de CI d'un tour à l'autre.
+1. Ce qui attend le propriétaire (decider.py), relevé pour traitements.json, le point du matin et le bilan du soir.
+   Salon « taches » (Discord est facultatif : sans lui, rien n'est annoncé) : une ligne par PR, tenue à jour, et un message qui
+   sonne quand c'est à lui de décider (annoncer.py) ; les questions des agents (questions.py) ; les événements (PR ouverte, prête,
+   CI, fusionnée, fermée), chacun au niveau de son genre (discord/niveaux.py). L'état de chaque PR se garde ici avec ou sans
+   Discord : la page y lit les échecs de CI d'un tour à l'autre.
 2. Relecture À LA DEMANDE du propriétaire, jamais à chaque poussée (une relecture lit beaucoup : le quota d'un relecteur
    s'épuise en quelques heures) : par Codex ou par Claude (un relecteur par compte), en lecture seule. Une relecture qui
    suit une autre ne lit que les changements depuis la précédente, et reprend ses remarques (résolue / toujours
@@ -22,13 +24,13 @@ Le premier tour ne fait que relever l'état (aucune avalanche de messages).
 
 import datetime as dt
 import fcntl
-import json
 import os
+import subprocess
 import sys
 import time
 
-from atboard.discord import annonces, api
-from atboard.pr import github, regles, rendu
+from atboard.discord import annonces, api, niveaux
+from atboard.pr import annoncer, bilan, decider, questions, regles
 from atboard.relecture import demandes
 from atboard.socle import commun, depot, reglages
 
@@ -36,9 +38,18 @@ from atboard.socle import commun, depot, reglages
 ATBOARD = reglages.COMMANDE
 
 
+CHAMPS = "number,title,headRefName,headRefOid,baseRefName,isCrossRepository,state,isDraft,url,labels,statusCheckRollup,mergeable,body,mergedAt,closedAt"
+SUIVIES = 10  # PR plus anciennes, demandées une à une à chaque tour
+
+
 def lister():
-    return depot.gh_json("pr", "list", *depot.depot_gh(), "--state", "all", "--limit", "40", "--json",
-                         "number,title,headRefName,headRefOid,isCrossRepository,state,isDraft,url,labels,statusCheckRollup,body,mergedAt,closedAt")  # fmt: skip
+    """Les quarante plus récentes, et celles d'avant dont la ligne de Discord attend encore sa fin."""
+    prs = depot.gh_json("pr", "list", *depot.depot_gh(), "--state", "all", "--limit", "40", "--json", CHAMPS)
+    vues = {pr["number"] for pr in prs}
+    for n in [n for n in annoncer.suivies() if n not in vues][:SUIVIES]:
+        pr = depot.gh("pr", "view", str(n), *depot.depot_gh(), "--json", CHAMPS)
+        prs += [pr] if pr else []
+    return prs
 
 
 def evenements(prs, suivi):
@@ -59,21 +70,49 @@ def evenements(prs, suivi):
         lien = f"#{n} « {pr['title']} »"
         if avant is None:
             etat = "brouillon" if pr["isDraft"] else "prête à relire"
-            annonces.dire("taches", f"🆕 PR {lien} ({pr['headRefName']}), {etat} — {pr['url']}")
+            niveaux.signaler("pr", f"🆕 PR {lien}, {etat} — {pr['url']}")
             continue
         if avant["etat"] == "OPEN" and pr["state"] == "MERGED":
-            annonces.dire("taches", f"✅ PR {lien} fusionnée dans main.")
+            niveaux.signaler("fusion", f"✅ PR {lien} fusionnée dans main.")
         elif avant["etat"] == "OPEN" and pr["state"] == "CLOSED":
-            annonces.dire("taches", f"✖ PR {lien} fermée sans fusion.")
+            niveaux.signaler("fusion", f"✖ PR {lien} fermée sans fusion.")
         elif pr["state"] == "OPEN":
             if avant["brouillon"] and not pr["isDraft"]:
-                annonces.dire("taches", f"📝 PR {lien} prête ; relecture sur demande (`{reglages.NOM} relire {n}`, ou l'étiquette "
-                               f"relire:{'|'.join(reglages.RELECTEURS)}) — {pr['url']}")
+                niveaux.signaler("pr", f"📝 PR {lien} prête ; relecture sur demande (`{reglages.NOM} relire {n}`, ou l'étiquette "
+                                 f"relire:{'|'.join(reglages.RELECTEURS)}) — {pr['url']}")  # fmt: skip
             if ci in ("ok", "echec") and (ci != avant.get("ci") or pr["headRefOid"] != avant.get("sha")):
                 if ci == "ok":
-                    annonces.dire("taches", f"🟢 PR {lien} : CI réussie.")
+                    niveaux.signaler("ci", f"🟢 PR {lien} : CI réussie.")
                 else:
-                    annonces.dire("taches", f"🔴 PR {lien} : CI en échec ({', '.join(regles.echecs_annonces(pr))}) — {pr['url']}/checks")
+                    niveaux.signaler("ci", f"🔴 PR {lien} : CI en échec ({', '.join(regles.echecs_annonces(pr))}) — {pr['url']}/checks")
+
+
+def ce_qui_attend(prs, suivi):
+    """Relève ce qui attend le propriétaire, et met Discord d'accord. Une panne ici n'arrête ni les veilles ni les relectures."""
+    try:
+        siennes = decider.taches()
+        pretes = decider.pretes(prs, siennes)
+        for p in pretes:
+            suivi[str(p["numero"])]["a_faire"] = p["a_faire"]
+        if not annonces.ESSAI:
+            decider.retenir(prs=pretes)
+        annoncer.accorder(prs, pretes, siennes)
+        questions.accorder()
+        if not annonces.ESSAI:
+            relever_production()
+    except Exception as exc:  # noqa: BLE001
+        print(f"ce qui attend le propriétaire : {type(exc).__name__} : {exc}", file=sys.stderr)
+
+
+def relever_production(age=3600):
+    """Une version neuve en production se dit au prochain point. Elle se lit avec les données de la page ; si personne ne l'a ouverte depuis
+    une heure, `atboard livraison` les refait, et les note. Un projet dont on n'a jamais vu de version en service n'est pas concerné."""
+    dernier = decider.lire()
+    if dernier.get("production") and time.time() - dernier["production_vue"] > age:
+        try:
+            commun.sh(sys.executable, ATBOARD, "livraison", check=False, timeout=180)
+        except (OSError, subprocess.SubprocessError) as exc:
+            print(f"versions en production : {type(exc).__name__}", file=sys.stderr)
 
 
 def sessions_tmux():
@@ -134,57 +173,21 @@ def mettre_en_veille():
         print(f"mise en veille : {exc}", file=sys.stderr)
 
 
-def bilan(prs):
-    taches = json.loads(commun.sh(sys.executable, ATBOARD, "taches", "--json", check=False) or "[]")
-    ouvertes = [p for p in prs if p["state"] == "OPEN"]
-    jour = dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=24)
-    fusionnees = [p for p in prs if p.get("mergedAt") and dt.datetime.fromisoformat(p["mergedAt"].replace("Z", "+00:00")) > jour]
-    a_valider, a_corriger, en_cours = [], [], []
-    for p in ouvertes:
-        labels = {l["name"] for l in p["labels"]}
-        ci = regles.ci_annoncee(p)
-        ligne = f"#{p['number']} {p['title']}"
-        if p["isDraft"]:
-            en_cours.append(ligne + " (brouillon)")
-        elif ci == "echec" or "relecture:bloquant" in labels:
-            a_corriger.append(ligne + (" — CI en échec" if ci == "echec" else " — relecture bloquante"))
-        elif ci == "ok":
-            relue = "" if "relecture:ok" in labels else " (relecture non demandée)"
-            a_valider.append(ligne + "".join(f" — {x}" for x in rendu.a_faire(p)) + relue)
-        else:
-            en_cours.append(ligne + " (CI ou relecture en cours)")
-    sans_pr = [t["nom"] for t in taches if not t.get("pr")]
-    with open("/proc/meminfo") as f:
-        mem = dict(l.split(":", 1) for l in f if ":" in l)
-    libre = int(mem["MemAvailable"].split()[0]) / 1024 / 1024
-    lignes = [f"## Bilan du jour — {len(fusionnees)} fusionnée(s) en 24 h, {len(ouvertes)} PR ouverte(s)"]
-    if a_valider:
-        lignes += ["**À valider (toi)**"] + [f"- {l}" for l in a_valider]
-    if a_corriger:
-        lignes += ["**À corriger (agents)**"] + [f"- {l}" for l in a_corriger]
-    if en_cours:
-        lignes += ["**En cours**"] + [f"- {l}" for l in en_cours]
-    if sans_pr:
-        lignes.append(f"**Tâches sans PR** : {', '.join(sans_pr)}")
-    actives = sum(1 for t in taches if t.get("session"))
-    lignes.append(f"**Machine** : {actives} session(s) active(s), {libre:.1f} Go libres sur la machine.")
-    annonces.dire("taches", "\n".join(lignes))
-
-
 def main():
+    if "--bilan" in sys.argv:  # il ne fait que lire : le tour en cours, qui peut relire une PR pendant une demi-heure, ne le retient pas
+        if annonces.ESSAI or api.pret("taches"):  # il ne sert qu'à Discord : sans salon, on ne demande rien à GitHub
+            bilan.publier(lister())
+        return
     os.makedirs(reglages.STATE, exist_ok=True)
     verrou = open(f"{reglages.STATE}/suivi-pr.lock", "w")
     try:
         fcntl.flock(verrou, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except OSError:
         return  # le tour précédent relit encore une PR
-    if "--bilan" in sys.argv:
-        if annonces.ESSAI or api.pret("taches"):  # il ne sert qu'à Discord : sans salon, on ne demande rien à GitHub
-            bilan(lister())
-        return
     prs = lister()
     suivi = commun.lire_json(reglages.SUIVI)
     evenements(prs, suivi)
+    ce_qui_attend(prs, suivi)
     if not annonces.ESSAI:
         commun.ecrire_json(reglages.SUIVI, suivi)
     clore_fusionnees(prs)

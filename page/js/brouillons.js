@@ -160,10 +160,12 @@ function aller(nom) {
   }, 320);
 }
 
-export function ouvrirNeuf() { // toujours vide, sur l'habitude du compte : ce qui était commencé est dans la liste
+export function ouvrirNeuf(texte = '') { // sur l'habitude du compte. Ce qui était commencé est dans la liste, et la réponse le dit
   for (const nom of Object.keys(fiches)) if (vide(nom) && !fiches[nom].sale) oublier(nom);
-  aller(creer({}));
+  const commences = Object.keys(fiches).length > 0;
+  aller(creer({ texte })); // `texte` : celui d'une adresse (adresse.js). Montré, il ne s'enregistre qu'une fois touché
   relireBrouillons();
+  return commences;
 }
 
 export const reprendre = (nom) => { if (fiches[nom]) aller(nom); };

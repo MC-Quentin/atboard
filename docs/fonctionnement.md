@@ -70,8 +70,8 @@ Deux précisions, parce qu'elles touchent à ton dépôt :
   travaille en fait dans un autre dossier (un `core.worktree` resté dans la configuration du dépôt), il le dit et ne
   touche à rien ; l'installation s'arrête de même.
 - **`suivi-pr`** ferme la conversation d'une tâche dont la PR est fusionnée, dès que son agent attend, et met en veille celles où
-  rien ne se passe depuis `[machine] veille` heures (`atboard veille --oui`). Il lance au
-  plus une relecture par tour, et seulement si elle a été demandée.
+  rien ne se passe depuis `[machine] veille` heures (`atboard veille --oui`). Il relève ce qui attend le propriétaire, et tient Discord à
+  jour s'il est réglé. Il lance au plus une relecture par tour, et seulement si elle a été demandée.
 
 ### Trois minuteurs posés, pas activés
 
@@ -202,6 +202,25 @@ se demande pas au service. Le choix et l'ordre restent dans le navigateur, les m
 La charge vient du service de la machine, qui note le processeur et la mémoire toutes les cinq minutes et garde 24 heures
 (`atboard/machine/courbe.py`) ; `/traitements.json?courbe=1` la rend seule. Un moment où il ne tournait pas reste un blanc.
 
+### Ce qui attend le propriétaire, pour un autre outil
+
+`/traitements.json` porte `a_decider`, la plus ancienne attente d'abord, et `a_decider_releve`, l'heure du dernier relevé des PR en
+secondes. Une liste vide veut dire « rien à faire », sauf si cette heure est `null` (pas encore relevé) ou ancienne (GitHub ne répond pas) :
+
+```json
+[{"genre": "question", "tache": "trier-la-liste", "titre": "Trier la liste", "pr": null, "depuis": 1767600000, "lien": "https://dev.example.org/#ouvrir=trier-la-liste"}]
+```
+
+`genre` vaut :
+
+- `pr` : elle est prête à décider ;
+- `question` : un agent en pose une, ou demande une autorisation ;
+- `livraison` : une tâche de livraison, celle que lance la fenêtre « Livraison », attend ton accord pour mettre en production.
+
+Une mise à jour simplement possible n'y est pas : elle n'attend personne. Cette adresse se lit **sans session** : jamais le texte d'une
+question, d'une consigne ni d'une conversation. Une seule règle décide de ce qui attend (`atboard/pr/decider.py`) : la page, Discord et ce
+relevé disent la même chose.
+
 ### nginx
 
 Avec `install.sh --nginx`, l'outil pose `/etc/nginx/sites-available/atboard.conf` et son lien dans `sites-enabled`
@@ -254,6 +273,7 @@ Presque tout est dans le dossier d'état, `/var/lib/atboard-taches/` :
 | `captures/<tâche>/` | les images d'une tâche, si un module du projet en prend |
 | `relecture/` | les relectures de chaque PR, leurs demandes, les points écartés, les relecteurs en pause |
 | `suivi.json` | où en était chaque PR au dernier tour du suivi |
+| `a_decider.json` | ce qui attend le propriétaire, tel que le sert `/traitements.json` ; jamais le texte d'une question |
 | `jetons/` | le relevé de la consommation (`journaux.json`, `resume.json`) |
 | `lab/` | si le Lab est allumé : ses relevés (`releves/`), les références choisies, où en est la mesure en cours |
 | `traitements.jsonl` | les traitements lourds finis, une ligne chacun |
@@ -272,7 +292,9 @@ Ailleurs :
 - `/run/atboard-rc/` : un tmux par compte, pour les sessions ouvertes depuis l'app Claude ;
 - `/run/lock/atboard-heavy.lock` et son voisin `.holder` : le verrou des traitements lourds
   ([MODE_EMPLOI.md](../MODE_EMPLOI.md)) ;
-- `/var/lib/atboard-discord/` : `journal.jsonl`, les points quotidiens, la dernière relecture de nuit.
+- `/var/lib/atboard-discord/` : `journal.jsonl`, les points quotidiens, la dernière relecture de nuit ; les identifiants des messages
+  à tenir à jour (`fils.json`, `questions.json`) ; ce qui attend le prochain point (`point.jsonl`), et quand le dernier est parti
+  (`point.json`).
 
 Ce qui est sous `/run` disparaît au redémarrage de la machine.
 

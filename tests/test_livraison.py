@@ -221,7 +221,8 @@ class Preparer(Projet):
             p.start()
             self.addCleanup(p.stop)
 
-    def lancer(self, consigne, compte, titre="", cle="", **_):
+    def lancer(self, consigne, compte, titre="", cle="", livraison=False):
+        self.assertTrue(livraison)  # sa question sera l'accord de mettre en production
         self.lancees.append((consigne, compte, cle))
         return {"tache": "maj", "titre": titre}, None
 

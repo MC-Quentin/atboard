@@ -334,6 +334,25 @@ Facultatif. Sans salon ni jeton, rien n'est publié et rien n'échoue. Le détai
 
 - `serveur` (défaut vide) : l'identifiant du serveur.
 - `salons` (défaut `{}`) : clé = identifiant du salon. Les clés : `taches`, `alertes`, `brief`, `relecture`, `idees`.
+- `proprietaire` (défaut vide) : ton identifiant Discord, des chiffres (« Copier l'identifiant de l'utilisateur », en mode développeur).
+  Les messages de niveau `maintenant` te mentionnent, et toi seul : ton téléphone sonne. Sans lui, ils partent sans sonner.
+- `niveaux` (défaut ci-dessous) : ce que fait chaque genre de message. `maintenant` : il part et sonne. `point` : rien sur le moment, une
+  ligne dans le prochain point du matin ou bilan du soir. `jamais` : rien ; l'état se lit dans la page et sur la ligne de la PR. Un genre
+  absent, ou une autre valeur, garde le niveau d'origine.
+
+  | Genre | Quand | Défaut |
+  | --- | --- | --- |
+  | `decision` | une PR est prête à décider : la page te propose « Fusionner » | `maintenant` |
+  | `question` | un agent te pose une question, ou demande une autorisation | `maintenant` |
+  | `fusion` | une PR est fusionnée, ou fermée | `point` |
+  | `relecture` | une relecture est rendue | `point` |
+  | `livraison` | la production a changé de version | `point` |
+  | `tache` | une tâche est lancée, ou reprise | `jamais` |
+  | `pr` | une PR est ouverte, ou n'est plus un brouillon | `jamais` |
+  | `ci` | la CI d'une PR a réussi, ou échoué : l'agent s'en charge | `jamais` |
+
+  Ce qui t'attend (`decision`, `question`) est toujours en tête des points, sauf à `jamais`. Les alertes de l'outil n'ont pas de niveau :
+  elles partent toujours, dans leur salon.
 - `env` (défaut `"/etc/atboard/<préfixe>.discord.env"`) : le fichier qui porte `DISCORD_BOT_TOKEN=…`, lisible du seul
   compte de l'outil.
 

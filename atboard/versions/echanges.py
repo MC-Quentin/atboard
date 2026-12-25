@@ -22,9 +22,10 @@ def setting_args(compte, modele, effort):
     return [f"--{key}={value}" for key, value in (("modele", modele), ("effort", effort)) if value], None
 
 
-def launch_task(consigne, compte, titre="", modele="", effort="", fichiers=(), cle="", brouillon=""):
+def launch_task(consigne, compte, titre="", modele="", effort="", fichiers=(), cle="", brouillon="", livraison=False):
     """({"tache", "titre"}, erreur) : le nom est retenu ici, pour que la page suive le départ (read_conversation). `cle` : le
-    même envoi, refait parce que sa réponse s'est perdue en route, ne lance pas une seconde tâche. `brouillon` : la marque de celui qui part."""
+    même envoi, refait parce que sa réponse s'est perdue en route, ne lance pas une seconde tâche. `brouillon` : la marque de celui qui part.
+    `livraison` : sa question sera l'accord de mettre en production (pr/decider.py)."""
     consigne, titre = conversations.propre(consigne or ""), " ".join(conversations.propre(titre or "").split())
     if not 10 <= len(consigne) <= MAX_MESSAGE:
         return None, "consigne de 10 à 12 000 caractères"
@@ -53,7 +54,7 @@ def launch_task(consigne, compte, titre="", modele="", effort="", fichiers=(), c
         name = lancement.reserver(nommer.base(consigne, titre), cle, brouillon)
     err = lancer.in_unit(f"{reglages.PREFIXE}-lance-{name}-{int(time.time())}", "tache", "--reserve", f"--nom={name}", "--compte", compte, *options,
                          *([f"--titre={titre}"] if titre else []), *(f"--joindre={c}" for c in chemins),
-                         *([f"--brouillon={brouillon}"] if brouillon else []), "--", consigne)  # fmt: skip
+                         *([f"--brouillon={brouillon}"] if brouillon else []), *(["--livraison"] if livraison else []), "--", consigne)  # fmt: skip
     if err:
         depart.effacer(name)
         return None, err
