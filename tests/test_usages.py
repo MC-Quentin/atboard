@@ -100,6 +100,14 @@ class CeQuiSeDitAuxAgents(unittest.TestCase):
         self.assertEqual(transcription.ATBOARD_APRES.sub("", f"corrige le tri\n\n{accueil}"), "corrige le tri")
         self.assertEqual(transcription.ATBOARD_AVANT.sub("", f"{reprise}\n\ncontinue"), "continue")
 
+    def test_ils_ne_font_pas_oublier_que_le_projet_n_accepte_que_des_pr(self):
+        """`[pr] toujours` est tenu par le service : sans le savoir, l'agent s'arrêterait à un commit que personne ne pourrait poser."""
+        dit = "Lance toute la suite. Du code, même un petit changement, passe toujours par une PR. "
+        for voulu in (True, False):
+            with mock.patch.multiple(reglages, CONSIGNES="Lance toute la suite", TOUJOURS_PR=voulu):
+                for texte in (lancement.accueil("t"), lancement.contexte("t", "tache/t", None, "/w/t")):
+                    self.assertEqual((dit in texte, "Lance toute la suite. " in texte), (voulu, True))
+
     def test_un_projet_de_plus_prend_les_memes_habitudes(self):
         ici = {"horaires": {"menage": "03:00"}, "taches": {"consignes": "Toujours une PR.", "menage": 5}}
         with mock.patch.object(projets, "_tous", lambda: [(os.path.realpath(reglages.CONFIG), ici)]):

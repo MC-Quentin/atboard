@@ -6,7 +6,7 @@ import { confier } from './points.js';
 import { D } from './etat.js';
 import { F, openBranch } from './fiche.js';
 import { cotes, drafts, ecrireDans } from './saisie.js';
-import { BRANCHE, COMMANDE } from './reglages.js';
+import { BRANCHE, COMMANDE, TOUJOURS_PR } from './reglages.js';
 import { departDe } from './taches.js';
 import { plural } from './textes.js';
 
@@ -64,6 +64,7 @@ const DEPARTS = [
   ['Simple commit', "C'est un petit changement : un seul commit sur ta branche, poussé, sans PR et sans élargir le sujet."],
   ['Avec une PR', "Ouvre une PR pour ce travail : en brouillon tant que ce n'est pas fini, prête ensuite."]
 ];
+const SANS_PR = 2; // « Simple commit », que ne propose pas un projet qui passe toujours par une PR
 export const sansDepart = (texte) => DEPARTS.reduce((t, [, phrase]) => t.replace(phrase, ''), texte || '').replace(/\n{3,}/g, '\n\n').trim(); // les mots du propriétaire
 
 export function avecDepart(texte) { // la phrase toujours à la fin : le titre et le nom de la tâche se tirent du début
@@ -79,7 +80,7 @@ export function basculerDepart(k) {
 
 export function quickHtml(b) { // au-dessus de la saisie ; après elles, ce qui se lance par « / »
   if (!canWrite(b) || departDe(b) || attentesDe(b).length) return ''; // pas encore parlé ; ou une demande ouverte, qui prendrait le message
-  if (b.neuve) return `<div class="quick">${DEPARTS.map(([nom, texte], k) => `<button data-depart="${k}" aria-pressed="${(drafts[b.nom] || '').includes(texte)}">${nom}</button>`).join('')}</div>`;
+  if (b.neuve) return `<div class="quick">${DEPARTS.map(([nom, texte], k) => (k === SANS_PR && TOUJOURS_PR ? '' : `<button data-depart="${k}" aria-pressed="${(drafts[b.nom] || '').includes(texte)}">${nom}</button>`)).join('')}</div>`;
   return `<div class="quick">${repliesFor(b).map((r, k) => `<button data-quick="${k}" data-nom="${esc(b.nom)}">${esc(r.label)}</button>`).join('')}${F && (F.cmds || []).length ? '<button class="autre" data-slash>Commandes</button>' : ''}</div>`;
 }
 

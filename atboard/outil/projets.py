@@ -97,6 +97,8 @@ def reglages_de(prefixe, nom, dossier, github, branche="main"):
     for section in ("horaires", "taches"):  # les habitudes de la même personne
         if ecrites := simples(reglages.table(ici, section)):
             texte += _table(section, ecrites)
+    if reglages.OUTIL_AUTOMATIQUE:
+        texte += _table("outil", {"automatique": True})
     outils = {k: v for k, v in reglages.table(ici, "outils").items() if k in ("claude", "codex", "vibe", "agy") and isinstance(v, str)}
     if outils:
         texte += _table("outils", outils)

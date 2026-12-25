@@ -256,6 +256,7 @@ Presque tout est dans le dossier d'état, `/var/lib/atboard-taches/` :
 | `serveurs-eteints/<compte>` | un fichier vide : le serveur des sessions de l'app de ce compte est éteint, au choix du propriétaire |
 | `projets.json` | où en est le dernier projet ajouté ou retiré |
 | `mise-a-jour.json` | où en est la dernière mise à jour de l'outil |
+| `mise-a-jour-par-pr.json` | la dernière PR de mise à jour préparée, ou pourquoi elle ne l'a pas été |
 | `livraison.json` | la dernière mise à jour préparée : son commit, ce qui part, ce qui reste |
 | `jointes/<tâche>/` | les fichiers joints aux messages |
 | `captures/<tâche>/` | les images d'une tâche, si un module du projet en prend |
@@ -291,9 +292,14 @@ Ce qui est sous `/run` disparaît au redémarrage de la machine.
   au besoin ; le retrait d'une étiquette `relire:<relecteur>` une fois la demande prise.
 - Une branche `release/<date>-<commit>` quand tu prépares une mise à jour partielle : la production actuelle, plus les PR choisies,
   recopiées par `git merge-tree` sans toucher à aucun dossier de travail.
+- Une branche `mise-a-jour-atboard-<version>` et sa PR, quand ton dépôt fixe la version de l'outil (`[outil] fichier_version`) et que tu
+  touches « Mettre à jour ». Un seul commit, un seul fichier, fait dans les objets de git : aucun dossier de travail ne bouge. Avant de
+  pousser, l'outil redemande à GitHub quel commit porte l'étiquette de la version, et refuse si ce n'est pas celui que la page montrait. Une
+  version plus récente ajoute un commit à la même PR, sans forcer la poussée. La fusion et l'installation restent tes gestes.
 - Sur `main`, l'outil n'écrit qu'à ton geste : la fusion d'une PR, et « Poser sur main », qui y pousse en un commit le travail d'une tâche
   sans PR (`git merge-tree` encore, une poussée jamais forcée) et supprime la branche de cette tâche sur GitHub du même geste.
-- Les autres commits et poussées, et l'ouverture des PR, sont faits par l'agent, dans sa session.
+  Avec `[pr] toujours`, la fusion d'une PR est la seule voie : le service refuse « Poser sur main ».
+- Les autres commits et poussées, et l'ouverture des autres PR, sont faits par l'agent, dans sa session.
 
 ## Ce que l'outil lit de Claude Code
 
@@ -350,13 +356,18 @@ programmes, les deux premiers d'après leur documentation.
 
 Une version est une étiquette `vX.Y.Z` du dépôt de l'outil. `install.sh` note dans ce qu'il pose d'où cela vient (`source.json` : le dépôt, le
 commit, le numéro ; « 0.2.0+3 » : trois commits après la 0.2.0). Une fois par heure, et quand on ouvre le volet « Version », le service de la
-page compare ce commit à l'étiquette la plus haute, par `gh`. Rien d'autre n'en part, et rien ne se met à jour seul. Les nouveautés que
+page compare ce commit à l'étiquette la plus haute, par `gh`. Rien d'autre n'en part, et rien ne se met à jour seul, sauf réglage contraire. Les nouveautés que
 liste ce volet sont les notes de chaque « release » de GitHub, lues quand on l'ouvre.
 
 **« Mettre à jour »** (`atboard/outil/miseajour.py`) est au propriétaire seul, et ne prend que la dernière version, celle que la page a
 montrée. Dans une unité à part, il clone l'étiquette par `gh` dans un dossier temporaire, vérifie que le clone est au commit que GitHub
 annonce pour elle, puis lance son `install.sh` avec les réglages de cette installation, sans `--nginx`. Le clone de la première installation ne
 sert pas. Aucune commande ne le fait depuis un terminal ou la session d'un agent : `atboard mettre-a-jour` refuse hors de cette unité.
+
+**Seule** (`[outil] automatique`, éteint par défaut ; `atboard/versions/automatique.py`) : un fil du service de la page regarde cinq minutes après
+son démarrage, puis tous les quarts d'heure, et lance ce même geste. La fiche du dernier (`mise-a-jour.json`) dit ce qui a déjà eu son
+tour : une version ratée attend un jour, une version posée ne se repose pas. Rien ne part pendant qu'un projet s'ajoute, ni tant que le
+dépôt du projet a des changements à installer.
 
 ## La mise à jour du projet
 

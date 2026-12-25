@@ -2,6 +2,7 @@
 dans un dossier temporaire. Rien n'est installé, rien n'est publié."""
 
 import os
+import re
 import subprocess
 import tempfile
 import unittest
@@ -9,6 +10,7 @@ from unittest import mock
 
 from atboard.outil import installer as installateur
 from atboard.outil import miseajour, nouveaute
+from atboard.outil import version as version_projet
 from atboard.socle import commun, depot, gestes, reglages
 from atboard.versions import lancer, parametres, publication
 from installation import installer, machine
@@ -95,13 +97,24 @@ class Voir(Avec):
         self.remplacer(nouveaute, posee=lambda: {**self.ICI, "commit": "d" * 40, "version": "0.2.0+3"})
         self.github({"v0.1.0": A, "v0.2.0": B, "v0.10.0": C, "essai": C}, notes=[("v0.10.0", 9, "- Un (#12)\r\n- Deux, voir (#3) aussi\n"), ("v0.2.0", 7, "Des mots à la main."), ("v9.9.9", 8, "- sans étiquette")])
         un = "- Un ([#12](https://github.com/exemple/atboard/pull/12))\n- Deux, voir (#3) aussi"
-        self.assertEqual(nouveaute.versions(), [{"version": "0.10.0", "date": 9, "notes": un, "nombre": 2, "etat": "nouvelle"}, {"version": "0.2.0", "date": 7, "notes": "Des mots à la main.", "nombre": 0, "etat": "en_service"},
-                                                {"version": "0.1.0", "date": None, "notes": "", "nombre": 0, "etat": ""}])  # fmt: skip
+        self.assertEqual(nouveaute.versions(), [{"version": "0.10.0", "commit": C, "date": 9, "notes": un, "nombre": 2, "etat": "nouvelle"}, {"version": "0.2.0", "commit": B, "date": 7, "notes": "Des mots à la main.", "nombre": 0, "etat": "en_service"},
+                                                {"version": "0.1.0", "commit": A, "date": None, "notes": "", "nombre": 0, "etat": ""}])  # fmt: skip
 
     def test_le_commit_dit_la_version_en_service_avant_le_numero_note(self):
         self.remplacer(nouveaute, posee=lambda: {**self.ICI, "commit": B, "version": "0.1.0+2"})  # installée depuis un clone, étiquetée ensuite
         self.github({"v0.1.0": A, "v0.2.0": B})
         self.assertEqual([x["etat"] for x in nouveaute.versions()], ["en_service", ""])
+
+    def test_les_versions_que_ce_commit_n_a_pas_encore(self):
+        trouvees = {"0.10.0": C, "0.2.0": B, "0.1.0": A}
+        gh = self.github({}, ["Un"])
+        self.assertEqual([nouveaute.franchies("exemple/atboard", trouvees, x) for x in (C, B, A)], [[], ["0.10.0"], ["0.10.0", "0.2.0"]])
+        self.assertEqual(gh.demandes, [])  # une étiquette le dit déjà
+        self.assertEqual(nouveaute.franchies("exemple/atboard", trouvees, "d" * 40), ["0.10.0", "0.2.0", "0.1.0"])
+        self.github({})  # il contient déjà la plus récente
+        self.assertEqual(nouveaute.franchies("exemple/atboard", trouvees, "d" * 40), [])
+        self.github(None)
+        self.assertIsNone(nouveaute.franchies("exemple/atboard", trouvees, "d" * 40))
 
     def test_sans_reponse_de_github_la_liste_est_inconnue_pas_vide(self):
         for options, attendu in (({"etiquettes": None}, None), ({"etiquettes": {"v0.1.0": A}, "notes": None}, None), ({"etiquettes": {}}, [])):
@@ -188,6 +201,31 @@ class MettreAJour(Avec):
             self.assertEqual(self.commande(version), 1, raison)
             self.assertIn(raison, miseajour.GESTE.dernier()["raison"])
         self.assertFalse(os.path.exists(self.journal))
+
+    def test_l_installateur_du_projet_recoit_la_version_a_poser(self):
+        """Un vrai installateur, dans un vrai dépôt de projet : il pose le clone qu'on lui donne, ou il ne l'a pas lu et cela se dit."""
+        projet, pose = f"{self.tmp}/projet", f"{self.tmp}/installees"
+        lit = f'mkdir -p {pose}/courant; echo "$ATBOARD_CONFIG $PWD" >>{self.journal}; '
+        commit = '$(git -C "$ATBOARD_SOURCE" rev-parse HEAD)'
+        ecrit(f"{projet}/outil/install.sh", lit + f'echo "{{\\"commit\\": \\"{commit}\\"}}" >{pose}/courant/source.json\n')
+        git("init", "-q", "-b", "main", projet)
+        git("add", ".", cwd=projet)
+        git("commit", "-q", "-m", "départ", cwd=projet)
+        self.remplacer(reglages, MAIN=projet, INSTALLATION=pose, OUTIL_INSTALLE=re.compile("outil/"), OUTIL_INSTALLER="outil/install.sh")
+        self.remplacer(installateur, suivre_main=lambda _pr: None)
+        self.assertEqual(self.commande("0.2.0"), 1)  # rien ne dit que ce que main contient est déjà posé
+        self.assertIn("« Installer » d'abord", miseajour.GESTE.dernier()["raison"])
+        self.assertFalse(os.path.exists(self.journal))
+        version_projet.noter_posee()
+        self.assertEqual(self.commande("0.2.0"), 0, miseajour.GESTE.dernier())
+        self.assertEqual(lire(self.journal).splitlines(), [f"{self.config} {projet}"])
+        self.assertEqual((commun.lire_json(f"{pose}/courant/source.json"), version_projet.a_jour()), ({"commit": self.deux}, True))
+        ecrit(f"{pose}/courant/source.json", "{}")
+        ecrit(f"{projet}/outil/install.sh", "exit 0\n")  # il pose sa version à lui
+        git("commit", "-q", "-a", "-m", "fixe", cwd=projet)
+        version_projet.noter_posee()
+        self.assertEqual(self.commande("0.2.0"), 1)
+        self.assertIn("ATBOARD_SOURCE", miseajour.GESTE.dernier()["raison"])
 
     def test_personne_d_autre_que_la_page_ne_la_lance(self):
         self.remplacer(miseajour.commun, lire=lambda *_: "0::/agents.slice/session.scope\n")

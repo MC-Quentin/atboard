@@ -46,6 +46,7 @@ def pour_la_page():
         "relecteurs": [nom for nom in reglages.RELECTEURS if nom in dits and dits[nom]["pret"]],
         "efforts": list(reglages.EFFORTS),
         "risque_etiquete": reglages.RISQUE_ETIQUETE,
+        "toujours_pr": reglages.TOUJOURS_PR,  # « Poser sur main » n'existe pas ici
         "acces": {"mode": reglages.ACCES_MODE, "connexion": reglages.ACCES_CONNEXION},
         # Ce que le projet a branché : la page ne montre rien de ce qui manque.
         "modules": {"apercu": "apercu" in capacites, "captures": "captures" in capacites, "outil": bool(reglages.OUTIL_INSTALLE), "discord": bool(reglages.DISCORD["salons"])},

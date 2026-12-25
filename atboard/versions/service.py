@@ -80,7 +80,8 @@ Le propriétaire seulement :
   POST /__versions/corriger       {"pr", "points": ["R1", …]} : ces points de la relecture sont en cours de correction
   POST /__versions/relire         {"pr", "relecteur": l'un de `reglages.RELECTEURS`} : demande une relecture (`atboard relire`)
   POST /__versions/classer        {"pr", "points", "annuler"} : écarte ces points, ni à corriger ni à compter, ou les rouvre
-  POST /__versions/poser          {"tache", "tete"} : pose sur main, en un commit, le petit changement d'une tâche sans PR (poser.py)
+  POST /__versions/poser          {"tache", "tete"} : pose sur main, en un commit, le petit changement d'une tâche sans PR (poser.py) ;
+                                  refusé si le projet passe toujours par une PR (`[pr] toujours`)
   POST /__versions/terminer       {"tache"} : retire une tâche qui n'a plus rien à elle (`atboard terminer`)
   POST /__versions/fusionner      {"pr", "tete", "regarde", "accord", "installer", "malgre"} : fusion dans main de CETTE tête, CI verte,
                                   et ce qu'elle exige (merge_requirements) ; malgre : avec des points bloquants encore ouverts ; la conversation
@@ -98,8 +99,10 @@ Le propriétaire seulement :
   GET  /__versions/projets        les projets de la page, et où en est le dernier geste (outil/projets.py)
   POST /__versions/projet         {"github", "nom"} : ajoute ce dépôt aux projets de la page ; {"retirer": préfixe} : en retire un
   GET  /__versions/outil          la version de l'outil, toutes celles qui sont publiées avec leurs nouveautés, ses
-                                  services (outil/nouveaute.py), et où en est la dernière mise à jour
-  POST /__versions/mettre-a-jour  {"version"} : installe cette version publiée, la dernière (outil/miseajour.py), dans une unité à part
+                                  services (outil/nouveaute.py), et où en est la dernière mise à jour, ou la PR qui la porte
+  POST /__versions/mettre-a-jour  {"version", "commit"} : installe cette version publiée, la dernière (outil/miseajour.py), dans une unité
+                                  à part ; fixée par le dépôt du projet, y prépare une PR, ou reprend la sienne (maj_par_pr.py)
+  POST /__versions/corriger-mise-a-jour   {"pr"} : confie cette PR, en échec, à un agent ; le même au second toucher
   POST /__versions/publier        {"niveau", "version", "commit"} : publie ce commit de main sous ce numéro, tels que la page les a
                                   montrés dans « donnees » ; refusé si le compte GitHub de la machine ne peut pas pousser dans le dépôt
   GET  /__versions/livraison      ce qui est en production et ce qui reste à livrer, si un module du projet le dit (livrer.py)
@@ -139,7 +142,7 @@ from atboard.captures import images
 from atboard.outil import miseajour, version
 from atboard.relecture import points as relectures
 from atboard.socle import commun, comptes, modules, reglages, serveur, voisins
-from atboard.versions import acces, apercus, connexions, donnees, echanges, fusion, gardees, historique, installation, lancer, livrer, page, parametres, poser, publication
+from atboard.versions import acces, apercus, automatique, connexions, donnees, echanges, fusion, gardees, historique, installation, lancer, livrer, maj_par_pr, page, parametres, poser, publication
 
 SOCKET = reglages.SOCKET_PAGE
 PARAMETRES = {"usage": parametres.usage, "projets": parametres.les_projets, "outil": parametres.outil}  # ce que lisent les réglages de la page
@@ -147,7 +150,7 @@ MAX_BODY = 64 * 1024
 TYPES_IMAGE = {"jpg": "image/jpeg", "png": "image/png", "webp": "image/webp", "gif": "image/gif"}
 ACTIONS = ("choisir", "voir", "arreter")  # une session suffit, sauf `au_proprietaire`
 FONT_TRAVAILLER = ("voir", "arreter")  # celles-là lancent ou arrêtent quelque chose sur la machine
-DU_PROPRIETAIRE = ("tache", "ecrire", "repondre", "interrompre", "poser", "terminer", "classer", "brouillon", "brouillon-retirer", "corriger", "relire", "fusionner", "installer", "connecter", "compte", "serveur", "projet", "mettre-a-jour", "publier", "livraison-essai", "livraison-preparer")
+DU_PROPRIETAIRE = ("tache", "ecrire", "repondre", "interrompre", "poser", "terminer", "classer", "brouillon", "brouillon-retirer", "corriger", "relire", "fusionner", "installer", "connecter", "compte", "serveur", "projet", "mettre-a-jour", "corriger-mise-a-jour", "publier", "livraison-essai", "livraison-preparer")
 POINT_RE = re.compile(r"^[A-Za-z]{1,3}\d{1,4}$")  # la référence d'un point de relecture : R12
 AU_PROPRIETAIRE, SANS_PROPRIETAIRE = "réservé au compte du propriétaire", "compte du propriétaire non déclaré"
 INCONNU = (404, {"erreur": "inconnu"})
@@ -546,6 +549,9 @@ class Handler(serveur.Reponses):
             if route == "mettre-a-jour":
                 err = parametres.mettre_a_jour(data)
                 return self.send(400, {"erreur": err}) if err else self.send(202, {"etat": "en_cours"})
+            if route == "corriger-mise-a-jour":
+                partie, err = maj_par_pr.confier(data)
+                return self.send(400, {"erreur": err}) if err else self.send(202, {"etat": "lancee", **partie})
             if route in ("livraison-essai", "livraison-preparer"):
                 try:
                     return self.send(*(livrer.essayer if route == "livraison-essai" else livrer.preparer)(data))
@@ -571,5 +577,6 @@ def main():
     modules.charger()  # au démarrage : un module qui ne se charge pas le dit ici, pas à la première demande
     for manque in acces.avertissements():
         commun.dire(manque)
+    automatique.demarrer()
     commun.dire(f"atboard-versions : {SOCKET}")
     Server(SOCKET, Handler).serve_forever()

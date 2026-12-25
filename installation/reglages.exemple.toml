@@ -133,8 +133,8 @@ connecteur = "claude"
 
 [taches]
 # Ce que l'outil dit à chaque agent de la façon de livrer (répondre, un commit ou une PR, selon le travail) et d'essayer (les tests de ce
-# qu'il touche, la suite une fois). Écrit ici, ton texte le remplace : « Toujours une PR. Lance toute la suite avant de la passer prête. »
-# Vide : les mots de l'outil. Les règles de ton dépôt (`[projet] regles`) passent toujours avant.
+# qu'il touche, la suite une fois). Écrit ici, ton texte le remplace : « Ouvre la PR en brouillon. Lance toute la suite avant de la passer
+# prête. » Vide : les mots de l'outil. Les règles de ton dépôt (`[projet] regles`) passent toujours avant. Que des PR : `[pr] toujours`.
 #consignes = ""
 # Après combien de jours de silence la nuit retire une tâche qui n'a rien à livrer. 0 : jamais.
 #menage = 2
@@ -242,6 +242,9 @@ connecteur = "claude"
 #ci_requise = ""
 # Les contrôles attendus, dans l'ordre où la CI les passe (défaut : `ci_requise` seul, s'il est réglé).
 #ci_controles = []
+# Vrai : du code passe toujours par une PR. « Poser sur main » disparaît de la page, le service le refuse, et les agents n'entendent
+# plus parler d'un commit sans PR. Une question se répond toujours sans commit.
+#toujours = false
 # Vrai : la CI du projet pose sur chaque PR une étiquette « risque:faible », « risque:moyen » ou « risque:eleve », et la
 # fusion l'attend. Faux : toute PR vaut `risque_defaut`.
 #risque_etiquete = false
@@ -290,9 +293,16 @@ connecteur = "claude"
 # l'install.sh d'Atboard). Vides : la page ne suit pas l'installation, et install.sh n'en note rien.
 #chemins = ""
 #installer = ""
+# Le fichier de ce dépôt qui fixe la version (« outil/version-atboard »), parmi ceux que suit `chemins` : des commentaires en « # »,
+# une ligne avec l'adresse GitHub d'Atboard, une ligne avec un commit de 40 caractères. « Mettre à jour » prépare alors une PR qui
+# change ce commit, et lui seul. Vide : la page dit qu'une version plus récente existe, sans rien proposer.
+#fichier_version = ""
 # Le dépôt GitHub d'Atboard (« compte/depot ») où la page cherche une version plus récente que celle qui tourne. Vide :
 # celui du clone d'où install.sh a été lancé.
 #depot = ""
+# Se mettre seul à chaque version publiée, dans le quart d'heure, sans rien demander. La version neuve s'exécute avec les droits de
+# l'outil sans que personne l'ait relue. Avec `fichier_version` : la PR se prépare seule, la fusionner reste à toi.
+#automatique = false
 
 [modules]
 # Ce que le projet ajoute à l'outil (atboard/socle/modules.py) : des dossiers à ajouter au chemin de Python, et les noms

@@ -12,10 +12,10 @@ import re
 import time
 
 from atboard.jetons import releve
-from atboard.outil import miseajour, nouveaute, projets
+from atboard.outil import fixee, miseajour, nouveaute, projets
 from atboard.socle import commun, comptes, connecteurs, reglages, systeme
 from atboard.taches import rc
-from atboard.versions import connexions, echanges, gardees, lancer, quotas
+from atboard.versions import connexions, echanges, gardees, lancer, maj_par_pr, quotas
 
 COMPTES_MAX = 24
 
@@ -170,17 +170,24 @@ def changer_projet(data):
 
 
 def outil():
-    """La version de l'outil, toutes celles qui sont publiées et leurs nouveautés, ce qui tourne, et où en est la dernière mise à jour. Tant
-    qu'elle dure, la page revient toutes les trois secondes : GitHub n'est plus redemandé."""
-    return {**nouveaute.ici(), "versions": None if miseajour.GESTE.en_cours() else nouveaute.versions(), "services": nouveaute.services(), "par_le_projet": bool(reglages.OUTIL_INSTALLE), "installee": reglages.INSTALLE and not reglages.ESSAI,
-            "geste": miseajour.GESTE.dernier()}  # fmt: skip
+    """La version de l'outil, toutes celles qui sont publiées et leurs nouveautés, ce qui tourne, et où en est la dernière mise à jour : la
+    sienne (`geste`), ou la PR du projet qui fixe la version (`par_pr`). Tant qu'elle dure, la page revient toutes les trois secondes :
+    GitHub n'est plus redemandé."""
+    versions = None if miseajour.GESTE.en_cours() or maj_par_pr.GESTE.en_cours() else nouveaute.versions()
+    return {**nouveaute.ici(), "versions": versions, "services": nouveaute.services(), "par_le_projet": bool(reglages.OUTIL_INSTALLE) and not reglages.OUTIL_AUTOMATIQUE,
+            "automatique": reglages.OUTIL_AUTOMATIQUE, "installee": reglages.INSTALLE and not reglages.ESSAI,
+            "geste": miseajour.GESTE.dernier(), "par_pr": maj_par_pr.constater(versions)}  # fmt: skip
 
 
 def mettre_a_jour(data):
-    """Lance la mise à jour vers la version que la page a montrée, dans une unité à part : None, ou pourquoi ce n'est pas parti."""
-    if reglages.ESSAI or not reglages.INSTALLE:
-        return "cette page est à l'essai : la mise à jour se fait depuis celle qui est installée"
-    if reglages.OUTIL_INSTALLE:
+    """Lance la mise à jour vers la version que la page a montrée, dans une unité à part ; ou, si le dépôt du projet dit où elle est fixée,
+    y prépare une PR. None, ou pourquoi ce n'est pas parti."""
+    essai = maj_par_pr.a_l_essai()
+    if essai:
+        return essai
+    if fixee.reglee():
+        return maj_par_pr.preparer(data)
+    if reglages.OUTIL_INSTALLE and not reglages.OUTIL_AUTOMATIQUE:
         return "la version est fixée par le dépôt du projet : c'est là qu'elle se change"
     if miseajour.GESTE.en_cours():
         return "une mise à jour est déjà en cours"

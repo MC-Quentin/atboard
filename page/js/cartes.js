@@ -16,7 +16,7 @@ import { reelTexte } from './modele.js';
 import { renderOutil } from './outil.js';
 import { ouvertsHtml } from './ouverts.js';
 import { renderPastille } from './parametres.js';
-import { APERCU, APP, BRANCHE, relecteur, RISK, RISQUE } from './reglages.js';
+import { APERCU, APP, BRANCHE, relecteur, RISK, RISQUE, TOUJOURS_PR } from './reglages.js';
 import { age, descOf, fullDate, hhmm, jetons, parseSubj, plural, rel, short, titleOf } from './textes.js';
 
 export function render() {
@@ -60,6 +60,7 @@ function workSteps(b) {
   add('Commits', k ? 'wait' : n ? 'ok' : 'off', k ? `${k} à pousser` : n || 'Aucun');
   if (p) { add('PR', 'wait', 'Brouillon'); add('Fusion', 'off', 'Pas encore'); }
   else if (b.tache && b.tache.rejointe) add('PR', 'ok', `#${num(b.tache.rejointe)}`, "Elle contribue à la PR d'une autre tâche");
+  else if (n && TOUJOURS_PR) add('PR', 'off', 'À ouvrir', "Ce projet passe toujours par une PR : c'est à l'agent d'ouvrir la sienne");
   else if (n) add(`Sur ${BRANCHE}`, posable(b) ? 'ok' : 'off', !D.github ? '—' : posable(b) ? 'À poser' : 'Pas encore', `Sans PR : son changement se pose sur ${BRANCHE} d'un geste`); // sans commit, rien n'est à livrer
   return out;
 }

@@ -232,8 +232,9 @@ mémoire et du processeur de la machine.
 
 - `consignes` (défaut vide) : ce que l'outil dit à chaque agent de la façon de livrer et d'essayer. Vide, ce sont ses mots à lui : aller au
   plus léger qui convient (répondre, un commit, une PR), ne lancer que les tests de ce qu'on touche, et la suite entière une fois à la fin.
-  Ton texte les remplace tous : `"Toujours une PR. Lance toute la suite avant de la passer prête."`. Le reste ne change pas : l'agent
-  travaille dans son worktree, sur sa branche, et c'est toi qui fusionnes. Les règles de ton dépôt (`[projet] regles`) passent avant.
+  Ton texte les remplace tous : `"Ouvre la PR en brouillon. Lance toute la suite avant de la passer prête."`. Le reste ne change pas : l'agent
+  travaille dans son worktree, sur sa branche, et c'est toi qui fusionnes. Pour n'accepter que des PR, ne l'écris pas ici mais dans
+  `[pr] toujours` : la page le sait alors, et l'agent le lit à la suite de ton texte. Les règles de ton dépôt (`[projet] regles`) passent avant.
 - `menage` (défaut `2`) : après combien de jours sans un message la nuit retire une tâche qui n'a rien à livrer. `0` : jamais. Une
   tâche dont la PR est fusionnée ou fermée est retirée la nuit suivante ; un fichier modifié ou un commit jamais poussé garde toujours la sienne.
 
@@ -341,6 +342,10 @@ voir [modules.md](modules.md).
   CI** : vide, une PR prête qui n'a encore aucun contrôle passe pour verte.
 - `ci_controles` (défaut : `ci_requise` seul, s'il est réglé) : les contrôles attendus, dans l'ordre où la CI les
   passe.
+- `toujours` (défaut `false`) : `true`, du code va sur `main` par une PR, toujours. « Poser sur main » disparaît de la
+  page, le service refuse la demande (`POST /__versions/poser`), et la consigne des agents ne propose plus de commit
+  sans PR. Une question se répond toujours sans commit, et « Terminer » reste. Ce n'est pas la protection de `main` :
+  celle-là se règle sur GitHub.
 - `risque_etiquete` (défaut `false`) : `true` si la CI du projet pose sur chaque PR une étiquette `risque:faible`,
   `risque:moyen` ou `risque:eleve` ; la fusion l'attend alors. `false` : toute PR vaut `risque_defaut`.
 - `risque_defaut` (défaut `"moyen"`) : `faible`, `moyen` ou `eleve`.
@@ -350,9 +355,9 @@ voir [modules.md](modules.md).
   rendu.
 - `hors_apercu` (défaut `{}`) : les dossiers de tête que l'aperçu ne lance pas, et le nom qu'on leur donne :
   `{ api = "API" }`.
-- `controle` (défaut `[]`) : la commande qui contrôle ce que l'outil **publie** sur GitHub, le commentaire d'une
-  relecture. Elle reçoit le texte sur son entrée. Si elle rend un autre code que 0, ou si elle ne se lance pas, rien
-  n'est publié et la relecture échoue en le disant. Utile à un dépôt public tenu à côté d'un projet privé.
+- `controle` (défaut `[]`) : la commande qui contrôle ce que l'outil **publie** sur GitHub : le commentaire d'une
+  relecture, les notes d'une version, le texte d'une PR de mise à jour. Elle reçoit le texte sur son entrée. Si elle rend un autre code que 0, ou si elle ne se lance pas, rien
+  n'est publié et le geste échoue en le disant. Utile à un dépôt public tenu à côté d'un projet privé.
 
 ## `[worktree]`
 
@@ -377,7 +382,7 @@ Une relecture se demande aussi depuis GitHub, par une étiquette `relire:<relect
 
 ## `[outil]`
 
-Pour un projet dont le **dépôt** décrit sa propre installation d'Atboard.
+Pour un projet dont le **dépôt** décrit sa propre installation d'Atboard. `depot` et `automatique`, eux, valent pour tous.
 
 - `chemins` (défaut vide) : une expression régulière sur les chemins de ce dépôt, lue depuis le début (`"outil/"`).
   Une fusion qui y touche se met en service au geste du propriétaire, depuis la page.
@@ -386,10 +391,43 @@ Pour un projet dont le **dépôt** décrit sa propre installation d'Atboard.
 
 Vides : la page ne suit pas l'installation.
 
+- `fichier_version` (défaut vide) : le fichier de ce dépôt qui fixe la version d'Atboard à installer
+  (`"outil/version-atboard"`), parmi ceux que suit `chemins`. « Mettre à jour » prépare alors une PR qui change cette
+  version, au lieu de dire qu'elle se change là-bas. Vide : la page n'y touche pas.
+
+Ce fichier est un texte : l'adresse GitHub d'Atboard sur une ligne (en `https` ou en `git@`), un commit de 40 caractères sur une ligne suivante.
+Les lignes vides et celles qui commencent par `#` sont libres. Toute autre ligne le rend mal formé : la page le dit, et
+ne prépare rien. La mise à jour ne remplace que ce commit, le reste garde ses octets.
+
+```
+# Atboard : d'où il vient, et le commit installé ici.
+git@github.com:<compte>/<depot>.git
+0123456789abcdef0123456789abcdef01234567
+```
+
 - `depot` (défaut vide) : le dépôt GitHub d'Atboard (`compte/depot`) où la page cherche une version plus récente que
   celle qui tourne. Vide : celui du clone d'où `install.sh` a été lancé. Un autre installateur note lui-même ce qu'il a
   posé, dans `source.json` à la racine de la version : `{"depot": "compte/depot", "commit": "<les 40 caractères>", "version": "0.2.0"}`. Sans ce
   fichier, la page dit qu'elle ne sait pas.
+
+- `automatique` (défaut `false`) : l'outil se met seul à chaque version publiée, dans le quart d'heure, comme si tu avais touché
+  « Mettre à jour ». Si elle ne démarre pas, l'ancienne reprend, et la même version n'est retentée que le lendemain. Une version que tu as
+  quittée à la main ne revient pas ; la suivante, si.
+
+Ce que cela veut dire : le code publié s'exécute sur ta machine, avec les droits de l'outil, sans que personne d'ici l'ait relu. Quand le
+journal des versions demande `--nginx`, ce geste reste à faire à la main. Selon le projet :
+
+| Le dépôt du projet… | `automatique = true` |
+| --- | --- |
+| ne décrit pas l'installation | la version s'installe |
+| fixe la version (`fichier_version`) | la PR qui la change se prépare seule ; la fusionner et l'installer restent tes gestes |
+| a son installateur (`chemins`, `installer`), sans `fichier_version` | cet installateur est lancé avec la version à poser |
+
+Dans le dernier cas, `installer` reçoit `ATBOARD_CONFIG`, et `ATBOARD_SOURCE` : le dossier d'un clone d'Atboard, à l'étiquette de la version à
+poser, qui disparaît ensuite. Il pose ce code-là et note son commit dans `source.json` ; sinon la mise à jour est dite ratée.
+L'`install.sh` d'Atboard, lancé depuis ce dossier, fait les deux. Tant qu'un changement du projet attend « Installer », rien ne part :
+l'installateur le poserait aussi. « Installer », lui, le lance sans `ATBOARD_SOURCE` : qu'il pose alors la dernière version publiée, pas une
+version écrite dans le dépôt, sinon ce geste ramènerait l'ancienne.
 
 ## `[modules]`
 
@@ -434,8 +472,9 @@ Dit ici pour que tu ne le cherches pas. Si l'un de ces points te gêne, ouvre un
 
 - **Une tâche, un worktree, une branche `tache/<nom>`**, et une fusion à ton geste : c'est ce que l'outil est.
 - **GitHub** par `gh`, **systemd**, **nginx** et **tmux** : il ne sait pas s'en passer.
-- **Le rythme de ses minuteurs** : l'arbre principal et la consommation toutes les deux minutes, les PR toutes les trois. Aucun de ces
-  tours ne dépense de jeton, sauf une relecture que tu as demandée.
+- **Le rythme de ses minuteurs** : l'arbre principal et la consommation toutes les deux minutes, les PR toutes les trois, une version neuve
+  de l'outil tous les quarts d'heure si `[outil] automatique` la demande. Aucun de ces tours ne dépense de jeton, sauf une relecture que tu
+  as demandée.
 - **La mémoire de ses propres services** : 300 Mo pour la page, 150 Mo pour le relevé de la machine. Ils doivent répondre quand les agents
   saturent la machine, quelle qu'elle soit.
 - **La taille d'un fichier joint** : 25 Mo, et 4 Mo pour une image.

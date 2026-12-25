@@ -105,6 +105,9 @@ prennent le nom de la tâche. Rien ne part s'il y a un conflit, une modification
 changé depuis que tu regardes ; ni si GitHub protège `main` : il faut alors une PR. Aucune CI n'a vu ce commit avant : celle de `main`
 passe après.
 
+**Toujours une PR.** Avec `[pr] toujours = true`, « Poser sur main » disparaît et le service le refuse : du code, même un petit
+changement, passe par une PR, et l'agent le sait. Une question se répond toujours sans commit.
+
 **« Terminer »** ferme la conversation d'une tâche qui n'a rien à livrer et retire son worktree. Il refuse s'il y reste une
 modification ou un commit à elle. Sans ce geste, le ménage de la nuit s'en charge deux jours après le dernier message
 (`[taches] menage`).
@@ -529,9 +532,27 @@ sur le bouton « Réglages » annonce qu'il y en a une. L'outil demande à GitHu
 
 **S'y mettre.** « Mettre à jour », sous la plus récente, la télécharge et l'installe avec tes réglages. La page se tait un instant, puis se
 recharge d'elle-même ; ouverte sur un autre appareil, elle propose « Recharger la page ». Les agents continuent leur travail. Si la
-nouvelle version ne démarre pas, l'ancienne reprend et le volet dit pourquoi. L'outil ne se met jamais à jour seul, et chaque projet de la
-page a sa propre installation : chacun se met à jour depuis son volet. Le bouton manque quand c'est le dépôt du projet qui fixe la
-version (`[outil] chemins`).
+nouvelle version ne démarre pas, l'ancienne reprend et le volet dit pourquoi. Chaque projet de la page a sa propre
+installation : chacun se met à jour depuis son volet.
+
+**Sans y penser.** `automatique = true` dans `[outil]` des réglages, puis une installation : chaque version publiée s'installe seule, dans le
+quart d'heure, et le volet le dit. C'est éteint par défaut, car le code d'une version s'exécute alors sur ta machine sans que tu l'aies
+choisi ([docs/reglages.md](docs/reglages.md#outil)). Un projet ajouté ensuite depuis la page a le même réglage.
+
+**Quand le dépôt de ton projet fixe la version** (`[outil] chemins`), rien ne se télécharge d'ici : c'est une PR de ce dépôt qui la change.
+Dis à l'outil dans quel fichier elle est (`[outil] fichier_version`, [docs/reglages.md](docs/reglages.md#outil)) et « Mettre à jour »
+prépare cette PR : le commit exact de la version publiée, et rien d'autre, avec les nouveautés de toutes les versions franchies. Le volet
+dit la suite :
+
+| Ce qu'il dit | Ce que tu fais |
+| --- | --- |
+| PR en préparation, tests en cours | rien : la CI de ton projet la teste |
+| prête à fusionner | « Fusionner », puis « Fusionner et installer », comme toute PR qui change l'installation |
+| fusionnée, pas encore installée | « Installer » |
+| en échec, et pourquoi | « Confier à un agent » : il corrige dans cette même PR ; ou corrige-la toi-même |
+
+Une seule PR à la fois. Si une version plus récente sort, « Passer la PR à la … » reprend la même. Celle que tu as ouverte à la main est
+montrée, jamais modifiée. Sans ce réglage, le volet dit seulement que la version se change dans le dépôt du projet.
 
 ## Le ménage
 
