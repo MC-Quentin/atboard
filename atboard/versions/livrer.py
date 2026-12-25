@@ -118,7 +118,7 @@ def _confier(fiche):
             commun.dire(f"module (livraison) : {type(exc).__name__} : {exc}")
             return {"erreur": f"le module du projet n'a pas pris la suite : {str(exc)[:200] or type(exc).__name__}"}
         return {"module": True, "dit": dit[:300] if isinstance(dit, str) else ""}
-    partie, err = echanges.launch_task(consigne(fiche), reglages.COMPTE_DEFAUT, titre="Préparer la mise à jour en production", cle=f"livraison-{fiche['commit'][:12]}-{fiche['vu']}")
+    partie, err = echanges.launch_task(consigne(fiche), reglages.COMPTE_DEFAUT, titre="Préparer la mise à jour en production", cle=f"livraison-{fiche['commit'][:12]}-{fiche['vu']}", livraison=True)
     return {"erreur": f"la tâche n'est pas partie : {err}"} if err else {"tache": partie["tache"]}
 
 

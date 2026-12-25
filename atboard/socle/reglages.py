@@ -183,6 +183,7 @@ RELECTURE = STATE + "/relecture"  # <n° de PR>.json, .etat.json, .corriges.json
 DEMANDES = RELECTURE + "/demandes"
 PAUSES = RELECTURE + "/pauses.json"
 SUIVI = STATE + "/suivi.json"  # où en était chaque PR au dernier tour du suivi (pr/suivi.py)
+A_DECIDER = STATE + "/a_decider.json"  # ce qui attend le propriétaire, sans un mot de ce qui se dit (pr/decider.py) : traitements.json le sert
 CAPTURES = STATE + "/captures"
 JOINTES = STATE + "/jointes"  # les fichiers joints aux messages, un dossier par tâche
 BROUILLONS = STATE + "/brouillons"  # ceux d'une tâche pas encore lancée ; à part : le ménage efface de JOINTES ce qui n'est pas une tâche
@@ -428,7 +429,13 @@ PROPRIETAIRE = "proprietaire" if ACCES_MODE == "proprietaire" else (os.environ.g
 # ── Discord (facultatif) ───────────────────────────────────────────────────────────────────────
 
 # {"serveur": id, "salons": {"taches": id, …}} : sans salon, rien n'est publié et rien n'échoue.
-DISCORD = {"serveur": _lu("discord", "serveur", ""), "salons": {str(k): str(v) for k, v in _lu("discord", "salons", {}).items()}}
+DISCORD = {"serveur": _lu("discord", "serveur", ""), "salons": {str(k): str(v) for k, v in _lu("discord", "salons", {}).items()},
+           "proprietaire": _lu("discord", "proprietaire", "")}  # fmt: skip
+# Ce que fait chaque genre de message (discord/niveaux.py) : « maintenant » le téléphone sonne, « point » une ligne dans le prochain
+# point, « jamais » rien. Un niveau inconnu garde celui d'origine.
+NIVEAUX = ("maintenant", "point", "jamais")
+_NIVEAUX = {"decision": "maintenant", "question": "maintenant", "fusion": "point", "relecture": "point", "livraison": "point", "tache": "jamais", "pr": "jamais", "ci": "jamais"}
+DISCORD["niveaux"] = {genre: dit if (dit := _lu("discord", "niveaux", _NIVEAUX).get(genre)) in NIVEAUX else defaut for genre, defaut in _NIVEAUX.items()}
 DISCORD_ENV = _lu("discord", "env", _a_cote(CONFIG, f"{PREFIXE}.discord.env"))  # DISCORD_BOT_TOKEN=…, lisible du seul compte de l'outil
 DISCORD_COMPTE = _lu("discord", "compte", "")  # celui qui rédige le point quotidien ; vide : le compte par défaut
 

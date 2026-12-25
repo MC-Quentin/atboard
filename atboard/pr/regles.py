@@ -144,6 +144,13 @@ def merge_requirements(risk, files, vu=None):
             "accord": risk == "eleve" or risk == "moyen" and (bool(hors) or files is None), "hors": hors, "installe": installe(files), **vu}  # fmt: skip
 
 
+def fusionnable(pr, risque):
+    """Cette PR peut-elle être fusionnée, au regard d'elle seule ? La page montre alors « Fusionner ». Sa relecture est facultative, et
+    ses points n'empêchent pas : ils se confirment (`merge_refusal`)."""
+    return bool(pr["state"] == "OPEN" and not pr["isDraft"] and pr.get("baseRefName") == reglages.BRANCHE and pr.get("headRefOid") and risque
+                and ci_state(pr) == "ok" and pr.get("mergeable") != "CONFLICTING")  # fmt: skip
+
+
 def merge_refusal(pr, tete, regarde, accord, opened, files, vu=None, malgre=False):
     """Pourquoi cette PR ne se fusionne pas, ou None. `malgre` : le propriétaire fusionne avec des points bloquants encore ouverts ;
     il l'a vu et dit, et ils restent dans la liste des points ouverts (relecture/points.py)."""

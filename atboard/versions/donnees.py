@@ -15,7 +15,7 @@ from concurrent.futures import ThreadPoolExecutor
 from atboard.jetons import releve
 from atboard.livraison import contenu
 from atboard.outil import nouveaute
-from atboard.pr import github, regles, rendu
+from atboard.pr import decider, github, regles, rendu
 from atboard.relecture import points
 from atboard.socle import commun, depot, modules, reglages, systeme
 from atboard.versions import cartes, gardees, historique, publication, quotas
@@ -29,17 +29,11 @@ def prs_rejointes(prs, wts):
     return {branche: ouvertes[t["rejointe"]] for branche, t in wts.items() if t.get("rejointe") in ouvertes}
 
 
-def count_unpushed(local, *known):
-    """Combien de commits de cette branche locale GitHub n'a pas : ni sur main, ni sous la tête déjà poussée. Un commit amendé
-    ou rebasé en est un, même si la branche a divergé au lieu d'avancer."""
-    return int(depot.brut("rev-list", "--count", local, *(f"^{sha}" for sha in known if sha), timeout=20))
-
-
 def reste_a_pousser(local, pushed, main_sha, summary):
     """Ce que cette branche a de plus ici que sur GitHub, tant qu'elle n'est pas close."""
     if not local or local == pushed or summary and summary["etat"] != "OPEN":
         return 0
-    return count_unpushed(local, main_sha, pushed)
+    return decider.compter_non_pousses(local, main_sha, pushed)
 
 
 def adresse_du_depot():
@@ -91,7 +85,7 @@ def build_data():
                 refs[name] = {"nom": name, "distant": oid, "date": int(depot.brut("log", "-1", "--format=%ct", oid, timeout=10).strip())}
                 by_branch[name] = pr
 
-    branches = []
+    branches, pretes = [], []
     tips = [main_sha]
     for name, entry in refs.items():
         local, distant = entry.get("local"), entry.get("distant")
@@ -113,6 +107,7 @@ def build_data():
             else:  # introuvable pour l'instant : jamais l'ancien commit sous la CI et la relecture du nouveau
                 stale = True
                 summary.update(ci="attente", relecture=None, apercu_ouvert=False, tete=None)
+            summary["fusionnable"] = bool(oid) and regles.fusionnable(pr, summary["risque"])
             cartes.tenir_corrections(summary, wts.get(name))
         elif local_ahead and prs is not None:  # GitHub muet : il y a peut-être une PR, on garde ce qui est poussé
             head = local  # pas de PR : le travail local compte, poussé ou non
@@ -139,12 +134,16 @@ def build_data():
         a_pousser = 0 if kind == "dans_main" else reste_a_pousser(local, pushed, main_sha, summary)
         if name in rejointes and not summary:
             tete = github.fetch_pr_head(rejointes[name])
-            a_pousser = ahead = count_unpushed(local or head, main_sha, tete)
+            a_pousser = ahead = decider.compter_non_pousses(local or head, main_sha, tete)
+        tache = wts.get(name) or {}
+        a_decider = decider.prete((summary or {}).get("fusionnable"), a_pousser, tache.get("session"), tache.get("conversation"))
+        if a_decider:
+            pretes.append(decider.fiche(pr, tache.get("nom")))
         item = {
             "nom": name, "tete": head[:12], "perimee": stale, "date": entry["date"], "type": kind,
             "avance": ahead, "retard": behind,
             "locale": bool(local), "poussee": bool(distant),
-            "non_poussee": bool(a_pousser and pushed), "a_pousser": a_pousser,
+            "non_poussee": bool(a_pousser and pushed), "a_pousser": a_pousser, "a_decider": a_decider,
             "pr": summary, "tache": wts.get(name), "compte": cartes.compte_de(name, pr, wts.get(name)),
         }  # fmt: skip
         modules.appeler("carte", item, name, wts.get(name))
@@ -203,7 +202,24 @@ def build_data():
     dire_livraison(donnees, prs, main_sha)
     if "livraisons" not in donnees:  # aucun module ne dit de livraisons, le projet se compare à sa dernière version publiée
         donnees["publication"] = publication.constater()  # au propriétaire seul (service.py)
+    noter_ce_qui_attend(donnees, wts, pretes if prs is not None else decider.GARDER)
     return donnees
+
+
+def noter_ce_qui_attend(donnees, wts, pretes):
+    """Le relevé de pr/decider.py suit la page : ce qu'elle vient de calculer n'attend pas le prochain tour du suivi."""
+    try:
+        questions = [q for t in wts.values() for q in decider.questions_de(t["nom"], t["conversation"])]
+        decider.retenir(questions, pretes, en_service(donnees))
+    except Exception as exc:  # noqa: BLE001  la page se passe de ce relevé
+        commun.dire(f"ce qui attend : {type(exc).__name__} : {str(exc)[:200]}")
+
+
+def en_service(donnees):
+    """Les versions en production, ou la dernière publiée ; vide : on ne sait pas."""
+    if donnees.get("livraison"):
+        return donnees["livraison"]["production"]
+    return [f"version {donnees['publication']['derniere']}"] if donnees.get("publication") else []
 
 
 def dire_livraison(donnees, prs, main_sha):

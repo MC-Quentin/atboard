@@ -161,3 +161,9 @@ def slug(text, maxlen=48):
 def court(texte, n=90):
     """Coupé entre deux mots."""
     return texte if not texte or len(texte) <= n else texte[: n - 1].rsplit(" ", 1)[0].rstrip(" ,;:—") + "…"
+
+
+def sans_prefixe(titre):
+    """Le titre d'une PR sans son « feat(route): », comme sur ses cartes (« dev.example.org … » reste tel quel)."""
+    titre = re.sub(r"^\w+(\([^)]*\))?!?:\s*", "", titre or "").strip()
+    return titre if re.match(r"\S+\.\w", titre) else titre[:1].upper() + titre[1:]

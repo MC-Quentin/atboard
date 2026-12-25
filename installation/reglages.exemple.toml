@@ -327,6 +327,10 @@ connecteur = "claude"
 # clé = identifiant du salon : { taches = "…", alertes = "…", brief = "…", relecture = "…", idees = "…" }, ou une
 # table [discord.salons].
 #salons = {}
+#proprietaire = ""            # ton identifiant Discord, des chiffres : sans lui, aucun message ne fait sonner ton téléphone
+# Ce que fait chaque genre de message : "maintenant" (il sonne), "point" (une ligne dans le prochain point du matin ou bilan du soir),
+# "jamais". Sur une ligne, ou dans une table [discord.niveaux] ; un genre absent garde sa valeur.
+#niveaux = { decision = "maintenant", question = "maintenant", fusion = "point", relecture = "point", livraison = "point", tache = "jamais", pr = "jamais", ci = "jamais" }
 #env = "/etc/atboard/atboard.discord.env"   # DISCORD_BOT_TOKEN=…, lisible du seul compte de l'outil
 #compte = ""                  # le compte qui rédige le point quotidien ; vide : celui par défaut
 

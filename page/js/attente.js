@@ -14,7 +14,7 @@ const prepares = {}; // par demande : { questions: [{ choix, libre, autre }], mo
 let montree = null, depuis = 0; // la demande à l'écran, et depuis quand
 
 // Ce qui se lirait autrement que ce qui s'exécute : caractères de commande, sens d'écriture inversé, largeur nulle.
-const CACHES = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u00ad\u061c\u115f\u1160\u180e\u200b-\u200f\u2028-\u202e\u2060-\u206f\u3164\ufeff\uffa0]|[\u{e0000}-\u{e007f}]/gu;
+export const CACHES = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u00ad\u061c\u115f\u1160\u180e\u200b-\u200f\u2028-\u202e\u2060-\u206f\u3164\ufeff\uffa0]|[\u{e0000}-\u{e007f}]/gu;
 export const franc = (s) => esc(s).replace(CACHES, (c) => `<i class="cache">U+${c.codePointAt(0).toString(16).toUpperCase().padStart(4, '0')}</i>`);
 
 const vierge = (d) => ({ questions: (d.questions || []).map(() => ({ choix: [], libre: false, autre: '' })), mot: '' });

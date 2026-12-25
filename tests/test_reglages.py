@@ -198,6 +198,13 @@ class Exemple(unittest.TestCase):
         self.assertEqual(exemple.ecarts(tomllib.loads(lire("tests/config.toml"))), [])
 
 
+    def test_un_genre_de_message_mal_ecrit_se_voit_et_garde_son_niveau(self):
+        faux = PROJET + '[discord]\nproprietaire = "42"\n[discord.niveaux]\nrelecture = "maintenant"\nfusion = "souvent"\nfusions = "point"\n'
+        self.assertEqual([nom for nom, _ in exemple.ecarts(tomllib.loads(faux))], ["[discord.niveaux] fusions"])
+        niveaux = charger(faux)["DISCORD"]["niveaux"]
+        self.assertEqual((niveaux["relecture"], niveaux["fusion"], niveaux["decision"], len(niveaux)), ("maintenant", "point", "maintenant", 8))
+
+
 # ── Le chargeur ────────────────────────────────────────────────────────────────────────────────
 
 

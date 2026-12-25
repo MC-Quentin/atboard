@@ -18,9 +18,9 @@ import unittest
 import urllib.error
 from unittest import mock
 
-from atboard.discord import annonces, api, brief, conso, journal, organiser, publier
+from atboard.discord import annonces, api, brief, conso, journal, niveaux, organiser, publier
 from atboard.jetons import journaux
-from atboard.pr import regles, suivi
+from atboard.pr import decider, regles, suivi
 from atboard.relecture import commandes, demandes, passe, relecteurs
 from atboard.socle import commun, reglages
 from tests import aides
@@ -145,7 +145,7 @@ class EchecsDeLaCI(unittest.TestCase):
         nom = T
         dite = lambda etat, status="COMPLETED": aides.pr(statusCheckRollup=[aides.check(P, "SUCCESS"), aides.check(nom, etat, status)], url="u", title="t", headRefName="b")  # noqa: E731
         notes = {"0": {}}
-        with mock.patch.object(annonces, "dire"):
+        with mock.patch.object(niveaux, "signaler"):
             for vue, attendu in ((dite("FAILURE"), []), (dite("", "IN_PROGRESS"), [{"nom": nom, "corrige": False}]), (dite("SUCCESS"), [{"nom": nom, "corrige": True}])):
                 suivi.evenements([vue], notes)
                 self.assertEqual(regles.echecs_passes(vue, notes["7"]["echecs"]), attendu)
@@ -176,19 +176,19 @@ class Etape(unittest.TestCase):
 
 
 class Annonces(unittest.TestCase):
-    """Ce que le suivi dit des PR : des phrases que n'importe quel projet peut publier, avec SES relecteurs."""
+    """Ce que le suivi dit des PR : des phrases que n'importe quel projet peut publier, avec SES relecteurs. À quel niveau : test_niveaux.py."""
 
     def dites(self, *vues):
         dit = []
         notes = {"0": {}}  # pas le premier tour : lui ne fait que relever l'état
-        with mock.patch.object(annonces, "dire", lambda salon, texte: dit.append((salon, texte))):
+        with mock.patch.object(niveaux, "signaler", lambda genre, texte: dit.append((genre, texte))):
             for vue in vues:
                 suivi.evenements([aides.pr(url="https://github.com/exemple/projet/pull/7", title="Un titre", headRefName="tache/t", **vue)], notes)
         return dit, notes
 
     def test_ouverte_prete_verte_fusionnee(self):
         dit, notes = self.dites({"isDraft": True, "statusCheckRollup": []}, {}, {"state": "MERGED"})
-        self.assertEqual([salon for salon, _ in dit], ["taches"] * 4)
+        self.assertEqual([genre for genre, _ in dit], ["pr", "pr", "ci", "fusion"])
         ouverte, prete, verte, fusionnee = (texte for _, texte in dit)
         self.assertIn("brouillon", ouverte)
         self.assertIn(f"`atboard relire 7`, ou l'étiquette relire:{'|'.join(reglages.RELECTEURS)}", prete)
@@ -202,7 +202,7 @@ class Annonces(unittest.TestCase):
         self.assertIn("l'étiquette relire:seul)", dit[1][1])
 
     def test_le_premier_tour_ne_dit_rien(self):
-        with mock.patch.object(annonces, "dire", side_effect=AssertionError):
+        with mock.patch.object(niveaux, "signaler", side_effect=AssertionError):
             notes = {}
             suivi.evenements([aides.pr(url="u", title="t", headRefName="b")], notes)
         self.assertEqual(notes["7"]["ci"], "ok")
@@ -217,7 +217,7 @@ class Discord(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.tmp = tmp.name
-        regler(self, DISCORD={"serveur": "", "salons": {}}, DISCORD_ENV=f"{self.tmp}/discord.env", STATE=self.tmp, STATE_DISCORD=f"{self.tmp}/discord")
+        regler(self, DISCORD={**reglages.DISCORD, "serveur": "", "salons": {}}, DISCORD_ENV=f"{self.tmp}/discord.env", STATE=self.tmp, STATE_DISCORD=f"{self.tmp}/discord", A_DECIDER=f"{self.tmp}/a_decider.json", ATTENTES=f"{self.tmp}/attentes")
         for module, nom, valeur in ((annonces, "ESSAI", False), (brief, "STATE", f"{self.tmp}/discord"), (journal, "FICHIER", f"{self.tmp}/discord/journal.jsonl")):
             patch = mock.patch.object(module, nom, valeur)
             patch.start()
@@ -233,7 +233,7 @@ class Discord(unittest.TestCase):
         self.sortie, self.erreurs = muet(self)
 
     def regler_discord(self, salons=SALONS, jeton=JETON, serveur="2001"):
-        regler(self, DISCORD={"serveur": serveur, "salons": dict(salons)})
+        regler(self, DISCORD={**reglages.DISCORD, "serveur": serveur, "salons": dict(salons)})
         if jeton:
             os.environ["DISCORD_BOT_TOKEN"] = jeton
 
@@ -303,7 +303,7 @@ class SansDiscord(Discord):
         vue = aides.pr(url="u", title="t", headRefName="tache/t", labels=[{"name": "risque:faible"}, {"name": f"relire:{relecteur}"}], mergedAt=None)
         commun.ecrire_json(reglages.SUIVI, {"7": {"etat": "OPEN", "brouillon": True, "sha": aides.TETE, "ci": None, "vu_sha": 1}})
         with mock.patch.object(suivi, "lister", return_value=[vue]), mock.patch.object(sys, "argv", ["suivi"]), mock.patch.object(suivi, "sessions_tmux", return_value={}), \
-                mock.patch.object(suivi, "mettre_en_veille") as veille, \
+                mock.patch.object(decider, "taches", return_value=[]), mock.patch.object(decider, "pretes", return_value=[]), mock.patch.object(suivi, "mettre_en_veille") as veille, \
                 mock.patch.object(passe, "relire", lambda pr, relecteur: relues.append((pr["number"], relecteur))), mock.patch.object(demandes, "demande_traitee"):  # fmt: skip
             suivi.main()
         self.assertEqual(relues, [(7, relecteur)])
@@ -385,17 +385,21 @@ class AvecDiscord(Discord):
 
     def test_le_bilan_du_jour(self):
         self.regler_discord()
-        dit = []
+        recues = self.repond()
         taches = [{"nom": "t", "pr": 7, "session": True}, {"nom": "u", "session": False}]
         prs = [aides.pr("moyen", title="Verte", labels=[{"name": "risque:moyen"}], mergedAt=None), aides.pr(number=8, title="Rouge", statusCheckRollup=[aides.check(T, "FAILURE")], mergedAt=None),
                aides.pr(number=9, title="Brouillon", isDraft=True, mergedAt=None), aides.pr(number=6, title="Fusionnée", state="MERGED", mergedAt=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - 60)))]  # fmt: skip
-        with mock.patch.object(suivi, "lister", return_value=prs), mock.patch.object(sys, "argv", ["suivi", "--bilan"]), mock.patch.object(suivi.rendu, "a_faire", return_value=["accord explicite"]), \
-                mock.patch.object(commun, "run", return_value=json.dumps(taches)), mock.patch.object(annonces, "dire", lambda salon, texte: dit.append((salon, texte))):  # fmt: skip
+        attend = {"questions": [], "prs": [{"numero": 7, "titre": "Verte", "depuis": time.time() - 7300, "lien": "https://example.org/#ouvrir=t", "a_faire": ["accord explicite"]}]}
+        with mock.patch.object(suivi, "lister", return_value=prs), mock.patch.object(sys, "argv", ["suivi", "--bilan"]), mock.patch.object(decider, "attentes", return_value=attend), \
+                mock.patch.object(commun, "run", return_value=json.dumps(taches)):  # fmt: skip
             suivi.main()
-        (salon, texte), = dit
-        self.assertEqual((salon, texte.splitlines()[0]), ("taches", "## Bilan du jour — 1 fusionnée(s) en 24 h, 3 PR ouverte(s)"))
-        for attendu in ("- #7 Verte — accord explicite (relecture non demandée)", "- #8 Rouge — CI en échec", "- #9 Brouillon (brouillon)", "**Tâches sans PR** : u", "1 session(s) active(s)"):
+        (_, adresse, corps, _), = recues
+        texte = corps["content"]
+        self.assertEqual((adresse, texte.splitlines()[0]), (f"{api.API}/channels/1001/messages", "## Bilan du jour — 1 fusionnée(s) en 24 h, 3 PR ouverte(s)"))
+        self.assertEqual(texte.splitlines()[1:3], ["**Ce qui t'attend**", "- #7 **Verte** prête à décider, depuis 2 h, accord explicite ([ouvrir](<https://example.org/#ouvrir=t>))"])
+        for attendu in ("- #8 Rouge — CI en échec", "- #9 Brouillon (brouillon)", "**Tâches sans PR** : u", "1 session(s) active(s)"):
             self.assertIn(attendu, texte)
+        self.assertEqual(texte.count("Verte"), 1)  # ce qui l'attend ne se redit pas plus bas
         self.assertTrue(texte.endswith("Go libres sur la machine."), texte.splitlines()[-1])
 
 
@@ -509,7 +513,7 @@ class PointQuotidien(Discord):
 
     def test_les_faits_tels_quels_quand_personne_ne_les_met_en_forme(self):
         texte = brief.brut(self.faits())
-        for attendu in ("1 PR ouverte(s) par les agents, 1 tâche(s) sans PR", "- #7 Un titre — CI ✓ — accord explicite", "1 commit(s) en 24 h, 2 fichier(s) non commité(s)",
+        for attendu in ("1 PR en cours, 1 tâche(s) sans PR", "- #7 Un titre — CI ✓ — accord explicite", "1 commit(s) en 24 h, 2 fichier(s) non commité(s)",
                         "6.4 Go libres sur 15.6, disque 61 %.", "Principal (Claude Max) 12 $"):  # fmt: skip
             self.assertIn(attendu, texte)
         couts = {"A": {"cout_usd_api": 12.4, "cout_inconnu": ["neuf"]}, "B": {"cout_usd_api": None, "cout_inconnu": ["neuf"], "jetons_traites": 58_000_000}}
@@ -519,12 +523,12 @@ class PointQuotidien(Discord):
 
     def test_claude_met_en_forme_pour_le_compte_par_defaut(self):
         regler(self, PROJET="Mon projet", MODELES={**reglages.MODELES, DEFAUT: ("opus", "sonnet")})
-        rendu = mock.Mock(returncode=0, stderr="", stdout=json.dumps({"result": " **Ce qui t'attend** : rien. ", "usage": {"input_tokens": 9}, "modelUsage": {}, "total_cost_usd": 0.01}))
+        rendu = mock.Mock(returncode=0, stderr="", stdout=json.dumps({"result": " **Chez les agents** : rien. ", "usage": {"input_tokens": 9}, "modelUsage": {}, "total_cost_usd": 0.01}))
         la = mock.patch.object(brief.systeme, "programme", lambda voulu: "/chemin/de/claude" if voulu == "claude" else None)
         la.start()
         self.addCleanup(la.stop)
         with mock.patch.object(brief.subprocess, "run", return_value=rendu) as lance, mock.patch.object(brief.systeme, "claude_env", lambda compte: {"COMPTE": compte}), mock.patch.object(sys, "argv", ["brief"]):
-            self.assertEqual(brief.rediger(self.faits()), "**Ce qui t'attend** : rien.")
+            self.assertEqual(brief.rediger(self.faits()), "**Chez les agents** : rien.")
         (commande,), options = lance.call_args
         self.assertEqual((commande[0], commande[commande.index("--model") + 1], commande[commande.index("--tools") + 1]), ("/chemin/de/claude", "sonnet", ""))
         self.assertEqual((options["env"], options["cwd"]), ({"COMPTE": DEFAUT}, brief.STATE))  # hors du dépôt du projet : son contexte n'est pas chargé
@@ -545,13 +549,14 @@ class PointQuotidien(Discord):
     def test_le_point_part_dans_son_salon(self):
         self.regler_discord()
         recues = self.repond([{"content": "une idée", "timestamp": commun.now_iso()}, {"content": "trop vieille", "timestamp": "2001-01-01T00:00:00+00:00"}], {"id": "1"})
-        with mock.patch.object(brief, "rediger", return_value="**Ce qui t'attend** : rien."), mock.patch.object(brief, "git", lambda: self.faits()["git"]), mock.patch.object(brief, "taches", lambda: []), \
+        with mock.patch.object(brief, "rediger", return_value="**Chez les agents** : rien."), mock.patch.object(brief, "git", lambda: self.faits()["git"]), mock.patch.object(brief, "taches", lambda: []), \
+                mock.patch.object(brief, "attend", lambda: {"questions": [], "prs": []}), \
                 mock.patch.object(brief, "consommation", lambda: None), mock.patch.object(brief, "quotas", lambda: {"claude": {}}), mock.patch.object(brief, "machine", lambda: self.faits()["machine"]), \
                 mock.patch.object(sys, "argv", ["brief"]):  # fmt: skip
             brief.main()
         (_, lues, _, _), (methode, adresse, corps, _) = recues
         self.assertEqual((lues, methode, adresse), (f"{api.API}/channels/1005/messages?limit=50", "POST", f"{api.API}/channels/1003/messages"))
-        self.assertRegex(corps["content"], r"^## Brief du \w+ \d\d/\d\d\n\*\*Ce qui t'attend\*\* : rien\.$")
+        self.assertRegex(corps["content"], r"^## Brief du \w+ \d\d/\d\d\n\*\*Chez les agents\*\* : rien\.$")
         self.assertEqual(len(os.listdir(f"{self.tmp}/discord/brief")), 1)
 
     def test_la_machine_sans_rien_supposer_d_elle(self):

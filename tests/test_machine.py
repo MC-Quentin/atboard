@@ -133,7 +133,7 @@ class Taches(unittest.TestCase):
 
     def test_un_titre_se_coupe_entre_deux_mots(self):
         self.assertEqual(commun.court("a" * 50 + " " + "b" * 50), "a" * 50 + "…")
-        self.assertEqual(rattachement.sans_prefixe("feat(versions): dev.example.org ouvre la page"), "dev.example.org ouvre la page")
+        self.assertEqual(commun.sans_prefixe("feat(versions): dev.example.org ouvre la page"), "dev.example.org ouvre la page")
 
 
 class Titres(unittest.TestCase):
@@ -333,7 +333,7 @@ class Reponse(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.path = f"{self.tmp.name}/page.sock"
         for patch in (mock.patch.object(releve_github, "demander_github", lambda: None), mock.patch.dict(service._mesure, {"liste": service.VIDE, "quand": -100.0, "cours": None, "debut": 0.0}),
-                      mock.patch.object(commun, "dire", lambda *_: None)):  # fmt: skip
+                      mock.patch.object(commun, "dire", lambda *_: None), mock.patch.object(reglages, "A_DECIDER", f"{self.tmp.name}/a_decider.json")):  # fmt: skip
             patch.start()
             self.addCleanup(patch.stop)
         with mock.patch.object(shutil, "chown"):
@@ -351,10 +351,18 @@ class Reponse(unittest.TestCase):
         conn.close()
         return res.status, data
 
+    def test_ce_qui_attend_le_proprietaire_sans_un_mot_de_ce_qui_se_dit(self):
+        """Lue sans session : des champs choisis un à un, même si le relevé en portait d'autres un jour."""
+        self.assertEqual({k: self.ask()[1][k] for k in ("a_decider", "a_decider_releve")}, {"a_decider": [], "a_decider_releve": None})  # pas encore relevé : la liste vide ne dit rien
+        dire = lambda genre, depuis, **plus: {"genre": genre, "tache": "x", "titre": "Titre", "pr": None, "depuis": depuis, "lien": "https://dev.example.org", **plus}  # noqa: E731
+        commun.ecrire_json(reglages.A_DECIDER, {"t": 950, "prs": 900, "elements": [dire("pr", 300, pr=7), dire("question", 200, texte="SECRET ?", consigne="SECRET"), "SECRET"]})
+        data = self.ask()[1]
+        self.assertEqual((data["a_decider"], data["a_decider_releve"]), ([dire("question", 200), dire("pr", 300, pr=7)], 900))
+
     def test_une_vraie_mesure_courte_et_versionnee(self):
         status, data = self.ask()
         self.assertEqual((status, data["v"]), (200, 1))
-        self.assertEqual(set(data), {"v", "t", "machine", "releve", "taches", "en_cours", "attente", "termines", "github_releve"})
+        self.assertEqual(set(data), {"v", "t", "machine", "releve", "taches", "en_cours", "attente", "termines", "github_releve", "a_decider", "a_decider_releve"})
         self.assertIn(data["machine"]["etat"], ("calme", "chargee", "saturee"))
         self.assertLess(len(json.dumps(data)), 16000)
         groupes = {g["groupe"] for g in data["taches"]}

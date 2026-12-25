@@ -1,5 +1,6 @@
 // Le départ : un seul écouteur pour tous les boutons de la page, puis la première demande.
 import { deroulerFaites, deroulerFinis, ouvrirSousAgent } from './activite.js';
+import { reprendreAdresse } from './adresse.js';
 import { arreter, ouvrirApercu, voir } from './apercu.js';
 import { L, mettreEnAvant, quitterMise, unfold } from './arbre.js';
 import { decider } from './attente.js';
@@ -140,6 +141,7 @@ $('#pied').hidden = ACCES.mode !== 'proprietaire';
 if (LAB) document.head.append(Object.assign(document.createElement('script'), { type: 'module', src: new URL('./lab.js', import.meta.url) }));
 
 reprendreBrouillons();
+reprendreAdresse();
 reprendreDeparts();
 refreshTraitements();
 reprendreReglages();

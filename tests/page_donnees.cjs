@@ -55,6 +55,13 @@ const CAPTURES = () => [
 const pr = (numero, titre, description, tete, plus = {}) => ({ numero, titre, description, url: `${GITHUB}/pull/${numero}`, etat: 'OPEN', brouillon: false, base: 'main', tete, auteur: 'exemple', fork: false, ci: 'ok',
   controles: [{ nom: 'Vérifications', etat: 'ok' }, { nom: 'Tests et construction', etat: 'ok' }], echecs: [], conflit: false, risque: 'moyen', exige: { rendu: true, accord: false, hors: [], installe: false, site: true, invisible: null, ecartee: null }, apercu_ouvert: false,
   relecture: null, relecture_demande: null, ajouts: 120, retraits: 34, fichiers: 6, ...plus });
+// Ce que le service juge d'une branche (atboard/pr/regles.py, atboard/pr/decider.py) : à refaire quand un scénario en change l'état.
+const jugee = exports.jugee = (b) => {
+  const c = b.tache && b.tache.conversation, travaille = !!(b.tache && b.tache.session && c && (c.etat === 'travaille' || c.detail));
+  if (b.pr) b.pr.fusionnable = b.pr.etat === 'OPEN' && !b.pr.brouillon && b.pr.ci === 'ok' && !b.pr.conflit;
+  b.a_decider = !!(b.pr && b.pr.fusionnable && !b.a_pousser && !travaille);
+  return b;
+};
 const branche = (nom, tete, avance, retard, plus) => ({ nom, tete: sha(tete), perimee: false, date: 1797698700, type: 'active', avance, retard, locale: true, poussee: true, non_poussee: false, a_pousser: 0, pr: null, tache: null, ...plus });
 const TACHES = {
   [A]: { nom: A, titre: 'Export CSV de la liste', description: "La liste s'exporte en CSV, avec les filtres en cours." },

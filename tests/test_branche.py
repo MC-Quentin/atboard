@@ -21,7 +21,7 @@ from tests import OUTIL, test_installation
 PILOTE = """
 import json, os
 from atboard.apercu import ouverts
-from atboard.pr import regles
+from atboard.pr import annoncer, decider, regles
 from atboard.relecture import consignes
 from atboard.socle import commun, declaration, depot, reglages
 from atboard.taches import lancement, synchro, worktrees
@@ -41,6 +41,10 @@ crochets.poser(machine.Machine(sortie=lambda *_: None), crochets.prevoir(machine
 vu["pousse"] = [commun.run(["git", "push", "-q", "origin", f"HEAD:{ref}"], cwd=chemin, check=False, quiet=True).returncode for ref in ("trunk", "main", branche)]
 pr = {"state": "OPEN", "isDraft": False, "headRefOid": "x"}
 vu["pr"] = [regles.merge_refusal({**pr, "baseRefName": base}, "y", None, None, [], []) for base in ("main", "trunk")]
+pr = {**pr, "number": 1, "title": "Un ajout", "url": "", "labels": []}
+vu["a_decider"] = [regles.fusionnable({**pr, "baseRefName": base}, "faible") for base in ("main", "trunk")]
+vu["non_pousses"] = decider._non_pousses(branche, None)  # « main », poussée plus haut, a déjà ce commit : ce n'est pas elle qui compte
+vu["conflit"] = annoncer.ligne({**pr, "mergeable": "CONFLICTING"}, None, None)["texte"]
 vu["dit"] = [lancement.accueil("essai"), consignes.PROMPT.format(n=1, titre="", sha="", base="", corps="", projet="", precedentes="", portee="", regles="", branche=reglages.BRANCHE)]
 vu["tetes"] = len(ouverts.tetes_de_main())
 print(json.dumps(vu))
@@ -110,6 +114,7 @@ class Branche(unittest.TestCase):
         self.assertEqual((vu["page"], vu["synchro"], vu["part"], vu["ici"], vu["pose"]), ("trunk", [0, True], ["tache/essai", True, True], 1, [None, True]))
         self.assertEqual(([code != 0 for code in vu["pousse"]], vu["tetes"]), ([True, False, False], 1))  # « trunk » est gardée ; « main » n'est ici qu'un nom comme un autre
         self.assertEqual([("ne vise pas trunk" in (dit or "")) for dit in vu["pr"]], [True, False])
+        self.assertEqual((vu["a_decider"], vu["non_pousses"], "En conflit avec trunk" in vu["conflit"]), ([False, True], 1, True))
         self.assertEqual([("trunk" in dit, "main" in dit.split()) for dit in vu["dit"]], [(True, False)] * 2)
 
     def test_un_nom_que_rien_ne_peut_interpreter(self):
