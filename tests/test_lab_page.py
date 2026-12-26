@@ -71,9 +71,9 @@ class Gardes(Service):
 
     def test_au_proprietaire_seul_lecture_comprise(self):
         for token, code in (("autre-admis-0123456789", 403), ("membre-0123456789abc", 403), ("inconnu-0123456789", 401)):
-            self.assertEqual({self.ici(quoi, token=token)[0] for quoi in ("etat", "suivi", "releve/dernier")}, {code})
-            self.assertEqual({self.ici(quoi, {}, token=token)[0] for quoi in ("mesurer", "arreter", "reference", "effacer")}, {code})
-            self.assertEqual({self.app("POST", quoi, {}, token=token)[0] for quoi in ("prendre", "etape", "releve", "renoncer")}, {code})
+            self.assertEqual({self.ici(quoi, token=token)[0] for quoi in ("etat", "suivi", "demandes", "releve/dernier")}, {code})
+            self.assertEqual({self.ici(quoi, {}, token=token)[0] for quoi in ("mesurer", "arreter", "reference", "effacer", "pret", "ouvrir")}, {code})
+            self.assertEqual({self.app("POST", quoi, {}, token=token)[0] for quoi in ("prendre", "etape", "releve", "renoncer", "fini")}, {code})
         self.demande()
         self.assertEqual(self.app("GET", "mission?page=/", token="autre-admis-0123456789"), (200, {"mission": None}))
 
@@ -121,7 +121,7 @@ class UneMesure(Service):
         suivi = self.ici("suivi")[1]
         self.assertEqual((suivi["mission"]["etat"], suivi["mission"]["passage"]), ("en_cours", 1))
         self.assertNotIn("jeton", suivi["mission"])
-        with open(f"{self.tmp.name}/lab/mission.json", encoding="utf-8") as f:
+        with open(f"{self.tmp.name}/lab/demandes.json", encoding="utf-8") as f:
             self.assertNotIn(jeton, f.read())  # son empreinte seule
         code, dit = self.app("POST", "releve", self.envoi(jeton))
         self.assertEqual(code, 200, dit)
@@ -151,10 +151,11 @@ class UneMesure(Service):
         self.assertEqual(self.ici("arreter", {})[0], 200)
         self.assertIsNone(self.app("GET", "mission?page=/")[1]["mission"])
         jeton = self.app("POST", "prendre", {"id": self.demande()["id"]})[1]["jeton"]
-        self.assertEqual(self.ici("mesurer", {"cible": "app", "scenario": "usage"})[0], 409)  # une à la fois
-        self.assertEqual(self.ici("arreter", {})[0], 200)
+        self.assertEqual(self.ici("mesurer", {"cible": "app", "scenario": "usage"})[0], 202)  # une à la fois : elle attend son tour
+        self.assertIsNone(self.app("GET", "mission?page=/")[1]["mission"])
+        self.assertEqual(self.ici("arreter", {})[0], 200)  # celle qui se mesure d'abord
         self.assertEqual({self.app("POST", quoi, self.envoi(jeton))[0] for quoi in ("etape", "releve")}, {409})
-        self.assertEqual(self.ici("arreter", {})[0], 409)
+        self.assertEqual([self.ici("arreter", {})[0] for _ in range(2)], [200, 409])
 
     def test_l_appareil_renonce_avec_une_raison_prise_dans_une_liste(self):
         ident = self.demande()["id"]

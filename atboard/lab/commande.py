@@ -1,18 +1,17 @@
 """`atboard lab` : la même chose que la fenêtre de la page, pour un agent ou un terminal. Sorties courtes, `--json` partout.
 
 Codes de sortie : 0 fait (comparer : rien de moins bien) ; 1 échec ; 2 mauvais usage ; 3 il faut le propriétaire, pour ouvrir l'app ;
-4 une autre mesure est en cours ; 5 comparer : au moins une mesure est moins bien ; 6 ces deux relevés ne se comparent pas."""
+4 un autre programme se mesure (les pages, elles, font la queue) ; 5 comparer : au moins une mesure est moins bien ; 6 ces deux relevés ne se comparent pas."""
 
 import argparse
 import json
 import sys
-import time
 
-from atboard.lab import cibles, comparer, metriques, missions, programme, releves
+from atboard.lab import cibles, comparer, demande, metriques, missions, programme, releves, visee
 from atboard.lab.metriques import PAGE
 from atboard.socle import commun, reglages
 
-FAIT, ECHEC, PROPRIETAIRE, OCCUPE, MOINS_BIEN, INCOMPARABLES = 0, 1, 3, 4, 5, 6
+FAIT, ECHEC, OCCUPE, MOINS_BIEN, INCOMPARABLES = 0, 1, 4, 5, 6  # 3 : lab/demande.py
 VERDICTS = {comparer.MIEUX: "mieux", comparer.MOINS_BIEN: "moins bien", comparer.PAREIL: "pas de différence nette", comparer.SANS_AVIS: "sans avis"}
 ETEINT = "le Lab est éteint : `[lab] actif = true` dans les réglages de l'installation (docs/lab.md)"
 
@@ -53,33 +52,6 @@ def cmd_cibles(a):
     _sortir(a, {"cibles": dits}, [f"{c['nom']:<16}{c['genre']:<11}{c['titre']:<24}{', '.join(c['scenarios'])}" for c in dits] or ["Aucune cible : déclare-les dans les réglages, `[lab.cibles.<nom>]` (docs/lab.md)."])
 
 
-def _attendre(mission, secondes):
-    """La demande une fois finie, ou telle qu'elle est au bout de ce temps."""
-    fin = time.monotonic() + secondes
-    while mission.get("etat") in (missions.ATTEND, missions.EN_COURS) and time.monotonic() < fin:
-        time.sleep(1)
-        vue = missions.constater()
-        if vue.get("id") != mission["id"]:
-            raise RuntimeError("cette demande a été remplacée par une autre")
-        mission = vue
-    return mission
-
-
-def _page(a, cible, scenario, protocole):
-    """La mesure d'une page : le propriétaire l'ouvre, son navigateur mesure."""
-    mission = _attendre(missions.demander(cible, scenario, protocole, a.etiquette), a.attendre)
-    if mission["etat"] == missions.FINIE:
-        return releves.trouver(mission["releve"])
-    if mission["etat"] not in (missions.ATTEND, missions.EN_COURS):
-        raise RuntimeError(f"mesure {mission['etat']} : {mission['erreur']}")
-    quoi = "en cours sur son appareil" if mission["etat"] == missions.EN_COURS else "attend son appareil"
-    message = (f"Mesure demandée ({quoi}). Dis au propriétaire : « Ouvre {missions.adresse(cible)} sur l'appareil à mesurer, puis touche « Commencer ». {scenario.consigne} »"
-               if mission["etat"] == missions.ATTEND else f"Mesure {quoi}.")  # fmt: skip
-    _sortir(a, {"etat": mission["etat"], "ouvrir": missions.adresse(cible), "message": message, "mission": missions.publique(mission)},
-            [message, f"Relance la même commande avec `--attendre 600` pour attendre le relevé, ou `{reglages.NOM} lab liste` plus tard."])  # fmt: skip
-    return None
-
-
 def cmd_mesurer(a):
     cible, scenario = cibles.choisir(a.cible, a.scenario)
     protocole = cibles.protocole(scenario, a.duree, a.passages)
@@ -89,9 +61,11 @@ def cmd_mesurer(a):
             commun.dire(f"passage {etat['passage']} sur {protocole['passages']}")
 
     if cible.genre == PAGE:
-        releve = _page(a, cible, scenario, protocole)
+        releve = demande.mesurer(a, cible, scenario, protocole)
         if releve is None:
-            return PROPRIETAIRE
+            return demande.PROPRIETAIRE
+    elif a.main:
+        raise RuntimeError("--main ne vaut que pour une page : un programme se mesure tel qu'il tourne, une commande dans le dossier d'où tu appelles")
     else:
         try:
             with commun.sortie_reservee():  # ce qu'un module du projet écrirait ne se mêle pas à la réponse
@@ -143,7 +117,8 @@ def cmd_reference(a):
 
 
 def cmd_arreter(a):
-    faits = [missions.arreter(), programme.arreter()]
+    tache = visee.tache_ici()  # un agent n'arrête que ce que sa tâche a demandé ; le reste s'arrête dans la page
+    faits = [missions.arreter(tache=tache["nom"] if tache else ""), programme.arreter()]
     _sortir(a, {"arretee": any(faits)}, ["Mesure arrêtée." if any(faits) else "Aucune mesure en cours."])
 
 
@@ -165,6 +140,14 @@ def analyser():
     s.add_argument("--passages", type=int, default=0, help=f"au plus {cibles.PASSAGES_MAX}")
     s.add_argument("--etiquette", default="", help="ce que tu veux retrouver : « avant », « sans le cache »")
     s.add_argument("--attendre", type=int, default=0, help="une page : combien de secondes attendre le relevé")
+    s.add_argument("--main", action="store_true", help="une page, depuis une tâche : mesure main au lieu du commit de la tâche")
+    s = geste("suite", demande.cmd_suite, "une page : quelques scénarios courts d'affilée, sur le commit de la tâche d'où tu appelles ; trois minutes environ")
+    s.add_argument("cible", nargs="?", default=cibles.APP)
+    s.add_argument("--main", action="store_true", help="sur main, pas sur la tâche")
+    s.add_argument("--comparer", action="store_true", help="sur main puis sur la tâche, même appareil, et le verdict (codes 0, 5, 6)")
+    s.add_argument("--refaire", action="store_true", help="ne reprend rien de ce qui est déjà mesuré")
+    s.add_argument("--etiquette", default="")
+    s.add_argument("--attendre", type=int, default=0, help="combien de secondes attendre le bilan ; sans lui, la commande rend la main aussitôt (code 3)")
     s = geste("comparer", cmd_comparer, "deux relevés : un identifiant, « dernier » ou « reference »")
     s.add_argument("avant")
     s.add_argument("apres")

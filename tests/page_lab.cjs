@@ -24,12 +24,23 @@ const detail = (id) => ({
   serie: [[A, 100], [id, 150]].map(([x, v]) => ({ id: x, t: 1767603600, etiquette: PIEGE, commit: null, valeurs: { memoire: [v, `${v} Mo`] } })),
 });
 let tours = 0, lus = 0;
+// Deux agents attendent leur mesure ; l'aperçu du second se prépare quand on l'ouvre.
+const demande = (id, rang, vue, plus = {}) => ({ id, rang, etat: 'attend', suite: true, secondes: 131, etape: 0, passage: 0, protocole, etapes: [{}, {}], vise: { vue, commit: vue === 'main' ? null : '1a2b3c4d'.repeat(5), taches: [`tache-${PIEGE}`] }, avec: '', apercu: vue === 'main' ? null : 'absent', ...plus });
+const file = { demandes: [demande('d1', 1, 'main'), demande('d2', 2, 'apercu')], pret: null, autre: false, minutes: 60 };
+if (parcours === 'suite') file.pret = 4102444800;
+let ouvertures = 0;
 
 const repondre = (url, opts) => {
   const corps = opts && opts.body ? JSON.parse(opts.body) : null, route = url.split('/__versions/')[1] || url;
   if (corps) envois.push([route, corps]);
   if (url === '/traitements.json') return rendre(projet.traitements());
   if (route === 'donnees') return rendre(donnees);
+  if (['agents', 'suite'].includes(parcours)) {
+    if (['lab/demandes', 'lab/suivi', 'lab/etat'].includes(route)) return rendre({ ...etat, ...file });
+    if (route === 'lab/ouvrir') return ++ouvertures < 3 ? rendre({ id: corps.id, etat: 'preparation', etape: 'construction' }, 202) : rendre({ id: corps.id, ouvrir: `https://dev.example.org:8443/#${corps.id}` });
+    if (route === 'lab/arreter') { file.demandes = file.demandes.filter((d) => d.id !== corps.id); return rendre({}); }
+    if (route === 'lab/pret') { file.pret = corps.arreter ? null : 4102444800; return rendre({ pret: file.pret }); }
+  }
   if (route === 'lab/etat') { lus++; return rendre(etat); }
   if (route === 'lab/mesurer') {
     if (parcours === 'occupee') return rendre({ erreur: 'une autre mesure est en cours' }, 409);
@@ -51,12 +62,13 @@ const repondre = (url, opts) => {
 
 finir(async () => {
   const garde = parcours === 'retenue' ? { 'atboard-visualisations': JSON.stringify({ vues: ['lab', 'machine'], retirees: [] }) } : {};
-  const { window, $, clic, ecrire, module } = await ouvrir(page, repondre, { garde, installation: (I) => { I.modules.lab = parcours !== 'eteint'; } }), { document } = window;
+  const { window, $, clic, ecrire, module } = await ouvrir(page, repondre, { garde, installation: (I) => { I.modules.lab = parcours !== 'eteint'; }, ...(parcours === 'suite' ? { adresse: 'https://dev.example.org/#lab=suite' } : {}) }), { document } = window;
   const dit = (el) => (el ? el.textContent.replace(/[\s\u00a0\u202f]+/g, ' ').trim() : null), tous = (s) => [...document.querySelectorAll(s)].map(dit);
   const jusqua = async (vrai) => { for (let i = 0; i < 600 && !vrai(); i++) await souffle(); if (!vrai()) throw new Error(`jamais : ${vrai}\n${dit($('#sheet-body'))}`); };
   await jusqua(() => !$('#content').hidden);
   const charge = [...document.head.querySelectorAll('script')].map((x) => String(x.src || x.getAttribute('src')).replace(/^.*\/js\//, 'js/'));
   if (parcours === 'eteint') return { charge, bouton: $('#lab') !== null };
+  window.navigator = {}; // sans veille d'écran : la page s'en passe
   await module('lab');
   const styles = [...document.head.querySelectorAll('link')].at(-1);
   styles.dispatchEvent(new window.Event('load'));
@@ -78,6 +90,23 @@ finir(async () => {
     await clic('[data-visu="lab"] button');
     await jusqua(() => $('#lab-releve'));
     return { ...vu, ouvert: dit($('.kicker')), images: document.querySelectorAll('#vues img').length };
+  }
+  if (parcours === 'suite') { // un appareil prêt revient de l'app : la première demande s'ouvre seule, une fois son aperçu prêt
+    await jusqua(() => /#d1$/.test(window.location.href));
+    return { envois, href: window.location.href };
+  }
+  if (parcours === 'agents') {
+    await jusqua(() => $('.attendue-avis'));
+    vu.avis = dit($('.attendue-avis'));
+    await clic('.attendue-avis [data-lab="accueil"]');
+    await jusqua(() => $('.attendues'));
+    vu.demandes = tous('.attendue');
+    vu.images = document.querySelectorAll('.attendue img, #lab-avis img').length;
+    await clic('.attendue [data-lab="retirer"]');
+    await jusqua(() => tous('.attendue').length === 1);
+    await clic('.attendue [data-lab="viser"]');
+    await jusqua(() => /#d2$/.test(window.location.href));
+    return { ...vu, envois };
   }
   await clic('#lab');
   if (parcours === 'vide') { await jusqua(() => $('#lab-accueil .bloc')); return { ...vu, dit: dit($('#lab-accueil')) }; }

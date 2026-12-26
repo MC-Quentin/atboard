@@ -91,6 +91,11 @@ def _de_l_ancien(voulu, commande):
     return vu if vu.get("sha") == voulu["sha"] else {**voulu, "etat": "preparation"}
 
 
+def ancienne():
+    """La commande « apercu » d'un module qui ne sert qu'un commit ; None : celle de l'outil suffit, ou il n'y a pas d'aperçu."""
+    return None if modules.plusieurs_apercus() else modules.commandes().get("apercu", (None,))[0]
+
+
 def ouvrir(cible, ancienne=None, **options):
     voulu = trouver(cible)
     if reglages.APP_MAIN and voulu["sha"] == _sha("refs/heads/main"):  # l'app du projet le sert déjà
@@ -121,11 +126,11 @@ def _montrer(x):
 
 
 def cmd_apercu(argv):
-    ancienne = None if modules.plusieurs_apercus() else modules.commandes().get("apercu", (None,))[0]
-    if not ancienne and not modules.plusieurs_apercus():
+    seul = ancienne()
+    if not seul and not modules.plusieurs_apercus():
         raise RuntimeError(SANS)
-    if ancienne and ("--json" not in argv or "stop" in argv):
-        module, _, fonction = ancienne.partition(":")
+    if seul and ("--json" not in argv or "stop" in argv):
+        module, _, fonction = seul.partition(":")
         return getattr(importlib.import_module(module), fonction)(argv)
     p = argparse.ArgumentParser(prog=commun.nommer("atboard apercu"))
     p.add_argument("cible", nargs="?", help="une tâche, une PR, une branche ou un commit ; « stop » éteint la suivante")
@@ -143,9 +148,9 @@ def cmd_apercu(argv):
             if a.cible == "stop":
                 fait = _fermer(a.a_fermer, a.tout)
             elif a.cible:
-                x = ouvrir(a.cible, ancienne, **({} if ancienne else {"personne": a.personne, "refaire": a.refaire}))
+                x = ouvrir(a.cible, seul, **({} if seul else {"personne": a.personne, "refaire": a.refaire}))
             else:
-                vus = [etat.constater()] if ancienne else ouverts.constater()["apercus"]
+                vus = [etat.constater()] if seul else ouverts.constater()["apercus"]
                 vus = [v for v in vus if v.get("sha")]
     except RuntimeError as exc:
         if not a.json:
@@ -157,7 +162,7 @@ def cmd_apercu(argv):
         return 0
     if not a.cible:
         if a.json:
-            print(json.dumps({"apercus": [_dire(v) for v in vus], "max": 1 if ancienne else ouverts.maximum()}, ensure_ascii=False))
+            print(json.dumps({"apercus": [_dire(v) for v in vus], "max": 1 if seul else ouverts.maximum()}, ensure_ascii=False))
         else:
             for v in vus:
                 _montrer(v)

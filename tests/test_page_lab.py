@@ -50,6 +50,17 @@ class FenetreDuLab(unittest.TestCase):
         self.assertEqual([x[0] for x in vu["envois"]], ["lab/mesurer", "lab/arreter"])
         self.assertEqual(vu["raison"], "Pas de relevé : arrêtée.")
 
+    def test_ce_que_demandent_les_agents_se_voit_et_s_ouvre_d_un_toucher(self):
+        vu = self.voir("agents")
+        self.assertEqual(vu["avis"], "Mesure demandée : tache-<img src=x>main · 2 min environ · 1 autre en attente Ouvrir")
+        self.assertEqual(vu["demandes"], ["1. tache-<img src=x>Main · 2 scénarios, 2 min environ OuvrirRetirer", "2. tache-<img src=x>Sa version, 1a2b3c4 · 2 scénarios, 2 min environ OuvrirRetirer"])
+        self.assertEqual(vu["images"], 0)
+        self.assertEqual(vu["envois"], [["lab/arreter", {"id": "d1"}], *[["lab/ouvrir", {"id": "d2"}]] * 3])  # tant que son aperçu se prépare, puis l'app
+
+    def test_un_appareil_pret_qui_revient_de_l_app_enchaine(self):
+        vu = self.voir("suite")
+        self.assertEqual(vu["envois"], [["lab/ouvrir", {"id": "d1"}]] * 3)
+
     def test_le_dernier_releve_s_ajoute_a_la_bande(self):
         vu = self.voir("bande")
         self.assertEqual((vu["offre"], vu["avant"]), ("Dernier relevéLab", [False, 0]))  # proposé derrière le « + » : rien ne se demande avant

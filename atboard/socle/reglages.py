@@ -397,6 +397,8 @@ LAB_DUREE, LAB_PASSAGES = _lu("lab", "duree", 15), _lu("lab", "passages", 3)  # 
 LAB_GARDER = _lu("lab", "garder", 200)  # les relevés gardés, en plus des références
 LAB_CIBLES = _lu("lab", "cibles", {})  # ce qui se mesure sur la machine (lab/cibles.py)
 LAB_BUDGETS = _lu("lab", "budgets", {})
+LAB_SUITE = _lu("lab", "suite", [])  # les scénarios de `atboard lab suite` ; vide : la composition de l'outil (lab/suite.py)
+LAB_ACCORD = _lu("lab", "accord", 60)  # minutes : combien de temps dure « cet appareil est prêt à mesurer »
 
 # ── La machine ─────────────────────────────────────────────────────────────────────────────────
 

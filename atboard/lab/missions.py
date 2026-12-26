@@ -1,166 +1,286 @@
-"""La mesure d'une page : demandée ici, faite par le navigateur du propriétaire, rendue une fois.
+"""Les mesures d'une page : demandées ici, faites par le navigateur du propriétaire, rendues une fois. Elles font la queue.
 
-Une demande attend qu'un appareil la prenne : la sonde (lab/sonde.js) la lui propose, et rien ne part sans son accord. Le jeton naît à ce
-moment-là, vaut le temps de la mesure et pour un seul relevé ; il n'en reste ici que l'empreinte. Une seule demande à la fois."""
+Une demande joue une ou plusieurs étapes (un scénario chacune) sur une version. Elle attend qu'un appareil la prenne : la sonde
+(lab/sonde.js) la lui propose, et rien ne part sans l'accord du propriétaire. Celle qui vise une version (lab/visee.py) ne se propose qu'au
+navigateur qui la regarde. Un jeton naît à chaque étape, vaut le temps de cette étape et pour un seul relevé ; il n'en reste ici que
+l'empreinte. Une seule mesure à la fois. Celle d'une tâche arrêtée, ou d'un commit remplacé, sort de la file."""
 
+import contextlib
 import hashlib
 import hmac
-import re
 import secrets
 import time
 
-from atboard.apercu import etat, ouverts
-from atboard.lab import cibles, recevoir, releves
-from atboard.lab.programme import Occupee
+from atboard.lab import cibles, recevoir, releves, visee
 from atboard.socle import commun, reglages
 
-VIE = 1800  # une demande que personne ne prend s'oublie
+VIE, VIE_TACHE = 1800, 86400  # une demande que personne ne prend s'oublie ; celle d'une tâche part avant, avec elle ou avec son commit
 MARGE = 120  # au-delà de la durée prévue, passages refaits compris
+GARDEES = 60  # les finies : leurs passages se reprennent (lab/suite.py)
 ATTEND, EN_COURS, FINIE, ECHEC, ARRETEE, EXPIREE = "attend", "en_cours", "finie", "echec", "arretee", "expiree"
+ACTIFS = (ATTEND, EN_COURS)
 RAISONS = {"refus": (ARRETEE, "refusée sur l'appareil"), "arret": (ARRETEE, "arrêtée sur l'appareil"), "arriere_plan": (ECHEC, "l'app est passée en arrière-plan à chaque essai"),
-           "geste": (ECHEC, "l'écran a été touché à chaque essai : « au repos » demande de ne toucher à rien"), "partie": (ARRETEE, "l'app a été fermée, rechargée ou quittée pendant la mesure"), "scenario": (ECHEC, "le scénario que joue l'app a échoué"), "erreur": (ECHEC, "la sonde a rencontré une erreur")}  # fmt: skip
+           "geste": (ECHEC, "l'écran a été touché à chaque essai : « au repos » demande de ne toucher à rien"), "partie": (ARRETEE, "l'app a été fermée, rechargée ou quittée pendant la mesure"), "scenario": (ECHEC, "le scénario que joue l'app a échoué"),
+           "sans_joueur": (ECHEC, "cette version de l'app ne joue pas ce scénario"), "erreur": (ECHEC, "la sonde a rencontré une erreur")}  # fmt: skip
 
 
 class Refus(RuntimeError):
     """Ce que l'appareil demande n'est pas permis, ou plus."""
 
 
+# ── La file ────────────────────────────────────────────────────────────────────────────────────
+
+
 def _fichier():
-    return releves.dossier() + "/mission.json"
+    return releves.dossier() + "/demandes.json"
 
 
+def _actuelle(d, frais=False):
+    """Cette demande telle qu'elle est maintenant."""
+    if d["etat"] == ATTEND:
+        if time.time() > d["expire"]:
+            return {**d, "etat": EXPIREE, "erreur": "personne n'a ouvert l'app à temps"}
+        if d["vise"] and (raison := visee.perimee(d["vise"], d["demande"], frais)):
+            return {**d, "etat": ECHEC if raison.startswith("son aperçu") else ARRETEE, "erreur": raison}
+    if d["etat"] == EN_COURS and time.time() > d["expire"]:
+        return {**d, "etat": ECHEC, "erreur": "l'appareil n'a pas rendu son relevé : app fermée, ou réseau perdu"}
+    return d
+
+
+def toutes():
+    """Les demandes, dans l'ordre où elles ont été faites : celles qui attendent, celle qui se mesure, les dernières finies."""
+    return [_actuelle(d) for d in commun.lire_json(_fichier()).get("demandes") or []]
+
+
+@contextlib.contextmanager
 def _tenir():
-    return commun.verrou(releves.dossier(), ".mission")
+    """La file, à changer d'un seul tenant."""
+    with commun.verrou(releves.dossier(), ".demandes"):
+        file = toutes()
+        yield file
+        finies = sorted((d for d in file if d["etat"] not in ACTIFS), key=lambda d: d["maj"])[:-GARDEES]
+        commun.ecrire_json(_fichier(), {"demandes": [d for d in file if d not in finies]})
 
 
-def constater():
-    """La dernière demande, telle qu'elle est maintenant ; vide s'il n'y en a pas eu."""
-    dit = commun.lire_json(_fichier())
-    if dit.get("etat") == ATTEND and time.time() > dit["expire"]:
-        dit.update(etat=EXPIREE, erreur="personne n'a ouvert l'app à temps")
-    if dit.get("etat") == EN_COURS and time.time() > dit["expire"]:
-        dit.update(etat=ECHEC, erreur="l'appareil n'a pas rendu son relevé : app fermée, ou réseau perdu")
-    return dit
+def _changer(d, **change):
+    d.update(change, maj=time.time())
+    return d
 
 
-def _ecrire(dit, **change):
-    dit = {**dit, **change, "maj": time.time()}
-    commun.ecrire_json(_fichier(), dit)
-    return dit
+def actives(file=None):
+    """Celle qui se mesure, puis celles qui attendent, dans l'ordre."""
+    return sorted((d for d in (toutes() if file is None else file) if d["etat"] in ACTIFS), key=lambda d: d["etat"] != EN_COURS)
 
 
-def publique(dit):
-    """La même, sans l'empreinte du jeton."""
-    return {k: v for k, v in dit.items() if k != "jeton"}
+def trouver(ident, file=None):
+    return next((d for d in (toutes() if file is None else file) if hmac.compare_digest(d["id"].encode(), str(ident).encode())), None)
+
+
+def rang(ident):
+    """La place de cette demande : 1, c'est son tour. 0 : elle n'attend plus."""
+    return next((k for k, d in enumerate(actives(), 1) if d["id"] == ident), 0)
+
+
+def courante(file=None):
+    """Celle qui se mesure, sinon la première qui attend, sinon la dernière finie ; {} s'il n'y en a jamais eu."""
+    file = toutes() if file is None else file
+    return next(iter(actives(file)), None) or max(file, key=lambda d: d["maj"], default={})
+
+
+def publique(d):
+    """La même, sans l'empreinte du jeton ni les dossiers des tâches. `scenario` et `protocole` : ceux de l'étape où elle en est."""
+    if not d:
+        return {}
+    vise = d["vise"] and {"vue": d["vise"]["vue"], "commit": d["vise"]["commit"], "taches": [t["nom"] for t in d["vise"]["taches"]]}
+    return {**{k: x for k, x in d.items() if k not in ("jeton", "vue")}, **d["etapes"][d["etape"]], "vise": vise, "releve": (d["releves"] or [None])[-1]}
 
 
 def adresse(cible):
-    """Où ouvrir l'app pour cette mesure."""
+    """Où ouvrir l'app pour une mesure qui ne vise aucune version."""
     return reglages.APP_SERVIE + (cible.chemin or "/")
 
 
-def demander(cible, scenario, protocole, note=""):
-    """La demande, neuve ou celle qui attend déjà la même chose. Occupee si une autre est en route."""
-    with _tenir():
-        dit = constater()
-        if dit.get("etat") in (ATTEND, EN_COURS):
-            if dit["etat"] == ATTEND and (dit["cible"], dit["scenario"], dit["protocole"], dit["note"]) == (cible.nom, scenario.nom, protocole, releves.etiquette(note)):
-                return _ecrire(dit, expire=time.time() + VIE)
-            raise Occupee(f"une mesure de page {'attend son appareil' if dit['etat'] == ATTEND else 'est en cours'} ({dit['cible']}, {dit['scenario']})")
-        return _ecrire({}, id=secrets.token_hex(8), cible=cible.nom, scenario=scenario.nom, protocole=protocole, note=releves.etiquette(note), etat=ATTEND, passage=0,
-                       demande=time.time(), expire=time.time() + VIE, jeton=None, vue="", version=None, releve=None, erreur=None)  # fmt: skip
+def page_du_lab(suite=False):
+    """La page d'Atboard, ouverte sur la file ; `suite` : elle mène d'elle-même cet appareil, s'il est prêt, à la version suivante."""
+    return f"{reglages.ORIGIN}{reglages.ADRESSE_PAGE.removeprefix(reglages.ORIGINE_PAGE) or '/'}#lab{'=suite' if suite else ''}"
 
 
-def proposer(page):
-    """Ce que la sonde peut commencer sur cette page, ou None."""
-    dit = constater()
-    if dit.get("etat") != ATTEND:
-        return None
+def _cle(d):
+    return d["cible"], d["etapes"], d["suite"], d["note"], d["vise"] and (d["vise"]["vue"], d["vise"]["commit"])
+
+
+def demander(cible, etapes, vise=None, note="", suite=False, avec=""):
+    """La demande, neuve ou celle qui attend déjà la même chose. `etapes` : [{"scenario", "protocole"}] ; `vise` : lab/visee.py ; `avec` : l'appareil
+    qui a mesuré l'autre version, quand les deux se compareront."""
+    neuve = {"id": secrets.token_hex(8), "cible": cible.nom, "etapes": etapes, "suite": suite, "note": releves.etiquette(note), "vise": vise, "avec": avec, "etat": ATTEND, "etape": 0, "passage": 0,
+             "demande": time.time(), "expire": time.time() + (VIE_TACHE if vise else VIE), "jeton": None, "vue": "", "version": None, "releves": [], "manques": [], "erreur": None}  # fmt: skip
+    neuve["secondes"] = sum(cibles.secondes(cibles.choisir(cible.nom, e["scenario"])[1], e["protocole"]) for e in etapes)
+    with _tenir() as file:
+        for d in actives(file):
+            if _cle(d) == _cle(neuve):
+                if vise:  # main demandée par deux tâches : une seule mesure, qui attend tant que l'une des deux est là
+                    connues = {t["chemin"] for t in vise["taches"]}
+                    d["vise"]["taches"] = [t for t in d["vise"]["taches"] if t["chemin"] not in connues] + vise["taches"]
+                return dict(_changer(d, avec=avec or d["avec"], **({"expire": neuve["expire"]} if d["etat"] == ATTEND else {})))
+        file.append(_changer(neuve))
+        return dict(neuve)
+
+
+# ── Avec l'appareil ────────────────────────────────────────────────────────────────────────────
+
+
+def _etape(cible, e):
+    """Une étape, telle que la sonde la joue ; None si son scénario n'est plus déclaré."""
     try:
-        cible, scenario = cibles.choisir(dit["cible"], dit["scenario"])
-    except RuntimeError:  # retirée des réglages depuis
+        s = cibles.choisir(cible, e["scenario"])[1]
+    except RuntimeError:
         return None
-    if cible.chemin and cible.chemin.rstrip("/") != page.rstrip("/"):
-        return None
-    return {"id": dit["id"], "cible": cible.titre, "scenario": scenario.nom, "titre": scenario.titre, "consigne": scenario.consigne, "sans_gestes": scenario.sans_gestes,
-            "recharge": scenario.recharge, "protocole": dit["protocole"]}  # fmt: skip
+    return {"scenario": s.nom, "titre": s.titre, "consigne": s.consigne, "sans_gestes": s.sans_gestes, "recharge": s.recharge, "protocole": e["protocole"]}
 
 
-def _version(vue):
-    """{commit, modifie, vue} de ce que ce navigateur regarde, d'après nginx (`X-Atboard-Vue`) : l'app ne dit pas elle-même qui elle est."""
-    if vue == "main":
-        return {**releves.commit_de(reglages.MAIN), "vue": "main"}
-    voulue = vue.removeprefix("apercu.")
-    servis = [*ouverts.constater()["apercus"], etat.constater()]
-    sha = next((x.get("sha") for x in servis if x.get("adresse") == voulue), None)
-    return {"commit": sha if re.fullmatch(r"[0-9a-f]{40}", sha or "") else None, "modifie": False, "vue": "apercu"}
+def _jouable(d):
+    """(cible, étapes) d'une demande, ou None si les réglages ne les déclarent plus."""
+    cible, etapes = cibles.toutes().get(d["cible"]), [_etape(d["cible"], e) for e in d["etapes"]]
+    return (cible, etapes) if cible and all(etapes) else None
+
+
+def proposer(page, vue, neuve=False):
+    """Ce que la sonde peut commencer sur cette page, ou None. `neuve` : elle sait enchaîner des étapes ; celle d'une page restée ouverte
+    depuis une version d'avant ne reçoit que ce qu'elle sait jouer."""
+    file = actives()
+    if any(d["etat"] == EN_COURS for d in file):
+        return None
+    for d in file:
+        if not (jouable := _jouable(d)):
+            continue
+        cible, etapes = jouable
+        if d["vise"]:
+            if neuve and visee.ici(d["vise"], vue):
+                return {"id": d["id"], "cible": cible.titre, **etapes[0], "etapes": etapes, "suite": d["suite"], "chemin": cible.chemin or "/", "pour": visee.en_clair(d["vise"]), "secondes": d["secondes"]}
+        elif not cible.chemin or cible.chemin.rstrip("/") == page.rstrip("/"):
+            return {"id": d["id"], "cible": cible.titre, **etapes[0]}
+    return None
+
+
+def ailleurs(vue):
+    """Une demande attend-elle une autre version que celle que ce navigateur regarde ?"""
+    file = actives()
+    return not any(d["etat"] == EN_COURS for d in file) and any(d["vise"] and not visee.ici(d["vise"], vue) and _jouable(d) for d in file)
+
+
+def a_ouvrir(ident=""):
+    """(demande, cible) que l'appareil peut aller mesurer : celle-ci, sinon la première qui attend une version. Refus s'il n'y en a pas."""
+    file = actives()
+    if any(d["etat"] == EN_COURS for d in file):
+        raise Refus("une mesure est en cours")
+    for d in file:
+        if (d["id"] == ident if ident else d["vise"]) and (jouable := _jouable(d)):
+            return d, jouable[0]
+    raise Refus("cette mesure n'attend plus" if ident else "aucune mesure n'attend")
 
 
 def _empreinte(jeton):
     return hashlib.sha256(jeton.encode()).hexdigest()
 
 
+def _ouvrir_etape(d, k, vue):
+    """Le jeton de cette étape, donné une fois à l'appareil qui la joue."""
+    p, jeton = d["etapes"][k]["protocole"], secrets.token_urlsafe(24)
+    prevue = p["chauffe"] + (p["passages"] + recevoir.REFAITS_MAX) * (p["duree"] + 2)
+    _changer(d, etat=EN_COURS, etape=k, passage=0, jeton=_empreinte(jeton), vue=vue, version=visee.version(vue), expire=time.time() + prevue + MARGE, debut=time.time())
+    return jeton
+
+
 def prendre(ident, vue):
-    """Le jeton de cette mesure, donné une fois, à l'appareil qui la commence."""
-    version = _version(vue)
-    with _tenir():
-        dit = constater()
-        if dit.get("etat") != ATTEND or not hmac.compare_digest(str(dit["id"]), str(ident)):
+    with _tenir() as file:
+        d = trouver(ident, file)
+        if not d or _actuelle(d, frais=True)["etat"] != ATTEND:
             raise Refus("cette mesure n'attend plus")
-        p, jeton = dit["protocole"], secrets.token_urlsafe(24)
-        prevue = p["chauffe"] + (p["passages"] + recevoir.REFAITS_MAX) * (p["duree"] + 2)
-        _ecrire(dit, etat=EN_COURS, jeton=_empreinte(jeton), vue=vue, version=version, expire=time.time() + prevue + MARGE, debut=time.time())
+        if any(x["etat"] == EN_COURS for x in file):
+            raise Refus("une autre mesure est en cours")
+        if d["vise"] and not visee.ici(d["vise"], vue):
+            raise Refus("cette page ne montre pas la version à mesurer")
+        jeton = _ouvrir_etape(d, 0, vue)
+        if d["vise"] and d["vise"]["vue"] == visee.APERCU:
+            visee.garder(d["vise"]["commit"], 2 * d["secondes"] + MARGE)
         return jeton
 
 
-def _verifier(dit, jeton, vue):
-    if dit.get("etat") != EN_COURS or not dit.get("jeton") or not hmac.compare_digest(dit["jeton"], _empreinte(str(jeton))) or dit["vue"] != vue:
+def _sienne(file, jeton, vue):
+    """La mesure en cours, si ce jeton est le sien et que ce navigateur regarde toujours la même version."""
+    d = next((x for x in file if x["etat"] == EN_COURS), None)
+    if not d or not d["jeton"] or not hmac.compare_digest(d["jeton"], _empreinte(str(jeton))) or d["vue"] != vue:
         raise Refus("cette mesure est finie, ou n'est pas à cet appareil")
+    return d
 
 
 def avancer(jeton, vue, passage):
     """L'appareil en est à ce passage. Refus si la mesure a été arrêtée depuis : il s'arrête aussi."""
-    with _tenir():
-        dit = constater()
-        _verifier(dit, jeton, vue)
-        if type(passage) is int and 0 <= passage <= dit["protocole"]["passages"]:
-            _ecrire(dit, passage=passage)
+    with _tenir() as file:
+        d = _sienne(file, jeton, vue)
+        if type(passage) is int and 0 <= passage <= d["etapes"][d["etape"]]["protocole"]["passages"]:
+            _changer(d, passage=passage)
+
+
+def _continuer(d, vue, manque=""):
+    """L'étape est finie, ou a manqué : le jeton de la suivante, ou None quand la demande est au bout."""
+    if manque:
+        d["manques"].append({"scenario": d["etapes"][d["etape"]]["scenario"], "raison": manque})
+    if d["etape"] + 1 < len(d["etapes"]):
+        return _ouvrir_etape(d, d["etape"] + 1, vue)
+    _changer(d, jeton=None, **({"etat": FINIE} if d["releves"] else {"etat": ECHEC, "erreur": " ; ".join(dict.fromkeys(m["raison"] for m in d["manques"]))}))
+    return None
 
 
 def rendre(jeton, vue, envoi):
-    """Le relevé, refait clé par clé et rangé. Le jeton est usé quoi qu'il en sorte."""
-    with _tenir():
-        dit = constater()
-        _verifier(dit, jeton, vue)
-        dit = _ecrire(dit, jeton=None)
+    """(relevé, jeton de l'étape suivante) : le relevé refait clé par clé et rangé. Le jeton est usé quoi qu'il en sorte. Refus si la demande
+    s'arrête là sans relevé."""
+    with _tenir() as file:
+        d = _sienne(file, jeton, vue)
+        e, releve, manque = d["etapes"][d["etape"]], None, ""
         try:
-            cible, scenario = cibles.choisir(dit["cible"], dit["scenario"])
-            refait = recevoir.refaire(envoi, scenario, dit["protocole"])
+            cible, scenario = cibles.choisir(d["cible"], e["scenario"])
+            refait = recevoir.refaire(envoi, scenario, e["protocole"])
         except (ValueError, RuntimeError) as exc:
-            _ecrire(dit, etat=ECHEC, erreur=f"relevé refusé : {exc}")
-            raise Refus("relevé refusé") from None
-        releve = releves.ranger(releves.construire(cible, scenario, dit["protocole"], quand=dit["debut"], version=dit["version"], note=dit["note"], **refait))
-        _ecrire(dit, etat=FINIE, releve=releve["id"])
-        return releve
+            manque = f"relevé refusé : {exc}"
+        if not manque and visee.version(vue)["commit"] != d["version"]["commit"]:  # main a avancé pendant qu'on la mesurait
+            manque = "la version servie a changé pendant la mesure" if d["vise"] else ""
+            refait["avertissements"].append("la version servie a changé pendant la mesure")
+        if not manque:
+            releve = releves.ranger(releves.construire(cible, scenario, e["protocole"], quand=d["debut"], version=d["version"], note=d["note"], **refait))
+            d["releves"].append(releve["id"])
+        suivant = _continuer(d, vue, manque)
+        rate = d["etat"] == ECHEC
+    if rate:
+        raise Refus(manque)
+    return releve, suivant
 
 
 def renoncer(vue, raison, ident="", jeton=""):
-    """L'appareil ne fera pas cette mesure : refusée avant de commencer (`ident`), ou coupée en route (`jeton`)."""
+    """L'appareil ne fera pas cette mesure : refusée avant de commencer (`ident`), ou coupée en route (`jeton`). Dans une suite, une étape qui
+    n'a pas pu se mesurer n'arrête pas les autres : rend alors le jeton de la suivante."""
     etat_final, erreur = RAISONS.get(raison, RAISONS["erreur"])
-    with _tenir():
-        dit = constater()
+    with _tenir() as file:
         if jeton:
-            _verifier(dit, jeton, vue)
-        elif dit.get("etat") != ATTEND or not hmac.compare_digest(str(dit["id"]), str(ident)):
+            d = _sienne(file, jeton, vue)
+            if d["suite"] and etat_final == ECHEC:
+                return _continuer(d, vue, erreur)
+        elif not (d := trouver(ident, file)) or d["etat"] != ATTEND:
             raise Refus("cette mesure n'attend plus")
-        _ecrire(dit, etat=etat_final, erreur=erreur, jeton=None)
+        _changer(d, etat=etat_final, erreur=erreur, jeton=None)
+        return None
 
 
-def arreter():
-    """Coupe la demande ou la mesure en cours ; faux s'il n'y en a pas. L'appareil l'apprend au passage suivant, et son relevé ne vaut plus."""
-    with _tenir():
-        dit = constater()
-        if dit.get("etat") not in (ATTEND, EN_COURS):
-            return False
-        _ecrire(dit, etat=ARRETEE, erreur="arrêtée", jeton=None)
-        return True
+def arreter(ident="", tache=""):
+    """Coupe cette demande, celles d'une tâche, ou celle qui est en cours ; faux s'il n'y en a pas. L'appareil l'apprend au passage suivant, et
+    son relevé ne vaut plus."""
+    with _tenir() as file:
+        vives = actives(file)
+        siennes = lambda d: [t for t in (d["vise"] or {}).get("taches", ()) if t["nom"] == tache]  # noqa: E731
+        visees = [d for d in vives if d["id"] == ident] if ident else [d for d in vives if siennes(d)] if tache else vives[:1]
+        for d in visees:
+            if tache and len(d["vise"]["taches"]) > 1:  # une autre tâche attend la même mesure de main
+                d["vise"]["taches"] = [t for t in d["vise"]["taches"] if t["nom"] != tache]
+            else:
+                _changer(d, etat=ARRETEE, erreur="arrêtée", jeton=None)
+        return bool(visees)

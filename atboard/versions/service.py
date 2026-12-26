@@ -570,11 +570,12 @@ class Server(serveur.ServeurUnix):
 
 
 def brancher_le_lab():
-    """Éteint, son code n'est pas même lu. Il reçoit de quoi se lancer dans une unité : il ne dépend pas du service."""
+    """Éteint, son code n'est pas même lu. Il reçoit de quoi se lancer dans une unité, et mener un appareil à la version qu'il va mesurer par
+    le chemin de « Voir » : il ne dépend pas du service."""
     if reglages.LAB:
         from atboard.lab import routes
 
-        routes.brancher(lancer.in_unit)
+        routes.brancher(lancer.in_unit, lambda sha: apercus.choose_preview(sha, False, personne=False), lambda sha: apercus.start_preview(sha, personne=False))
 
 
 def main():

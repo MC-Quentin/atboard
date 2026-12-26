@@ -2,18 +2,23 @@
 
   À l'adresse de l'app (`origine="app"` : la session, l'origine de l'app, le passage par nginx) ; au propriétaire seul :
     GET  /__vue/lab/sonde.js        la sonde ; vide pour un autre compte
-    GET  /__vue/lab/mission?page=   la mesure qui attend un appareil, ou null
+    GET  /__vue/lab/mission?page=&suite=1   la mesure qui attend un appareil sur la version qu'il regarde, ou null ; jusqu'à quand il est prêt à
+                                    mesurer ; où aller si une demande attend une autre version
     POST /__vue/lab/prendre         {"id"} : cet appareil la commence ; rend son jeton
     POST /__vue/lab/etape           {"jeton", "passage"} : où il en est ; 409 si elle a été arrêtée
-    POST /__vue/lab/releve          {"jeton", …} : le relevé, une fois
-    POST /__vue/lab/renoncer        {"id" ou "jeton", "raison"}
+    POST /__vue/lab/releve          {"jeton", …} : le relevé, une fois ; rend le jeton de l'étape suivante d'une suite, ou null
+    POST /__vue/lab/renoncer        {"id" ou "jeton", "raison"} : de même
+    POST /__vue/lab/fini            {} : cet appareil n'est plus prêt à mesurer. Il ne peut pas le devenir d'ici
   À l'adresse de la page (`origine="page"` : la session ; en écriture, l'origine et le propriétaire) ; au propriétaire seul, lecture comprise :
     GET  /__versions/lab/etat       les cibles, les scénarios, ce qui est en cours, les derniers relevés
     GET  /__versions/lab/suivi      ce qui est en cours, et rien d'autre
+    GET  /__versions/lab/demandes   la file des pages, et si cet appareil est prêt à mesurer
     GET  /__versions/lab/releve/<relevé>            un relevé, ce qu'il dit, son écart avec sa référence, et ceux d'avant lui
     GET  /__versions/lab/comparer/<avant>/<après>
     POST /__versions/lab/mesurer    {"cible", "scenario"} : des noms déclarés, jamais une commande
-    POST /__versions/lab/arreter    {}
+    POST /__versions/lab/arreter    {"id"} : cette demande ; sans lui, la mesure en cours
+    POST /__versions/lab/pret       {"arreter"} : cet appareil est prêt à mesurer, pour la durée des réglages ; ou il ne l'est plus
+    POST /__versions/lab/ouvrir     {"id"} : ce navigateur regarde la version de cette demande (sans `id`, de la première) ; 202 tant qu'elle se prépare
     POST /__versions/lab/reference  {"releve", "retirer"}
     POST /__versions/lab/effacer    {"releve"}
 """
@@ -22,7 +27,7 @@ import json
 import os
 import urllib.parse
 
-from atboard.lab import cibles, comparer, metriques, missions, programme, recevoir, releves
+from atboard.lab import accord, cibles, comparer, metriques, missions, programme, recevoir, releves, visee
 from atboard.lab.metriques import PAGE
 from atboard.socle import modules, reglages
 
@@ -31,13 +36,14 @@ SONDE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "sonde.js")
 RESERVE = (403, {"erreur": "réservé au compte du propriétaire"})
 INCONNU = (404, {"erreur": "inconnu"})
 MONTRES, SERIE = 60, 20  # les relevés de la liste ; ceux d'une courbe
-_lancer = None  # versions/lancer.py : le Lab ne dépend pas du service qui le sert
+_lancer = _choisir = _preparer = None  # versions/ : le Lab ne dépend pas du service qui le sert
 
 
-def brancher(lancer):
-    """`lancer(unité, *arguments)` : lance la commande de l'outil dans une unité à elle, et rend l'erreur ou None."""
-    global _lancer
-    _lancer = lancer
+def brancher(lancer, choisir=None, preparer=None):
+    """`lancer(unité, *arguments)` : lance la commande de l'outil dans une unité à elle, et rend l'erreur ou None. `choisir(sha)` : (cookie, erreur)
+    pour que ce navigateur regarde l'aperçu de ce commit ; `preparer(sha)` : (sha, erreur). Les deux sont ceux de « Voir » (versions/apercus.py)."""
+    global _lancer, _choisir, _preparer
+    _lancer, _choisir, _preparer = lancer, choisir, preparer
     for methode, app, ici in (("GET", app_lire, lire), ("POST", app_ecrire, ecrire)):
         modules.route(methode, APP, app, origine="app")
         modules.route(methode, ICI, ici)
@@ -55,8 +61,15 @@ def app_lire(handler, adresse):
                 texte = f.read()
         return handler.send(200, texte, "text/javascript; charset=utf-8")
     if quoi == "mission":
-        page = (urllib.parse.parse_qs(handler.path.partition("?")[2]).get("page") or ["/"])[0]
-        return handler.send(200, {"mission": missions.proposer(page[:400]) if handler.proprietaire else None})
+        dit = urllib.parse.parse_qs(handler.path.partition("?")[2])
+        page, neuve = (dit.get("page") or ["/"])[0][:400], "suite" in dit
+        if not handler.proprietaire:
+            return handler.send(200, {"mission": None})
+        mission = missions.proposer(page, handler.vue, neuve)
+        if not neuve:  # la sonde d'une version d'avant, dans une page restée ouverte
+            return handler.send(200, {"mission": mission})
+        ailleurs = missions.page_du_lab(suite=True) if not mission and missions.ailleurs(handler.vue) else None
+        return handler.send(200, {"mission": mission, "pret": accord.vaut(handler.headers.get("Cookie")), "ailleurs": ailleurs})
     return handler.send(*INCONNU)
 
 
@@ -90,20 +103,38 @@ def app_ecrire(handler, adresse):
             missions.avancer(mot("jeton"), handler.vue, data.get("passage"))
             return handler.send(200, {"continuer": True})
         if quoi == "releve":
-            return handler.send(200, {"releve": missions.rendre(mot("jeton"), handler.vue, data)["id"]})
+            releve, suivant = missions.rendre(mot("jeton"), handler.vue, data)
+            return handler.send(200, {"releve": releve and releve["id"], "suivant": suivant})
         if quoi == "renoncer":
-            missions.renoncer(handler.vue, mot("raison"), mot("id"), mot("jeton"))
+            suivant = missions.renoncer(handler.vue, mot("raison"), mot("id"), mot("jeton"))
+            if mot("raison") in ("refus", "arret"):  # il a dit non : la demande suivante ne part pas toute seule
+                _plus_pret(handler)
+            return handler.send(200, {"etat": "fini", "suivant": suivant})
+        if quoi == "fini":
+            _plus_pret(handler)
             return handler.send(200, {"etat": "fini"})
     except missions.Refus as exc:
         return handler.send(409, {"erreur": str(exc)})
     return handler.send(*INCONNU)
 
 
+def _plus_pret(handler):
+    if accord.vaut(handler.headers.get("Cookie")):
+        accord.reprendre()
+
+
 # ── Depuis la page ─────────────────────────────────────────────────────────────────────────────
 
 
+def demandes(handler):
+    """La file, et ce que cet appareil a accordé. `autre` : un autre appareil est prêt."""
+    file = [{**missions.publique(d), "rang": k, "apercu": visee.apercu(d["vise"]["commit"])["etat"] if d["vise"] and d["vise"]["vue"] == visee.APERCU else None} for k, d in enumerate(missions.actives(), 1)]
+    pret, tenu = accord.vaut(handler.headers.get("Cookie")), accord.constater()
+    return {"demandes": file, "pret": pret, "autre": bool(tenu and not pret), "minutes": accord.minutes()}
+
+
 def suivi():
-    return {"machine": programme.constater(), "mission": missions.publique(missions.constater())}
+    return {"machine": programme.constater(), "mission": missions.publique(missions.courante())}
 
 
 def resume(releve):
@@ -151,8 +182,10 @@ def lire(handler, adresse):
     if not handler.proprietaire:
         return handler.send(*RESERVE)
     quoi = adresse[len(ICI):]
+    if quoi == "demandes":
+        return handler.send(200, demandes(handler))
     if quoi in ("etat", "suivi"):
-        return handler.send(200, etat() if quoi == "etat" else suivi())
+        return handler.send(200, {**(etat() if quoi == "etat" else suivi()), **demandes(handler)})
     genre, *noms = quoi.split("/")
     try:
         if genre == "releve" and len(noms) == 1:
@@ -170,12 +203,34 @@ def demarrer(nom, voulu):
     cible, scenario = cibles.choisir(nom, voulu)
     protocole = cibles.protocole(scenario)
     if cible.genre == PAGE:
-        return {"mission": missions.publique(missions.demander(cible, scenario, protocole)), "ouvrir": missions.adresse(cible)}
+        return {"mission": missions.publique(missions.demander(cible, [{"scenario": scenario.nom, "protocole": protocole}])), "ouvrir": missions.adresse(cible)}
     programme.annoncer(cible, scenario, protocole)
     if erreur := _lancer(f"{reglages.PREFIXE}-lab", "lab", "mesurer", cible.nom, "--scenario", scenario.nom):
         programme.rater(erreur)
         raise RuntimeError(erreur)
     return {"machine": programme.constater()}
+
+
+def ouvrir(handler, ident):
+    """Mène ce navigateur à la version d'une demande, comme « Voir » : le même choix, les mêmes limites. Rien d'autre qu'une demande de la file
+    ne s'ouvre d'ici."""
+    d, cible = missions.a_ouvrir(ident)
+    if not d["vise"]:
+        return handler.send(200, {"id": d["id"], "ouvrir": missions.adresse(cible)})
+    if d["vise"]["vue"] == visee.MAIN:
+        return handler.send(200, {"id": d["id"], "ouvrir": f"{reglages.APP_SERVIE}/__vue/main"})
+    commit = d["vise"]["commit"]
+    vu = visee.apercu(commit)
+    if vu["etat"] == "pret":
+        cookie, erreur = _choisir(commit)
+        if erreur:
+            raise RuntimeError(erreur)
+        return handler.send(200, {"id": d["id"], "ouvrir": missions.adresse(cible)}, extra={"Set-Cookie": cookie})
+    if vu["etat"] != "preparation":
+        _, erreur = _preparer(commit)
+        if erreur:
+            raise RuntimeError(f"l'aperçu ne se prépare pas : {erreur}")
+    return handler.send(202, {"id": d["id"], "etat": "preparation", "etape": vu.get("etape") or ""})
 
 
 def ecrire(handler, adresse):
@@ -187,8 +242,16 @@ def ecrire(handler, adresse):
         if quoi == "mesurer":
             return handler.send(202, demarrer(mot("cible"), mot("scenario")))
         if quoi == "arreter":
-            faits = [missions.arreter(), programme.arreter()]
+            faits = [missions.arreter(mot("id"))] if mot("id") else [missions.arreter(), programme.arreter()]
             return handler.send(200, suivi()) if any(faits) else handler.send(409, {"erreur": "aucune mesure en cours"})
+        if quoi == "pret":
+            if data.get("arreter") is True:
+                accord.reprendre()
+                return handler.send(200, {"pret": None})
+            cookie = accord.donner()
+            return handler.send(200, {"pret": accord.constater()["jusqu"]}, extra={"Set-Cookie": cookie})
+        if quoi == "ouvrir":
+            return ouvrir(handler, mot("id"))
         if quoi == "reference":
             releves.poser_reference(releves.trouver(mot("releve")), retirer=data.get("retirer") is True)
             return handler.send(200, {"references": releves.references()})
@@ -198,7 +261,7 @@ def ecrire(handler, adresse):
                 releves.poser_reference(releve, retirer=True)
             releves.effacer(releve["id"])
             return handler.send(200, {"etat": "efface"})
-    except programme.Occupee as exc:
+    except (programme.Occupee, missions.Refus) as exc:
         return handler.send(409, {"erreur": str(exc)})
     except RuntimeError as exc:
         return handler.send(400, {"erreur": str(exc)[:300]})

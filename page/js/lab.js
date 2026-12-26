@@ -3,8 +3,10 @@
 import { proposer, renderAgents } from './bandeau.js';
 import { $, busy, esc, fail, toast } from './base.js';
 import { proprio } from './branches.js';
+import { D } from './etat.js';
 import { openSheet } from './fiche.js';
 import { montrerPoint } from './labcourbe.js';
+import { enchainer, enFile, fileHtml, fini, installer, poserFile, pret, retirer, surChange, viser } from './labfile.js';
 import { comparaisonHtml, quand, releveHtml } from './labreleve.js';
 import { seul } from './machine.js';
 import { attendre, refaire } from './parametres.js';
@@ -18,7 +20,7 @@ let E = null, R = null, relue = 0; // ce que dit le service ; le relevé ouvert 
 let cible = '', scenario = '', minuteur = null, suivie = '', ouvertes = new Set(); // suivie : la mesure lancée d'ici, dont le relevé s'ouvrira seul
 
 const ouverte = (id) => { const x = $(id); return x && !$('#sheet-root').hidden ? x : null; };
-const actives = () => (E ? [E.mission, E.machine].filter((m) => m && ACTIFS.includes(m.etat)) : []);
+const actives = () => (E ? [E.mission, E.machine].filter((m) => m && ACTIFS.includes(m.etat) && !m.vise) : []); // celles qui visent une version : labfile.js
 const titreCible = (nom) => (E.cibles.find((c) => c.nom === nom) || { titre: nom }).titre;
 const titreScenario = (nom) => (E.scenarios[nom] || { titre: nom }).titre;
 const accroche = (r) => [titreCible(r.cible), titreScenario(r.scenario).toLowerCase()].join(', ');
@@ -46,17 +48,20 @@ function choixHtml() {
     <div class="actions"><button class="btn" data-lab="mesurer">Lancer</button></div>`;
 }
 
+const versionDe = ({ version: v }) => (v && v.commit ? `${v.vue === 'apercu' ? 'aperçu' : 'main'} ${v.commit.slice(0, 7)}` : '');
+
 function passeeHtml(r) {
   const avis = r.surveiller ? `<span class="chip wait">${r.surveiller} à surveiller</span>` : r.va ? '<span class="chip ok">va bien</span>' : '';
   const reference = Object.values(E.references).includes(r.id) ? '<span class="chip acc">référence</span>' : '';
-  return `<li><button data-lab="ouvrir" data-id="${esc(r.id)}"><b>${esc(accroche(r))}</b><small>${esc([quand(r.t), r.nom, r.etiquette].filter(Boolean).join(' · '))}</small>${avis || reference ? `<span class="chips">${avis}${reference}</span>` : ''}</button></li>`;
+  return `<li><button data-lab="ouvrir" data-id="${esc(r.id)}"><b>${esc(accroche(r))}</b><small>${esc([quand(r.t), r.nom, versionDe(r), r.etiquette].filter(Boolean).join(' · '))}</small>${avis || reference ? `<span class="chips">${avis}${reference}</span>` : ''}</button></li>`;
 }
 
 function dessiner() {
   const corps = ouverte('#lab-accueil');
   if (!corps) return;
   const vives = actives(), rates = [E.mission, E.machine].filter((m) => m && m.erreur && !vives.includes(m) && cleDe(m) === suivie);
-  const h = `${vives.map(enCours).join('')}${rates.map((m) => `<p class="prudence"><b>Pas de relevé</b> : ${esc(m.erreur)}.</p>`).join('')}${vives.length ? '' : choixHtml()}
+  const file = E.cibles.some((c) => c.genre === 'page') ? fileHtml(vives.includes(E.mission) ? E.mission.id : '') : '', devant = enFile().some((d) => d.vise);
+  const h = `${devant ? file : ''}${vives.map(enCours).join('')}${rates.map((m) => `<p class="prudence"><b>Pas de relevé</b> : ${esc(m.erreur)}.</p>`).join('')}${vives.length ? '' : choixHtml()}${devant ? '' : file}
     <section class="bloc"><h4>Relevés</h4>${E.releves.length ? `<ul class="passees">${E.releves.map(passeeHtml).join('')}</ul>` : '<p class="note">Aucun pour l\'instant.</p>'}</section>`;
   if (h !== dessiner.html) refaire(corps, dessiner.html = h);
 }
@@ -66,7 +71,7 @@ const cleDe = (m) => m.id || `${m.cible}/${m.scenario}`; // une page a un numér
 async function charger() {
   relue = Date.now();
   const r = await api('lab/etat').catch(() => null);
-  if (r && r.ok) { E = r.body; renderAgents(); }
+  if (r && r.ok) { E = r.body; poserFile(E); renderAgents(); }
   else if (ouverte('#lab-accueil')) fail(`Le Lab ne répond pas : ${(r && r.body.erreur) || 'service injoignable'}`);
   return !!(r && r.ok);
 }
@@ -74,15 +79,19 @@ async function charger() {
 // Rien ne se demande si la fenêtre est fermée, ou si rien n'est en cours.
 async function suivre() {
   clearTimeout(minuteur);
-  if (!ouverte('#lab-accueil') || !actives().length) return;
+  minuteur = null;
+  const enCause = () => [...actives().map(cleDe), ...enFile().map((d) => d.id)];
+  if (!ouverte('#lab-accueil') || !enCause().length) return;
+  minuteur = -1; // une seule boucle, même quand labfile.js apprend une demande pendant celle-ci
   const r = document.hidden ? null : await api('lab/suivi').catch(() => null);
   if (r && r.ok) {
-    const finies = actives();
+    const avant = enCause();
     Object.assign(E, r.body);
-    if (finies.some((m) => !actives().some((x) => cleDe(x) === cleDe(m)))) {
+    poserFile(r.body);
+    if (avant.some((x) => !enCause().includes(x))) {
       const rendue = [E.mission, E.machine].find((m) => m && m.releve && cleDe(m) === suivie);
       await charger();
-      if (rendue && ouverte('#lab-accueil')) { suivie = ''; return ouvrir(rendue.releve); }
+      if (rendue && ouverte('#lab-accueil')) { suivie = ''; minuteur = null; return ouvrir(rendue.releve); }
     }
     dessiner();
   }
@@ -167,7 +176,7 @@ function tuile() {
 
 // ── Dans la page ──────────────────────────────────────────────────────────────
 
-const GESTES = { accueil, mesurer, arreter, reference, effacer, ouvrir: (b) => ouvrir(b.dataset.id), point: montrerPoint };
+const GESTES = { viser, retirer, pret, fini, accueil, mesurer, arreter, reference, effacer, ouvrir: (b) => ouvrir(b.dataset.id), point: montrerPoint };
 document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-lab]');
   if (b) GESTES[b.dataset.lab](b);
@@ -188,4 +197,19 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) suiv
 const styles = Object.assign(document.createElement('link'), { rel: 'stylesheet', href: new URL('../styles/lab.css', import.meta.url) });
 styles.addEventListener('load', () => $('#reglages').insertAdjacentHTML('afterend', `<button class="icon-btn" id="lab" data-lab="accueil" aria-label="Lab : mesurer ce que consomme le projet" title="Lab">${FIOLE}</button>`));
 document.head.append(styles);
+
+installer();
+surChange(() => { if (E && ouverte('#lab-accueil')) { dessiner(); if (!minuteur) suivre(); } });
+
+// `#lab` ouvre la fenêtre : l'adresse que donne un agent. `#lab=suite` : un appareil prêt revient de l'app, la demande suivante s'ouvre.
+async function suivreAdresse() {
+  const [, suite] = /^#lab(=suite)?$/.exec(location.hash) || [null, null];
+  if (suite === null) return;
+  if (!D) { setTimeout(suivreAdresse, 500); return; } // la page se charge encore, ou il faut d'abord se connecter
+  history.replaceState(null, '', location.pathname + location.search);
+  await accueil();
+  if (suite) enchainer();
+}
+window.addEventListener('hashchange', suivreAdresse);
+suivreAdresse();
 proposer('lab', { de: 'Lab', nom: 'Dernier relevé', large: true, reservee: true, icone: FIOLE, tuile, relire });

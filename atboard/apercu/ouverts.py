@@ -324,18 +324,18 @@ def _faire_place():
         ouverts.remove(cede)
 
 
-def _regarde(x, personne):
+def _regarde(x, personne, pendant=RECENT):
     x["regarde"] = time.time()
     if personne:
-        x["personne"] = x["regarde"]
+        x["personne"] = max(x.get("personne") or 0, x["regarde"] - RECENT + pendant)
 
 
-def regarder(sha, personne=False):
-    """Quelqu'un ouvre cet aperçu. Faux s'il vient d'être fermé."""
+def regarder(sha, personne=False, pendant=RECENT):
+    """Quelqu'un ouvre cet aperçu ; il ne cède pas sa place `pendant` ce temps. Faux s'il vient d'être fermé."""
     with _changer() as state:
         x = state["apercus"].get(sha)
         if x:
-            _regarde(x, personne)
+            _regarde(x, personne, pendant)
         return bool(x)
 
 

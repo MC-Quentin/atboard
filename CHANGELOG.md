@@ -5,6 +5,17 @@ l'étiquette `vX.Y.Z` que pose la publication d'une version ; le fichier `VERSIO
 
 ## À venir
 
+- Lab : un agent mesure sa propre version. Lancé dans le worktree d'une tâche, `atboard lab mesurer app` vise le commit de cette tâche, prépare
+  son aperçu, et ne se propose qu'au navigateur qui le regarde ; `--main` vise main. Un commit pas poussé est refusé, avec quoi faire.
+- Lab : `atboard lab suite` joue plusieurs scénarios courts en une demande et un accord, trois minutes au plus par version ; `--comparer` la joue
+  sur main et sur la tâche, sur le même appareil, et rend le verdict. `[lab] suite` choisit les scénarios, un module y ajoute les siens
+  (`suite=True`).
+- Lab : les demandes des agents font la queue au lieu d'être refusées. Elles se voient en tête de page ; « Ouvrir » mène l'appareil à la bonne
+  version. « Cet appareil est prêt à mesurer » les enchaîne pendant une heure (`[lab] accord`) sans autre toucher. Allumé, le Lab est dit aux
+  agents dans la consigne de chaque tâche. Une app déjà branchée n'a rien à changer.
+
+## 0.6.0 — 2026-12-25
+
 - **Discord ne sonne plus que pour toi, et change de comportement sur toutes les installations.** Trois niveaux, un par genre de message
   (`[discord.niveaux]`). Sonnent : une PR prête à décider, la question ou l'autorisation d'un agent. Vont au prochain point du matin ou
   bilan du soir : une PR fusionnée ou fermée, une relecture rendue, une livraison. Ne se disent plus : une tâche lancée ou reprise, une PR
@@ -20,10 +31,16 @@ l'étiquette `vX.Y.Z` que pose la publication d'une version ; le fichier `VERSIO
 - `#tache=<texte encodé>`, au bout de l'adresse de la page, ouvre « + Tâche » avec ce texte. Rien ne part avant que tu n'envoies.
 - `/traitements.json` dit ce qui t'attend (`a_decider`), le plus ancien d'abord, sans jamais le texte d'une question. Il se lit sans session.
   Une mise à jour simplement possible n'y est pas : une liste vide veut dire « rien à faire ».
+
+## 0.5.0 — 2026-12-25
+
 - Le Lab, facultatif (`[lab] actif`) : de courtes mesures de ce que consomme une page de ton app, dans ton navigateur, ou un service, un
   conteneur, des processus, une commande de la machine. `atboard lab` mesure, compare deux relevés, et ne dit « mieux » ou « moins bien »
   que si l'écart dépasse le bruit. Une mesure qui manque s'écrit « absent », avec la raison. Dans la page, une fenêtre lance, suit, compare
   et montre l'évolution ; le « + » de la bande y ajoute le dernier relevé. Le guide : `docs/lab.md`.
+
+## 0.4.0 — 2026-12-25
+
 - « Mettre à jour » marche aussi quand le dépôt du projet fixe la version d'Atboard : il y prépare une PR, avec les nouveautés des versions
   franchies, et le volet « Version » la suit jusqu'à l'installation. Si sa CI échoue, « Confier à un agent » la fait corriger sur place. À
   allumer : `[outil] fichier_version`.
@@ -35,6 +52,9 @@ l'étiquette `vX.Y.Z` que pose la publication d'une version ; le fichier `VERSIO
 - Les comptes et la machine tiennent dans une bande qui défile de côté, avec une dernière case « + » : elle ajoute une visualisation, en
   change l'ordre ou en retire une. Neuves : la charge de la machine sur 24 heures (processeur et mémoire), les limites d'un compte en jauges, sa
   consommation des quatorze derniers jours. « Organiser » place la bande entière ; un ordre donné aux anciens carrés est à refaire dans le « + ».
+
+## 0.3.5 — 2026-12-24
+
 - Un projet, une adresse, une page : le nom du projet, dans l'en-tête, n'est plus un menu. Une page ne propose ni ne liste un projet qui a
   sa propre adresse, même avec une session ; `?projet=` répond la même chose qu'il existe ou non. Un projet montré dans la page d'un autre
   (`[page] chez`) s'ouvre depuis « Réglages », « Projets ».

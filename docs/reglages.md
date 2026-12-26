@@ -314,6 +314,9 @@ son démarrage.
 - `duree` (défaut `15`) : les secondes d'un passage, de 10 à 60.
 - `passages` (défaut `3`) : combien, au plus 9.
 - `garder` (défaut `200`) : les relevés gardés, les plus récents ; les références restent toujours.
+- `suite` (défaut `[]`) : les scénarios que joue `atboard lab suite`, dans l'ordre : `["chargement", "repos", "defilement"]`. Vide : au
+  chargement, au repos, puis ceux que les modules du projet y mettent (`suite=True`). La suite tient toujours en trois minutes environ.
+- `accord` (défaut `60`) : les minutes que dure « Cet appareil est prêt à mesurer », de 5 à 480.
 - `cibles` (défaut `{}`) : ce qui se mesure sur la machine, une table `[lab.cibles.<nom>]` par cible. `titre` : son nom dans la page
   (celui de la table, sinon). `genre`, et ce qui la désigne :
 

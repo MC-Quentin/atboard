@@ -241,6 +241,8 @@ domaine = "example.org"       # la page est TOUJOURS à https://dev.<domaine> ; 
 #duree = 15                   # les secondes d'un passage, de 10 à 60
 #passages = 3                 # au plus 9
 #garder = 200                 # les relevés gardés, en plus des références
+#suite = []                   # les scénarios de `atboard lab suite` ; vide : au chargement, au repos, et ceux que tes modules y mettent
+#accord = 60                  # les minutes que dure « Cet appareil est prêt à mesurer », de 5 à 480
 # Ce qui se mesure sur la machine, une table par cible : [lab.cibles.api], genre = "service", unite = "mon-api.service".
 #cibles = {}
 # Ce que le projet ne veut pas dépasser : { "memoire" = 500, "api.repos.processeur" = 5 }.
