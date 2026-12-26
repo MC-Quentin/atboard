@@ -16,9 +16,10 @@ from atboard.pr import github, regles, rendu
 from atboard.socle import reglages
 from atboard.taches import lancement, menage
 from atboard.versions import apercus, echanges, fusion, gardees, mot_de_passe, publication
-from installation import prerequis, rendre
+from installation import exemple, prerequis, rendre
 from tests import OUTIL, test_sans_pr
 from tests.aides import TETE
+from tests.test_reglages import lance
 
 DIT = ("import json; from atboard.socle import reglages as r; from installation import rendre; "
        "print(json.dumps({**{n: getattr(r, n) for n in ('HOTE', 'ORIGIN', 'ADRESSE_PAGE', 'ACCES_JOURS', 'FUSION', 'MENAGE_JOURS', 'CONSIGNES')}, "
@@ -80,6 +81,23 @@ class Heures(unittest.TestCase):
         with mock.patch.dict(reglages.HORAIRES, menage="25:00"), mock.patch.object(prerequis, "_programmes", lambda m: []), mock.patch.object(prerequis, "_agents", lambda m: []), \
                 mock.patch.object(prerequis, "_depot", lambda m: []), mock.patch.object(prerequis, "_voisines", lambda m: []):  # fmt: skip
             self.assertIn(prerequis.BLOQUE, [niveau for niveau, texte in prerequis.verifier(mock.Mock()) if "[horaires] menage" in texte])
+
+
+class Refuses(unittest.TestCase):
+    def test_ce_qui_ne_se_lit_pas_arrete_l_installation_avant_tout(self):
+        """Lu seulement en route, un tel réglage laisserait la machine à moitié changée ; un chemin relatif ne mènerait nulle part."""
+        for nom, faux, dit in (("MEMOIRE_AGENTS", "101%", "`[charge] memoire` : « 101% »"), *((nom, faux, f"{quoi} : « {faux} » n'est pas un chemin absolu") for nom, quoi in prerequis.ABSOLUS.items() for faux in ("a/moi", ""))):
+            with mock.patch.object(reglages, nom, faux), mock.patch.object(prerequis, "_programmes", lambda m: []), mock.patch.object(prerequis, "_agents", lambda m: []), \
+                    mock.patch.object(prerequis, "_depot", lambda m: []), mock.patch.object(prerequis, "_voisines", lambda m: []):  # fmt: skip
+                self.assertEqual([niveau for niveau, texte in prerequis.verifier(mock.Mock()) if dit in texte], [prerequis.BLOQUE], dit)
+
+    def test_aucun_chemin_relatif_n_y_echappe(self):
+        """Chacun de `[chemins]`, tel qu'il s'écrit dans le fichier : un réglage neuf aussi."""
+        dit = ("from unittest import mock; from installation import prerequis as p\nfor nom in ('_programmes', '_agents', '_depot', '_voisines', '_porte'): setattr(p, nom, lambda *_: [])\n"
+               "print(*(texte for niveau, texte in p.verifier(mock.Mock()) if niveau == p.BLOQUE), sep='\\n')")  # fmt: skip
+        for cle in exemple.complet()["chemins"]:
+            fait = lance(dit, f'[projet]\ndepot = "/srv/projet"\n[chemins]\n{cle} = "a/moi"\n')
+            self.assertRegex(fait.stdout, rf"(?m)^`\[chemins\] {cle}` : « a/moi", fait.stderr)
 
 
 class CeQuiSeDitAuxAgents(unittest.TestCase):

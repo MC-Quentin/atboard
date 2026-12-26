@@ -28,8 +28,9 @@ def disponibles():
 
 
 def defaut():
-    """Le relecteur pris sans choix : le premier qui peut relire ici, dans l'ordre des réglages (`[relecture] relecteur` d'abord)."""
-    return next(iter(disponibles()), reglages.COMPTE_DEFAUT)
+    """Le relecteur pris sans choix : le premier qui peut relire ici, dans l'ordre des réglages (`[relecture] relecteur` d'abord) ; à défaut, le
+    premier de ceux dont le programme manque. « » : aucun compte de l'installation ne sait relire (un agent déclaré sans sa ligne `relire`)."""
+    return next(iter(disponibles() or reglages.RELECTEURS), "")
 
 
 def fin_de_quota(texte):

@@ -124,8 +124,9 @@ Ce qui se lit **sans session**, depuis les réseaux autorisés seulement :
 - ses réglages d'affichage (`js/installation.js`) : la version de l'outil, le nom du projet et de la machine, les
   noms des comptes et de leurs abonnements, leurs modèles, ce qui est branché ;
 - ce qui tourne sur la machine (`/traitements.json`) : les tâches en cours par leur nom et leur titre, la mémoire,
-  la charge des dernières 24 heures, les traitements. Le relevé vaut pour toute la machine : une session d'agent ouverte pour un autre projet y paraît sous
-  son nom. S'y ajoute ce qui t'attend : le titre des PR à décider et des tâches dont l'agent a une question, jamais la question.
+  la charge des dernières 24 heures, les traitements. Le relevé vaut pour toute la machine : une session d'agent ouverte
+  pour un autre projet y paraît sous son nom, et un traitement lourd sous son libellé. S'y ajoute ce qui t'attend : le
+  titre des PR à décider et des tâches dont l'agent a une question, jamais la question.
   Le texte des consignes et des conversations n'y est pas. Mais le nom d'une tâche lancée sans
   titre résume sa consigne, ou en reprend les premiers mots : donne un titre quand son sujet ne doit pas se lire ainsi.
 

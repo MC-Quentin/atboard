@@ -36,7 +36,7 @@ def lire_finis():
         resultat = None if code is None else "ok" if code == 0 else "memoire" if code in (75, 137) else "coupe" if code >= 128 else "echec"
         if code == 5 and genre == "tests":  # aucun test n'a tourné (le code de pytest quand il n'en trouve aucun)
             resultat = "vide"
-        path = rattachement.dossier_de(x.get("dossier")) or reglages.MAIN
+        path = rattachement.dossier_de(x.get("dossier"))  # None : hors de ce projet
         out.append({"genre": genre, "nom": nom, "ou": "machine", "debut": int(debut), "fin": int(fin),
                     "duree_s": round(fin - debut), "resultat": resultat, "dossier": path, "pid": x.get("pid")})  # fmt: skip
     return out
@@ -62,9 +62,9 @@ def juger(lignes, connues, now):
 
 
 def _notee(pid, debut):
-    """Sa ligne est-elle déjà au journal ? À sa date, à la seconde ; là où plusieurs tournent à la fois, à son numéro aussi."""
-    seul = reglages.LOURDS == 1
-    return any(abs(x["debut"] - int(debut)) <= 1 and (seul or x["pid"] in (pid, None)) for x in lire_finis()[: 10 * reglages.LOURDS])
+    """Sa ligne est-elle déjà au journal ? À sa date, à la seconde, ET à son numéro : deux commandes courtes finissent dans la même seconde,
+    même avec une seule place, et l'échec de l'une ne se perd pas derrière la réussite de l'autre."""
+    return any(abs(x["debut"] - int(debut)) <= 1 and str(x["pid"]) in (str(pid), "None") for x in lire_finis()[: 10 * reglages.LOURDS])
 
 
 def noter(pid, debut, quoi, path, code=None):

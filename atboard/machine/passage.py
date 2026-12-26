@@ -54,22 +54,32 @@ def _dire_l_attente(places):
     print(f"En attente de son tour, {len(places)} à la fois ici{' : ' + ', '.join(noms) if noms else ''}.", file=sys.stderr, flush=True)
 
 
+def _a_son_tour(places):
+    """(fichier du verrou tenu, son annonce) d'une place parmi plusieurs. Un seul cherche, celui qui tient la file : les autres attendent
+    derrière lui, et qui arrive passe par elle AVANT de regarder s'il y a une place, sinon il la prendrait devant eux."""
+    with _verrou(lourdes.file_d_attente()) as file:
+        try:
+            fcntl.flock(file, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            pris = _libre(places)
+        except BlockingIOError:
+            pris = None
+        if not pris:
+            _dire_l_attente(places)
+            fcntl.flock(file, fcntl.LOCK_EX)
+            while not (pris := _libre(places)):
+                time.sleep(PAS)
+        return pris
+
+
 @contextlib.contextmanager
 def place():
     """Une place, tenue jusqu'à la sortie ; rend le fichier où s'annoncer. Le noyau range ceux qui attendent : la page les voit."""
     places = lourdes.places()
-    pris = _libre(places)
-    if not pris:
+    pris = _libre(places) if len(places) == 1 else _a_son_tour(places)
+    if not pris:  # une seule place : son verrou est la file, que suivent aussi les scripts qui n'en connaissent pas d'autre
         _dire_l_attente(places)
-        if len(places) == 1:
-            f = _verrou(places[0][0])
-            fcntl.flock(f, fcntl.LOCK_EX)
-            pris = f, places[0][1]
-        else:  # un seul cherche, les autres attendent derrière lui : aucun ne passe devant
-            with _verrou(lourdes.file_d_attente()) as file:
-                fcntl.flock(file, fcntl.LOCK_EX)
-                while not (pris := _libre(places)):
-                    time.sleep(PAS)
+        pris = _verrou(places[0][0]), places[0][1]
+        fcntl.flock(pris[0], fcntl.LOCK_EX)
     with pris[0]:
         yield pris[1]
 

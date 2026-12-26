@@ -10,10 +10,10 @@
 # préfixe « atboard » et un outil qui tourne sous root (/root). Une valeur du mauvais type est ignorée : le réglage
 # garde alors sa valeur par défaut. Aucun identifiant de connexion ne s'écrit dans ce fichier.
 
-# Le préfixe de l'installation : le nom que portent ses unités systemd (atboard-versions.service…), ses dossiers d'état
-# et ses verrous. Un second projet sur la même machine a son fichier à lui et un AUTRE préfixe (une minuscule, puis des
-# minuscules, des chiffres ou des tirets) : les deux installations ne partagent alors rien. Il lui faut aussi sa
-# commande : `[outils] commande` ; et, sans domaine à lui, il se montre dans la page du premier : `[page] chez`.
+# Le préfixe de l'installation : le nom que portent ses unités systemd (atboard-versions.service…) et ses dossiers d'état.
+# Un second projet sur la même machine a son fichier à lui et un AUTRE préfixe (une minuscule, puis des minuscules, des
+# chiffres ou des tirets) : les deux installations n'ont alors en commun que ce que la machine porte ([charge]). Il lui faut
+# aussi sa commande : `[outils] commande` ; et, sans domaine à lui, il se montre dans la page du premier : `[page] chez`.
 #prefixe = "atboard"
 
 [projet]
@@ -24,7 +24,8 @@ domaine = "example.org"       # la page est à https://dev.<domaine> (ou à `[pa
 #worktrees = "/srv/projet-worktrees"
 # « compte/depot » sur GitHub. Vide : `gh` le lit dans l'adresse d'`origin`, et install.sh dit ce qu'il y trouve.
 #github = ""
-# La branche principale du dépôt, d'où partent les tâches et où reviennent leurs PR : "master", "trunk"…
+# La branche principale du dépôt, d'où partent les tâches et où reviennent leurs PR : "master", "trunk"… Elle doit être sur
+# `origin`. Un nom que l'outil ne sait pas suivre l'arrête : il ne se rabat pas sur une autre branche.
 #branche = "main"
 # Où le dépôt écrit ses règles pour les agents : ce qu'une tâche et une relecture lisent d'abord, s'ils y sont.
 #regles = ["AGENTS.md", "CLAUDE.md", "GEMINI.md"]
@@ -116,7 +117,8 @@ connecteur = "claude"
 # 0 : pas de limite.
 #sessions = 0
 # Combien de traitements lourds passent à la fois ; les autres attendent leur tour. C'est `atboard lourd <commande>` qui fait passer un
-# build ou des tests (« atboard lourd npm test ») : dis-le aux agents dans les règles du dépôt. Tous les projets de la machine partagent la file.
+# build ou des tests (« atboard lourd npm test ») : dis-le aux agents dans les règles du dépôt. Tous les projets de la machine partagent la file :
+# s'ils n'en disent pas autant, le plus grand nombre l'emporte.
 #lourds = 1
 # La mémoire de tous les agents ensemble (« 6G », ou une part de la machine : « 75% »). Au-delà, le noyau les ralentit ; un dixième
 # plus haut, il arrête ce qui dépasse. Posée par install.sh. Vide : il ne pose rien.
@@ -344,7 +346,7 @@ connecteur = "claude"
 #rc = "/run/atboard-rc"                           # les serveurs Remote Control, un par compte
 #apercu = "/run/atboard-apercu.json"              # l'état des aperçus
 #apercu_actif = "/run/atboard-apercu-actif"       # un témoin par aperçu servi, que lit nginx
-#verrou = "/run/lock/atboard-heavy.lock"          # le verrou des traitements lourds
-# Deux dossiers de la machine, que le préfixe ne change pas.
+# Ceux-ci sont à la machine : le préfixe ne les change pas.
+#verrou = "/run/lock/atboard-heavy.lock"          # la file des traitements lourds, la même pour tous ses projets
 #relectures = "/var/tmp"                          # où une relecture pose son worktree, le temps de relire
 #docker = "/var/lib/docker"                       # le `data-root` de Docker, lu pour dire ce qui tourne sur la machine

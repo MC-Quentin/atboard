@@ -291,14 +291,20 @@ def mises_a_jour(page, cas):
 
 def plafond(page, cas):
     total = os.sysconf("SC_PHYS_PAGES") * os.sysconf("SC_PAGE_SIZE")
-    pose = int(sh("systemctl", "show", "--property=MemoryHigh", "--value", "agents.slice"))
-    egal("`[charge] memoire` freine les agents à la moitié de la machine", (abs(pose - total // 2) < total // 100, lire("/sys/fs/cgroup/agents.slice/memory.high").strip()), (True, str(pose)))
+    poses = [int(sh("systemctl", "show", f"--property={x}", "--value", "agents.slice")) for x in ("MemoryHigh", "MemoryMax")]
+    egal("`[charge] memoire` freine les agents à la moitié de la machine, et les arrête un dixième plus haut", [abs(pose - total * part // 100) < total // 100 for pose, part in zip(poses, (50, 55), strict=True)], [True, True])
+    egal("le noyau les a pris", [lire(f"/sys/fs/cgroup/agents.slice/memory.{x}").strip() for x in ("high", "max")], [str(pose) for pose in poses])
+
+
+def serveur(compte):
+    """(tourne-t-il, partira-t-il avec la machine) : le serveur de l'app Claude de ce compte, tel que systemd le dit."""
+    return tuple(sh("systemctl", quoi, f"atboard-rc@{compte}.service", code=None) for quoi in ("is-active", "is-enabled"))
 
 
 def serveur_de_l_app(page, cas):
     """Celui des sessions ouvertes depuis l'app Claude, que la page allume et éteint."""
     unite = "atboard-rc@principal.service"
-    etat = lambda: (sh("systemctl", "is-active", unite, code=None), sh("systemctl", "is-enabled", unite, code=None))  # noqa: E731
+    etat = lambda: serveur("principal")  # noqa: E731
     egal("le serveur de l'app tourne", etat(), ("active", "enabled"))
     vu = next(x["serveur"] for x in page.lire("connexions")["comptes"] if x["id"] == "principal")
     egal("la page le montre, avec la mémoire qu'il prend", (vu["voulu"], vu["tourne"], vu["sessions"], vu["memoire"] > 0), (True, True, 0, True))
@@ -311,6 +317,18 @@ def serveur_de_l_app(page, cas):
     verifier(cas)
     page.faire("serveur", 200, compte="principal", voulu=True)
     egal("« Oui » le rallume", etat(), ("active", "enabled"))
+
+
+def compte_renomme(page, cas):
+    """Plus rien, dans la page, ne montre le serveur d'un compte que les réglages n'ont plus : la mise à jour l'éteint."""
+    fichier = f"{REGLAGES}/{cas.nom}.toml"
+    avant = lire(fichier)
+    for ancien, neuf, ecrit in (("principal", "autre", avant.replace("[comptes.principal]", "[comptes.autre]")), ("autre", "principal", avant)):
+        ecrire(fichier, ecrit)
+        dit = installer(cas)
+        egal(f"le compte « {ancien} » devient « {neuf} » : un serveur s'éteint, l'autre s'allume", (serveur(ancien), serveur(neuf)), (("inactive", "disabled"), ("active", "enabled")))
+        egal("l'installation le dit", f"« {ancien} » n'est plus dans les réglages" in dit)
+    verifier(cas)
 
 
 def deux_projets(page, cas):
@@ -326,7 +344,7 @@ def deux_projets(page, cas):
     egal("le premier répond encore", page.demander("/__versions/donnees")[0], 200)
 
 
-A_LUI = {"vibe": (une_session_a_la_fois, mises_a_jour), "claude": (plafond, serveur_de_l_app, deux_projets)}
+A_LUI = {"vibe": (une_session_a_la_fois, mises_a_jour), "claude": (plafond, serveur_de_l_app, compte_renomme, deux_projets)}
 
 
 def monter(cas):

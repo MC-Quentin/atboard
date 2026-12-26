@@ -189,9 +189,16 @@ class GitEtGitHub(Banc):
             self.assertEqual([niveau for niveau, _ in self.jouer("sa préparation", reste=f"[worktree]\n{regle}")], [OK], regle)
         self.assertEqual(self.jouer("sa préparation"), [])  # rien à préparer, rien à dire
 
+    def test_un_chemin_relatif_se_dit_et_l_epreuve_finit(self):
+        """Remonté dossier par dossier, il devient vide, et le reste : la vérification tournait sans fin."""
+        for voulue in ("un worktree", "la place"):
+            self.dit(self.une(voulue, projet='worktrees = "copies"'), ATTENTION, "« copies » n'est pas un chemin absolu")
+        for chemin, attendu in (("/", "/"), (f"{self.t}/pas/encore/la", self.t), (self.t, self.t), ("//nulle/part", "//")):
+            self.assertEqual(epreuves.existant(machine.Machine(), chemin), attendu)
+
     def test_origin_vu_d_un_service(self):
         depot = f"{self.t}/depot"
-        self.dit(self.une("`origin`", projet='branche = "stable"'), ATTENTION, "pas de branche « stable »")
+        self.dit(self.une("`origin`", projet='branche = "stable"'), BLOQUE, "pas de branche « stable »", "git push -u origin stable", "`[projet] branche`")
         self.git("remote", "set-url", "--push", "origin", f"{self.t}/interdit", ici=depot)
         self.dit(self.une("`origin`"), ATTENTION, "n'y pousserait pas", "interdit")
         self.git("remote", "set-url", "origin", "https://x:jeton-secret@127.0.0.1:1/depot.git", ici=depot)
@@ -213,9 +220,20 @@ class LesAgentsEtLaPlace(Banc):
     def test_un_agent_dont_l_interpreteur_n_est_pas_celui_des_services(self):
         self.programme("agent", "#!/usr/bin/env un-node-du-terminal\n")
         self.dit(self.une("les agents"), BLOQUE, "Mon agent ne démarre pas d'un service", "un-node-du-terminal")
-        self.programme("autre", "#!/bin/sh\nexit 2\n")  # il ne connaît pas `--version`, mais il démarre
+        self.programme("autre", "#!/bin/sh\necho 'autre: unrecognized option --version' >&2\nexit 2\n")  # il ne la connaît pas, mais il démarre
         reste = f'[connecteurs.second]\nagent = "L\'autre"\nprogramme = "{self.t}/bin/autre"\ncommencer = ["{{message}}"]\n[comptes.second]\nconnecteur = "second"'
         self.assertEqual([(niveau, texte[:9]) for niveau, texte in self.jouer("les agents", reste=reste)], [(ATTENTION, "Mon agent"), (OK, "L'autre d")])  # un des deux suffit
+
+    def test_un_agent_qui_echoue_n_a_pas_demarre(self):
+        """Une bibliothèque lui manque : il sort avec 1, comme il le fera à chaque tâche."""
+        self.programme("agent", "#!/bin/sh\necho 'Traceback (most recent call last):\n  File \"/x/usage.py\", line 3\nModuleNotFoundError: No module named httpx' >&2\nexit 1\n")
+        self.dit(self.une("les agents"), BLOQUE, "Mon agent ne démarre pas d'un service", "No module named httpx", "à `--version`")
+        refuse = ("usage: agent [-h] message\nagent: error: unrecognized arguments: --version", "agent: usage: agent <message>", "error: unexpected argument '--version' found",
+                  "Error: unknown flag: --version", "flag provided but not defined: -version", "Error: No such option: --version", "option inconnue : --version")  # fmt: skip
+        for code, dit, attendu in (*((2, x, True) for x in refuse), (0, "", True), (0, "2.1.353", True), (1, "", False), (2, "", False), (1, "Error: Cannot find module '/x/usage.js'", False),
+                                   (125, "env: unrecognized option '-S'", False), (127, "usage", False), (-11, "usage", False)):  # fmt: skip
+            self.assertIs(epreuves._demarre(code, "", dit), attendu, (code, dit))
+            self.assertIs(epreuves._demarre(code, dit, ""), attendu, (code, dit))
 
     def test_le_fuseau_des_minuteurs(self):
         self.dit(self.une("les minuteurs", machine='fuseau = "Nulle/Part"'), BLOQUE, "[machine] fuseau", "Failed to parse")
@@ -259,8 +277,8 @@ class DansLInstallation(unittest.TestCase):
 class Verifier(Banc):
     """`install.sh --verifier` et `atboard verifier` : le même programme, avant et après l'installation."""
 
-    def lancer(self, *cmd):
-        self.reglages()
+    def lancer(self, *cmd, **ecrits):
+        self.reglages(**ecrits)
         propre = {k: v for k, v in os.environ.items() if not k.startswith(("ATBOARD_", "GIT_"))}
         return subprocess.run(cmd, cwd=self.t, env={**propre, "PATH": f"{self.t}/bin:{os.environ['PATH']}", "ATBOARD_CONFIG": f"{self.t}/projet.toml"}, capture_output=True, text=True, timeout=120)
 
@@ -278,6 +296,11 @@ class Verifier(Banc):
             self.assertEqual(set(f.read().split()), {"show"})  # à systemd, elle ne demande que ce qu'il sait de la tranche
         self.assertNotIn("Ce qui est en service", fait.stdout)
         self.assertEqual(self.lancer(f"{OUTIL}/install.sh", "--config", f"{self.t}/projet.toml", "--verifier", "--a-blanc").returncode, 2)
+
+    def test_un_plafond_qui_ne_se_lit_pas_est_une_croix(self):
+        fait = self.lancer(sys.executable, "-B", f"{OUTIL}/installation/verifier.py", reste='[charge]\nmemoire = "101%"')
+        siennes = [ligne.strip() for ligne in fait.stdout.splitlines() if "101%" in ligne]
+        self.assertEqual((fait.returncode, len(siennes), siennes[0][:19], "n'a pas pu finir" in fait.stdout), (1, 1, "✗ `[charge] memoire", False), fait.stdout)
 
     def test_apres_les_services_et_les_comptes_comptent(self):
         m = machine.Machine(sortie=(lignes := []).append)

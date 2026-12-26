@@ -217,11 +217,13 @@ class Chargeur(unittest.TestCase):
         self.assertEqual((r["DOMICILE"], r["ESSAI"], r["BRANCHE"], r["ORIGINE"]), ("/root", False, "main", "origin/main"))
 
     def test_des_reglages_essayes_ailleurs_ne_touchent_pas_a_la_page_en_service(self):
-        """Le mot de passe et le jeton de Discord sont à côté des réglages qui les nomment : les mêmes réglages, copiés pour un essai, ont les leurs."""
-        installe, essai = f"{reglages.DOSSIER_CONFIG}/atboard", charger(PROJET)
-        self.assertNotEqual(os.path.dirname(essai["CONFIG"]), reglages.DOSSIER_CONFIG)
-        self.assertEqual([os.path.dirname(essai[x]) for x in ("ACCES_FICHIER", "DISCORD_ENV")], [os.path.dirname(essai["CONFIG"])] * 2)
-        self.assertEqual([charger(None)[x] for x in ("ACCES_FICHIER", "DISCORD_ENV")], [f"{installe}.acces", f"{installe}.discord.env"])
+        """Le mot de passe, ses sessions et le jeton de Discord sont à côté des réglages qui les nomment : les mêmes réglages, copiés pour un essai,
+        ont les leurs, même s'ils disent où est l'état de la page en service."""
+        installe, a_cote = f"{reglages.DOSSIER_CONFIG}/atboard", ("ACCES_FICHIER", "ACCES_SESSIONS", "DISCORD_ENV")
+        for essai in (charger(PROJET), charger(PROJET + '[chemins]\netat = "/var/lib/atboard-taches"\n')):
+            self.assertNotEqual(os.path.dirname(essai["CONFIG"]), reglages.DOSSIER_CONFIG)
+            self.assertEqual([os.path.dirname(essai[x]) for x in a_cote], [os.path.dirname(essai["CONFIG"])] * 3)
+        self.assertEqual([charger(None)[x] for x in a_cote], [f"{installe}.acces", "/var/lib/atboard-taches/sessions.json", f"{installe}.discord.env"])
         self.assertEqual(reglages._a_cote(f"{reglages.DOSSIER_CONFIG}/mon-projet.toml", "atboard.acces"), f"{installe}.acces")  # une installation : dans /etc/atboard, comme avant
 
     def test_le_prefixe_nomme_tout_ce_qui_est_a_l_installation(self):
@@ -229,14 +231,20 @@ class Chargeur(unittest.TestCase):
         self.assertEqual((b["PAGE_UNITE"], b["STATE"], b["SOCKET_PAGE"], b["TEMOIN_SESSION"], b["RC_UNITE"], b["ACCES_FICHIER"]),
                          ("second-projet-versions.service", "/var/lib/second-projet-taches", "/run/second-projet-versions/page.sock", "__Host-second-projet_session", "second-projet-rc@{}.service", f"{os.path.dirname(b['CONFIG'])}/second-projet.acces"))  # fmt: skip
         # Tout ce qui porte le préfixe chez l'une le porte chez l'autre : rien n'est resté écrit avec « atboard ».
-        # L'outil lui-même (son dossier, sa commande par défaut, le dossier commun des réglages) n'est pas à une installation,
-        # et le fichier de réglages est là où on l'a mis (un dossier temporaire peut porter n'importe quel nom).
-        portent = {nom for nom, valeur in a.items() if isinstance(valeur, str) and "atboard" in valeur.replace(a["OUTIL"], "")} - {"ATBOARD", "COMMANDE", "DOSSIER_CONFIG", "CONFIG"}
+        # L'outil lui-même (son dossier, sa commande par défaut, le dossier commun des réglages) n'est pas à une installation, la file des
+        # traitements lourds est à la machine, et le fichier de réglages est là où on l'a mis (un dossier temporaire peut porter n'importe quel nom).
+        commun = {"ATBOARD", "COMMANDE", "DOSSIER_CONFIG", "CONFIG", "VERROU", "DETENTEUR"}
+        portent = {nom for nom, valeur in a.items() if isinstance(valeur, str) and "atboard" in valeur.replace(a["OUTIL"], "")} - commun
         self.assertGreater(len(portent), 20)
         self.assertEqual({nom: b[nom] for nom in portent if "second-projet" not in b[nom]}, {})
         self.assertEqual(b["ESSAI_UNITE"], ["motif", r"^second\-projet-essai(-\d+)?-page\.service$"])
         for faux in ('"Mon Projet"', '"-x"', "3", '"' + "a" * 32 + '"'):
             self.assertEqual(charger(f"prefixe = {faux}\n")["PREFIXE"], "atboard", faux)
+
+    def test_la_file_des_traitements_lourds_est_a_la_machine(self):
+        """Deux projets installés chacun de son côté, sans rien régler : une seule place à eux deux, comme chacun le demande."""
+        files = [charger(texte)["VERROU"] for texte in (PROJET, 'prefixe = "second-projet"\n' + PROJET, 'prefixe = "autre"\n[chemins]\nverrou = "/run/lock/a-lui.lock"\n')]
+        self.assertEqual(files, ["/run/lock/atboard-heavy.lock"] * 2 + ["/run/lock/a-lui.lock"])
 
     def test_le_domaine_donne_l_adresse_de_la_page(self):
         r = charger('[projet]\ndomaine = " Example.ORG. "\n[apercu]\nport = 9000\n')
@@ -312,7 +320,7 @@ class Chargeur(unittest.TestCase):
             r = charger(f'prefixe = "second"\n[projet]\ndomaine = "ignore.example.org"\n[acces]\nproprietaire = "moi"\n[page]\nchez = "{tmp}/porte.toml"\n')
             self.assertEqual((r["HOTE"], r["ORIGIN"], r["ADRESSE_PAGE"]), ("dev.example.net", "https://dev.example.net", "https://dev.example.net/__versions/?projet=second"))
             self.assertEqual((r["ACCES_MODE"], r["ACCES_TEMOIN"], r["ACCES_ROLE"], r["ACCES_ROUTES"], r["PROPRIETAIRE"]), ("delegue", "sid", "admin", [["::1", 80, "/moi"]], "x"))
-            self.assertEqual((r["TEMOIN_SESSION"], r["ACCES_FICHIER"], r["ACCES_SESSIONS"], r["PAGE_ENV"]), ("__Host-porte_session", f"{tmp}/porte.acces", "/srv/etat/sessions.json", "/etc/porte-versions.env"))
+            self.assertEqual((r["TEMOIN_SESSION"], r["ACCES_FICHIER"], r["ACCES_SESSIONS"], r["PAGE_ENV"]), ("__Host-porte_session", f"{tmp}/porte.acces", f"{tmp}/porte.sessions.json", "/etc/porte-versions.env"))
             self.assertEqual((r["PREFIXE"], r["STATE"], r["SOCKET_PAGE"], r["ATBOARD"]), ("second", "/var/lib/second-taches", "/run/second-versions/page.sock", "/usr/local/bin/atboard-second"))
             fait = lance(LIRE, f'[page]\nchez = "{tmp}/chaine.toml"\n')  # une page qui n'en a pas : personne ne répondrait
             self.assertTrue(fait.returncode and "doit nommer l'installation qui a la page" in fait.stderr, fait.stderr)

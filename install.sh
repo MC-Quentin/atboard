@@ -4,7 +4,7 @@
 #   sudo ./install.sh --config /etc/atboard/<nom>.toml [--nginx] [--a-blanc | --verifier]
 #
 #   --config   les réglages de CETTE installation (le modèle : installation/reglages.exemple.toml). Une installation =
-#              un fichier de réglages et un préfixe : deux installations de la même machine ne partagent rien.
+#              un fichier de réglages et un préfixe : deux installations n'ont en commun que ce que la machine porte ([charge]).
 #   --nginx    rend aussi la configuration de nginx, la vérifie (`nginx -t`), la pose et recharge nginx.
 #   --a-blanc  dit tout ce qui serait fait, et ne change RIEN (ni root ni `sudo` : c'est ce que lancent les tests).
 #   --verifier essaie pour de vrai ce que l'outil demandera à la machine (tmux, systemd, git, GitHub, les programmes d'agents), sans

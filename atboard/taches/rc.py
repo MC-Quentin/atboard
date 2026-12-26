@@ -16,7 +16,7 @@ import os
 import shlex
 import subprocess
 
-from atboard.socle import commun, reglages, systeme
+from atboard.socle import commun, connecteurs, reglages, systeme
 
 QUI = "atboard-rc"
 SESSION = "rc"  # la seule session de ce tmux
@@ -132,14 +132,14 @@ def main(argv):
     """`atboard-rc <compte> [start|stop]` : le code de sortie. Sans action : start, comme l'unité le demande."""
     if not argv or argv[0].startswith("-") or argv[1:] not in ([], ["start"], ["stop"]):
         commun.die("usage : atboard-rc <compte> start|stop", qui=QUI)
+    if argv[1:] == ["stop"] and connecteurs.NOM_RE.fullmatch(argv[0]):  # le serveur d'un compte que les réglages n'ont plus se ferme aussi
+        return arreter(argv[0])
     compte = systeme.exiger_compte(argv[0], qui=QUI, parmi=[*reglages.PROFILS])  # seul Claude Code a de tels serveurs
-    if argv[1:] != ["stop"] and not reglages.RC_CAPACITY[compte]:
+    if not reglages.RC_CAPACITY[compte]:
         commun.die(f"« {compte} » n'a pas de serveur ici (`[comptes.{compte}] capacite = 0`)", qui=QUI)
-    if argv[1:] != ["stop"] and not systeme.serveur_voulu(compte):
+    if not systeme.serveur_voulu(compte):
         commun.die(f"le serveur de « {compte} » est éteint dans « Réglages » : c'est là qu'il se rallume", qui=QUI)
     os.makedirs(reglages.RC_DIR, mode=0o700, exist_ok=True)
-    if argv[1:] == ["stop"]:
-        return arreter(compte)
     try:
         return demarrer(compte)
     except (OSError, subprocess.SubprocessError) as exc:  # tmux absent, ou muet

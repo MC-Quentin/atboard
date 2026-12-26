@@ -30,8 +30,7 @@ sys.path.insert(0, os.path.dirname(ICI))
 from atboard.socle import comptes, connecteurs, depot, reglages, systeme, voisins  # noqa: E402
 from installation import crochets, epreuves, machine, prerequis, rendre  # noqa: E402
 
-# Où systemd et nginx lisent ce qu'on leur pose : les dossiers du système, les mêmes pour toutes les installations.
-SYSTEMD, NGINX = "/etc/systemd/system", "/etc/nginx"
+SYSTEMD, NGINX = machine.SYSTEMD, "/etc/nginx"  # où systemd et nginx lisent ce qu'on leur pose
 CODE = ("bin", "atboard", "page", "installation", "VERSION", "LICENSE")  # ce qui fait une version de l'outil
 # Sa documentation, quand elle est là, avec ce que ses liens nomment.
 EN_PLUS = ("README.md", "README.en.md", "MODE_EMPLOI.md", "CHANGELOG.md", "CONTRIBUTING.md", "SECURITY.md", "docs", "exemples")
@@ -42,6 +41,7 @@ MINUTEURS = ("sync-main", "suivi-pr", "jetons", "menage")  # activés ici
 A_LA_DEMANDE = ("brief", "bilan", "relecture")  # posés ; ils parlent dans Discord et dépensent des jetons : au propriétaire de les activer
 CONNEXIONS = {connecteurs.CHATGPT: "codex login", connecteurs.MISTRAL: "vibe --setup", connecteurs.GEMINI: "agy login"}  # Claude Code : `claude`, puis /login
 PAGE, RELEVE = reglages.PAGE_UNITE, reglages.MACHINE_UNITE
+SESSIONS_DE_L_APP = "import sys\nfrom atboard.taches import rc\nprint(rc.sessions(sys.argv[1]))"  # compté par le code qui le montre dans la page
 
 
 class Echec(Exception):
@@ -218,6 +218,22 @@ def _minuteurs(m, e):
                 m.dit(f"⚠ le serveur du compte « {compte} » ne démarre pas : journalctl -u {serveur}")
 
 
+def _serveurs_sans_compte(m):
+    """Le serveur de l'app Claude d'un compte que les réglages n'ont plus : renommé, retiré, ou qui n'y avait jamais été écrit, du temps où l'outil
+    l'ajoutait de lui-même. La page ne le montre pas : personne d'autre ne l'éteindrait. À la toute fin, comme le ménage, car rien n'en revient.
+    Des sessions ouvertes ne se coupent pas sans qu'on l'ait vu : le leur ne repartira pas, et il s'arrête à la main ou la fois d'après."""
+    siens = {reglages.RC_UNITE.format(compte) for compte in reglages.PROFILS}
+    for serveur in m.instances(reglages.RC_UNITE.format("*")):
+        if serveur in siens:
+            continue
+        compte = serveur.partition("@")[2].removesuffix(".service")
+        ouvertes = m.sonder([rendre.PYTHON, "-B", "-c", SESSIONS_DE_L_APP, compte], cwd=reglages.OUTIL, delai=30)[1].strip()
+        seul = ouvertes == "0"  # sans réponse, on ne sait pas : il finit comme s'il en avait
+        rate = m.lancer(["systemctl", "disable", *(["--now"] if seul else []), serveur], "", tolere=True)[0] != 0
+        suite = f"ne s'éteint pas : `systemctl disable --now {serveur}`" if rate else "est éteint" if seul else f"ne repartira pas ; il a encore des sessions ouvertes ({ouvertes or 'combien, on ne sait pas'}), que `systemctl stop {serveur}` fermerait"
+        m.dit(f"{'· ' if seul and not rate else '⚠ '}le compte « {compte} » n'est plus dans les réglages : son serveur pour l'app Claude {suite}")
+
+
 def _menage(m):
     """Les versions d'avant les trois dernières. À la toute fin : plus aucun service ne les lit, et rien ne reviendra dessus."""
     ici = m.ici(reglages.INSTALLATION)
@@ -267,6 +283,7 @@ def poser(m, avec_nginx=False, fichiers=()):
     except BaseException as exc:  # un arrêt en route compris (Ctrl-C, SIGTERM) : remettre aussi
         raison = str(exc) if isinstance(exc, (machine.Refus, rendre.Erreur)) else f"arrêtée en route ({type(exc).__name__}{f' : {exc}' if str(exc) else ''})"
         raise Echec(raison, _revenir(m, e)) from None
+    _serveurs_sans_compte(m)
     _menage(m)
 
 

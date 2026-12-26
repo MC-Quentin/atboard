@@ -5,6 +5,7 @@
 De vraies commandes passent derrière un vrai verrou, dans un dossier à elles ; aucune session d'agent n'est ouverte."""
 
 import contextlib
+import fcntl
 import io
 import json
 import os
@@ -98,11 +99,37 @@ class Libelle(unittest.TestCase):
         ):  # fmt: skip
             self.assertEqual(lourdes.dite(argv), attendu, argv)
 
+    # /traitements.json se lit sans session, et le journal garde ce libellé : ni une variable, ni un argument, ni le texte donné à un interpréteur.
+    SECRETS = {
+        "construire": (["env", "JETON=secret", "./construire", "secret"], ["/usr/bin/env", "-i", "JETON=secret", "/x/construire"], ["env", "-u", "secret", "construire"],
+                       ["nice", "-n", "10", "/x/construire", "secret"], ["nice", "-n10", "construire"], ["timeout", "-k", "5", "10m", "construire", "secret"], ["timeout", "-s", "secret", "9", "construire"],
+                       ["bash", "-eu", "./construire", "secret"], ["bash", "-o", "secret", "construire"], ["python3", "-m", "construire", "secret"], ["python3", "-Imconstruire", "secret"],
+                       ["node", "-r", "secret", "/x/node_modules/construire/bin.js"], ["construire --jeton secret"]),
+        "bash": (["bash", "-c", "deployer --jeton secret"], ["bash", "-lc", "deployer --jeton secret"], ["bash", "-euo", "pipefail", "-c", "x secret"], ["bash", "-lc", "deployer --dans /srv/secret"],
+                 ["bash", "-s", "secret"], ["bash", "-es", "--", "secret"], ["bash", "--rcfile", "x", "-c", "secret"], ["bash", "+x", "-c", "x secret"], ["env", "A=b", "bash", "-lc", "x secret"],
+                 ["nice", "-n", "10", "bash", "-xec", "x secret"], ["timeout", "10m", "bash", "-lc", "x secret"], ["bash", "JETON=secret"], ["bash", "x secret", "y"]),
+        "python3": (["python3", "-Ic", "jeton='secret'"], ["python3", "-W", "ignore", "-Bc", "x secret"], ["python3", "-", "secret"]),
+        "node": (["node", "-pe", "'secret'"], ["node", "--eval=x", "secret"], ["node", "--no-warnings", "--print", "secret"]),
+        "Tâche lourde": (["env", "JETON=secret"], ["env", "-S", "JETON=secret x"], ["env", "-iS", "x secret", "y"], ["env", "--split-string=x secret", "secret"], ["x --jeton /a/secret", "y"],
+                         ["--jeton", "secret"]),
+    }  # fmt: skip
+
     def test_jamais_la_ligne_de_commande(self):
-        """/traitements.json se lit sans session : ni une variable, ni un argument, ni le texte donné à un shell."""
-        for argv in (["env", "JETON=secret", "./construire", "secret"], ["sh", "-c", "deployer --jeton secret"], ["nice", "-n", "10", "/x/construire", "secret"], ["env", "JETON=secret"]):
-            self.assertNotIn("secret", lourdes.dite(argv)[0], argv)
-        self.assertEqual(lourdes.dite(["env", "JETON=secret", "./construire"])[0], "construire")
+        for attendu, lignes in self.SECRETS.items():
+            for argv in lignes:
+                self.assertEqual(lourdes.dite(argv)[0], attendu, argv)
+
+    def test_ni_pendant_l_attente(self):
+        """Qui attend n'a rien annoncé : la page lit sa ligne de commande, celle que `flock` lancera comprise."""
+        with mock.patch.object(lourdes, "_table", lambda verrou: ([], [9] if verrou == reglages.VERROU else [])), \
+                mock.patch.object(rattachement, "appartenance", lambda *a, **k: {}), mock.patch.object(rattachement, "dossier", lambda *a: None):  # fmt: skip
+            attend = lambda *argv: lourdes.en_attente(*table(proc(9, 1, *argv)), set())[0]["nom"]  # noqa: E731
+            for attendu, lignes in self.SECRETS.items():
+                for argv in lignes:
+                    self.assertEqual(attend("python3", "/usr/local/bin/atboard", "lourd", *argv), attendu, argv)
+                    self.assertEqual(attend("flock", reglages.VERROU, *argv), "flock" if attendu == "Tâche lourde" else attendu, argv)
+            for texte, attendu in (("JETON='un mot secret' ./construire", "construire"), ("JETON='un mot secret", "flock"), ("env CI=1 npx vitest", "Tests")):
+                self.assertEqual(attend("flock", reglages.VERROU, "-c", texte), attendu, texte)
 
 
 class Passer(unittest.TestCase):
@@ -129,8 +156,8 @@ class Passer(unittest.TestCase):
 
     def lancer(self, *argv, **options):
         env = {k: v for k, v in os.environ.items() if k not in ("HEAVY_LOCK", passage.DEDANS)}
-        p = subprocess.Popen([sys.executable, f"{OUTIL}/bin/atboard", "lourd", *argv], env={**env, "ATBOARD_CONFIG": f"{self.ici}/r.toml", "ATBOARD_COMPTES": ""}, cwd=f"{self.ici}/depot",
-                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, **options)  # fmt: skip
+        p = subprocess.Popen([sys.executable, f"{OUTIL}/bin/atboard", "lourd", *argv], env={**env, "ATBOARD_CONFIG": f"{self.ici}/r.toml", "ATBOARD_COMPTES": ""},
+                             **{"cwd": f"{self.ici}/depot", "stdout": subprocess.PIPE, "stderr": subprocess.PIPE, "text": True, **options})  # fmt: skip
         self.addCleanup(lambda: (p.kill(), p.wait(), p.stdout.close(), p.stderr.close()))
         return p
 
@@ -159,6 +186,11 @@ class Passer(unittest.TestCase):
         absente = self.lancer("absente-de-partout")
         self.assertEqual((absente.communicate(timeout=20)[1], absente.returncode), ("absente-de-partout : No such file or directory\n", 127))
         self.assertEqual((self.lancer("--aide").wait(20), self.lancer().wait(20)), (2, 2))
+
+    def test_le_texte_donne_a_un_shell_ne_s_ecrit_nulle_part(self):
+        p = self.lancer("bash", "-lc", f"cat {reglages.DETENTEUR} # --jeton secret")
+        self.assertEqual((p.communicate(timeout=20)[0].split("\t")[2], p.returncode), ("bash\n", 0))  # ce que lit la page pendant qu'elle tourne
+        self.assertEqual(json.loads(commun.lire(reglages.TRAITEMENTS))["quoi"], "bash")
 
     def test_une_a_la_fois_puis_deux(self):
         """Ce que le réglage promet, sur de vrais processus : jamais plus à la fois, et tous passent."""
@@ -200,6 +232,35 @@ class Passer(unittest.TestCase):
         self.assertEqual(self.releve(), (["Build · 1"], ["Tests"]))
         self.assertIsNone(script.poll())
 
+    def test_celui_d_un_autre_projet_n_est_pas_mis_au_compte_de_celui_ci(self):
+        """La file est à toute la machine : ce qui y passe d'ailleurs se montre, sans que la branche principale d'ici semble y travailler."""
+        ici, ailleurs = f"{self.ici}/depot", f"{self.ici}/etat"  # l'arbre principal de ce projet ; un dossier qui n'est pas à lui
+        for dossier, branche in ((ici, "main"), (ailleurs, None)):
+            with self.subTest(dossier=dossier), mock.patch.object(rattachement, "branche_de", lambda path: "main"):
+                tient = self.lancer("--quoi", "build : le site", "sleep", "20", cwd=dossier)
+                self.assertTrue(self.attendre(lambda: self.releve()[0]))
+                attend = self.lancer("--quoi", "tests : api", "true", cwd=dossier)
+                self.assertTrue(self.attendre(lambda: self.releve()[1]))
+                procs = processus.processus()
+                fils = processus.enfants(procs)
+                (un,), pris = lourdes.taches_lourdes(procs, fils)
+                self.assertEqual([(x["nom"], x["branche"]) for x in (un, *lourdes.en_attente(procs, fils, pris))], [("Build · le site", branche), ("Tests · api", branche)])
+                tient.send_signal(signal.SIGTERM)
+                self.assertEqual([p.wait(20) for p in (tient, attend)], [143, 0])
+                self.assertEqual([x["dossier"] for x in termines.lire_finis()[:2]], [dossier if branche else None] * 2)
+
+    def test_qui_arrive_ne_passe_pas_devant_qui_attend(self):
+        """Une place s'est libérée, et celui qui cherche ne l'a pas encore vue : la commande qui arrive attend derrière lui."""
+        self.regler(2)
+        with open(lourdes.file_d_attente(), "w") as file:
+            fcntl.flock(file, fcntl.LOCK_EX)  # il tient la file, et regarde les places une fois par seconde
+            arrive = self.lancer("true")
+            self.assertIn("En attente de son tour, 2 à la fois ici", arrive.stderr.readline())
+            self.assertTrue(self.attendre(lambda: "true" in self.releve()[1]))
+            self.assertIsNone(arrive.poll())
+        self.assertEqual(arrive.wait(20), 0)
+        self.assertEqual(self.lancer("true").communicate(timeout=20), ("", ""))  # rien devant elle : elle passe sans rien dire
+
     def test_ce_qu_elle_lance_a_deja_sa_place(self):
         """`atboard lourd npm test`, dont le script dit lui aussi `atboard lourd` : il s'attendrait lui-même."""
         p = self.lancer("sh", "-c", f"{sys.executable} {OUTIL}/bin/atboard lourd echo dedans")
@@ -207,14 +268,27 @@ class Passer(unittest.TestCase):
         self.assertEqual(len(self.finis()), 1)
 
     def test_deux_fins_a_la_meme_seconde(self):
-        """Le service de la machine note ce qui ne se note pas seul : à la même seconde, l'un ne cache pas l'autre."""
-        debut = time.time() - 5
-        termines.noter(7, debut, "tests : a", self.ici, 0)
-        termines.noter(8, debut, "tests : b", self.ici)
-        self.assertEqual([x[1] for x in self.finis()], ["Tests · a"])  # un seul à la fois : la même date est le même travail
-        self.regler(2)
-        termines.noter(8, debut, "tests : b", self.ici)
-        self.assertEqual([x[1] for x in self.finis()], ["Tests · b", "Tests · a"])
+        """Avec une seule place comme avec plusieurs, l'une ne cache pas l'autre ; et ce qui s'est noté seul ne l'est pas deux fois."""
+        for lourds in (1, 2):
+            with self.subTest(lourds=lourds):
+                self.regler(lourds)
+                debut = time.time() - 5 * lourds
+                termines.noter(10 * lourds, debut, "tests : a", self.ici, 0)
+                termines.noter(10 * lourds + 1, debut + 0.4, "tests : b", self.ici, 1)
+                termines.noter(10 * lourds + 1, debut + 0.4, "tests : b", self.ici)  # le service de la machine, qui l'a vue finir
+                self.assertEqual(self.finis()[:2], [("tests", "Tests · b", "echec"), ("tests", "Tests · a", "ok")])
+                self.assertEqual(len(self.finis()), 2 * lourds)
+        with open(reglages.TRAITEMENTS, "a", encoding="utf-8") as f:  # un script qui n'écrit pas son numéro, ou l'écrit en texte
+            f.write(json.dumps({"debut": debut + 60, "fin": debut + 61, "quoi": "lint", "code": 0}) + "\n" + json.dumps({"pid": "31", "debut": debut + 90, "fin": debut + 91, "quoi": "types", "code": 0}) + "\n")
+        avant = self.finis()
+        termines.noter(30, debut + 60, "lint", self.ici)
+        termines.noter(31, debut + 90, "types", self.ici)
+        self.assertEqual(self.finis(), avant)
+
+    def test_deux_commandes_courtes_a_la_suite(self):
+        """La seconde échoue dans la seconde où la première a réussi : son résultat est au journal."""
+        self.assertEqual([self.lancer("--quoi", "tests : a", "sh", "-c", f"exit {code}").wait(20) for code in (0, 3)], [0, 3])
+        self.assertEqual([x[2] for x in self.finis()], ["echec", "ok"])
 
     def test_chaque_place_a_qui_la_suit(self):
         self.regler(3)
@@ -270,8 +344,8 @@ class Plafond(unittest.TestCase):
             self.assertEqual(retirer.retirer(self.m), 0)
         self.assertIsNone(self.m.lire(self.fichier))
 
-    def dire(self, memoire="", installe=True, frein="infinity", **regles):
-        self.montre = f"MemoryHigh={frein}\nMemoryMax=infinity\n"
+    def dire(self, memoire="", installe=True, frein="infinity", limite="infinity", **regles):
+        self.montre = f"MemoryHigh={frein}\nMemoryMax={limite}\n"
         with mock.patch.object(reglages, "MEMOIRE_AGENTS", memoire), mock.patch.object(os, "sysconf", {"SC_PHYS_PAGES": 2 << 20, "SC_PAGE_SIZE": 4096}.get), contextlib.ExitStack() as pile:
             for nom, valeur in regles.items():
                 pile.enter_context(mock.patch.object(reglages, nom, valeur))
@@ -285,13 +359,18 @@ class Plafond(unittest.TestCase):
         self.assertIn("4 sessions de tâche au plus et 3 traitements lourds", self.dire(SESSIONS_MAX=4, LOURDS=3)[0][1])
 
     def test_le_plafond_demande_est_celui_qui_s_applique(self):
-        self.assertEqual(self.dire("6G", frein=6 * self.GO)[1], (OK, "les agents sont freinés à 6144 Mo"))
-        self.assertEqual(self.dire("75%", frein=6 * self.GO - 4096)[1][0], OK)
-        self.assertEqual(self.dire("6G", installe=False)[1], (verifier.NEUTRE, "les agents seront freinés à 6144 Mo"))
-        for frein, dit in (("infinity", "sans frein"), (3 * self.GO, "freinés à 3072 Mo")):  # un autre plafond passe devant, ou l'installation n'a pas été relancée
-            niveau, texte = self.dire("6G", frein=frein)[1]
-            self.assertEqual((niveau, dit in texte, "6144 Mo" in texte), (ATTENTION, True, True))
-        self.assertEqual(self.dire(frein=3 * self.GO)[1], (OK, "les agents sont freinés à 3072 Mo, posés hors de ces réglages"))
+        frein, limite, demande = 6 * self.GO, 6758 << 20, "freinés à 6144 Mo et arrêtés à 6758 Mo"
+        self.assertEqual(self.dire("6G", frein=frein, limite=limite)[1], (OK, f"les agents sont {demande}"))
+        self.assertEqual(self.dire("75%", frein=frein - 4096, limite=8 * self.GO * 82 // 100 - 4096)[1][0], OK)
+        self.assertEqual(self.dire("6G", installe=False)[1], (verifier.NEUTRE, f"les agents seront {demande}"))
+        # Un autre plafond passe devant, en tout ou en partie, ou l'installation n'a pas été relancée.
+        for vus, dit in ((("infinity", "infinity"), "sans frein ni limite"), ((3 * self.GO, limite), "freinés à 3072 Mo et arrêtés à 6758 Mo"),
+                         ((frein, "infinity"), "freinés à 6144 Mo, sans limite"), ((frein, 8 * self.GO), "freinés à 6144 Mo et arrêtés à 8192 Mo"), (("infinity", limite), "sans frein, arrêtés à 6758 Mo")):  # fmt: skip
+            niveau, texte = self.dire("6G", frein=vus[0], limite=vus[1])[1]
+            self.assertEqual((niveau, texte.partition(" : ")[0]), (ATTENTION, f"les agents sont {dit}, et `[charge] memoire` les demande {demande}"))
+        self.assertEqual(self.dire(frein=3 * self.GO)[1], (OK, "les agents sont freinés à 3072 Mo, sans limite, posés hors de ces réglages"))
+        self.assertEqual(self.dire(limite=3 * self.GO)[1][0], OK)
+        self.assertEqual(len(self.dire("101%")), 1)  # prerequis.py l'a refusé : rien de plus à en dire
 
     def test_un_projet_de_plus_partage_la_machine(self):
         """La même file, au même nombre de places ; le plafond reste à celle qui l'a posé, car la tranche est commune."""
@@ -372,6 +451,23 @@ class Sessions(unittest.TestCase):
         self.assertTrue(self.faire("b"))
         place.rendre("a")  # elle n'est pas partie
         self.assertEqual(self.faire("b"), "")
+
+    def test_une_session_qui_s_ouvre_pendant_le_compte(self):
+        """La première ouvre sa session PUIS rend sa place, sans verrou : pour la seconde, qui lit l'une puis l'autre, elle est toujours quelque part."""
+
+        def sessions():
+            vues = dict.fromkeys(self.ouvertes, 1)
+            self.ouvrir(a=("travaille", 100))  # juste après la lecture
+            place.rendre("a")
+            return vues
+
+        with mock.patch.object(reglages, "SESSIONS_MAX", 1):
+            self.assertEqual(self.faire("a"), "")
+            with mock.patch.object(suivi, "sessions_tmux", sessions):
+                self.assertIn("1 session(s) au travail", self.faire("b"))
+
+    def test_une_place_retenue_vaut_le_temps_de_preparer_le_worktree(self):
+        self.assertGreater(place.PROMISE, reglages.WT_PREPARER_DELAI)
 
     def test_zero_ne_limite_rien(self):
         self.ouvrir(**{f"t{n}": ("travaille", n) for n in range(9)})

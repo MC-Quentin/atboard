@@ -29,7 +29,7 @@ ESSAYES = {connecteurs.CLAUDE: "claude", connecteurs.CHATGPT: "codex"}  # les ag
 VERSION = re.compile(r"\d+(?:\.\d+)+[a-z]?")
 GITHUB = re.compile(r"github\.com[:/]+([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+?)(?:\.git)?/?$")
 # Ce que deux installations de la même machine ne peuvent pas partager : son nom dans reglages.py, et comment on le dit.
-# La tranche des agents, le verrou des traitements lourds et les dossiers des comptes peuvent, eux, être communs ; et l'adresse, quand
+# La tranche des agents, la file des traitements lourds et les dossiers des comptes peuvent, eux, être communs ; et l'adresse, quand
 # l'une se montre dans la page de l'autre (`[page] chez`).
 A_SOI = {
     "PREFIXE": "le préfixe (`prefixe`)", "MAIN": "`[projet] depot`", "WT_ROOT": "`[projet] worktrees`", "HOTE": "l'adresse de la page (`[projet] domaine`, `[page] hote`)",
@@ -37,6 +37,10 @@ A_SOI = {
     "STATE_DISCORD": "`[chemins] etat_discord`", "SOCK_DIR": "`[chemins] sessions`", "RC_DIR": "`[chemins] rc`",
     "APERCU_STATE": "`[chemins] apercu`", "APERCU_ACTIF": "`[chemins] apercu_actif`",
 }  # fmt: skip
+FILE = "`[chemins] verrou`"
+# Ce que des processus lancés de partout ouvrent par le même chemin : absolu, donc. Les autres sont vus au rendu (rendre.py), avec ce que les
+# unités et nginx en interpréteraient.
+ABSOLUS = {nom: A_SOI[nom] for nom in ("WT_ROOT", "STATE_DISCORD", "SOCK_DIR", "APERCU_STATE", "APERCU_ACTIF")} | {"VERROU": FILE, "RELECTURE_TMP": "`[chemins] relectures`", "DOCKER": "`[chemins] docker`"}
 
 
 def essayees():
@@ -202,6 +206,9 @@ def _reglages(m):
     if not ecrits and reglages.COMPTE_DEFAUT:
         agent = connecteurs.CONNECTEURS[comptes.connecteur(reglages.COMPTE_DEFAUT)].agent
         yield ATTENTION, f"aucun compte dans les réglages (`[comptes.<nom>]`) : un seul, « {reglages.COMPTE_DEFAUT} », pour {agent}, qui est sur cette machine"
+    for nom, quoi in ABSOLUS.items():
+        if not os.path.isabs(getattr(reglages, nom)):
+            yield BLOQUE, f"{quoi} : « {getattr(reglages, nom)} » n'est pas un chemin absolu, qui commence par « / » ; un service ne part pas du dossier où tu es"
     if reglages.HOTE == "localhost":
         yield ATTENTION, "`[projet] domaine` manque : la page n'a pas d'adresse (https://dev.<domaine>, ou celle de `[page] hote`)"
     if reglages.ACCES_MODE == "delegue" and not reglages.ACCES_ROUTES:
@@ -210,7 +217,7 @@ def _reglages(m):
 
 def ressources(config):
     """Ce qu'une installation a à elle, d'après son fichier de réglages : {nom: valeur} ; None s'il ne se lit pas."""
-    lire = "import json; from atboard.socle import reglages as r; print(json.dumps({n: getattr(r, n) for n in %r}))" % ([*sorted(A_SOI), "CHEZ"],)
+    lire = "import json; from atboard.socle import reglages as r; print(json.dumps({n: getattr(r, n) for n in %r}))" % ([*sorted(A_SOI), "CHEZ", "VERROU"],)
     code, sortie, _ = machine.lancer([rendre.PYTHON, "-B", "-c", lire], env={**os.environ, "ATBOARD_CONFIG": config}, cwd=os.path.dirname(ICI), delai=30)
     try:
         return json.loads(sortie) if code == 0 else None
@@ -255,6 +262,8 @@ def _voisines(m):
         for nom, quoi in A_SOI.items():
             if a_elle.get(nom) == a_nous[nom] and not (nom == "HOTE" and meme_page):
                 yield BLOQUE, f"{quoi} vaut « {a_nous[nom]} » ici et dans {autre} : deux installations ne partagent rien (à chacune son préfixe)"
+        if a_elle["VERROU"] != reglages.VERROU:
+            yield ATTENTION, f"{autre} a une autre file de traitements lourds ({a_elle['VERROU']}, ici {reglages.VERROU}) : les deux projets en lanceront en même temps — une seule file, c'est le même {FILE} des deux côtés"
 
 
 def verifier(m, avec_nginx=False):
@@ -263,10 +272,11 @@ def verifier(m, avec_nginx=False):
     if not groupe_existe(reglages.SOCKET_GROUP):
         vus.append((BLOQUE, f"le groupe « {reglages.SOCKET_GROUP} » n'existe pas : c'est à lui que les sockets de la page s'ouvrent (celui de nginx ; `[machine] groupe_socket`)"))
     vus += _depot(m)
-    try:
-        rendre.unites()
-    except rendre.Erreur as exc:
-        vus.append((BLOQUE, str(exc)))
+    for rendu in (rendre.unites, rendre.tranche):  # tout ce qui sera posé : une erreur trouvée en route laisserait la machine à moitié changée
+        try:
+            rendu()
+        except rendre.Erreur as exc:
+            vus.append((BLOQUE, str(exc)))
     if avec_nginx and not reglages.CHEZ:
         vus += _nginx(m)
     return [*vus, *_porte(m, avec_nginx), *_voisines(m)]

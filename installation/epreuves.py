@@ -49,6 +49,9 @@ CLIENT = "import socket, sys\nsocket.socket(socket.AF_UNIX).connect(sys.argv[1])
 # Ce qui, dans ce que dit un programme, dit pourquoi il refuse : git, ssh et `env` finissent par un conseil, pas par la raison. À défaut du
 # premier motif, le second.
 REFUS = (re.compile(r"denied|not found|refused|timed out|read.only|resolve|failed|unable|^(?:error|fatal)\b", re.I), re.compile(r"no such file", re.I))
+# Un programme qui a démarré, et ne connaît pas l'option qu'on lui donne : ses mots, selon ce qui lit ses arguments. « usage » en tête de ligne :
+# ailleurs, c'est aussi un nom de fichier dans la trace d'une panne.
+MAUVAIS_USAGE = re.compile(r"^(\S+ ?: )?usage\b|(unknown|unrecogni[sz]ed|invalid|illegal|unexpected|no such) (option|argument|flag|command)|(option|argument|flag)\b.*(not defined|inconnue?|invalide)", re.I | re.M)
 
 
 def environnement():
@@ -82,8 +85,11 @@ def repond(chemin, adresse, delai=10):
 
 
 def existant(m, chemin):
-    """Le dossier où ce chemin se fera : lui, ou le premier de ses parents qui existe."""
-    while not os.path.isdir(m.ici(chemin)) and chemin != "/":
+    """Le dossier où ce chemin se fera : lui, ou le premier de ses parents qui existe. ValueError pour un chemin relatif : il ne part d'aucun
+    dossier qu'un service connaisse (prerequis.py le refuse), et on le remonterait sans jamais arriver à la racine."""
+    if not os.path.isabs(chemin):
+        raise ValueError(f"« {chemin} » n'est pas un chemin absolu")
+    while not os.path.isdir(m.ici(chemin)) and os.path.dirname(chemin) != chemin:
         chemin = os.path.dirname(chemin)
     return chemin
 
@@ -279,8 +285,8 @@ def _origin(m):
     """Le dépôt de GitHub, joint comme le fera un minuteur : personne à qui demander un mot de passe, aucune clé tenue par un terminal."""
     env, ici = {**environnement(), "GIT_TERMINAL_PROMPT": "0", "LC_ALL": "C"}, m.ici(reglages.MAIN)
     code, _, erreur = m.sonder(["git", "-C", ici, "ls-remote", "--exit-code", "origin", f"refs/heads/{reglages.BRANCHE}"], env=env, delai=45, seul=True)
-    if code == 2:
-        yield ATTENTION, f"`origin` n'a pas de branche « {reglages.BRANCHE} » : pousse-la, les tâches en partent"
+    if code == 2:  # joint, et elle n'y est pas : aucune tâche ne partirait
+        yield BLOQUE, f"`origin` n'a pas de branche « {reglages.BRANCHE} », d'où partent les tâches : pousse-la (`git push -u origin {reglages.BRANCHE}`), ou nomme la bonne (`[projet] branche`)"
         return
     if code:
         yield ATTENTION, f"un service ne lit pas `origin`, même si ce terminal y arrive : {raison(erreur)}"
@@ -301,20 +307,28 @@ def _github(m):
 # ── Les agents, les heures, la place ───────────────────────────────────────────────────────────
 
 
+def _demarre(code, sortie, erreur):
+    """Ce programme d'agent a-t-il démarré ? Il a répondu à `--version`, ou dit qu'il ne connaît pas cette option. Tout autre échec est une panne,
+    une bibliothèque qui manque par exemple : il l'aurait à chaque tâche. À partir de 125, c'est `env` ou le shell qui le dit."""
+    return code == 0 or 0 < code < 125 and bool(MAUVAIS_USAGE.search(f"{sortie}\n{erreur}"))
+
+
 def _agents(m):
-    """Chaque programme d'agent démarre-t-il d'un service ? Son interpréteur (un Node à soi, souvent) n'y est pas toujours. Aucun message
-    ne lui est envoyé : seulement sa version."""
+    """Chaque programme d'agent démarre-t-il d'un service ? Son interpréteur (un Node à soi, souvent) ou une bibliothèque n'y sont pas toujours.
+    Aucun message ne lui est envoyé : seulement sa version."""
     vus = []
     for voulu in dict.fromkeys(comptes.connecteur(nom) for nom in comptes.tous()):
         if trouve := systeme.programme(voulu):
             env = environnement()
-            vus.append((connecteurs.CONNECTEURS[voulu].agent, *m.sonder([trouve, "--version"], env={**env, "PATH": f"{os.path.dirname(trouve)}:{env['PATH']}"}, cwd="/", delai=40, seul=True)))
-    partis = [code >= 0 and code not in (126, 127) for _, code, _, _ in vus]
-    for (agent, _, sortie, erreur), parti in zip(vus, partis, strict=True):
+            vus.append((voulu, *m.sonder([trouve, "--version"], env={**env, "PATH": f"{os.path.dirname(trouve)}:{env['PATH']}"}, cwd="/", delai=40, seul=True)))
+    partis = [_demarre(*dit) for _, *dit in vus]
+    for (voulu, _, sortie, erreur), parti in zip(vus, partis, strict=True):
+        agent = connecteurs.CONNECTEURS[voulu].agent
         if parti:
             yield OK, f"{agent} démarre d'un service{f' ({version})' if (version := prerequis.version_dans(sortie)) else ''}"
         else:
-            yield ATTENTION if any(partis) else BLOQUE, f"{agent} ne démarre pas d'un service : {raison(erreur, sortie)}"
+            attendu = " (à `--version`, un agent déclaré répond, ou dit qu'il ne connaît pas l'option)" if connecteurs.CONNECTEURS[voulu].lignes else ""
+            yield ATTENTION if any(partis) else BLOQUE, f"{agent} ne démarre pas d'un service : {raison(erreur, sortie)}{attendu}"
 
 
 def _minuteurs(m):

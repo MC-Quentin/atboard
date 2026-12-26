@@ -6,9 +6,10 @@ Tout ce qui est propre à une installation vient de son fichier de réglages (TO
     sinon /etc/atboard/*.toml         celui de la version installée qui tourne ; sinon le seul, ou celui dont le dépôt ou les
                                       worktrees contiennent le dossier courant
 
-Une installation a un PRÉFIXE (`atboard` par défaut) : ses unités, ses dossiers d'état et ses verrous en portent tous le nom, ce qui
-laisse plusieurs installations vivre sur la même machine. Un réglage qu'un seul module lit et qui ne décrit que lui (une borne, une
-durée) reste dans ce module. Ce qui est écrit aussi hors de Python (nginx, les unités, la page) est comparé par tests/test_reglages.py.
+Une installation a un PRÉFIXE (`atboard` par défaut) : ses unités et ses dossiers d'état en portent tous le nom, ce qui laisse plusieurs
+installations vivre sur la même machine. La file des traitements lourds, elle, leur est commune (`[chemins] verrou`). Un réglage qu'un seul
+module lit et qui ne décrit que lui (une borne, une durée) reste dans ce module. Ce qui est écrit aussi hors de Python (nginx, les unités, la
+page) est comparé par tests/test_reglages.py.
 """
 
 import glob
@@ -41,8 +42,9 @@ def table(contenu, section):
 
 
 def branche_valide(nom):
-    """Un nom de branche que git accepte, et que rien n'interprète : il s'écrit dans des commandes, un crochet et des unités."""
-    return isinstance(nom, str) and bool(re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_./-]{0,100}", nom)) and ".." not in nom and not nom.endswith(("/", ".", ".lock"))
+    """Un nom de branche que git accepte, et que rien n'interprète : il s'écrit dans des commandes, un crochet et des unités. Les lettres de
+    toutes les langues en sont (« développement »)."""
+    return isinstance(nom, str) and bool(re.fullmatch(r"\w[\w./-]{0,100}", nom)) and ".." not in nom and not nom.endswith(("/", ".", ".lock"))
 
 
 def prefixe_de(contenu):
@@ -94,7 +96,7 @@ CONFIG, _C = _trouver()
 
 def _a_cote(config, nom):
     """Un fichier qui se garde à côté de ces réglages, là où ils sont : essayés ailleurs que dans /etc/atboard, ils ne changent pas le mot de
-    passe de la page en service qui a le même préfixe, et ne parlent pas avec son jeton."""
+    passe de la page en service qui a le même préfixe, ne ferment pas ses sessions et ne parlent pas avec son jeton."""
     return f"{os.path.dirname(os.path.abspath(config)) if config else DOSSIER_CONFIG}/{nom}"
 
 
@@ -143,8 +145,11 @@ WT_FALLBACK = MAIN + "/.claude/worktrees"
 WT_RACINES = (WT_ROOT, WT_FALLBACK)
 WT_PREFIXES = tuple(racine + "/" for racine in WT_RACINES)
 DEPOT_GITHUB = _lu("projet", "github", "")  # « compte/depot » : install.sh le lit dans l'adresse d'`origin` s'il manque
-_branche = _lu("projet", "branche", "main")  # la branche principale du dépôt : les tâches en partent, et y reviennent
-BRANCHE = _branche if branche_valide(_branche) else "main"
+BRANCHE = _lu("projet", "branche", "main") or "main"  # la branche principale du dépôt : les tâches en partent, et y reviennent
+_branche = table(_C, "projet").get("branche", "")  # telle qu'elle est écrite. Mal écrite, elle ne devient surtout pas « main » : les tâches
+if _branche != "" and not branche_valide(_branche):  # partiraient de l'autre branche du dépôt, et y livreraient
+    raise SystemExit(f"atboard : `[projet] branche` ({CONFIG}) : l'outil ne sait pas suivre une branche nommée {_branche!r}. "
+                     "Des lettres, des chiffres, « _ », « - », « . » et « / » ; rien ne se fait sur une autre à sa place.")  # fmt: skip
 ORIGINE = "origin/" + BRANCHE  # la même, telle que GitHub l'a
 # Où le dépôt écrit ses règles pour un agent : ce qu'on lui dit de lire d'abord, s'il ne les lit pas de lui-même.
 REGLES = tuple(x for x in _lu("projet", "regles", ["AGENTS.md", "CLAUDE.md", "GEMINI.md"]) if isinstance(x, str) and x.strip())
@@ -416,7 +421,11 @@ ACCES_MODE = _lu("acces", "mode", "proprietaire", _PORTE) if _lu("acces", "mode"
 ACCES_FICHIER = _lu("acces", "fichier", _a_cote(CHEZ or CONFIG, f"{PREFIXE_PORTE}.acces"), _PORTE)  # l'empreinte du mot de passe, jamais le mot de passe
 TEMOIN_SESSION = f"__Host-{PREFIXE_PORTE}_session"  # le cookie de la session ouverte par ce mot de passe
 ACCES_JOURS = min(max(_lu("acces", "jours", 30, _PORTE), 1), 400)  # ce que dure cette session ; un navigateur ne garde pas un cookie plus de 400 jours
-ACCES_SESSIONS = _lu("chemins", "etat", A_LUI[1].format(PREFIXE_PORTE), _PORTE) + "/sessions.json"  # les sessions ouvertes : l'empreinte de leur jeton, leur fin
+# Les sessions qu'il a ouvertes : l'empreinte de leur jeton, leur fin. Dans l'état de la page en service. Pour des réglages essayés ailleurs, à
+# côté d'eux comme lui, même s'ils nomment cet état : un mot de passe choisi pour un essai ne déconnecte personne.
+ACCES_SESSIONS = _a_cote(CHEZ or CONFIG, f"{PREFIXE_PORTE}.sessions.json")
+if os.path.dirname(ACCES_SESSIONS) == DOSSIER_CONFIG:
+    ACCES_SESSIONS = _lu("chemins", "etat", A_LUI[1].format(PREFIXE_PORTE), _PORTE) + "/sessions.json"
 # Mode « delegue » : à qui demander [(hôte, port, chemin)], sous quel nom d'hôte, quel cookie porte la session, quel rôle ouvre la page.
 ACCES_ROUTES = tuple((str(r[0]), int(r[1]), str(r[2])) for r in _lu("acces", "routes", [], _PORTE) if isinstance(r, list) and len(r) == 3)
 ACCES_HOTE = _lu("acces", "hote", HOTE, _PORTE)
@@ -468,8 +477,16 @@ PROGRAMMES_LOURDS = {str(k): str(v).strip() for k, v in _lu("machine", "programm
 SOCKET_GROUP = _lu("machine", "groupe_socket", "www-data")  # nginx, et lui seul, joint les deux services
 SLICE = _lu("machine", "tranche", "agents.slice")
 CGROUPS = "/sys/fs/cgroup"
-# Le verrou des tâches lourdes, et qui le tient : « pid<TAB>heure UTC<TAB>tâche ».
-VERROU = os.environ.get("HEAVY_LOCK", _lu("chemins", "verrou", f"/run/lock/{PREFIXE}-heavy.lock"))
+
+
+def verrou_de(contenu):
+    """La file des traitements lourds de cette installation. Sans rien de dit, la même pour toute la machine, quel que soit le préfixe : deux
+    projets qui demandent chacun une seule place n'en ont qu'une à eux deux."""
+    return _lu("chemins", "verrou", "/run/lock/atboard-heavy.lock", contenu)
+
+
+VERROU = os.environ.get("HEAVY_LOCK", verrou_de(_C))
+# Qui le tient : « pid<TAB>heure UTC<TAB>tâche ».
 DETENTEUR = os.path.splitext(VERROU)[0] + ".holder"
 
 # ── La charge : ce que la machine porte à la fois ──────────────────────────────────────────────

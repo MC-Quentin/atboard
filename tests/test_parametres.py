@@ -304,6 +304,16 @@ class Retirer(Banc):
         self.assertEqual([os.path.exists(self.ici(x)) for x in (f"{reglages.DOSSIER_CONFIG}/retires/second.toml", f"{reglages.STATE}/temoin", f"{reglages.INSTALLATION}/courant")], [True] * 3)
         self.assertTrue(any(a.startswith("systemctl disable --now ") and "@." not in a for a in self.appels))
 
+    def test_le_serveur_d_un_compte_que_les_reglages_n_ont_plus_part_aussi(self):
+        """Resté activé, il manquerait son unité à chaque démarrage de la machine."""
+        self.poser()
+        ancien, config = reglages.RC_UNITE.format("ancien"), f"{reglages.DOSSIER_CONFIG}/second.toml"
+        ecrit(self.ici(config), 'prefixe = "atboard"\n')
+        ecrit(self.ici(f"{retirer.SYSTEMD}/multi-user.target.wants/{ancien}"), "")
+        with mock.patch.object(reglages, "CONFIG", config):
+            retirer.retirer(self.machine())
+        self.assertEqual([ancien in a for a in self.appels if a.startswith("systemctl disable ") and "@" in a], [True])
+
     def appels_du_retour(self, m):
         debut = len(self.appels)
         return m.defaire(), [a for a in self.appels[debut:] if a.startswith("systemctl")]

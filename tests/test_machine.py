@@ -101,6 +101,20 @@ class Programmes(unittest.TestCase):
             self.assertNotRegex(code, rf"{reglages.PREFIXE}-\w|\.sh\b|\.mjs\b", module)
 
 
+class LigneDeCommande(unittest.TestCase):
+    def test_un_programme_qui_en_devient_un_autre_du_meme_nom(self):
+        """La ligne de commande ne se relit pas à chaque fois ; un `python3` lancé par un `python3` garderait celle de qui l'a lancé."""
+        devient = "import os, sys; sys.stdin.readline(); os.execv(sys.executable, [sys.executable, '-c', 'import sys; sys.stdin.read()', 'apres'])"
+        with subprocess.Popen([sys.executable, "-c", devient, "avant"], stdin=subprocess.PIPE, text=True) as p:
+            for mot in ("avant", "apres"):
+                fin = time.monotonic() + 20
+                while mot not in commun.lire(f"/proc/{p.pid}/cmdline").split("\0") and time.monotonic() < fin:
+                    time.sleep(0.01)
+                self.assertEqual(processus.processus()[p.pid].argv[-1], mot)
+                p.stdin.write("\n")
+                p.stdin.flush()
+
+
 class Taches(unittest.TestCase):
     def setUp(self):
         for patch in (mock.patch.dict(releve_github._github, {"prs": {"tache/route": {"numero": 9, "titre": "feat(route): rouvre la page sur l'onglet quitté"}}}),
@@ -178,11 +192,11 @@ class Verrou(unittest.TestCase):
         self.assertEqual(lourdes.tache_lourde(procs, fils), (None, set()))
 
     def test_le_verrou_pris_sans_s_annoncer(self):
-        """Rien ne dit qui le tient : une ligne quand même, rangée avec l'arbre principal, sans durée ni mémoire."""
+        """Rien ne dit qui le tient, ni pour quel projet de la machine : une ligne quand même, sans tâche, sans durée ni mémoire."""
         fd = os.open(reglages.VERROU, os.O_WRONLY | os.O_CREAT, 0o644)
         self.addCleanup(os.close, fd)
         fcntl.flock(fd, fcntl.LOCK_EX)
-        anonyme = {"genre": "autre", "nom": "Tâche lourde", "ou": "machine", "etat": "tourne", "depuis": None, "verrou": True, "pids": [], "mo": 0, "cpu_s": 0, "tache": reglages.MAIN}
+        anonyme = {"genre": "autre", "nom": "Tâche lourde", "ou": "machine", "etat": "tourne", "depuis": None, "verrou": True, "pids": [], "mo": 0, "cpu_s": 0, "tache": None}
         self.assertEqual(lourdes.tache_lourde(*table(proc(7, 1, *self.SCRIPT))), (anonyme, set()))
         with open(reglages.DETENTEUR, "w", encoding="utf-8") as f:
             f.write("9\t21:03:30\ttests : site, serveur\n")  # l'annonce d'un autre, fini depuis : ni son libellé ni son heure
@@ -299,7 +313,7 @@ class Verrou(unittest.TestCase):
             f.write(json.dumps({"pid": 1, "debut": 900, "fin": 950, "quoi": "tests : api", "dossier": "/ailleurs", "code": 5}) + "\n")
         finis = termines.lire_finis()
         self.assertEqual([x["resultat"] for x in finis], ["vide", "echec", None, "coupe", "memoire", "memoire", "echec", "ok"])  # 5 : aucun test, pour des tests seulement
-        self.assertEqual([(x["genre"], x["nom"], x["dossier"]) for x in finis[:2]], [("tests", "Tests · api", reglages.MAIN), ("build", "Build · le site", WT + "route")])
+        self.assertEqual([(x["genre"], x["nom"], x["dossier"]) for x in finis[:2]], [("tests", "Tests · api", None), ("build", "Build · le site", WT + "route")])
 
     def test_bien_plus_long_que_d_habitude(self):
         finis = [{"genre": "build", "nom": "Build · site", "resultat": "ok", "duree_s": d} for d in (100, 120, 110)]
@@ -489,7 +503,7 @@ class Service(unittest.TestCase):
 
     def test_un_verrou_tenu_sans_annonce_ne_fige_pas_la_liste(self):
         """N'importe quel script peut prendre le verrou, et oublier de s'annoncer : la liste se construit quand même, sur la
-        vraie machine. Une annonce restée d'un autre, déjà fini, n'est pas la sienne."""
+        vraie machine. Une annonce restée d'un autre, déjà fini, n'est pas la sienne ; et rien ne dit qu'il travaille pour ce projet."""
         fini = subprocess.Popen([sys.executable, "-c", "pass"])
         fini.wait()
         with tempfile.TemporaryDirectory() as tmp, mock.patch.object(reglages, "VERROU", f"{tmp}/v.lock"), mock.patch.object(reglages, "DETENTEUR", f"{tmp}/v.holder"), \
@@ -502,8 +516,8 @@ class Service(unittest.TestCase):
                     f.write(annonce)
                 liste = service.construire()
                 (tient,) = [x for x in liste["en_cours"] if x.get("verrou")]
-                self.assertEqual((tient["genre"], tient["nom"], tient["etat"], tient["depuis"], tient["mo"], tient["groupe"]), ("autre", "Tâche lourde", "tourne", None, 0, "main"), annonce)
-                self.assertIn("main", [g["groupe"] for g in liste["taches"]])
+                self.assertEqual((tient["genre"], tient["nom"], tient["etat"], tient["depuis"], tient["mo"], tient["groupe"]), ("autre", "Tâche lourde", "tourne", None, 0, "Tâche lourde"), annonce)
+                self.assertEqual([(g["branche"], g["titre"]) for g in liste["taches"] if g["groupe"] == tient["groupe"]], [(None, None)])
 
     def test_l_apercu_se_mesure_dans_la_tranche_des_agents(self):
         with tempfile.TemporaryDirectory() as tmp, mock.patch.object(reglages, "CGROUPS", tmp), mock.patch.object(reglages, "APERCU_STATE", f"{tmp}/apercu.json"), \

@@ -74,9 +74,18 @@ def en_service(m):
 
 
 def _tranche(m):
-    """{« MemoryHigh » : octets, ou None sans limite} que systemd applique à la tranche des agents, d'où que cela vienne."""
-    lu = m.sonder(["systemctl", "show", "--property=MemoryHigh,MemoryMax", reglages.SLICE], delai=20)[1]
-    return {cle: int(valeur) if valeur.isdigit() else None for cle, _, valeur in (x.strip().partition("=") for x in lu.splitlines())}
+    """(frein, limite) que systemd applique à la tranche des agents, d'où que cela vienne : des octets, ou None s'il n'y en a pas."""
+    lu = dict(x.strip().partition("=")[::2] for x in m.sonder(["systemctl", "show", "--property=MemoryHigh,MemoryMax", reglages.SLICE], delai=20)[1].splitlines())
+    return tuple(int(lu[cle]) if lu.get(cle, "").isdigit() else None for cle in ("MemoryHigh", "MemoryMax"))
+
+
+def _tenus(frein, limite):
+    """« freinés à 6144 Mo et arrêtés à 6758 Mo » : ce que ces deux seuils (en octets) font des agents."""
+    if frein and limite:
+        return f"freinés à {frein >> 20} Mo et arrêtés à {limite >> 20} Mo"
+    if frein:
+        return f"freinés à {frein >> 20} Mo, sans limite"
+    return f"sans frein, arrêtés à {limite >> 20} Mo" if limite else "sans frein ni limite"
 
 
 def la_charge(m, installe):
@@ -85,17 +94,21 @@ def la_charge(m, installe):
     des = lambda n, mots: f"{n} " + (" ".join(f"{mot}s" for mot in mots.split()) if n > 1 else mots)  # noqa: E731
     sessions = f"{des(reglages.SESSIONS_MAX, 'session')} de tâche au plus" if reglages.SESSIONS_MAX else "autant de sessions que de tâches"
     yield NEUTRE, f"{total >> 20} Mo de mémoire et {des(os.cpu_count(), 'cœur')}, pour {sessions} et {des(reglages.LOURDS, 'traitement lourd')} à la fois (`[charge] sessions`, `lourds`)"
-    voulu, pose = rendre.plafond(), _tranche(m).get("MemoryHigh")
-    if not voulu:
-        yield (OK, f"les agents sont freinés à {pose >> 20} Mo, posés hors de ces réglages") if pose else (NEUTRE, "rien ne limite la mémoire des agents : `[charge] memoire` (« 75% ») garde la machine debout quand ils s'emballent")
+    try:
+        voulus = rendre.plafond()
+    except rendre.Erreur:  # prerequis.py l'a dit, d'une croix
         return
-    attendu = total * int(voulu[0][:-1]) // 100 if voulu[0].endswith("%") else int(voulu[0][:-1]) << 20
+    poses = _tranche(m)
+    if not voulus:
+        yield (OK, f"les agents sont {_tenus(*poses)}, posés hors de ces réglages") if any(poses) else (NEUTRE, "rien ne limite la mémoire des agents : `[charge] memoire` (« 75% ») garde la machine debout quand ils s'emballent")
+        return
+    attendus = [total * int(x[:-1]) // 100 if x.endswith("%") else int(x[:-1]) << 20 for x in voulus]
     if not installe:
-        yield NEUTRE, f"les agents seront freinés à {attendu >> 20} Mo"
-    elif pose and abs(pose - attendu) <= attendu // 50:
-        yield OK, f"les agents sont freinés à {pose >> 20} Mo"
+        yield NEUTRE, f"les agents seront {_tenus(*attendus)}"
+    elif all(pose and abs(pose - attendu) <= attendu // 50 for pose, attendu in zip(poses, attendus, strict=True)):  # les deux : le frein seul n'arrête personne
+        yield OK, f"les agents sont {_tenus(*poses)}"
     else:
-        yield ATTENTION, f"les agents sont {f'freinés à {pose >> 20} Mo' if pose else 'sans frein'}, et `[charge] memoire` demande {attendu >> 20} Mo : relance install.sh, ou `systemctl cat {reglages.SLICE}` dit qui passe devant"
+        yield ATTENTION, f"les agents sont {_tenus(*poses)}, et `[charge] memoire` les demande {_tenus(*attendus)} : relance install.sh, ou `systemctl cat {reglages.SLICE}` dit qui passe devant"
 
 
 def adresse(hote, port=443):

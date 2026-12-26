@@ -55,7 +55,8 @@ tournent en root.
 - `atboard-rc@<compte>.service` lance le serveur Remote Control de Claude Code (`claude remote-control`) dans un tmux
   caché. Une session ouverte depuis l'app Claude part alors dans son propre worktree. `[comptes.<nom>] capacite`
   dit combien il en ouvre à la fois. Éteint dans « Réglages », il ne démarre plus : l'unité elle-même regarde si un fichier à son nom est
-  dans `serveurs-eteints/`, et l'installateur aussi.
+  dans `serveurs-eteints/`, et l'installateur aussi. Celui d'un compte que les réglages n'ont plus, l'installateur l'éteint ; s'il a des
+  sessions ouvertes, il ne les coupe pas et dit comment l'arrêter.
 
 ### Quatre minuteurs activés à l'installation
 
@@ -145,7 +146,8 @@ vivent ensemble sur la même machine :
   fois à chaque adresse, avec le mot de passe de ce projet-là, et la page de connexion dit d'abord lequel.
 - Sans session, `?projet=<préfixe>` répond la même chose que ce préfixe existe ou non, dans la même page comprise.
 - Une exception, le relevé de la machine (`/traitements.json`), qui se lit sans session : il répond pour un projet de la même page dont on
-  connaît le préfixe, et montre par leur nom les sessions d'agents ouvertes pour d'autres projets.
+  connaît le préfixe, et montre ce qui tourne pour d'autres projets : leurs sessions d'agents par leur nom, leurs traitements lourds par
+  leur libellé.
 - Ce que le navigateur retient reste à l'adresse où il l'a retenu : [MODE_EMPLOI.md](../MODE_EMPLOI.md), « Donner son adresse à un
   projet », dit quoi.
 
@@ -157,8 +159,9 @@ vivent ensemble sur la même machine :
 - Le service qui a la page vérifie la session, puis passe la demande telle quelle à la socket de l'autre. Il n'y joint
   que les projets que `/etc/atboard` déclare chez lui. L'autre refait lui-même les trois gardes (origine, session,
   propriétaire), avec les réglages d'accès de la page.
-- Ce que les deux peuvent partager : la page, la tranche des agents (son plafond de mémoire vaut alors pour les deux), le
-  verrou des traitements lourds, les dossiers des comptes. Rien d'autre, et l'installation le vérifie.
+- Ce que les deux partagent sans rien régler, dans une même page ou non : la tranche des agents (son plafond de mémoire vaut pour les
+  deux) et la file des traitements lourds. Ce qu'ils peuvent aussi partager : la page, les dossiers des comptes. Rien d'autre, et
+  l'installation le vérifie ; elle prévient si leurs deux files ne sont pas la même.
 - La version en service du premier doit connaître cette façon de faire : l'installation du second le vérifie aussi, et dit
   de la mettre à jour d'abord.
 
@@ -288,7 +291,7 @@ Presque tout est dans le dossier d'état, `/var/lib/atboard-taches/` :
 | `lab/` | si le Lab est allumé : ses relevés (`releves/`), les références choisies, où en est la mesure en cours |
 | `traitements.jsonl` | les traitements lourds finis, une ligne chacun |
 | `charge.json` | le processeur et la mémoire de la machine sur 24 heures, un point toutes les cinq minutes |
-| `sessions.json` | les sessions ouvertes sur la page : l'empreinte de leur jeton, leur fin |
+| `sessions.json` | les sessions ouvertes sur la page : l'empreinte de leur jeton, leur fin (celles d'un essai restent à côté de ses réglages) |
 | `apercus-ouverts.json`, `rendu-declare.json` | les commits dont le propriétaire a ouvert l'aperçu ; ce qu'un agent a déclaré « ne se voit pas » |
 | `installation*.json` | où en est l'installation que décrit le dépôt du projet (`[outil]`) |
 | `logs/<nom>.preparation.log` | le journal de la préparation d'un worktree |
@@ -300,8 +303,9 @@ Ailleurs :
 - `/run/atboard-taches/` : le tmux caché, et sous `attentes/` une fiche et une socket par question ou autorisation en
   attente ;
 - `/run/atboard-rc/` : un tmux par compte, pour les sessions ouvertes depuis l'app Claude ;
-- `/run/lock/atboard-heavy.lock` et son voisin `.holder` : le verrou des traitements lourds, et `atboard-heavy-2.lock` et la suite quand
-  `[charge] lourds` en laisse passer plusieurs ([MODE_EMPLOI.md](../MODE_EMPLOI.md)) ;
+- `/run/lock/atboard-heavy.lock` et son voisin `.holder` : le verrou des traitements lourds, le même pour tous les projets de la machine. Quand
+  `[charge] lourds` en laisse passer plusieurs, `atboard-heavy-2.lock` et la suite, et `atboard-heavy.queue`, où ceux qui attendent
+  gardent leur ordre ([MODE_EMPLOI.md](../MODE_EMPLOI.md)) ;
 - `/var/lib/atboard-discord/` : `journal.jsonl`, les points quotidiens, la dernière relecture de nuit ; les identifiants des messages
   à tenir à jour (`fils.json`, `questions.json`) ; ce qui attend le prochain point (`point.jsonl`), et quand le dernier est parti
   (`point.json`).

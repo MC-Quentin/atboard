@@ -191,8 +191,9 @@ cle = "{self.tmp}/cle.pem"
     def test_il_dit_tout_ce_qu_il_ferait_et_ne_fait_rien(self):
         code, sortie, erreur, appels = self.lance("install.sh", "--config", self.config, "--a-blanc", "--nginx")
         self.assertEqual((code, erreur), (0, ""), sortie)
-        # Seules des questions ont été posées aux programmes : leur version, et si `gh` est connecté. Ni systemd, ni `nginx -t`.
-        self.assertEqual(appels, ["claude --version", "codex --version", "gh --version", "gh auth status", "nginx -V", "tmux -V"])
+        # Seules des questions ont été posées aux programmes : leur version, si `gh` est connecté, et les serveurs qui tournent. Pas `nginx -t`.
+        self.assertEqual(appels, ["claude --version", "codex --version", "gh --version", "gh auth status", "nginx -V",
+                                  "systemctl list-units --plain --no-legend --full --state=active,activating essai-test-rc@*.service", "tmux -V"])  # fmt: skip
         unites = [f"essai-test-{os.path.basename(g)}" for g in glob.glob(f"{OUTIL}/installation/systemd/*")]
         for attendu in (*(f"· /etc/systemd/system/{u}" for u in unites), "· nginx -t", "· systemctl daemon-reload", f"· {self.tmp}/pose/lib/courant → {self.tmp}/pose/lib/",
                         f"· {self.tmp}/pose/bin/atboard → {self.tmp}/pose/lib/courant/bin/atboard", "· systemctl restart essai-test-versions.service essai-test-traitements.service",
@@ -443,7 +444,7 @@ class Poser(Banc):
     def test_a_blanc_rien_n_est_ecrit_ni_lance(self):
         avant = contenu(self.tmp)
         self.poser(nginx=True, a_blanc=True)
-        self.assertEqual((contenu(self.tmp), self.appels), (avant, []))
+        self.assertEqual((contenu(self.tmp), [a for a in self.appels if not a.startswith("systemctl list-units ")]), (avant, []))  # lire n'est pas changer
         self.assertEqual({ligne[:4] for ligne in self.lignes if ligne.startswith("  ") and not ligne.startswith("  ⚠")}, {"  · "})
 
 
@@ -539,7 +540,7 @@ class Prerequis(Banc):
         """Une autre installation de la machine (un autre fichier de /etc/atboard) qui aurait le même préfixe, le même dépôt ou la
         même commande : rien ne s'installe. Avec son préfixe à elle : rien à dire, sa commande par défaut porte son préfixe."""
         moi = prerequis.ressources(reglages.CONFIG)
-        self.assertEqual(set(moi), {*prerequis.A_SOI, "CHEZ"})
+        self.assertEqual(set(moi), {*prerequis.A_SOI, "CHEZ", "VERROU"})
         ecrit(self.ici(f"{reglages.DOSSIER_CONFIG}/jumelle.toml"), lire("tests/config.toml"))
         ecrit(self.ici(f"{reglages.DOSSIER_CONFIG}/voisine.toml"), 'prefixe = "voisine"\n[projet]\ndepot = "/srv/voisine"\ndomaine = "example.net"\n')
         ecrit(self.ici(f"{reglages.DOSSIER_CONFIG}/bonne.toml"), 'prefixe = "bonne"\n[projet]\ndepot = "/srv/bonne"\ndomaine = "example.com"\n[outils]\ncommande = "/usr/local/bin/bonne"\n')

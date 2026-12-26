@@ -599,7 +599,8 @@ atboard deps            # dans un worktree : refait sa préparation, après un c
 
 Plusieurs agents sur une machine se partagent sa mémoire et son processeur. Atboard ne sait pas ce que la tienne supporte : c'est toi
 qui le règles, dans `[charge]` de ton fichier de réglages (chaque clé est dans [docs/reglages.md](docs/reglages.md)). Sans rien
-régler, le nombre de sessions n'a pas de limite, les traitements lourds passent un par un, et rien ne plafonne la mémoire des agents.
+régler, le nombre de sessions n'a pas de limite, les traitements lourds de tous les projets de la machine passent un par un, et rien ne
+plafonne la mémoire des agents.
 
 ```toml
 [charge]
@@ -650,7 +651,8 @@ printf '{"pid": %s, "debut": %s, "fin": %s, "quoi": "%s", "dossier": "%s", "code
 exit "$CODE"
 ```
 
-- Le verrou est un `flock` exclusif et **bloquant** : c'est le noyau qui dit qui attend.
+- Le verrou est un `flock` exclusif et **bloquant** : c'est le noyau qui dit qui attend. C'est le même pour tous les projets de la
+  machine, quel que soit leur préfixe (`[chemins] verrou`) ; le journal, lui, est à chacun.
 - L'annonce est une ligne, `pid<TAB>heure UTC<TAB>libellé`, écrite à côté puis renommée. Le fichier ne s'efface jamais.
 - Le **libellé** s'affiche sur la page, coupé à 40 caractères, et se lit **sans session** : jamais un secret, jamais
   les mots d'une consigne. Garde le même d'une fois à l'autre : la page apprend ainsi sa durée habituelle. La forme

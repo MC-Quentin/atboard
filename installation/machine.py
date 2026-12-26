@@ -7,10 +7,14 @@ qui échoue en route remet ce qu'elle a remplacé et retire ce qu'elle a posé (
 restent les vrais ; seuls l'endroit où l'on écrit et la cible des liens passent sous ce dossier.
 """
 
+import fnmatch
+import glob
 import os
 import shutil
 import subprocess
 import tempfile
+
+SYSTEMD = "/etc/systemd/system"  # où systemd lit les unités qu'on lui pose : le dossier du système, le même pour toutes les installations
 
 
 class Refus(Exception):
@@ -97,6 +101,12 @@ class Machine:
     def sonder(self, cmd, **options):
         """Une commande qui ne change rien (une version, un état) : lancée même à blanc. (code, sortie, erreur)."""
         return self._lancer(list(cmd), **options)
+
+    def instances(self, gabarit):
+        """Les unités de ce gabarit (« x@*.service ») qui tournent ou partiront avec la machine, même si plus aucun réglage ne les nomme."""
+        tournent = self.sonder(["systemctl", "list-units", "--plain", "--no-legend", "--full", "--state=active,activating", gabarit], delai=20)[1].split()
+        partiront = [os.path.basename(lien) for lien in glob.glob(f"{self.ici(SYSTEMD)}/*.wants/{gabarit}")]
+        return sorted({*fnmatch.filter([*tournent, *partiront], gabarit)})
 
     # ── Changer ──────────────────────────────────────────────────────────────────────────────
 

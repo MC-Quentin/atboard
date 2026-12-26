@@ -293,6 +293,18 @@ class Demande(Projet):
         for faux in (("7", "--avec", "inconnu"), ("sept",), ()):
             self.assertEqual((self.relire(*faux)[0], self.demande()), (2, None), faux)
 
+    def test_sans_personne_pour_relire_elle_le_dit(self):
+        """Un seul agent, déclaré sans sa ligne `relire` ; ou des comptes dont aucun programme n'est là."""
+        regler(self, RELECTEURS={})
+        code, dit, lances = self.relire("7")
+        self.assertEqual((code, lances, self.demande(), relecteurs.defaut()), (2, [], None, ""))
+        self.assertTrue("aucun compte" in dit and "`relire`" in dit, dit)
+        regler(self, RELECTEURS={AUTRE: "Claude (Second)"})
+        with mock.patch.object(systeme, "pret", lambda compte: False):
+            code, dit, lances = self.relire("7")
+        self.assertEqual((code, lances, self.demande()), (2, [], None))
+        self.assertIn("Claude (Second) n'est pas installé sur cette machine, ni aucun autre qui puisse relire.", dit)
+
     def test_un_quota_epuise_se_dit_a_la_demande(self):
         commun.ecrire_json(reglages.PAUSES, {AUTRE: time.time() + 1800})
         self.assertIn("quota épuisé : reprise vers", self.relire("7", "--avec", AUTRE)[1])

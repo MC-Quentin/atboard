@@ -9,21 +9,29 @@ l'étiquette `vX.Y.Z` que pose la publication d'une version ; le fichier `VERSIO
   seul, ou avec un autre programme que tu déclares en quelques lignes (`[connecteurs.<nom>]` : quoi lancer, avec quels arguments). Les
   relectures, le point quotidien et la relecture de nuit prennent les agents que tu as. L'installation n'en exige aucun par son nom.
 - **À savoir avant de mettre à jour** : l'outil n'ajoute plus de lui-même un compte Claude à ceux que tu as écrits. Si le tien ne venait que de
-  là, écris `[comptes.principal]`. Sans aucun compte dans les réglages, il prend le premier agent qu'il trouve sur la machine. Le compte de
-  `[codex]` ne se montre que là où Codex est installé.
+  là, écris `[comptes.principal]` : sinon la mise à jour éteint son serveur pour l'app Claude, sauf s'il a des sessions ouvertes. Sans aucun
+  compte dans les réglages, il prend le premier agent qu'il trouve sur la machine. Le compte de `[codex]` ne se montre que là où Codex est
+  installé.
+- **À savoir si ta machine a plusieurs projets** : leurs traitements lourds passent maintenant par une seule file,
+  `/run/lock/atboard-heavy.lock`, quel que soit le préfixe. Chacun avait la sienne, et à deux ils en lançaient deux à la fois. Mets-les tous à
+  jour. Un script qui nomme `/run/lock/<préfixe>-heavy.lock` doit prendre le nouveau nom, ou `[chemins] verrou` garder l'ancien. La page
+  montre ceux des autres projets, sans plus les mettre au compte de ta branche principale.
+- Le nom d'un traitement lourd se lit sans session. Il n'est plus jamais tiré du texte donné à un shell (`bash -lc "…"`) ni d'une variable
+  posée devant la commande, qui peuvent porter un secret : la page dit le programme, rien de plus.
 - **Ta machine peut-elle le faire tourner ?** `./install.sh --verifier` le dit sans rien installer : il essaie une fois, pour de vrai, ce que
   l'outil demandera (une session cachée et son plafond de mémoire, la socket de la page, un worktree, GitHub en lecture et en écriture à
   blanc, le démarrage de chaque agent, l'heure des minuteurs, la place). Une installation neuve fait de même avant de rien poser, et s'arrête
   là si quelque chose manque. Après, `atboard verifier` recommence, et regarde aussi les comptes, les services et l'adresse de la page.
-- La branche principale du projet se règle (`[projet] branche`) : `master`, `trunk`… Un projet ajouté depuis la page prend la sienne.
-- Des réglages essayés ailleurs que dans `/etc/atboard` ont leur propre mot de passe et leur propre jeton Discord, à côté d'eux : jusqu'ici, ils
-  remplaçaient ceux de l'installation en service qui a le même préfixe.
+- La branche principale du projet se règle (`[projet] branche`) : `master`, `trunk`… Un projet ajouté depuis la page prend la sienne. Un nom que
+  l'outil ne sait pas suivre l'arrête : il ne travaille jamais sur une autre branche à sa place.
+- Des réglages essayés ailleurs que dans `/etc/atboard` ont leur propre mot de passe, leurs sessions et leur propre jeton Discord, à côté d'eux :
+  jusqu'ici, ils remplaçaient ceux de l'installation en service qui a le même préfixe, et déconnectaient sa page.
 - `./install.sh` dit chaque étape au moment où il la fait, même vers un fichier ou par `tee` ; sa conclusion est toujours la dernière ligne.
 - La CI du dépôt installe l'outil pour de vrai sur une machine jetable, l'y fait travailler avec chaque agent seul, le met à jour et le retire.
 - Le serveur qui permet d'ouvrir une session depuis l'app Claude se garde ou s'éteint, compte par compte : « Réglages », « Comptes »,
   « Sessions depuis l'app Claude ». Oui par défaut, comme avant. Éteint, il le reste après un redémarrage, une réinstallation ou une mise à
   jour, et la carte du compte ne le dit plus en panne. Les sessions qu'il fermerait se disent avant. Les tâches lancées de la page n'en
-  dépendent pas.
+  dépendent pas. Un compte renommé ou retiré du fichier de réglages ne laisse plus le sien allumé.
 - Ce que la machine porte à la fois se règle, dans une section neuve, `[charge]` : combien de sessions restent ouvertes (`sessions`), combien
   de traitements lourds passent ensemble (`lourds`), la mémoire de tous les agents (`memoire`, que pose `install.sh`), et à partir de quand la
   page dit la machine chargée ou saturée (`alerte_…`). Sans rien régler, rien ne change, sauf un seuil : « chargée » se dit quand il reste

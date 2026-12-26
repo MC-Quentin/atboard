@@ -9,7 +9,8 @@ Lu par la page, et par qui veut le même état ailleurs (un widget). Format (v =
                     attente_memoire_pct, charge, coeurs, memoire_mo, dispo_mo, swap_mo, agents_mo, agents_frein_mo
     releve          l'heure des listes qui suivent ; en retard : la machine peine à se lire ; null : pas encore lues
     taches          une entrée par tâche qui a une session ouverte ou un traitement : groupe, tache, branche, titre, pr, compte,
-                    agent (travaille, attend ou null), depuis, mo, jetons
+                    agent (travaille, attend ou null), depuis, mo, jetons. Ce qui travaille hors de ce projet, pour un autre
+                    peut-être, a son nom pour groupe, et ni tâche ni branche
     en_cours        les traitements, chacun à sa tâche par `groupe` : genre, nom, ou (machine, github), etat, depuis, verrou
                     (false : lancé à côté du verrou des traitements lourds), mo, cpu_s, habitude_s, long
     attente         ceux qui attendent : le verrou, ou une place dans la CI

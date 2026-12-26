@@ -78,8 +78,8 @@ def evenements(prs, suivi):
             niveaux.signaler("fusion", f"✖ PR {lien} fermée sans fusion.")
         elif pr["state"] == "OPEN":
             if avant["brouillon"] and not pr["isDraft"]:
-                niveaux.signaler("pr", f"📝 PR {lien} prête ; relecture sur demande (`{reglages.NOM} relire {n}`, ou l'étiquette "
-                                 f"relire:{'|'.join(reglages.RELECTEURS)}) — {pr['url']}")  # fmt: skip
+                relire = f" ; relecture sur demande (`{reglages.NOM} relire {n}`, ou l'étiquette relire:{'|'.join(reglages.RELECTEURS)})" if reglages.RELECTEURS else ""
+                niveaux.signaler("pr", f"📝 PR {lien} prête{relire} — {pr['url']}")
             if ci in ("ok", "echec") and (ci != avant.get("ci") or pr["headRefOid"] != avant.get("sha")):
                 if ci == "ok":
                     niveaux.signaler("ci", f"🟢 PR {lien} : CI réussie.")

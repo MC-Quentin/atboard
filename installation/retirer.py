@@ -23,7 +23,7 @@ sys.path.insert(0, os.path.dirname(ICI))
 from atboard.socle import reglages, voisins  # noqa: E402
 from installation import crochets, machine, rendre  # noqa: E402
 
-SYSTEMD = "/etc/systemd/system"
+SYSTEMD = machine.SYSTEMD
 
 
 def _de_cote(m, config, texte):
@@ -34,7 +34,7 @@ def _de_cote(m, config, texte):
 
 def _arreter(m, unites):
     """Arrête et désactive ses unités. Au retour en arrière, celles qui tournaient ou démarraient seules le font de nouveau."""
-    serveurs = [reglages.RC_UNITE.format(compte) for compte in reglages.PROFILS] if reglages.RC_UNITE.format("") in unites else []
+    serveurs = sorted({*(reglages.RC_UNITE.format(compte) for compte in reglages.PROFILS), *m.instances(reglages.RC_UNITE.format("*"))}) if reglages.RC_UNITE.format("") in unites else []
     # Un service que lance un minuteur n'a rien à lui : c'est son minuteur qui s'arrête et qui repart.
     siennes = [nom for nom in unites if "@." not in nom and (nom.endswith(".timer") or nom.replace(".service", ".timer") not in unites)] + serveurs
     est = lambda quoi, nom: m.sonder(["systemctl", quoi, "--quiet", nom], delai=20)[0] == 0  # noqa: E731

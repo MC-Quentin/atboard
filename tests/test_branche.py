@@ -17,6 +17,7 @@ from atboard.outil import projets
 from atboard.socle import reglages
 from installation import prerequis
 from tests import OUTIL, test_installation
+from tests.test_reglages import LIRE, charger, lance
 
 PILOTE = """
 import json, os
@@ -94,31 +95,44 @@ class Depot(test_installation.Banc):
 
 class Branche(unittest.TestCase):
     def test_un_depot_dont_la_branche_principale_n_est_pas_main(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            t = os.path.realpath(tmp)
-            env = {**os.environ, "HOME": t, "GIT_CONFIG_NOSYSTEM": "1", **{f"GIT_{qui}_{quoi}": x for qui in ("AUTHOR", "COMMITTER") for quoi, x in (("NAME", "t"), ("EMAIL", "t@example.invalid"))}}
-            git = lambda *args, cwd=t: subprocess.run(["git", *args], cwd=cwd, env=env, check=True, capture_output=True, text=True).stdout.strip()  # noqa: E731
-            git("init", "-q", "--bare", "-b", "trunk", "origine")
-            for nom in ("depot", "ailleurs"):
-                git("clone", "-q", "origine", nom)
-                if nom == "depot":
-                    git("checkout", "-q", "-B", "trunk", cwd=f"{t}/depot")
-                git("commit", "-q", "--allow-empty", "-m", f"depuis {nom}", cwd=f"{t}/{nom}")
-                git("push", "-q", "origin", "trunk", cwd=f"{t}/{nom}")
-            with open(f"{t}/projet.toml", "w", encoding="utf-8") as f:
-                f.write(f'[projet]\ndepot = "{t}/depot"\nbranche = "trunk"\n[machine]\ndomicile = "{t}"\n[outils]\nclaude = "/nulle/part/claude"\ncodex = "/nulle/part/codex"\n[chemins]\netat = "{t}/etat"\netat_discord = "{t}/discord"\n'
-                        '[comptes.principal]\nconnecteur = "mistral"\n')  # fmt: skip
-            fait = subprocess.run([sys.executable, "-B", "-c", PILOTE], cwd=OUTIL, env={**env, "ATBOARD_CONFIG": f"{t}/projet.toml", "ATBOARD_PUSH_MAIN": "0"}, capture_output=True, text=True, timeout=120)
+        for nom in ("trunk", "développement"):
+            with self.subTest(branche=nom), tempfile.TemporaryDirectory() as tmp:
+                self.suivre(nom, os.path.realpath(tmp))
+
+    def suivre(self, principale, t):
+        env = {**os.environ, "HOME": t, "GIT_CONFIG_NOSYSTEM": "1", **{f"GIT_{qui}_{quoi}": x for qui in ("AUTHOR", "COMMITTER") for quoi, x in (("NAME", "t"), ("EMAIL", "t@example.invalid"))}}
+        git = lambda *args, cwd=t: subprocess.run(["git", *args], cwd=cwd, env=env, check=True, capture_output=True, text=True).stdout.strip()  # noqa: E731
+        git("init", "-q", "--bare", "-b", principale, "origine")
+        for nom in ("depot", "ailleurs"):
+            git("clone", "-q", "origine", nom)
+            if nom == "depot":
+                git("checkout", "-q", "-B", principale, cwd=f"{t}/depot")
+            git("commit", "-q", "--allow-empty", "-m", f"depuis {nom}", cwd=f"{t}/{nom}")
+            git("push", "-q", "origin", principale, cwd=f"{t}/{nom}")
+        with open(f"{t}/projet.toml", "w", encoding="utf-8") as f:
+            f.write(f'[projet]\ndepot = "{t}/depot"\nbranche = "{principale}"\n[machine]\ndomicile = "{t}"\n[outils]\nclaude = "/nulle/part/claude"\ncodex = "/nulle/part/codex"\n[chemins]\netat = "{t}/etat"\netat_discord = "{t}/discord"\n'
+                    '[comptes.principal]\nconnecteur = "mistral"\n')  # fmt: skip
+        fait = subprocess.run([sys.executable, "-B", "-c", PILOTE.replace("trunk", principale)], cwd=OUTIL, env={**env, "ATBOARD_CONFIG": f"{t}/projet.toml", "ATBOARD_PUSH_MAIN": "0"}, capture_output=True, text=True, timeout=120)
         self.assertEqual(fait.returncode, 0, fait.stderr)
         vu = json.loads(fait.stdout)
-        self.assertEqual((vu["page"], vu["synchro"], vu["part"], vu["ici"], vu["pose"]), ("trunk", [0, True], ["tache/essai", True, True], 1, [None, True]))
-        self.assertEqual(([code != 0 for code in vu["pousse"]], vu["tetes"]), ([True, False, False], 1))  # « trunk » est gardée ; « main » n'est ici qu'un nom comme un autre
-        self.assertEqual([("ne vise pas trunk" in (dit or "")) for dit in vu["pr"]], [True, False])
-        self.assertEqual((vu["a_decider"], vu["non_pousses"], "En conflit avec trunk" in vu["conflit"]), ([False, True], 1, True))
-        self.assertEqual([("trunk" in dit, "main" in dit.split()) for dit in vu["dit"]], [(True, False)] * 2)
+        self.assertEqual((vu["page"], vu["synchro"], vu["part"], vu["ici"], vu["pose"]), (principale, [0, True], ["tache/essai", True, True], 1, [None, True]))
+        self.assertEqual(([code != 0 for code in vu["pousse"]], vu["tetes"]), ([True, False, False], 1))  # elle est gardée ; « main » n'est ici qu'un nom comme un autre
+        self.assertEqual([(f"ne vise pas {principale}" in (dit or "")) for dit in vu["pr"]], [True, False])
+        self.assertEqual((vu["a_decider"], vu["non_pousses"], f"En conflit avec {principale}" in vu["conflit"]), ([False, True], 1, True))
+        self.assertEqual([(principale in dit, "main" in dit.split()) for dit in vu["dit"]], [(True, False)] * 2)
 
     def test_un_nom_que_rien_ne_peut_interpreter(self):
-        self.assertEqual([nom for nom in ("main", "release/2.x", "développement", "a b", "-x", "a..b", "x.lock", "x/", "$(x)", "x\n", "", None) if reglages.branche_valide(nom)], ["main", "release/2.x"])
+        self.assertEqual([nom for nom in ("main", "release/2.x", "développement", "a b", "-x", "a..b", "x.lock", "x/", "$(x)", "x\n", "", None) if reglages.branche_valide(nom)], ["main", "release/2.x", "développement"])
+
+    def test_une_branche_refusee_arrete_tout_plutot_que_de_devenir_main(self):
+        for faux in ('"a b"', '"-x"', '"x/"', '"a..b"', '"$(x)"', "3", "false", '["trunk"]'):
+            fait = lance(LIRE, f"[projet]\nbranche = {faux}\n")
+            self.assertNotEqual((fait.returncode, fait.stdout), (0, ""), faux)
+            self.assertRegex(fait.stderr.strip(), r"^atboard : `\[projet\] branche` \(/\S+projet\.toml\) : l'outil ne sait pas suivre une branche nommée .+$", faux)
+            self.assertEqual((fait.stdout, "Traceback" in fait.stderr), ("", False), faux)
+        for ecrit, attendu in (("développement", "développement"), ("release/2.x", "release/2.x"), ("", "main")):
+            r = charger(f'[projet]\nbranche = "{ecrit}"\n')
+            self.assertEqual((r["BRANCHE"], r["ORIGINE"]), (attendu, f"origin/{attendu}"))
 
     def test_aucune_n_est_ecrite_dans_le_code(self):
         """« main » n'y est plus qu'une clé de ce que l'outil range, le réglage de ce nom, ou la vue de l'app que nginx appelle ainsi."""

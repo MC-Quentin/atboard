@@ -9,14 +9,15 @@ import re
 import shutil
 import socket
 import subprocess
+import sys
 import tempfile
 import unittest
 from unittest import mock
 
-from atboard.socle import reglages, voisins
+from atboard.socle import commun, reglages, voisins
 from installation import prerequis, rendre
 from installation.forme import Conf
-from tests import lire, test_installation
+from tests import OUTIL, lire, test_installation
 from tests.test_reglages import APP, PROJET, RENDRE, lance
 from tests.test_voisins import ecrit
 
@@ -65,6 +66,17 @@ class Page(unittest.TestCase):
         self.installer("trois", 'nom = "Atelier"', 'chez = "/ailleurs/un.toml"')
         with mock.patch.object(reglages, "CONFIG", "/ailleurs/un.toml"), mock.patch.object(reglages, "CHEZ", ""):
             self.assertEqual(voisins.d_ici(), [])
+
+    def test_un_mot_de_passe_choisi_pour_un_essai_ne_deconnecte_personne(self):
+        """`atboard acces` avec des réglages copiés dans un dossier à eux, même s'ils nomment l'état de la page en service."""
+        sessions, essai = {"marque": "m", "sessions": {"une": 9999999999}}, f"{self.etc}/essai/atboard.toml"
+        commun.ecrire_json(f"{self.etc}/etat/sessions.json", sessions)
+        ecrit(essai, f'[chemins]\netat = "{self.etc}/etat"\n')
+        propre = {cle: valeur for cle, valeur in os.environ.items() if not cle.startswith("ATBOARD_")}
+        fait = subprocess.run([sys.executable, "-B", f"{OUTIL}/bin/atboard", "acces"], input="un mot de passe d'essai\n", env={**propre, "ATBOARD_CONFIG": essai}, capture_output=True, text=True, timeout=60)
+        self.assertEqual((fait.returncode, fait.stderr), (0, ""))
+        self.assertEqual((commun.lire_json(f"{self.etc}/etat/sessions.json"), os.listdir(f"{self.etc}/etat")), (sessions, ["sessions.json"]))
+        self.assertEqual(sorted(os.listdir(f"{self.etc}/essai")), ["atboard.acces", "atboard.sessions.json", "atboard.toml"])
 
 
 class Bascule(test_installation.Banc):

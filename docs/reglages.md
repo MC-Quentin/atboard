@@ -13,7 +13,7 @@ Ce document les reprend un par un, section par section.
   commande choisit sans chercher.
 - **Seul le début est à remplir** : `[projet]`, et un compte. Tout le reste a une valeur par défaut.
 - Une valeur du mauvais type est ignorée : le réglage garde sa valeur par défaut. Un fichier qui n'est pas du TOML
-  arrête l'outil (« réglages illisibles »).
+  arrête l'outil (« réglages illisibles »), et une branche principale qu'il ne sait pas suivre aussi (`[projet] branche`).
 - **Aucun identifiant de connexion ne s'écrit dans ce fichier.**
 - Il dit quel code l'outil exécute (`[modules]`, `[worktree] preparer`) : seul root doit pouvoir le modifier.
 
@@ -45,20 +45,23 @@ Un seul compte suffit, chez l'agent de ton choix : aucun n'est obligatoire, et l
 
 ## Hors section
 
-- `prefixe` (défaut `"atboard"`) : le nom que portent les unités de systemd (`atboard-versions.service`…), les
-  dossiers d'état et les verrous de cette installation. Une minuscule, puis des minuscules, des chiffres ou des tirets
+- `prefixe` (défaut `"atboard"`) : le nom que portent les unités de systemd (`atboard-versions.service`…) et les
+  dossiers d'état de cette installation. Une minuscule, puis des minuscules, des chiffres ou des tirets
   (31 caractères au plus). Un second projet sur la même machine a son fichier, un **autre** préfixe, et sa propre
-  commande (`[outils] commande`) : les deux installations ne partagent alors rien, et l'installation le vérifie. S'il a
-  son domaine, il a son adresse (`[projet] domaine`), et aucune des deux pages ne propose l'autre ; sinon, il se montre
-  dans la page du premier (`[page] chez`).
+  commande (`[outils] commande`) : les deux installations n'ont alors en commun que ce que la machine porte, la tranche des
+  agents et la file des traitements lourds (`[charge]`), et l'installation le vérifie. S'il a son domaine, il a son adresse
+  (`[projet] domaine`), et aucune des deux pages ne propose l'autre ; sinon, il se montre dans la page du premier
+  (`[page] chez`).
 
 ## `[projet]`
 
 - `nom` (défaut `"Projet"`) : le nom que la page affiche (« DEV.<nom> » en tête, « Atboard · <nom> » dans l'onglet).
 - `depot` (défaut `"/srv/projet"`) : l'arbre principal du dépôt git du projet, sur sa branche principale. Atboard le ramène
   sur celle d'`origin` toutes les deux minutes.
-- `branche` (défaut `"main"`) : la branche principale du dépôt (`"master"`, `"trunk"`…). Les tâches en partent, leurs PR y
-  reviennent, et c'est elle que la page montre. Là où cette documentation dit `main`, lis cette branche.
+- `branche` (défaut `"main"`) : la branche principale du dépôt (`"master"`, `"trunk"`, `"développement"`…). Les tâches en
+  partent, leurs PR y reviennent, et c'est elle que la page montre. Là où cette documentation dit `main`, lis cette branche.
+  Elle doit être sur `origin` : une première installation s'arrête si elle n'y est pas. Un nom que l'outil ne sait pas suivre
+  (il prend les lettres, les chiffres, `_`, `-`, `.` et `/`) l'arrête aussi, et le dit : il ne se rabat jamais sur `main`.
 - `regles` (défaut `["AGENTS.md", "CLAUDE.md", "GEMINI.md"]`) : où le dépôt écrit ses règles pour les agents, en chemins
   relatifs. Une tâche et une relecture lisent d'abord ceux qui y sont.
 - `domaine` (défaut vide) : la page est à `https://dev.<domaine>`, ou à l'hôte que dit `[page] hote`. Le DNS de ce nom et son
@@ -103,7 +106,8 @@ chaque compte, une fois : depuis la page, ou sur la machine (pour un autre compt
   `0` : aucune. Ce compte n'a alors pas de serveur Remote Control pour ce projet ; ses tâches se lancent de la page ou
   par la commande. Deux projets sur une petite machine : un seul garde ses serveurs, et leurs sessions ne s'ajoutent pas.
   À `1` ou plus, « Réglages », « Comptes » de la page l'éteint ou le rallume (« Sessions depuis l'app Claude ») : ce choix passe devant
-  ce fichier, tient après un redémarrage, une réinstallation ou une mise à jour, et ne vaut que pour ce projet.
+  ce fichier, tient après un redémarrage, une réinstallation ou une mise à jour, et ne vaut que pour ce projet. Un compte que tu
+  renommes ou retires d'ici : `install.sh` éteint le serveur qu'il avait. S'il a des sessions ouvertes, il les laisse, et dit comment l'arrêter.
 - `modeles` (défaut `["opus", "sonnet", "haiku"]` pour Claude, vide ailleurs) : les modèles que ce compte accepte, le
   premier d'abord. Ceux de Claude sont des alias : chacun suit la dernière version de sa famille. Vide : Codex dit les
   siens ; Vibe et Antigravity prennent le leur, et la page n'en propose pas.
@@ -154,7 +158,8 @@ conversation à reprendre), `{tache}` (le nom de la tâche) et `{dossier}` (son 
 s'en va, avec l'option écrite juste devant lui.
 
 - `programme` (obligatoire) : sa commande, cherchée comme les autres (le `PATH`, puis là où il se pose d'habitude), ou son
-  chemin entier.
+  chemin entier. L'installation et `atboard verifier` l'essaient par `--version` : il répond, ou dit qu'il ne connaît pas cette
+  option. Une autre erreur est prise pour une panne (une bibliothèque qui manque…), et arrête une première installation s'il est le seul agent.
 - `commencer` (obligatoire) : ses arguments pour le premier message d'une tâche. `{message}` doit y être.
 - `reprendre` (défaut `[]`) : ses arguments pour les messages suivants. Vide : chaque message repart de `commencer`, et
   l'agent ne se souvient pas du précédent.
@@ -212,7 +217,8 @@ mémoire et du processeur de la machine.
   part pas, la page dit pourquoi et garde son texte. `0` : pas de limite. Les sessions ouvertes depuis l'app Claude ont la leur
   (`[comptes.<nom>] capacite`), et les relectures passent toujours l'une après l'autre.
 - `lourds` (défaut `1`) : combien de traitements lourds (un build, des tests, un contrôle de types) passent à la fois ; les autres
-  attendent, dans l'ordre. Tous les projets de la machine partagent la file. Un projet y fait passer une commande en l'écrivant
+  attendent, dans l'ordre. Tous les projets de la machine partagent la file (`[chemins] verrou`) : deux projets à `1` n'en font
+  jamais passer deux. S'ils n'en disent pas autant, le plus grand nombre l'emporte. Un projet y fait passer une commande en l'écrivant
   derrière `atboard lourd` : `atboard lourd npm test`, `atboard lourd --quoi "tests : api" pytest`. Dis-le aux agents dans les
   règles du dépôt (`AGENTS.md`, `CLAUDE.md`…) : l'outil, de lui-même, n'y met rien. Un script peut aussi suivre le protocole
   lui-même (en tête d'`atboard/machine/lourdes.py`).
@@ -279,7 +285,8 @@ Qui ouvre la page. Deux modes.
   - `"delegue"` : la session du navigateur est celle du **projet**, que son serveur vérifie à chaque demande. L'app du
     projet n'est alors gardée que par les réseaux de la page et par sa propre connexion.
 - `fichier` (défaut `"/etc/atboard/<préfixe>.acces"`, à côté du fichier de réglages) : mode « proprietaire ». L'empreinte du mot
-  de passe, en 0600 ; jamais le mot de passe.
+  de passe, en 0600 ; jamais le mot de passe. Des réglages essayés dans un autre dossier que `/etc/atboard` y gardent le leur, et les
+  sessions qu'il ouvre (`<préfixe>.sessions.json`) : le choisir ne déconnecte personne de la page en service.
 - `jours` (défaut `30`, de 1 à 400) : mode « proprietaire ». Combien de temps un appareil reste connecté après le mot de passe. Un
   changement vaut pour les sessions ouvertes ensuite.
 
@@ -490,7 +497,8 @@ Facultatif. Sans salon ni jeton, rien n'est publié et rien n'échoue. Le détai
 
 ## `[chemins]`
 
-Où l'outil se pose et ce qu'il écrit. Presque tout porte le préfixe : rien à régler pour une seconde installation.
+Où l'outil se pose et ce qu'il écrit. Presque tout porte le préfixe : rien à régler pour une seconde installation. Un chemin
+part de la racine (`/…`) : l'installation refuse les autres.
 
 | Réglage | Défaut | Ce que c'est |
 | --- | --- | --- |
@@ -502,7 +510,7 @@ Où l'outil se pose et ce qu'il écrit. Presque tout porte le préfixe : rien à
 | `rc` | `/run/<préfixe>-rc` | les serveurs Remote Control, un par compte |
 | `apercu` | `/run/<préfixe>-apercu.json` | l'état des aperçus |
 | `apercu_actif` | `/run/<préfixe>-apercu-actif` | un témoin par aperçu servi, que lit nginx |
-| `verrou` | `/run/lock/<préfixe>-heavy.lock` | le verrou des traitements lourds |
+| `verrou` | `/run/lock/atboard-heavy.lock` | la file des traitements lourds : la même pour tous les projets de la machine, quel que soit leur préfixe |
 | `relectures` | `/var/tmp` | où une relecture pose son worktree, le temps de relire |
 | `docker` | `/var/lib/docker` | le `data-root` de Docker, lu pour dire ce qui tourne |
 

@@ -18,7 +18,7 @@ from atboard.pr import suivi
 from atboard.socle import commun, depot, reglages
 from atboard.taches import registre
 
-PROMISE = 900  # s ; une place retenue vaut le temps d'ouvrir la session : la préparation d'un worktree en prend dix minutes au plus
+PROMISE = reglages.WT_PREPARER_DELAI + 300  # s ; une place retenue vaut le temps d'ouvrir la session, préparation du worktree comprise
 FINIE = 12  # s ; une session ne se ferme qu'après quelques secondes de silence (conversations/fermeture.py) : celle qui vient de finir les a
 
 
@@ -61,7 +61,8 @@ def faire(nom):
     with commun.verrou(reglages.SOCK_DIR, ".places"):
         fin = time.monotonic() + FINIE
         while True:
-            autres = (set(suivi.sessions_tmux()) | _promises()) - {nom}
+            retenues = _promises()  # AVANT les sessions : celle qui s'ouvre entre les deux lectures a déjà rendu la sienne, et se voit dans tmux
+            autres = (retenues | set(suivi.sessions_tmux())) - {nom}
             muettes = _muettes(autres) if len(autres) >= limite else []
             for _, muette in muettes:
                 if conversations.endormir(muette, time.time()):

@@ -84,7 +84,14 @@ class OuiOuNon(Avec):
             self.assertEqual(self.appels, [])
             self.assertIn("éteint dans « Réglages »", dits[0])
             self.assertEqual(rc.main(["principal", "stop"]), 0)
-        self.assertIn("kill-server", self.appels[0])
+            self.assertIn("kill-server", self.appels[0])
+            self.appels.clear()
+            for argv in (["ancien", "start"], ["../ancien", "stop"]):
+                with self.assertRaises(SystemExit):
+                    rc.main(argv)
+            self.assertEqual(self.appels, [])
+            self.assertEqual(rc.main(["ancien", "stop"]), 0)  # un compte que les réglages n'ont plus : systemd doit pouvoir l'arrêter
+        self.assertEqual(self.appels, [f"tmux -S {self.tmp}/rc/ancien.sock kill-server"])
 
 
 class SesSessions(Avec):

@@ -200,6 +200,8 @@ class Annonces(unittest.TestCase):
         regler(self, RELECTEURS={"seul": "Claude (Seul)"})
         dit, _ = self.dites({"isDraft": True}, {})
         self.assertIn("l'étiquette relire:seul)", dit[1][1])
+        regler(self, RELECTEURS={})  # personne ne sait relire ici : rien à proposer
+        self.assertEqual(self.dites({"isDraft": True}, {})[0][1][1], "📝 PR #7 « Un titre » prête — https://github.com/exemple/projet/pull/7")
 
     def test_le_premier_tour_ne_dit_rien(self):
         with mock.patch.object(niveaux, "signaler", side_effect=AssertionError):
