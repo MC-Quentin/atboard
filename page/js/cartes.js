@@ -17,6 +17,7 @@ import { renderOutil } from './outil.js';
 import { ouvertsHtml } from './ouverts.js';
 import { renderPastille } from './parametres.js';
 import { APERCU, APP, relecteur, RISK, RISQUE, TOUJOURS_PR } from './reglages.js';
+import { seuilBouton, seuilCarte, seuilChip } from './seuils.js';
 import { age, descOf, fullDate, hhmm, jetons, parseSubj, plural, rel, short, titleOf } from './textes.js';
 
 export function render() {
@@ -125,7 +126,7 @@ export function branchChips(b) {
   if (autres.length) h += `<button class="chip" data-branch="${esc(autres[0].nom)}">${plural(autres.length + 1, 'conversation')}</button>`;
   if (cible) h += `<button class="chip acc" data-branch="${esc(cible.nom)}">Pour la PR #${num(cible.pr.numero)}</button>`;
   if (isPreviewed(b.tete) && !plusieurs()) h += '<span class="chip ko">En aperçu</span>';
-  h += warmChip(b);
+  h += seuilChip(b) + warmChip(b);
   return h;
 }
 const auteurDe = (b) => (b.pr && b.pr.auteur && b.compte !== 'codex' && b.pr.auteur !== (D.depot || '').split('/')[3] ? b.pr.auteur : ''); // le propriétaire du dépôt : ne dit rien
@@ -164,6 +165,8 @@ function cardActions(b) {
   if (d && (d.id || d.genre === 'question')) btns.push(`<button class="btn" data-onglet="conversation" data-nom="${name}">${d.genre === 'question' ? 'Répondre' : 'Lire la demande'}</button>`);
   else if ((convOf(b) || {}).detail === 'autorisation' && url) btns.push(`<a class="btn" href="${esc(url)}" target="_blank" rel="noopener">Autoriser ${ICON.ext}</a>`);
   else if ((convOf(b) || {}).question && canWrite(b)) btns.push(`<button class="btn" data-onglet="conversation" data-nom="${name}">Répondre</button>`);
+  const suite = seuilBouton(b, btns.length ? 'sec' : ''); // après sa réponse, s'il en attend une
+  if (suite) btns.push(suite);
   const fusion = decidable(b), bouton = () => btns.push(`<button class="btn ${btns.length ? 'sec' : ''}" data-merge="${name}" data-tete="${esc(b.pr.tete)}">${ICON.merge}Fusionner</button>`);
   if (fusion && !bloquants(b)) bouton();
   if (posable(b)) btns.push(`<button class="btn ${btns.length ? 'sec' : ''}" data-poser="${name}" data-tete="${esc(b.tete)}">${ICON.merge}Poser sur main</button>`);
@@ -191,7 +194,7 @@ function renderBranches() {
       ${descOf(b) ? `<div class="desc">${esc(descOf(b))}</div>` : ''}
       ${branchChips(b) ? `<div class="chips">${branchChips(b)}</div>` : ''}
       ${stepsHtml(b)}${bilanHtml(b)}${voitHtml(b.pr)}
-      ${demandeHtml(b)}
+      ${seuilCarte(b)}${demandeHtml(b)}
       <div class="actions">${cardActions(b)}</div></div>`;
   }
   if (others.length) {

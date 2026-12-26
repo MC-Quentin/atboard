@@ -3,7 +3,8 @@
 Chaque genre a son niveau (`[discord.niveaux]`), les mêmes au départ pour toutes les installations :
 
     decision    une PR est prête à décider                          maintenant
-    question    un agent attend une réponse ou une autorisation     maintenant
+    question    un agent attend une réponse ou une autorisation, ou
+                une tâche a passé un seuil de dépense (seuils/)     maintenant
     fusion      une PR est fusionnée, ou fermée                     point
     relecture   une relecture est rendue                            point
     livraison   la production a changé de version                   point

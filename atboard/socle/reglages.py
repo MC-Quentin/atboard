@@ -116,6 +116,11 @@ def chez_de(contenu):
     return os.path.abspath(ecrit) if ecrit else ""
 
 
+def est_ecrit(section, cle, genre):
+    """Notre fichier de réglages dit-il celui-là lui-même, et du bon genre ? Sinon, `_lu` en a pris le défaut."""
+    return type(_section(section).get(cle)) is genre
+
+
 def comptes_poses(contenu):
     """Ce que la page de cette installation règle des comptes."""
     return _lu("chemins", "etat", A_LUI[1].format(prefixe_de(contenu)), contenu) + "/comptes.json"
@@ -159,10 +164,18 @@ NAME_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,60}$")  # le nom d'une tâche
 MODULES_CHEMINS = tuple(_lu("modules", "chemins", []))
 MODULES_NOMS = tuple(_lu("modules", "noms", []))
 
+# ── Ce qu'une tâche dépense (seuils/) ──────────────────────────────────────────────────────────
+
+# En dollars d'équivalent API ; 0 : éteint. La page les ajuste : ils se lisent par `ajustes.valeur`, qui part de ceux-ci.
+SEUIL_ALERTE = _lu("seuils", "alerte", 50)  # le propriétaire est prévenu, l'agent continue
+SEUIL_ARRET = _lu("seuils", "arret", 0)  # l'agent s'arrête et attend sa décision
+
 # ── Ce que l'outil écrit ───────────────────────────────────────────────────────────────────────
 
 STATE = _lu("chemins", "etat", A_LUI[1].format(PREFIXE))
 REGISTRE = STATE + "/taches"  # une fiche JSON par tâche
+AJUSTES = os.environ.get("ATBOARD_AJUSTES", STATE + "/ajustes.json")  # ce que la page a réglé de cette installation (socle/ajustes.py) ; vide : rien (les tests)
+SEUILS = STATE + "/seuils.json"  # par tâche : l'alerte déjà donnée, l'arrêt en cours, ce que le propriétaire a accordé (seuils/etat.py)
 RELECTURE = STATE + "/relecture"  # <n° de PR>.json, .etat.json, .corriges.json
 DEMANDES = RELECTURE + "/demandes"
 PAUSES = RELECTURE + "/pauses.json"

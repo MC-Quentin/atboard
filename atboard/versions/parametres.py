@@ -13,7 +13,7 @@ import time
 
 from atboard.jetons import releve
 from atboard.outil import fixee, miseajour, nouveaute, projets
-from atboard.socle import commun, comptes, connecteurs, reglages, systeme
+from atboard.socle import ajustes, commun, comptes, connecteurs, reglages, systeme
 from atboard.versions import connexions, echanges, gardees, lancer, maj_par_pr, quotas
 
 COMPTES_MAX = 24
@@ -122,6 +122,18 @@ def usage():
     """Les jours de chaque compte (jetons/releve.py), celui où l'on est sur la machine, et l'heure du relevé."""
     resume = releve.lire()
     return {"releve": resume.get("releve"), "jour": time.strftime("%Y-%m-%d"), "jours": resume.get("jours") or {}}
+
+
+def seuils():
+    """Les seuils de dépense d'une tâche, et ce qu'ont coûté les tâches récentes, pour les choisir."""
+    return {"ajustes": ajustes.dire("seuils"), "recentes": releve.recentes(releve.lire())}
+
+
+def ajuster(data):
+    """Règle ce que la page ajuste (socle/ajustes.py), et rend ces réglages tels qu'ils sont maintenant. ValueError : pourquoi pas."""
+    ajustes.regler(data.get("valeurs"))
+    gardees.expire_payload()
+    return {"ajustes": ajustes.dire()}
 
 
 def les_projets():

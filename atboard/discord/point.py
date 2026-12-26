@@ -16,7 +16,7 @@ from atboard.discord import api
 from atboard.socle import commun, modules, reglages
 
 FILE, DERNIER = "point.jsonl", "point.json"  # ce qui attend le prochain point, une ligne par événement ; quand le dernier est parti
-SORTES = {"fusion": "PR fusionnées ou fermées", "relecture": "Relectures rendues", "livraison": "Livraisons", "tache": "Tâches lancées ou reprises", "pr": "PR ouvertes ou prêtes", "ci": "CI"}
+SORTES = {"question": "Seuils d'alerte passés", "fusion": "PR fusionnées ou fermées", "relecture": "Relectures rendues", "livraison": "Livraisons", "tache": "Tâches lancées ou reprises", "pr": "PR ouvertes ou prêtes", "ci": "CI"}
 PAR_SORTE, PAR_MODULE, DES_MODULES, MOTS = 12, 10, 20, 300  # lignes d'une sorte ; d'une fonction ; de toutes ; caractères d'une ligne
 OCTETS = 256 * 1024  # la file ne grandit pas sans fin si aucun point ne part
 JOUR = 86400
@@ -88,7 +88,7 @@ def ce_qui_attend(attend, maintenant):
         return ["Ce qui t'attend n'a pas pu être relevé : ouvre la page."]
     out = []
     for q in attend["questions"] if voulu("question") else ():
-        quoi = "demande" if q["genre"] == "question" else "attend ton autorisation"
+        quoi = {"question": "demande", "seuil": "arrêtée à son seuil de dépense"}.get(q["genre"], "attend ton autorisation")
         out.append(_avec_lien(f"**{q['titre']}** {quoi}, depuis {duree(maintenant - q['depuis'])} : {commun.court(' '.join(q['texte'].split()), 200) or 'à lire dans la conversation'}", q["lien"]))
     for p in attend["prs"] if voulu("decision") else ():
         out.append(_avec_lien(f"#{p['numero']} **{p['titre']}** prête à décider, depuis {duree(maintenant - p['depuis'])}" + "".join(f", {x}" for x in p["a_faire"]), p["lien"]))

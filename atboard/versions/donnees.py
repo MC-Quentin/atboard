@@ -137,7 +137,7 @@ def build_data():
             tete = github.fetch_pr_head(rejointes[name])
             a_pousser = ahead = decider.compter_non_pousses(local or head, main_sha, tete)
         tache = wts.get(name) or {}
-        a_decider = decider.prete((summary or {}).get("fusionnable"), a_pousser, tache.get("session"), tache.get("conversation"))
+        a_decider = decider.prete((summary or {}).get("fusionnable"), a_pousser, tache.get("session"), tache.get("conversation"), tache.get("nom"))
         if a_decider:
             pretes.append(decider.fiche(pr, tache.get("nom")))
         item = {

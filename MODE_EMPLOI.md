@@ -141,6 +141,7 @@ titre de la colonne dit combien.
 | « Agent au travail » | il travaille |
 | « Attend ses sous-agents », « Attend une commande » | il attend la fin de ce qu'il a lancé |
 | « Attend ta réponse », « Attend ton autorisation » | il t'attend : la carte montre sa demande, et « Répondre » ouvre la conversation |
+| « Arrêté : seuil atteint » | la tâche a coûté le montant que tu as choisi : « Continuer » accorde la suite (« Les seuils de dépense ») |
 | « Agent disponible » | il a fini son tour |
 | « En veille » | rien ne s'y passait depuis douze heures : sa session s'est fermée pour rendre sa mémoire ; lui écrire la rouvre |
 | « Agent arrêté » | sa session est fermée ; lui écrire la rouvre |
@@ -441,6 +442,24 @@ l'autre déroulent le graphique en grand et ce qui tourne. La courbe se remplit 
 
 La dernière case, « + », ajoute une visualisation, en change l'ordre ou en retire une. Pour chaque compte : ses sessions, ses limites en jauges,
 sa consommation des quatorze derniers jours. Pour la machine : son état du moment, sa charge. Ce choix est gardé dans ce navigateur.
+
+### Les seuils de dépense
+
+Une tâche peut coûter cher avec ses sous-agents sans que tu le voies. « Réglages », « Utilisation » porte deux seuils, les mêmes
+pour chaque tâche, en dollars d'équivalent API. À côté, ce qu'ont coûté tes tâches récentes aide à les choisir.
+
+- L'**alerte** (50 $ au départ) te prévient une fois : la carte, la fiche, et Discord s'il est réglé. L'agent continue.
+- L'**arrêt** (éteint au départ) coupe l'agent et ses sous-agents. Sa conversation reste ouverte et ses fichiers ne bougent pas. La
+  carte dit « Arrêté : seuil atteint », avec le montant, et la tâche compte parmi ce qui t'attend.
+
+Pour la suite, « Continuer » accorde une tranche de plus, égale au seuil d'arrêt : arrêtée à 104 $ pour un seuil de 100 $, elle
+s'arrêtera de nouveau vers 204 $. Lui écrire vaut accord aussi, et la page le dit au-dessus de la saisie. Ni l'outil ni un autre
+agent ne la relancent. Relever l'arrêt ou l'éteindre lève ceux qui sont en cours, sans relancer les agents.
+
+Un champ vide est éteint. La page dit d'où vient chaque valeur (réglée ici, fichier de réglages, défaut) et y revient d'un geste. Le
+relevé passe toutes les deux minutes : un arrêt peut venir un peu après le seuil. S'il n'a pas pris, la carte le dit et il se retente
+au relevé suivant. Un agent qui attend une autorisation ou une réponse ne dépense rien : on n'y touche pas, il s'arrête ensuite.
+Les seuils ne s'appliquent pas à un modèle sans prix connu, et une session ouverte depuis l'app Claude n'est jamais arrêtée.
 
 ## Mesurer ce que ton projet consomme
 
