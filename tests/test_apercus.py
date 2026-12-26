@@ -46,7 +46,7 @@ class Machine(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.tmp, self.serveurs, self.arrets, self.prepares = tmp.name, {}, [], []
-        for nom, valeur in {"CGROUPS": f"{self.tmp}/cg", "APERCU_STATE": f"{self.tmp}/run/apercu.json", "APERCU_ACTIF": f"{self.tmp}/actif", "APERCU_PORT": port_libre(),
+        for nom, valeur in {"CGROUPS": f"{self.tmp}/cg", "APERCU_STATE": f"{self.tmp}/run/apercu.json", "APERCU_ACTIF": f"{self.tmp}/actif", "APERCU_DUREES": f"{self.tmp}/durees.json", "APERCU_PORT": port_libre(),
                             "APERCU_MAX": self.MAX, "APP_MAIN": "http://127.0.0.1:5173"}.items():  # fmt: skip
             self.poser(reglages, nom, valeur)
         self.poser(modules, "plusieurs_apercus", lambda: ("tests.test_apercus:preparer", "tests.test_apercus:ranger"))

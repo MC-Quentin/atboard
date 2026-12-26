@@ -1,10 +1,12 @@
 // Fusionner une PR.
 import { voirHtml } from './apercu.js';
 import { busy, esc, fail, num, toast } from './base.js';
-import { blockingOf, bloquants, branchByName, mergeable, openOf, voitDe } from './branches.js';
-import { branchMeta } from './cartes.js';
+import { blockingOf, bloquants, branchByName, canWrite, mergeable, openOf, pointsOf, voitDe } from './branches.js';
+import { branchMeta, render } from './cartes.js';
+import { D } from './etat.js';
 import { closeSheet, openBranch, openSheet } from './fiche.js';
 import { ICON } from './icones.js';
+import { confier } from './points.js';
 import { APERCU, OUTIL, RISK, RISQUE } from './reglages.js';
 import { post, schedule } from './reseau.js';
 import { cap, parseSubj, plural } from './textes.js';
@@ -48,9 +50,33 @@ export async function doMerge(btn) {
   merging = Number(btn.dataset.pr);
   const r = await busy(btn, 'Fusion en cours', () => post('fusionner', { pr: merging, tete: btn.dataset.tete, regarde: !!btn.dataset.regarde, accord: !!btn.dataset.accord, installer: !!btn.dataset.installer, malgre: !!btn.dataset.malgre }).catch(() => null));
   merging = null;
+  if (r && r.body.conflit) return direConflit(Number(btn.dataset.pr), r.body);
   if (!r || !r.ok) return fail(`Pas fusionnée : ${(r && r.body.erreur) || 'service injoignable'}`);
   closeSheet();
   const suite = { lancee: 'installation en cours', ratee: 'installation pas partie', attente: 'Atboard à installer' }[r.body.installation] || 'main se met à jour';
   toast(`#${btn.dataset.pr} fusionnée · ${suite}${r.body.conversation ? ' · conversation close' : ''}`);
   schedule(2500);
+}
+
+// Le conflit se découvre au moment de fusionner : la page nomme les fichiers, et propose de le confier à l'agent. Rien ne part sans ce geste.
+let enConflit = 0;
+const deLaPr = (n) => D.branches.find((b) => b.pr && b.pr.numero === n);
+
+function direConflit(n, { conflit, erreur }) {
+  const b = deLaPr(n);
+  enConflit = n;
+  if (b) {
+    Object.assign(b.pr, { conflit: true, conflits: conflit, fusionnable: false }); // sa carte le dit tout de suite
+    b.a_decider = false;
+    render();
+  }
+  fail(`Pas fusionnée : ${erreur}`, b && canWrite(b) ? ['regler-conflit', "Faire régler par l'agent"] : undefined);
+  schedule(2500);
+}
+
+export function reglerConflit() {
+  const b = deLaPr(enConflit), point = b && pointsOf(b).find((x) => x.id === 'conflit');
+  if (!point) return toast('Ce conflit est déjà réglé');
+  openBranch(b.nom, 'conversation');
+  confier(b, [point]);
 }

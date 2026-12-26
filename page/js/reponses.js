@@ -17,6 +17,7 @@ export function fixMessage(b, pts) {
   const r = b.pr.relecture || {}, old = pts.some((x) => x.vieux);
   return `Corrige ${pts.length > 1 ? `ces ${pts.length} points` : 'ce point'} de la PR #${num(b.pr.numero)}, UNE fois :\n\n${pts.map((x) => '- ' + pointLine(x)).join('\n')}\n\n` +
     (old ? `Ils ont été relevés sur une version précédente${r.sha ? ` (${r.sha.slice(0, 8)})` : ''} : vérifie d'abord lesquels sont déjà corrigés. ` : '') +
+    (pts.some((x) => x.id === 'conflit') ? 'Pour le conflit : fusionne origin/main dans ta branche (pas de rebase) et règle-le sans rien perdre de ce que main apporte. ' : '') +
     (pts.some((x) => x.ref) ? `Marque chaque point réglé, ou qui l'était déjà : ${COMMANDE} corrige ${num(b.pr.numero)} <réf>… ` : '') +
     `Pousse, attends la CI (${COMMANDE} pr-attendre), puis résume-moi ce qui reste, en nommant les points par leur titre (jamais par leur référence). Ne demande pas de nouvelle relecture.`;
 }

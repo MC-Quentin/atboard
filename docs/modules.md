@@ -263,6 +263,10 @@ Le module se sert de `atboard.apercu.ouverts` :
 erreur : le code d'une version, qui écouterait partout, ne répond pas pour une autre. nginx ne relaie que ce qui a passé ce
 contrôle.
 
+La page compare chaque préparation aux précédentes, sans que le module n'ait rien à faire : dire l'étape `construction` quand il construit
+suffit à ne pas mélanger ces durées avec celles d'une version déjà construite. `habituel` est en secondes, et `null` tant que deux
+préparations de la même sorte n'ont pas abouti.
+
 L'état que rend `/__versions/etat` (et `apercu`, dans les données de la page) :
 
 ```json
@@ -271,7 +275,8 @@ L'état que rend `/__versions/etat` (et `apercu`, dans les données de la page) 
     {
       "etat": "pret", "etape": "demarrage", "sha": "<40 caractères>", "libelle": "#12 · tri", "branche": "tache/tri", "pr": 12,
       "adresse": "83.201.7", "servi": true, "message": null,
-      "debut": "2026-01-05T09:00:00+00:00", "pret": "2026-01-05T09:01:10+00:00", "maj": "2026-01-05T09:01:10+00:00", "regarde": 1767603670.0
+      "debut": "2026-01-05T09:00:00+00:00", "pret": "2026-01-05T09:01:10+00:00", "maj": "2026-01-05T09:01:10+00:00", "regarde": 1767603670.0,
+      "habituel": null
     }
   ],
   "construits": ["<40 caractères>"],

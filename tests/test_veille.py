@@ -16,10 +16,11 @@ import unittest
 from unittest import mock
 
 from atboard import conversations
-from atboard.conversations import fermeture, restes, session
+from atboard.conversations import arret, etat, fermeture, restes, session
 from atboard.pr import suivi
 from atboard.socle import commun, depot, reglages, systeme
-from atboard.taches import registre, veille
+from atboard.taches import depart, registre, trouver, veille
+from atboard.versions import echanges, gardees
 from tests.faux_session import CHEMIN, Faux, FauxTmux
 
 DORT = [sys.executable, "-c", "import time; time.sleep(60)"]
@@ -152,6 +153,113 @@ class Endormir(Faux):
         self.outil()  # au travail
         self.ecrit(age=50_000)
         self.assertFalse(self.essai())
+
+
+class AuGeste(Faux):
+    """`atboard endormir`, et la page : l'agent au travail est arrêté, puis sa session se ferme."""
+
+    def setUp(self):
+        super().setUp()
+        self.dit, self.laisses, self.fonds, self.arrets = {"etat": "attend", "detail": None, "dernier": 1}, [], [], [(None, arret.RIEN)]
+
+    def essai(self, malgre=False, zone="", existe=True, dialogue=False, age=60):
+        """`arrets` : ce que rend chaque arrêt ; le dernier se répète. L'agent est au travail tant qu'il en reste."""
+        self.agent("Fini.", il_y_a=60)
+        self.ecrit(age=age)
+        self.faux, arrets, horloge = FauxTmux(zone=zone, existe=existe, dialogue=dialogue), list(self.arrets), iter(range(10**6))
+
+        def interrompre(nom, chemin):
+            self.appels += 1
+            return arrets.pop(0) if len(arrets) > 1 else arrets[0]
+
+        def resume(chemin, vivante):
+            return {**self.dit, "etat": "travaille"} if len(arrets) > 1 else self.dit
+
+        self.appels = 0
+        with mock.patch.object(session, "tmux", self.faux), mock.patch.object(arret, "interrompre", interrompre), mock.patch.object(etat, "resume", resume), \
+                mock.patch.object(etat, "lire", lambda *a: {**self.dit, "fonds": self.fonds}), mock.patch.object(restes, "laisses", lambda nom: self.laisses), \
+                mock.patch.object(systeme, "session_ouverte", return_value={}), mock.patch.object(time, "sleep"), \
+                mock.patch.object(time, "monotonic", lambda: next(horloge) / 4):  # fmt: skip
+            return fermeture.mettre_en_veille("ma-tache", CHEMIN, malgre)
+
+    def test_arrete_puis_ferme(self):
+        for arrets, dit in (([(None, arret.RIEN)], None), ([("agent", None), (None, arret.RIEN)], "agent"),
+                            ([("agent", None), ("sous_agents", None), (None, arret.RIEN)], "agent"),
+                            ([("message", None), ("agent", None), (None, arret.RIEN)], "message")):  # un message en file a relancé un tour  # fmt: skip
+            self.arrets = arrets
+            self.assertEqual(self.essai(), ({"etat": "veille", "arret": dit}, None))
+            self.assertFalse(self.faux.existe)
+
+    def test_ce_qui_la_refuse_se_voit_avant_de_rien_couper(self):
+        self.arrets = [("agent", None), (None, arret.RIEN)]
+        for quoi, erreur in (({"zone": "à finir"}, fermeture.BROUILLON), ({"dialogue": True}, session.DIALOGUE), ({"existe": False}, session.HORS_TMUX)):
+            self.assertEqual(self.essai(**quoi), (None, erreur))
+            self.assertEqual((self.appels, self.faux.touches), (0, []))
+
+    def test_ce_qu_elle_laisse_tourner_se_dit_avant(self):
+        serveur = subprocess.Popen(DORT, stdout=subprocess.DEVNULL)
+        self.addCleanup(lambda: (serveur.kill(), serveur.wait()))
+        self.assertTrue(session.attendre(lambda: restes.nommer([(serveur.pid, None)])[0].endswith(DORT[-1]), 5))  # il n'est encore que la copie du test
+        self.arrets, self.fonds, self.laisses = [("agent", None), (None, arret.RIEN)], [{"nom": "Lancer la page", "t": 1}], [(serveur.pid, systeme.depart(serveur.pid))]
+        fait, erreur = self.essai()
+        self.assertEqual((fait["etat"], len(fait["programmes"]), erreur, self.appels, self.faux.existe), ("reste", 2, None, 0, True))
+        self.assertEqual(fait["programmes"][0], "Lancer la page")
+        self.assertIn("time.sleep(60)", fait["programmes"][1])  # sa commande, telle qu'elle a été lancée
+        self.dit["detail"] = "arriere_plan"  # il le veut quand même : la commande de fond s'arrête avec elle
+        self.assertEqual(self.essai(malgre=True)[0], {"etat": "veille", "arret": "agent"})
+        self.assertFalse(self.faux.existe)
+        self.fonds, self.laisses = [], []
+        self.assertEqual(self.essai()[0], {"etat": "reste", "programmes": ["une commande d'arrière-plan"]})
+
+    def test_jamais_fermee_tant_qu_il_travaille(self):
+        self.arrets = [(None, arret.PAS_CONFIRME)]
+        self.assertEqual(self.essai(), (None, arret.PAS_CONFIRME))
+        self.arrets, self.dit["etat"] = [(None, arret.RIEN)], "travaille"
+        self.assertEqual(self.essai(), (None, fermeture.PAS_AU_REPOS))
+        self.dit["etat"] = "attend"
+        self.assertEqual(self.essai(age=1), (None, fermeture.PAS_AU_REPOS))  # un message vient peut-être de partir
+        self.assertTrue(self.faux.existe)
+
+    def commande(self, rendu, *argv, vivante=True):
+        with mock.patch.object(trouver, "find_task", return_value={"nom": "ma-tache", "chemin": CHEMIN}), mock.patch.object(systeme, "session_alive", return_value=vivante), \
+                mock.patch.object(conversations, "mettre_en_veille", side_effect=[rendu]) as geste, mock.patch.object(reglages, "REGISTRE", f"{self.tmp}/registre"), \
+                contextlib.redirect_stdout(io.StringIO()) as sortie, contextlib.redirect_stderr(sortie):  # fmt: skip
+            try:
+                code = veille.cmd_endormir(["ma-tache", *argv])
+            except SystemExit as exc:
+                code = exc.code
+            return code, sortie.getvalue(), geste.call_args and geste.call_args.args[2], bool(registre.reg_read("ma-tache").get("veille"))
+
+    def test_la_commande(self):
+        code, dit, malgre, notee = self.commande(({"etat": "reste", "programmes": ["node serveur.js"]}, None))
+        self.assertEqual((code, malgre, notee), (1, False, False))
+        self.assertIn("node serveur.js", dit)
+        self.assertIn("endormir ma-tache --oui", dit)
+        self.assertEqual(self.commande((None, "un dialogue est ouvert"))[::3], (1, False))
+        self.assertEqual(self.commande(None, vivante=False)[:3], (0, "La session de « ma-tache » est déjà fermée ; un message la rouvre.\n", None))
+        code, dit, malgre, notee = self.commande(({"etat": "veille", "arret": "message"}, None), "--oui")
+        self.assertEqual((code, malgre, notee), (0, True, True))
+        self.assertIn("à renvoyer", dit)
+
+
+class DepuisLaPage(unittest.TestCase):
+    """La route « veille » (versions/echanges.py) : sous le verrou des messages, et la page se recalcule."""
+
+    def essai(self, rendu=None, path=CHEMIN, vivante=True, en_route=False):
+        with mock.patch.object(echanges, "task_path", return_value=path), mock.patch.object(depart, "en_route", return_value=en_route), mock.patch.object(systeme, "processes", return_value=([], False)), \
+                mock.patch.object(systeme, "session_alive", return_value=vivante), mock.patch.object(veille, "endormir", return_value=rendu) as geste, \
+                mock.patch.object(gardees, "expire_payload") as perime:  # fmt: skip
+            fait, erreur = echanges.put_to_sleep("ma-tache", True)
+        return fait and {k: v for k, v in fait.items() if k != "t"}, erreur, [x.args for x in geste.call_args_list], perime.call_count
+
+    def test_le_geste(self):
+        ferme, reste, geste = {"etat": "veille", "arret": "agent"}, {"etat": "reste", "programmes": ["x"]}, [("ma-tache", CHEMIN, True)]
+        self.assertEqual(self.essai((ferme, None)), (ferme, None, geste, 1))
+        self.assertEqual(self.essai((reste, None)), (reste, None, geste, 1))
+        self.assertEqual(self.essai((None, "un brouillon")), (None, "un brouillon", geste, 1))
+        self.assertEqual(self.essai(vivante=False), ({"etat": "veille", "arret": None}, None, [], 1))  # déjà fermée : c'est ce qu'il voulait
+        self.assertEqual(self.essai(path=None), (None, "tâche inconnue", [], 0))
+        self.assertEqual(self.essai(en_route=True), (None, depart.EN_ROUTE, [], 0))
 
 
 class Commande(Faux):

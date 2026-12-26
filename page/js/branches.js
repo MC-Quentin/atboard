@@ -30,7 +30,7 @@ export function urlOf(b) { // la conversation dans l'app Claude
 export function agentDe(b) {
   const c = convOf(b), t = b.tache, vif = sessionLive(b);
   if (!t) return ['off', 'Ailleurs', 'Agent ailleurs', 'Branche sans worktree sur cette machine'];
-  if (!vif && c && c.veille) return ['off', 'En veille', 'En veille', "Rien ne s'y passait depuis des heures : un message la rouvre là où elle en était"];
+  if (!vif && c && c.veille) return ['off', 'En veille', 'En veille', "Sa session est fermée et a rendu sa mémoire : un message la rouvre là où elle en était"];
   if (!vif && !(t.cree && Date.now() / 1000 - t.cree < 180)) return ['off', 'Arrêté', 'Agent arrêté'];
   if (!vif || !c) return ['now', 'Démarre', 'Agent qui démarre'];
   const d = attentesDe(b)[0], genre = d ? d.genre : c.detail;
@@ -38,12 +38,15 @@ export function agentDe(b) {
   if (genre === 'question' || c.question) return ['wait', 'Question', 'Attend ta réponse'];
   if (c.detail === 'sous_agents') return ['now', 'Délègue', 'Attend ses sous-agents'];
   if (c.detail === 'arriere_plan') return ['now', 'Patiente', 'Attend une commande', 'Une commande tourne encore : il reprendra seul'];
-  return c.etat === 'attend' ? ['ok', 'En pause', 'Agent disponible'] : ['now', 'Travaille', 'Agent au travail'];
+  return c.etat === 'attend' ? ['ok', 'Disponible', 'Agent disponible'] : ['now', 'Travaille', 'Agent au travail'];
 }
 // Depuis quand dure la conversation en cours : une autre a pu prendre le relais de celle du lancement.
 export const neeLe = (b) => (convOf(b) || {}).debut || (b.tache || {}).cree;
 // Son tour n'est pas fini : il travaille, reprendra seul, ou reste au milieu, à attendre une autorisation ou un choix.
 export const auTravail = (b) => { const c = convOf(b); return !!(sessionLive(b) && c && (c.etat === 'travaille' || c.detail)); };
+
+// Sa session peut se fermer d'un geste (veille.js) : ouverte, et de celles que la machine peut joindre.
+export const endormable = (b) => !!(sessionLive(b) && canWrite(b));
 
 // Il attend le propriétaire : une question, à choix ou en clair, ou une autorisation.
 export const attendMoi = (b) => agentDe(b)[0] === 'wait';
@@ -75,7 +78,7 @@ export function pointsOf(b) {
   const travaille = auTravail(b);
   for (const c of p.echecs || []) out.push({ id: 'ci:' + c.nom, g: 'bloquant', titre: `CI en échec : ${c.nom}`, url: c.url, encours: travaille });
   for (const c of p.echecs_passes || []) out.push({ id: 'ci:' + c.nom, g: 'bloquant', titre: `CI en échec : ${c.nom}`, fait: c.corrige, encours: !c.corrige });
-  if (p.conflit) out.push({ id: 'conflit', g: 'bloquant', titre: 'La branche est en conflit avec main', encours: travaille });
+  if (p.conflit) out.push({ id: 'conflit', g: 'bloquant', titre: 'La branche est en conflit avec main', ou: (p.conflits || []).join(', '), encours: travaille });
   const r = p.relecture;
   ((r && r.remarques) || []).forEach((m, k) => out.push({ id: String(m.id || 'r' + k), g: GRAVITE[m.gravite] ? m.gravite : 'mineur', ref: m.id, titre: m.titre || m.texte || '', ou: m.ou || '', texte: m.texte || '', vieux: !r.a_jour, fait: !!m.corrige, encours: !!m.en_cours && travaille }));
   return out;

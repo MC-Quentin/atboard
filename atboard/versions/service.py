@@ -77,6 +77,8 @@ Le propriétaire seulement :
                                   tient n'écoute que ce service (conversations/attentes.py), aucune commande `atboard` ne le fait
   POST /__versions/interrompre    {"tache"} : arrête l'agent, ou ses sous-agents quand eux seuls travaillent (conversations/arret.py) ;
                                   rend « agent », « sous_agents » ou « message » (il n'avait pas commencé : à renvoyer)
+  POST /__versions/veille         {"tache", "malgre"} : l'arrête s'il travaille, puis ferme sa session, qu'un message rouvre (conversations/fermeture.py) ;
+                                  « reste » et ses programmes s'ils s'arrêtaient avec elle : rien n'est fermé sans `malgre`
   POST /__versions/corriger       {"pr", "points": ["R1", …]} : ces points de la relecture sont en cours de correction
   POST /__versions/relire         {"pr", "relecteur": l'un de `reglages.RELECTEURS`} : demande une relecture (`atboard relire`)
   POST /__versions/classer        {"pr", "points", "annuler"} : écarte ces points, ni à corriger ni à compter, ou les rouvre
@@ -148,7 +150,7 @@ MAX_BODY = 64 * 1024
 TYPES_IMAGE = {"jpg": "image/jpeg", "png": "image/png", "webp": "image/webp", "gif": "image/gif"}
 ACTIONS = ("choisir", "voir", "arreter")  # une session suffit, sauf `au_proprietaire`
 FONT_TRAVAILLER = ("voir", "arreter")  # celles-là lancent ou arrêtent quelque chose sur la machine
-DU_PROPRIETAIRE = ("tache", "ecrire", "repondre", "interrompre", "poser", "terminer", "classer", "brouillon", "brouillon-retirer", "corriger", "relire", "fusionner", "installer", "connecter", "compte", "projet", "mettre-a-jour", "corriger-mise-a-jour", "publier", "livraison-essai", "livraison-preparer")
+DU_PROPRIETAIRE = ("tache", "ecrire", "repondre", "interrompre", "veille", "poser", "terminer", "classer", "brouillon", "brouillon-retirer", "corriger", "relire", "fusionner", "installer", "connecter", "compte", "projet", "mettre-a-jour", "corriger-mise-a-jour", "publier", "livraison-essai", "livraison-preparer")
 POINT_RE = re.compile(r"^[A-Za-z]{1,3}\d{1,4}$")  # la référence d'un point de relecture : R12
 AU_PROPRIETAIRE, SANS_PROPRIETAIRE = "réservé au compte du propriétaire", "compte du propriétaire non déclaré"
 INCONNU = (404, {"erreur": "inconnu"})
@@ -499,6 +501,9 @@ class Handler(serveur.Reponses):
             if route == "interrompre":
                 fait, err = echanges.interrupt(str(data.get("tache") or ""))
                 return self.send(409, {"erreur": err}) if err else self.send(200, {"etat": fait})
+            if route == "veille":
+                fait, err = echanges.put_to_sleep(str(data.get("tache") or ""), data.get("malgre") is True)
+                return self.send(409, {"erreur": err}) if err else self.send(200, fait)
             if route == "poser":
                 fait, err = poser.poser(str(data.get("tache") or ""), str(data.get("tete") or ""))
                 return self.send(400, {"erreur": err}) if err else self.send(200, {"etat": "posee", **fait})
@@ -526,7 +531,7 @@ class Handler(serveur.Reponses):
                 return self.send(202, {"etat": "demandee", "message": out[-300:]}) if code == 0 else self.send(400, {"erreur": (err or out)[-300:]})
             if route == "fusionner":
                 suite, err = fusion.merge_pr(*(data.get(key) for key in ("pr", "tete", "regarde", "accord", "installer", "malgre")))
-                return self.send(400, {"erreur": err}) if err else self.send(200, {"etat": "fusionnee", **suite})
+                return self.send(400, {"erreur": err, **(suite or {})}) if err else self.send(200, {"etat": "fusionnee", **suite})
             if route == "connecter":  # le code recollé n'est redit nulle part : ni dans une réponse, ni au journal
                 try:
                     fait = connexions.demander(str(data.get("compte") or ""), code=str(data["code"]) if data.get("code") else None, annuler=data.get("annuler") is True)

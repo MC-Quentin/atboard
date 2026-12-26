@@ -102,6 +102,10 @@ h2+.ouvert{border-top:0}
 .ouvert .btn.more{width:44px;min-height:44px;margin-left:0}
 .ouvert .log{flex:1 0 100%;margin:0}
 .step-label{color:var(--muted);font-size:13px;margin-top:6px}
+.step-label.tard,.ouvert .tard{color:var(--wait)}
+.ouvert .tard{flex:1 0 100%;display:flex;align-items:center;gap:12px;font-size:13px;line-height:1.35}
+.ouvert .tard span{flex:1}
+.ouverts>.step-label{margin:0 0 4px}
 pre.log{white-space:pre-wrap;word-break:break-word;font:12px/1.45 var(--mono);background:var(--surface-2);border-radius:10px;padding:10px 12px;margin:10px 0 0;max-height:180px;overflow:auto}
 .state{text-align:center;padding:18vh 20px}
 .state h1{font-size:20px;margin:0 0 18px}

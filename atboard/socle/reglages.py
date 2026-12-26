@@ -296,6 +296,7 @@ WT_PREPARER_DELAI = _lu("worktree", "delai", 600)
 APERCU_UNIT = f"{PREFIXE}-apercu.service"
 APERCU_PREP = f"{PREFIXE}-apercu-prep"
 APERCU_STATE = _lu("chemins", "apercu", f"/run/{PREFIXE}-apercu.json")
+APERCU_DUREES = STATE + "/apercus-durees.json"  # ce qu'ont mis les dernières préparations (apercu/durees.py)
 # Un fichier vide au nom de l'adresse servie : nginx ne relaie un aperçu que s'il existe.
 APERCU_ACTIF = _lu("chemins", "apercu_actif", f"/run/{PREFIXE}-apercu-actif")
 # Combien d'aperçus s'ouvrent à la fois, quand le module du projet en sert plusieurs (apercu/ouverts.py).

@@ -32,6 +32,9 @@
   atboard clore <nom> [--attendre <s>]
                                   ferme la conversation si l'agent attend (s'il travaille : réessaie pendant <s> secondes) ;
                                   worktree et journal restent, `reprendre` la rouvre ; ce que l'agent a laissé tourner s'arrête
+  atboard endormir <nom> [--oui]  met la tâche en veille : arrête l'agent s'il travaille, puis ferme sa session, qui rend sa
+                                  mémoire ; un message la rouvre là où elle en était. S'il a laissé tourner un programme, le dit
+                                  et ne ferme rien ; --oui l'arrête avec elle
   atboard terminer <nom>          retire une tâche qui a rendu sa réponse : sa conversation se ferme, son worktree s'en va ;
                                   refusé tant qu'il y reste un commit non poussé, une modification ou une PR ouverte à elle
   atboard rejoindre <N° de PR> [--tache N]
@@ -99,6 +102,7 @@ COMMANDES = {
     "ecrire": "taches.lancement:cmd_ecrire",
     "interrompre": "taches.lancement:cmd_interrompre",
     "clore": "taches.lancement:cmd_clore",
+    "endormir": "taches.veille:cmd_endormir",
     "terminer": "taches.terminer:cmd_terminer",
     "rejoindre": "taches.rejoindre:cmd_rejoindre",
     "veille": "taches.veille:cmd_veille",

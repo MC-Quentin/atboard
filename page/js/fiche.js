@@ -2,7 +2,7 @@
 import { voirButton } from './apercu.js';
 import { L, mise, quitterMise } from './arbre.js';
 import { $, esc, num, unfail } from './base.js';
-import { aFaire, attentesDe, branchByName, canWrite, convOf, etatApercu, mergeable, openOf, pointsOf, posable, proprio, provisoires, sessionLive, terminable, urlOf, warmChip } from './branches.js';
+import { aFaire, attentesDe, branchByName, canWrite, convOf, endormable, etatApercu, mergeable, openOf, pointsOf, posable, proprio, provisoires, sessionLive, terminable, urlOf, warmChip } from './branches.js';
 import { agentChip, branchChips, ficheMeta } from './cartes.js';
 import { consoHtml } from './conso.js';
 import { convTimer, loadConv, renderConv } from './conversation.js';
@@ -15,6 +15,7 @@ import { api } from './reseau.js';
 import { renderComposer, renommer } from './saisie.js';
 import { departDe, envoiDe, teteNeuve } from './taches.js';
 import { dayMonth, descOf, fullDate, parseSubj, plural, short, titleOf, unwrap } from './textes.js';
+import { veilleButton } from './veille.js';
 
 export let F = null; // la fiche de branche ouverte : { nom, tache, onglet, sel, cites, conv, envoi }
 let backTo = null, closing = null, figee = 0; // figee : où en était la page, que le clavier de l'iPhone fait parfois défiler
@@ -208,6 +209,7 @@ function renderDetails(b) {
   if (p) acts.push(extLink(p.url, 'PR'), extLink(p.url + '/files', 'Différences'));
   else if (D.depot && b.avance) acts.push(extLink(`${D.depot}/compare/main...${encodeURIComponent(b.nom)}`, 'Différences'));
   if (p && p.ci === 'echec') acts.push(extLink(p.url + '/checks', 'CI'));
+  if (endormable(b) && !departDe(b)) acts.push(veilleButton(b));
   $('#sheet-body').innerHTML = (descOf(b) ? `<div class="msg" style="margin-top:10px">${esc(descOf(b))}</div>` : '') + `<div class="actions">${acts.join('')}</div>` +
     consoHtml(b.tache && b.tache.jetons) +
     (p && p.relecture && p.relecture.resume ? `<div class="msg">${esc(unwrap(p.relecture.resume))}</div>` : '') +

@@ -15,7 +15,7 @@ from concurrent.futures import ThreadPoolExecutor
 from atboard.jetons import releve
 from atboard.livraison import contenu
 from atboard.outil import nouveaute
-from atboard.pr import decider, github, regles, rendu
+from atboard.pr import conflits, decider, github, regles, rendu
 from atboard.relecture import points
 from atboard.socle import commun, depot, modules, reglages, systeme
 from atboard.versions import cartes, gardees, historique, publication, quotas
@@ -44,6 +44,7 @@ def adresse_du_depot():
 
 
 def build_data():
+    genere = int(time.time())  # avant tout : ce qui change pendant ce calcul n'y est peut-être pas
     quota = threading.Thread(target=quotas.refresh_quotas, daemon=True)
     quota.start()
     with ThreadPoolExecutor(2) as pool:  # le réseau, tout ensemble
@@ -105,6 +106,10 @@ def build_data():
                 files = github.pr_files(oid)
                 summary["risque"] = regles.risk_of(pr, files)
                 summary["exige"] = regles.merge_requirements(summary["risque"], files, rendu.examiner(pr, oid))
+                siens = conflits.fichiers(main_sha, oid) if summary["base"] == "main" else None
+                if siens:  # su ici dès que main a bougé, avant que GitHub ne le dise
+                    pr = {**pr, "mergeable": "CONFLICTING"}
+                    summary.update(conflit=True, conflits=siens[:20])
             else:  # introuvable pour l'instant : jamais l'ancien commit sous la CI et la relecture du nouveau
                 stale = True
                 summary.update(ci="attente", relecture=None, apercu_ouvert=False, tete=None)
@@ -181,8 +186,9 @@ def build_data():
                                     "fichiers": pr.get("changedFiles"), "auteur": (pr.get("author") or {}).get("login")}  # fmt: skip
 
     donnees = {
-        "genere": int(time.time()),
+        "genere": genere,
         "github": prs is not None,
+        "a_relire": github.a_relire(prs),
         "depot": adresse_du_depot(),
         "main": {"tete": main_sha[:12], "locale": local_main[:12], "date": int(depot.brut("log", "-1", "--format=%ct", main_sha).strip())},
         "branches": sorted(branches, key=lambda b: -b["date"]),
@@ -240,10 +246,13 @@ def dire_livraison(donnees, prs, main_sha):
 
 
 def _recompute():
+    with gardees._payload_lock:
+        gardees._payload["perimee"] = False
     try:
-        body = json.dumps(build_data(), ensure_ascii=False, separators=(",", ":")).encode()
+        donnees = build_data()
+        body = json.dumps(donnees, ensure_ascii=False, separators=(",", ":")).encode()
         with gardees._payload_lock:
-            gardees._payload.update(body=body, at=time.monotonic())
+            gardees._payload.update(body=body, at=0.0 if gardees._payload["perimee"] else time.monotonic(), vite=bool(donnees.get("a_relire")))
     except Exception as exc:  # noqa: BLE001  la page garde les dernières données ; le journal dit pourquoi
         commun.dire(f"donnees : {type(exc).__name__} : {exc}")
     finally:
@@ -253,10 +262,11 @@ def _recompute():
 
 def data_payload():
     """Les données, tout de suite : la dernière version calculée (la page la redemande vite si elle a plus
-    d'une minute), recalculée en arrière-plan au plus toutes les 30 s (fetch de GitHub + gh : ≈ 4 s)."""
+    d'une minute), recalculée en arrière-plan au plus toutes les 30 s (fetch de GitHub + gh : ≈ 4 s) ; 4 s tant que GitHub calcule si les
+    PR ouvertes se fusionnent encore (pr/github.py, `a_relire`)."""
     with gardees._payload_lock:
         body, age, busy = gardees._payload["body"], time.monotonic() - gardees._payload["at"], gardees._payload["busy"]
-        start = age > 30 and not busy
+        start = age > (4 if gardees._payload["vite"] else 30) and not busy
         if start:
             gardees._payload["busy"] = True
     if body is None:

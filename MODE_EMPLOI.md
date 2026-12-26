@@ -141,8 +141,8 @@ titre de la colonne dit combien.
 | « Agent au travail » | il travaille |
 | « Attend ses sous-agents », « Attend une commande » | il attend la fin de ce qu'il a lancé |
 | « Attend ta réponse », « Attend ton autorisation » | il t'attend : la carte montre sa demande, et « Répondre » ouvre la conversation |
-| « Agent disponible » | il a fini son tour |
-| « En veille » | rien ne s'y passait depuis douze heures : sa session s'est fermée pour rendre sa mémoire ; lui écrire la rouvre |
+| « Agent disponible » | il a fini son tour : sa session reste ouverte, prête à te lire |
+| « En veille » | sa session est fermée et a rendu sa mémoire, à ton geste ou après douze heures sans rien ; lui écrire la rouvre là où elle en était |
 | « Agent arrêté » | sa session est fermée ; lui écrire la rouvre |
 | « Agent ailleurs » | la branche n'a pas de worktree sur cette machine : elle vient d'ailleurs |
 
@@ -213,6 +213,9 @@ Quand l'agent travaille et que la saisie est vide, le bouton d'envoi devient « 
 Échap dans le terminal de Claude Code : le tour en cours s'arrête, la conversation reste. Si l'agent attend ses
 sous-agents, ce sont eux qui s'arrêtent.
 
+Un panneau ouvert à côté de sa conversation (un plan à commenter, par exemple) ne gêne ni l'arrêt, ni un message, ni un changement de
+modèle. Seul un commentaire que tu y as commencé retient la page : il se perdrait, et elle te le dit.
+
 ```bash
 atboard interrompre tri-de-la-liste
 ```
@@ -236,6 +239,15 @@ elle se ferme seule ; la carte dit « En veille », garde la question qui l'atte
 D'ici là, elle ne se suit plus dans l'app Claude. Reste ouverte celle qui travaille, attend une réponse à choix ou une autorisation,
 a un brouillon dans sa saisie, ou a laissé tourner un programme. La durée se règle : `[machine] veille`, en heures (`0` : jamais).
 `atboard veille` montre lesquelles se fermeraient maintenant.
+
+**La mettre en veille toi-même**, sans attendre : dans « Détails », « Mettre en veille ». Si l'agent travaille, le bouton dit « Arrêter et
+mettre en veille » : son tour s'arrête d'abord. Un message arrêté avant d'avoir été lu revient dans ta saisie. Rien ne se perd sans le dire :
+un brouillon dans son terminal ou une demande ouverte l'empêche, et un programme qu'il a laissé tourner est nommé avant d'être arrêté.
+
+```bash
+atboard endormir tri-de-la-liste         # l'arrête s'il travaille, puis ferme sa session
+atboard endormir tri-de-la-liste --oui   # même si un programme qu'il a lancé s'arrête avec elle
+```
 
 ## Changer de compte en cours de route
 
@@ -300,8 +312,16 @@ ils restent dans les [points ouverts](#les-points-ouverts).
 La fusion écrase la branche en **un** commit sur `main` (`gh pr merge --squash`). Ensuite l'arbre principal du projet
 suit `main`, la conversation de la tâche se ferme, et le ménage de la nuit retire son worktree.
 
+**Un conflit avec `main`** se voit sur la carte dès qu'une autre PR le provoque : « Fusionner » n'y est plus, et l'onglet « Points » nomme
+les fichiers en cause. S'il n'apparaît qu'au moment de fusionner, rien ne part, et la fiche propose « Faire régler par l'agent » : le
+message part alors, et seulement alors.
+
 L'aperçu d'un commit n'existe que si un module de ton projet le fournit ([docs/modules.md](docs/modules.md)) : sans
-lui, rien n'en dépend. Si ce module en sert plusieurs, « Voir » dit avant le clic si la version est prête, en construction,
+lui, rien n'en dépend. Pendant qu'il se prépare, la carte « Aperçu » dit l'étape, le temps passé et celui que cela prend d'habitude, et
+le reste de la page continue. Si tu n'as rien touché depuis « Voir », il s'ouvre dès qu'il est prêt ; sinon un avis reste en haut de la page,
+même si tu l'as quittée entre-temps, avec « Ouvrir ». Une préparation bien plus longue que d'habitude le dit, et propose « Recommencer ».
+
+Si ce module en sert plusieurs, « Voir » dit avant le clic si la version est prête, en construction,
 construite ou à construire, et la case « Aperçus » liste les versions ouvertes : la croix en ferme une. Un agent ouvre la même
 version que toi :
 

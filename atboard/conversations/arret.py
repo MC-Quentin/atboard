@@ -2,17 +2,20 @@
 
 Essayé sur de vraies sessions (Claude Code 2.1.353). Échap coupe le tour, et les messages en attente partent aussitôt après ; juste après un
 envoi, elle rend le message à la saisie, comme si rien n'était parti ; elle ne touche pas aux sous-agents, qu'arrête Ctrl+X Ctrl+K, deux
-fois. Deux Échap de suite sur une saisie vide ouvriraient le retour en arrière : une seule touche, puis la preuve de ce qu'elle a fait."""
+fois. Deux Échap de suite sur une saisie vide ouvriraient le retour en arrière : une seule touche, puis la preuve de ce qu'elle a fait.
+
+Un panneau ouvert à côté (dialogue.py) n'y change rien tant que la saisie a le clavier : Échap coupe le tour, et ne le ferme que si
+l'agent ne travaille plus. S'il a le clavier, l'écran ne dit plus « esc to interrupt » : `session.degager` le reprend d'abord."""
 
 import re
 import subprocess
 import time
 
-from atboard.conversations import dialogue, session, sous_agents, transcription
+from atboard.conversations import dialogue, etat, session, sous_agents, transcription
 from atboard.moteurs import boite
 from atboard.socle import systeme
 
-INTERROMPRE = re.compile(r"\besc to interrupt\b")  # Claude Code le dit tant qu'un tour est en cours, et seulement alors
+INTERROMPRE = re.compile(r"\besc to interrupt\b")  # Claude Code ne le dit que pendant un tour, mais se tait s'il y a un brouillon
 COUPE = b"[Request interrupted by user"
 PAS_CONFIRME = "arrêt pas confirmé : vérifie dans l'app Claude"
 RIEN = "l'agent ne travaille plus"
@@ -58,11 +61,13 @@ def _interrompre(nom, chemin):
     if not saisie or not journal:
         return None, session.DIALOGUE
     touche = lambda *t: session.tmux("send-keys", "-t", f"={nom}:", *t)  # noqa: E731
-    if _travaille(nom):
+    if _travaille(nom, chemin):
         touche("Escape")
-        fait = session.attendre(lambda: _constat(nom, journal, bool(saisie.brouillon)), 4)
+        fait = session.attendre(lambda: _constat(nom, chemin, journal, bool(saisie.brouillon)), 4)
         if fait == "message":
             _vider(nom, touche)
+        if not fait and not _travaille(nom, chemin):  # il venait de finir de lui-même : la touche n'a rien coupé
+            return None, RIEN
         return (fait, None) if fait else (None, PAS_CONFIRME)
     depuis = (systeme.session_ouverte(chemin).get("startedAt") or 0) / 1000
     vises = set(sous_agents.en_cours(journal[1], depuis))
@@ -79,17 +84,20 @@ def _interrompre(nom, chemin):
     return None, PAS_CONFIRME
 
 
-def _travaille(nom):
+def _travaille(nom, chemin):
+    """Un tour est en cours, dit l'écran, ou la fiche que Claude Code tient de sa session ; pas ses seuls sous-agents."""
     vu = session.tmux("capture-pane", "-p", "-t", f"={nom}:")
-    return vu.returncode == 0 and bool(INTERROMPRE.search(vu.stdout))
+    if vu.returncode == 0 and INTERROMPRE.search(vu.stdout):
+        return True
+    return systeme.statut_session(chemin) == "travaille" and (etat.resume(chemin, True) or {}).get("detail") is None
 
 
-def _constat(nom, journal, brouillon):
+def _constat(nom, chemin, journal, brouillon):
     """La preuve de l'arrêt : le journal le note, ou le message est revenu dans la saisie, vide jusque-là."""
     if _coupe(journal):
         return "agent"
     saisie = session.voir_saisie(nom)
-    return "message" if saisie and saisie.brouillon and not brouillon and not _travaille(nom) else None
+    return "message" if saisie and saisie.brouillon and not brouillon and not _travaille(nom, chemin) else None
 
 
 def _vider(nom, touche):
