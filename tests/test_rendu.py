@@ -33,6 +33,7 @@ class Depot(unittest.TestCase):
         for nom, valeur in (("MAIN", self.ici), ("STATE", tmp.name), ("CAPTURES", f"{tmp.name}/captures")):
             self.remplacer(reglages, nom, valeur)
         self.remplacer(rendu, "DECLARATIONS", f"{tmp.name}/rendu-declare.json")
+        self.remplacer(rendu, "OUVERTS", f"{tmp.name}/apercus-ouverts.json")
         self.remplacer(cache, "cached", lambda cle, duree, calcul: calcul())
         self.remplacer(depot, "worktrees", lambda: [{"nom": "t", "branche": "tache/t", "chemin": self.ici}])
         self.git("init", "-q", "-b", "main")
