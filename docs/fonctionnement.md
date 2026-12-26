@@ -59,7 +59,7 @@ L'installation pose dix-sept fichiers d'unités dans `/etc/systemd/system/`. En 
 | --- | --- | --- |
 | `atboard-sync-main.timer` | 2 min | `atboard sync-main` : l'arbre principal du projet suit `origin/main` |
 | `atboard-suivi-pr.timer` | 3 min | le suivi des PR : leurs événements, une relecture demandée, les fermetures, la mise en veille |
-| `atboard-jetons.timer` | 2 min | `atboard jetons` : ce que chaque compte et chaque tâche ont consommé |
+| `atboard-jetons.timer` | 2 min | `atboard jetons` : ce que chaque compte et chaque tâche ont consommé ; puis les seuils de dépense d'une tâche |
 | `atboard-menage.timer` | 04:30 | `atboard menage --oui` : retire les worktrees devenus inutiles |
 
 Deux précisions, parce qu'elles touchent à ton dépôt :
@@ -275,6 +275,8 @@ Presque tout est dans le dossier d'état, `/var/lib/atboard-taches/` :
 | `suivi.json` | où en était chaque PR au dernier tour du suivi |
 | `a_decider.json` | ce qui attend le propriétaire, tel que le sert `/traitements.json` ; jamais le texte d'une question |
 | `jetons/` | le relevé de la consommation (`journaux.json`, `resume.json`) |
+| `ajustes.json` | ce que le propriétaire a réglé dans la page plutôt que dans le fichier de réglages |
+| `seuils.json` | par tâche : l'alerte déjà donnée, l'arrêt en cours, ce que le propriétaire a accordé |
 | `lab/` | si le Lab est allumé : ses relevés (`releves/`), les références choisies, où en est la mesure en cours |
 | `traitements.jsonl` | les traitements lourds finis, une ligne chacun |
 | `charge.json` | le processeur et la mémoire de la machine sur 24 heures, un point toutes les cinq minutes |

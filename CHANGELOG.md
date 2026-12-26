@@ -5,6 +5,12 @@ l'étiquette `vX.Y.Z` que pose la publication d'une version ; le fichier `VERSIO
 
 ## À venir
 
+- **Deux seuils de dépense par tâche, sous-agents compris.** L'alerte te prévient et l'agent continue ; l'arrêt coupe l'agent et ses
+  sous-agents, et attend ta décision. **L'alerte est allumée partout, à 50 $ d'équivalent API** ; l'arrêt est éteint. Ils se règlent dans la
+  page (« Réglages », « Utilisation »), ou dans `[seuils]`. Les tâches déjà au-dessus à l'installation de cette version n'envoient rien. Une
+  tâche arrêtée compte parmi ce qui t'attend : « Continuer », ou un message de toi, lui accorde une tranche de plus.
+- Un réglage peut s'ajuster dans la page : sa valeur passe avant le fichier de réglages, sans rien réinstaller, et un geste revient à
+  celle du fichier ou au défaut. Pour l'instant, ces deux seuils.
 - **Discord ne sonne plus que pour toi, et change de comportement sur toutes les installations.** Trois niveaux, un par genre de message
   (`[discord.niveaux]`). Sonnent : une PR prête à décider, la question ou l'autorisation d'un agent. Vont au prochain point du matin ou
   bilan du soir : une PR fusionnée ou fermée, une relecture rendue, une livraison. Ne se disent plus : une tâche lancée ou reprise, une PR

@@ -246,6 +246,12 @@ domaine = "example.org"       # la page est TOUJOURS à https://dev.<domaine> ; 
 # Ce que le projet ne veut pas dépasser : { "memoire" = 500, "api.repos.processeur" = 5 }.
 #budgets = {}
 
+[seuils]
+# Ce que dépense UNE tâche, sous-agents compris, en dollars entiers d'équivalent API (ce que ses jetons coûteraient par l'API, pas une facture).
+# 0 : éteint. Ils s'ajustent dans la page (Réglages, « Utilisation »), qui passe avant ce fichier.
+#alerte = 50                  # tu es prévenu, l'agent continue
+#arret = 0                    # l'agent s'arrête et attend ta décision ; jamais sous l'alerte
+
 [discord]
 # Facultatif (atboard/discord/README.md) : sans salon ni jeton, rien n'est publié et rien n'échoue.
 #serveur = ""                 # l'identifiant du serveur

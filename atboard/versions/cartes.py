@@ -6,6 +6,7 @@ from atboard.captures import images
 from atboard.jetons import releve
 from atboard.pr import regles
 from atboard.relecture import points
+from atboard.seuils import regle
 from atboard.socle import commun, connecteurs, depot, reglages, systeme
 from atboard.socle import comptes as socle_comptes
 from atboard.taches import registre
@@ -91,7 +92,7 @@ def worktree_info(procs):
         alive = systeme.session_alive(path, procs)
         titre, description = named(name, path, reg)
         jetons = releve.de_tache(resume, name)
-        out[branch] = {"nom": name, "titre": titre, "nommee": bool(reg.get("titre")), "description": description, "jetons": jetons,
+        out[branch] = {"nom": name, "titre": titre, "nommee": bool(reg.get("titre")), "description": description, "jetons": jetons, "seuil": regle.situation(name, jetons),
                        "cree": commun.epoch(reg.get("cree")) or (jetons or {}).get("debut"),
                        "compte": reg.get("compte"), "session": alive, "rejointe": (reg.get("rejointe") or {}).get("numero"),
                        "posee": (reg.get("posee") or {}).get("tete"),

@@ -15,6 +15,7 @@ from atboard import conversations
 from atboard.discord import annonces, niveaux
 from atboard.moteurs import ecriture, tour
 from atboard.pr import github
+from atboard.seuils import accord
 from atboard.socle import commun, comptes, connecteurs, reglages, systeme
 from atboard.taches import attente, depart, nommer, registre, trouver, worktrees
 
@@ -295,6 +296,8 @@ def cmd_reprendre(argv):
     # Un autre compte prend la suite : sa conversation commence ici, même s'il en a déjà eu une. Elle en est restée à ce qu'il savait.
     ailleurs = bool(found) and found[0] != account
     consigne = (a.consigne or "").strip()
+    if refus := accord.refus(name) if consigne else None:
+        commun.die(refus, 1)
     # Les conversations sont rangées par dossier : une session née ailleurs (dans le dépôt principal) n'a rien à continuer
     # ici → une session neuve dans le worktree, avec le contexte de la tâche.
     if comptes.est_claude(account):
@@ -346,6 +349,8 @@ def cmd_ecrire(argv):
         message = avec_fichiers(name, a.consigne.strip(), a.joindre)
     except Echec as exc:
         commun.die(str(exc), 1)
+    if refus := accord.refus(name) if message else None:  # ni l'outil ni un autre agent ne relancent une tâche arrêtée par son seuil
+        commun.die(refus, 1)
     if not systeme.session_alive(wt["chemin"]):
         return cmd_reprendre([name, f"--consigne={message}", *([f"--modele={a.modele}"] if a.modele else []),
                               *([f"--effort={a.effort}"] if a.effort else [])])  # fmt: skip

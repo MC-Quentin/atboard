@@ -17,6 +17,7 @@ Un message compte une fois, quel que soit le nombre de ses lignes et des journau
 ceux de la conversation dont il part)."""
 
 import os
+import statistics
 import subprocess
 import time
 
@@ -28,6 +29,7 @@ TRANCHE = 300  # la consommation d'un compte se range par 5 min : une fenêtre g
 FENETRES = {"jour": 86400, "semaine": 7 * 86400}
 JOURS = 8  # hors d'une tâche, un journal plus vieux ne compte dans aucune fenêtre
 JOURS_GARDES, JOURS_DITS = 400, 90  # l'histoire d'un compte : ce qui en est gardé, ce qu'en dit le résumé
+SOUS_AGENTS = "/subagents/"  # leurs journaux sont dans ce dossier, à côté de celui de leur conversation
 TACHES, AUTOMATES, AILLEURS = PARTS = ("taches", "relectures", "autres")
 
 
@@ -208,21 +210,24 @@ def _comptes(fiches, now):
 
 
 def _conversations(fiches):
-    """Une tâche, conversation par conversation (ses sous-agents compris) : ses dates, et ses compteurs par compte."""
+    """Une tâche, conversation par conversation (ses sous-agents compris) : ses dates, et ses compteurs par compte. Ce que ses sous-agents y
+    ont pris est redit à part (`delegue`), s'il y en a."""
     out = {}
-    for f in fiches:
+    for chemin, f in fiches:
         c = out.setdefault(f["conversation"], {"debut": f["debut"], "fin": f["fin"], "comptes": {}})
         c.update(debut=min(c["debut"], f["debut"]), fin=max(c["fin"], f["fin"]))
         for t, n in f["tarifs"].items():
             prix.ajouter(c["comptes"].setdefault(f["compte"], {}), t, n)
+            if SOUS_AGENTS in chemin:
+                prix.ajouter(c.setdefault("delegue", {}), t, n)
     return sorted(out.values(), key=lambda c: c["debut"])
 
 
 def resumer(fiches, branches, jours, now):
     taches, autres = {}, {}
-    for f in fiches.values():
+    for chemin, f in fiches.items():
         if f["tache"] and f["tarifs"]:
-            taches.setdefault(f["tache"], []).append(f)
+            taches.setdefault(f["tache"], []).append((chemin, f))
         elif comptes.connecteur(f["compte"]) != connecteurs.CHATGPT:
             for t, n in f["tarifs"].items():
                 prix.ajouter(autres.setdefault(f["conversation"], {}), t, n)
@@ -258,23 +263,35 @@ def lire():
 
 
 def _somme(conversations_):
-    """Ce que montre une tâche : le total de ces conversations, et chaque modèle de chaque compte ; None s'il n'y en a pas."""
+    """Ce que montre une tâche : le total de ces conversations, chaque modèle de chaque compte, et le coût de ses sous-agents si elle en a
+    eu ; None s'il n'y a pas de conversation."""
     if not conversations_:
         return None
-    total, comptes = {}, {}
+    total, comptes, delegue = {}, {}, {}
     for c in conversations_:
+        for t, n in c.get("delegue", {}).items():
+            prix.ajouter(delegue, t, n)
         for compte, tarifs in c["comptes"].items():
             for t, n in tarifs.items():
                 prix.ajouter(total, t, n)
                 prix.ajouter(comptes.setdefault(compte, {}), t, n)
     lignes = [{"compte": c, **x} for c in sorted(comptes) for x in prix.par_modele(comptes[c])]
-    return {**prix.bilan(total), "debut": int(min(c["debut"] for c in conversations_)), "conversations": len(conversations_), "lignes": lignes}
+    return {**prix.bilan(total), "debut": int(min(c["debut"] for c in conversations_)), "conversations": len(conversations_), "lignes": lignes,
+            **({"cout_delegue": prix.bilan(delegue)["cout"]} if delegue else {})}  # fmt: skip
 
 
 def de_tache(resume, nom):
     """Ce qu'a consommé cette tâche, dont le worktree existe. Une conversation finie avant sa création était à une autre, du même nom."""
     cree = commun.epoch(commun.lire_json(f"{reglages.REGISTRE}/{nom}.json").get("cree")) or 0
     return _somme([c for c in resume.get("taches", {}).get(nom) or [] if c["fin"] >= cree])
+
+
+def recentes(resume, jours=30):
+    """Ce qu'ont coûté les tâches des derniers jours : {jours, combien, mediane, max} ; None si aucune n'a de coût connu. C'est l'échelle qui
+    aide à choisir un seuil (seuils/)."""
+    depuis = (resume.get("releve") or 0) - jours * 86400
+    couts = [b["cout"] for x in (resume.get("taches") or {}).values() if max(c["fin"] for c in x) >= depuis and (b := _somme(x))["cout"]]
+    return {"jours": jours, "combien": len(couts), "mediane": statistics.median(couts), "max": max(couts)} if couts else None
 
 
 def de_pr(resume, branche, close, avant=0):

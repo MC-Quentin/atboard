@@ -47,7 +47,8 @@
                                   ainsi en attendant une relecture ; --en-cours en les commençant (la page le fait quand on
                                   y touche « Corriger ») ; --annuler les remet ouverts
   atboard jetons                  ce que chaque compte (24 h, 7 jours) et chaque tâche ont consommé, en jetons et en coût
-                                  équivalent API ; relève d'abord ce qui s'est ajouté (minuteur, 2 min)
+                                  équivalent API ; relève d'abord ce qui s'est ajouté (minuteur, 2 min), puis prévient, ou
+                                  arrête l'agent, quand une tâche passe un de ses seuils de dépense
   atboard deps [nom]              refait la préparation du worktree (ses dépendances), après un changement de paquets
   atboard menage [--oui]          retire les worktrees dont la PR est fusionnée ou fermée, dont le commit est posé sur main,
                                   ou qui n'ont rien à garder et se taisent depuis deux jours (à blanc sans --oui)
@@ -106,7 +107,7 @@ COMMANDES = {
     "taches": "taches.liste:cmd_taches",
     "decrire": "taches.liste:cmd_decrire",
     "se-voit": "taches.liste:cmd_se_voit",
-    "jetons": "jetons.releve:cmd_jetons",
+    "jetons": "seuils.veiller:cmd_jetons",
     "deps": "taches.worktrees:cmd_deps",
     "menage": "taches.menage:cmd_menage",
     "sync-main": "taches.synchro:cmd_sync_main",

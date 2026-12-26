@@ -1,0 +1,57 @@
+// Les réglages qui s'ajustent dans la page (atboard/socle/ajustes.py) : leur valeur, d'où elle vient, et le retour à celle d'en dessous. Un
+// volet pose un bloc (`poserAjustes`) ; les champs, l'envoi et les refus sont les mêmes pour tous.
+import { busy, esc, fail, toast, unfail } from './base.js';
+import { post, schedule } from './reseau.js';
+
+const vus = {}; // { clé: le réglage, tel que le service vient de le dire }
+const SOURCES = { page: 'Réglé ici', fichier: 'Fichier de réglages', defaut: 'Par défaut' };
+const ouiNon = (a) => typeof a.valeur === 'boolean';
+const dite = (a, v) => (ouiNon(a) ? (v ? 'oui' : 'non') : a.eteint && !v ? 'éteint' : `${v}${a.unite ? `\u00a0${a.unite}` : ''}`);
+
+function champHtml(a) {
+  const id = esc(`ajuste-${a.cle}`), eteint = a.eteint && !a.valeur, geste = (nom, mot) => `<button data-regler="${nom}" data-cle="${esc(a.cle)}">${esc(mot)}</button>`;
+  const porte = `id="${id}" data-cle="${esc(a.cle)}" aria-describedby="${id}-d"`;
+  return `<div class="ajuste"><label for="${id}">${esc(a.nom)}</label>
+    <span class="saisi">${ouiNon(a) ? `<select ${porte}><option value="1"${a.valeur ? ' selected' : ''}>Oui</option><option value="0"${a.valeur ? '' : ' selected'}>Non</option></select>`
+    : `<input ${porte} inputmode="numeric" autocomplete="off" value="${eteint ? '' : esc(a.valeur)}" placeholder="${a.eteint ? 'Éteint' : ''}">${a.unite ? `<i>${esc(a.unite)}</i>` : ''}`}</span>
+    <small id="${id}-d">${SOURCES[a.source] || ''}</small>${eteint && a.propose ? geste('ajuste-proposer', `Mettre ${dite(a, a.propose)}`) : ''}${
+    a.retour ? geste('ajuste-rendre', a.eteint && !a.retour.valeur ? 'Éteindre' : `Revenir à ${dite(a, a.retour.valeur)}`) : ''}</div>`;
+}
+
+function dessiner(el) {
+  const siens = Object.values(vus).filter((a) => a.cle.startsWith(`${el.dataset.ajustes}.`));
+  el.innerHTML = `<div class="ajustes">${siens.map(champHtml).join('')}</div><div class="actions"><button class="btn" data-regler="ajuste-garder">Enregistrer</button></div>`;
+}
+
+export function poserAjustes(el, liste) { // `el` porte data-ajustes="<section>"
+  for (const a of liste) vus[a.cle] = a;
+  dessiner(el);
+}
+
+async function envoyer(btn, valeurs, mot) {
+  const r = await busy(btn, btn.textContent, () => post('ajuster', { valeurs }).catch(() => null));
+  if (!r || !r.ok) return fail(`Pas enregistré : ${(r && r.body.erreur) || 'service injoignable'}`);
+  for (const a of r.body.ajustes) vus[a.cle] = a;
+  document.querySelectorAll('[data-ajustes]').forEach(dessiner);
+  toast(mot);
+  schedule(0);
+}
+
+export function garderAjustes(btn) {
+  const valeurs = {};
+  unfail();
+  for (const x of btn.closest('[data-ajustes]').querySelectorAll('[data-cle]:not(button)')) {
+    const a = vus[x.dataset.cle], ecrit = x.value.replace(/\s/g, '').replace(a.unite, '');
+    if (!/^\d+$/.test(ecrit) && !(a.eteint && !ecrit)) return fail(`« ${a.nom} » veut un nombre entier${a.eteint ? ', ou rien pour l\'éteindre' : ''}`);
+    valeurs[a.cle] = ouiNon(a) ? ecrit === '1' : Number(ecrit);
+  }
+  return envoyer(btn, valeurs, 'Enregistré');
+}
+
+export const rendreAjuste = (btn) => envoyer(btn, { [btn.dataset.cle]: null }, `${vus[btn.dataset.cle].nom} : ${dite(vus[btn.dataset.cle], vus[btn.dataset.cle].retour.valeur)}`);
+
+export function proposerAjuste(btn) { // dans le champ seulement : « Enregistrer » le garde
+  const x = btn.closest('.ajuste').querySelector('input');
+  x.value = vus[btn.dataset.cle].propose;
+  x.focus();
+}

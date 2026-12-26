@@ -71,6 +71,7 @@ Le propriétaire seulement :
                                   modele et effort (facultatifs) la règlent d'abord, pour elle seule ; compte : un autre prend la suite ; fichiers = les noms
                                   rendus par « joindre » ; « /nom … » lance une commande ou un skill de la session.
                                   Refus avec "sans_reglage" : le réglage seul a échoué, le message passerait sans lui
+  POST /__versions/continuer      {"tache"} : accorde une tranche de plus à une tâche arrêtée par son seuil ; lui écrire aussi (tranche.py)
   POST /__versions/repondre       {"tache", "id", "empreinte", puis "decision": oui|non et "mot", ou "reponses": [{"choix": [rangs], "autre"}, …]} :
                                   répond à CETTE demande de Claude Code (question à choix, autorisation), telle qu'elle a été vue ;
                                   409 si elle a changé ou a déjà eu sa réponse. Ici et nulle part ailleurs : le crochet qui la
@@ -94,6 +95,8 @@ Le propriétaire seulement :
   POST /__versions/compte         {"connecteur", "nom", "sigle"} : ajoute un compte ; avec "id", change celui-là, et le "modele" et
                                   l'"effort" qu'une tâche y prend sans choix ; {"retirer": id} : retire un compte ajouté ici (parametres.py)
   GET  /__versions/usage          ce que chaque compte a consommé, jour par jour (jetons/releve.py)
+  GET  /__versions/seuils         les seuils de dépense d'une tâche, et ce qu'ont coûté les tâches récentes
+  POST /__versions/ajuster        {"valeurs": {"section.clé": valeur, ou null pour revenir au fichier de réglages}} (socle/ajustes.py)
   GET  /__versions/projets        les projets de la page, et où en est le dernier geste (outil/projets.py)
   POST /__versions/projet         {"github", "nom"} : ajoute ce dépôt aux projets de la page ; {"retirer": préfixe} : en retire un
   GET  /__versions/outil          la version de l'outil, toutes celles qui sont publiées avec leurs nouveautés, ses
@@ -140,15 +143,15 @@ from atboard.captures import images
 from atboard.outil import miseajour, version
 from atboard.relecture import points as relectures
 from atboard.socle import commun, comptes, modules, reglages, serveur, voisins
-from atboard.versions import acces, apercus, automatique, connexions, donnees, echanges, fusion, gardees, historique, installation, lancer, livrer, maj_par_pr, page, parametres, poser, publication
+from atboard.versions import acces, apercus, automatique, connexions, donnees, echanges, fusion, gardees, historique, installation, lancer, livrer, maj_par_pr, page, parametres, poser, publication, tranche
 
 SOCKET = reglages.SOCKET_PAGE
-PARAMETRES = {"usage": parametres.usage, "projets": parametres.les_projets, "outil": parametres.outil}  # ce que lisent les réglages de la page
+PARAMETRES = {"usage": parametres.usage, "seuils": parametres.seuils, "projets": parametres.les_projets, "outil": parametres.outil}  # ce que lisent les réglages de la page
 MAX_BODY = 64 * 1024
 TYPES_IMAGE = {"jpg": "image/jpeg", "png": "image/png", "webp": "image/webp", "gif": "image/gif"}
 ACTIONS = ("choisir", "voir", "arreter")  # une session suffit, sauf `au_proprietaire`
 FONT_TRAVAILLER = ("voir", "arreter")  # celles-là lancent ou arrêtent quelque chose sur la machine
-DU_PROPRIETAIRE = ("tache", "ecrire", "repondre", "interrompre", "poser", "terminer", "classer", "brouillon", "brouillon-retirer", "corriger", "relire", "fusionner", "installer", "connecter", "compte", "projet", "mettre-a-jour", "corriger-mise-a-jour", "publier", "livraison-essai", "livraison-preparer")
+DU_PROPRIETAIRE = ("tache", "ecrire", "continuer", "ajuster", "repondre", "interrompre", "poser", "terminer", "classer", "brouillon", "brouillon-retirer", "corriger", "relire", "fusionner", "installer", "connecter", "compte", "projet", "mettre-a-jour", "corriger-mise-a-jour", "publier", "livraison-essai", "livraison-preparer")
 POINT_RE = re.compile(r"^[A-Za-z]{1,3}\d{1,4}$")  # la référence d'un point de relecture : R12
 AU_PROPRIETAIRE, SANS_PROPRIETAIRE = "réservé au compte du propriétaire", "compte du propriétaire non déclaré"
 INCONNU = (404, {"erreur": "inconnu"})
@@ -331,7 +334,7 @@ class Handler(serveur.Reponses):
                     payload.pop("publication", None)
                     for branch in payload.get("branches") or []:
                         task = branch.get("tache") or {}
-                        for where, keys in ((task, ("titre", "description", "captures")), (task.get("conversation") or {}, ("question", "extrait", "attentes", "nb_sous_agents"))):
+                        for where, keys in ((task, ("titre", "description", "captures", "seuil")), (task.get("conversation") or {}, ("question", "extrait", "attentes", "nb_sous_agents"))):
                             for key in keys:
                                 where.pop(key, None)
                 return self.send(200, json.dumps(payload, ensure_ascii=False, separators=(",", ":")))
@@ -488,7 +491,7 @@ class Handler(serveur.Reponses):
                 garde = conversations.brouillons.retirer(f"{data.get('id')}:{data.get('version')}")
                 return self.send(409, {"erreur": "modifié ailleurs", "brouillon": garde}) if garde else self.send(200, {"etat": "retire"})
             if route == "ecrire":
-                etat, err = echanges.write_to_task(*(str(data.get(key) or "") for key in ("tache", "message", "modele", "effort")), fichiers=noms, compte=str(data.get("compte") or ""))
+                etat, err = tranche.ecrire(*(str(data.get(key) or "") for key in ("tache", "message", "modele", "effort")), fichiers=noms, compte=str(data.get("compte") or ""))
                 # `t` : l'heure d'ici, celle du journal. La page y compare l'heure des réponses, pour savoir si l'une d'elles a pu
                 # partir après le réglage qu'elle vient de poser.
                 return self.send(400, {"erreur": err, **({"sans_reglage": True} if etat else {})}) if err else self.send(202, {"etat": etat, "t": round(time.time(), 3)})
@@ -496,8 +499,8 @@ class Handler(serveur.Reponses):
                 reponse = {"reponses": data["reponses"]} if "reponses" in data else {"decision": data.get("decision"), "mot": str(data.get("mot") or "")}
                 fait, err = echanges.answer(*(str(data.get(key) or "") for key in ("tache", "id", "empreinte")), reponse)
                 return self.send(409, {"erreur": err}) if err else self.send(200, fait)
-            if route == "interrompre":
-                fait, err = echanges.interrupt(str(data.get("tache") or ""))
+            if route in ("interrompre", "continuer"):
+                fait, err = (echanges.interrupt if route == "interrompre" else tranche.continuer)(str(data.get("tache") or ""))
                 return self.send(409, {"erreur": err}) if err else self.send(200, {"etat": fait})
             if route == "poser":
                 fait, err = poser.poser(str(data.get("tache") or ""), str(data.get("tete") or ""))
@@ -533,12 +536,12 @@ class Handler(serveur.Reponses):
                 except ValueError as exc:
                     return self.send(400, {"erreur": str(exc)})
                 return self.send(202, {"connexion": fait})
-            if route == "compte":
+            if route in ("compte", "ajuster"):
                 try:
-                    fait = parametres.retirer_compte(str(data["retirer"])) if data.get("retirer") else parametres.regler_compte(data)
+                    fait = parametres.ajuster(data) if route == "ajuster" else {"compte": parametres.retirer_compte(str(data["retirer"])) if data.get("retirer") else parametres.regler_compte(data)}
                 except ValueError as exc:
                     return self.send(400, {"erreur": str(exc)})
-                return self.send(200, {"compte": fait})
+                return self.send(200, fait)
             if route == "projet":
                 err = parametres.changer_projet(data)
                 return self.send(400, {"erreur": err}) if err else self.send(202, {"etat": "en_cours"})

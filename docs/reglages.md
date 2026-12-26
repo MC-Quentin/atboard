@@ -28,6 +28,7 @@ ce qui manque à la machine, et tout ce qu'une vraie installation ferait.
 
 Un réglage modifié est lu au démarrage de chaque programme. Une commande le voit tout de suite ; pour les services, les
 unités et nginx, relance l'installation en root, qui est aussi la mise à jour : `./install.sh --config … [--nginx]`.
+Quelques-uns s'ajustent aussi dans la page, tout de suite et sans rien relancer : « [Ce qui s'ajuste dans la page](#ce-qui-sajuste-dans-la-page) ».
 
 ## Le minimum
 
@@ -328,6 +329,33 @@ son démarrage.
 - `budgets` (défaut `{}`) : ce que le projet ne veut pas dépasser. La clé est une mesure (`"memoire"`), une mesure d'une cible
   (`"api.memoire"`) ou d'un scénario de cette cible (`"api.repos.memoire"`) : la plus précise gagne.
 
+## `[seuils]`
+
+Ce que dépense **une tâche** : toutes ses conversations et leurs sous-agents, tels que sa fiche les compte. L'unité est le
+dollar d'équivalent API, en entier : ce que ses jetons coûteraient par l'API, pas une facture. `0` éteint un seuil.
+
+- `alerte` (défaut `50`) : passé ce montant, tu es prévenu et l'agent continue. Sa carte et sa fiche le disent, et Discord aussi,
+  une fois, au niveau du genre `question` de `[discord.niveaux]`. Quand le seuil vient d'être posé ou changé, et au premier
+  relevé, les tâches déjà au-dessus se voient dans la page mais n'envoient rien.
+- `arret` (défaut `0`, éteint) : passé ce montant, l'agent et ses sous-agents s'arrêtent. La session reste ouverte et aucun
+  fichier n'est touché. La tâche compte parmi ce qui t'attend, jusqu'à ce que tu accordes une tranche de plus, égale à ce
+  montant : par « Continuer », ou en lui écrivant. `atboard ecrire` et `atboard reprendre --consigne` refusent de la
+  relancer. L'arrêt ne peut pas être sous l'alerte.
+
+Le compte se vérifie à la suite du relevé des jetons, toutes les deux minutes : un arrêt peut donc venir un peu après le seuil.
+S'il n'a pas pris, la page le dit et il se retente au relevé suivant. Une demande d'autorisation ou une question ouverte n'est
+pas touchée : l'agent ne dépense déjà plus, et il s'arrête une fois ta réponse donnée. Une session ouverte depuis l'app Claude
+n'est jamais arrêtée. Un modèle dont l'outil ne connaît pas le prix n'a pas de coût : les seuils ne s'y appliquent pas, et la
+fiche de la tâche le dit.
+
+### Ce qui s'ajuste dans la page
+
+Ces deux réglages se changent dans la page, par son propriétaire (« Réglages », « Utilisation »), sans toucher à ce fichier ni
+relancer l'installation. Une valeur réglée dans la page passe avant ce fichier, qui passe avant le défaut ; la page dit
+d'où vient celle qui compte, et « Revenir à … » lui rend la main. Elles sont gardées dans `ajustes.json`, dans le dossier
+d'état. La liste de ce qui s'ajuste ainsi est fermée (`atboard/socle/ajustes.py`) : jamais un chemin, une commande, un accès,
+un jeton ni une adresse.
+
 ## `[discord]`
 
 Facultatif. Sans salon ni jeton, rien n'est publié et rien n'échoue. Le détail : `atboard/discord/README.md`.
@@ -343,7 +371,7 @@ Facultatif. Sans salon ni jeton, rien n'est publié et rien n'échoue. Le détai
   | Genre | Quand | Défaut |
   | --- | --- | --- |
   | `decision` | une PR est prête à décider : la page te propose « Fusionner » | `maintenant` |
-  | `question` | un agent te pose une question, ou demande une autorisation | `maintenant` |
+  | `question` | un agent te pose une question, ou demande une autorisation ; une tâche passe un seuil de dépense (`[seuils]`) | `maintenant` |
   | `fusion` | une PR est fusionnée, ou fermée | `point` |
   | `relecture` | une relecture est rendue | `point` |
   | `livraison` | la production a changé de version | `point` |

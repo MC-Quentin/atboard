@@ -289,6 +289,7 @@ qui fait foi est dans `tests/test_architecture.py`.
 | `atboard/machine/` | ce qui tourne sur la machine (`/traitements.json`) |
 | `atboard/lab/` | le Lab, facultatif : mesurer ce que consomme le logiciel du projet, comparer deux versions |
 | `atboard/jetons/` | ce que consomment les comptes : le prix des modèles, la lecture des journaux, le relevé |
+| `atboard/seuils/` | ce qu'une tâche dépense : l'alerte, l'arrêt de l'agent, la suite que le propriétaire accorde |
 | `atboard/outil/` | l'outil lui-même : sa version, sa mise à jour, ses services, les projets de la page, l'installation que décrit le dépôt du projet |
 | `atboard/apercu/` | les aperçus : `atboard apercu`, et les protocoles que suit un module du projet |
 | `atboard/captures/` | les images avant/après d'une tâche : le registre que remplit un module du projet |
