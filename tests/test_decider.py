@@ -55,7 +55,7 @@ class Etat(unittest.TestCase):
                                    (conversations.attentes, "de", lambda nom: [d for d in self.tenues if d["tache"] == nom]), (commun, "dire", self.dit.append),
                                    (depot, "worktrees", lambda: [{"nom": "tri", "chemin": "/w/tri", "branche": "tache/tri"}]), (systeme, "processes", lambda: ([], False)),
                                    (systeme, "session_alive", lambda *_: True), (conversations, "situation", lambda *_: self.vue), (github, "fetch_pr_head", lambda p: p["headRefOid"]),
-                                   (github, "pr_files", lambda _: ["app/x.ts"]), (decider, "_non_pousses", lambda *_: 0), (rendu, "a_faire", lambda _: ["aperçu à regarder"])):  # fmt: skip
+                                   (github, "pr_files", lambda _: ["app/x.ts"]), (decider, "_non_pousses", lambda *_: 0), (rendu, "a_faire", lambda _: [rendu.CONSEIL])):  # fmt: skip
             patch = mock.patch.object(objet, nom, valeur)
             patch.start()
             self.addCleanup(patch.stop)
@@ -93,7 +93,7 @@ class Releve(Etat):
 
     def test_les_pr_pretes_avec_leur_tache_et_leur_titre(self):
         self.assertEqual(self.pretes(pr(**VERTE), pr(**{**VERTE, "isDraft": True}), pr(**{**VERTE, "state": "CLOSED"})),
-                         [{"numero": 7, "tache": "tri", "titre": "Trier la liste", "url": VERTE["url"], "sha": TETE, "finie": 1_767_600_000, "a_faire": ["aperçu à regarder"]}])  # fmt: skip
+                         [{"numero": 7, "tache": "tri", "titre": "Trier la liste", "url": VERTE["url"], "sha": TETE, "finie": 1_767_600_000, "a_faire": [rendu.CONSEIL]}])  # fmt: skip
         commun.ecrire_json(f"{reglages.REGISTRE}/tri.json", {"titre": "Le tri"})
         self.assertEqual(self.pretes(pr(**VERTE))[0]["titre"], "Le tri")
         self.assertIsNone(self.pretes(pr(**VERTE, isCrossRepository=True))[0]["tache"])  # la branche d'un fork porte parfois le nom d'une des nôtres
@@ -117,6 +117,7 @@ class Releve(Etat):
         self.assertEqual([e["genre"] for e in decider.retenir([])], ["pr", "pr"])
         self.assertEqual(decider.retenir(prs=[]), [])
         self.assertEqual(set(vus[0]), {"genre", "tache", "titre", "pr", "depuis", "lien"})
+        self.assertEqual([e.get("conseil") for e in vus], [None, rendu.CONSEIL, rendu.CONSEIL])  # l'aperçu n'est qu'un conseil : la PR est là, prête
 
     def test_seule_la_question_d_une_tache_de_livraison_est_une_livraison(self):
         genres = lambda vue: [e["genre"] for e in decider.retenir(decider.questions_de("tri", vue))]  # noqa: E731

@@ -288,7 +288,8 @@ version que tu fais reprendre ne coûte alors aucune CI. Ce qu'il faut régler d
    avant la CI.
 3. C'est bon : « Valider ». La fiche redit de quelle version il s'agit, et refuse si l'agent a poussé depuis. La PR passe en prête, sa CI
    part. En commande : `atboard valider 12` montre la version à essayer, `atboard valider 12 <commit>` la valide.
-4. CI verte : « Fusionner », comme toujours. L'aperçu que tu as ouvert avant de valider n'est pas redemandé ; l'accord d'un risque élevé, si.
+4. CI verte : « Fusionner », comme toujours. L'aperçu que tu as ouvert avant de valider ne se conseille plus ; l'accord d'un risque élevé,
+   lui, reste exigé.
 
 Après ta validation :
 
@@ -310,10 +311,12 @@ la relecture et le risque, puis revérifie tout sur GitHub à l'instant. Elle re
 - la CI n'est pas verte ;
 - le niveau de risque est inconnu ;
 - ton accord explicite manque : risque élevé, ou risque moyen pour ce que l'aperçu ne montre pas
-  (`[pr] hors_apercu`). Le bouton devient alors « Donner mon accord et fusionner » ;
-- le code du site change (`[pr] site`) dans une PR qui n'est pas de risque faible, un aperçu est proposé, et tu ne
-  l'as pas ouvert. Le bouton dit alors ce que tu attestes : « Rendu vérifié, fusionner ». L'agent peut déclarer que
-  rien ne se voit (`atboard se-voit non "<raison>"`) : l'aperçu n'est alors plus exigé, et la fiche montre sa raison.
+  (`[pr] hors_apercu`). Le bouton devient alors « Donner mon accord et fusionner ».
+
+**L'aperçu se conseille, il ne s'exige pas.** Quand le code du site change (`[pr] site`) et que tu n'as pas ouvert l'aperçu de cette
+version, la carte dit « Aperçu : Conseillé » et la fiche « Changements visibles : regarde l'aperçu », avec « Voir ». « Valider » et
+« Fusionner » restent à côté, en un toucher. L'agent peut déclarer que rien ne se voit (`atboard se-voit non "<raison>"`) : rien n'est alors
+conseillé, et la fiche montre sa raison.
 
 Des points bloquants dans une relecture de cette version n'empêchent pas : le bouton dit « Fusionner malgré 2 points bloquants », et
 ils restent dans les [points ouverts](#les-points-ouverts).
@@ -396,6 +399,9 @@ Une relecture ne part jamais seule : elle se demande. Trois façons :
 - sur la page, onglet « Points » : « Relire avec », puis le relecteur ;
 - `atboard relire <N° de PR> [--avec codex|<compte>]` ;
 - sur GitHub, l'étiquette `relire:<relecteur>` (à créer une fois à la main dans le dépôt).
+
+Une seule relecture tourne à la fois, dans son propre service : les autres attendent leur tour, et le suivi des PR continue pendant ce temps.
+Si la machine redémarre, elle reprend au tour suivant ; interrompue deux fois, elle s'arrête et te le dit.
 
 Un relecteur est l'un de tes comptes, quel que soit son connecteur (`codex` : le compte ChatGPT de `~/.codex`). Il relit en lecture seule, dans un
 worktree à part, trente minutes au plus. Il écrit **un** commentaire sur la PR, mis à jour à chaque tour, et pose

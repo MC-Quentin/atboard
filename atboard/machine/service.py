@@ -16,7 +16,7 @@ Lu par la page, et par qui veut le même état ailleurs (un widget). Format (v =
     termines        les derniers finis : genre, nom, ou, debut, fin, duree_s, resultat (ok, echec, memoire, coupe, vide ou null)
     github_releve   l'heure du dernier relevé de GitHub
     a_decider       ce qui attend le propriétaire, la plus ancienne attente d'abord : genre (question, pr, essai, livraison), tache, titre, pr,
-                    depuis, lien (où y répondre). Relevé par le suivi des PR et par la page (pr/decider.py), lu ici
+                    depuis, lien (où y répondre), conseil (« aperçu conseillé », ou absent : rien ne l'exige). Relevé par le suivi des PR et par la page (pr/decider.py), lu ici
                     (livraison : l'accord qu'une tâche de livraison demande ; une mise à jour possible n'attend personne, elle n'y est pas)
     a_decider_releve   l'heure du dernier relevé des PR ; null : pas encore fait, et une liste vide ne dit alors rien
 
@@ -81,7 +81,7 @@ ATTEND = ("genre", "tache", "titre", "pr", "depuis", "lien")
 def a_decider():
     """Du relevé de pr/decider.py, ces champs-là et eux seuls : cette adresse se lit sans session."""
     lu = commun.lire_json(reglages.A_DECIDER)
-    elements = [{k: e.get(k) for k in ATTEND} for e in lu.get("elements") or [] if isinstance(e, dict)]
+    elements = [{**{k: e.get(k) for k in ATTEND}, **({"conseil": e["conseil"]} if e.get("conseil") else {})} for e in lu.get("elements") or [] if isinstance(e, dict)]
     return {"a_decider": sorted(elements, key=lambda e: e["depuis"] or 0), "a_decider_releve": lu.get("prs")}
 
 

@@ -10,12 +10,10 @@ import threading
 import time
 
 from atboard.apercu import etat, ouverts
+from atboard.pr import rendu
 from atboard.socle import commun, depot, modules, reglages
 from atboard.versions import gardees, lancer
 
-# Les commits dont le propriétaire a ouvert l'aperçu prêt : {sha: date}. L'ouvrir n'est pas l'avoir vu : il l'atteste
-# lui-même en fusionnant (« Rendu vérifié, fusionner »).
-OUVERTS = reglages.STATE + "/apercus-ouverts.json"
 VUE = reglages.TEMOIN_VUE  # le choix de ce navigateur (installation/nginx.conf)
 SANS = "ce projet n'a pas d'aperçu"
 
@@ -39,7 +37,8 @@ def constater():
 
 
 def previews_opened():
-    return commun.lire_json(OUVERTS)
+    """{sha: date} : les commits dont le propriétaire a ouvert l'aperçu prêt. L'ouvrir n'est pas l'avoir vérifié : la page ne dit que cela."""
+    return rendu.ouverts()
 
 
 _seen_lock = threading.Lock()
@@ -49,7 +48,7 @@ def mark_opened(sha):
     with _seen_lock:
         seen = previews_opened()
         seen[sha] = int(time.time())
-        commun.ecrire_json(OUVERTS, dict(sorted(seen.items(), key=lambda kv: kv[1])[-300:]), indent=None)
+        commun.ecrire_json(rendu.OUVERTS, dict(sorted(seen.items(), key=lambda kv: kv[1])[-300:]), indent=None)
     gardees.expire_payload()
 
 

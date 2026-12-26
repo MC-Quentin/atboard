@@ -84,7 +84,7 @@ Le propriétaire seulement :
                                   refusé si le projet passe toujours par une PR (`[pr] toujours`)
   POST /__versions/terminer       {"tache"} : retire une tâche qui n'a plus rien à elle (`atboard terminer`)
   POST /__versions/valider        {"pr", "tete"} : passe en prête le brouillon qu'il a essayé, à CETTE tête : sa CI part (valider.py)
-  POST /__versions/fusionner      {"pr", "tete", "regarde", "accord", "installer", "malgre"} : squash dans main de CETTE tête, CI verte,
+  POST /__versions/fusionner      {"pr", "tete", "accord", "installer", "malgre"} : squash dans main de CETTE tête, CI verte,
                                   et ce qu'elle exige (merge_requirements) ; malgre : avec des points bloquants encore ouverts ; la conversation
                                   de la tâche se ferme ensuite (`atboard clore`) ; une PR qui change l'installation de l'outil
                                   la met en service, si le bouton le disait (`installer`)
@@ -529,7 +529,7 @@ class Handler(serveur.Reponses):
                 err = valider.valider(data.get("pr"), data.get("tete"))
                 return self.send(400, {"erreur": err}) if err else self.send(200, {"etat": "validee"})
             if route == "fusionner":
-                suite, err = fusion.merge_pr(*(data.get(key) for key in ("pr", "tete", "regarde", "accord", "installer", "malgre")))
+                suite, err = fusion.merge_pr(*(data.get(key) for key in ("pr", "tete", "accord", "installer", "malgre")))
                 return self.send(400, {"erreur": err}) if err else self.send(200, {"etat": "fusionnee", **suite})
             if route == "connecter":  # le code recollé n'est redit nulle part : ni dans une réponse, ni au journal
                 try:

@@ -154,7 +154,7 @@ def pretes(prs, siennes):
         nom, session, vue = (None, False, None) if fork else par_branche.get(pr["headRefName"], (None, False, None))
         try:
             if pr["isDraft"]:
-                out += [] if pas_a_essayer(pr, siennes) else [{**fiche(pr, nom), "a_faire": [], "essai": True}]
+                out += [] if pas_a_essayer(pr, siennes) else [{**fiche(pr, nom), "a_faire": [x for x in rendu.a_faire(pr) if x == rendu.CONSEIL], "essai": True}]
                 continue
             tete = github.fetch_pr_head(pr)
             possible = tete and regles.fusionnable(pr, regles.risk_of(pr, github.pr_files(tete)))
@@ -170,8 +170,9 @@ def lire():
     return commun.lire_json(reglages.A_DECIDER)
 
 
-def _public(genre, tache, titre, pr, depuis, adresse):
-    return {"genre": genre, "tache": tache, "titre": titre, "pr": pr, "depuis": int(depuis), "lien": adresse}
+def _public(genre, tache, titre, pr, depuis, adresse, a_faire=()):
+    conseil = {"conseil": rendu.CONSEIL} if rendu.CONSEIL in a_faire else {}
+    return {"genre": genre, "tache": tache, "titre": titre, "pr": pr, "depuis": int(depuis), "lien": adresse, **conseil}
 
 
 def retenir(questions=GARDER, prs=GARDER, production=()):
@@ -187,7 +188,7 @@ def retenir(questions=GARDER, prs=GARDER, production=()):
         elements = [e for e in avant if e["genre"] not in DES_PR] if questions is GARDER else [
             _public("livraison" if q["livraison"] else "question", q["tache"], titre_de(q["tache"]), None, q["t"], lien(q["tache"])) for q in questions]  # fmt: skip
         elements += [e for e in avant if e["genre"] in DES_PR] if prs is GARDER else [
-            _public(genre, p["tache"], p["titre"], p["numero"], vues.get((genre, p["numero"]), premier and p["finie"] or maintenant), lien(p["tache"], p["url"]))
+            _public(genre, p["tache"], p["titre"], p["numero"], vues.get((genre, p["numero"]), premier and p["finie"] or maintenant), lien(p["tache"], p["url"]), p.get("a_faire") or ())
             for p in prs for genre in (DES_PR[bool(p.get("essai"))],)]  # fmt: skip
         elements.sort(key=lambda e: e["depuis"])
         if not ESSAI:
@@ -210,7 +211,7 @@ def attentes():
     return {
         "questions": [{"tache": q["tache"], "titre": titre_de(q["tache"]), "genre": q["genre"], "depuis": q["t"], "lien": lien(q["tache"]),
                        "texte": q["texte"] or " ".join(x["question"] for x in q["questions"]) or q["outil"]} for q in sorted(vues, key=lambda q: q["t"])],
-        "prs": [{"numero": e["pr"], "titre": e["titre"], "depuis": e["depuis"], "lien": e["lien"], "a_faire": (dits.get(str(e["pr"])) or {}).get("a_faire") or [] if e["genre"] == "pr" else [],
+        "prs": [{"numero": e["pr"], "titre": e["titre"], "depuis": e["depuis"], "lien": e["lien"], "a_faire": (dits.get(str(e["pr"])) or {}).get("a_faire") or [],
                  **({"essai": True} if e["genre"] == "essai" else {})} for e in elements if e["genre"] in DES_PR],
     }  # fmt: skip
 

@@ -2,7 +2,7 @@
 import { voirButton } from './apercu.js';
 import { L, mise, quitterMise } from './arbre.js';
 import { $, esc, num, unfail } from './base.js';
-import { aFaire, attentesDe, aVoirDabord, branchByName, canWrite, convOf, essayable, etatApercu, mergeable, openOf, pointsOf, posable, proprio, provisoires, sessionLive, terminable, urlOf, warmChip } from './branches.js';
+import { aFaire, apercuConseille, attentesDe, branchByName, canWrite, convOf, essayable, etatApercu, mergeable, openOf, pointsOf, posable, proprio, provisoires, sessionLive, terminable, urlOf, warmChip } from './branches.js';
 import { agentChip, branchChips, ficheMeta } from './cartes.js';
 import { consoHtml } from './conso.js';
 import { convTimer, loadConv, renderConv } from './conversation.js';
@@ -199,12 +199,12 @@ export function refreshFiche() {
 }
 
 function renderDetails(b) {
-  const p = b.pr, url = urlOf(b), acts = [];
-  if (mergeable(b)) acts.push(`<button class="btn" data-merge="${esc(b.nom)}" data-tete="${esc(p.tete)}">${ICON.merge}Fusionner</button>`);
-  if (essayable(b)) acts.push(`<button class="btn ${aVoirDabord(b) ? 'sec' : ''}" data-valider="${esc(b.nom)}" data-tete="${esc(p.tete)}">${ICON.check}Valider</button>`);
+  const p = b.pr, url = urlOf(b), acts = [], dabord = apercuConseille(b) ? 'sec' : '';
+  if (mergeable(b)) acts.push(`<button class="btn ${dabord}" data-merge="${esc(b.nom)}" data-tete="${esc(p.tete)}">${ICON.merge}Fusionner</button>`);
+  if (essayable(b)) acts.push(`<button class="btn ${dabord}" data-valider="${esc(b.nom)}" data-tete="${esc(p.tete)}">${ICON.check}Valider</button>`);
   if (posable(b)) acts.push(`<button class="btn" data-poser="${esc(b.nom)}" data-tete="${esc(b.tete)}">${ICON.merge}Poser sur main</button>`);
   if (terminable(b)) acts.push(`<button class="btn sec" data-terminer="${esc(b.nom)}">Terminer</button>`);
-  if (b.avance && !b.perimee) acts.push(mergeable(b) || essayable(b) ? voirButton(b.tete, 'Voir').replace('class="btn"', 'class="btn sec"') : voirButton(b.tete, 'Voir'));
+  if (b.avance && !b.perimee) acts.push((mergeable(b) || essayable(b)) && !dabord ? voirButton(b.tete, 'Voir').replace('class="btn"', 'class="btn sec"') : voirButton(b.tete, 'Voir'));
   if (url) acts.push(extLink(url, 'App Claude', ICON.chat));
   if (b.avance) acts.push(`<button class="btn sec" data-mise="${esc(p && p.etat === 'OPEN' ? 'pr:' + num(p.numero) : 'branche:' + b.nom)}">${ICON.graphe}Commits</button>`);
   if (p) acts.push(extLink(p.url, 'PR'), extLink(p.url + '/files', 'Différences'));

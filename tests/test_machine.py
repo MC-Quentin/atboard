@@ -353,9 +353,9 @@ class Reponse(unittest.TestCase):
         """Lue sans session : des champs choisis un à un, même si le relevé en portait d'autres un jour."""
         self.assertEqual({k: self.ask()[1][k] for k in ("a_decider", "a_decider_releve")}, {"a_decider": [], "a_decider_releve": None})  # pas encore relevé : la liste vide ne dit rien
         dire = lambda genre, depuis, **plus: {"genre": genre, "tache": "x", "titre": "Titre", "pr": None, "depuis": depuis, "lien": "https://dev.example.org", **plus}  # noqa: E731
-        commun.ecrire_json(reglages.A_DECIDER, {"t": 950, "prs": 900, "elements": [dire("pr", 300, pr=7), dire("question", 200, texte="SECRET ?", consigne="SECRET"), "SECRET"]})
+        commun.ecrire_json(reglages.A_DECIDER, {"t": 950, "prs": 900, "elements": [dire("pr", 300, pr=7, conseil="aperçu conseillé"), dire("question", 200, texte="SECRET ?", consigne="SECRET"), "SECRET"]})
         data = self.ask()[1]
-        self.assertEqual((data["a_decider"], data["a_decider_releve"]), ([dire("question", 200), dire("pr", 300, pr=7)], 900))
+        self.assertEqual((data["a_decider"], data["a_decider_releve"]), ([dire("question", 200), dire("pr", 300, pr=7, conseil="aperçu conseillé")], 900))
 
     def test_une_vraie_mesure_courte_et_versionnee(self):
         status, data = self.ask()

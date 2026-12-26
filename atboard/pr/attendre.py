@@ -16,13 +16,13 @@ def dire_rendu(pr):
     commit = pr["headRefOid"] if depot.has_commit(pr["headRefOid"]) else None
     vu = rendu.examiner(pr, commit)
     if not vu["site"]:
-        return "Aperçu : pas demandé, rien du site ne change."
+        return "Aperçu : pas conseillé, rien du site ne change."
     if vu["invisible"]:
-        return f"Aperçu : pas demandé, tu as déclaré que rien ne se voit ({vu['invisible']})."
+        return f"Aperçu : pas conseillé, tu as déclaré que rien ne se voit ({vu['invisible']})."
     if vu.get("essaye"):
-        return "Aperçu : pas redemandé, le propriétaire l'a regardé avant de valider la PR."
+        return "Aperçu : pas conseillé de nouveau, le propriétaire l'a ouvert avant de valider la PR."
     pourquoi = f" ; ta déclaration ne compte pas : {vu['ecartee']}" if vu["ecartee"] else ""
-    return (f"Aperçu : demandé au propriétaire, le code du site change ({rendu.site_change(commit) if commit else '?'}){pourquoi}. "
+    return (f"Aperçu : conseillé au propriétaire, le code du site change ({rendu.site_change(commit) if commit else '?'}){pourquoi}. "
             f'Si vraiment rien ne se voit : `{commun.commande()} se-voit non "<raison>"`.')  # fmt: skip
 
 
@@ -56,10 +56,10 @@ def cmd_pr_attendre(argv):
             told = True
         time.sleep(30)
     print(f"PR #{pr['number']} ({pr['url']}) — {ci}")
-    for c in pr.get("statusCheckRollup") or []:
-        concl = (c.get("conclusion") or c.get("state") or "").upper()
-        if concl not in ("SUCCESS", "SKIPPED", "NEUTRAL"):
-            print(f"  ✗ {c.get('name') or c.get('context')} : {concl} — {c.get('detailsUrl') or c.get('targetUrl') or ''}")
+    rates = {c["nom"] for c in regles.failed_checks(pr)}
+    for etat, nom, url in regles.latest_checks(pr):
+        if nom in rates:
+            print(f"  ✗ {nom} : {etat} — {url}")
     if a_regarder := dire_rendu(pr):
         print(a_regarder)
     review = {}

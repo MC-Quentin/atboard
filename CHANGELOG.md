@@ -31,6 +31,13 @@ l'étiquette `vX.Y.Z` que pose la publication d'une version ; le fichier `VERSIO
   passe en prête la version que tu as vue, et la CI ne part qu'une fois ; « Fusionner » reste ton second geste. Un changement demandé ensuite
   remet la PR en brouillon avant sa poussée ; une question, un conflit avec `main` ou une CI à corriger, non. En commande : `atboard valider`.
   Éteint par défaut. Avant de l'allumer, vérifie que ta CI saute les brouillons, puis relance l'installation (`docs/reglages.md`, `[pr]`).
+- **Regarder l'aperçu se conseille et ne s'exige plus, sur toutes les installations.** Une PR qui change ce qui se voit se fusionne sans l'avoir
+  ouvert : la page écrit « Changements visibles : regarde l'aperçu », avec « Voir », et « Fusionner » reste à côté. Elle est donc comptée
+  prête, et `/traitements.json` y ajoute `conseil`. Restent exigés : la CI verte, la version exacte, l'accord d'un risque élevé.
+- Discord et le bilan du soir jugent la CI comme la page : ni « réussie » avant que les tests aient commencé, ni « en échec » pour un
+  passage annulé puis relancé.
+- Une relecture demandée tourne dans son propre service, une à la fois : le suivi des PR ne l'attend plus. Une demande coupée par un
+  redémarrage reprend seule, sans se jouer deux fois.
 - Atboard peut se mettre à jour seul : `[outil] automatique = true` installe chaque version dans le quart d'heure qui suit sa publication, et
   l'ancienne reprend si elle ne démarre pas. Éteint par défaut. Quand le dépôt du projet fixe la version, c'est la PR qui se prépare
   seule ; un projet qui a son propre installateur y reçoit la version à poser (`ATBOARD_SOURCE`).

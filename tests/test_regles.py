@@ -6,8 +6,10 @@ import unittest
 from unittest import mock
 
 from atboard.apercu import etat
-from atboard.pr import regles
+from atboard.discord import niveaux
+from atboard.pr import bilan, regles, suivi
 from atboard.socle import commun, depot, reglages, systeme
+from tests import aides
 from tests.test_pr import regler
 
 
@@ -42,13 +44,46 @@ class Ci(unittest.TestCase):
         self.assertEqual(regles.ci_summary({"isDraft": False, "statusCheckRollup": []}), "CI ✓")  # rien n'est attendu : rien n'attend
         self.assertEqual(regles.ci_summary({"isDraft": True, "statusCheckRollup": []}), "pas de CI")
 
-    def test_l_ecart_connu_du_suivi_discord(self):
-        """Gardé tel quel, pas corrigé en douce : le suivi annonce une réussite avant que les tests soient nés, et un échec
-        sur un passage remplacé depuis. Le jour où sa règle devient ci_state, ce test disparaît avec elle."""
-        pas_nes = {"isDraft": False, "statusCheckRollup": [controle(REQUIS, "SUCCESS")]}
-        self.assertEqual((regles.ci_annoncee(pas_nes), regles.ci_state(pas_nes)), ("ok", "attente"))
-        relance = {"isDraft": False, "statusCheckRollup": [controle(REQUIS, "SUCCESS"), controle(TESTS, "CANCELLED", debut="2030-01-15T09:00:00Z"), controle(TESTS, "SUCCESS")]}
-        self.assertEqual((regles.ci_annoncee(relance), regles.ci_state(relance)), ("echec", "ok"))
+    PAS_NES = [controle(REQUIS, "SUCCESS")]  # les tests n'ont pas commencé
+    RELANCE = [controle(REQUIS, "SUCCESS"), controle(TESTS, "CANCELLED", debut="2030-01-15T09:00:00Z"), controle(TESTS, "", "IN_PROGRESS")]
+    ECHEC = [controle(REQUIS, "SUCCESS"), controle(TESTS, "FAILURE", debut="2030-01-15T09:00:00Z"), controle("Construction", "FAILURE")]
+    VERTE = [controle(REQUIS, "SUCCESS"), controle(TESTS, "SUCCESS")]
+
+    def dits(self, notes, *passages):
+        """Ce que le suivi dit de la CI, tour après tour."""
+        dits = []
+        with mock.patch.object(niveaux, "signaler", lambda genre, texte: dits.append(texte.split("CI ")[1].split(".")[0]) if genre.startswith("ci") else None):
+            for controles in passages:
+                suivi.evenements([aides.pr(url="u", title="t", headRefName="tache/t", statusCheckRollup=controles)], notes)
+        return dits
+
+    def test_le_suivi_n_annonce_que_ce_que_dit_la_page(self):
+        self.assertEqual(self.dits({"0": {}}, self.PAS_NES, self.RELANCE), [])  # ni réussie avant ses tests, ni en échec pour un passage relancé
+        dit = self.dits({"0": {}}, self.PAS_NES, self.ECHEC, self.RELANCE, self.VERTE, self.VERTE)
+        self.assertEqual(len(dit), 2)
+        self.assertTrue(TESTS in dit[0] and "Construction" in dit[0] and REQUIS not in dit[0], dit)
+        self.assertTrue(dit[1].startswith("réussie"), dit)
+
+    def test_un_projet_sans_ci_n_a_rien_a_annoncer(self):
+        regler(self, CI_REQUISE="", CI_CONTROLES=())
+        self.assertEqual(self.dits({"0": {}}, [], []), [])
+        self.assertEqual(self.dits({"0": {}}, [], self.VERTE), [])  # l'état ne change pas : verte avant, verte après
+
+    def test_les_etats_deja_ecrits_ne_font_partir_aucune_salve(self):
+        """Relevés par l'ancienne règle : la nouvelle les juge autrement, sans que rien se soit passé sur GitHub."""
+        for ancienne, controles in (("echec", self.VERTE), ("ok", self.ECHEC), ("attente", self.VERTE), (None, self.ECHEC)):
+            notes = {"7": {"etat": "OPEN", "brouillon": False, "sha": aides.TETE, "ci": ancienne, "vu_sha": 1}}
+            self.assertEqual(self.dits(notes, controles, controles), [], ancienne)
+            self.assertEqual(notes["7"]["ci"], regles.ci_state({"isDraft": False, "statusCheckRollup": controles}))
+            self.assertEqual(len(self.dits(notes, self.RELANCE, self.VERTE if controles is self.ECHEC else self.ECHEC)), 1)  # la suite se dit
+        notes = {"7": {"etat": "OPEN", "brouillon": False, "sha": "b" * 40, "ci": "ok", "vu_sha": 1}}
+        self.assertEqual(len(self.dits(notes, self.ECHEC)), 1)  # un commit neuf : son échec est une nouvelle
+
+    def test_le_bilan_dit_ce_que_dit_la_page(self):
+        vues = [aides.pr(title="t", statusCheckRollup=c) for c in (self.PAS_NES, self.RELANCE, self.VERTE, self.ECHEC)]
+        self.assertEqual(bilan._agents(vues, set()), (["#7 t — CI en échec"], ["#7 t (CI en attente)", "#7 t (CI en cours)", "#7 t (CI réussie)"]))
+        regler(self, CI_REQUISE="", CI_CONTROLES=())
+        self.assertEqual(bilan._agents([aides.pr(title="t", statusCheckRollup=[])], set()), ([], ["#7 t"]))  # pas de CI : rien n'a réussi
 
 
 class Risque(unittest.TestCase):

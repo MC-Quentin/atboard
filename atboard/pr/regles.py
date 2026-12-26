@@ -3,8 +3,8 @@
 Ce qui est propre à un projet vient de ses réglages (`[pr]`, `[outil]`) : le contrôle requis et ceux qu'on attend, l'étiquette de
 risque que pose sa CI, ce qui se voit dans son aperçu, ce qui décrit son installation de l'outil. Sans aucun de ces réglages, une
 PR prête se fusionne dès qu'aucun contrôle n'échoue ni ne tourne, au risque `reglages.RISQUE_DEFAUT`, sans aperçu à regarder.
-L'aperçu regardé n'est exigé que d'un projet qui a un site ET sait servir un commit à l'essai (la capacité « apercu » d'un de
-ses modules) : on n'exige jamais ce que personne ne peut ouvrir.
+L'aperçu ne s'exige jamais : il se conseille quand la PR change ce qui se voit, à un projet qui a un site ET sait servir un commit
+à l'essai (la capacité « apercu » d'un de ses modules).
 """
 
 import re
@@ -106,7 +106,7 @@ def risk_of(pr, files=()):
 
 
 def a_un_site():
-    """Le projet a-t-il un site qui se regarde dans un aperçu (`[pr] site`) ? Sans lui, rien n'exige jamais l'aperçu."""
+    """Le projet a-t-il un site qui se regarde dans un aperçu (`[pr] site`) ? Sans lui, rien ne conseille jamais l'aperçu."""
     return reglages.SITE is not None
 
 
@@ -130,18 +130,16 @@ def installe(files):
 
 
 def merge_requirements(risk, files, vu=None):
-    """Ce que le propriétaire atteste en fusionnant : {rendu, accord, hors}, ce qui l'explique {site, invisible, ecartee}, et
-    `installe` : la fusion change l'installation de l'outil, la page propose de la mettre aussi en service.
+    """Ce que la fusion demande au propriétaire (`accord`), ce qu'elle lui conseille (`rendu`), ce qui l'explique {hors, site, invisible,
+    ecartee}, et `installe` : elle change l'installation de l'outil, la page propose de la mettre aussi en service.
 
-    `rendu`, l'aperçu ouvert et regardé : dès que le code du site change, sauf s'il est déclaré que rien ne se voit (`vu` :
-    pr/rendu.py ; absent, on suppose que ça se voit, si le projet a un site), et seulement si le projet sait servir un aperçu
-    (`a_un_apercu`) : sans lui, {site, invisible, ecartee} se disent encore, rien n'en est exigé. Regardé avant de valider la PR
-    (`essaye`), il ne se redemande pas. `accord` : risque élevé
-    toujours, risque moyen pour ce que l'aperçu ne montre pas (`reglages.HORS_APERCU` : les dossiers de tête qu'il ne lance
-    pas, et leur nom)."""
+    `accord`, exigé : risque élevé toujours, risque moyen pour ce que l'aperçu ne montre pas (`reglages.HORS_APERCU` : les dossiers de
+    tête qu'il ne lance pas, et leur nom). `rendu`, un conseil et rien de plus : regarder l'aperçu, dès que le code du site change, sauf
+    s'il est déclaré que rien ne se voit (`vu` : pr/rendu.py ; absent, on suppose que ça se voit, si le projet a un site), et si le projet
+    sait en servir un (`a_un_apercu`). Ouvert avant de valider la PR (`essaye`), il ne se conseille pas de nouveau."""
     vu = vu or {"site": a_un_site(), "invisible": None, "ecartee": None}
     hors = sorted({reglages.HORS_APERCU[f.split("/")[0]] for f in files or [] if f.split("/")[0] in reglages.HORS_APERCU})
-    return {"rendu": risk != "faible" and vu["site"] and not vu["invisible"] and not vu.get("essaye") and a_un_apercu(),
+    return {"rendu": vu["site"] and not vu["invisible"] and not vu.get("essaye") and a_un_apercu(),
             "accord": risk == "eleve" or risk == "moyen" and (bool(hors) or files is None), "hors": hors, "installe": installe(files), **vu}  # fmt: skip
 
 
@@ -152,7 +150,7 @@ def fusionnable(pr, risque):
                 and ci_state(pr) == "ok" and pr.get("mergeable") != "CONFLICTING")  # fmt: skip
 
 
-def merge_refusal(pr, tete, regarde, accord, opened, files, vu=None, malgre=False):
+def merge_refusal(pr, tete, accord, files, malgre=False):
     """Pourquoi cette PR ne se fusionne pas, ou None. `malgre` : le propriétaire fusionne avec des points bloquants encore ouverts ;
     il l'a vu et dit, et ils restent dans la liste des points ouverts (relecture/points.py)."""
     if pr["state"] != "OPEN" or pr["isDraft"]:
@@ -169,37 +167,9 @@ def merge_refusal(pr, tete, regarde, accord, opened, files, vu=None, malgre=Fals
     risk = risk_of(pr, files)
     if not risk:
         return "niveau de risque inconnu"
-    need = merge_requirements(risk, files, vu)
-    if need["rendu"] and tete not in opened:
-        return "ouvre d'abord l'aperçu"
-    if need["rendu"] and regarde is not True:
-        return "confirme que tu as vérifié le rendu"
-    if need["accord"] and accord is not True:
+    if merge_requirements(risk, files)["accord"] and accord is not True:
         return "ton accord explicite est requis"
     return None
-
-
-def ci_annoncee(pr):
-    """L'état que le suivi annonce dans Discord et dans le bilan : None, en_cours, echec ou ok. PLUS LÂCHE que ci_state : il
-    juge tous les passages d'un contrôle, pas le dernier seul, et n'attend pas les contrôles requis. Écart connu, gardé tel
-    quel : « CI réussie » peut s'annoncer avant que les tests soient nés, et un passage annulé puis relancé compte comme un
-    échec. Le remède, le jour venu : y lire ci_state."""
-    checks = pr.get("statusCheckRollup") or []
-    if not checks:
-        return None
-    etats = [(c.get("conclusion") or c.get("state") or c.get("status") or "").upper() for c in checks]
-    if any(e in ("FAILURE", "ERROR", "TIMED_OUT", "STARTUP_FAILURE", "ACTION_REQUIRED", "CANCELLED") for e in etats):
-        return "echec"
-    if any(e in ("", "PENDING", "QUEUED", "IN_PROGRESS", "EXPECTED", "WAITING") for e in etats):
-        return "en_cours"
-    return "ok"
-
-
-def echecs_annonces(pr):
-    """Les contrôles que le suivi dit en échec (même règle que ci_annoncee ; autre écart connu : un contrôle en
-    STARTUP_FAILURE ou ACTION_REQUIRED met la CI en échec sans être nommé ici)."""
-    return [c.get("name") or c.get("context") or "?" for c in pr.get("statusCheckRollup") or []
-            if (c.get("conclusion") or c.get("state") or "").upper() in ("FAILURE", "ERROR", "TIMED_OUT", "CANCELLED")]  # fmt: skip
 
 
 def ci_summary(pr):

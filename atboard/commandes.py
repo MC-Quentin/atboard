@@ -9,8 +9,8 @@
                                   donne une fois, au lancement ou ici, et ne change plus ; --titre la renomme, si le
                                   propriétaire le demande
   atboard se-voit non "<raison>" [--tache N]
-                                  (agents) du code du site change, mais rien ne se voit : l'aperçu n'est plus exigé pour
-                                  fusionner, la page montre la raison. Vaut pour ce commit : à refaire si le code du site
+                                  (agents) du code du site change, mais rien ne se voit : l'aperçu n'est plus conseillé
+                                  au propriétaire, la page montre la raison. Vaut pour ce commit : à refaire si le code du site
                                   change ensuite ; sans effet si une capture montre un changement ; `oui` la reprend
   atboard apercu <tâche | PR | branche | commit> [--json] [--refaire]
                                   ouvre cette version à l'essai : rend son adresse sur cette machine si elle est déjà servie,
@@ -45,6 +45,8 @@
                                   commit exact ; sa CI part. Sans commit : dit lequel est à essayer
   atboard relire <N° de PR> [--avec <compte>]
                                   demande une relecture, sur le quota du compte choisi (codex : le compte ChatGPT de ~/.codex)
+  atboard relecture-demandee <N° de PR>
+                                  (l'unité que lance le suivi des PR) fait la relecture demandée de cette PR, une à la fois
   atboard corrige <N° de PR> <réf>…
                                   (agents) marque des points de la relecture comme corrigés (R40 R41…) : la page les montre
                                   ainsi en attendant une relecture ; --en-cours en les commençant (la page le fait quand on
@@ -130,6 +132,7 @@ COMMANDES = {
     "pr-attendre": "pr.attendre:cmd_pr_attendre",
     "valider": "versions.valider:cmd_valider",
     "relire": "relecture.commandes:cmd_relire",
+    "relecture-demandee": "relecture.demandes:cmd_relecture_demandee",
     "corrige": "relecture.commandes:cmd_corrige",
 }
 ACCENTS = {"décrire": "decrire", "écrire": "ecrire", "aperçu": "apercu", "ménage": "menage"}

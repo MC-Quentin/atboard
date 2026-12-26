@@ -232,7 +232,8 @@ voir [modules.md](modules.md).
   `risque:moyen` ou `risque:eleve` ; la fusion l'attend alors. `false` : toute PR vaut `risque_defaut`.
 - `risque_defaut` (défaut `"moyen"`) : `faible`, `moyen` ou `eleve`.
 - `site` (défaut vide) : ce qui se **voit** dans l'aperçu. Une expression régulière sur les chemins des fichiers, lue
-  depuis le début du chemin : `"(app/|packages/)"`. Vide : le projet n'a pas de site.
+  depuis le début du chemin : `"(app/|packages/)"`. Quand une PR y touche, la page conseille de regarder son aperçu, sans
+  jamais l'exiger. Vide : le projet n'a pas de site.
 - `sans_rendu` (défaut `'(\.md$|\.(test|spec)\.[cm]?[jt]sx?$|/__tests__/)'`) : parmi eux, ce qui ne change aucun
   rendu.
 - `hors_apercu` (défaut `{}`) : les dossiers de tête que l'aperçu ne lance pas, et le nom qu'on leur donne :

@@ -54,8 +54,10 @@ export const mergeable = (b) => !!(proprio() && b.pr && b.pr.fusionnable);
 export const decidable = (b) => !!(proprio() && b.a_decider);
 // Un brouillon dont l'agent a fini : il s'essaie, puis se valide (valider.js), et sa CI part. La règle est au même endroit.
 export const essayable = (b) => !!(proprio() && b.a_essayer);
-// … et se regarde d'abord, tant que son aperçu n'a pas été ouvert : « Voir » avant « Valider ».
-export const aVoirDabord = (b) => !!(APERCU && essayable(b) && b.avance && !b.perimee && !b.pr.apercu_ouvert && (b.pr.exige || {}).site !== false);
+// L'aperçu se conseille quand la PR change ce qui se voit et que CETTE version n'a pas été ouverte (`exige.rendu` : atboard/pr/regles.py).
+// Un conseil : « Voir » passe devant, « Valider » ou « Fusionner » reste à côté.
+export const CONSEIL = "Changements visibles : regarde l'aperçu";
+export const apercuConseille = (b) => !!(APERCU && b.pr && (b.pr.exige || {}).rendu && !b.pr.apercu_ouvert && b.avance && !b.perimee);
 // Ce qui passe devant et se compte « t'attend ». Un projet qui fait valider ses PR y met aussi ses deux gestes, valider et fusionner.
 export const aLui = (b) => attendMoi(b) || VALIDATION && (essayable(b) || decidable(b));
 // Les points bloquants d'une relecture de CETTE version : fusionner quand même se dit, et ils restent dans les points ouverts.

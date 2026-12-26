@@ -80,11 +80,13 @@ class Installation(unittest.TestCase):
     def test_l_apercu_ne_se_montre_que_s_il_est_branche(self):
         sans, avec = self.voir(), self.voir({"modules": {"apercu": True}})
         self.assertEqual(sans["cartes"][f"tache/{B}"], {"compte": "Sec", "teinte": "c2", "etapes": ["CIRéussie", "Relecture3 points", "FusionPrête"], "puces": ["Agent disponible", "Risque moyen"], "boutons": ["Fusionner", "Corriger · 3"]})
-        # Rien de l'aperçu dans la fusion non plus, et rien à attester : le service n'exige un rendu regardé que s'il sait en servir un.
-        self.assertEqual((sans["fusion"]["lignes"], sans["fusion"]["boutons"], sans["fusion"]["atteste"]["regarde"]), (["CI✓", "Relectureversion précédente", "Risque moyen6 fichiers"], ["Fusionner"], ""))
-        self.assertEqual(avec["cartes"][f"tache/{B}"]["etapes"], ["CIRéussie", "Relecture3 points", "AperçuÀ regarder", "FusionAprès aperçu"])
-        self.assertEqual([c["boutons"][-1] for c in avec["cartes"].values()], ["Voir", "Voir", "Voir"])
-        self.assertEqual((avec["fusion"]["lignes"][2], avec["fusion"]["boutons"], avec["fusion"]["atteste"]), ("Aperçu ouvert—", ["Voir d'abord"], None))  # pas de bouton pour fusionner
+        # Rien de l'aperçu dans la fusion non plus.
+        self.assertEqual((sans["fusion"]["lignes"], sans["fusion"]["mots"][1:], sans["fusion"]["boutons"]), (["CI✓", "Relectureversion précédente", "Risque moyen6 fichiers"], [], ["Fusionner"]))
+        # Branché, il se conseille : l'étape Fusion ne l'attend pas, et « Fusionner » reste à côté de « Voir », sans rien attester du rendu.
+        self.assertEqual(avec["cartes"][f"tache/{B}"]["etapes"], ["CIRéussie", "Relecture3 points", "AperçuConseillé", "FusionPrête"])
+        self.assertEqual(avec["cartes"][f"tache/{B}"]["boutons"], ["Voir", "Fusionner", "Corriger · 3"])
+        self.assertEqual((avec["fusion"]["lignes"][2], avec["fusion"]["mots"][1:], avec["fusion"]["boutons"]), ("Aperçu ouvertpas encore", ["Changements visibles : regarde l'aperçu."], ["Voir", "Fusionner"]))
+        self.assertNotIn("regarde", avec["fusion"]["envoi"])
 
     def test_les_images_ne_se_montrent_que_si_elles_sont_branchees(self):
         """La tâche A porte trois vues dans les données : sans le module, ni onglet ni planche."""

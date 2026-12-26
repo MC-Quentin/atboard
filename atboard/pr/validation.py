@@ -2,7 +2,7 @@
 
     1. L'agent laisse sa PR en brouillon ; quand il a fini, elle est « à essayer » (pr/decider.py).
     2. « Valider » la passe en prête, pour CE commit (versions/valider.py) : la CI part. Ce qui s'en note est ici.
-    3. CI verte : « Fusionner », un second geste. L'aperçu qu'il a déjà ouvert ne lui est pas redemandé (pr/rendu.py).
+    3. CI verte : « Fusionner », un second geste. L'aperçu qu'il a déjà ouvert ne lui est plus conseillé (pr/rendu.py).
     4. CI en échec : l'agent en est averti, une fois (pr/suivi.py), et corrige sur la PR prête.
     5. Un changement repart à l'essai : la poussée qui l'apporte remet d'abord la PR en brouillon (pr/pousser.py).
 

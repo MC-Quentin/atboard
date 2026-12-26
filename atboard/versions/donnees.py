@@ -139,11 +139,12 @@ def build_data():
             a_pousser = ahead = decider.compter_non_pousses(local or head, main_sha, tete)
         tache = wts.get(name) or {}
         a_decider = decider.prete((summary or {}).get("fusionnable"), a_pousser, tache.get("session"), tache.get("conversation"))
+        a_faire = rendu.en_mots(summary["exige"], pr["headRefOid"]) if summary and summary.get("exige") else []
         if a_decider:
-            pretes.append(decider.fiche(pr, tache.get("nom")))
+            pretes.append({**decider.fiche(pr, tache.get("nom")), "a_faire": a_faire})
         a_essayer = bool(summary and summary["brouillon"] and not stale and not decider.pas_a_essayer(pr, siennes))
         if a_essayer:
-            pretes.append({**decider.fiche(pr, tache["nom"]), "essai": True})
+            pretes.append({**decider.fiche(pr, tache["nom"]), "a_faire": a_faire, "essai": True})
         item = {
             "nom": name, "tete": head[:12], "perimee": stale, "date": entry["date"], "type": kind,
             "avance": ahead, "retard": behind,

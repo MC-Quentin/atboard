@@ -10,7 +10,7 @@ Restent prêtes, sans nouvelle validation (`change`) :
   déclare pas de site ne dit pas ce qui se regarde : c'est alors à l'agent de le savoir, sa consigne le lui demande.
 
 Le crochet n'arrête jamais une poussée. GitHub muet, ou crochet pas posé (un dépôt qui a les siens) : la consigne de l'agent lui dit de le
-faire lui-même (taches/lancement.py), et la fusion redemande de toute façon l'aperçu d'une version que le propriétaire n'a pas vue."""
+faire lui-même (taches/lancement.py), et la page conseille de toute façon l'aperçu d'une version que le propriétaire n'a pas ouverte."""
 
 import os
 import subprocess

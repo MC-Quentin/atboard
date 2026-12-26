@@ -12,19 +12,22 @@ from atboard.pr import decider, regles
 from atboard.socle import commun, reglages
 
 
+MOTS_CI = {"ok": " (CI réussie)", "en_cours": " (CI en cours)", "attente": " (CI en attente)"}
+
+
 def _agents(prs, attendent):
     """Les PR qui ne sont pas au propriétaire : à corriger, ou en cours."""
     a_corriger, en_cours = [], []
     for p in prs:
         if p["state"] != "OPEN" or p["number"] in attendent:
             continue
-        ligne, ci, labels = f"#{p['number']} {p['title']}", regles.ci_annoncee(p), {l["name"] for l in p["labels"]}
+        ligne, ci, labels = f"#{p['number']} {p['title']}", regles.ci_state(p), {l["name"] for l in p["labels"]}
         if p["isDraft"]:
             en_cours.append(ligne + " (brouillon)")
         elif ci == "echec" or "relecture:bloquant" in labels:
             a_corriger.append(ligne + (" — CI en échec" if ci == "echec" else " — relecture bloquante"))
         else:
-            en_cours.append(ligne + (" (CI réussie)" if ci == "ok" else " (CI en cours)"))
+            en_cours.append(ligne + (MOTS_CI[ci] if p.get("statusCheckRollup") or ci != "ok" else ""))  # sans CI, rien n'a réussi
     return a_corriger, en_cours
 
 

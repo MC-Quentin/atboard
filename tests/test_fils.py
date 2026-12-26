@@ -26,7 +26,7 @@ class Lignes(AvecFaux):
 
     def tour(self, *prs, pretes=()):
         """Un tour du suivi : ces PR, et les numéros de celles qui sont au propriétaire."""
-        fiches = [{**decider.fiche(p, "tri"), "a_faire": ["aperçu à regarder"]} for p in prs if p["number"] in pretes]
+        fiches = [{**decider.fiche(p, "tri"), "a_faire": ["aperçu conseillé"]} for p in prs if p["number"] in pretes]
         annoncer.accorder(prs, fiches, [("tri", "tache/tri", False, None)])
 
     def test_une_pr_de_son_ouverture_a_sa_fusion(self):
@@ -41,8 +41,8 @@ class Lignes(AvecFaux):
         self.assertEqual((self.verbes(), self.textes()), (["PATCH"], ["**#7 · Trier la liste**\nCI en cours"]))
         self.tour(self.vue(), pretes=[7])  # à lui : la ligne le dit, et un message à part sonne
         self.assertEqual(self.verbes(), ["PATCH", "POST"])
-        self.assertEqual(self.textes()[0], "**#7 · Trier la liste**\nPrête à décider\n**À toi** : la fusionner, ou dire ce qui manque ; aperçu à regarder")
-        self.assertEqual(self.sonnent(), ["À toi : #7 « Trier la liste » est prête à décider, aperçu à regarder"])
+        self.assertEqual(self.textes()[0], "**#7 · Trier la liste**\nPrête à décider\n**À toi** : la fusionner, ou dire ce qui manque ; aperçu conseillé")
+        self.assertEqual(self.sonnent(), ["À toi : #7 « Trier la liste » est prête à décider, aperçu conseillé"])
         self.tour(self.vue(), pretes=[7])
         self.assertEqual(self.verbes(), [])
         self.tour(self.vue(state="MERGED"))  # décidée : une ligne, et plus rien qui sonne

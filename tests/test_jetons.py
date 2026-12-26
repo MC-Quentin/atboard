@@ -372,8 +372,8 @@ class Page(unittest.TestCase):
     def test_l_etat_de_l_agent_jusqu_a_la_carte(self):
         dit = {k: (x["agent"], x["etapes"][3].removeprefix("Fusion")) for k, x in self.vu["etats"].items()}
         self.assertEqual({k: dit[k] for k in ("travaille", "autorisation", "question", "arriere_plan", "repos", "arretee")}, {
-            "travaille": ("Agent au travail", "Après l'agent"), "autorisation": ("Attend ton autorisation", "Après l'agent"), "question": ("Attend ta réponse", "Après aperçu"),
-            "arriere_plan": ("Attend une commande", "Après l'agent"), "repos": ("Agent disponible", "Après aperçu"), "arretee": ("Agent arrêté", "Après aperçu")})  # fmt: skip
+            "travaille": ("Agent au travail", "Après l'agent"), "autorisation": ("Attend ton autorisation", "Après l'agent"), "question": ("Attend ta réponse", "Prête"),
+            "arriere_plan": ("Attend une commande", "Après l'agent"), "repos": ("Agent disponible", "Prête"), "arretee": ("Agent arrêté", "Prête")})  # fmt: skip
         self.assertEqual(dit["veille"][0], "En veille")
         boutons = {k: x["boutons"][0] for k, x in self.vu["etats"].items()}
         self.assertEqual((boutons["autorisation"], boutons["prete"]), ("Autoriser", "Fusionner"))

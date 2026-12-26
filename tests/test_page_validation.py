@@ -27,8 +27,8 @@ class Validation(unittest.TestCase):
         self.assertEqual((vu["tete"][0], vu["fiche"][:2]), ("À essayer", ["Valider", "Voir"]))
         titre, lignes, mots = vu["valider"]
         self.assertEqual((titre, lignes), ("Valider #43", ["Aperçu ouvertpas encore", "Relecturenon demandée"]))
-        self.assertIn("sa CI part, une seule fois. Il te restera à fusionner. L'aperçu te sera demandé à ce moment-là.", mots[1])
-        self.assertEqual(vu["gestes"], ["Voir d'abord", "Valider"])
+        self.assertTrue(mots[1].endswith("sa CI part, une seule fois. Il te restera à fusionner."), mots)
+        self.assertEqual((mots[2], vu["gestes"]), ("Changements visibles : regarde l'aperçu.", ["Voir", "Valider"]))  # un conseil : « Valider » reste à côté
         self.assertEqual((vu["manque"], vu["toast"], vu["ouverte"]), ("Pas validée : la PR a changé depuis", "#43 validée · sa CI part", False))
         self.assertEqual([(route, x["pr"], len(x["tete"]) >= 12) for route, x in vu["envois"]], [("valider", 43, True)] * 2)
 
@@ -65,7 +65,7 @@ class Validation(unittest.TestCase):
     def test_une_pr_validee(self):
         vu = self.jouer("validee")
         self.assertIn("Validée", vu["puces"])
-        self.assertIn("AperçuRegardé", vu["etapes"])
+        self.assertIn("AperçuOuvert", vu["etapes"])
         self.assertEqual((vu["titre"], vu["geste"]), ("En cours 2 · 1 t'attend", "Fusionner"))  # le second geste, sans « Rendu vérifié »
         self.assertIn("Validéerendu inchangé depuis", vu["lignes"])
         self.assertIn("remets-la en brouillon (gh pr ready 43 --undo) AVANT de pousser", vu["envois"][0][1]["message"])

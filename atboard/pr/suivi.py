@@ -1,6 +1,6 @@
 """Suivi des PR du projet (un minuteur, toutes les 3 min) et bilan du jour.
 
-    python3 -m atboard.pr.suivi            # un tour : événements + au plus une relecture demandée
+    python3 -m atboard.pr.suivi            # un tour : événements, et le départ d'une relecture demandée
     python3 -m atboard.pr.suivi --essai    # affiche sans publier ni commenter
     python3 -m atboard.pr.suivi --bilan    # bilan des tâches dans le salon « taches » de Discord, s'il est réglé (bilan.py)
     (demander une relecture : `atboard relire <n° de PR> [--avec <relecteur>]`, ou l'étiquette relire:<relecteur> ; un
@@ -17,6 +17,7 @@
    suit une autre ne lit que les changements depuis la précédente, et reprend ses remarques (résolue / toujours
    ouverte). Un seul commentaire par PR, mis à jour ; étiquette relecture:bloquant ou relecture:ok ; résumé dans le
    salon « taches ». Quota épuisé : le relecteur est mis en pause jusqu'à sa remise à zéro, UNE alerte.
+   Elle tourne dans son unité, une à la fois : le tour suivant ne l'attend pas.
 3. Une PR que le propriétaire a validée et dont la CI échoue (`[pr] validation`) : son agent en est averti, une fois (validation.py).
 4. Conversation d'une tâche dont la PR est fusionnée : fermée dès que son agent attend (`atboard clore`). Celles où rien ne se
    passe depuis des heures sont mises en veille (`atboard veille`).
@@ -40,6 +41,9 @@ ATBOARD = reglages.COMMANDE
 
 
 CHAMPS = "number,title,headRefName,headRefOid,baseRefName,isCrossRepository,state,isDraft,url,labels,statusCheckRollup,mergeable,body,mergedAt,closedAt"
+# Qui a jugé la CI notée dans l'état. Une note d'avant n'a pas ce mot : elle suivait une règle plus lâche que celle de la page, et la
+# comparer à la nouvelle annoncerait d'un coup des CI finies depuis longtemps. Elle se reprend donc en silence.
+JUGE = "ci_state"
 SUIVIES = 10  # PR plus anciennes, demandées une à une à chaque tour
 
 
@@ -59,8 +63,8 @@ def evenements(prs, suivi):
     for pr in prs:
         n = str(pr["number"])
         avant = suivi.get(n)
-        ci = regles.ci_annoncee(pr)
-        apres = {"etat": pr["state"], "brouillon": pr["isDraft"], "sha": pr["headRefOid"], "ci": ci,
+        ci = regles.ci_state(pr)
+        apres = {"etat": pr["state"], "brouillon": pr["isDraft"], "sha": pr["headRefOid"], "ci": ci, "juge": JUGE,
                  "vu_sha": avant["vu_sha"] if avant and avant.get("sha") == pr["headRefOid"] else now}  # fmt: skip
         echecs = regles.echecs_notes(pr, (avant or {}).get("echecs"))
         if echecs:
@@ -81,11 +85,12 @@ def evenements(prs, suivi):
             if avant["brouillon"] and not pr["isDraft"]:
                 niveaux.signaler("pr", f"📝 PR {lien} prête ; relecture sur demande (`{reglages.NOM} relire {n}`, ou l'étiquette "
                                  f"relire:{'|'.join(reglages.RELECTEURS)}) — {pr['url']}")  # fmt: skip
-            if ci in ("ok", "echec") and (ci != avant.get("ci") or pr["headRefOid"] != avant.get("sha")):
+            change = pr["headRefOid"] != avant.get("sha") or avant.get("juge") == JUGE and ci != avant.get("ci")
+            if change and ci in ("ok", "echec") and pr.get("statusCheckRollup"):  # sans contrôle, elle est verte et rien n'a réussi
                 if ci == "ok":
                     niveaux.signaler("ci", f"🟢 PR {lien} : CI réussie.")
                 else:
-                    niveaux.signaler("ci", f"🔴 PR {lien} : CI en échec ({', '.join(regles.echecs_annonces(pr))}) — {pr['url']}/checks")
+                    niveaux.signaler("ci", f"🔴 PR {lien} : CI en échec ({', '.join(c['nom'] or '?' for c in regles.failed_checks(pr))}) — {pr['url']}/checks")
 
 
 def ce_qui_attend(prs, suivi):
@@ -140,12 +145,32 @@ def a_clore(prs, sessions, taches, maintenant):
     return out
 
 
-def en_unite(unite, *commande):
+def en_unite(unite, *commande, memoire="300M", plus=()):
     """Une commande `atboard` hors de ce tour, qui ne l'attend pas. Une unité ne reçoit rien de l'environnement de qui la lance : le dossier
-    personnel et les réglages lui sont redits. `$$` : systemd remplacerait `${…}` dans un message."""
+    personnel et les réglages lui sont redits. `$$` : systemd remplacerait `${…}` dans un message. `plus` : d'autres options de systemd-run."""
     commun.sh("systemd-run", f"--unit={unite}", "--collect", "--quiet", f"--slice={reglages.SLICE}", f"--setenv=HOME={reglages.DOMICILE}",
               *([f"--setenv=ATBOARD_CONFIG={reglages.CONFIG}"] if reglages.CONFIG else []),
-              "-p", "Nice=10", "-p", "MemoryMax=300M", sys.executable, ATBOARD, *(a.replace("$", "$$") for a in commande))  # fmt: skip
+              "-p", "Nice=10", "-p", f"MemoryMax={memoire}", *plus, sys.executable, ATBOARD, *(a.replace("$", "$$") for a in commande))  # fmt: skip
+
+
+def en_marche(*unites):
+    return bool(commun.sh("systemctl", "list-units", "--plain", "--no-legend", "--state=active,activating", *unites, check=False))
+
+
+def faire_relire(prs):
+    """La prochaine relecture demandée part dans son unité : elle dure jusqu'à une demi-heure, et le tour suivant n'a pas à l'attendre. Un
+    seul nom d'unité, donc une seule relecture à la fois. La demande reste écrite jusqu'à ce qu'elle soit faite (relecture/demandes.py)."""
+    if annonces.ESSAI:
+        return demandes.relectures(prs)
+    unite = f"{reglages.PREFIXE}-relecture-pr"
+    try:
+        n = demandes.suivante(prs)
+        if n is None or en_marche(f"{unite}.service"):
+            return
+        # Le relecteur est un programme de la machine : il se cherche dans le même PATH qu'ici, et il lui faut la mémoire d'un agent.
+        en_unite(unite, "relecture-demandee", str(n), memoire="2G", plus=(f"--setenv=PATH={os.environ.get('PATH', os.defpath)}", "-p", "IOSchedulingClass=idle", "-p", "RuntimeMaxSec=45min"))
+    except Exception as exc:  # noqa: BLE001  la demande reste : au tour suivant
+        print(f"relecture demandée : {type(exc).__name__} : {exc}", file=sys.stderr)
 
 
 def avertir_des_echecs(prs):
@@ -169,7 +194,7 @@ def avertir_des_echecs(prs):
                 continue
             en_unite(f"{reglages.PREFIXE}-ci-{nom}", "ecrire", nom, f"--consigne={mots}")
             validation.ajouter(n, averti=pr["headRefOid"])
-    except Exception as exc:  # noqa: BLE001  la relecture qui suit n'en dépend pas
+    except Exception as exc:  # noqa: BLE001  la suite du tour n'en dépend pas
         print(f"CI en échec à dire à l'agent : {type(exc).__name__} : {exc}", file=sys.stderr)
 
 
@@ -178,7 +203,7 @@ def clore_fusionnees(prs):
     try:
         sessions = sessions_tmux()
         noms = a_clore(prs, sessions, {w["branche"]: w["nom"] for w in depot.worktrees()}, time.time()) if sessions else []
-    except Exception as exc:  # la relecture qui suit n'en dépend pas
+    except Exception as exc:  # la suite du tour n'en dépend pas
         print(f"conversations à fermer : {exc}", file=sys.stderr)
         return
     for nom in noms:
@@ -188,8 +213,7 @@ def clore_fusionnees(prs):
             continue
         try:
             # La page des versions en lance une aussi après sa fusion (même nom, suivi de l'heure).
-            if commun.sh("systemctl", "list-units", "--plain", "--no-legend", "--state=active,activating",
-                         f"{unite}.service", f"{unite}-[0-9]*.service", check=False):  # fmt: skip
+            if en_marche(f"{unite}.service", f"{unite}-[0-9]*.service"):
                 continue
             en_unite(unite, "clore", nom, "--attendre", "1800")
         except Exception as exc:
@@ -200,12 +224,12 @@ def mettre_en_veille():
     try:
         if dit := commun.sh(sys.executable, ATBOARD, "veille", *([] if annonces.ESSAI else ["--oui"])):
             print(dit)
-    except Exception as exc:  # la relecture qui suit n'en dépend pas
+    except Exception as exc:  # la suite du tour n'en dépend pas
         print(f"mise en veille : {exc}", file=sys.stderr)
 
 
 def main():
-    if "--bilan" in sys.argv:  # il ne fait que lire : le tour en cours, qui peut relire une PR pendant une demi-heure, ne le retient pas
+    if "--bilan" in sys.argv:  # il ne fait que lire : le tour en cours ne le retient pas
         if annonces.ESSAI or api.pret("taches"):  # il ne sert qu'à Discord : sans salon, on ne demande rien à GitHub
             bilan.publier(lister())
         return
@@ -214,7 +238,7 @@ def main():
     try:
         fcntl.flock(verrou, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except OSError:
-        return  # le tour précédent relit encore une PR
+        return  # le tour précédent n'a pas fini
     prs = lister()
     suivi = commun.lire_json(reglages.SUIVI)
     evenements(prs, suivi)
@@ -223,8 +247,8 @@ def main():
         commun.ecrire_json(reglages.SUIVI, suivi)
     avertir_des_echecs(prs)
     clore_fusionnees(prs)
-    mettre_en_veille()  # avant la relecture, qui peut durer 30 min
-    demandes.relectures(prs, suivi)
+    mettre_en_veille()
+    faire_relire(prs)
 
 
 if __name__ == "__main__":

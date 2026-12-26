@@ -89,11 +89,11 @@ class AEssayer(Fini):
 
     def test_il_attend_le_proprietaire_puis_la_fusion_est_une_autre_decision(self):
         (essai,) = decider.pretes([pr(**BROUILLON)], decider.taches())
-        self.assertEqual((essai["essai"], essai["sha"], essai["a_faire"]), (True, TETE, []))
+        self.assertEqual((essai["essai"], essai["sha"], essai["a_faire"]), (True, TETE, [rendu.CONSEIL]))
         with mock.patch.object(decider.time, "time", lambda: 1000):
             (element,) = decider.retenir(prs=[essai])
         self.assertEqual((element["genre"], element["pr"], element["depuis"]), ("essai", 7, 1000))
-        self.assertEqual(set(element), {"genre", "tache", "titre", "pr", "depuis", "lien"})
+        self.assertEqual(set(element), {"genre", "tache", "titre", "pr", "depuis", "lien", "conseil"})
         self.assertEqual([(p["essai"], p["a_faire"]) for p in decider.attentes()["prs"]], [(True, [])])
         with mock.patch.object(decider.time, "time", lambda: 2000):
             self.assertEqual([e["depuis"] for e in decider.retenir(prs=[essai])], [1000])  # le même : depuis la première fois
@@ -344,7 +344,7 @@ class CiCorrigee(Branche):
         self.assertTrue(self.poussee())
         self.assertIn("change du code du site", self.dite)
 
-    def test_l_apercu_deja_regarde_n_est_pas_redemande(self):
+    def test_l_apercu_ouvert_avant_de_valider_ne_se_conseille_plus(self):
         exige = lambda risque="eleve": regles.merge_requirements(risque, ["app/src/a.ts"], rendu.examiner({"number": 7, "headRefName": "tache/t"}, self.git("rev-parse", "HEAD")))  # noqa: E731
         self.assertEqual([exige()[k] for k in ("rendu", "accord", "essaye")], [False, True, True])  # l'accord du risque élevé, si
         self.travail("les tests", {"app/src/a.test.ts": "x();\n"})
@@ -432,7 +432,7 @@ class Suivi(Fini):
         os.makedirs(reglages.DEMANDES)
         demandes.demander(7, "codex")
         with mock.patch.object(demandes.passe, "relire") as relire:
-            demandes.relectures([pr(**BROUILLON)], {})
+            demandes.relectures([pr(**BROUILLON)])
         self.assertEqual([(a.args[0]["isDraft"], a.args[1]) for a in relire.call_args_list], [(True, "codex")])
 
     def test_une_question_ne_change_rien(self):
