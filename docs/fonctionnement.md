@@ -279,6 +279,7 @@ Presque tout est dans le dossier d'état, `/var/lib/atboard-taches/` :
 | `traitements.jsonl` | les traitements lourds finis, une ligne chacun |
 | `charge.json` | le processeur et la mémoire de la machine sur 24 heures, un point toutes les cinq minutes |
 | `sessions.json` | les sessions ouvertes sur la page : l'empreinte de leur jeton, leur fin |
+| `apercus-durees.json` | ce qu'ont mis les dernières préparations d'aperçu, celles qui construisent à part |
 | `apercus-ouverts.json`, `rendu-declare.json` | les commits dont le propriétaire a ouvert l'aperçu ; ce qu'un agent a déclaré « ne se voit pas » |
 | `installation*.json` | où en est l'installation que décrit le dépôt du projet (`[outil]`) |
 | `logs/<nom>.preparation.log` | le journal de la préparation d'un worktree |
@@ -338,7 +339,9 @@ passée : elle ne casse rien, mais ce qu'elle disait manque à la page.
 Ce que l'outil **fait** à Claude Code :
 
 - il le lance (`claude -w <nom> --remote-control <nom> …`, puis `claude --continue` pour reprendre) ;
-- il tape dans son terminal : un message, la touche Échap pour l'interrompre, l'écran `/model` pour changer de modèle ;
+- il tape dans son terminal : un message, la touche Échap pour l'interrompre, l'écran `/model` pour changer de modèle. Devant un dialogue
+  qu'il ne connaît pas, il ne tape rien. Un panneau ouvert à côté de la conversation n'en est pas un : la saisie reste libre, et si le
+  panneau a pris le clavier, Échap le lui rend sans rien fermer ;
 - il répond à ses questions et à ses demandes d'autorisation par le crochet `PermissionRequest`, que Claude Code
   prévoit pour cela ;
 - il lui demande ses limites par `claude -p /usage`.

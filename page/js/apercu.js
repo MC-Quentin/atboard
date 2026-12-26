@@ -11,30 +11,49 @@ import { APERCU, APP, STEPS, cle } from './reglages.js';
 import { post, schedule } from './reseau.js';
 import { rel, short } from './textes.js';
 
-let pending = sessionStorage.getItem(cle('voir'));
+// Le commit demandé par « Voir », tant qu'il n'est pas ouvert. Ce navigateur le retient : quitter la page et y revenir ne le perd pas.
+let pending = localStorage.getItem(cle('voir'));
+let devant = false; // il a demandé, et n'a rien touché depuis : sa version s'ouvre seule. Sinon la page ne lui est pas prise des mains
+const partent = new Set(); // celles qui partent à l'instant : un second toucher n'en demande pas une autre
+for (const geste of ['pointerdown', 'keydown']) document.addEventListener(geste, () => { devant = false; }, true);
+
+const attendre = (sha) => { pending = sha; localStorage.setItem(cle('voir'), sha); };
+export function oublierVoir() {
+  pending = null;
+  localStorage.removeItem(cle('voir'));
+  annoncer('');
+}
+
+function annoncer(texte, geste = '') { // reste jusqu'à ce qu'on y touche
+  const el = $('#annonce'), html = texte && `<span>${esc(texte)}</span>${geste}<button data-act="annonce-fini" aria-label="Fermer">×</button>`;
+  if (el.dataset.dit === html) return; // relu toutes les 2 s : ne se redit pas
+  el.dataset.dit = el.innerHTML = html;
+  el.hidden = !texte;
+}
+const montrer = () => $('[data-widget="apercu"]').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); // où que cet écran le range
+export function montrerApercu() {
+  oublierVoir();
+  closeSheet();
+  montrer();
+}
+
+const nomDe = (x) => { const b = x.branche && branchByName(x.branche); return b ? (b.pr ? `#${num(b.pr.numero)} · ` : '') + short(b.nom) : x.libelle || x.sha.slice(0, 7); };
 
 export function checkPending() {
-  if (!APERCU || !pending || !AP) return;
+  if (!APERCU || !pending || !AP || !D) return;
   const x = apercuDe(pending);
-  if (!x) { // fermée, ou remplacée par une autre : demande abandonnée, jamais ouverte plus tard
-    sessionStorage.removeItem(cle('voir'));
-    pending = null;
-    return;
-  }
-  if (x.etat === 'pret') {
-    sessionStorage.removeItem(cle('voir'));
-    pending = null;
-    ouvrirApercu(x.sha);
-  } else if (x.etat === 'echec' || x.etat === 'aucun') {
-    sessionStorage.removeItem(cle('voir'));
-    pending = null;
-  }
+  if (!x || x.etat === 'aucun') return oublierVoir(); // fermée, ou remplacée par une autre : jamais ouverte plus tard
+  if (x.etat === 'pret' && devant) ouvrirApercu(x.sha);
+  else if (x.etat === 'pret') annoncer(`Aperçu prêt : ${nomDe(x)}`, `<button data-ouvrir="${esc(x.sha)}">Ouvrir</button>`);
+  else if (x.etat === 'echec' && devant) oublierVoir(); // il l'a sous les yeux
+  else if (x.etat === 'echec') annoncer(`Aperçu impossible : ${nomDe(x)}`, '<button data-act="annonce-apercu">Pourquoi</button>');
 }
 
 // Ouvrir l'aperçu de CE commit (celui du bouton, pas celui du moment) : le service vérifie qu'il est toujours servi
 // et pose le choix de ce navigateur. Remplacé entre-temps : refusé.
 export async function ouvrirApercu(sha) {
   const r = await post('choisir', { sha }).catch(() => null);
+  if (pending && sha.startsWith(pending)) oublierVoir(); // ouvert, ou plus à ouvrir
   if (!r || !r.ok) { schedule(0); return toast((r && r.body.erreur) || 'Aperçu éteint'); }
   go(APP + '/');
 }
@@ -49,11 +68,15 @@ export async function voir(sha) {
   if (!APERCU) return;
   if (isPreviewed(sha)) return ouvrirApercu(apercuDe(sha).sha);
   closeSheet();
+  devant = true;
+  if ((apercuDe(sha) || {}).etat === 'preparation') { attendre(sha); return montrer(); } // déjà en route : la même, sans rien reprendre
+  if (partent.has(sha)) return;
+  partent.add(sha);
   const r = await post('voir', { cible: sha }).catch(() => null);
+  partent.delete(sha);
   if (!r || !r.ok) return toast(refus(r));
   poserAskedMin(asked + 1);
-  pending = sha;
-  sessionStorage.setItem(cle('voir'), sha);
+  attendre(sha);
   const neuf = { etat: 'preparation', etape: 'version', sha: r.body.sha, libelle: labelOf(sha), debut: new Date().toISOString() };
   if (plusieurs()) {
     const la = apercuDe(neuf.sha);
@@ -63,57 +86,67 @@ export async function voir(sha) {
     poserAP(neuf);
     renderApercu();
   }
-  $('[data-widget="apercu"]').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); // où que cet écran le range
+  montrer();
   schedule(1500);
 }
 
-export async function arreter(sha) { // sha : celui-là, quand il y en a plusieurs
-  if (!sha || pending && sha.startsWith(pending)) {
-    pending = null;
-    sessionStorage.removeItem(cle('voir'));
-  }
+export async function refaire(sha) { // bloquée : l'éteindre, puis la redemander
+  if (await arreter(plusieurs() ? sha : '')) voir(sha.slice(0, 12));
+}
+
+export async function arreter(sha) { // sha : celui-là, quand il y en a plusieurs. Vrai si c'est fait
+  if (!sha || pending && sha.startsWith(pending)) oublierVoir();
   const r = await post('arreter', sha ? { sha } : {}).catch(() => null);
-  if (!r || !r.ok) return toast(refus(r));
+  if (!r || !r.ok) { toast(refus(r)); return false; }
   if (sha) {
     poserAskedMin(asked + 1); // une réponse demandée avant le montrerait encore ouvert
     if (plusieurs()) poserAP({ ...AP, apercus: AP.apercus.filter((x) => x.sha !== sha) });
-    return render();
+    render();
+    return true;
   }
+  poserAskedMin(asked + 1);
   poserAP({ etat: 'aucun' });
   renderApercu();
   renderGraph(true);
+  return true;
 }
 
 const CROIX = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>';
-const avancement = (x) => { // [ses étapes, celle d'où il en est]
-  const i = Math.max(0, STEPS.findIndex((s) => s[0] === x.etape)), since = x.debut ? Math.max(0, Math.round((Date.now() - Date.parse(x.debut)) / 1000)) : 0;
-  return [STEPS.map((_, k) => `<i class="${k < i ? 'done' : k === i ? 'now' : ''}"></i>`).join(''), `${STEPS[i][1]} · ${since} s`];
+const chrono = (s) => (s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${String(s % 60).padStart(2, '0')}`);
+const environ = (s) => (s < 55 ? `${Math.max(5, Math.round(s / 5) * 5)} s` : `${Math.round(s / 60)} min`);
+const avancement = (x) => { // [ses étapes, où il en est, et pourquoi s'inquiéter : bien plus long que d'habitude (x.habituel, apercu/durees.py), ou sans fin]
+  const i = Math.max(0, STEPS.findIndex((s) => s[0] === x.etape)), since = x.debut ? Math.max(0, Math.round((Date.now() - Date.parse(x.debut)) / 1000)) : 0, h = num(x.habituel);
+  const tard = since > (h ? Math.max(3 * h, h + 60) : 600) ? `${h ? "Bien plus long que d'habitude" : 'Plus de dix minutes'} : la préparation est peut-être bloquée.` : '';
+  return [STEPS.map((_, k) => `<i class="${k < i ? 'done' : k === i ? 'now' : ''}"></i>`).join(''), `${STEPS[i][1]} · ${chrono(since)}${h ? ` · d'habitude ${environ(h)}` : ''}`, tard];
 };
+// À qui l'a demandée d'ici : elle s'ouvrira, ou un avis le dira.
+const libre = (l) => (l.some((x) => pending && x.sha.startsWith(pending)) ? '<div class="step-label">Tu peux continuer à te servir de la page : elle te préviendra.</div>' : '');
+const refaireHtml = (x, cls) => `<button class="btn sm ${cls}" data-refaire="${esc(x.sha)}">Recommencer</button>`;
 
 // Une ligne par version ouverte : où elle en est, l'ouvrir, la fermer.
 function ligneHtml(x) {
-  const b = x.branche && branchByName(x.branche), lib = b ? (b.pr ? `#${num(b.pr.numero)} · ` : '') + short(b.nom) : x.libelle || x.sha.slice(0, 7), prete = x.etat === 'pret';
-  const [bars, dit] = x.etat === 'preparation' ? avancement(x) : ['', ''], ici = D && D.moi && x.adresse && D.moi.vue === 'apercu.' + x.adresse;
+  const b = x.branche && branchByName(x.branche), lib = nomDe(x), prete = x.etat === 'pret';
+  const [bars, dit, tard] = x.etat === 'preparation' ? avancement(x) : ['', '', ''], ici = D && D.moi && x.adresse && D.moi.vue === 'apercu.' + x.adresse;
   const quoi = dit || [prete ? x.sha.slice(0, 7) : 'Échec', prete && x.pret ? rel(Date.parse(x.pret) / 1000) : '', prete && b && b.type === 'active' && !b.perimee && !x.sha.startsWith(b.tete) ? 'version précédente' : '', ici ? 'ouvert ici' : ''].filter(Boolean).join(' · ');
   const ouvrir = prete || x.etat === 'echec' && x.servi ? `<button class="btn sm ${prete ? '' : 'sec'}" data-ouvrir="${esc(x.sha)}">${ICON.eye}Ouvrir</button>` : '';
   return `<div class="ouvert ${esc(x.etat)}"><div class="grow"><div class="n">${esc(lib)}</div><div class="m">${esc(quoi)}</div>${bars ? `<div class="steps">${bars}</div>` : ''}</div>
     ${ouvrir}${x.etat === 'echec' ? `<button class="btn sec sm" data-voir="${esc(x.sha)}">Réessayer</button>` : ''}<button class="btn sec sm more" data-fermer="${esc(x.sha)}" aria-label="Fermer l'aperçu ${esc(lib)}">${CROIX}</button>
-    ${x.etat === 'echec' && x.message ? `<pre class="log">${esc(x.message)}</pre>` : ''}</div>`;
+    ${tard ? `<div class="tard"><span>${tard}</span>${refaireHtml(x, 'sec')}</div>` : ''}${x.etat === 'echec' && x.message ? `<pre class="log">${esc(x.message)}</pre>` : ''}</div>`;
 }
 
 export function renderApercu() {
   const el = $('#apercu');
   if (plusieurs()) {
-    el.innerHTML = AP.apercus.length ? `<div class="card ouverts"><h2>Aperçus <small>${AP.apercus.length}/${num(AP.max)}</small></h2>${AP.apercus.map(ligneHtml).join('')}</div>` : '';
+    el.innerHTML = AP.apercus.length ? `<div class="card ouverts"><h2>Aperçus <small>${AP.apercus.length}/${num(AP.max)}</small></h2>${libre(AP.apercus.filter((x) => x.etat === 'preparation'))}${AP.apercus.map(ligneHtml).join('')}</div>` : '';
     return;
   }
   if (!APERCU || !AP || !['preparation', 'pret', 'echec'].includes(AP.etat)) { el.innerHTML = ''; return; }
   const lib = esc(AP.libelle || (AP.sha || '').slice(0, 7));
   if (AP.etat === 'preparation') {
-    const [bars, dit] = avancement(AP);
+    const [bars, dit, tard] = avancement(AP);
     el.innerHTML = `<div class="card"><div class="title">Aperçu · ${lib}</div>
-      <div class="steps">${bars}</div><div class="step-label">${dit}</div>
-      <div class="actions"><button class="btn sec sm" data-act="stop">Arrêter</button></div></div>`;
+      <div class="steps">${bars}</div><div class="step-label">${dit}</div>${tard ? `<div class="step-label tard">${tard}</div>` : libre([AP])}
+      <div class="actions">${tard ? refaireHtml(AP, '') : ''}<button class="btn sec sm" data-act="stop">Arrêter</button></div></div>`;
   } else if (AP.etat === 'pret') {
     const here = D && D.moi && AP.adresse && D.moi.vue === 'apercu.' + AP.adresse;
     const b = D && AP.branche && branchByName(AP.branche);

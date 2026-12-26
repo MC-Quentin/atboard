@@ -111,7 +111,7 @@ const serre = (t) => String(t || '').replace(/\s+/g, '');
 const partis = {}; // par branche : ce qui vient de partir, à rendre s'il est arrêté avant d'avoir été lu
 const ARRETES = { agent: 'Arrêté', sous_agents: 'Sous-agents arrêtés', message: 'Arrêté, ton message est revenu' };
 
-function rendre(b, f) { // l'agent n'en a rien lu : texte, fichiers et points cités reviennent, devant ce qui a pu s'écrire depuis
+export function rendre(b, f) { // l'agent n'en a rien lu : texte, fichiers et points cités reviennent, devant ce qui a pu s'écrire depuis
   const dernier = ((f.conv && f.conv.messages) || []).filter((m) => m.qui === 'moi').pop(), p = partis[b.nom];
   const mien = p && (!dernier || serre(p.message) === serre(dernier.texte)); // sinon, parti d'un autre appareil : ses mots, tels que le journal les garde
   const cites = mien && F === f; // la fiche fermée a oublié ses points : ils reviennent alors dans le texte

@@ -22,6 +22,7 @@ de fusion lisent par `constater()` :
     servi      vrai dès que son serveur répond : la page propose de l'ouvrir avant même qu'il soit prêt
     message    pourquoi il a échoué
     maj        quand l'état a été écrit (posé ici)
+    habituel   pendant la préparation : combien de secondes cela prend d'ordinaire (posé ici, par apercu/durees.py)
 
 Deux unités de systemd font foi : la préparation (`reglages.APERCU_PREP`) et le serveur de l'aperçu (`reglages.APERCU_UNIT`),
 que le module lance sous ces noms. Une préparation morte en route a échoué ; un aperçu dont le serveur s'est éteint n'est
@@ -30,6 +31,7 @@ plus prêt, quoi que dise le fichier.
 
 import os
 
+from atboard.apercu import durees
 from atboard.socle import commun, reglages, systeme
 
 
@@ -50,12 +52,18 @@ def constater():
     if state.get("etat") == "pret" and not serve:
         state["etat"] = "arrete"
     state["servi"] = bool(state.get("servi")) and serve
+    if state["etat"] == "preparation":
+        state["habituel"] = durees.habituel(state)
     return state
 
 
 def ecrire(**changes):
     """(le module du projet) Ajoute ces champs à l'état. `_garder=False` : repart d'un état vide, pour un autre commit."""
     state = lire() if changes.pop("_garder", True) else {}
+    if changes.get("etape") == "construction":
+        state["a_construit"] = True
+    if changes.get("etat") == "pret" and state.get("etat") == "preparation":
+        durees.retenir({**state, **changes})
     commun.ecrire_json(reglages.APERCU_STATE, {**state, **changes, "maj": commun.now_iso()}, indent=None)
 
 

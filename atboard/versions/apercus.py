@@ -89,6 +89,9 @@ def start_preview(sha):
         except ValueError:
             dit = {}
         return (full, None) if code == 0 else (None, str(dit.get("message") or err or "lancement refusé")[-300:])
+    vu = etat.constater()
+    if vu.get("sha") == full and vu.get("etat") == "preparation":  # demandé deux fois : la même, sans la reprendre du début
+        return full, None
     code, out, err = lancer.run_atboard("apercu", full, "--detache")
     if code != 0:
         return None, (err or out)[-300:] or "lancement refusé"

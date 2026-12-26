@@ -158,7 +158,7 @@ class TetesDesPr(unittest.TestCase):
 class Donnees(unittest.TestCase):
     """Ce que le noyau met dans les données de la page, et ce qu'un module du projet y ajoute (socle/modules.py)."""
 
-    NOYAU = {"genere", "github", "depot", "main", "branches", "passees", "commits", "fusions", "agents", "nouveaute", "publication", "points"}
+    NOYAU = {"genere", "github", "depot", "main", "branches", "passees", "commits", "fusions", "agents", "nouveaute", "publication", "points", "a_relire"}
 
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()

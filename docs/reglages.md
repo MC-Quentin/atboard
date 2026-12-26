@@ -120,7 +120,7 @@ chaque compte, une fois : depuis la page, ou sur la machine (pour un autre compt
   (150 à 250 Mo chacune). Sa carte dit « En veille », et un message la rouvre là où elle en était ; d'ici là, elle ne se
   suit plus dans l'app Claude. Une session qui travaille, attend une réponse à choix ou une autorisation, a un brouillon
   dans sa saisie ou a laissé tourner un programme reste ouverte. Celles ouvertes depuis l'app Claude ne sont pas
-  concernées. `0` : jamais.
+  concernées. `0` : jamais. Le bouton « Mettre en veille » et `atboard endormir` marchent dans tous les cas.
 - `scripts` (défaut `{}`) : les scripts du projet qui passent par le verrou des traitements lourds, par leur nom de
   programme, et le libellé que la page montre tant qu'ils **attendent** leur tour :
   `{ "mes-tests.sh" = "tests : app" }`. Sans ce réglage, la page lit ce que leur ligne de commande dit qu'ils

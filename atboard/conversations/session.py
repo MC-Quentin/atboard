@@ -91,12 +91,21 @@ def _trait(ligne):
 
 def _lire_ecran(ecran):
     """(la zone de saisie, le dialogue ouvert) d'un écran de Claude Code ; un dialogue prend les touches, même si la zone de
-    saisie reste dessinée dessous : elle vaut alors None, comme quand il la remplace, ou au démarrage.
+    saisie reste dessinée dessous : elle vaut alors None, comme quand il la remplace, ou au démarrage."""
+    return _lire_tout(ecran)[:2]
+
+
+def _lire_tout(ecran):
+    """… et les lignes du panneau ouvert à côté de la conversation, avec celles où est la saisie, pour savoir qui a le clavier.
 
     La saisie est la dernière ligne « ❯ » de l'écran, collée sous une ligne de ─ et fermée par une autre. Le « ❯ 1. Yes »
     d'une demande d'autorisation n'est pas ainsi encadré : y envoyer une touche l'accepterait."""
     styles = [_styles(l) for l in ecran.split("\n")]
     nues = ["".join(c for c, _, _ in l) for l in styles]
+    bord = dialogue.bord(nues)
+    cote = [l[k + 1 :] for l, k in zip(nues, bord, strict=False)]
+    for n, k in enumerate(bord):  # ce que montre le panneau n'est ni la conversation, ni un dialogue
+        styles[n], nues[n] = styles[n][:k], nues[n][:k]
     fleches = [i for i, l in enumerate(nues) if l.lstrip().startswith("❯")]
     for i in reversed(fleches):
         if i == 0 or not _trait(nues[i - 1]):
@@ -104,19 +113,26 @@ def _lire_ecran(ecran):
         bas = next((j for j in range(i + 1, len(nues)) if _trait(nues[j])), None)
         ouvert = dialogue.lire(nues[: i - 1], 3) or dialogue.lire(nues[(bas or i) + 1 :], 6)
         if ouvert or bas is None or fleches[-1] > bas:
-            return None, ouvert
+            return None, ouvert, cote, None
         zone = styles[i:bas]
         zone[0] = zone[0][next(k for k, c in enumerate(zone[0]) if c[0] == "❯") + 1 :]
         texte = "\n".join("".join(c for c, _, _ in l) for l in zone).strip()
         net = [(c, inv) for l in zone for c, faible, inv in l if not faible and not c.isspace()]
         exemple = len(net) == 1 and net[0][1] and len(texte) > 1  # le curseur, posé sur la 1re lettre de l'exemple
-        return Saisie(texte, "" if exemple else "".join(c for c, _ in net)), None
-    return None, dialogue.lire(nues, 6)
+        return Saisie(texte, "" if exemple else "".join(c for c, _ in net)), None, cote, range(i, bas)
+    return None, dialogue.lire(nues, 6), cote, None
 
 
 def _regarder(nom):
     vu = tmux("capture-pane", "-p", "-e", "-t", f"={nom}:")
-    return _lire_ecran(vu.stdout) if vu.returncode == 0 else (None, None)
+    if vu.returncode != 0:
+        return None, None
+    saisie, ouvert, cote, ici = _lire_tout(vu.stdout)
+    if saisie and cote:  # deux endroits où écrire : la touche va là où est le curseur du terminal
+        visible, _, y = tmux("display-message", "-p", "-t", f"={nom}:", "#{cursor_flag} #{cursor_y}").stdout.strip().partition(" ")
+        if visible != "1" or not y.isdigit() or int(y) not in ici:
+            return None, dialogue.panneau(cote)
+    return saisie, ouvert
 
 
 def voir_saisie(nom):
@@ -143,12 +159,24 @@ def _refermer(nom, conseil):
     return attendre(lambda: (d := _regarder(nom)) and (d[0] or d[1] and d[1].titre != conseil.titre), 2)
 
 
+def _reprendre_le_clavier(nom):
+    """Échap, dans le panneau qui l'a pris : il reste ouvert, et la preuve est le curseur revenu dans la saisie."""
+    if not attendre(lambda: (p := _regarder(nom)[1]) and isinstance(p, dialogue.Panneau) and p.rend, 0.5):  # l'écran se redessinait
+        return bool(voir_saisie(nom))
+    tmux("send-keys", "-t", f"={nom}:", "Escape")
+    return bool(attendre(lambda: voir_saisie(nom), 2))
+
+
 def degager(nom):
     """(la saisie, None) si la session peut recevoir des touches, sinon (None, le dialogue ouvert s'il se reconnaît). Les
-    conseils connus sont refermés au passage ; tout le reste attend le propriétaire."""
+    conseils connus sont refermés au passage, et un panneau rend le clavier ; tout le reste attend le propriétaire."""
     for _ in range(3):  # un conseil peut en cacher un autre
         saisie, ouvert = attendre(lambda: vu if any(vu := _regarder(nom)) else None, 1.5) or (None, None)
-        if not ouvert or not dialogue.est_conseil(ouvert) or not _refermer(nom, ouvert):
+        if isinstance(ouvert, dialogue.Panneau):
+            suite = _reprendre_le_clavier(nom)
+        else:
+            suite = bool(ouvert) and dialogue.est_conseil(ouvert) and _refermer(nom, ouvert)
+        if not suite:
             break
     return saisie, ouvert
 

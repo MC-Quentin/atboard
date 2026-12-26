@@ -5,16 +5,17 @@ import { renderAgents } from './bandeau.js';
 import { $, esc } from './base.js';
 import { apercus, enPreparation, plusieurs } from './branches.js';
 import { render } from './cartes.js';
-import { AP, asked, askedMin, D, poserAP, poserAsked, poserD } from './etat.js';
+import { AP, asked, askedMin, D, poserAP, poserAsked, poserAskedMin, poserD } from './etat.js';
 import { closeSheet } from './fiche.js';
 import { loger } from './grille.js';
 import { renderLivraison } from './livraison.js';
 import { refreshTraitements } from './machine.js';
 import { enInstallation } from './outil.js';
 import { ACCES, APP, cle, vers } from './reglages.js';
+import { tenirVeille } from './veille.js';
 
 let loading = false;
-let timer = null, lues = 0; // lues : la dernière réponse entière
+let timer = null, guet = null, lues = 0; // timer : les données ; guet : l'aperçu qui se prépare ; lues : la dernière réponse entière
 export let lastSeen = Number(localStorage.getItem(cle('versions-vu'))) || 0;
 
 export async function api(path, opts) {
@@ -23,10 +24,13 @@ export async function api(path, opts) {
   try { body = await r.json(); } catch { /* vide */ }
   return { status: r.status, ok: r.ok, body: body || {} };
 }
-export const post = (path, data, opts) => api(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data || {}), ...opts });
+let geste = 0; // le dernier : le service répond d'abord ce qu'il avait calculé avant lui, et recalcule
+export const post = (path, data, opts) => (geste = Date.now()) && api(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data || {}), ...opts });
+
+// Deux réponses se croisent : seule la plus récemment demandée dit où en est l'aperçu.
+const retenirAP = (n, x) => { if (n < askedMin) return false; poserAskedMin(n); poserAP(x); return true; };
 
 async function refreshData() {
-  if (loading) return;
   loading = true;
   $('#refresh').classList.add('spin');
   const n = poserAsked(asked + 1);
@@ -34,8 +38,9 @@ async function refreshData() {
     const r = await api('donnees');
     if (!r.ok) return coupure() || showState(r.status);
     poserD(r.body);
+    tenirVeille();
     lues = Date.now();
-    if (n >= askedMin) poserAP(D.apercu || { etat: 'aucun' });
+    retenirAP(n, D.apercu || { etat: 'aucun' });
     if (!lastSeen && D.commits.length) { lastSeen = D.commits[0].t; localStorage.setItem(cle('versions-vu'), String(lastSeen)); }
     $('#state').innerHTML = '';
     $('#content').hidden = false;
@@ -61,9 +66,9 @@ async function refreshEtat() {
   const n = poserAsked(asked + 1);
   const r = await api('etat').catch(() => null);
   if (r && (r.status === 401 || r.status === 403)) { poserAP({ etat: 'aucun' }); return showState(r.status); }
-  if (!r || !r.ok || n < askedMin) return;
+  if (!r || !r.ok) return;
   const etats = () => JSON.stringify([apercus().map((x) => [x.sha, x.etat]), AP && AP.construits]), avant = etats();
-  poserAP(r.body);
+  if (!retenirAP(n, r.body)) return;
   if (plusieurs() && D && etats() !== avant) render(); // chaque « Voir » dit où en est sa version
   else renderApercu();
   checkPending();
@@ -72,19 +77,29 @@ async function refreshEtat() {
 export function schedule(ms) {
   clearTimeout(timer);
   timer = setTimeout(tick, ms);
+  guetter();
+}
+
+// L'aperçu qui se prépare se relit toutes les 2 s, à côté : les PR, la CI et les agents gardent leur rythme. Prêt, ou manqué : tout se relit.
+function guetter() {
+  if (guet || !enPreparation()) return;
+  guet = setTimeout(async () => {
+    if (!document.hidden) await refreshEtat();
+    guet = null;
+    if (enPreparation()) guetter(); else schedule(0);
+  }, 2000);
 }
 
 export async function tick() {
   if (document.hidden) return schedule(30000);
-  if (enPreparation()) {
-    await refreshEtat();
-    if (!enPreparation()) refreshData();
-    return schedule(enPreparation() ? 2000 : 30000);
-  }
+  if (loading) return schedule(1000);
+  const mien = timer;
   await refreshData();
-  // Données de plus d'une minute (le service les recalcule en arrière-plan) : redemandées tout de suite.
-  const stale = D && Date.now() / 1000 - D.genere > 60;
-  schedule(enPreparation() ? 2000 : enInstallation() ? 3000 : stale ? 4000 : 30000);
+  if (timer !== mien) return; // un geste a demandé une relecture pendant celle-ci : la sienne tient
+  // Redemandées vite : des données de plus d'une minute (le service les recalcule en arrière-plan) ou d'avant le dernier geste, et des PR
+  // dont GitHub calcule encore si elles se fusionnent.
+  const vite = D && (D.a_relire || Date.now() / 1000 - D.genere > 60 || geste / 1000 > D.genere && Date.now() - geste < 60000);
+  schedule(enInstallation() ? 3000 : vite ? 4000 : 30000);
 }
 
 function markSeen() {

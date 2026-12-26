@@ -5,6 +5,18 @@ l'étiquette `vX.Y.Z` que pose la publication d'une version ; le fichier `VERSIO
 
 ## À venir
 
+- Un panneau ouvert par Claude Code à côté de la conversation (un plan à commenter) ne bloque plus rien : écrire, changer de modèle, arrêter
+  et mettre en veille marchent pendant qu'il est ouvert. Les vraies demandes sont reconnues comme avant, et arrêter un agent dont la saisie
+  a un brouillon ne répond plus « l'agent ne travaille plus ».
+- « Mettre en veille », dans « Détails », et `atboard endormir` : l'agent s'arrête s'il travaille, puis sa session se ferme et rend sa mémoire ;
+  un message la rouvre là où elle en était. Un brouillon ou une demande ouverte l'empêche, un programme laissé en route se confirme.
+- Sur une carte, un agent qui a fini son tour est « Disponible », et non plus « En pause », qui se confondait avec « En veille ».
+- Pendant qu'un aperçu se prépare, les PR, la CI et les agents se relisent comme d'habitude : la page ne paraît plus figée. La carte dit le
+  temps que cela prend d'ordinaire, signale une préparation bien trop longue, et un avis prévient quand c'est prêt. L'aperçu ne s'ouvre seul
+  que si tu n'as rien touché depuis « Voir » ; retoucher « Voir » ou quitter la page ne relance ni ne perd rien.
+- Un conflit avec `main` se voit sur la carte dès qu'une fusion le provoque, avec les fichiers en cause. Découvert au moment de fusionner, il se
+  dit en français et se confie à l'agent sur place. Les autres refus de GitHub se disent en français aussi.
+- Après une fusion, l'état des autres PR ouvertes se relit toutes les quelques secondes jusqu'à ce que GitHub le connaisse, deux minutes au plus.
 - **Discord ne sonne plus que pour toi, et change de comportement sur toutes les installations.** Trois niveaux, un par genre de message
   (`[discord.niveaux]`). Sonnent : une PR prête à décider, la question ou l'autorisation d'un agent. Vont au prochain point du matin ou
   bilan du soir : une PR fusionnée ou fermée, une relecture rendue, une livraison. Ne se disent plus : une tâche lancée ou reprise, une PR
