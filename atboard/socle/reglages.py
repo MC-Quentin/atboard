@@ -265,6 +265,9 @@ CI_CONTROLES = tuple(_lu("pr", "ci_controles", [CI_REQUISE] if CI_REQUISE else [
 # Vrai : du code ne va sur main que par une PR. La page ne propose plus « Poser sur main », le service le refuse, et la consigne d'une
 # tâche ne parle plus d'un commit sans PR.
 TOUJOURS_PR = _lu("pr", "toujours", False)
+# Vrai : l'agent laisse sa PR en brouillon, le propriétaire l'essaie et la valide, et c'est cela qui la passe en prête : la CI ne vérifie
+# qu'une version déjà essayée (pr/validation.py).
+VALIDATION = _lu("pr", "validation", False)
 RISQUES = ("faible", "moyen", "eleve")
 # Le niveau de risque d'une PR, posé par la CI du projet en étiquette « risque:<niveau> ». Faux : le projet n'en pose pas,
 # et toute PR vaut `RISQUE_DEFAUT`.

@@ -9,8 +9,8 @@
                                   donne une fois, au lancement ou ici, et ne change plus ; --titre la renomme, si le
                                   propriétaire le demande
   atboard se-voit non "<raison>" [--tache N]
-                                  (agents) du code du site change, mais rien ne se voit : l'aperçu n'est plus exigé pour
-                                  fusionner, la page montre la raison. Vaut pour ce commit : à refaire si le code du site
+                                  (agents) du code du site change, mais rien ne se voit : l'aperçu n'est plus conseillé
+                                  au propriétaire, la page montre la raison. Vaut pour ce commit : à refaire si le code du site
                                   change ensuite ; sans effet si une capture montre un changement ; `oui` la reprend
   atboard apercu <tâche | PR | branche | commit> [--json] [--refaire]
                                   ouvre cette version à l'essai : rend son adresse sur cette machine si elle est déjà servie,
@@ -40,8 +40,13 @@
   atboard veille [--oui]          (minuteur) ferme de même les sessions où rien ne se passe depuis `[machine] veille` heures (à
                                   blanc sans --oui) ; un message les rouvre
   atboard pr-attendre [N° de PR]  (agents) attend la CI de la PR, puis la résume avec la dernière relecture
+  atboard valider <N° de PR> [<commit>]
+                                  (le propriétaire) si `[pr] validation` : passe en prête la PR en brouillon qu'il a essayée, à ce
+                                  commit exact ; sa CI part. Sans commit : dit lequel est à essayer
   atboard relire <N° de PR> [--avec <compte>]
                                   demande une relecture, sur le quota du compte choisi (codex : le compte ChatGPT de ~/.codex)
+  atboard relecture-demandee <N° de PR>
+                                  (l'unité que lance le suivi des PR) fait la relecture demandée de cette PR, une à la fois
   atboard corrige <N° de PR> <réf>…
                                   (agents) marque des points de la relecture comme corrigés (R40 R41…) : la page les montre
                                   ainsi en attendant une relecture ; --en-cours en les commençant (la page le fait quand on
@@ -74,6 +79,9 @@ Crochets de Claude Code (.claude/settings.json du dépôt principal) :
   atboard hook-create             WorktreeCreate : worktree de la tâche, branche tache/<nom> depuis origin/main, fichiers
                                   locaux reliés, dépendances
   atboard hook-remove             WorktreeRemove : refuse s'il reste du travail non poussé
+Crochet git du dépôt du projet (pre-push), si `[pr] validation` :
+  atboard hook-pousser <ref> <commit d'avant> <commit neuf>
+                                  un changement poussé sur une PR validée la remet d'abord en brouillon
 Et dans les sessions qu'`atboard` lance (--settings) :
   atboard hook-demande <nom>      PermissionRequest : la question ou l'autorisation que Claude demande, tenue pour la page ;
                                   c'est elle qui y répond, au geste du propriétaire : aucune commande ne le fait
@@ -119,9 +127,12 @@ COMMANDES = {
     "hook-create": "taches.worktrees:cmd_hook_create",
     "hook-remove": "taches.worktrees:cmd_hook_remove",
     "hook-demande": "taches.attente:cmd_hook_demande",
+    "hook-pousser": "pr.pousser:cmd_hook_pousser",
     "session-agent": "moteurs.tour:cmd_session_agent",
     "pr-attendre": "pr.attendre:cmd_pr_attendre",
+    "valider": "versions.valider:cmd_valider",
     "relire": "relecture.commandes:cmd_relire",
+    "relecture-demandee": "relecture.demandes:cmd_relecture_demandee",
     "corrige": "relecture.commandes:cmd_corrige",
 }
 ACCENTS = {"décrire": "decrire", "écrire": "ecrire", "aperçu": "apercu", "ménage": "menage"}

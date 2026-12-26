@@ -3,12 +3,12 @@
 import json
 import subprocess
 
-from atboard.pr import github, regles, rendu
+from atboard.pr import github, regles
 from atboard.socle import cache, commun, reglages
-from atboard.versions import apercus, echanges, gardees, installation, publication
+from atboard.versions import echanges, gardees, installation, publication
 
 
-def merge_pr(number, tete, regarde, accord, installer=False, malgre=False):
+def merge_pr(number, tete, accord, installer=False, malgre=False):
     """Squash dans main de la tête que le propriétaire a confirmée, tout étant revérifié sur GitHub à l'instant. Ensuite le
     dépôt principal (`reglages.MAIN`) suit main tout de suite et, si la PR change l'installation de l'outil, celle-ci part.
     ({conversation, installation}, erreur) : conversation, voir close_conversation ; installation : « lancee », « ratee », « attente »
@@ -21,9 +21,8 @@ def merge_pr(number, tete, regarde, accord, installer=False, malgre=False):
     if done.returncode != 0:
         return None, "PR introuvable"
     pr = json.loads(done.stdout)
-    head = github.fetch_pr_head(pr)
-    files = github.pr_files(head)
-    refusal = regles.merge_refusal(pr, tete, regarde, accord, apercus.previews_opened(), files, rendu.examiner(pr, head), malgre)
+    files = github.pr_files(github.fetch_pr_head(pr))
+    refusal = regles.merge_refusal(pr, tete, accord, files, malgre)
     if refusal:
         return None, refusal
     done = subprocess.run(["gh", "pr", "merge", str(number), "--squash", "--match-head-commit", pr["headRefOid"]],

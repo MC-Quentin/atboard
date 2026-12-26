@@ -118,7 +118,7 @@ finir(async () => {
   closeSheet();
   if ($(`.card[data-branch="${B}"] [data-merge]`)) {
     await clic(`.card[data-branch="${B}"] [data-merge]`);
-    vu.fusion = { lignes: tous('#sheet-body .checks li').map(dit), boutons: tous('#sheet-body .actions .btn').map(dit), atteste: $('#m-go') && { ...$('#m-go').dataset } };
+    vu.fusion = { lignes: tous('#sheet-body .checks li').map(dit), boutons: tous('#sheet-body .actions .btn').map(dit), mots: tous('#sheet-body .msg').map(dit), envoi: $('#m-go') && { ...$('#m-go').dataset } };
   }
   return vu;
 });

@@ -3,7 +3,7 @@ import { renderApercu, voirHtml } from './apercu.js';
 import { L, renderGraph } from './arbre.js';
 import { renderAgents } from './bandeau.js';
 import { $, esc, num } from './base.js';
-import { aFaire, agentDe, attendMoi, attentesDe, auTravail, blockingOf, bloquants, canWrite, contributeurs, convOf, decidable, isPreviewed, mergeable, neeLe, openOf, plusieurs, pointsOf, posable, proprio, sessionLive, terminable, urlOf, voitDe, warmChip } from './branches.js';
+import { aFaire, agentDe, aLui, attentesDe, apercuConseille, auTravail, blockingOf, bloquants, canWrite, CONSEIL, contributeurs, convOf, decidable, essayable, isPreviewed, mergeable, neeLe, openOf, plusieurs, pointsOf, posable, proprio, sessionLive, terminable, urlOf, voitDe, warmChip } from './branches.js';
 import { franc, GENRES } from './attente.js';
 import { coutTexte, marque, neufs, sansCout } from './conso.js';
 import { D } from './etat.js';
@@ -66,10 +66,11 @@ function workSteps(b) {
 }
 
 function stepsOf(b) {
-  if (!b.pr || b.pr.brouillon) return workSteps(b);
+  if (!b.pr || b.pr.brouillon && !b.a_essayer) return workSteps(b);
   const p = b.pr, r = p.relecture, q = p.relecture_demande, need = p.exige || {}, travaille = auTravail(b), out = [], add = (nom, cls, texte, title) => out.push({ nom, cls, texte, title });
   const ctl = p.controles || [], done = ctl.filter((c) => c.etat === 'ok').length, bad = (p.echecs || []).map((c) => c.nom).join(', ');
-  if (p.ci === 'ok') add('CI', 'ok', 'Réussie');
+  if (b.a_essayer) add('Essai', 'wait', 'À essayer', 'Essaie cette version, puis valide-la');
+  else if (p.ci === 'ok') add('CI', 'ok', 'Réussie');
   else if (p.ci === 'echec') add('CI', travaille ? 'wait' : 'ko', travaille ? 'En correction' : 'En échec', bad);
   else if (p.ci === 'en_cours') add('CI', 'now', `En cours ${done}/${ctl.length || 2}`, (ctl.find((c) => c.etat === 'en_cours') || {}).nom);
   else add('CI', 'now', 'En attente');
@@ -84,14 +85,15 @@ function stepsOf(b) {
   else if (libres.length) add('Relecture', 'wait', plural(libres.length, 'point'));
   else if (!r.a_jour && !(r.remarques || []).length) add('Relecture', 'off', 'Ancienne', 'Relue sur une version précédente');
   else add('Relecture', 'ok', (r.remarques || []).length ? 'Corrigée' : 'Faite');
-  const apres = APERCU && need.rendu && !p.apercu_ouvert; // une installation sans aperçu : ni l'étape, ni rien à regarder avant de fusionner
-  if (APERCU && need.rendu) add('Aperçu', p.apercu_ouvert ? 'ok' : 'wait', p.apercu_ouvert ? 'Ouvert' : 'À regarder');
-  else if (APERCU) add('Aperçu', p.apercu_ouvert ? 'ok' : 'off', p.apercu_ouvert ? 'Ouvert' : need.invisible ? 'Facultatif' : p.exige ? 'Pas requis' : '—', need.site === false ? 'Rien du site ne change' : '');
+  if (b.a_essayer) { add('CI', 'off', 'Ensuite', "Elle passera une fois, quand tu l'auras validée"); add('Fusion', 'off', 'Pas encore'); return out; }
+  if (apercuConseille(b)) add('Aperçu', 'wait', 'Conseillé', CONSEIL); // un conseil : l'étape d'après ne l'attend pas
+  else if (APERCU && need.essaye && !p.apercu_ouvert) add('Aperçu', 'ok', 'Ouvert', 'Avant de valider ; rien de ce qui se voit n\'a changé depuis');
+  else if (APERCU) add('Aperçu', p.apercu_ouvert ? 'ok' : 'off', p.apercu_ouvert ? 'Ouvert' : p.exige ? 'Facultatif' : '—', need.site === false ? 'Rien du site ne change' : '');
   if (merging === p.numero) add('Fusion', 'now', 'En cours');
   else if (p.conflit) add('Fusion', travaille ? 'wait' : 'ko', travaille ? 'En correction' : 'Conflit', 'Conflit avec main');
   else if (mergeable(b) && num(b.a_pousser)) add('Fusion', 'wait', 'À pousser', `${plural(num(b.a_pousser), 'commit')} que GitHub n'a pas`);
   else if (mergeable(b) && travaille) add('Fusion', 'off', "Après l'agent", "Son tour n'est pas fini : cette version va peut-être changer");
-  else if (mergeable(b)) add('Fusion', apres ? 'off' : bloquants(b) ? 'wait' : 'ok', apres ? 'Après aperçu' : bloquants(b) ? 'À confirmer' : 'Prête', bloquants(b) ? 'Sa relecture a des points bloquants ouverts' : '');
+  else if (mergeable(b)) add('Fusion', bloquants(b) ? 'wait' : 'ok', bloquants(b) ? 'À confirmer' : 'Prête', bloquants(b) ? 'Sa relecture a des points bloquants ouverts' : '');
   else add('Fusion', 'off', 'Pas encore');
   return out;
 }
@@ -114,11 +116,11 @@ export function agentChip(b) {
 
 export function branchChips(b) {
   const p = b.pr, open = p && p.etat === 'OPEN';
-  let h = b.type === 'active' && (!open || p.brouillon) ? '' : agentChip(b); // avant, l'étape « Agent » le dit
+  let h = b.type === 'active' && (!open || p.brouillon && !b.a_essayer) ? '' : agentChip(b); // avant, l'étape « Agent » le dit
   const sous = sessionLive(b) ? num((convOf(b) || {}).nb_sous_agents) : 0;
   if (sous) h += `<span class="chip ok live"><span class="dot"></span>${plural(sous, 'sous-agent')}</span>`;
   if (p && p.fork) h += '<span class="chip ko">Fork</span>';
-  if (open) h += riskChip(p);
+  if (open) h += riskChip(p) + (p.validee ? '<span class="chip ok">Validée</span>' : '');
   else if (p) h += `<span class="chip">PR ${p.etat === 'MERGED' ? 'fusionnée' : 'fermée'}</span>`;
   if (b.non_poussee && open && !p.brouillon) h += `<span class="chip wait">${plural(num(b.a_pousser) || 1, 'commit')} à pousser</span>`; // avant, l'étape « Commits » le dit
   const autres = open ? contributeurs(p) : [], cible = b.tache && b.tache.rejointe && D.branches.find((x) => x.pr && x.pr.numero === b.tache.rejointe);
@@ -164,13 +166,16 @@ function cardActions(b) {
   if (d && (d.id || d.genre === 'question')) btns.push(`<button class="btn" data-onglet="conversation" data-nom="${name}">${d.genre === 'question' ? 'Répondre' : 'Lire la demande'}</button>`);
   else if ((convOf(b) || {}).detail === 'autorisation' && url) btns.push(`<a class="btn" href="${esc(url)}" target="_blank" rel="noopener">Autoriser ${ICON.ext}</a>`);
   else if ((convOf(b) || {}).question && canWrite(b)) btns.push(`<button class="btn" data-onglet="conversation" data-nom="${name}">Répondre</button>`);
-  const fusion = decidable(b), bouton = () => btns.push(`<button class="btn ${btns.length ? 'sec' : ''}" data-merge="${name}" data-tete="${esc(b.pr.tete)}">${ICON.merge}Fusionner</button>`);
+  const fusion = decidable(b), dabord = apercuConseille(b) && (essayable(b) || fusion);
+  if (dabord) btns.push(voirHtml(b.tete, btns.length ? 'sec' : ''));
+  if (essayable(b)) btns.push(`<button class="btn ${btns.length ? 'sec' : ''}" data-valider="${name}" data-tete="${esc(b.pr.tete)}">${ICON.check}Valider</button>`);
+  const bouton = () => btns.push(`<button class="btn ${btns.length ? 'sec' : ''}" data-merge="${name}" data-tete="${esc(b.pr.tete)}">${ICON.merge}Fusionner</button>`);
   if (fusion && !bloquants(b)) bouton();
   if (posable(b)) btns.push(`<button class="btn ${btns.length ? 'sec' : ''}" data-poser="${name}" data-tete="${esc(b.tete)}">${ICON.merge}Poser sur main</button>`);
   if (terminable(b)) btns.push(`<button class="btn sec" data-terminer="${name}">Terminer</button>`);
   if (pts.length && canWrite(b)) btns.push(`<button class="btn ${btns.length ? 'sec' : ''}" data-onglet="points" data-nom="${name}">${ICON.fix}Corriger · ${pts.length}</button>`);
   if (fusion && bloquants(b)) bouton(); // après « Corriger » : possible, pas conseillé
-  if (APERCU && b.avance && !b.perimee) btns.push(voirHtml(b.tete, btns.length ? 'sec' : ''));
+  if (APERCU && b.avance && !b.perimee && !dabord) btns.push(voirHtml(b.tete, btns.length ? 'sec' : ''));
   // La conversation est toujours à un geste ; le reste de la fiche s'ouvre en touchant la carte.
   btns.push(proprio() && b.tache ? `<button class="btn sec more" data-onglet="conversation" data-nom="${name}" aria-label="Conversation">${ICON.chat}</button>`
     : `<button class="btn sec more" data-onglet="details" data-nom="${name}" aria-label="Détails">${ICON.dots}</button>`);
@@ -179,13 +184,13 @@ function cardActions(b) {
 
 function renderBranches() {
   const active = D.branches.filter((b) => b.type === 'active')
-    .sort((a, b) => attendMoi(b) - attendMoi(a) || (b.pr && b.pr.etat === 'OPEN') - (a.pr && a.pr.etat === 'OPEN') || b.date - a.date); // ce qui attend le propriétaire d'abord
-  const attendent = active.filter(attendMoi).length;
+    .sort((a, b) => aLui(b) - aLui(a) || (b.pr && b.pr.etat === 'OPEN') - (a.pr && a.pr.etat === 'OPEN') || b.date - a.date); // ce qui attend le propriétaire d'abord
+  const attendent = active.filter(aLui).length;
   const others = D.branches.filter((b) => ['dormante', 'livraison', 'fermee'].includes(b.type));
   let h = `<h2>En cours <small>${active.length || ''}${attendent ? ` · <span class="attend">${attendent > 1 ? `${attendent} t'attendent` : "1 t'attend"}</span>` : ''}</small></h2>`;
   if (!active.length) h += '<div class="card"><div class="empty">Aucune branche en cours</div><div class="actions"><button class="btn" data-act="task">Nouvelle tâche</button></div></div>';
   for (const b of active) {
-    h += `<div class="card tap lane${attendMoi(b) ? ' attend' : ''}" style="--lane:${L ? L.color[b.nom] || 'var(--grey)' : 'var(--grey)'}" data-branch="${esc(b.nom)}">
+    h += `<div class="card tap lane${aLui(b) ? ' attend' : ''}" style="--lane:${L ? L.color[b.nom] || 'var(--grey)' : 'var(--grey)'}" data-branch="${esc(b.nom)}">
       ${porteHtml(b)}<div class="title">${esc(titleOf(b))}</div>
       <div class="meta">${branchMeta(b)}</div>
       ${descOf(b) ? `<div class="desc">${esc(descOf(b))}</div>` : ''}

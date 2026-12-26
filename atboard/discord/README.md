@@ -83,7 +83,7 @@ mention, dans un titre de PR ou une question, ne notifie personne.
 
 | Niveau | Ce que ça fait | Au départ |
 |---|---|---|
-| `maintenant` | un message qui te mentionne : le téléphone sonne | PR prête à décider ; question ou autorisation demandée par un agent |
+| `maintenant` | un message qui te mentionne : le téléphone sonne | PR prête à décider, ou à essayer avec `[pr] validation` ; question ou autorisation demandée par un agent |
 | `point` | rien sur le moment, une ligne dans le prochain point, regroupée par sorte | PR fusionnée ou fermée, relecture rendue, livraison |
 | `jamais` | rien : cela se lit dans la page et sur la ligne de la PR | tâche lancée ou reprise, PR ouverte, CI |
 

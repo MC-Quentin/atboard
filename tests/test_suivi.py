@@ -157,7 +157,7 @@ class EchecsDeLaCI(unittest.TestCase):
 class Etape(unittest.TestCase):
     def test_ou_en_est_la_relecture(self):
         relecteur = next(iter(reglages.RELECTEURS))  # un relecteur de l'installation, quel qu'il soit
-        with tempfile.TemporaryDirectory() as tmp, mock.patch.multiple(reglages, RELECTURE=tmp, PAUSES=f"{tmp}/p.json"), \
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.multiple(reglages, RELECTURE=tmp, DEMANDES=f"{tmp}/demandes", PAUSES=f"{tmp}/p.json"), \
                 mock.patch.multiple(annonces, ESSAI=False, dire=mock.Mock()), \
                 mock.patch.multiple(demandes, demandes=lambda prs: {5: relecteur}, demande_traitee=mock.Mock()):  # fmt: skip
             vu = []
@@ -170,7 +170,7 @@ class Etape(unittest.TestCase):
             erreurs = [relecteurs.QuotaEpuise(time.time() - 1, "quota"), RuntimeError("délai")]
             with mock.patch.object(passe, "relire", relire):
                 for attendu in ("attente", "echec", None):
-                    demandes.relectures([{"number": 5}], {})
+                    demandes.relectures([{"number": 5}])
                     self.assertEqual(commun.lire_json(f"{tmp}/5.etat.json").get("etat"), attendu)
             self.assertEqual([(x["etat"], x["relecteur"]) for x in vu], [("en_cours", relecteur)] * 3)
 
@@ -297,16 +297,18 @@ class SansDiscord(Discord):
         self.assertEqual(self.reseau.call_count, 0)
 
     def test_un_tour_de_suivi_entier(self):
-        """Le suivi fait tout son travail sans Discord : l'état des PR se note, la relecture demandée part."""
-        relues, relecteur = [], next(iter(reglages.RELECTEURS))
+        """Le suivi fait tout son travail sans Discord : l'état des PR se note, la relecture demandée part dans son unité, et le tour ne l'attend pas."""
+        relecteur = next(iter(reglages.RELECTEURS))
         regler(self, SUIVI=f"{self.tmp}/suivi.json", RELECTURE=f"{self.tmp}/relecture", DEMANDES=f"{self.tmp}/demandes", PAUSES=f"{self.tmp}/pauses.json")
         vue = aides.pr(url="u", title="t", headRefName="tache/t", labels=[{"name": "risque:faible"}, {"name": f"relire:{relecteur}"}], mergedAt=None)
         commun.ecrire_json(reglages.SUIVI, {"7": {"etat": "OPEN", "brouillon": True, "sha": aides.TETE, "ci": None, "vu_sha": 1}})
         with mock.patch.object(suivi, "lister", return_value=[vue]), mock.patch.object(sys, "argv", ["suivi"]), mock.patch.object(suivi, "sessions_tmux", return_value={}), \
                 mock.patch.object(decider, "taches", return_value=[]), mock.patch.object(decider, "pretes", return_value=[]), mock.patch.object(suivi, "mettre_en_veille") as veille, \
-                mock.patch.object(passe, "relire", lambda pr, relecteur: relues.append((pr["number"], relecteur))), mock.patch.object(demandes, "demande_traitee"):  # fmt: skip
+                mock.patch.object(passe, "relire", side_effect=AssertionError("dans son unité")), mock.patch.object(suivi, "en_marche", return_value=False), \
+                mock.patch.object(suivi, "en_unite") as unite:  # fmt: skip
             suivi.main()
-        self.assertEqual(relues, [(7, relecteur)])
+        unite.assert_called_once()
+        self.assertEqual(unite.call_args.args, (f"{reglages.PREFIXE}-relecture-pr", "relecture-demandee", "7"))
         veille.assert_called_once_with()
         self.assertEqual(commun.lire_json(reglages.SUIVI)["7"]["brouillon"], False)
         self.assertEqual(self.reseau.call_count, 0)

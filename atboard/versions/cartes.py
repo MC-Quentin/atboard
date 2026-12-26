@@ -4,7 +4,7 @@
 from atboard import conversations
 from atboard.captures import images
 from atboard.jetons import releve
-from atboard.pr import regles
+from atboard.pr import regles, validation
 from atboard.relecture import points
 from atboard.socle import commun, connecteurs, depot, reglages, systeme
 from atboard.socle import comptes as socle_comptes
@@ -23,6 +23,7 @@ def pr_summary(pr):
         "auteur": (pr.get("author") or {}).get("login"), "maj": pr.get("updatedAt"), "fusion": pr.get("mergedAt"),
         "ajouts": pr.get("additions"), "retraits": pr.get("deletions"), "fichiers": pr.get("changedFiles"),
         "echecs": regles.failed_checks(pr) if ouverte else [], "echecs_passes": regles.echecs_passes(pr, notes), "conflit": ouverte and pr.get("mergeable") == "CONFLICTING",
+        "validee": validation.de(pr["number"]).get("sha") if ouverte and not pr["isDraft"] else None,  # le commit qu'il a essayé
     }  # fmt: skip
 
 

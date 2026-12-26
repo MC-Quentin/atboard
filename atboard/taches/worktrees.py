@@ -11,17 +11,11 @@ from atboard import conversations
 from atboard.captures import images
 from atboard.pr import github
 from atboard.socle import commun, depot, modules, reglages, systeme
+from atboard.socle.depot import dirty_files, liens
 from atboard.taches import depart, registre, trouver
 
 # La préparation d'un worktree (`reglages.WT_PREPARER`) : son enveloppe mémoire dans la tranche des agents, et sa durée.
 INTROUVABLE, TROP_LONGUE = 127, 124  # ses codes de sortie quand elle n'a pas pu partir, ou pas finir : ceux d'un shell
-
-
-def liens():
-    """Les fichiers locaux du dépôt principal (non versionnés) que chaque worktree lit comme lui, reliés et jamais copiés :
-    `reglages.WT_LIENS`, en chemins propres. Un chemin qui sortirait du dépôt est ignoré."""
-    propres = [os.path.normpath(rel) for rel in reglages.WT_LIENS if rel.strip()]
-    return [rel for rel in propres if rel != "." and not os.path.isabs(rel) and rel.split(os.sep)[0] != ".."]
 
 
 def account_of_env():
@@ -117,14 +111,6 @@ def cmd_hook_create(_argv):
     commun.dire(f"atboard : tâche « {name} » — {path}, branche {branch}.")
     print(path)
     return 0
-
-
-def dirty_files(path):
-    """Fichiers modifiés ou nouveaux du worktree, hors des liens locaux posés par le crochet (une branche
-    partie avant que .gitignore ne les couvre les voit comme nouveaux)."""
-    out = depot.git("status", "--porcelain", cwd=path, check=False)
-    relies = set(liens())
-    return [l for l in out.splitlines() if l and l[3:].rstrip("/") not in relies]
 
 
 def rien_a_elle(nom, path):

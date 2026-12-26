@@ -29,7 +29,7 @@ class Apercu(unittest.TestCase):
     PRET = {"etat": "pret", "sha": TETE, "adresse": "12.34.56"}
 
     def choose(self, state, sha=TETE, proprietaire=True):
-        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(apercus, "OUVERTS", f"{tmp}/o.json"), \
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(apercus.rendu, "OUVERTS", f"{tmp}/o.json"), \
                 mock.patch.object(etat, "constater", return_value=state), mock.patch.object(modules, "capacites", lambda: frozenset({"apercu"})):  # fmt: skip
             cookie, err = apercus.choose_preview(sha, proprietaire)
             return cookie, err, apercus.previews_opened()
@@ -437,9 +437,9 @@ class Acces(AvecService):
         self.assertEqual(erreurs, [])
 
     def test_la_fusion_transmet_la_tete_confirmee(self):
-        merge = json.dumps({"pr": 7, "tete": TETE, "regarde": True, "accord": False, "installer": True})
+        merge = json.dumps({"pr": 7, "tete": TETE, "accord": False, "installer": True})
         self.assertEqual(self.ask("POST", "fusionner", body=merge, Origin=reglages.ORIGIN), (200, {"etat": "fusionnee", "conversation": "close", "installation": None}))
-        self.assertEqual(self.calls, [("fusionner", 7, TETE, True, False, True, None)])
+        self.assertEqual(self.calls, [("fusionner", 7, TETE, False, True, None)])
 
     def test_confier_des_points_a_l_agent(self):
         with mock.patch.object(service.lancer, "run_atboard", side_effect=lambda *a, **k: (self.calls.append(a), (0, "", ""))[1]):

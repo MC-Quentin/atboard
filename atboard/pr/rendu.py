@@ -1,6 +1,6 @@
 """Une PR se voit-elle sur le site ? Ce que disent ses fichiers, puis ce que l'agent déclare, puis ce que montrent ses captures.
 
-Lu ici seulement : la page, la fusion, le terminal et le bilan demandent à `examiner`, et pr/regles.py en tire ce qu'une fusion exige.
+Lu ici seulement : la page, la fusion, le terminal et le bilan demandent à `examiner`, et pr/regles.py en tire s'il faut conseiller l'aperçu.
 Le site : les fichiers que disent les réglages (`[pr] site`). Un projet qui n'en a pas n'a rien à regarder, jamais.
 
 1. Rien du site ne change, hors commentaires, tests et documentation : rien à regarder.
@@ -14,12 +14,15 @@ import subprocess
 import time
 
 from atboard.captures import images
-from atboard.pr import commentaires, github, regles
+from atboard.pr import commentaires, github, regles, validation
 from atboard.socle import cache, commun, depot, reglages
 
 # {commit: {"non": la raison, "t": date}} ; "non" vide : la déclaration est reprise.
 DECLARATIONS = reglages.STATE + "/rendu-declare.json"
 GARDEES = 300
+# {commit: date} : ceux dont le propriétaire a ouvert l'aperçu prêt (versions/apercus.py l'écrit).
+OUVERTS = reglages.STATE + "/apercus-ouverts.json"
+CONSEIL = "aperçu conseillé"  # en mots, là où la page ne montre pas « Voir » : Discord, les points, le relevé. Rien ne l'exige
 INCONNU = "?"  # git n'a pas répondu : à la place du nom d'un fichier
 ORDINAIRE = ("100644", "100755")
 
@@ -113,12 +116,15 @@ def montre(branche):
 
 def examiner(pr, commit):
     """{site, invisible, ecartee} : le code du site change-t-il ; la raison, valable, pour laquelle rien ne se voit ; sinon
-    pourquoi une déclaration ne compte pas. `commit` : la tête de la PR, présente ici (None : inconnue)."""
+    pourquoi une déclaration ne compte pas. `essaye`, si c'est le cas : il l'avait ouvert avant de valider la PR. `commit` : la tête de la
+    PR, présente ici (None : inconnue)."""
     vu = {"site": regles.a_un_site(), "invisible": None, "ecartee": None}
     if not commit or not vu["site"]:
         return vu
     if site_change(commit) is None:
         return {**vu, "site": False}
+    if essaye(pr, commit):
+        vu["essaye"] = True
     dite = declaration(commit)
     if not dite:
         return vu
@@ -133,8 +139,19 @@ def examiner(pr, commit):
     return {**vu, "ecartee": f"les captures montrent «\u00a0{vues[0]}\u00a0»"} if vues else {**vu, "invisible": raison}
 
 
+def ouverts():
+    return commun.lire_json(OUVERTS)
+
+
+def essaye(pr, commit):
+    """Le propriétaire avait ouvert l'aperçu de la version qu'il a validée, et ce qui s'en voit n'a pas changé depuis (une CI corrigée, main
+    reprise dans la branche)."""
+    validee = validation.de(pr.get("number"))
+    return bool(validee.get("vu")) and cache.cached(f"site:{validee['sha']}:{commit}", 300, lambda: tient(validee["sha"], commit))
+
+
 def a_faire(pr):
-    """Ce que la fusion demandera au propriétaire, en mots : le bilan, le point quotidien et `atboard taches --json`. Git muet : tout."""
+    """Ce que la fusion conseille et demande au propriétaire, en mots : Discord, le point quotidien et `atboard taches --json`. Git muet : tout."""
     try:
         commit = github.fetch_pr_head(pr)
         fichiers = github.pr_files(commit)
@@ -142,5 +159,8 @@ def a_faire(pr):
     except (RuntimeError, OSError, subprocess.SubprocessError) as exc:
         commun.dire(f"PR #{pr.get('number')} : {type(exc).__name__}")
         fichiers = vu = None
-    need = regles.merge_requirements(regles.risk_of(pr, fichiers), fichiers, vu)
-    return [mot for mot, oui in (("aperçu à regarder", need["rendu"]), ("accord explicite", need["accord"])) if oui]
+    return en_mots(regles.merge_requirements(regles.risk_of(pr, fichiers), fichiers, vu), pr.get("headRefOid"))
+
+
+def en_mots(need, commit):
+    return [mot for mot, oui in ((CONSEIL, need["rendu"] and commit not in ouverts()), ("accord explicite", need["accord"])) if oui]

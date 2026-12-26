@@ -71,7 +71,9 @@ Deux précisions, parce qu'elles touchent à ton dépôt :
   touche à rien ; l'installation s'arrête de même.
 - **`suivi-pr`** ferme la conversation d'une tâche dont la PR est fusionnée, dès que son agent attend, et met en veille celles où
   rien ne se passe depuis `[machine] veille` heures (`atboard veille --oui`). Il relève ce qui attend le propriétaire, et tient Discord à
-  jour s'il est réglé. Il lance au plus une relecture par tour, et seulement si elle a été demandée.
+  jour s'il est réglé. Il fait partir la relecture que tu as demandée dans
+  une unité passagère, `atboard-relecture-pr`, une à la fois, et ne l'attend pas. Avec `[pr] validation`, il dit à l'agent,
+  une fois, que la CI d'une PR validée a échoué.
 
 ### Trois minuteurs posés, pas activés
 
@@ -118,8 +120,8 @@ où elle en est. `atboard apercu` seul les liste, `atboard apercu stop <version>
   adresse qui a son témoin sur le disque ; le témoin naît quand le serveur de cet aperçu y écoute, et part avant lui.
 - **Regarder ne change que son navigateur.** « Ouvrir » pose un cookie qui vise un commit ; s'il est éteint, la page le dit,
   sans en montrer un autre.
-- **La fusion** porte sur le commit exact : ouvrir une version voisine, ou une plus ancienne de la même branche, ne compte pas.
-  Un aperçu ouvert par un agent non plus : seule compte l'ouverture par le propriétaire, depuis la page.
+- **Le conseil** (« regarde l'aperçu ») porte sur le commit exact : ouvrir une version voisine, ou une plus ancienne de la même branche, ne
+  l'éteint pas. Un aperçu ouvert par un agent non plus : seule compte l'ouverture par le propriétaire, depuis la page. Rien ne l'exige.
 - **Ouvrir et fermer depuis la page** restent au propriétaire, sauf `[acces] role` réglé autrement.
 
 ### Plusieurs projets
@@ -214,8 +216,12 @@ secondes. Une liste vide veut dire « rien à faire », sauf si cette heure est 
 `genre` vaut :
 
 - `pr` : elle est prête à décider ;
+- `essai` : avec `[pr] validation`, un brouillon dont le travail est fini, à essayer puis à valider ;
 - `question` : un agent en pose une, ou demande une autorisation ;
 - `livraison` : une tâche de livraison, celle que lance la fenêtre « Livraison », attend ton accord pour mettre en production.
+
+`conseil` n'est là que s'il y a lieu : `"aperçu conseillé"`, sur une PR qui change ce qui se voit et dont l'aperçu n'a pas été ouvert. Elle est
+prête quand même.
 
 Une mise à jour simplement possible n'y est pas : elle n'attend personne. Cette adresse se lit **sans session** : jamais le texte d'une
 question, d'une consigne ni d'une conversation. Une seule règle décide de ce qui attend (`atboard/pr/decider.py`) : la page, Discord et ce
@@ -253,7 +259,8 @@ Et dans le dépôt du projet, sans écraser ce qui s'y trouve :
 
 - deux crochets de Claude Code, `WorktreeCreate` et `WorktreeRemove`, dans `.claude/settings.json` ; si ce fichier est
   versionné par le projet, l'outil n'y touche pas et les écrit dans `.claude/settings.local.json` ;
-- le crochet git `pre-push` : depuis le worktree d'une tâche, il refuse de pousser `main`.
+- le crochet git `pre-push` : depuis le worktree d'une tâche, il refuse de pousser `main`. Avec `[pr] validation`, il remet aussi en brouillon
+  une PR validée dont la poussée change le contenu (`atboard/pr/pousser.py`), avant que rien ne parte ; il n'arrête jamais une poussée pour cela.
 
 ### En service
 
@@ -273,6 +280,7 @@ Presque tout est dans le dossier d'état, `/var/lib/atboard-taches/` :
 | `captures/<tâche>/` | les images d'une tâche, si un module du projet en prend |
 | `relecture/` | les relectures de chaque PR, leurs demandes, les points écartés, les relecteurs en pause |
 | `suivi.json` | où en était chaque PR au dernier tour du suivi |
+| `validees.json` | avec `[pr] validation` : le commit validé de chaque PR, si son aperçu avait été ouvert, si l'agent a été averti d'un échec de sa CI |
 | `a_decider.json` | ce qui attend le propriétaire, tel que le sert `/traitements.json` ; jamais le texte d'une question |
 | `jetons/` | le relevé de la consommation (`journaux.json`, `resume.json`) |
 | `lab/` | si le Lab est allumé : ses relevés (`releves/`), les références choisies, où en est la mesure en cours |
@@ -304,7 +312,8 @@ Ce qui est sous `/run` disparaît au redémarrage de la machine.
   amont : un `git push` nu ne vise jamais `main`.
 - Sur GitHub, par `gh` et avec **ton** compte : la fusion d'une PR (en un commit, `--squash`) à ton geste ; un
   commentaire de relecture par PR, mis à jour ; les étiquettes `relecture:ok` et `relecture:bloquant`, que l'outil crée
-  au besoin ; le retrait d'une étiquette `relire:<relecteur>` une fois la demande prise.
+  au besoin ; le retrait d'une étiquette `relire:<relecteur>` une fois la demande prise. Avec `[pr] validation` : le passage d'une PR en
+  prête, à ton geste, et son retour en brouillon quand l'agent pousse un changement.
 - Une branche `release/<date>-<commit>` quand tu prépares une mise à jour partielle : la production actuelle, plus les PR choisies,
   recopiées par `git merge-tree` sans toucher à aucun dossier de travail.
 - Une branche `mise-a-jour-atboard-<version>` et sa PR, quand ton dépôt fixe la version de l'outil (`[outil] fichier_version`) et que tu

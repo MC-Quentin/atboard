@@ -26,6 +26,7 @@ import { citer, corriger, doRelire, renderPointsFoot } from './points.js';
 import { installer } from './outil.js';
 import { retirer } from './jointes.js';
 import { basculerDepart, quick } from './reponses.js';
+import { doValider, ouvrirValider } from './valider.js';
 import { ACCES, LAB, PROJET } from './reglages.js';
 import { schedule, tick } from './reseau.js';
 import { citerElement, ecrireDans, envoyerSansChanger, renderComposer, reprendreCote, toucherEnvoi } from './saisie.js';
@@ -38,6 +39,7 @@ document.addEventListener('click', (e) => {
   if ((el = pick('[data-voir]'))) { e.preventDefault(); e.stopPropagation(); return voir(el.dataset.voir); }
   if ((el = pick('[data-ouvrir]'))) { e.stopPropagation(); return ouvrirApercu(el.dataset.ouvrir); }
   if ((el = pick('[data-merge]'))) { e.stopPropagation(); return openMerge(el.dataset.merge, el.dataset.tete); }
+  if ((el = pick('[data-valider]'))) return ouvrirValider(el.dataset.valider, el.dataset.tete);
   if ((el = pick('[data-poser]'))) return ouvrirPoser(el.dataset.poser, el.dataset.tete);
   if ((el = pick('[data-terminer]'))) return ouvrirTerminer(el.dataset.terminer);
   if ((el = pick('[data-reprendre]'))) return reprendrePoints(el.dataset.reprendre);
@@ -64,6 +66,7 @@ document.addEventListener('click', (e) => {
   }
   if ((el = pick('[data-account]'))) return choisirCompte(el.dataset.account);
   if ((el = pick('#m-go'))) return doMerge(el);
+  if ((el = pick('#v-go'))) return doValider(el);
   if ((el = pick('#p-go'))) return doPoser(el);
   if ((el = pick('#t-go'))) return doTerminer(el);
   if ((el = pick('[data-decide]'))) return decider(el, el.dataset.decide);

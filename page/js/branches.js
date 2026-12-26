@@ -3,7 +3,7 @@ import { L } from './arbre.js';
 import { num } from './base.js';
 import { AP, D } from './etat.js';
 import { ICON } from './icones.js';
-import { APERCU, GRAVITE, TOUJOURS_PR } from './reglages.js';
+import { APERCU, GRAVITE, TOUJOURS_PR, VALIDATION } from './reglages.js';
 import { short } from './textes.js';
 
 // { nom: branche } que le projet ne montre pas : un brouillon de nouvelle tâche (`neuve`, brouillons.js), une tâche qui démarre
@@ -46,12 +46,20 @@ export const neeLe = (b) => (convOf(b) || {}).debut || (b.tache || {}).cree;
 export const auTravail = (b) => { const c = convOf(b); return !!(sessionLive(b) && c && (c.etat === 'travaille' || c.detail)); };
 
 // Il attend le propriétaire : une question, à choix ou en clair, ou une autorisation.
-export const attendMoi = (b) => agentDe(b)[0] === 'wait';
+const attendMoi = (b) => agentDe(b)[0] === 'wait';
 
 // Les deux règles d'une PR, faites par le service : Discord et traitements.json disent les mêmes. Elle peut se fusionner
 // (atboard/pr/regles.py) ; elle n'attend plus que le propriétaire, son agent ayant fini et tout poussé (atboard/pr/decider.py).
 export const mergeable = (b) => !!(proprio() && b.pr && b.pr.fusionnable);
 export const decidable = (b) => !!(proprio() && b.a_decider);
+// Un brouillon dont l'agent a fini : il s'essaie, puis se valide (valider.js), et sa CI part. La règle est au même endroit.
+export const essayable = (b) => !!(proprio() && b.a_essayer);
+// L'aperçu se conseille quand la PR change ce qui se voit et que CETTE version n'a pas été ouverte (`exige.rendu` : atboard/pr/regles.py).
+// Un conseil : « Voir » passe devant, « Valider » ou « Fusionner » reste à côté.
+export const CONSEIL = "Changements visibles : regarde l'aperçu";
+export const apercuConseille = (b) => !!(APERCU && b.pr && (b.pr.exige || {}).rendu && !b.pr.apercu_ouvert && b.avance && !b.perimee);
+// Ce qui passe devant et se compte « t'attend ». Un projet qui fait valider ses PR y met aussi ses deux gestes, valider et fusionner.
+export const aLui = (b) => attendMoi(b) || VALIDATION && (essayable(b) || decidable(b));
 // Les points bloquants d'une relecture de CETTE version : fusionner quand même se dit, et ils restent dans les points ouverts.
 export const bloquants = (b) => { const r = b.pr && b.pr.relecture; return r && r.a_jour ? num(r.bloquantes) : 0; };
 

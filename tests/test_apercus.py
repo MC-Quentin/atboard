@@ -20,7 +20,7 @@ from unittest import mock
 
 from atboard.apercu import commande, etat, ouverts
 from atboard.machine import autres, releve_github
-from atboard.pr import github
+from atboard.pr import github, rendu
 from atboard.socle import commun, modules, reglages
 from atboard.versions import apercus, lancer
 from tests import OUTIL, lire
@@ -511,7 +511,7 @@ class Page(Machine):
     def setUp(self):
         super().setUp()
         self.poser(modules, "capacites", lambda: frozenset({"apercu"}))
-        self.poser(apercus, "OUVERTS", f"{self.tmp}/ouverts.json")
+        self.poser(rendu, "OUVERTS", f"{self.tmp}/ouverts.json")
 
     def test_choisir_porte_sur_le_commit_exact_et_servi(self):
         self.ouvrir(A)

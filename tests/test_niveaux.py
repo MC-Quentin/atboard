@@ -88,7 +88,7 @@ class Tete(AvecFaux):
         t = time.time()
         attend = {"questions": [{"tache": "tri", "titre": "Trier la liste", "genre": "question", "depuis": t - 3 * 86400, "lien": "https://example.org/#ouvrir=tri", "texte": "Quelle\ncouleur ?"},
                                 {"tache": "x", "titre": "Exporter", "genre": "autorisation", "depuis": t - 1500, "lien": "https://example.org/#ouvrir=x", "texte": "Lancer une commande"}],
-                  "prs": [{"numero": 7, "titre": "Chercher", "depuis": t - 7300, "lien": "https://example.org/pull/7", "a_faire": ["aperçu à regarder"]}]}  # fmt: skip
+                  "prs": [{"numero": 7, "titre": "Chercher", "depuis": t - 7300, "lien": "https://example.org/pull/7", "a_faire": ["aperçu conseillé"]}]}  # fmt: skip
         self.brancher(lambda moment, depuis: [{"texte": "- **Stock** à relire", "attend": True, "lien": "https://example.org/stock"}, {"texte": "12 visites hier"}])
         niveaux.signaler("fusion", "✅ PR #5 fusionnée")
         niveaux.signaler("relecture", "🔎 PR #7 : rien à signaler")
@@ -98,7 +98,7 @@ class Tete(AvecFaux):
             "**Ce qui t'attend**",
             "- **Trier la liste** demande, depuis 3 jours : Quelle couleur ? ([ouvrir](<https://example.org/#ouvrir=tri>))",
             "- **Exporter** attend ton autorisation, depuis 25 min : Lancer une commande ([ouvrir](<https://example.org/#ouvrir=x>))",
-            "- #7 **Chercher** prête à décider, depuis 2 h, aperçu à regarder ([ouvrir](<https://example.org/pull/7>))",
+            "- #7 **Chercher** prête à décider, depuis 2 h, aperçu conseillé ([ouvrir](<https://example.org/pull/7>))",
             "- **Stock** à relire ([ouvrir](<https://example.org/stock>))",
             "**À savoir**", "- 12 visites hier",
             "**Depuis le dernier point**", "PR fusionnées ou fermées :", "- ✅ PR #5 fusionnée", "- ✅ PR #6 fusionnée", "Relectures rendues :", "- 🔎 PR #7 : rien à signaler",

@@ -219,11 +219,21 @@ voir [modules.md](modules.md).
   page, le service refuse la demande (`POST /__versions/poser`), et la consigne des agents ne propose plus de commit
   sans PR. Une question se répond toujours sans commit, et « Terminer » reste. Ce n'est pas la protection de `main` :
   celle-là se règle sur GitHub.
+- `validation` (défaut `false`) : `true`, tu essaies une PR **avant** sa CI. L'agent la laisse en brouillon ; quand son travail est fini, la
+  carte dit « À essayer », et « Valider » passe en prête la version que tu as vue : la CI part, une fois. « Fusionner » reste ton second
+  geste. Trois choses à savoir avant de l'allumer :
+  - la CI du projet doit sauter les brouillons et partir quand la PR devient prête. Dans GitHub Actions : `ready_for_review` dans les `types`
+    de `pull_request`, et `if: github.event_name == 'push' || !github.event.pull_request.draft` sur ses travaux ;
+  - relance l'installation après avoir changé ce réglage : elle ajoute au crochet git `pre-push` du dépôt ce qui remet en brouillon une PR
+    validée, juste avant la poussée d'un changement. Si le dépôt a déjà ses propres crochets, l'outil n'y touche pas et le dit : seule la
+    consigne de l'agent en tient alors lieu ;
+  - `site`, plus bas, dit ce que tu regardes. Sans lui, corriger une CI en échec ne redemande jamais ta validation.
 - `risque_etiquete` (défaut `false`) : `true` si la CI du projet pose sur chaque PR une étiquette `risque:faible`,
   `risque:moyen` ou `risque:eleve` ; la fusion l'attend alors. `false` : toute PR vaut `risque_defaut`.
 - `risque_defaut` (défaut `"moyen"`) : `faible`, `moyen` ou `eleve`.
 - `site` (défaut vide) : ce qui se **voit** dans l'aperçu. Une expression régulière sur les chemins des fichiers, lue
-  depuis le début du chemin : `"(app/|packages/)"`. Vide : le projet n'a pas de site.
+  depuis le début du chemin : `"(app/|packages/)"`. Quand une PR y touche, la page conseille de regarder son aperçu, sans
+  jamais l'exiger. Vide : le projet n'a pas de site.
 - `sans_rendu` (défaut `'(\.md$|\.(test|spec)\.[cm]?[jt]sx?$|/__tests__/)'`) : parmi eux, ce qui ne change aucun
   rendu.
 - `hors_apercu` (défaut `{}`) : les dossiers de tête que l'aperçu ne lance pas, et le nom qu'on leur donne :
@@ -342,7 +352,7 @@ Facultatif. Sans salon ni jeton, rien n'est publié et rien n'échoue. Le détai
 
   | Genre | Quand | Défaut |
   | --- | --- | --- |
-  | `decision` | une PR est prête à décider : la page te propose « Fusionner » | `maintenant` |
+  | `decision` | une PR est prête à décider : la page te propose « Fusionner », ou « Valider » avec `[pr] validation` | `maintenant` |
   | `question` | un agent te pose une question, ou demande une autorisation | `maintenant` |
   | `fusion` | une PR est fusionnée, ou fermée | `point` |
   | `relecture` | une relecture est rendue | `point` |

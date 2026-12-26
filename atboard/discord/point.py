@@ -91,7 +91,7 @@ def ce_qui_attend(attend, maintenant):
         quoi = "demande" if q["genre"] == "question" else "attend ton autorisation"
         out.append(_avec_lien(f"**{q['titre']}** {quoi}, depuis {duree(maintenant - q['depuis'])} : {commun.court(' '.join(q['texte'].split()), 200) or 'à lire dans la conversation'}", q["lien"]))
     for p in attend["prs"] if voulu("decision") else ():
-        out.append(_avec_lien(f"#{p['numero']} **{p['titre']}** prête à décider, depuis {duree(maintenant - p['depuis'])}" + "".join(f", {x}" for x in p["a_faire"]), p["lien"]))
+        out.append(_avec_lien(f"#{p['numero']} **{p['titre']}** {'à essayer' if p.get('essai') else 'prête à décider'}, depuis {duree(maintenant - p['depuis'])}" + "".join(f", {x}" for x in p["a_faire"]), p["lien"]))
     return out
 
 
