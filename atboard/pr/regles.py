@@ -135,12 +135,13 @@ def merge_requirements(risk, files, vu=None):
 
     `rendu`, l'aperçu ouvert et regardé : dès que le code du site change, sauf s'il est déclaré que rien ne se voit (`vu` :
     pr/rendu.py ; absent, on suppose que ça se voit, si le projet a un site), et seulement si le projet sait servir un aperçu
-    (`a_un_apercu`) : sans lui, {site, invisible, ecartee} se disent encore, rien n'en est exigé. `accord` : risque élevé
+    (`a_un_apercu`) : sans lui, {site, invisible, ecartee} se disent encore, rien n'en est exigé. Regardé avant de valider la PR
+    (`essaye`), il ne se redemande pas. `accord` : risque élevé
     toujours, risque moyen pour ce que l'aperçu ne montre pas (`reglages.HORS_APERCU` : les dossiers de tête qu'il ne lance
     pas, et leur nom)."""
     vu = vu or {"site": a_un_site(), "invisible": None, "ecartee": None}
     hors = sorted({reglages.HORS_APERCU[f.split("/")[0]] for f in files or [] if f.split("/")[0] in reglages.HORS_APERCU})
-    return {"rendu": risk != "faible" and vu["site"] and not vu["invisible"] and a_un_apercu(),
+    return {"rendu": risk != "faible" and vu["site"] and not vu["invisible"] and not vu.get("essaye") and a_un_apercu(),
             "accord": risk == "eleve" or risk == "moyen" and (bool(hors) or files is None), "hors": hors, "installe": installe(files), **vu}  # fmt: skip
 
 

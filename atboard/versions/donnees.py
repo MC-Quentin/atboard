@@ -87,6 +87,7 @@ def build_data():
                 by_branch[name] = pr
 
     branches, pretes = [], []
+    siennes = [(t["nom"], branche, t.get("session"), t.get("conversation")) for branche, t in wts.items()]
     tips = [main_sha]
     for name, entry in refs.items():
         local, distant = entry.get("local"), entry.get("distant")
@@ -140,11 +141,14 @@ def build_data():
         a_decider = decider.prete((summary or {}).get("fusionnable"), a_pousser, tache.get("session"), tache.get("conversation"))
         if a_decider:
             pretes.append(decider.fiche(pr, tache.get("nom")))
+        a_essayer = bool(summary and summary["brouillon"] and not stale and not decider.pas_a_essayer(pr, siennes))
+        if a_essayer:
+            pretes.append({**decider.fiche(pr, tache["nom"]), "essai": True})
         item = {
             "nom": name, "tete": head[:12], "perimee": stale, "date": entry["date"], "type": kind,
             "avance": ahead, "retard": behind,
             "locale": bool(local), "poussee": bool(distant),
-            "non_poussee": bool(a_pousser and pushed), "a_pousser": a_pousser, "a_decider": a_decider,
+            "non_poussee": bool(a_pousser and pushed), "a_pousser": a_pousser, "a_decider": a_decider, "a_essayer": a_essayer,
             "pr": summary, "tache": wts.get(name), "compte": cartes.compte_de(name, pr, wts.get(name)),
         }  # fmt: skip
         modules.appeler("carte", item, name, wts.get(name))

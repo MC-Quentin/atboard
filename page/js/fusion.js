@@ -25,6 +25,7 @@ export function openMerge(name, tete) {
     <ul class="checks">
       <li>CI<b style="color:var(--ok)">✓</b></li>
       <li>Relecture<b style="color:${r.a_jour ? 'var(--ok)' : left ? 'var(--wait)' : 'var(--muted)'}">${!p.relecture ? 'non demandée' : !r.a_jour ? `version précédente${num(r.bloquantes) ? ` · ${num(r.bloquantes)} bloquant${num(r.bloquantes) > 1 ? 's' : ''}${left ? '' : ', corrigés'}` : ''}` : num(r.importantes) ? plural(num(r.importantes), 'importante') : '✓'}</b></li>
+      ${p.validee ? `<li>Validée<b style="color:var(--${p.validee === p.tete || need.essaye ? 'ok' : 'wait'})">${p.validee === p.tete ? '✓' : need.essaye ? 'rendu inchangé depuis' : 'sur une version précédente'}</b></li>` : ''}
       ${need.site || !APERCU ? '' : '<li>Site<b style="color:var(--muted)">inchangé</b></li>'}
       ${voit ? `<li><span>Se voit</span><b class="dit" style="color:var(--${voit.compte ? 'text' : 'wait'})">${esc(voit.texte)}</b></li>` : ''}
       ${APERCU && (need.rendu || prev) ? `<li>Aperçu ouvert<b style="color:${prev ? 'var(--ok)' : 'var(--muted)'}">${prev ? '✓' : '—'}</b></li>` : ''}

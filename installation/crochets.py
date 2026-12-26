@@ -2,7 +2,8 @@
 
     .claude/settings.json    WorktreeCreate, WorktreeRemove : une session de Claude Code qui demande un worktree (l'app
                              Claude, `atboard tache`) le reçoit de l'outil (atboard/taches/worktrees.py)
-    <git>/hooks/pre-push     le worktree d'une tâche ne pousse jamais `main` (installation/pre-push)
+    <git>/hooks/pre-push     le worktree d'une tâche ne pousse jamais `main` (installation/pre-push) ; avec `[pr] validation`, un
+                             changement poussé sur une PR validée la remet d'abord en brouillon (atboard/pr/pousser.py)
 
 `.claude/settings.json` est-il un fichier VERSIONNÉ du projet ? L'outil n'y touche pas : y écrire les chemins de cette
 machine arrêterait l'arbre principal à la première fusion qui le modifie. Les crochets vont alors dans
@@ -138,17 +139,20 @@ def garde_fou_pose(m):
 
 def _pre_push(m):
     """(chemin, texte, droits) du garde-fou, ou None s'il ne se pose pas, et pourquoi."""
+    sans = " ; une PR validée ne reviendra en brouillon, avant un changement, que si l'agent y pense" if reglages.VALIDATION else ""
     ailleurs = _git(m, "config", "--get", "core.hooksPath")
     if ailleurs:
-        return None, [f"le dépôt range ses crochets git ailleurs (core.hooksPath = {ailleurs}) : le garde-fou « pre-push » n'est pas posé"]
+        return None, [f"le dépôt range ses crochets git ailleurs (core.hooksPath = {ailleurs}) : le garde-fou « pre-push » n'est pas posé{sans}"]
     chemin = _chemin_pre_push(m)
     en_place = m.lire(chemin)
     if en_place is not None and MARQUE not in en_place:
-        return None, [f"un autre crochet est déjà là ({chemin}) : il est gardé, et le garde-fou « pre-push » n'est pas posé"]
+        return None, [f"un autre crochet est déjà là ({chemin}) : il est gardé, et le garde-fou « pre-push » n'est pas posé{sans}"]
     with open(f"{ICI}/pre-push", encoding="utf-8") as f:
         texte = f.read()
     if reglages.TOUJOURS_PR:  # l'agent qui le lit n'a que sa PR à attendre
         texte = texte.replace("la pose sur main depuis la page, ou fusionne sa PR", "fusionne sa PR")
+    if reglages.VALIDATION:  # un changement poussé sur une PR validée la remet d'abord en brouillon (atboard/pr/pousser.py) ; rien n'y arrête la poussée
+        texte = texte.replace("\tfi\ndone\n", f'\tfi\n\t{commande("hook-pousser")} "$remote_ref" "$_remote_sha" "$_local_sha" </dev/null || :\ndone\n')
     return (chemin, texte, 0o755), []
 
 

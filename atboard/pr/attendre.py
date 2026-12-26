@@ -19,6 +19,8 @@ def dire_rendu(pr):
         return "Aperçu : pas demandé, rien du site ne change."
     if vu["invisible"]:
         return f"Aperçu : pas demandé, tu as déclaré que rien ne se voit ({vu['invisible']})."
+    if vu.get("essaye"):
+        return "Aperçu : pas redemandé, le propriétaire l'a regardé avant de valider la PR."
     pourquoi = f" ; ta déclaration ne compte pas : {vu['ecartee']}" if vu["ecartee"] else ""
     return (f"Aperçu : demandé au propriétaire, le code du site change ({rendu.site_change(commit) if commit else '?'}){pourquoi}. "
             f'Si vraiment rien ne se voit : `{commun.commande()} se-voit non "<raison>"`.')  # fmt: skip
@@ -38,6 +40,9 @@ def cmd_pr_attendre(argv):
             pr = json.loads(commun.run(view, cwd=os.getcwd(), timeout=60))
         except (RuntimeError, ValueError) as exc:
             commun.die(f"PR introuvable pour cette branche ({exc}). Pousse ta branche et ouvre la PR (gh pr create).", 2)
+        if pr["isDraft"] and reglages.VALIDATION:
+            commun.die(f"PR #{pr['number']} en brouillon : sa CI passera quand le propriétaire l'aura essayée et validée. Travail fini, vérifié et poussé : "
+                       "dis-lui quoi essayer et arrête-toi. Ne lance pas `gh pr ready`.", 2)  # fmt: skip
         if pr["isDraft"]:
             commun.die(f"PR #{pr['number']} en brouillon : pas de CI. `gh pr ready {pr['number']}` quand elle est FINIE (une fois).", 2)
         ci = regles.ci_summary(pr)
@@ -81,4 +86,7 @@ def cmd_pr_attendre(argv):
           f"(`{commun.commande()} corrige {pr['number']} <réf>…`, `--en-cours` en les commençant) ; s'il en reste "
           "après deux tours de relecture, arrête-toi et résume au propriétaire ce qui reste, sans boucler : un point ouvert "
           "n'empêche pas de livrer, il reste dans la liste des points ouverts de la page.")
+    if reglages.VALIDATION:
+        print(f"La CI se corrige sur la PR prête. Si ta correction change ce que le propriétaire a essayé, remets d'abord la PR en brouillon (`gh pr ready {pr['number']} --undo`), "
+              "pousse, dis-lui quoi essayer et arrête-toi.")  # fmt: skip
     return 0 if ci == "CI ✓" and not blocking else 1

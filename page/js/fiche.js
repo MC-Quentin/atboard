@@ -2,7 +2,7 @@
 import { voirButton } from './apercu.js';
 import { L, mise, quitterMise } from './arbre.js';
 import { $, esc, num, unfail } from './base.js';
-import { aFaire, attentesDe, branchByName, canWrite, convOf, etatApercu, mergeable, openOf, pointsOf, posable, proprio, provisoires, sessionLive, terminable, urlOf, warmChip } from './branches.js';
+import { aFaire, attentesDe, aVoirDabord, branchByName, canWrite, convOf, essayable, etatApercu, mergeable, openOf, pointsOf, posable, proprio, provisoires, sessionLive, terminable, urlOf, warmChip } from './branches.js';
 import { agentChip, branchChips, ficheMeta } from './cartes.js';
 import { consoHtml } from './conso.js';
 import { convTimer, loadConv, renderConv } from './conversation.js';
@@ -135,7 +135,7 @@ function tabsOf(b) {
   if (b === provisoires[b.nom]) return [['conversation', 'Conversation', '']]; // ni commit ni PR encore
   const tabs = [], pts = openOf(b).length, p = b.pr;
   if (proprio() && b.tache) tabs.push(['conversation', 'Conversation', '']);
-  if (p && p.etat === 'OPEN' && (!p.brouillon || p.relecture) || pointsOf(b).length) tabs.push(['points', 'Points', pts || '']);
+  if (p && p.etat === 'OPEN' && (!p.brouillon || p.relecture || b.a_essayer) || pointsOf(b).length) tabs.push(['points', 'Points', pts || '']);
   if (capturesOf(b).length) tabs.push(['images', 'Images', capturesOf(b).length]);
   tabs.push(['details', 'Détails', '']);
   return tabs;
@@ -151,6 +151,7 @@ export function openBranch(name, onglet) {
   renderFiche();
 }
 
+const A_ESSAYER = '<span class="chip wait">À essayer</span>';
 const DEMARRE = '<span class="chip ok live"><span class="dot"></span>Démarre</span>';
 
 export function renderFiche(refresh) {
@@ -162,7 +163,7 @@ export function renderFiche(refresh) {
   $('.sheet').classList.toggle('neuve', !!b.neuve);
   $('.sheet').classList.toggle('sous', !!F.sous && F.onglet === 'conversation');
   if (b.neuve) teteNeuve(b);
-  else $('#sheet-head').innerHTML = `<div class="kicker">${ficheMeta(b)}</div><h3 id="sheet-title">${esc(titleOf(b))}</h3><div class="chips">${departDe(b) ? DEMARRE : F.onglet === 'conversation' ? agentChip(b) + warmChip(b) + (canWrite(b) ? '' : modelChip(b)) : branchChips(b) + (b.type === 'active' ? modelChip(b) : '')}</div>`;
+  else $('#sheet-head').innerHTML = `<div class="kicker">${ficheMeta(b)}</div><h3 id="sheet-title">${esc(titleOf(b))}</h3><div class="chips">${b.a_essayer ? A_ESSAYER : ''}${departDe(b) ? DEMARRE : F.onglet === 'conversation' ? agentChip(b) + warmChip(b) + (canWrite(b) ? '' : modelChip(b)) : branchChips(b) + (b.type === 'active' ? modelChip(b) : '')}</div>`;
   if (!b.neuve) $('#sheet-tabs').innerHTML = tabs.length < 2 ? '' : `<div class="seg" role="group" aria-label="Fiche">${tabs.map(([id, label, n]) =>
     `<button aria-pressed="${id === F.onglet}" data-onglet="${id}">${label}${n ? `<small>${n}</small>` : ''}</button>`).join('')}</div>`;
   F.sig = ficheSig(b);
@@ -177,7 +178,7 @@ export function renderFiche(refresh) {
 }
 
 // Les données se rafraîchissent toutes les 30 s : la fiche ouverte ne se redessine que si elle change.
-const ficheSig = (b) => JSON.stringify([b.tete, b.pr, sessionLive(b), canWrite(b), convOf(b) && [convOf(b).etat, convOf(b).detail, convOf(b).question, convOf(b).nb_sous_agents, attentesDe(b).map((x) => [x.id, x.genre])], F.onglet, tabsOf(b), capturesOf(b), F.onglet === 'details' && b.tache && b.tache.jetons, !!departDe(b), b.neuve && D.agents, etatApercu(b.tete || '-')]);
+const ficheSig = (b) => JSON.stringify([b.tete, b.pr, b.a_essayer, sessionLive(b), canWrite(b), convOf(b) && [convOf(b).etat, convOf(b).detail, convOf(b).question, convOf(b).nb_sous_agents, attentesDe(b).map((x) => [x.id, x.genre])], F.onglet, tabsOf(b), capturesOf(b), F.onglet === 'details' && b.tache && b.tache.jetons, !!departDe(b), b.neuve && D.agents, etatApercu(b.tete || '-')]);
 
 export function refreshFiche() {
   for (const [nom, p] of Object.entries(provisoires)) if (!p.neuve && D.branches.some((x) => x.tache && x.tache.nom === p.tache.nom)) delete provisoires[nom];
@@ -200,9 +201,10 @@ export function refreshFiche() {
 function renderDetails(b) {
   const p = b.pr, url = urlOf(b), acts = [];
   if (mergeable(b)) acts.push(`<button class="btn" data-merge="${esc(b.nom)}" data-tete="${esc(p.tete)}">${ICON.merge}Fusionner</button>`);
+  if (essayable(b)) acts.push(`<button class="btn ${aVoirDabord(b) ? 'sec' : ''}" data-valider="${esc(b.nom)}" data-tete="${esc(p.tete)}">${ICON.check}Valider</button>`);
   if (posable(b)) acts.push(`<button class="btn" data-poser="${esc(b.nom)}" data-tete="${esc(b.tete)}">${ICON.merge}Poser sur main</button>`);
   if (terminable(b)) acts.push(`<button class="btn sec" data-terminer="${esc(b.nom)}">Terminer</button>`);
-  if (b.avance && !b.perimee) acts.push(mergeable(b) ? voirButton(b.tete, 'Voir').replace('class="btn"', 'class="btn sec"') : voirButton(b.tete, 'Voir'));
+  if (b.avance && !b.perimee) acts.push(mergeable(b) || essayable(b) ? voirButton(b.tete, 'Voir').replace('class="btn"', 'class="btn sec"') : voirButton(b.tete, 'Voir'));
   if (url) acts.push(extLink(url, 'App Claude', ICON.chat));
   if (b.avance) acts.push(`<button class="btn sec" data-mise="${esc(p && p.etat === 'OPEN' ? 'pr:' + num(p.numero) : 'branche:' + b.nom)}">${ICON.graphe}Commits</button>`);
   if (p) acts.push(extLink(p.url, 'PR'), extLink(p.url + '/files', 'Différences'));

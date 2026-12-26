@@ -170,6 +170,13 @@ def renoncer(name, raison):
 commande = commun.commande  # la commande de l'outil, telle qu'un agent doit l'écrire
 
 
+# Si le projet valide ses PR (`[pr] validation`), l'agent s'arrête au brouillon. Le crochet `pre-push` y remet de lui-même une PR validée qu'un
+# changement touche (pr/pousser.py) ; là où il n'est pas posé, cette consigne seule le demande.
+BROUILLON = ("Une PR en brouillon le reste : travail fini, vérifié et poussé, dis au propriétaire quoi essayer et arrête-toi, sans gh pr ready. C'est lui "
+             "qui la valide, et sa CI passe alors, une seule fois. S'il redemande un changement sur une PR qu'il a validée, remets-la en brouillon avant de "
+             "pousser (gh pr ready --undo) ; pour une question, un conflit avec main ou une CI à corriger, non.")  # fmt: skip
+
+
 # Jusqu'où va une tâche : l'agent en décide si le propriétaire ne l'a pas dit. Une PR à chaque conversation ferait payer une CI et une
 # fusion à une simple question.
 def _niveaux():
@@ -177,10 +184,11 @@ def _niveaux():
     code = ("Du code, même un petit changement : toujours" if reglages.TOUJOURS_PR else
             "Un petit changement sûr : un commit sur ta branche, poussé (git push -u origin HEAD), sans PR ; le propriétaire le pose sur "
             "main depuis la page. Un changement plus gros ou risqué :")  # fmt: skip
+    pr = (f"en brouillon (gh pr create --draft). {BROUILLON}" if reglages.VALIDATION else
+          f"(gh pr create --draft tant que ce n'est pas fini, gh pr ready ensuite), puis attends sa CI ({commande()} pr-attendre).")  # fmt: skip
     return (
         "Si le propriétaire ne dit pas jusqu'où aller, choisis le plus léger qui convient. Une question, une analyse : réponds ici, sans commit "
-        f"ni PR. {code} une PR (gh pr create --draft tant que ce n'est pas fini, gh pr ready "
-        f"ensuite), puis attends sa CI ({commande()} pr-attendre). S'il complète une PR déjà ouverte, rejoins-la avant de rien changer "
+        f"ni PR. {code} une PR {pr} S'il complète une PR déjà ouverte, rejoins-la avant de rien changer "
         f"({commande()} rejoindre <numéro>) au lieu d'en ouvrir une autre."
     )
 
@@ -217,6 +225,8 @@ def contexte(name, branch, pr, path, titre="", rejointe=None):
         suite = f"Cette PR est celle d'une autre tâche, à laquelle tu contribues : pousse par git push origin HEAD:{rejointe['branche']}, jamais sur main"
     else:
         suite = f"{_niveaux()} Rien ne va sur main par toi"
+    if numero and reglages.VALIDATION:
+        suite = f"{BROUILLON} {suite}"
     return (f"Tu reprends la tâche « {name} » ({where}), dans son worktree {path}. Commence par voir où elle en est : {look}. "
             f"{suite} ; le propriétaire fusionne, et les règles que le projet se donne passent avant celles-ci.")  # fmt: skip
 

@@ -14,7 +14,7 @@ import subprocess
 import time
 
 from atboard.captures import images
-from atboard.pr import commentaires, github, regles
+from atboard.pr import commentaires, github, regles, validation
 from atboard.socle import cache, commun, depot, reglages
 
 # {commit: {"non": la raison, "t": date}} ; "non" vide : la déclaration est reprise.
@@ -113,12 +113,15 @@ def montre(branche):
 
 def examiner(pr, commit):
     """{site, invisible, ecartee} : le code du site change-t-il ; la raison, valable, pour laquelle rien ne se voit ; sinon
-    pourquoi une déclaration ne compte pas. `commit` : la tête de la PR, présente ici (None : inconnue)."""
+    pourquoi une déclaration ne compte pas. `essaye`, si c'est le cas : il l'a regardé avant de valider la PR. `commit` : la tête de la
+    PR, présente ici (None : inconnue)."""
     vu = {"site": regles.a_un_site(), "invisible": None, "ecartee": None}
     if not commit or not vu["site"]:
         return vu
     if site_change(commit) is None:
         return {**vu, "site": False}
+    if essaye(pr, commit):
+        vu["essaye"] = True
     dite = declaration(commit)
     if not dite:
         return vu
@@ -131,6 +134,13 @@ def examiner(pr, commit):
         commun.dire(f"captures de la PR #{pr.get('number')} : {type(exc).__name__}")
         return {**vu, "ecartee": "captures illisibles"}
     return {**vu, "ecartee": f"les captures montrent «\u00a0{vues[0]}\u00a0»"} if vues else {**vu, "invisible": raison}
+
+
+def essaye(pr, commit):
+    """Le propriétaire avait ouvert l'aperçu de la version qu'il a validée, et ce qui s'en voit n'a pas changé depuis (une CI corrigée, main
+    reprise dans la branche)."""
+    validee = validation.de(pr.get("number"))
+    return bool(validee.get("vu")) and cache.cached(f"site:{validee['sha']}:{commit}", 300, lambda: tient(validee["sha"], commit))
 
 
 def a_faire(pr):

@@ -142,6 +142,7 @@ titre de la colonne dit combien.
 | « Attend ses sous-agents », « Attend une commande » | il attend la fin de ce qu'il a lancé |
 | « Attend ta réponse », « Attend ton autorisation » | il t'attend : la carte montre sa demande, et « Répondre » ouvre la conversation |
 | « Agent disponible » | il a fini son tour |
+| « À essayer » | avec `[pr] validation` : sa PR t'attend en brouillon, [à essayer puis à valider](#la-pr-la-ci-la-fusion) avant sa CI |
 | « En veille » | rien ne s'y passait depuis douze heures : sa session s'est fermée pour rendre sa mémoire ; lui écrire la rouvre |
 | « Agent arrêté » | sa session est fermée ; lui écrire la rouvre |
 | « Agent ailleurs » | la branche n'a pas de worktree sur cette machine : elle vient d'ailleurs |
@@ -277,6 +278,26 @@ ce réglage, une PR prête qui n'a encore aucun contrôle passe pour verte.
 Une CI se paie en temps de calcul : une fois par version d'une PR prête, puis une fois sur `main`, suffit. Dans GitHub Actions, limite
 `push` à `branches: [main]` (sinon chaque poussée sur une PR la lance deux fois) et saute les brouillons
 (`if: github.event_name == 'push' || !github.event.pull_request.draft`).
+
+**Essayer avant la CI.** Avec `[pr] validation = true`, l'ordre change : tu essaies, tu valides, la CI passe une fois, tu fusionnes. Une
+version que tu fais reprendre ne coûte alors aucune CI. Ce qu'il faut régler d'abord : [docs/reglages.md](docs/reglages.md), `[pr]`.
+
+1. L'agent laisse sa PR en brouillon et te dit quoi regarder. Quand il a fini son tour, que tout est commité et poussé, la carte dit
+   « À essayer », passe devant, et Discord sonne une fois pour cette version.
+2. Il manque quelque chose : écris-le. Tu peux aussi demander une relecture dès maintenant, onglet « Points » : ses corrections se feront
+   avant la CI.
+3. C'est bon : « Valider ». La fiche redit de quelle version il s'agit, et refuse si l'agent a poussé depuis. La PR passe en prête, sa CI
+   part. En commande : `atboard valider 12` montre la version à essayer, `atboard valider 12 <commit>` la valide.
+4. CI verte : « Fusionner », comme toujours. L'aperçu que tu as ouvert avant de valider n'est pas redemandé ; l'accord d'un risque élevé, si.
+
+Après ta validation :
+
+| Ce qui arrive | Ce que devient la PR |
+| --- | --- |
+| la CI échoue | l'agent en est averti une fois et corrige sur la PR prête ; elle ne revient à toi que si le code du site change |
+| tu demandes un changement | elle revient en brouillon juste avant que l'agent le pousse : aucune CI ne part, et tu l'essaies de nouveau |
+| tu poses une question | rien : l'agent répond, la PR reste prête |
+| `main` a avancé, avec ou sans conflit | elle reste prête : reprendre `main` ne demande pas de nouvelle validation |
 
 **Le risque.** Si ta CI pose une étiquette `risque:faible`, `risque:moyen` ou `risque:eleve` (`[pr] risque_etiquete`),
 la carte la montre et la fusion l'attend. Sinon toute PR vaut `[pr] risque_defaut`.

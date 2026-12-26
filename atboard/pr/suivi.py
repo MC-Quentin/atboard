@@ -17,7 +17,8 @@
    suit une autre ne lit que les changements depuis la précédente, et reprend ses remarques (résolue / toujours
    ouverte). Un seul commentaire par PR, mis à jour ; étiquette relecture:bloquant ou relecture:ok ; résumé dans le
    salon « taches ». Quota épuisé : le relecteur est mis en pause jusqu'à sa remise à zéro, UNE alerte.
-3. Conversation d'une tâche dont la PR est fusionnée : fermée dès que son agent attend (`atboard clore`). Celles où rien ne se
+3. Une PR que le propriétaire a validée et dont la CI échoue (`[pr] validation`) : son agent en est averti, une fois (validation.py).
+4. Conversation d'une tâche dont la PR est fusionnée : fermée dès que son agent attend (`atboard clore`). Celles où rien ne se
    passe depuis des heures sont mises en veille (`atboard veille`).
 Le premier tour ne fait que relever l'état (aucune avalanche de messages).
 """
@@ -30,7 +31,7 @@ import sys
 import time
 
 from atboard.discord import annonces, api, niveaux
-from atboard.pr import annoncer, bilan, decider, questions, regles
+from atboard.pr import annoncer, bilan, decider, questions, regles, validation
 from atboard.relecture import demandes
 from atboard.socle import commun, depot, reglages
 
@@ -139,6 +140,39 @@ def a_clore(prs, sessions, taches, maintenant):
     return out
 
 
+def en_unite(unite, *commande):
+    """Une commande `atboard` hors de ce tour, qui ne l'attend pas. Une unité ne reçoit rien de l'environnement de qui la lance : le dossier
+    personnel et les réglages lui sont redits. `$$` : systemd remplacerait `${…}` dans un message."""
+    commun.sh("systemd-run", f"--unit={unite}", "--collect", "--quiet", f"--slice={reglages.SLICE}", f"--setenv=HOME={reglages.DOMICILE}",
+              *([f"--setenv=ATBOARD_CONFIG={reglages.CONFIG}"] if reglages.CONFIG else []),
+              "-p", "Nice=10", "-p", "MemoryMax=300M", sys.executable, ATBOARD, *(a.replace("$", "$$") for a in commande))  # fmt: skip
+
+
+def avertir_des_echecs(prs):
+    """La CI d'une PR validée a échoué : son agent, qui s'était arrêté, la corrige. Une fois par validation : ensuite il attend lui-même la CI
+    de ce qu'il pousse, et une CI qui échoue toujours ne le relance pas sans fin. S'il travaille, au tour suivant."""
+    ratees = [pr for pr in prs if pr["state"] == "OPEN" and not pr["isDraft"] and not pr.get("isCrossRepository") and regles.ci_state(pr) == "echec"
+              and validation.de(pr["number"]) and not validation.de(pr["number"]).get("averti")]  # fmt: skip
+    if not ratees:
+        return
+    try:
+        siennes = {branche: (nom, session, vue) for nom, branche, session, vue in decider.taches() if branche}
+        for pr in ratees:
+            n, (nom, session, vue) = pr["number"], siennes.get(pr["headRefName"], (None, False, None))
+            if not nom or decider.au_travail(session, vue):
+                continue
+            mots = (f"La CI de la PR #{n}, que le propriétaire a essayée et validée, a échoué : {', '.join(c['nom'] or '?' for c in regles.failed_checks(pr))}. "
+                    f"Corrige-la sur cette PR, qui reste prête, pousse et attends sa CI ({commun.commande()} pr-attendre {n}) : il n'a pas à la valider de nouveau. "
+                    f"Seulement si ta correction change ce qu'il a essayé : `gh pr ready {n} --undo` avant de pousser, puis dis-lui quoi essayer.")  # fmt: skip
+            if annonces.ESSAI:
+                print(f"[essai] à « {nom} » : {mots}")
+                continue
+            en_unite(f"{reglages.PREFIXE}-ci-{nom}", "ecrire", nom, f"--consigne={mots}")
+            validation.ajouter(n, averti=pr["headRefOid"])
+    except Exception as exc:  # noqa: BLE001  la relecture qui suit n'en dépend pas
+        print(f"CI en échec à dire à l'agent : {type(exc).__name__} : {exc}", file=sys.stderr)
+
+
 def clore_fusionnees(prs):
     """D'après l'état, pas l'événement : un tour manqué ou un agent resté occupé est repris au tour suivant."""
     try:
@@ -157,10 +191,7 @@ def clore_fusionnees(prs):
             if commun.sh("systemctl", "list-units", "--plain", "--no-legend", "--state=active,activating",
                          f"{unite}.service", f"{unite}-[0-9]*.service", check=False):  # fmt: skip
                 continue
-            # Une unité ne reçoit rien de l'environnement de qui la lance : le dossier personnel et les réglages lui sont redits.
-            commun.sh("systemd-run", f"--unit={unite}", "--collect", "--quiet", f"--slice={reglages.SLICE}", f"--setenv=HOME={reglages.DOMICILE}",
-                      *([f"--setenv=ATBOARD_CONFIG={reglages.CONFIG}"] if reglages.CONFIG else []),
-                      "-p", "Nice=10", "-p", "MemoryMax=300M", sys.executable, ATBOARD, "clore", nom, "--attendre", "1800")  # fmt: skip
+            en_unite(unite, "clore", nom, "--attendre", "1800")
         except Exception as exc:
             print(f"conversation de « {nom} » : {exc}", file=sys.stderr)
 
@@ -190,6 +221,7 @@ def main():
     ce_qui_attend(prs, suivi)
     if not annonces.ESSAI:
         commun.ecrire_json(reglages.SUIVI, suivi)
+    avertir_des_echecs(prs)
     clore_fusionnees(prs)
     mettre_en_veille()  # avant la relecture, qui peut durer 30 min
     demandes.relectures(prs, suivi)
