@@ -1,5 +1,5 @@
-"""L'arbre des branches et la liste de l'historique, côte à côte ou chacun dans sa case ; et les cartes, sans réponses rapides
-(page_arbre.cjs). Leur alignement à l'écran et leur défilement commun ne se vérifient que dans un navigateur.
+"""L'arbre des branches et la liste de l'historique, côte à côte dans la même case ; et les cartes, sans réponses rapides
+(page_arbre.cjs). Leur alignement à l'écran ne se vérifie que dans un navigateur.
 
     python3 -m unittest tests.test_page_arbre
 """
@@ -51,25 +51,26 @@ class Arbre(unittest.TestCase):
         self.assertEqual((vu["cadre"], vu["noeuds"], vu["dessins"]), ("0px", 0, vu["lignes"]))
         self.assertGreater(vu["lignes"], 0)
 
-    def test_sur_un_ordinateur_l_arbre_a_sa_case_et_rien_ne_le_borde(self):
+    def test_sur_un_ordinateur_l_arbre_prend_un_emplacement_au_plus(self):
+        """Trente-huit branches : 542 px de dessin. Un emplacement en fait 456 sur une page de 1392 ; au-delà, l'arbre glisse."""
         vu = self.jouer("ordinateur")
-        self.en_deux_colonnes(vu["colonnes"])
-        self.assertEqual((vu["ou"], vu["colonnes"]["cadre"]), ("arbre", "10px"))  # la liste n'a plus que la marge de son titre
-        self.assertEqual((vu["boutons"], vu["texte"]), (0, ""))  # ni numéro de PR, ni nom : la liste les dit, à la même hauteur
-        self.assertEqual(vu["fonds"], vu["passees"])  # le fond d'une PR passée va d'une case à l'autre
-        self.assertRegex(vu["compte"][0], r"^\d+ commits depuis le ")
-        self.assertNotIn("commits", vu["compte"][1])
+        for case, cadre in (("large", "456px"), ("immense", "542px")):  # sur un très grand écran, juste ce qu'il lui faut
+            with self.subTest(case):
+                self.en_deux_colonnes(vu[case])
+                self.assertEqual((vu[case]["cadre"], vu[case]["dessin"]), (cadre, "542px"))
+        self.assertEqual(vu["ou"], "historique")
+        self.assertRegex(vu["compte"], r"^\d+ commits depuis le ")
 
-    def test_sur_un_ordinateur_la_recherche_garde_le_rond_de_chaque_resultat(self):
-        vu = self.jouer("ordinateur")["recherche"]
-        self.en_deux_colonnes(vu)
-        self.assertGreater(vu["lignes"], 0)
+    def test_dans_une_case_etroite_l_arbre_cede_avant_la_liste(self):
+        """Elle garde 320 px, de quoi lire un titre, et lui au moins quatre branches."""
+        vu = self.jouer("ordinateur")
+        self.assertEqual((vu["etroite"]["cadre"], vu["minuscule"]["cadre"]), ("136px", "66px"))
 
-    def test_la_fenetre_retrecit_et_l_arbre_revient_devant_sa_liste(self):
-        vu = self.jouer("ordinateur")["retour"]
-        self.en_deux_colonnes(vu["colonnes"])
-        self.assertEqual((vu["ou"], vu["colonnes"]["cadre"], vu["colonnes"]["dessin"]), ("historique", "66px", "122px"))
-        self.assertRegex(vu["compte"], r"\d+ commits depuis le ")
+    def test_la_fenetre_retrecit_et_l_arbre_reprend_la_largeur_du_telephone(self):
+        vu = self.jouer("ordinateur")
+        self.assertEqual((vu["recherche"]["cadre"], vu["recherche"]["dessins"]), ("0px", vu["recherche"]["lignes"]))
+        self.en_deux_colonnes(vu["telephone"])
+        self.assertEqual(vu["telephone"]["cadre"], "66px")
 
     def test_les_hauteurs_du_trace_sont_celles_des_styles(self):
         """L'arbre et la liste ne sont alignés que par elles."""

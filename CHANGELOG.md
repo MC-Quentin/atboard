@@ -5,6 +5,9 @@ l'étiquette `vX.Y.Z` que pose la publication d'une version ; le fichier `VERSIO
 
 ## À venir
 
+- Sur un ordinateur, l'arbre des branches revient à gauche de l'historique, dans la même case, comme sur une tablette et un téléphone.
+  Il prend la largeur qu'il lui faut, un tiers de la page au plus, puis glisse de côté ; l'historique occupe les deux tiers à côté des
+  tâches. Agrandir l'arbre dans « Organiser » envoyait la liste dessous : un rangement gardé se corrige seul, sans rien réinitialiser.
 - **Discord ne sonne plus que pour toi, et change de comportement sur toutes les installations.** Trois niveaux, un par genre de message
   (`[discord.niveaux]`). Sonnent : une PR prête à décider, la question ou l'autorisation d'un agent. Vont au prochain point du matin ou
   bilan du soir : une PR fusionnée ou fermée, une relecture rendue, une livraison. Ne se disent plus : une tâche lancée ou reprise, une PR

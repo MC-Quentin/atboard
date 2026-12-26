@@ -150,14 +150,15 @@ Toucher une carte ouvre sa fiche, avec jusqu'à quatre onglets : « Conversation
 entre deux, ses sous-agents), « Points » (ce qu'une relecture ou la CI ont relevé), « Images » (si un module du projet
 en prend) et « Détails ». L'historique montre les commits, les branches et les fusions ; un champ y cherche.
 
-L'historique a deux parties : l'arbre des branches, et la liste des PR et des commits.
+L'historique a deux colonnes : l'arbre des branches à gauche, la liste des PR et des commits à droite.
 
-- Sur un ordinateur, la page a trois colonnes : les tâches, l'arbre, la liste. Un commit est à la même hauteur dans l'arbre et dans
-  la liste, et les deux défilent ensemble. Survoler l'un montre l'autre ; toucher un commit dans l'arbre, c'est toucher sa ligne.
-  Dans une recherche, l'arbre ne garde que le rond de chaque résultat.
-- Sur une tablette et un téléphone, l'arbre est à gauche de la liste, dans la même case.
-- Sur un téléphone, l'arbre montre quatre branches, `main` comprise. S'il y en a d'autres à cette hauteur, « +3 › » le dit en
-  haut de l'arbre : fais-le glisser du doigt, ou touche ce signe. La liste ne bouge pas.
+- Un commit est à la même hauteur des deux côtés, et les deux défilent ensemble. Survoler l'un montre l'autre ; toucher un commit
+  dans l'arbre, c'est toucher sa ligne.
+- L'arbre prend la largeur qu'il lui faut, jusqu'à une limite : quatre branches sur un téléphone, `main` comprise ; la moitié de la
+  case sur une tablette ; un tiers de la page sur un ordinateur, moins si la case est étroite.
+- S'il y a d'autres branches à cette hauteur, « +3 › » le dit en haut de l'arbre : fais-le glisser de côté, ou touche ce signe. La
+  liste ne bouge pas.
+- Pendant une recherche, l'arbre laisse sa place aux résultats, chacun avec son rond.
 - Toucher la ligne d'une PR passée déplie ses commits ; la toucher de nouveau les range.
 
 Depuis un terminal :
@@ -397,8 +398,8 @@ remise à zéro. Ton projet ajoute ses propres consignes de relecture par `[rele
 ## Organiser la page
 
 La page est une grille, sur toute la largeur de l'écran : quatre colonnes sur un téléphone, huit sur une tablette, douze sur un
-ordinateur. La bande des visualisations, `main`, Atboard, l'aperçu, les tâches en cours et l'historique y ont leur case, et sur un
-ordinateur l'arbre a la sienne. Une petite (P) prend une colonne, une moyenne (M) deux, une grande (G) quatre, une très grande (XL)
+ordinateur. La bande des visualisations, `main`, Atboard, l'aperçu, les tâches en cours et l'historique, avec son arbre, y ont leur
+case. Une petite (P) prend une colonne, une moyenne (M) deux, une grande (G) quatre, une très grande (XL)
 huit, et XXL toute la largeur ; sa hauteur suit ce qu'elle montre.
 
 « Réglages », « Comptes », puis « Organiser », en bas :

@@ -2,7 +2,6 @@
 //
 // Ajouter un widget : sa <section class="widget"> dans index.html et sa ligne dans WIDGETS. Il écrit dans son `.corps` ; vide, sa
 // case disparaît. Il s'adapte à la largeur de SA case (`@container widget`), jamais à celle de l'écran.
-import { logerArbre } from './arbre.js';
 import { $, esc, toast } from './base.js';
 import { OUTIL, cle } from './reglages.js';
 
@@ -18,32 +17,35 @@ const WIDGETS = {
   outil: ['Atboard', 'mgx', 'mgm'],
   apercu: ['Aperçu', 'gxt', 'gxt'],
   encours: ['En cours', 'gx', 'gxg'],
-  arbre: ['Arbre', 'mgx', 'gxg'], // sur un ordinateur ; ailleurs il est dans l'historique, et sa case, vide, ne se voit pas
-  historique: ['Historique', 'gx', 'gxg']
+  historique: ['Historique', 'gx', 'gxx'] // avec l'arbre à sa gauche : à côté des tâches, sur un ordinateur, il lui faut deux blocs
 };
-const LONGS = ['encours', 'arbre', 'historique']; // des listes, qui défilent dans leur case quand l'écran est grand
-const AVANT = { apercu: 'x', encours: 'x' }; // leur taille d'origine sur un ordinateur quand l'arbre n'avait pas sa case
+const LONGS = ['encours', 'historique']; // des listes, qui défilent dans leur case quand l'écran est grand
+const AVANT = { apercu: 'x', encours: 'x' }; // leur taille d'origine sur un ordinateur, dans les premières versions
 const LIGNE = 36, ECART = 12, MINI = 8, BANDE = 2; // celles de grille.css, en pixels ; sous MINI lignes, une liste ne se lit plus ; ce que prend la bande
 const MARGE = 20; // sous la dernière case, quand la page tient dans l'écran
 
 const ecran = () => (window.innerWidth >= 1024 ? 'ordinateur' : window.innerWidth >= 640 ? 'tablette' : 'telephone');
 const caseDe = (id) => $(`[data-widget="${id}"]`);
 const montree = (w) => !!$('.corps', w).firstChild;
+export const emplacement = () => Math.floor((($('#grille').clientWidth + ECART) * BLOC) / ECRANS[ici]) - ECART; // la largeur d'un bloc, en pixels
 const taillesDe = (id, e) => [...WIDGETS[id][1]].filter((t) => TAILLES[t][0] <= ECRANS[e]); // celles qui tiennent sur cet écran
 
 // ── Le rangement : [[widget, taille], …] dans l'ordre, un par écran, gardé dans ce navigateur ─────────────────────────────────
 const gardes = () => { try { return JSON.parse(localStorage.getItem(cle('widgets'))) || {}; } catch { return {}; } };
 
 function planDe(e) {
-  const plan = [], garde = gardes()[e], noms = Object.keys(WIDGETS);
-  for (const x of Array.isArray(garde) ? garde : []) { // un widget retiré depuis, une taille qu'il n'a plus : écartés
+  const plan = [], lu = gardes()[e], garde = Array.isArray(lu) ? lu : [], noms = Object.keys(WIDGETS), a = (id) => plan.find((x) => x[0] === id);
+  for (const x of garde) { // un widget retiré depuis, une taille qu'il n'a plus : écartés
     if (Array.isArray(x) && Object.hasOwn(WIDGETS, x[0]) && taillesDe(x[0], e).includes(x[1]) && !plan.some(([id]) => id === x[0])) plan.push([x[0], x[1]]);
   }
-  // Un rangement d'avant la case de l'arbre : ce qui avait sa taille d'origine prend la nouvelle, sinon l'arbre irait sous les tâches.
-  if (e === 'ordinateur' && plan.length && !plan.some(([id]) => id === 'arbre')) plan.forEach((x) => { if (AVANT[x[0]] === x[1]) x[1] = WIDGETS[x[0]][2][2]; });
+  // Un rangement d'avant : l'arbre y avait sa case ou, plus tôt (pas de bande), les tâches deux tiers de l'écran.
+  const aPart = garde.some((x) => Array.isArray(x) && x[0] === 'arbre'), ancien = e === 'ordinateur' && plan.length && (aPart || !a('bandeau'));
+  if (ancien && !aPart) plan.forEach((x) => { if (AVANT[x[0]] === x[1]) x[1] = WIDGETS[x[0]][2][2]; });
   noms.forEach((id, i) => { // un widget plus récent que ce rangement : après celui qui le précède d'origine
-    if (!plan.some((x) => x[0] === id)) plan.splice(i ? plan.findIndex((x) => x[0] === noms[i - 1]) + 1 : 0, 0, [id, WIDGETS[id][2][Object.keys(ECRANS).indexOf(e)]]);
+    if (!a(id)) plan.splice(i ? plan.findIndex((x) => x[0] === noms[i - 1]) + 1 : 0, 0, [id, WIDGETS[id][2][Object.keys(ECRANS).indexOf(e)]]);
   });
+  // L'arbre a eu sa case, et l'historique une taille sans lui : il prend ce que les tâches laissent, jamais dessous, jamais de trou.
+  if (ancien) a('historique')[1] = a('encours')[1] === 'x' ? 'g' : 'x';
   return plan;
 }
 
@@ -59,7 +61,6 @@ function poser() { // l'ordre du document est celui qu'on voit : le clavier et u
   if (plan.some(([id], i) => la[i] !== caseDe(id))) grille.append(...plan.map(([id]) => caseDe(id)));
   grille.dataset.ecran = ici;
   grille.style.setProperty('--cols', ECRANS[ici]);
-  logerArbre(ici === 'ordinateur' && $('.corps', caseDe('arbre')));
   for (const [id, taille] of plan) { caseDe(id).dataset.taille = taille; caseDe(id).style.order = ''; }
   caler();
 }
@@ -112,7 +113,7 @@ function derouler(places) {
   noter(d, '--lignes', lignes($('.corps', d).offsetHeight));
 }
 
-// Les listes d'une même bande commencent à la même hauteur, quoi qu'il y ait au-dessus : l'arbre se lit en face de l'historique.
+// Les listes d'une même bande commencent à la même hauteur, quoi qu'il y ait au-dessus : leurs titres sont sur une ligne.
 function aligner(listes) {
   for (const id of LONGS) caseDe(id).style.removeProperty('--rang');
   const hauts = listes.map((p) => p.w.offsetTop);
@@ -144,9 +145,9 @@ export function caler() {
   }
 }
 
-// Ce qui change de hauteur : le détail d'un compte, une tâche de plus, l'historique qui s'allonge. #graph et non sa case, que `caler` règle ; celle de l'arbre fait comme elle.
+// Ce qui change de hauteur : le détail d'un compte, une tâche de plus, l'historique qui s'allonge. #graph et non sa case, que `caler` règle.
 const veille = new ResizeObserver(caler);
-for (const w of document.querySelectorAll('.widget')) if (w.dataset.widget !== 'arbre') veille.observe(w.dataset.widget === 'historique' ? $('#graph') : $('.corps', w));
+for (const w of document.querySelectorAll('.widget')) veille.observe(w.dataset.widget === 'historique' ? $('#graph') : $('.corps', w));
 window.addEventListener('resize', () => {
   const e = ecran();
   if (e === ici) return caler();
