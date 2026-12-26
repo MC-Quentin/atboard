@@ -15,7 +15,7 @@ def _etape(pr, prete):
         return "CI en cours" if ci == "en_cours" else "CI attendue"
     if pr.get("mergeable") == "CONFLICTING":
         return "En conflit avec main"
-    return "Prête à décider" if prete else "CI réussie"
+    return "Prête à décider" if prete else "CI réussie" if pr.get("statusCheckRollup") else "Pas de CI"  # sans contrôle, rien n'a réussi
 
 
 def ligne(pr, tache, prete):
@@ -30,7 +30,7 @@ def ligne(pr, tache, prete):
     return {"numero": n, "clos": False, "boutons": [("La page", decider.lien(tache)), ("La PR", pr["url"])],
             "texte": "\n".join(x for x in (f"**#{n} · {titre}**", etape, a_toi) if x),
             # Deux décisions sur le même commit, l'essai puis la fusion : chacune sonne une fois.
-            "attend": {"sha": f"essai:{prete['sha']}" if essai else prete["sha"],
+            "attend": {"sha": f"essai:{prete['sha']}" if essai else prete["sha"], "sans_bruit": bool(prete.get("sans_bruit")),
                        "texte": f"« {titre} » est {'à essayer' if essai else 'prête à décider'}" + "".join(f", {x}" for x in prete["a_faire"])} if prete else None}  # fmt: skip
 
 

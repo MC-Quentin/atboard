@@ -14,7 +14,7 @@ import time
 from atboard import conversations
 from atboard.discord import annonces, niveaux
 from atboard.moteurs import ecriture, tour
-from atboard.pr import github
+from atboard.pr import github, validation
 from atboard.socle import commun, comptes, connecteurs, reglages, systeme
 from atboard.taches import attente, depart, nommer, registre, trouver, worktrees
 
@@ -170,8 +170,8 @@ def renoncer(name, raison):
 commande = commun.commande  # la commande de l'outil, telle qu'un agent doit l'écrire
 
 
-# Si le projet valide ses PR (`[pr] validation`), l'agent s'arrête au brouillon. Le crochet `pre-push` y remet de lui-même une PR validée qu'un
-# changement touche (pr/pousser.py) ; là où il n'est pas posé, cette consigne seule le demande.
+# Si le projet valide ses PR (`[pr] validation`, ce qu'il fait sauf réglage contraire), l'agent s'arrête au brouillon. Le crochet `pre-push` y
+# remet de lui-même une PR validée qu'un changement touche ; là où il n'est pas posé, le suivi des PR le fait après coup (pr/pousser.py).
 BROUILLON = ("Une PR en brouillon le reste : travail fini, vérifié et poussé, dis au propriétaire quoi essayer et arrête-toi, sans gh pr ready. C'est lui "
              "qui la valide, et sa CI passe alors, une seule fois. S'il redemande un changement sur une PR qu'il a validée, remets-la en brouillon avant de "
              "pousser (gh pr ready --undo) ; pour une question, un conflit avec main ou une CI à corriger, non.")  # fmt: skip
@@ -184,7 +184,8 @@ def _niveaux():
     code = ("Du code, même un petit changement : toujours" if reglages.TOUJOURS_PR else
             "Un petit changement sûr : un commit sur ta branche, poussé (git push -u origin HEAD), sans PR ; le propriétaire le pose sur "
             "main depuis la page. Un changement plus gros ou risqué :")  # fmt: skip
-    pr = (f"en brouillon (gh pr create --draft). {BROUILLON}" if reglages.VALIDATION else
+    pr = (f"en brouillon (gh pr create --draft). {BROUILLON} Si GitHub refuse les brouillons dans ce dépôt, ouvre-la prête et "
+          f"attends sa CI ({commande()} pr-attendre)." if reglages.VALIDATION else
           f"(gh pr create --draft tant que ce n'est pas fini, gh pr ready ensuite), puis attends sa CI ({commande()} pr-attendre).")  # fmt: skip
     return (
         "Si le propriétaire ne dit pas jusqu'où aller, choisis le plus léger qui convient. Une question, une analyse : réponds ici, sans commit "
@@ -372,6 +373,18 @@ def cmd_ecrire(argv):
             commun.die(f"message non envoyé à « {name} » : {error}.", 1)
         print(f"Message envoyé à « {name} ».")
     return 0
+
+
+def cmd_avertir_ci(argv):
+    """<tâche> <N° de PR> <commit> <message> : dit à l'agent que la CI de la PR validée a échoué (pr/suivi.py). Noté seulement si c'est parti :
+    `cmd_ecrire` sort sinon, et le tour suivant du suivi recommence."""
+    if len(argv) != 4 or not argv[1].isdigit():
+        commun.die(f"usage : {commun.commande()} avertir-ci <tâche> <N° de PR> <commit> <message>")
+    nom, numero, commit, message = argv
+    code = cmd_ecrire([nom, f"--consigne={message}"])
+    if not code:
+        validation.ajouter(int(numero), averti=commit)
+    return code
 
 
 def cmd_interrompre(argv):

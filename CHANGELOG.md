@@ -27,10 +27,13 @@ l'étiquette `vX.Y.Z` que pose la publication d'une version ; le fichier `VERSIO
 - « Mettre à jour » marche aussi quand le dépôt du projet fixe la version d'Atboard : il y prépare une PR, avec les nouveautés des versions
   franchies, et le volet « Version » la suit jusqu'à l'installation. Si sa CI échoue, « Confier à un agent » la fait corriger sur place. À
   allumer : `[outil] fichier_version`.
-- Essayer une PR avant de lancer sa CI : `[pr] validation = true`. L'agent laisse sa PR en brouillon, la carte dit « À essayer », « Valider »
-  passe en prête la version que tu as vue, et la CI ne part qu'une fois ; « Fusionner » reste ton second geste. Un changement demandé ensuite
-  remet la PR en brouillon avant sa poussée ; une question, un conflit avec `main` ou une CI à corriger, non. En commande : `atboard valider`.
-  Éteint par défaut. Avant de l'allumer, vérifie que ta CI saute les brouillons, puis relance l'installation (`docs/reglages.md`, `[pr]`).
+- **Une PR s'essaie avant sa CI : le comportement change sur toutes les installations, sans rien régler.** L'agent ne passe plus sa PR en prête :
+  il la laisse en brouillon, la carte dit « À essayer », et « Valider » passe en prête la version que tu as vue. Sa CI part alors, une fois ; «
+  Fusionner » reste ton second geste. Un changement demandé ensuite remet la PR en brouillon ; une question, un conflit avec `main` ou une CI à
+  corriger, non. En commande : `atboard valider`. Les brouillons déjà finis se proposent dès la mise à jour, sans faire sonner Discord. Dans la
+  page, une PR à valider ou à fusionner passe devant et se compte « t'attend ». Un projet sans CI, ou dont la CI tourne aussi sur les brouillons,
+  n'attend rien de plus. Rien n'est à relancer : l'outil met à jour le crochet `pre-push` qu'il a posé, et laisse le tien. Pour retrouver l'ordre
+  d'avant : `[pr] validation = false`.
 - **Regarder l'aperçu se conseille et ne s'exige plus, sur toutes les installations.** Une PR qui change ce qui se voit se fusionne sans l'avoir
   ouvert : la page écrit « Changements visibles : regarde l'aperçu », avec « Voir », et « Fusionner » reste à côté. Elle est donc comptée
   prête, et `/traitements.json` y ajoute `conseil`. Restent exigés : la CI verte, la version exacte, l'accord d'un risque élevé.

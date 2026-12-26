@@ -41,9 +41,13 @@ def latest_checks(pr):
              c.get("detailsUrl") or c.get("targetUrl") or "") for (_, name), c in last.items()]  # fmt: skip
 
 
+def rate(etat):
+    """Ce contrôle a-t-il échoué ? D'après son état, jamais son nom : deux workflows peuvent avoir chacun leur « Tests »."""
+    return etat not in (*CI_RUNNING, "SUCCESS", "SKIPPED", "NEUTRAL")
+
+
 def failed_checks(pr):
-    return [{"nom": name, "url": url if url.startswith("https://") else None} for state, name, url in latest_checks(pr)
-            if state not in (*CI_RUNNING, "SUCCESS", "SKIPPED", "NEUTRAL")]  # fmt: skip
+    return [{"nom": name, "url": url if url.startswith("https://") else None} for state, name, url in latest_checks(pr) if rate(state)]
 
 
 def echecs_notes(pr, avant):

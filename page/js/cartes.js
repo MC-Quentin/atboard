@@ -69,11 +69,14 @@ function stepsOf(b) {
   if (!b.pr || b.pr.brouillon && !b.a_essayer) return workSteps(b);
   const p = b.pr, r = p.relecture, q = p.relecture_demande, need = p.exige || {}, travaille = auTravail(b), out = [], add = (nom, cls, texte, title) => out.push({ nom, cls, texte, title });
   const ctl = p.controles || [], done = ctl.filter((c) => c.etat === 'ok').length, bad = (p.echecs || []).map((c) => c.nom).join(', ');
+  const etapeCi = (sinon) => { // elle a pu tourner sur un brouillon aussi : c'est au projet de le dire
+    if (p.ci === 'ok') add('CI', 'ok', 'Réussie');
+    else if (p.ci === 'echec') add('CI', travaille ? 'wait' : 'ko', travaille ? 'En correction' : 'En échec', bad);
+    else if (p.ci === 'en_cours') add('CI', 'now', `En cours ${done}/${ctl.length || 2}`, (ctl.find((c) => c.etat === 'en_cours') || {}).nom);
+    else add('CI', ...sinon);
+  };
   if (b.a_essayer) add('Essai', 'wait', 'À essayer', 'Essaie cette version, puis valide-la');
-  else if (p.ci === 'ok') add('CI', 'ok', 'Réussie');
-  else if (p.ci === 'echec') add('CI', travaille ? 'wait' : 'ko', travaille ? 'En correction' : 'En échec', bad);
-  else if (p.ci === 'en_cours') add('CI', 'now', `En cours ${done}/${ctl.length || 2}`, (ctl.find((c) => c.etat === 'en_cours') || {}).nom);
-  else add('CI', 'now', 'En attente');
+  else etapeCi(['now', 'En attente']);
   const left = openOf(b).filter((x) => x.ref), libres = left.filter((x) => !x.encours), ko = blockingOf(libres).length, who = q && relecteur(q.relecteur);
   if (q && q.etat === 'en_cours') add('Relecture', 'now', `${who} relit`, q.quand ? `depuis ${rel(q.quand).replace('il y a ', '')}` : '');
   else if (q && q.etat === 'demandee') add('Relecture', 'now', 'Demandée', who);
@@ -85,7 +88,7 @@ function stepsOf(b) {
   else if (libres.length) add('Relecture', 'wait', plural(libres.length, 'point'));
   else if (!r.a_jour && !(r.remarques || []).length) add('Relecture', 'off', 'Ancienne', 'Relue sur une version précédente');
   else add('Relecture', 'ok', (r.remarques || []).length ? 'Corrigée' : 'Faite');
-  if (b.a_essayer) { add('CI', 'off', 'Ensuite', "Elle passera une fois, quand tu l'auras validée"); add('Fusion', 'off', 'Pas encore'); return out; }
+  if (b.a_essayer) { etapeCi(['off', 'Ensuite', "Si le projet en a une, elle passera une fois, quand tu l'auras validée"]); add('Fusion', 'off', 'Pas encore'); return out; }
   if (apercuConseille(b)) add('Aperçu', 'wait', 'Conseillé', CONSEIL); // un conseil : l'étape d'après ne l'attend pas
   else if (APERCU && need.essaye && !p.apercu_ouvert) add('Aperçu', 'ok', 'Ouvert', 'Avant de valider ; rien de ce qui se voit n\'a changé depuis');
   else if (APERCU) add('Aperçu', p.apercu_ouvert ? 'ok' : 'off', p.apercu_ouvert ? 'Ouvert' : p.exige ? 'Facultatif' : '—', need.site === false ? 'Rien du site ne change' : '');
@@ -120,7 +123,7 @@ export function branchChips(b) {
   const sous = sessionLive(b) ? num((convOf(b) || {}).nb_sous_agents) : 0;
   if (sous) h += `<span class="chip ok live"><span class="dot"></span>${plural(sous, 'sous-agent')}</span>`;
   if (p && p.fork) h += '<span class="chip ko">Fork</span>';
-  if (open) h += riskChip(p) + (p.validee ? '<span class="chip ok">Validée</span>' : '');
+  if (open) h += riskChip(p) + (!p.validee || !p.tete ? '' : p.validee === p.tete ? '<span class="chip ok">Validée</span>' : '<span class="chip wait">Validée à une autre version</span>');
   else if (p) h += `<span class="chip">PR ${p.etat === 'MERGED' ? 'fusionnée' : 'fermée'}</span>`;
   if (b.non_poussee && open && !p.brouillon) h += `<span class="chip wait">${plural(num(b.a_pousser) || 1, 'commit')} à pousser</span>`; // avant, l'étape « Commits » le dit
   const autres = open ? contributeurs(p) : [], cible = b.tache && b.tache.rejointe && D.branches.find((x) => x.pr && x.pr.numero === b.tache.rejointe);

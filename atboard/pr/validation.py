@@ -6,14 +6,14 @@
     4. CI en échec : l'agent en est averti, une fois (pr/suivi.py), et corrige sur la PR prête.
     5. Un changement repart à l'essai : la poussée qui l'apporte remet d'abord la PR en brouillon (pr/pousser.py).
 
-Une PR passée en prête autrement n'a rien ici : elle se fusionne comme sans le réglage."""
+C'est l'ordre ordinaire ; `validation = false` l'éteint. Une PR passée en prête autrement n'a rien ici : elle se fusionne sans tout cela."""
 
 import os
 import time
 
 from atboard.socle import commun, reglages
 
-GARDEES = 300
+GARDEES, TETES = 300, 20
 
 
 def _fichier():
@@ -21,8 +21,9 @@ def _fichier():
 
 
 def de(numero):
-    """{branche, sha, t, vu} de cette PR, avec `averti` et `repare` s'il y a lieu ; vide : pas validée. `vu` : l'aperçu de ce commit avait
-    été ouvert ; `averti` : l'agent sait que la CI a échoué ; `repare` : il a poussé une correction de cette CI."""
+    """{branche, sha, t, vu} de cette PR, avec `tetes`, `averti` et `repare` s'il y a lieu ; vide : pas validée. `vu` : l'aperçu de ce commit
+    avait été ouvert ; `tetes` : celles d'après que sa validation couvre encore ; `averti` : l'agent sait que la CI a échoué ; `repare` : il a
+    poussé une correction de cette CI."""
     return (commun.lire_json(_fichier()).get(str(numero)) or {}) if reglages.VALIDATION else {}
 
 
@@ -42,6 +43,20 @@ def _ecrire(changer):
 
 def noter(numero, branche, sha, vu):
     _ecrire(lambda toutes: toutes.update({str(numero): {"branche": branche, "sha": sha, "t": int(time.time()), "vu": bool(vu)}}))
+
+
+def couvertes(validee):
+    """Les têtes que cette validation couvre, la plus récente en dernier : le commit qu'il a vu, puis celles où pr/pousser.py n'a rien trouvé de neuf."""
+    return [validee["sha"], *(validee.get("tetes") or [])]
+
+
+def couvrir(numero, tete):
+    """Cette tête n'apporte rien qu'il n'ait vu : main reprise, une CI corrigée."""
+    def changer(toutes):
+        if str(numero) in toutes:
+            toutes[str(numero)]["tetes"] = [*(toutes[str(numero)].get("tetes") or []), tete][-TETES:]
+
+    _ecrire(changer)
 
 
 def ajouter(numero, **faits):

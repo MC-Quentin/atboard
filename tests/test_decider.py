@@ -92,7 +92,7 @@ class Releve(Etat):
         return decider.pretes(prs, decider.taches())
 
     def test_les_pr_pretes_avec_leur_tache_et_leur_titre(self):
-        self.assertEqual(self.pretes(pr(**VERTE), pr(**{**VERTE, "isDraft": True}), pr(**{**VERTE, "state": "CLOSED"})),
+        self.assertEqual(self.pretes(pr(**VERTE), pr(**{**VERTE, "isDraft": True, "isCrossRepository": True}), pr(**{**VERTE, "state": "CLOSED"})),
                          [{"numero": 7, "tache": "tri", "titre": "Trier la liste", "url": VERTE["url"], "sha": TETE, "finie": 1_767_600_000, "a_faire": [rendu.CONSEIL]}])  # fmt: skip
         commun.ecrire_json(f"{reglages.REGISTRE}/tri.json", {"titre": "Le tri"})
         self.assertEqual(self.pretes(pr(**VERTE))[0]["titre"], "Le tri")

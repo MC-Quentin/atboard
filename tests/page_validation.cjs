@@ -10,7 +10,7 @@ const repondre = (url, opts) => {
   envois.push([url.split('/').pop(), JSON.parse(opts.body)]);
   return refus ? rendre({ erreur: refus }, 400) : rendre({ etat: 'ok' });
 };
-const brouillon = (plus = {}) => Object.assign(b.pr, { brouillon: true, ci: 'aucune', controles: [], fusionnable: false, ...plus });
+const brouillon = (plus = {}) => Object.assign(b.pr, { brouillon: true, ci: 'aucune', controles: [{ nom: 'Tests et construction', etat: 'attente' }], fusionnable: false, ...plus });
 const point = (id, plus) => ({ id, gravite: 'important', ou: 'tri.ts:21', texte: "L'ordre saute", titre: "L'ordre saute", statut: 'nouveau', corrige: false, en_cours: null, ...plus });
 const relecture = () => ({ a_jour: true, sha: b.pr.tete, date: '2026-12-19T15:40:00Z', relecteur: 'codex', tours: 1, relecteurs: {}, bloquantes: 0, importantes: 1, mineures: 0, resolues: [], remarques: [point('R1')] });
 
@@ -21,6 +21,8 @@ finir(async () => {
   if (parcours === 'essai' || parcours === 'relire' || parcours === 'eteint') { brouillon(); b.a_essayer = parcours !== 'eteint'; }
   if (parcours === 'travail') { brouillon(); b.tache.conversation.etat = 'travaille'; }
   if (parcours === 'relire') b.pr.relecture = relecture();
+  if (parcours === 'verte' || parcours === 'casse') { brouillon({ ci: parcours === 'verte' ? 'ok' : 'echec', apercu_ouvert: true }); b.a_essayer = true; }
+  if (parcours === 'sansci') { brouillon({ controles: [], apercu_ouvert: true }); b.a_essayer = true; }
   if (parcours === 'conflit') { brouillon({ conflit: true, apercu_ouvert: true }); b.a_essayer = true; }
   if (parcours === 'validee') Object.assign(b.pr, { validee: 'e'.repeat(40), relecture: relecture(), exige: { ...b.pr.exige, rendu: false, essaye: true } });
   if (parcours === 'rouge') Object.assign(b.pr, { validee: b.pr.tete, ci: 'echec', fusionnable: false, echecs: [{ nom: 'Tests et construction', url: 'https://example.org/1' }] });
@@ -106,5 +108,6 @@ finir(async () => {
       return vu;
     }
   };
+  Object.assign(sorties, { verte: sorties.conflit, casse: sorties.conflit, sansci: sorties.conflit });
   return sorties[parcours]();
 });

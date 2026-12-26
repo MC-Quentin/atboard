@@ -41,12 +41,14 @@
                                   blanc sans --oui) ; un message les rouvre
   atboard pr-attendre [N° de PR]  (agents) attend la CI de la PR, puis la résume avec la dernière relecture
   atboard valider <N° de PR> [<commit>]
-                                  (le propriétaire) si `[pr] validation` : passe en prête la PR en brouillon qu'il a essayée, à ce
-                                  commit exact ; sa CI part. Sans commit : dit lequel est à essayer
+                                  (le propriétaire) passe en prête la PR en brouillon qu'il a essayée, à ce commit exact ;
+                                  sa CI part. Sans commit : dit lequel est à essayer
   atboard relire <N° de PR> [--avec <compte>]
                                   demande une relecture, sur le quota du compte choisi (codex : le compte ChatGPT de ~/.codex)
   atboard relecture-demandee <N° de PR>
                                   (l'unité que lance le suivi des PR) fait la relecture demandée de cette PR, une à la fois
+  atboard avertir-ci <nom> <N° de PR> <commit> <message>
+                                  (l'unité que lance le suivi des PR) dit à l'agent que la CI de sa PR validée a échoué
   atboard corrige <N° de PR> <réf>…
                                   (agents) marque des points de la relecture comme corrigés (R40 R41…) : la page les montre
                                   ainsi en attendant une relecture ; --en-cours en les commençant (la page le fait quand on
@@ -79,8 +81,8 @@ Crochets de Claude Code (.claude/settings.json du dépôt principal) :
   atboard hook-create             WorktreeCreate : worktree de la tâche, branche tache/<nom> depuis origin/main, fichiers
                                   locaux reliés, dépendances
   atboard hook-remove             WorktreeRemove : refuse s'il reste du travail non poussé
-Crochet git du dépôt du projet (pre-push), si `[pr] validation` :
-  atboard hook-pousser <ref> <commit d'avant> <commit neuf>
+Crochet git du dépôt du projet (pre-push) :
+  atboard hook-pousser <adresse> <ref> <commit d'avant> <commit neuf>
                                   un changement poussé sur une PR validée la remet d'abord en brouillon
 Et dans les sessions qu'`atboard` lance (--settings) :
   atboard hook-demande <nom>      PermissionRequest : la question ou l'autorisation que Claude demande, tenue pour la page ;
@@ -133,6 +135,7 @@ COMMANDES = {
     "valider": "versions.valider:cmd_valider",
     "relire": "relecture.commandes:cmd_relire",
     "relecture-demandee": "relecture.demandes:cmd_relecture_demandee",
+    "avertir-ci": "taches.lancement:cmd_avertir_ci",
     "corrige": "relecture.commandes:cmd_corrige",
 }
 ACCENTS = {"décrire": "decrire", "écrire": "ecrire", "aperçu": "apercu", "ménage": "menage"}

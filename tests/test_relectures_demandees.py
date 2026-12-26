@@ -34,10 +34,16 @@ class Demandees(Projet):
         self.remplacer(passe, "relire", self.relire)
         self.dites = mock.Mock()
         self.remplacer(annonces, "dire", self.dites)
-        self.pendant = lambda: None
+        self.pendant = self.au_retrait = lambda: None
+        self.refuse = False  # GitHub ne retire pas l'étiquette
 
-    def sh(self, *args, **_):
+    def sh(self, *args, check=True, **_):
         self.assertEqual(args[:3], ("gh", "pr", "edit"))
+        self.au_retrait()
+        if self.refuse:
+            if check:
+                raise RuntimeError("HTTP 502")
+            return
         self.vue = {**self.vue, "labels": [l for l in self.vue["labels"] if l["name"] != args[-1]]}
 
     def relire(self, pr, relecteur):
@@ -136,6 +142,58 @@ class Demandees(Projet):
         self.unite()
         self.pendant = lambda: None
         self.assertEqual((self.attend(), self.unite(), self.relues, self.attend()), (7, 0, [(7, AUTRE), (7, DEFAUT)], None))
+
+    def tour(self):
+        """Un tour du suivi, puis l'unité s'il en a lancé une."""
+        with mock.patch.object(suivi, "en_unite") as part, mock.patch.object(suivi, "en_marche", return_value=False), contextlib.redirect_stderr(io.StringIO()):
+            suivi.faire_relire([self.vue])
+        return self.unite() if part.called else None
+
+    def test_une_etiquette_que_github_garde_ne_la_refait_pas_a_chaque_tour(self):
+        """Relecture, R2 : le fichier partait, l'étiquette restait, et le tour suivant y lisait une demande neuve, sans fin."""
+        self.vue["labels"], self.refuse = [{"name": f"relire:{AUTRE}"}], True
+        for _ in range(3):
+            self.tour()
+        self.assertEqual((self.relues, self.attend()), ([(7, AUTRE)], None))
+        demandes.demander(7, AUTRE)  # le propriétaire la redemande, lui, quand il veut
+        self.tour()
+        self.assertEqual((len(self.relues), self.attend()), (2, None))
+        self.vue["labels"].append({"name": f"relire:{DEFAUT}"})  # l'étiquette d'un autre relecteur reste une demande
+        self.tour()
+        self.assertEqual(self.relues[2:], [(7, DEFAUT)])
+        self.refuse = False
+        self.tour()
+        self.assertEqual((self.vue["labels"], len(self.relues), commun.lire_json(demandes._faites(7))), ([], 3, {}))  # elles finissent par partir
+
+    def test_une_demande_neuve_arrivee_pendant_le_menage_reste(self):
+        """Relecture, R3 : coupée juste après sa relecture, ou de trop, elle se retire ; pas celle que le propriétaire fait à cet instant."""
+        def faite():
+            commun.ecrire_json(f"{reglages.RELECTURE}/7.json", {"date": "2030-01-15T10:00:00+00:00"})
+
+        for avant in (faite, lambda: None):
+            with self.subTest(avant):
+                self.relues.clear()
+                self.vue["labels"] = [{"name": f"relire:{AUTRE}"}]
+                commun.ecrire_json(f"{reglages.DEMANDES}/7.json", {"relecteur": AUTRE, "quand": "2026-01-15T10:00:00+00:00", "debuts": [1_768_471_200] * demandes.DEPARTS})
+                avant()
+                self.au_retrait = lambda: demandes.demander(7, DEFAUT)
+                self.unite()
+                self.au_retrait = lambda: None
+                self.assertEqual((self.relues, commun.lire_json(f"{reglages.DEMANDES}/7.json").get("relecteur")), ([], DEFAUT))
+                with contextlib.suppress(OSError):
+                    os.unlink(f"{reglages.RELECTURE}/7.json")
+                self.assertEqual((self.unite(), self.relues, self.attend()), (0, [(7, DEFAUT)], None))
+
+    def test_un_essai_ne_double_pas_la_relecture_en_cours(self):
+        """Relecture, R8 : `python -m atboard.pr.suivi --essai` relit pour de vrai ; il attend son tour, comme l'unité."""
+        demandes.demander(7, AUTRE)
+        os.makedirs(reglages.RELECTURE, exist_ok=True)
+        with open(f"{reglages.RELECTURE}/.en_cours", "w", encoding="utf-8") as seule, mock.patch.object(annonces, "ESSAI", True):
+            fcntl.flock(seule, fcntl.LOCK_EX)
+            with contextlib.redirect_stdout(io.StringIO()) as dit:
+                suivi.faire_relire([self.vue])
+        self.assertEqual((self.relues, self.attend()), ([], 7))
+        self.assertIn("déjà en cours", dit.getvalue())
 
     def test_un_quota_epuise_n_est_pas_une_interruption(self):
         demandes.demander(7, AUTRE)

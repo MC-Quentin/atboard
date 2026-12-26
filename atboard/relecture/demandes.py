@@ -2,12 +2,16 @@
 
 Le suivi des PR fait partir la suivante dans une unité à elle (`atboard relecture-demandee`, pr/suivi.py) : elle dure jusqu'à une
 demi-heure. Une demande s'écrit dans `<n° de PR>.json` et n'en part qu'une fois faite, ou ratée. Machine redémarrée, unité tuée : le tour
-suivant la reprend. `debuts`, l'heure de chaque départ, empêche alors de la jouer deux fois : la relecture gardée depuis est la sienne."""
+suivant la reprend. `debuts`, l'heure de chaque départ, empêche alors de la jouer deux fois : la relecture gardée depuis est la sienne.
+
+Une étiquette que GitHub refuse de retirer se note dans `<n° de PR>.faites.json`, relecture faite : elle ne compte plus, sans quoi elle en
+serait une neuve à chaque tour. Le suivi retente son retrait (`nettoyer`). La page et la commande, elles, redemandent quand on veut."""
 
 import contextlib
 import datetime as dt
 import fcntl
 import os
+import subprocess
 import time
 
 from atboard.discord import annonces
@@ -43,32 +47,80 @@ def demandes(prs):
     for pr in prs:
         if pr["state"] != "OPEN":
             continue
-        d = commun.lire_json(f"{reglages.DEMANDES}/{pr['number']}.json")
+        d = commun.lire_json(_fichier(pr["number"]))
         if d.get("relecteur"):
             out[pr["number"]] = d["relecteur"]
-        for l in pr.get("labels") or []:  # la demande écrite d'abord : l'étiquette d'un autre relecteur attend son tour
-            if pr["number"] not in out and l["name"].startswith("relire:") and l["name"][7:] in reglages.RELECTEURS:
-                out[pr["number"]] = l["name"][7:]
+        for nom in _etiquettes(pr):  # la demande écrite d'abord : l'étiquette d'un autre relecteur attend son tour
+            if pr["number"] not in out and nom in reglages.RELECTEURS and nom not in commun.lire_json(_faites(pr["number"])):
+                out[pr["number"]] = nom
     return out
+
+
+def _etiquettes(pr):
+    return [l["name"][7:] for l in pr.get("labels") or [] if l["name"].startswith("relire:")]
 
 
 def _fichier(n):
     return f"{reglages.DEMANDES}/{n}.json"
 
 
-def _la_meme(n, prise):
-    return prise is None or commun.lire_json(_fichier(n)) == prise
+def _faites(n):
+    """{relecteur: heure} des étiquettes déjà servies, et restées sur la PR."""
+    return f"{reglages.DEMANDES}/{n}.faites.json"
 
 
-def demande_traitee(n, relecteur, prise=None):
-    """Retire cette demande : son étiquette, puis son fichier ; coupée entre les deux, elle ne redevient pas une demande neuve. `prise` : telle
-    qu'elle était au départ ; refaite pendant la relecture, elle reste."""
+def _retirer(chemin):
+    with contextlib.suppress(OSError):
+        os.unlink(chemin)
+
+
+@contextlib.contextmanager
+def _seul():
+    """Une demande se relit et se réécrit d'un seul tenant : celle que le propriétaire refait à cet instant ne s'efface pas avec l'ancienne."""
+    os.makedirs(reglages.DEMANDES, exist_ok=True)
+    with commun.verrou(reglages.DEMANDES):
+        yield
+
+
+def _remplacer(n, prise, par=None):
+    """`par` (None : plus rien) à la place de cette demande-là ; refaite entre-temps, elle reste."""
+    with _seul():
+        if commun.lire_json(_fichier(n)) == prise:
+            commun.ecrire_json(_fichier(n), par) if par else _retirer(_fichier(n))
+
+
+def _sans_etiquette(n, relecteur):
+    """Vrai si GitHub l'a retirée."""
+    try:
+        commun.sh("gh", "pr", "edit", str(n), *depot.depot_gh(), "--remove-label", f"relire:{relecteur}", timeout=40)
+    except (OSError, RuntimeError, subprocess.SubprocessError) as exc:
+        commun.dire(f"étiquette relire:{relecteur} de la PR #{n} : {type(exc).__name__}, retentée au prochain tour")
+        return False
+    return True
+
+
+def demande_traitee(pr, prise):
+    """Retire cette demande, `prise` telle qu'elle était au départ : son étiquette si la PR la portait déjà, puis son fichier ; coupée entre
+    les deux, elle ne redevient pas une demande neuve. Refaite pendant la relecture, elle reste."""
     if annonces.ESSAI:
         return
-    commun.sh("gh", "pr", "edit", str(n), *depot.depot_gh(), "--remove-label", f"relire:{relecteur}", check=False)
-    if _la_meme(n, prise):
-        with contextlib.suppress(OSError):
-            os.unlink(_fichier(n))
+    n, relecteur = pr["number"], prise["relecteur"]
+    if relecteur in _etiquettes(pr) and not _sans_etiquette(n, relecteur):
+        with _seul():
+            commun.ecrire_json(_faites(n), {**commun.lire_json(_faites(n)), relecteur: int(time.time())})
+    _remplacer(n, prise)
+
+
+def nettoyer(prs):
+    """(le tour du suivi) Les étiquettes déjà servies qui n'avaient pas voulu partir."""
+    for pr in prs:
+        faites = commun.lire_json(_faites(pr["number"]))
+        if not faites:  # le cas ordinaire
+            continue
+        parties = [qui for qui in faites if pr["state"] != "OPEN" or qui not in _etiquettes(pr) or _sans_etiquette(pr["number"], qui)]
+        with _seul():  # relu : une relecture qui finit a pu en noter une autre
+            restent = {qui: t for qui, t in commun.lire_json(_faites(pr["number"])).items() if qui not in parties}
+            commun.ecrire_json(_faites(pr["number"]), restent) if restent else _retirer(_faites(pr["number"]))
 
 
 def a_faire(prs):
@@ -84,54 +136,70 @@ def suivante(prs):
     return next((pr["number"] for pr, _ in a_faire(prs)), None)
 
 
+FAITE, COUPEE = "faite", "coupee"
+
+
 def _partir(n, relecteur):
-    """La demande, marquée d'un départ de plus. None : sa relecture est déjà là, l'unité a été coupée juste après."""
-    demande = commun.lire_json(_fichier(n)) or _ecrire(n, relecteur)
-    debuts, faite = demande.get("debuts") or [], commun.epoch(commun.lire_json(f"{reglages.RELECTURE}/{n}.json").get("date"))
-    if debuts and faite and faite >= debuts[-1]:
-        return None
-    if len(debuts) >= DEPARTS:
-        raise RuntimeError(f"interrompue {DEPARTS} fois avant sa fin (mémoire, durée ou redémarrage) : redemande-la")
-    demande = {**demande, "debuts": [*debuts, int(time.time())]}
-    commun.ecrire_json(_fichier(n), demande)
-    return demande
+    """(la demande prise, ce qu'il en est) : None, elle vient d'être marquée d'un départ de plus ; FAITE, sa relecture est déjà là, l'unité a été
+    coupée juste après ; COUPEE, elle l'a été trop de fois. Celle d'une étiquette s'écrit ici."""
+    with _seul():
+        demande = commun.lire_json(_fichier(n)) or _neuve(relecteur)
+        debuts, relue = demande.get("debuts") or [], commun.epoch(commun.lire_json(f"{reglages.RELECTURE}/{n}.json").get("date"))
+        if debuts and relue and relue >= debuts[-1]:
+            return demande, FAITE
+        if len(debuts) >= DEPARTS:
+            return demande, COUPEE
+        demande = {**demande, "debuts": [*debuts, int(time.time())]}
+        commun.ecrire_json(_fichier(n), demande)
+        return demande, None
 
 
 def relectures(prs):
-    """Au plus une relecture demandée."""
+    """Au plus une relecture demandée. À l'essai elle tourne pour de vrai, et ne touche à aucune demande."""
     for pr, relecteur in a_faire(prs)[:1]:
-        n, prise = pr["number"], None
+        n = pr["number"]
+        prise, vu = (_neuve(relecteur), None) if annonces.ESSAI else _partir(n, relecteur)
+        relecteur = prise["relecteur"]  # il a pu en choisir un autre à l'instant
         try:
             if relecteur not in reglages.RELECTEURS:
                 raise RuntimeError("ce compte n'est plus de l'installation : demande-la à un autre")
-            if not annonces.ESSAI:
-                prise = _partir(n, relecteur)
-            if prise or annonces.ESSAI:
+            if vu == COUPEE:
+                raise RuntimeError(f"interrompue {DEPARTS} fois avant sa fin (mémoire, durée ou redémarrage) : redemande-la")
+            if vu != FAITE:
                 etape(n, "en_cours", relecteur=relecteur)
                 passe.relire(pr, relecteur)
-            demande_traitee(n, relecteur, prise)
+            demande_traitee(pr, prise)
             etape(n)
         except relecteurs.QuotaEpuise as exc:
-            if prise and _la_meme(n, prise):  # pas une interruption : elle repartira comme neuve
-                commun.ecrire_json(_fichier(n), {k: v for k, v in prise.items() if k != "debuts"})
+            _remplacer(n, prise, {k: v for k, v in prise.items() if k != "debuts"})  # pas une interruption : elle repartira comme neuve
             etape(n, "attente", relecteur=relecteur, jusqu_a=int(exc.jusqu_a))
             commun.ecrire_json(reglages.PAUSES, {**commun.lire_json(reglages.PAUSES), relecteur: exc.jusqu_a})
             annonces.dire("alertes", f"Relecture de la PR #{n} en attente : {exc} ; reprise seule vers {heure(exc.jusqu_a)} (heure de la machine).")
         except Exception as exc:  # une relecture ratée ne se retente pas en boucle : une alerte, demande retirée
-            demande_traitee(n, relecteur, prise)
+            demande_traitee(pr, prise)
             etape(n, "echec", relecteur=relecteur, erreur=str(exc)[:300])
             annonces.dire("alertes", f"Relecture de la PR #{n} ({reglages.RELECTEURS.get(relecteur, relecteur)}) impossible : {str(exc)[:400]}")
+
+
+@contextlib.contextmanager
+def une_a_la_fois():
+    """Vrai si aucune autre relecture demandée ne tourne : celle de l'unité, ou d'un suivi à l'essai."""
+    os.makedirs(reglages.RELECTURE, exist_ok=True)
+    with open(f"{reglages.RELECTURE}/.en_cours", "w") as seule:
+        try:
+            fcntl.flock(seule, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            yield False
+        else:
+            yield True
 
 
 def cmd_relecture_demandee(argv):
     """<N° de PR>. GitHub muet, ou une relecture déjà en cours : la demande reste, un tour du suivi la refera partir."""
     if len(argv) != 1 or not argv[0].isdigit():
         commun.die(f"usage : {commun.commande()} relecture-demandee <N° de PR>")
-    os.makedirs(reglages.RELECTURE, exist_ok=True)
-    with open(f"{reglages.RELECTURE}/.en_cours", "w") as seule:
-        try:
-            fcntl.flock(seule, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except OSError:
+    with une_a_la_fois() as libre:
+        if not libre:
             commun.die("une relecture est déjà en cours.", 1)
         pr = depot.gh("pr", "view", argv[0], *depot.depot_gh(), "--json", CHAMPS)
         if not pr:
@@ -140,15 +208,14 @@ def cmd_relecture_demandee(argv):
     return 0
 
 
-def _ecrire(n, relecteur):
-    demande = {"relecteur": relecteur, "quand": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")}
-    commun.ecrire_json(_fichier(n), demande)
-    return demande
+def _neuve(relecteur):
+    return {"relecteur": relecteur, "quand": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")}
 
 
 def demander(n, relecteur):
     """Note la demande, que le suivi prend à son prochain tour ; rend ce qu'on en dit à qui l'a faite."""
-    _ecrire(n, relecteur)
+    with _seul():
+        commun.ecrire_json(_fichier(n), _neuve(relecteur))
     pause = commun.lire_json(reglages.PAUSES).get(relecteur, 0)
     attente = f" (quota épuisé : reprise vers {heure(pause)}, heure de la machine)" if pause > time.time() else ""
     return f"Relecture de la PR #{n} par {reglages.RELECTEURS[relecteur]} demandée{attente} : au prochain tour du suivi (3 min au plus)."

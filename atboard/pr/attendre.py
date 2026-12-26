@@ -56,9 +56,8 @@ def cmd_pr_attendre(argv):
             told = True
         time.sleep(30)
     print(f"PR #{pr['number']} ({pr['url']}) — {ci}")
-    rates = {c["nom"] for c in regles.failed_checks(pr)}
     for etat, nom, url in regles.latest_checks(pr):
-        if nom in rates:
+        if regles.rate(etat):
             print(f"  ✗ {nom} : {etat} — {url}")
     if a_regarder := dire_rendu(pr):
         print(a_regarder)

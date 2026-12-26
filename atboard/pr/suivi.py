@@ -18,7 +18,8 @@
    ouverte). Un seul commentaire par PR, mis à jour ; étiquette relecture:bloquant ou relecture:ok ; résumé dans le
    salon « taches ». Quota épuisé : le relecteur est mis en pause jusqu'à sa remise à zéro, UNE alerte.
    Elle tourne dans son unité, une à la fois : le tour suivant ne l'attend pas.
-3. Une PR que le propriétaire a validée et dont la CI échoue (`[pr] validation`) : son agent en est averti, une fois (validation.py).
+3. Les PR que le propriétaire a validées (`[pr] validation`, validation.py). L'une a changé sans que le crochet `pre-push` la remette en
+   brouillon : c'est fait ici (pousser.py). La CI d'une autre échoue : son agent en est averti, une fois.
 4. Conversation d'une tâche dont la PR est fusionnée : fermée dès que son agent attend (`atboard clore`). Celles où rien ne se
    passe depuis des heures sont mises en veille (`atboard veille`).
 Le premier tour ne fait que relever l'état (aucune avalanche de messages).
@@ -32,7 +33,7 @@ import sys
 import time
 
 from atboard.discord import annonces, api, niveaux
-from atboard.pr import annoncer, bilan, decider, questions, regles, validation
+from atboard.pr import annoncer, bilan, decider, pousser, questions, regles, validation
 from atboard.relecture import demandes
 from atboard.socle import commun, depot, reglages
 
@@ -58,18 +59,22 @@ def lister():
 
 
 def evenements(prs, suivi):
-    premier = not suivi
+    """Annonce ce qui a changé et le note dans `suivi`. Rend les PR déjà là avant que le projet fasse valider les siennes (`[pr] validation`
+    vient d'arriver, ou de s'allumer) : leurs brouillons se proposent dans la page sans faire sonner Discord, tous d'un coup."""
+    premier, deja_la = not suivi, set()
     now = time.time()
     for pr in prs:
         n = str(pr["number"])
         avant = suivi.get(n)
         ci = regles.ci_state(pr)
-        apres = {"etat": pr["state"], "brouillon": pr["isDraft"], "sha": pr["headRefOid"], "ci": ci, "juge": JUGE,
+        apres = {"etat": pr["state"], "brouillon": pr["isDraft"], "sha": pr["headRefOid"], "ci": ci, "juge": JUGE, "validation": reglages.VALIDATION,
                  "vu_sha": avant["vu_sha"] if avant and avant.get("sha") == pr["headRefOid"] else now}  # fmt: skip
         echecs = regles.echecs_notes(pr, (avant or {}).get("echecs"))
         if echecs:
             apres["echecs"] = echecs
         suivi[n] = apres
+        if premier or avant and not avant.get("validation"):
+            deja_la.add(pr["number"])
         if premier or (avant is None and pr["state"] != "OPEN"):
             continue
         lien = f"#{n} « {pr['title']} »"
@@ -91,15 +96,17 @@ def evenements(prs, suivi):
                     niveaux.signaler("ci", f"🟢 PR {lien} : CI réussie.")
                 else:
                     niveaux.signaler("ci", f"🔴 PR {lien} : CI en échec ({', '.join(c['nom'] or '?' for c in regles.failed_checks(pr))}) — {pr['url']}/checks")
+    return deja_la
 
 
-def ce_qui_attend(prs, suivi):
+def ce_qui_attend(prs, suivi, deja_la=()):
     """Relève ce qui attend le propriétaire, et met Discord d'accord. Une panne ici n'arrête ni les veilles ni les relectures."""
     try:
         siennes = decider.taches()
         pretes = decider.pretes(prs, siennes)
         for p in pretes:
             suivi[str(p["numero"])]["a_faire"] = p["a_faire"]
+            p["sans_bruit"] = bool(p.get("essai")) and p["numero"] in deja_la
         if not annonces.ESSAI:
             decider.retenir(prs=pretes)
         annoncer.accorder(prs, pretes, siennes)
@@ -161,9 +168,11 @@ def faire_relire(prs):
     """La prochaine relecture demandée part dans son unité : elle dure jusqu'à une demi-heure, et le tour suivant n'a pas à l'attendre. Un
     seul nom d'unité, donc une seule relecture à la fois. La demande reste écrite jusqu'à ce qu'elle soit faite (relecture/demandes.py)."""
     if annonces.ESSAI:
-        return demandes.relectures(prs)
+        with demandes.une_a_la_fois() as libre:  # elle lirait pour de vrai, sur le même quota
+            return demandes.relectures(prs) if libre else print("[essai] une relecture est déjà en cours")
     unite = f"{reglages.PREFIXE}-relecture-pr"
     try:
+        demandes.nettoyer(prs)
         n = demandes.suivante(prs)
         if n is None or en_marche(f"{unite}.service"):
             return
@@ -175,7 +184,8 @@ def faire_relire(prs):
 
 def avertir_des_echecs(prs):
     """La CI d'une PR validée a échoué : son agent, qui s'était arrêté, la corrige. Une fois par validation : ensuite il attend lui-même la CI
-    de ce qu'il pousse, et une CI qui échoue toujours ne le relance pas sans fin. S'il travaille, au tour suivant."""
+    de ce qu'il pousse, et une CI qui échoue toujours ne le relance pas sans fin. S'il travaille, au tour suivant. L'unité note qu'il est averti
+    une fois le message parti (`atboard avertir-ci`) : session injoignable, le tour suivant recommence."""
     ratees = [pr for pr in prs if pr["state"] == "OPEN" and not pr["isDraft"] and not pr.get("isCrossRepository") and regles.ci_state(pr) == "echec"
               and validation.de(pr["number"]) and not validation.de(pr["number"]).get("averti")]  # fmt: skip
     if not ratees:
@@ -192,8 +202,9 @@ def avertir_des_echecs(prs):
             if annonces.ESSAI:
                 print(f"[essai] à « {nom} » : {mots}")
                 continue
-            en_unite(f"{reglages.PREFIXE}-ci-{nom}", "ecrire", nom, f"--consigne={mots}")
-            validation.ajouter(n, averti=pr["headRefOid"])
+            unite = f"{reglages.PREFIXE}-ci-{nom}"
+            if not en_marche(f"{unite}.service"):
+                en_unite(unite, "avertir-ci", nom, str(n), pr["headRefOid"], mots)
     except Exception as exc:  # noqa: BLE001  la suite du tour n'en dépend pas
         print(f"CI en échec à dire à l'agent : {type(exc).__name__} : {exc}", file=sys.stderr)
 
@@ -220,6 +231,19 @@ def clore_fusionnees(prs):
             print(f"conversation de « {nom} » : {exc}", file=sys.stderr)
 
 
+def tenir_le_crochet():
+    """Le crochet `pre-push` que l'outil a posé dans le dépôt du projet, à jour de la version en service : l'installateur d'un projet a pu le poser
+    sans la commande qui s'y ajoute (installation/crochets.py). Rien à relancer à la main ; celui d'un autre n'est pas touché."""
+    if annonces.ESSAI or not (reglages.INSTALLE and reglages.CONFIG):
+        return
+    try:
+        from installation import crochets, machine  # l'installateur d'un projet peut ne pas l'avoir posé avec le reste
+
+        crochets.tenir(machine.Machine(sortie=commun.dire))
+    except Exception as exc:  # noqa: BLE001  sans lui, `pousser.rattraper` fait la même chose après coup
+        print(f"crochet pre-push : {type(exc).__name__} : {exc}", file=sys.stderr)
+
+
 def mettre_en_veille():
     try:
         if dit := commun.sh(sys.executable, ATBOARD, "veille", *([] if annonces.ESSAI else ["--oui"])):
@@ -241,8 +265,10 @@ def main():
         return  # le tour précédent n'a pas fini
     prs = lister()
     suivi = commun.lire_json(reglages.SUIVI)
-    evenements(prs, suivi)
-    ce_qui_attend(prs, suivi)
+    tenir_le_crochet()
+    if not annonces.ESSAI:
+        pousser.rattraper(prs, suivi)  # avant tout le reste : une PR qui revient en brouillon n'est plus « prête à décider »
+    ce_qui_attend(prs, suivi, evenements(prs, suivi))
     if not annonces.ESSAI:
         commun.ecrire_json(reglages.SUIVI, suivi)
     avertir_des_echecs(prs)

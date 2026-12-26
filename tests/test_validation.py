@@ -28,6 +28,7 @@ from tests.test_pr import P, T, regler
 from tests.test_rendu import Depot
 
 SUITE = "b" * 40
+GITHUB = f"https://github.com/{reglages.DEPOT_GITHUB}.git"  # l'adresse que git donne à son crochet
 BROUILLON = {**VERTE, "isDraft": True, "statusCheckRollup": []}
 
 
@@ -72,7 +73,9 @@ class AEssayer(Fini):
         with mock.patch.object(decider, "_non_pousses", lambda *_: 2):
             self.assertIn("pas poussés", self.pourquoi())
         self.reste = [" M app/x.ts"]
-        self.assertIn("pas commitées", self.pourquoi())
+        with mock.patch.object(decider.os.path, "isdir", lambda _: True):
+            self.assertIn("pas commitées", self.pourquoi())
+        self.assertIsNone(self.pourquoi())  # le dossier a disparu, git le nomme encore : plus rien n'y attend
 
     def test_ni_tant_qu_une_autre_tache_y_contribue(self):
         commun.ecrire_json(f"{reglages.REGISTRE}/aide.json", {"rejointe": {"numero": 7}})
@@ -80,6 +83,17 @@ class AEssayer(Fini):
         self.assertEqual(decider.pas_a_essayer(pr(**BROUILLON), siennes), "l'agent y travaille encore")
         commun.ecrire_json(f"{reglages.REGISTRE}/aide.json", {"rejointe": {"numero": 8}})
         self.assertIsNone(decider.pas_a_essayer(pr(**BROUILLON), siennes))
+
+    def test_ni_tant_qu_elle_garde_du_travail_pour_elle(self):
+        """L'agent qui contribue s'est arrêté, mais ce qu'il a fait n'est pas dans la PR (relecture, R4)."""
+        commun.ecrire_json(f"{reglages.REGISTRE}/aide.json", {"rejointe": {"numero": 7}})
+        siennes, pour = [*decider.taches(), ("aide", "tache/aide", False, None)], lambda: decider.pas_a_essayer(pr(**BROUILLON), siennes)
+        with tempfile.TemporaryDirectory() as dossier, mock.patch.object(depot, "worktrees", lambda: [{"nom": "tri", "branche": "tache/tri", "chemin": "/w/tri"}, {"nom": "aide", "branche": "tache/aide", "chemin": dossier}]):
+            self.assertIsNone(pour())
+            with mock.patch.object(decider, "_non_pousses", lambda branche, _: branche == "tache/aide"):
+                self.assertEqual(pour(), "des commits ne sont pas poussés : « aide », qui y contribue, n'a pas fini")
+            with mock.patch.object(depot, "dirty_files", lambda chemin: [" M x"] if chemin == dossier else []):
+                self.assertEqual(pour(), "des modifications ne sont pas commitées : « aide », qui y contribue, n'a pas fini")
 
     def test_sans_le_reglage_aucun_ne_l_est(self):
         regler(self, VALIDATION=False)
@@ -135,6 +149,25 @@ class SurDiscord(AvecFaux):
         self.assertEqual(self.sonnent(), [])
         self.tour(prete)
         self.assertEqual(self.sonnent(), ["À toi : #7 « Trier » est prête à décider"])
+
+    def test_sans_controle_sa_ligne_ne_dit_pas_que_la_ci_a_reussi(self):
+        """Un projet sans CI, une PR prête où l'agent travaille encore (relecture, R10)."""
+        etape = lambda controles: annoncer._etape(pr(statusCheckRollup=controles), None)  # noqa: E731
+        with mock.patch.multiple(reglages, CI_REQUISE="", CI_CONTROLES=()):
+            self.assertEqual((etape([]), etape([check("Tests", "SUCCESS")])), ("Pas de CI", "CI réussie"))
+
+    def test_un_brouillon_d_avant_le_reglage_se_propose_sans_sonner(self):
+        """Le jour de la mise à jour : sa ligne dit « À essayer », son téléphone se tait ; la version d'après sonne."""
+        annoncer.accorder([], [], [])
+        vue = pr(**{**BROUILLON, "title": "feat: trier", "headRefName": "tache/tri", "url": "https://example.org/pull/7"})
+        self.tour(vue, attend=False)
+        muet = {**decider.fiche(vue, "tri"), "a_faire": [], "essai": True, "sans_bruit": True}
+        annoncer.accorder([vue], [muet], [("tri", "tache/tri", False, None)])
+        self.assertTrue(self.textes()[0].startswith("**#7 · Trier**\nÀ essayer"))
+        self.tour(vue)  # au tour suivant, il n'est plus d'avant : la même version ne sonne pas pour autant
+        self.assertEqual(self.sonnent(), [])
+        self.tour({**vue, "headRefOid": SUITE})
+        self.assertEqual(self.sonnent(), ["À toi : #7 « Trier » est à essayer"])
 
 
 class Geste(Fini):
@@ -247,7 +280,7 @@ class Branche(Depot):
         self.gestes.clear()
         tete = self.git("rev-parse", "HEAD")
         with mock.patch.dict(os.environ, {"GIT_DIR": "/nulle/part"}):  # git en donne un à ses crochets
-            code, self.dite = dit(pousser.cmd_hook_pousser, ["refs/heads/tache/t", self.pousse, tete])
+            code, self.dite = dit(pousser.cmd_hook_pousser, [GITHUB, "refs/heads/tache/t", self.pousse, tete])
         self.assertEqual(code, 0)  # il n'arrête jamais une poussée
         self.pousse = tete
         self.assertIn(self.gestes, ([], ["gh pr ready 7 --undo"]))
@@ -303,7 +336,7 @@ class Changement(Branche):
     def test_une_etiquette_une_branche_retiree_une_autre_branche(self):
         with mock.patch.object(depot, "gh", side_effect=AssertionError):
             for ref, neuf in (("refs/tags/v1", SUITE), ("refs/heads/tache/t", "0" * 40), ("refs/heads/tache/autre", SUITE)):
-                self.assertEqual(pousser.cmd_hook_pousser([ref, TETE, neuf]), 0)
+                self.assertEqual(pousser.cmd_hook_pousser([GITHUB, ref, TETE, neuf]), 0)
             regler(self, VALIDATION=False)
             self.travail("deux", {"api/src/x.ts": "h(2);\n"})
             self.assertFalse(self.poussee())
@@ -317,7 +350,7 @@ class Changement(Branche):
         with mock.patch.object(commun, "sh", side_effect=RuntimeError("refusé")):
             self.assertFalse(self.poussee())
         self.assertIn("n'a pas pu revenir en brouillon", self.dite)
-        self.assertEqual(validation.de(7), {})  # ce qui est parti n'est plus ce qu'il a validé
+        self.assertEqual(validation.couvertes(validation.de(7)), [self.validee])  # la note reste : le suivi voit que la tête n'est pas celle-là
 
     def test_deja_remise_en_brouillon_par_l_agent(self):
         self.github["isDraft"] = True
@@ -377,16 +410,16 @@ class Crochet(Branche):
         neuf = self.git("-C", wt, "rev-parse", "HEAD")
         self.git("-C", wt, "push", "-q", "origin", "HEAD")  # la commande a échoué : la poussée part quand même
         self.assertEqual(self.git(f"--git-dir={distant}", "rev-parse", "tache/t"), neuf)
-        self.assertEqual(commun.lire(journal).split(), ["refs/heads/tache/t", self.validee, neuf, self.validee])
+        self.assertEqual(commun.lire(journal).split(), [distant, "refs/heads/tache/t", self.validee, neuf, self.validee])
         with self.assertRaises(subprocess.CalledProcessError) as refus:
             self.git("-C", wt, "push", "-q", "origin", "HEAD:main")
         self.assertIn("ne pousse jamais main", refus.exception.stderr)
 
     def test_un_depot_qui_a_ses_crochets_le_dit(self):
         machine = mock.Mock(racine="", sonder=lambda *_, **__: (0, ".husky", ""))
-        self.assertIn("que si l'agent y pense", crochets._pre_push(machine)[1][0])
+        self.assertIn("que quelques minutes après", crochets._pre_push(machine)[1][0])
         regler(self, VALIDATION=False)
-        self.assertNotIn("si l'agent y pense", crochets._pre_push(machine)[1][0])
+        self.assertNotIn("quelques minutes après", crochets._pre_push(machine)[1][0])
 
 
 class Suivi(Fini):
@@ -397,7 +430,7 @@ class Suivi(Fini):
     def setUp(self):
         super().setUp()
         self.lances = []
-        for objet, nom, valeur in ((commun, "sh", lambda *a, **_: self.lances.append(a)), (annonces, "ESSAI", False)):
+        for objet, nom, valeur in ((commun, "sh", lambda *a, **_: self.lances.append(a) or ""), (annonces, "ESSAI", False)):
             patch = mock.patch.object(objet, nom, valeur)
             patch.start()
             self.addCleanup(patch.stop)
@@ -413,10 +446,18 @@ class Suivi(Fini):
         self.vue["etat"] = "travaille"
         self.assertEqual(self.tour(), [])  # il y est déjà : au tour suivant, s'il s'arrête sans l'avoir corrigée
         self.vue["etat"] = "attend"
-        (lance,) = self.tour()
-        self.assertEqual(lance[-5:-1], (sys.executable, suivi.ATBOARD, "ecrire", "tri"))
-        for mot in ("--consigne=La CI de la PR #7", "a échoué : Tests et construction", "qui reste prête", "pr-attendre 7", "gh pr ready 7 --undo"):
+        lance = self.tour()[-1]
+        self.assertEqual(lance[-7:-1], (sys.executable, suivi.ATBOARD, "avertir-ci", "tri", "7", TETE))
+        for mot in ("La CI de la PR #7", "a échoué : Tests et construction", "qui reste prête", "pr-attendre 7", "gh pr ready 7 --undo"):
             self.assertIn(mot, lance[-1])
+        with mock.patch.object(suivi, "en_marche", lambda *_: True):
+            self.assertEqual(self.tour(), [])  # l'unité écrit encore : pas deux à la fois
+        with mock.patch.object(lancement, "cmd_ecrire", side_effect=SystemExit(1)), self.assertRaises(SystemExit):
+            lancement.cmd_avertir_ci(["tri", "7", TETE, "corrige"])
+        self.assertIn("avertir-ci", self.tour()[-1])  # sa session n'a pas pris le message : il se redit (relecture, R5)
+        with mock.patch.object(lancement, "cmd_ecrire", return_value=0) as ecrit:
+            self.assertEqual(lancement.cmd_avertir_ci(["tri", "7", TETE, "corrige"]), 0)
+        ecrit.assert_called_once_with(["tri", "--consigne=corrige"])
         self.assertEqual((self.tour(), self.tour(headRefOid=SUITE)), ([], []))  # ensuite, il attend sa CI lui-même
 
     def test_seulement_en_echec(self):
@@ -425,7 +466,7 @@ class Suivi(Fini):
             self.assertEqual(self.tour(**plus), [], plus)
         with mock.patch.object(commun, "sh", side_effect=RuntimeError("refusé")), contextlib.redirect_stderr(io.StringIO()):
             suivi.avertir_des_echecs([pr(**self.RATEE)])  # n'arrête jamais le tour
-        self.assertEqual(len(self.tour()), 1)  # pas parti : il se redit
+        self.assertIn("avertir-ci", self.tour()[-1])  # pas parti : il se redit
 
     def test_la_relecture_d_un_brouillon_part_avant_sa_ci(self):
         regler(self, RELECTURE=reglages.STATE, DEMANDES=f"{reglages.STATE}/demandes", PAUSES=f"{reglages.STATE}/pauses.json", RELECTEURS={"codex": "ChatGPT"})
@@ -483,8 +524,8 @@ class Consignes(unittest.TestCase):
     def test_l_agent_laisse_sa_pr_en_brouillon(self):
         textes = lambda: (lancement.accueil("t"), lancement.contexte("t", "tache/t", None, "/w/t"), lancement.contexte("t", "tache/t", {"number": 7}, "/w/t"),  # noqa: E731
                           lancement.contexte("t", "tache/t", None, "/w/t", rejointe={"numero": 12, "branche": "tache/liste"}))  # fmt: skip
-        self.assertNotIn("la valide", "".join(textes()))
-        regler(self, VALIDATION=True)
+        with mock.patch.object(reglages, "VALIDATION", False):
+            self.assertNotIn("la valide", "".join(textes()))
         for texte in textes():
             self.assertEqual((texte.count("sans gh pr ready"), texte.count("gh pr ready --undo"), "\n" in texte), (1, 1, False))
             self.assertNotIn("gh pr ready ensuite", texte)
@@ -493,11 +534,18 @@ class Consignes(unittest.TestCase):
     def test_pr_attendre_sur_un_brouillon(self):
         lance = lambda: dit(attendre.cmd_pr_attendre, ["7"])  # noqa: E731
         with mock.patch.object(commun, "run", return_value=json.dumps(pr(**BROUILLON))):
-            code, avant = lance()
+            with mock.patch.object(reglages, "VALIDATION", False):
+                code, avant = lance()
             self.assertEqual((code, "quand elle est FINIE" in avant), (2, True))
-            regler(self, VALIDATION=True)
             code, texte = lance()
         self.assertEqual((code, "essayée et validée" in texte, "Ne lance pas `gh pr ready`" in texte), (2, True, True))
+
+    def test_pr_attendre_ne_dit_en_echec_que_ce_qui_l_est(self):
+        """Deux workflows ont chacun leur « Tests » : l'un réussit, l'autre non (relecture, R11)."""
+        deux = [{**check("Tests", etat), "workflowName": nom, "detailsUrl": f"https://example.org/{nom}"} for nom, etat in (("site", "SUCCESS"), ("api", "FAILURE"))]
+        with mock.patch.object(commun, "run", return_value=json.dumps(pr(**{**VERTE, "statusCheckRollup": deux}))), mock.patch.object(attendre, "dire_rendu", return_value=None):
+            _, texte = dit(attendre.cmd_pr_attendre, ["7"])
+        self.assertEqual([l.strip() for l in texte.splitlines() if l.startswith("  ✗")], ["✗ Tests : FAILURE — https://example.org/api"])
 
 
 if __name__ == "__main__":

@@ -338,7 +338,7 @@ class Poser(Banc):
         self.assertEqual([(c["command"], c["timeout"]) for e in ("WorktreeCreate", "WorktreeRemove") for g in crochet[e] for c in g["hooks"]],
                          [(f"ATBOARD_CONFIG={shlex.quote(reglages.CONFIG)} {reglages.ATBOARD} hook-create", reglages.WT_PREPARER_DELAI + 60),
                           (f"ATBOARD_CONFIG={shlex.quote(reglages.CONFIG)} {reglages.ATBOARD} hook-remove", 120)])  # fmt: skip
-        self.assertEqual((lire(f"{self.depot}/.git/hooks/pre-push"), stat.S_IMODE(os.stat(f"{self.depot}/.git/hooks/pre-push").st_mode)), (lire("installation/pre-push"), 0o755))
+        self.assertEqual((lire(f"{self.depot}/.git/hooks/pre-push"), stat.S_IMODE(os.stat(f"{self.depot}/.git/hooks/pre-push").st_mode)), (crochets._texte_pre_push(), 0o755))
         # nginx vérifié AVANT tout ; le code essayé avant la bascule ; nginx rechargé une fois la page debout ; les minuteurs à la fin.
         ordre = [next(i for i, a in enumerate(self.appels) if a.startswith(debut)) for debut in (
             "nginx -t", f"{rendre.PYTHON} -m compileall", f"{reglages.INSTALLATION}/{self.en_service()}/bin/atboard --help", "systemctl daemon-reload",
@@ -495,7 +495,7 @@ class Crochets(Banc):
         fichiers, notes = crochets.prevoir(self.machine())
         self.assertEqual(([f[0] for f in fichiers], len(notes)), ([f"{reglages.MAIN}/.claude/settings.json"], 1))
         ecrit(f"{self.depot}/.git/hooks/pre-push", f"#!/bin/sh\n{crochets.MARQUE} — une version d'avant\n", 0o755)  # le nôtre se met à jour
-        self.assertEqual(crochets.prevoir(self.machine())[0][1][:2], (f"{reglages.MAIN}/.git/hooks/pre-push", lire("installation/pre-push")))
+        self.assertEqual(crochets.prevoir(self.machine())[0][1][:2], (f"{reglages.MAIN}/.git/hooks/pre-push", crochets._texte_pre_push()))
         git("config", "core.hooksPath", ".husky", cwd=self.depot)
         self.assertEqual(len(crochets.prevoir(self.machine())[0]), 1)
 

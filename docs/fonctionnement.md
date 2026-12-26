@@ -72,8 +72,9 @@ Deux précisions, parce qu'elles touchent à ton dépôt :
 - **`suivi-pr`** ferme la conversation d'une tâche dont la PR est fusionnée, dès que son agent attend, et met en veille celles où
   rien ne se passe depuis `[machine] veille` heures (`atboard veille --oui`). Il relève ce qui attend le propriétaire, et tient Discord à
   jour s'il est réglé. Il fait partir la relecture que tu as demandée dans
-  une unité passagère, `atboard-relecture-pr`, une à la fois, et ne l'attend pas. Avec `[pr] validation`, il dit à l'agent,
-  une fois, que la CI d'une PR validée a échoué.
+  une unité passagère, `atboard-relecture-pr`, une à la fois, et ne l'attend pas. Il dit à l'agent,
+  une fois, que la CI d'une PR validée a échoué. Il remet en brouillon une PR validée qu'un changement a touchée sans passer par le crochet
+  `pre-push`, et tient à jour celui que l'installation a posé.
 
 ### Trois minuteurs posés, pas activés
 
@@ -216,7 +217,7 @@ secondes. Une liste vide veut dire « rien à faire », sauf si cette heure est 
 `genre` vaut :
 
 - `pr` : elle est prête à décider ;
-- `essai` : avec `[pr] validation`, un brouillon dont le travail est fini, à essayer puis à valider ;
+- `essai` : (sauf `[pr] validation = false`) un brouillon dont le travail est fini, à essayer puis à valider ;
 - `question` : un agent en pose une, ou demande une autorisation ;
 - `livraison` : une tâche de livraison, celle que lance la fenêtre « Livraison », attend ton accord pour mettre en production.
 
@@ -259,8 +260,9 @@ Et dans le dépôt du projet, sans écraser ce qui s'y trouve :
 
 - deux crochets de Claude Code, `WorktreeCreate` et `WorktreeRemove`, dans `.claude/settings.json` ; si ce fichier est
   versionné par le projet, l'outil n'y touche pas et les écrit dans `.claude/settings.local.json` ;
-- le crochet git `pre-push` : depuis le worktree d'une tâche, il refuse de pousser `main`. Avec `[pr] validation`, il remet aussi en brouillon
-  une PR validée dont la poussée change le contenu (`atboard/pr/pousser.py`), avant que rien ne parte ; il n'arrête jamais une poussée pour cela.
+- le crochet git `pre-push` : depuis le worktree d'une tâche, il refuse de pousser `main`. Il remet aussi en brouillon une PR validée dont
+  la poussée change le contenu (`atboard/pr/pousser.py`), avant que rien ne parte ; il n'arrête jamais une poussée pour cela. Le suivi des PR
+  le réécrit quand une nouvelle version le change. Un crochet que l'outil n'a pas posé n'est jamais touché.
 
 ### En service
 
@@ -280,7 +282,7 @@ Presque tout est dans le dossier d'état, `/var/lib/atboard-taches/` :
 | `captures/<tâche>/` | les images d'une tâche, si un module du projet en prend |
 | `relecture/` | les relectures de chaque PR, leurs demandes, les points écartés, les relecteurs en pause |
 | `suivi.json` | où en était chaque PR au dernier tour du suivi |
-| `validees.json` | avec `[pr] validation` : le commit validé de chaque PR, si son aperçu avait été ouvert, si l'agent a été averti d'un échec de sa CI |
+| `validees.json` | le commit validé de chaque PR et ceux qui n'y ont rien changé, si son aperçu avait été ouvert, si l'agent a été averti d'un échec de sa CI |
 | `a_decider.json` | ce qui attend le propriétaire, tel que le sert `/traitements.json` ; jamais le texte d'une question |
 | `jetons/` | le relevé de la consommation (`journaux.json`, `resume.json`) |
 | `lab/` | si le Lab est allumé : ses relevés (`releves/`), les références choisies, où en est la mesure en cours |
@@ -312,8 +314,8 @@ Ce qui est sous `/run` disparaît au redémarrage de la machine.
   amont : un `git push` nu ne vise jamais `main`.
 - Sur GitHub, par `gh` et avec **ton** compte : la fusion d'une PR (en un commit, `--squash`) à ton geste ; un
   commentaire de relecture par PR, mis à jour ; les étiquettes `relecture:ok` et `relecture:bloquant`, que l'outil crée
-  au besoin ; le retrait d'une étiquette `relire:<relecteur>` une fois la demande prise. Avec `[pr] validation` : le passage d'une PR en
-  prête, à ton geste, et son retour en brouillon quand l'agent pousse un changement.
+  au besoin ; le retrait d'une étiquette `relire:<relecteur>` une fois la demande prise. Sauf `[pr] validation = false` : le
+  passage d'une PR en prête, à ton geste, et son retour en brouillon quand l'agent pousse un changement.
 - Une branche `release/<date>-<commit>` quand tu prépares une mise à jour partielle : la production actuelle, plus les PR choisies,
   recopiées par `git merge-tree` sans toucher à aucun dossier de travail.
 - Une branche `mise-a-jour-atboard-<version>` et sa PR, quand ton dépôt fixe la version de l'outil (`[outil] fichier_version`) et que tu

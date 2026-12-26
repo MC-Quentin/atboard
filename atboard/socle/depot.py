@@ -114,10 +114,15 @@ def sans_worktree(racine, dossiers):
     return sorted(t for t in os.listdir(racine) if not any(os.path.isdir(os.path.join(d, t)) for d in dossiers))
 
 
+def nom_dans(adresse):
+    """« compte/depot » que dit cette adresse ; vide si elle ne mène pas à GitHub."""
+    trouve = re.search(r"github\.com[:/]([^/]+/[^/]+?)(?:\.git)?/?$", adresse.strip())
+    return trouve[1] if trouve else ""
+
+
 def nom_github():
     """« compte/depot » du projet : celui des réglages, sinon celui que dit `origin` ; vide si ce n'est pas GitHub."""
-    trouve = None if reglages.DEPOT_GITHUB else re.search(r"github\.com[:/]([^/]+/[^/]+?)(?:\.git)?/?$", brut("remote", "get-url", "origin", check=False).strip())
-    return trouve[1] if trouve else reglages.DEPOT_GITHUB
+    return reglages.DEPOT_GITHUB or nom_dans(brut("remote", "get-url", "origin", check=False))
 
 
 def depot_gh():

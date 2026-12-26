@@ -46,8 +46,8 @@ def prete(fusionnable, a_pousser, session=False, conversation=None):
 
 
 def pas_a_essayer(pr, siennes):
-    """Pourquoi cette PR n'est pas à essayer, ou None si elle l'est : un brouillon de ce dépôt vers main, dont la tâche est ici, a fini son
-    tour et n'a plus rien à commiter ni à pousser. `siennes` : ce que rend `taches`."""
+    """Pourquoi cette PR n'est pas à essayer, ou None si elle l'est : un brouillon de ce dépôt vers main, dont la tâche est ici. Elle, et celles
+    qui l'ont rejointe, ont fini leur tour et n'ont plus rien à commiter ni à pousser. `siennes` : ce que rend `taches`."""
     if not reglages.VALIDATION:
         return "ce projet ne fait pas valider ses PR avant leur CI (`[pr] validation`)"
     if pr["state"] != "OPEN" or not pr["isDraft"]:
@@ -55,19 +55,22 @@ def pas_a_essayer(pr, siennes):
     if pr.get("isCrossRepository") or pr.get("baseRefName") != "main":
         return "cette PR vient d'un fork" if pr.get("isCrossRepository") else "cette PR ne vise pas main"
     nom = next((nom for nom, branche, _, _ in siennes if branche == pr["headRefName"]), None)
-    chemin = next((w["chemin"] for w in depot.worktrees() if w["nom"] == nom), None)
-    if not chemin:
+    chemins = {w["nom"]: w["chemin"] for w in depot.worktrees()}
+    if nom not in chemins:
         return "aucune tâche d'ici ne porte cette PR"
-    y_sont = lambda autre: autre == nom or (_declaree(autre).get("rejointe") or {}).get("numero") == pr["number"]  # noqa: E731
-    if any(au_travail(session, vue) for autre, _, session, vue in siennes if y_sont(autre)):
+    y_sont = [x for x in siennes if x[0] == nom or (_declaree(x[0]).get("rejointe") or {}).get("numero") == pr["number"]]
+    if any(au_travail(session, vue) for _, _, session, vue in y_sont):
         return "l'agent y travaille encore"
     tete = github.fetch_pr_head(pr)
     if not tete:
         return "sa dernière version n'est pas encore arrivée ici"
-    if _non_pousses(pr["headRefName"], tete):
-        return "des commits ne sont pas poussés : l'agent n'a pas fini"
-    if depot.dirty_files(chemin):
-        return "des modifications ne sont pas commitées : l'agent n'a pas fini"
+    for autre, branche, _, _ in y_sont:
+        qui = "l'agent n'a pas fini" if autre == nom else f"« {autre} », qui y contribue, n'a pas fini"
+        if branche and _non_pousses(branche, tete):
+            return f"des commits ne sont pas poussés : {qui}"
+        # git garde le nom d'un worktree dont le dossier a disparu : plus rien n'y attend d'être commité.
+        if os.path.isdir(chemins.get(autre) or "") and depot.dirty_files(chemins[autre]):
+            return f"des modifications ne sont pas commitées : {qui}"
     return None
 
 

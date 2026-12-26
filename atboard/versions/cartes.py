@@ -12,6 +12,12 @@ from atboard.taches import registre
 from atboard.versions import apercus, quotas
 
 
+def _validee(pr):
+    """La version que couvre sa validation : celle de la PR si rien de neuf n'y est arrivé depuis, sinon celle qu'il avait essayée ; None : aucune."""
+    validee = validation.de(pr["number"])
+    return None if not validee else pr["headRefOid"] if pr["headRefOid"] in validation.couvertes(validee) else validee["sha"]
+
+
 def pr_summary(pr):
     ouverte = pr["state"] == "OPEN"  # close, elle n'attend plus aucun contrôle
     notes = (commun.lire_json(reglages.SUIVI).get(str(pr["number"])) or {}).get("echecs") or [] if ouverte else []
@@ -23,7 +29,7 @@ def pr_summary(pr):
         "auteur": (pr.get("author") or {}).get("login"), "maj": pr.get("updatedAt"), "fusion": pr.get("mergedAt"),
         "ajouts": pr.get("additions"), "retraits": pr.get("deletions"), "fichiers": pr.get("changedFiles"),
         "echecs": regles.failed_checks(pr) if ouverte else [], "echecs_passes": regles.echecs_passes(pr, notes), "conflit": ouverte and pr.get("mergeable") == "CONFLICTING",
-        "validee": validation.de(pr["number"]).get("sha") if ouverte and not pr["isDraft"] else None,  # le commit qu'il a essayé
+        "validee": _validee(pr) if ouverte and not pr["isDraft"] else None,
     }  # fmt: skip
 
 

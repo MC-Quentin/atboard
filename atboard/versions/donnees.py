@@ -37,6 +37,15 @@ def reste_a_pousser(local, pushed, main_sha, summary):
     return decider.compter_non_pousses(local, main_sha, pushed)
 
 
+def a_essayer(pr, siennes):
+    """La règle de pr/decider.py ; un dépôt qui la fait échouer sur une PR ne prive pas la page de toutes les autres."""
+    try:
+        return not decider.pas_a_essayer(pr, siennes)
+    except (RuntimeError, OSError, ValueError, subprocess.SubprocessError) as exc:
+        commun.dire(f"PR #{pr['number']} à essayer ? {type(exc).__name__}")
+        return False
+
+
 def adresse_du_depot():
     """L'adresse du dépôt sur GitHub, ou None."""
     nom = depot.nom_github()
@@ -142,14 +151,14 @@ def build_data():
         a_faire = rendu.en_mots(summary["exige"], pr["headRefOid"]) if summary and summary.get("exige") else []
         if a_decider:
             pretes.append({**decider.fiche(pr, tache.get("nom")), "a_faire": a_faire})
-        a_essayer = bool(summary and summary["brouillon"] and not stale and not decider.pas_a_essayer(pr, siennes))
-        if a_essayer:
+        essai = bool(summary and summary["brouillon"] and not stale and a_essayer(pr, siennes))
+        if essai:
             pretes.append({**decider.fiche(pr, tache["nom"]), "a_faire": a_faire, "essai": True})
         item = {
             "nom": name, "tete": head[:12], "perimee": stale, "date": entry["date"], "type": kind,
             "avance": ahead, "retard": behind,
             "locale": bool(local), "poussee": bool(distant),
-            "non_poussee": bool(a_pousser and pushed), "a_pousser": a_pousser, "a_decider": a_decider, "a_essayer": a_essayer,
+            "non_poussee": bool(a_pousser and pushed), "a_pousser": a_pousser, "a_decider": a_decider, "a_essayer": essai,
             "pr": summary, "tache": wts.get(name), "compte": cartes.compte_de(name, pr, wts.get(name)),
         }  # fmt: skip
         modules.appeler("carte", item, name, wts.get(name))

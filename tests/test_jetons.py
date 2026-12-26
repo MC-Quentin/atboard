@@ -354,8 +354,9 @@ class Page(unittest.TestCase):
         cls.vu = json.loads(fait.stdout)
 
     def test_chaque_carte_dit_son_compte_son_age_et_son_cout(self):
-        self.assertEqual(self.vu["cartes"], [["Pri", "2 j · Opus 5.5 · Très élevée", "1,7 M · 30 $", "3 commits, dernier il y a 14 min"],  # elle attend une réponse : la première
-                                             ["Sec", "3 h · Opus 5.5 · Moyenne", "370 k · 4,74 $", "#43 · 6 commits, dernier il y a 14 min"], ["GPT", "", None, "#44 · 1 commit, il y a 5 h"]])
+        self.assertEqual(self.vu["cartes"], [["GPT", "", None, "#44 · 1 commit, il y a 5 h"],  # ce qui l'attend d'abord : une PR à fusionner, puis une réponse à donner
+                                             ["Pri", "2 j · Opus 5.5 · Très élevée", "1,7 M · 30 $", "3 commits, dernier il y a 14 min"],
+                                             ["Sec", "3 h · Opus 5.5 · Moyenne", "370 k · 4,74 $", "#43 · 6 commits, dernier il y a 14 min"]])
 
     def test_un_carre_se_deroule_et_le_chevron_montre_la_suite(self):
         principal, second, codex = (self.vu["comptes"][c] for c in ("principal", "second", "codex"))

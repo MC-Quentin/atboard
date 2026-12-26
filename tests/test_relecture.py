@@ -322,7 +322,7 @@ class Demande(Projet):
             regler(self, DEPOT_GITHUB=depot_github)
             commun.ecrire_json(f"{reglages.DEMANDES}/7.json", {"relecteur": AUTRE})
             with mock.patch.object(commun, "run", return_value="") as lance:
-                demandes.demande_traitee(7, AUTRE)
+                demandes.demande_traitee({"number": 7, "labels": [{"name": f"relire:{AUTRE}"}]}, {"relecteur": AUTRE})
             self.assertEqual((self.demande(), lance.call_args.args[0]), (None, ["gh", "pr", "edit", "7", *attendu, "--remove-label", f"relire:{AUTRE}"]))
 
 

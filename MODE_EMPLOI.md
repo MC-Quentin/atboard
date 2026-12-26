@@ -142,7 +142,7 @@ titre de la colonne dit combien.
 | « Attend ses sous-agents », « Attend une commande » | il attend la fin de ce qu'il a lancé |
 | « Attend ta réponse », « Attend ton autorisation » | il t'attend : la carte montre sa demande, et « Répondre » ouvre la conversation |
 | « Agent disponible » | il a fini son tour |
-| « À essayer » | avec `[pr] validation` : sa PR t'attend en brouillon, [à essayer puis à valider](#la-pr-la-ci-la-fusion) avant sa CI |
+| « À essayer » | sa PR t'attend en brouillon, [à essayer puis à valider](#la-pr-la-ci-la-fusion) avant sa CI |
 | « En veille » | rien ne s'y passait depuis douze heures : sa session s'est fermée pour rendre sa mémoire ; lui écrire la rouvre |
 | « Agent arrêté » | sa session est fermée ; lui écrire la rouvre |
 | « Agent ailleurs » | la branche n'a pas de worktree sur cette machine : elle vient d'ailleurs |
@@ -268,8 +268,8 @@ telle session terminée, écrire à sa tâche depuis la page la rouvre dans le t
 
 ## La PR, la CI, la fusion
 
-Quand le travail demande une PR, l'agent pousse sa branche et l'ouvre en brouillon. Quand il a fini, il la passe prête (`gh pr ready`) et attend la
-CI (`atboard pr-attendre`). La carte suit les étapes : d'abord Agent et Commits, puis la PR ; une fois celle-ci prête, CI,
+Quand le travail demande une PR, l'agent pousse sa branche et l'ouvre en brouillon. Quand il a fini, tu l'essaies et tu la valides ; sa CI
+passe alors, puis tu fusionnes. La carte suit les étapes : d'abord Agent et Commits, puis Essai ; une fois la PR prête, CI,
 Relecture, Fusion (et Aperçu, si un module de ton projet en fournit un).
 
 **La CI.** Nomme le contrôle de ta CI dans `[pr] ci_requise` : tant qu'il n'a pas réussi, la PR n'est pas verte. Sans
@@ -279,15 +279,17 @@ Une CI se paie en temps de calcul : une fois par version d'une PR prête, puis u
 `push` à `branches: [main]` (sinon chaque poussée sur une PR la lance deux fois) et saute les brouillons
 (`if: github.event_name == 'push' || !github.event.pull_request.draft`).
 
-**Essayer avant la CI.** Avec `[pr] validation = true`, l'ordre change : tu essaies, tu valides, la CI passe une fois, tu fusionnes. Une
-version que tu fais reprendre ne coûte alors aucune CI. Ce qu'il faut régler d'abord : [docs/reglages.md](docs/reglages.md), `[pr]`.
+**Essayer avant la CI.** Tu essaies, tu valides, la CI passe une fois, tu fusionnes. Une version que tu fais reprendre ne coûte alors
+aucune CI. C'est l'ordre ordinaire, sans rien régler ; sans CI, ou si la tienne tourne aussi sur les brouillons, rien n'attend et tu fusionnes
+aussitôt. Pour t'en passer : `[pr] validation = false` ([docs/reglages.md](docs/reglages.md)) ; l'agent passe alors sa PR prête lui-même
+dès qu'il a fini (`gh pr ready`) et attend sa CI (`atboard pr-attendre`).
 
 1. L'agent laisse sa PR en brouillon et te dit quoi regarder. Quand il a fini son tour, que tout est commité et poussé, la carte dit
    « À essayer », passe devant, et Discord sonne une fois pour cette version.
 2. Il manque quelque chose : écris-le. Tu peux aussi demander une relecture dès maintenant, onglet « Points » : ses corrections se feront
    avant la CI.
-3. C'est bon : « Valider ». La fiche redit de quelle version il s'agit, et refuse si l'agent a poussé depuis. La PR passe en prête, sa CI
-   part. En commande : `atboard valider 12` montre la version à essayer, `atboard valider 12 <commit>` la valide.
+3. C'est bon : « Valider ». La fiche redit de quelle version il s'agit, et refuse si l'agent a poussé depuis. La PR passe en prête, et sa CI
+   part si le projet en a une. En commande : `atboard valider 12` montre la version à essayer, `atboard valider 12 <commit>` la valide.
 4. CI verte : « Fusionner », comme toujours. L'aperçu que tu as ouvert avant de valider ne se conseille plus ; l'accord d'un risque élevé,
    lui, reste exigé.
 
@@ -296,7 +298,7 @@ Après ta validation :
 | Ce qui arrive | Ce que devient la PR |
 | --- | --- |
 | la CI échoue | l'agent en est averti une fois et corrige sur la PR prête ; elle ne revient à toi que si le code du site change |
-| tu demandes un changement | elle revient en brouillon juste avant que l'agent le pousse : aucune CI ne part, et tu l'essaies de nouveau |
+| tu demandes un changement | elle revient en brouillon juste avant que l'agent le pousse : aucune CI ne part, et tu l'essaies de nouveau. Si le dépôt garde son propre crochet `pre-push`, elle y revient quelques minutes après |
 | tu poses une question | rien : l'agent répond, la PR reste prête |
 | `main` a avancé, avec ou sans conflit | elle reste prête : reprendre `main` ne demande pas de nouvelle validation |
 
