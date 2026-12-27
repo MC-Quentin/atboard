@@ -25,8 +25,9 @@ def suivies():
 
 
 def accorder(prs):
-    """[{numero, texte, boutons, clos, attend}] ; `attend` : {sha, texte} si c'est au tour du propriétaire, sinon None. Au tout premier
-    tour, les PR déjà ouvertes n'ont ni ligne ni sonnerie : la mise à jour de l'outil n'en annonce pas trente d'un coup."""
+    """[{numero, texte, boutons, clos, attend}] ; `attend` : {sha, texte} si c'est au tour du propriétaire, sinon None ; avec `sans_bruit`, sa
+    ligne le dit et cette version-là ne sonne pas. Au tout premier tour, les PR déjà ouvertes n'ont ni ligne ni sonnerie : la mise à jour de
+    l'outil n'en annonce pas trente d'un coup."""
     if annonces.ESSAI:
         for pr in prs:
             if not pr["clos"]:
@@ -48,6 +49,8 @@ def accorder(prs):
                 continue
             etat["prs"][n] = {"sans": True, **({"sonnerie": {"sha": pr["attend"]["sha"], "dite": True}} if pr["attend"] else {})} if premier else {"salon": ident}
         fil = etat["prs"][n]
+        if pr["attend"] and pr["attend"].get("sans_bruit") and not (fil.get("sonnerie") or {}).get("id"):
+            fil["sonnerie"] = {"sha": pr["attend"]["sha"], "dite": True}  # avant d'écrire à Discord, qui peut ne pas répondre à ce tour
         try:
             _ligne(fil, pr, garder)
             _sonner(fil, pr, ident, garder)

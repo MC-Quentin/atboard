@@ -279,8 +279,8 @@ class Routes(test_page.AvecService):
         self.assertEqual((code, "passe toujours par une PR" in dit["erreur"]), (400, True))
 
     def test_fusionner_malgre_un_point_bloquant(self):
-        self.assertEqual(self.post("fusionner", {"pr": 7, "tete": TETE, "regarde": True, "malgre": True}), 200)
-        self.assertEqual(self.calls, [("fusionner", 7, TETE, True, None, None, True)])
+        self.assertEqual(self.post("fusionner", {"pr": 7, "tete": TETE, "malgre": True}), 200)
+        self.assertEqual(self.calls, [("fusionner", 7, TETE, None, None, True)])
 
     def test_les_points_ouverts_sont_au_proprietaire(self):
         with mock.patch.object(donnees, "data_payload", return_value=json.dumps({"points": [{"pr": 7}]}).encode()), mock.patch.object(etat, "constater", return_value={}):

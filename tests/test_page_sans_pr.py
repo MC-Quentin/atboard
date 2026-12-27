@@ -43,8 +43,9 @@ class SansPR(unittest.TestCase):
 
     def test_ce_qui_attend_le_proprietaire_passe_devant(self):
         vu = self.jouer("attend")
-        self.assertEqual((vu["ordre"][0], [x[1] for x in vu["ordre"][1:]]), ([f"tache/{A}", True], [False, False]))  # la plus ancienne, pourtant
-        self.assertEqual((vu["titre"], vu["question"], vu["bouton"], vu["saisie"]), ("En cours 3 · 1 t'attend", "Attend ta réponseJe garde les accents ?", "Répondre", True))
+        # la PR à fusionner, puis la question, la plus ancienne pourtant ; celle qui travaille ne l'attend pas
+        self.assertEqual((vu["ordre"][:2], [x[1] for x in vu["ordre"][2:]]), ([[f"tache/{B}", True], [f"tache/{A}", True]], [False]))
+        self.assertEqual((vu["titre"], vu["question"], vu["bouton"], vu["saisie"]), ("En cours 3 · 2 t'attendent", "Attend ta réponseJe garde les accents ?", "Répondre", True))
         self.assertEqual((vu["contribue"][0][-1], vu["contribue"][1]), ("PR#43", ["Pour la PR #43"]))
         self.assertIn("2 conversations", vu["pr"])
 

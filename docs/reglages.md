@@ -238,9 +238,10 @@ mémoire et du processeur de la machine.
 
 - `consignes` (défaut vide) : ce que l'outil dit à chaque agent de la façon de livrer et d'essayer. Vide, ce sont ses mots à lui : aller au
   plus léger qui convient (répondre, un commit, une PR), ne lancer que les tests de ce qu'on touche, et la suite entière une fois à la fin.
-  Ton texte les remplace tous : `"Ouvre la PR en brouillon. Lance toute la suite avant de la passer prête."`. Le reste ne change pas : l'agent
+  Ton texte les remplace tous : `"Ouvre la PR en brouillon. Lance toute la suite avant de dire que tu as fini."`. Le reste ne change pas : l'agent
   travaille dans son worktree, sur sa branche, et c'est toi qui fusionnes. Pour n'accepter que des PR, ne l'écris pas ici mais dans
-  `[pr] toujours` : la page le sait alors, et l'agent le lit à la suite de ton texte. Les règles de ton dépôt (`[projet] regles`) passent avant.
+  `[pr] toujours` : la page le sait alors, et l'agent le lit à la suite de ton texte. Il y lit aussi que c'est toi qui valides le brouillon,
+  tant que `[pr] validation` est vrai. Les règles de ton dépôt (`[projet] regles`) passent avant.
 - `menage` (défaut `2`) : après combien de jours sans un message la nuit retire une tâche qui n'a rien à livrer. `0` : jamais. Une
   tâche dont la PR est fusionnée ou fermée est retirée la nuit suivante ; un fichier modifié ou un commit jamais poussé garde toujours la sienne.
 
@@ -353,11 +354,23 @@ voir [modules.md](modules.md).
   page, le service refuse la demande (`POST /__versions/poser`), et la consigne des agents ne propose plus de commit
   sans PR. Une question se répond toujours sans commit, et « Terminer » reste. Ce n'est pas la protection de `main` :
   celle-là se règle sur GitHub.
+- `validation` (défaut `true`) : tu essaies une PR **avant** sa CI. L'agent la laisse en brouillon ; quand son travail est fini, la carte dit
+  « À essayer », et « Valider » passe en prête la version que tu as vue : la CI part, une fois. « Fusionner » reste ton second geste.
+  `false` : l'agent passe sa PR en prête dès qu'il a fini, et la CI vérifie avant toi. Le changer ne demande pas de relancer l'installation.
+  - Aucune CI n'est exigée. Sans CI, ou avec une CI qui tourne aussi sur les brouillons, « Fusionner » suit « Valider » sans attendre. Pour ne
+    payer qu'un passage, fais-lui sauter les brouillons et partir quand la PR devient prête. Dans GitHub Actions : `ready_for_review` dans
+    les `types` de `pull_request`, et `if: github.event_name == 'push' || !github.event.pull_request.draft` sur ses travaux. Une CI qui saute
+    les brouillons sans `ready_for_review` ne part pas à ta validation : elle attend la poussée suivante ;
+  - un changement poussé sur une PR validée la remet en brouillon juste avant, par le crochet git `pre-push` que pose l'installation et que
+    chaque version tient à jour. Si le dépôt a déjà son propre crochet, l'outil n'y touche pas : le suivi des PR fait la même chose
+    quelques minutes après, et une CI a pu partir pour rien ;
+  - `site`, plus bas, dit ce que tu regardes. Sans lui, corriger une CI en échec ne redemande jamais ta validation.
 - `risque_etiquete` (défaut `false`) : `true` si la CI du projet pose sur chaque PR une étiquette `risque:faible`,
   `risque:moyen` ou `risque:eleve` ; la fusion l'attend alors. `false` : toute PR vaut `risque_defaut`.
 - `risque_defaut` (défaut `"moyen"`) : `faible`, `moyen` ou `eleve`.
 - `site` (défaut vide) : ce qui se **voit** dans l'aperçu. Une expression régulière sur les chemins des fichiers, lue
-  depuis le début du chemin : `"(app/|packages/)"`. Vide : le projet n'a pas de site.
+  depuis le début du chemin : `"(app/|packages/)"`. Quand une PR y touche, la page conseille de regarder son aperçu, sans
+  jamais l'exiger. Vide : le projet n'a pas de site.
 - `sans_rendu` (défaut `'(\.md$|\.(test|spec)\.[cm]?[jt]sx?$|/__tests__/)'`) : parmi eux, ce qui ne change aucun
   rendu.
 - `hors_apercu` (défaut `{}`) : les dossiers de tête que l'aperçu ne lance pas, et le nom qu'on leur donne :
@@ -480,7 +493,7 @@ Facultatif. Sans salon ni jeton, rien n'est publié et rien n'échoue. Le détai
 
   | Genre | Quand | Défaut |
   | --- | --- | --- |
-  | `decision` | une PR est prête à décider : la page te propose « Fusionner » | `maintenant` |
+  | `decision` | une PR est prête à décider : la page te propose « Valider » ou « Fusionner » | `maintenant` |
   | `question` | un agent te pose une question, ou demande une autorisation | `maintenant` |
   | `fusion` | une PR est fusionnée, ou fermée | `point` |
   | `relecture` | une relecture est rendue | `point` |

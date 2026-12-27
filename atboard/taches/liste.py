@@ -87,7 +87,7 @@ def cmd_decrire(argv):
 
 
 def cmd_se_voit(argv):
-    """`atboard se-voit non "<raison>"` : l'aperçu n'est plus exigé pour fusionner. `oui` reprend cette déclaration."""
+    """`atboard se-voit non "<raison>"` : l'aperçu n'est plus conseillé au propriétaire. `oui` reprend cette déclaration."""
     p = argparse.ArgumentParser(prog=commun.nommer("\1"))
     p.add_argument("reponse", choices=("oui", "non"))
     p.add_argument("raison", nargs="?")
@@ -101,14 +101,14 @@ def cmd_se_voit(argv):
     commit = depot.git("rev-parse", "HEAD", cwd=wt["chemin"])
     if a.reponse == "oui":
         rendu.declarer(commit, "")
-        print(f"{commit[:8]} : ça se voit, l'aperçu est demandé.")
+        print(f"{commit[:8]} : ça se voit, l'aperçu est conseillé.")
         return 0
     en_cours = [f for demande in (("diff", "--name-only", "HEAD"), ("ls-files", "--others", "--exclude-standard"))
                 for f in depot.git(*demande, cwd=wt["chemin"]).splitlines() if regles.du_site(f)]  # fmt: skip
     if en_cours:
         commun.die(f"commite d'abord : la déclaration vaut pour un commit, et {en_cours[0]} n'y est pas.")
     if not rendu.site_change(commit):
-        print("Rien du site ne change (hors commentaires, tests et documentation) : aucun aperçu n'est demandé, rien à déclarer.")
+        print("Rien du site ne change (hors commentaires, tests et documentation) : l'aperçu n'est pas conseillé, rien à déclarer.")
         return 0
     vues = rendu.montre(wt["branche"])
     if vues:

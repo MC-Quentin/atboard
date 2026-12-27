@@ -446,7 +446,7 @@ class DepuisLaPage(unittest.TestCase):
                 mock.patch.object(github, "pr_files", return_value=fichiers), mock.patch.object(github, "fetch_pr_head", return_value=TETE), mock.patch.object(rendu, "examiner", return_value=None), \
                 mock.patch.object(echanges, "close_conversation", return_value=None), mock.patch.object(installation, "demander", demande), mock.patch.object(commun, "dire"), \
                 mock.patch.object(reglages, "OUTIL_INSTALLE", re.compile(suivi) if suivi else None):  # fmt: skip
-            suite, err = fusion.merge_pr(7, TETE, True, True, *installer_)
+            suite, err = fusion.merge_pr(7, TETE, True, *installer_)
         self.assertIsNone(err)
         return suite["installation"], demande.call_count
 

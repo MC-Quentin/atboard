@@ -229,8 +229,8 @@ Deux capacités existent. Les déclarer ne suffit pas : chacune a son protocole,
 | `"captures"` | l'onglet « Images » d'une tâche | `atboard/captures/images.py` |
 
 - **`apercu`**. Deux protocoles : plusieurs versions à la fois (`modules.apercus`, ci-dessous), ou une seule. La page ne
-  propose « Voir » que si la capacité est déclarée **et** que `[apercu] main` est réglé. Les règles de fusion en tiennent
-  compte : elles n'attendent qu'on ait regardé un aperçu que si la page en propose un, et c'est celui du commit exact.
+  propose « Voir » que si la capacité est déclarée **et** que `[apercu] main` est réglé. Elle conseille alors l'aperçu d'une PR
+  qui change ce qui se voit, celui du commit exact ; aucune fusion ne l'exige.
 - **`captures`**. Le module prend les images et les range par `images.ranger` et `images.ecrire_index`, dans un dossier
   par tâche. L'outil les borne, les montre et les efface avec le worktree.
 

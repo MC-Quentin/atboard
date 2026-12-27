@@ -44,6 +44,20 @@ l'étiquette `vX.Y.Z` que pose la publication d'une version ; le fichier `VERSIO
 - `atboard lourd <commande>` fait passer un build ou des tests à son tour, sans script à écrire : `atboard lourd npm test`.
 - La page reconnaît les builds, les tests, les types et le lint d'autres langages que JavaScript (pytest, cargo, go, make, maven, gradle,
   dotnet…) ; `[machine] programmes` y ajoute ceux du projet.
+- **Une PR s'essaie avant sa CI : le comportement change sur toutes les installations, sans rien régler.** L'agent ne passe plus sa PR en prête :
+  il la laisse en brouillon, la carte dit « À essayer », et « Valider » passe en prête la version que tu as vue. Sa CI part alors, une fois ; «
+  Fusionner » reste ton second geste. Un changement demandé ensuite remet la PR en brouillon ; une question, un conflit avec `main` ou une CI à
+  corriger, non. En commande : `atboard valider`. Les brouillons déjà finis se proposent dès la mise à jour, sans faire sonner Discord. Dans la
+  page, une PR à valider ou à fusionner passe devant et se compte « t'attend ». Un projet sans CI, ou dont la CI tourne aussi sur les brouillons,
+  n'attend rien de plus. Rien n'est à relancer : l'outil met à jour le crochet `pre-push` qu'il a posé, et laisse le tien. Pour retrouver l'ordre
+  d'avant : `[pr] validation = false`.
+- **Regarder l'aperçu se conseille et ne s'exige plus, sur toutes les installations.** Une PR qui change ce qui se voit se fusionne sans l'avoir
+  ouvert : la page écrit « Changements visibles : regarde l'aperçu », avec « Voir », et « Fusionner » reste à côté. Elle est donc comptée
+  prête, et `/traitements.json` y ajoute `conseil`. Restent exigés : la CI verte, la version exacte, l'accord d'un risque élevé.
+- Discord et le bilan du soir jugent la CI comme la page : ni « réussie » avant que les tests aient commencé, ni « en échec » pour un
+  passage annulé puis relancé.
+- Une relecture demandée tourne dans son propre service, une à la fois : le suivi des PR ne l'attend plus. Une demande coupée par un
+  redémarrage reprend seule, sans se jouer deux fois.
 
 ## 0.6.0 — 2026-12-25
 
@@ -83,6 +97,9 @@ l'étiquette `vX.Y.Z` que pose la publication d'une version ; le fichier `VERSIO
 - Les comptes et la machine tiennent dans une bande qui défile de côté, avec une dernière case « + » : elle ajoute une visualisation, en
   change l'ordre ou en retire une. Neuves : la charge de la machine sur 24 heures (processeur et mémoire), les limites d'un compte en jauges, sa
   consommation des quatorze derniers jours. « Organiser » place la bande entière ; un ordre donné aux anciens carrés est à refaire dans le « + ».
+
+## 0.3.5 — 2026-12-24
+
 - Un projet, une adresse, une page : le nom du projet, dans l'en-tête, n'est plus un menu. Une page ne propose ni ne liste un projet qui a
   sa propre adresse, même avec une session ; `?projet=` répond la même chose qu'il existe ou non. Un projet montré dans la page d'un autre
   (`[page] chez`) s'ouvre depuis « Réglages », « Projets ».

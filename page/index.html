@@ -12,7 +12,7 @@
      par sujet (README.md). Ce qu'elle sait de l'installation (le projet, ses comptes, ce qui est branché) : js/installation.js,
      écrit par le service (atboard/socle/declaration.py) ; le titre de l'onglet et le nom dans l'en-tête en viennent (main.js).
      Données : /__versions/donnees, /__versions/conversation/<tâche> ; /traitements.json (atboard/machine/, service à part) ;
-     actions : /__versions/{voir,arreter,choisir,tache,ecrire,repondre,interrompre,relire,fusionner,installer,connecter} ;
+     actions : /__versions/{voir,arreter,choisir,tache,ecrire,repondre,interrompre,relire,valider,fusionner,installer,connecter} ;
      l'app du projet, s'il en sert une, est à une autre origine (APP) ; le choix de ce navigateur : /__vue/main, ou `choisir`
      pour un aperçu ; l'accès : /__vue/connexion et /__vue/deconnexion (la porte de la page), ou la connexion du projet. -->
 <link rel="stylesheet" href="styles/base.css">
@@ -78,6 +78,7 @@
 <link rel="modulepreload" href="js/textes.js">
 <link rel="modulepreload" href="js/trace.js">
 <link rel="modulepreload" href="js/usage.js">
+<link rel="modulepreload" href="js/valider.js">
 <link rel="modulepreload" href="js/version.js">
 <script type="module" src="js/main.js"></script>
 </head>

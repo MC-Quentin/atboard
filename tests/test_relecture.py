@@ -326,7 +326,7 @@ class Demande(Projet):
         commun.ecrire_json(f"{reglages.DEMANDES}/7.json", {"relecteur": "parti"})
         commun.ecrire_json(reglages.PAUSES, {"parti": time.time() + 3600})  # son quota épuisé ne la retient pas non plus
         with mock.patch.object(commun, "run", return_value=""), mock.patch.object(annonces, "dire") as dit, mock.patch.object(annonces, "ESSAI", False):
-            demandes.relectures([{"number": 7, "state": "OPEN"}], {})
+            demandes.relectures([{"number": 7, "state": "OPEN"}])
         self.assertEqual((self.demande(), commun.lire_json(f"{reglages.RELECTURE}/7.etat.json")["etat"]), (None, "echec"))
         self.assertIn("(parti) impossible : ce compte n'est plus de l'installation", dit.call_args.args[1])
 
@@ -335,7 +335,7 @@ class Demande(Projet):
             regler(self, DEPOT_GITHUB=depot_github)
             commun.ecrire_json(f"{reglages.DEMANDES}/7.json", {"relecteur": AUTRE})
             with mock.patch.object(commun, "run", return_value="") as lance:
-                demandes.demande_traitee(7, AUTRE)
+                demandes.demande_traitee({"number": 7, "labels": [{"name": f"relire:{AUTRE}"}]}, {"relecteur": AUTRE})
             self.assertEqual((self.demande(), lance.call_args.args[0]), (None, ["gh", "pr", "edit", "7", *attendu, "--remove-label", f"relire:{AUTRE}"]))
 
 

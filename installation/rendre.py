@@ -207,8 +207,7 @@ def valeurs_des_unites():
         "RC_ETEINTS": _chemin("`[chemins] etat`", reglages.RC_ETEINTS),
         "PAGE_ENV": _chemin("le fichier d'environnement de la page", PAGE_ENV),
         "CHEMIN": chemin_des_unites(),
-        "DELAI_RELECTURE": reglages.RELECTURE_DELAI + 300,  # s : le relecteur, puis de quoi publier ce qu'il a dit
-        "DELAI_NUIT": reglages.RELECTURE_NUIT_DELAI + 300,
+        "DELAI_NUIT": reglages.RELECTURE_NUIT_DELAI + 300,  # s : le relecteur, puis de quoi publier ce qu'il a dit
         "FUSEAU": f" {FUSEAU}" if FUSEAU else "",
         **{f"HEURE_{nom.upper()}": _heure(nom) for nom in reglages.HORAIRES},
     }

@@ -13,7 +13,7 @@ import { hhmm, plural, rel } from './textes.js';
 
 function reviewersHtml(b) { // en haut : qui a relu cette version, qui relit, à qui le demander (les relecteurs de l'installation)
   const p = b.pr, seen = (p.relecture && p.relecture.relecteurs) || {}, q = p.relecture_demande, quotas = (D.agents || {}).quotas || {};
-  if (!proprio() || p.etat !== 'OPEN' || p.brouillon || !RELECTEURS.length) return '';
+  if (!proprio() || p.etat !== 'OPEN' || p.brouillon && !b.a_essayer || !RELECTEURS.length) return '';
   const waiting = q && ['en_cours', 'demandee'].includes(q.etat);
   const say = (k) => {
     const x = seen[k], mine = q && q.relecteur === k;
