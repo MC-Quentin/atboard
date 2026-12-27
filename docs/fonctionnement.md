@@ -323,6 +323,7 @@ Ailleurs :
 - `/run/lock/atboard-heavy.lock` et son voisin `.holder` : le verrou des traitements lourds, le même pour tous les projets de la machine. Quand
   `[charge] lourds` en laisse passer plusieurs, `atboard-heavy-2.lock` et la suite, et `atboard-heavy.queue`, où ceux qui attendent
   gardent leur ordre ([MODE_EMPLOI.md](../MODE_EMPLOI.md)) ;
+- `/run/atboard-mise-a-jour.lock` : une seule mise à jour de l'outil à la fois, pour toutes les installations de la machine ;
 - `/var/lib/atboard-discord/` : `journal.jsonl`, les points quotidiens, la dernière relecture de nuit ; les identifiants des messages
   à tenir à jour (`fils.json`, `questions.json`) ; ce qui attend le prochain point (`point.jsonl`), et quand le dernier est parti
   (`point.json`).
@@ -414,9 +415,13 @@ annonce pour elle, puis lance son `install.sh` avec les réglages de cette insta
 sert pas. Aucune commande ne le fait depuis un terminal ou la session d'un agent : `atboard mettre-a-jour` refuse hors de cette unité.
 
 **Seule** (`[outil] automatique`, éteint par défaut ; `atboard/versions/automatique.py`) : un fil du service de la page regarde cinq minutes après
-son démarrage, puis tous les quarts d'heure, et lance ce même geste. La fiche du dernier (`mise-a-jour.json`) dit ce qui a déjà eu son
+son démarrage, et lance ce même geste. Ensuite, chaque minute, il demande à GitHub si les étiquettes ont changé (`If-None-Match` : une réponse
+« 304 » ne compte pas dans le quota), et ne regarde vraiment que si c'est le cas, ou au bout d'un quart d'heure. Une installation qui publie
+elle-même la version de l'outil regarde aussitôt. La fiche du dernier (`mise-a-jour.json`) dit ce qui a déjà eu son
 tour : une version ratée attend un jour, une version posée ne se repose pas. Rien ne part pendant qu'un projet s'ajoute, ni tant que le
 dépôt du projet a des changements à installer.
+
+Plusieurs installations d'une même machine la voient donc ensemble : elles s'installent l'une après l'autre, derrière un verrou commun.
 
 ## La mise à jour du projet
 

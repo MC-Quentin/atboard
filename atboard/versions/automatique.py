@@ -1,7 +1,9 @@
 """Se mettre à jour sans personne (`[outil] automatique`) : dès qu'une version est publiée, ce que ferait « Mettre à jour ».
 
-Le service de la page regarde tous les quarts d'heure, et passe par le même chemin que le bouton (parametres.py) : la version est clonée à son
-étiquette, vérifiée, installée dans une unité à part, et l'ancienne reprend si elle ne démarre pas. Quand le dépôt du projet fixe la
+Le service de la page demande chaque minute à GitHub si les étiquettes ont changé (`nouveaute.a_change`, qui ne coûte rien au quota), et ne
+regarde vraiment que dans ce cas, juste après avoir publié lui-même (`reveiller`), ou au bout d'un quart d'heure : c'est ce qui rattrape un
+regard retenu ou resté sans réponse. Il passe par le même chemin que le bouton (parametres.py) : la version est clonée à son étiquette,
+vérifiée, installée dans une unité à part, et l'ancienne reprend si elle ne démarre pas. Quand le dépôt du projet fixe la
 version (`fichier_version`), c'est sa PR qui se prépare seule ; la fusionner reste le geste du propriétaire.
 
 Une version ne se pose qu'une fois sans personne : ratée, elle se retente le lendemain ; posée puis quittée à la main, elle ne revient pas.
@@ -14,8 +16,9 @@ from atboard.outil import fixee, miseajour, nouveaute, projets, version
 from atboard.socle import commun, reglages
 from atboard.versions import maj_par_pr, parametres
 
-DEPART, RYTHME = 300, 900  # s : après un démarrage, que la page soit bien debout ; puis entre deux regards
+DEPART, VEILLE, RYTHME = 300, 60, 900  # s : après un démarrage, que la page soit bien debout ; entre deux demandes légères ; entre deux regards sans rien de neuf
 APRES_ECHEC = 86400
+_reveil = threading.Event()
 
 
 def _deja(geste, numero):
@@ -58,14 +61,25 @@ def tour():
     return None if err else faire["version"]
 
 
+def reveiller():
+    """Une version de l'outil vient d'être publiée d'ici : son tour vient tout de suite, ou dès que la page est bien debout."""
+    _reveil.set()
+
+
 def _veiller():
     time.sleep(DEPART)
+    suivant = 0.0
     while True:
         try:
-            tour()
+            publiee = _reveil.is_set()
+            _reveil.clear()
+            # Demandé avant le tour : ce qui se publie pendant qu'il regarde se voit à la minute d'après.
+            if nouveaute.a_change() or publiee or time.monotonic() >= suivant:
+                suivant = time.monotonic() + RYTHME
+                tour()
         except Exception as exc:  # GitHub ou le disque : la page n'y perd rien, et le regard suivant recommence
             commun.dire(f"mise à jour automatique : {type(exc).__name__}")
-        time.sleep(RYTHME)
+        _reveil.wait(VEILLE)
 
 
 def demarrer():

@@ -20,6 +20,7 @@ NOTES = 20000  # caractères, par version
 DEPOT_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]*/[\w.-]+")
 ETIQUETTE = re.compile(r"v(\d{1,6})\.(\d{1,6})\.(\d{1,6})")
 _vu = {"cle": None, "a": 0.0, "dit": None}
+_marque = {"ou": "", "etag": ""}  # la dernière réponse de `a_change`
 
 
 def posee():
@@ -47,6 +48,26 @@ def publiees(ou):
         return None
     trouvees = {tuple(map(int, m.groups())): x["commit"] for x in lu if (m := ETIQUETTE.fullmatch(str(x.get("nom")))) and reglages.SHA_RE.match(str(x.get("commit")))}
     return {".".join(map(str, rang)): trouvees[rang] for rang in sorted(trouvees, reverse=True)}
+
+
+def a_change():
+    """Les étiquettes ont-elles changé depuis la dernière fois (oui, la première) ? Demandé sous condition : tant que rien n'a bougé, GitHub
+    répond 304, sans contenu et sans le décompter du quota. `gh` en fait un échec, comme d'une panne : dans les deux cas, rien de neuf."""
+    ou = chez()
+    if not ou:
+        return False
+    connue = _marque["etag"] if _marque["ou"] == ou else ""
+    try:
+        lu = subprocess.run(["gh", "api", "--include", f"repos/{ou}/tags?per_page=100", *(["-H", f"If-None-Match: {connue}"] if connue else [])],
+                            capture_output=True, text=True, timeout=40, stdin=subprocess.DEVNULL)  # fmt: skip
+    except (OSError, subprocess.SubprocessError):
+        return False
+    etag = re.search(r"^etag:[ \t]*(\S+)", lu.stdout, re.I | re.M)
+    if lu.returncode or not etag or etag[1] == connue:
+        return False
+    _marque.update(ou=ou, etag=etag[1])
+    oublier()
+    return True
 
 
 def comparer(ou, de, a):
@@ -95,7 +116,7 @@ def _demander(ou, commit):
 
 
 def oublier():
-    """Une version vient d'être publiée d'ici : la prochaine demande la voit."""
+    """Une version vient d'être publiée : la prochaine demande la voit."""
     _vu.update(cle=None)
 
 

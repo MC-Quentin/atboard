@@ -644,8 +644,8 @@ recharge d'elle-même ; ouverte sur un autre appareil, elle propose « Recharger
 nouvelle version ne démarre pas, l'ancienne reprend et le volet dit pourquoi. Chaque projet de la page a sa propre
 installation : chacun se met à jour depuis son volet.
 
-**Sans y penser.** `automatique = true` dans `[outil]` des réglages, puis une installation : chaque version publiée s'installe seule, dans le
-quart d'heure, et le volet le dit. C'est éteint par défaut, car le code d'une version s'exécute alors sur ta machine sans que tu l'aies
+**Sans y penser.** `automatique = true` dans `[outil]` des réglages, puis une installation : chaque version publiée s'installe seule, en une
+minute environ, et le volet le dit. C'est éteint par défaut, car le code d'une version s'exécute alors sur ta machine sans que tu l'aies
 choisi ([docs/reglages.md](docs/reglages.md#outil)). Un projet ajouté ensuite depuis la page a le même réglage.
 
 **Quand le dépôt de ton projet fixe la version** (`[outil] chemins`), rien ne se télécharge d'ici : c'est une PR de ce dépôt qui la change.
