@@ -243,7 +243,8 @@ relevé disent la même chose.
 ### nginx
 
 Avec `install.sh --nginx`, l'outil pose `/etc/nginx/sites-available/atboard.conf` et son lien dans `sites-enabled`
-(ou `/etc/nginx/conf.d/atboard.conf`), après `nginx -t`. nginx fait ce que le service ne peut pas faire :
+(ou `/etc/nginx/conf.d/atboard.conf`), après `nginx -t`, et ne se dit faite qu'une fois ses
+ports ouverts (`installation/ecoute.py`). nginx fait ce que le service ne peut pas faire :
 
 - n'ouvrir la page qu'aux réseaux de `[page] reseaux`, sur le port 443 ;
 - rediriger le port 80 vers https, sauf `/.well-known/acme-challenge/`, servi depuis `/var/www/html` pour le

@@ -28,7 +28,7 @@ ICI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(ICI))
 
 from atboard.socle import comptes, connecteurs, depot, reglages, systeme, voisins  # noqa: E402
-from installation import crochets, epreuves, machine, prerequis, rendre  # noqa: E402
+from installation import crochets, ecoute, epreuves, machine, prerequis, rendre  # noqa: E402
 
 SYSTEMD, NGINX = machine.SYSTEMD, "/etc/nginx"  # où systemd et nginx lisent ce qu'on leur pose
 CODE = ("bin", "atboard", "page", "installation", "VERSION", "LICENSE")  # ce qui fait une version de l'outil
@@ -275,7 +275,7 @@ def poser(m, avec_nginx=False, fichiers=()):
         _services(m, e)
         if avec_nginx:
             e.recharge = True
-            m.lancer(["systemctl", "reload", "nginx"], "nginx ne se recharge pas")
+            ecoute.recharger(m, rendre.nginx())
         m.titre("Les crochets du dépôt du projet")
         if not crochets.poser(m, fichiers):
             m.dit("ils sont déjà en place" if fichiers else "aucun n'est posé")

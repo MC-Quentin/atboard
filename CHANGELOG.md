@@ -27,6 +27,8 @@ l'étiquette `vX.Y.Z` que pose la publication d'une version ; le fichier `VERSIO
 - Des réglages essayés ailleurs que dans `/etc/atboard` ont leur propre mot de passe, leurs sessions et leur propre jeton Discord, à côté d'eux :
   jusqu'ici, ils remplaçaient ceux de l'installation en service qui a le même préfixe, et déconnectaient sa page.
 - `./install.sh` dit chaque étape au moment où il la fait, même vers un fichier ou par `tee` ; sa conclusion est toujours la dernière ligne.
+- `./install.sh --nginx` attend que nginx écoute vraiment sur les ports de la page avant de se dire fini, et redemande le rechargement s'il y a
+  renoncé. Un port resté pris arrête l'installation, qui dit par quel programme et remet l'ancienne configuration.
 - La CI du dépôt installe l'outil pour de vrai sur une machine jetable, l'y fait travailler avec chaque agent seul, le met à jour et le retire.
 - Le serveur qui permet d'ouvrir une session depuis l'app Claude se garde ou s'éteint, compte par compte : « Réglages », « Comptes »,
   « Sessions depuis l'app Claude ». Oui par défaut, comme avant. Éteint, il le reste après un redémarrage, une réinstallation ou une mise à

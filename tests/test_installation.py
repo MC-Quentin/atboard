@@ -23,7 +23,7 @@ import unittest
 from unittest import mock
 
 from atboard.socle import reglages
-from installation import crochets, epreuves, installer, machine, prerequis, rendre
+from installation import crochets, ecoute, epreuves, installer, machine, prerequis, rendre
 from installation.forme import Conf, arbre
 from tests import OUTIL, lire
 
@@ -292,6 +292,9 @@ class Banc(unittest.TestCase):
         self.depot = self.tmp + reglages.MAIN
         git("init", "-q", "-b", "main", self.depot)
         self.appels, self.lignes, self.pannes = [], [], {}
+        nginx = mock.patch.object(ecoute, "muets", lambda *_: [])  # ses ports sont ceux de la vraie machine (tests/test_ecoute.py)
+        nginx.start()
+        self.addCleanup(nginx.stop)
 
     def faux(self, cmd, **options):
         if cmd[0] == "git":
