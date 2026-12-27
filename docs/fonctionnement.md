@@ -188,15 +188,16 @@ Tout ce que la page montre hors des fiches tient dans des widgets, rangés par `
 
 - Une taille est un nombre de colonnes : petit 1, moyen 2, grand 4, très grand 8, toute la largeur 12. La hauteur est celle du contenu, arrondie à un nombre
   entier de lignes ; sur un téléphone, elle reste celle du contenu.
-- Sur un ordinateur, trois listes défilent dans leur case, qui s'arrête au bas de l'écran : les tâches, l'arbre, l'historique. Elles
-  se placent sous tout le reste et commencent à la même hauteur (`placer`, `aligner`). Ailleurs, la page défile.
-- L'arbre est un seul élément, `#colonne`, que `logerArbre` (`page/js/arbre.js`) met dans la case `arbre` sur un ordinateur, et devant
-  la marge gauche des lignes de l'historique ailleurs ; la case `arbre`, vide, ne se voit alors pas. Dans sa case, il a les hauteurs de
-  la liste et son défilement : celle des deux qu'on touche mène, l'autre suit.
+- Sur un ordinateur, deux listes défilent dans leur case, qui s'arrête au bas de l'écran : les tâches et l'historique. Elles se
+  placent sous tout le reste et commencent à la même hauteur (`placer`, `aligner`). Ailleurs, la page défile.
+- L'arbre est dans l'historique, sur tous les écrans : une colonne (`#arbre`) devant la marge gauche des lignes, aux mêmes hauteurs,
+  seule à glisser de côté. Sa largeur est celle du dessin, bornée par `cadrer` (`page/js/arbre.js`) : sur un ordinateur, un bloc de
+  quatre colonnes, tant que la liste garde 320 px.
 - La bande du haut est un seul widget, `bandeau` (`page/js/bandeau.js`, `page/styles/bandeau.css`) : ses tuiles défilent de côté, et la
   dernière case, « + », en ajoute. Elle prend toujours deux lignes de la grille. Ce qu'une tuile déroule s'ouvre sous sa rangée, sur
   toute la largeur, et pousse la suite vers le bas. Sans les données, elle ne montre que la machine.
-- Le rangement choisi reste dans le navigateur ; le service n'en sait rien.
+- Le rangement choisi reste dans le navigateur ; le service n'en sait rien. Une entrée qui n'existe plus est écartée à la lecture
+  (`planDe`). S'il date d'une version où l'arbre avait sa case, l'historique y prend ce que les tâches laissent de la largeur.
 
 Ajouter un widget à l'outil :
 

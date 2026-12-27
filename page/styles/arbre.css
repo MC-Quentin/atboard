@@ -8,34 +8,19 @@
 .search svg{position:absolute;left:12px;top:13px;width:18px;height:18px;color:var(--muted)}
 .search button{position:absolute;right:2px;top:0}
 /* Arbre */
-/* À côté de sa liste : devant la marge gauche des lignes (--arbre, js/arbre.js), d'un seul tenant, seul à glisser de côté */
+/* Deux colonnes : les lignes, et devant leur marge gauche (--arbre, js/arbre.js) l'arbre d'un seul tenant, seul à glisser de côté */
 #frise{position:relative;border-radius:0 0 var(--r) var(--r);overflow:hidden}
-#frise .tete,#frise .fond{display:none}
 #arbre{position:absolute;left:0;top:0;z-index:1;width:var(--arbre,0);overflow:auto hidden;overscroll-behavior-x:contain;scrollbar-width:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
 #arbre::-webkit-scrollbar{display:none}
 #arbre svg{display:block}
-#colonne::before,#colonne::after{content:"";position:absolute;top:0;z-index:2;width:10px;height:var(--haut);background:linear-gradient(to right,transparent,color-mix(in srgb,var(--text) 11%,transparent));opacity:0;pointer-events:none;transition:opacity .15s}
-#colonne::before{left:0;transform:scaleX(-1)}
-#colonne::after{left:calc(var(--arbre,0px) - 10px)}
-#colonne.a-gauche::before,#colonne.a-droite::after{opacity:1}
+#frise::before,#frise::after{content:"";position:absolute;top:0;z-index:2;width:10px;height:var(--haut);background:linear-gradient(to right,transparent,color-mix(in srgb,var(--text) 11%,transparent));opacity:0;pointer-events:none;transition:opacity .15s}
+#frise::before{left:0;transform:scaleX(-1)}
+#frise::after{left:calc(var(--arbre,0px) - 10px)}
+#frise.a-gauche::before,#frise.a-droite::after{opacity:1}
 #cote{position:absolute;left:0;bottom:0;z-index:1;width:var(--arbre);min-width:44px;height:36px;padding:0;border:0;background:none;color:var(--accent-ink);font-size:12px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;cursor:pointer}
 #cote:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;border-radius:8px}
 #cote:not([hidden])~.barre .ici{padding-left:calc(max(var(--arbre),44px) + 6px)}
-/* Dans sa case, sur un ordinateur : la même tête et les mêmes hauteurs que la liste, qui défile avec lui */
-.corps>#colonne{position:relative;display:flex;flex-direction:column;height:100%}
-.corps>#colonne>.tete{display:flex;align-items:flex-start;height:var(--tete,70px);padding-block:0}
-.corps>#colonne h2{margin-top:var(--titre,27px)}
-.corps>#colonne>#arbre{position:relative;flex:1;min-height:0;width:auto;overflow:auto;border-radius:0 0 var(--r) var(--r)}
-.corps>#colonne::before,.corps>#colonne::after{top:var(--tete,70px);bottom:0;height:auto}
-.corps>#colonne::after{left:auto;right:0}
-.corps>#colonne #cote{position:static;flex:none;width:auto;margin:calc(var(--titre,27px) - 9px) 0 0 auto}
 .boite #frise{border-radius:0}
-.fond{opacity:.08}
-.bande{position:absolute;left:0;right:0;background:color-mix(in srgb,var(--text) 6%,transparent);pointer-events:none}
-.hist.seule>.tete{display:flex;flex-wrap:wrap;align-items:center}
-.hist.seule .search{flex:1 1 150px}
-.hist.seule #livrer{margin-left:auto}
-.hist.seule #repere .ici{padding:0 16px}
 .row,.day,.trait,.pli{padding-left:calc(var(--arbre,0px) + 6px)}
 .row{display:flex;align-items:center;height:52px;cursor:pointer;-webkit-tap-highlight-color:transparent}
 @media (hover:hover){.row:hover{background:var(--surface-2)}}

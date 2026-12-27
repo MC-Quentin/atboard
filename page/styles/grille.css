@@ -35,14 +35,13 @@
   #encours .bilan span{gap:4px}
 }
 .boite>#encours>h2{margin-top:4px}
-[data-ecran="ordinateur"]>.boite>#encours>h2{margin:var(--titre,27px) 4px calc(var(--titre,27px) - var(--ecart) - 2px)} /* sur la ligne des deux autres titres */
+[data-ecran="ordinateur"]>.boite>#encours>h2{margin:var(--titre,27px) 4px calc(var(--titre,27px) - var(--ecart) - 2px)} /* sur la ligne de celui de l'historique */
 /* L'historique : sa tête reste, ses lignes défilent */
 .tete{display:grid;gap:10px;padding:14px 12px 12px}
 .tete h2{min-width:0;margin:0 4px;white-space:nowrap}
 .tete small{min-width:0;overflow:hidden;text-overflow:ellipsis}
 @container widget (min-width:600px){.tete{grid-template-columns:minmax(0,1fr) 300px;align-items:center}}
-.plein:has(>.hist),.plein:has(>.corps>#colonne){justify-content:flex-start}
-.boite>.corps:has(>#colonne){height:100%}
+.plein:has(>.hist){justify-content:flex-start}
 .boite>.hist{display:flex;flex-direction:column;height:100%}
 .boite .defile{flex:1;min-height:0;overflow:auto;scrollbar-width:thin;border-radius:0 0 var(--r) var(--r)}
 /* main et l'outil, en petit : l'essentiel sur deux lignes */
