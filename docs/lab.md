@@ -66,15 +66,60 @@ Ensuite, touche la fiole dans l'en-tête de la page d'Atboard, choisis l'app et 
 montre un petit bandeau ; « Commencer » lance la mesure, « Arrêter » (ou la touche Échap) la coupe à tout moment.
 
 - La sonde ne fait rien sans mesure demandée : une seule question au service quand la page s'ouvre ou redevient visible, aucun
-  minuteur.
+  minuteur. Sur un appareil que tu as dit prêt à mesurer (plus bas), elle redemande toutes les cinq secondes, jamais pendant une mesure.
 - Pendant un passage, une page qui passe en arrière-plan est ralentie par le navigateur, et un doigt posé n'est plus du repos : le
   passage est refait, trois fois au plus.
 - Un serveur de développement ne sert pas ce que reçoivent tes visiteurs (rien n'est réuni ni réduit). Compare une version à une
   autre dans les mêmes conditions ; n'en tire pas la vitesse de ton site en production.
 
+Plusieurs mesures demandées font la queue, une à la fois.
+
 **Une app servie ailleurs** ne marche pas dans cette version : la sonde parle au service par l'adresse de l'app, que nginx relaie
 sous `/__vue/`, et c'est ce passage qui porte la session et vérifie l'origine. Il faudrait une adresse qui accepte une autre origine
 (CORS), et un jeton remis à la main sur l'appareil, puisque la session de l'outil n'y entre pas.
+
+### La version d'une tâche
+
+Lancée dans le worktree d'une tâche, la mesure d'une page vise **le commit de cette tâche** ; `--main` vise main. Il faut un projet qui a des
+aperçus ([modules.md](modules.md)), et un aperçu qui charge la sonde, lui aussi.
+
+- Le commit doit être poussé, et rien ne doit rester à commiter : sinon la commande refuse et dit quoi faire.
+- L'aperçu se prépare s'il manque, par le chemin de « Voir » : mêmes limites, même bac à sable. Il ne se prépare d'avance que si son tour
+  approche, pour ne pas prendre la place d'un autre ; sinon, quand tu l'ouvres.
+- La mesure ne se propose qu'au navigateur qui regarde ce commit, d'après nginx. Elle commence par recharger la page : ce qui est mesuré est
+  bien cette version, même si l'onglet était ouvert avant. Le relevé porte le commit.
+- Hors d'une tâche, `mesurer` prend la version que regarde l'appareil, comme avant ; `suite` vise main.
+
+### La suite rapide
+
+`atboard lab suite [cible]` joue plusieurs scénarios courts en une demande et un accord : au chargement, au repos, puis ceux que les modules
+du projet y mettent. `[lab] suite` en choisit d'autres. Chaque scénario part d'un chargement neuf. Le tout tient en **trois minutes environ
+par version**, chauffe comprise : trop longue, la suite passe à trois passages, puis à des passages de dix secondes, puis laisse les derniers
+scénarios de côté en le disant. Un scénario qui n'a pas pu se mesurer n'arrête pas les autres.
+
+`--comparer` la joue sur main puis sur la tâche, **sur le même appareil**, et rend le verdict de « Comparer » (plus bas), scénario par scénario.
+Une suite déjà faite se reprend si elle a moins de deux heures, le même commit, les mêmes scénarios et le même appareil ; `--refaire` n'en
+reprend aucune. La commande se relance donc telle quelle, autant qu'il faut.
+
+Ce qu'il faut savoir en lisant ce verdict : main sort du serveur de développement, la tâche de son aperçu. Si ton projet ne les construit pas
+pareil (l'un réduit et réuni, l'autre non), une part de l'écart vient de là, et le bilan le rappelle. Et si main a avancé depuis le départ de la
+tâche, l'écart compte aussi ce que la tâche n'a pas encore : le bilan le dit.
+
+### Ce que tu touches
+
+La demande d'un agent se voit en tête de la page d'Atboard et dans la fenêtre du Lab : la tâche, la version, la durée. « Ouvrir » mène cet
+appareil à la bonne version, « Commencer » lance la suite. La page qu'un agent te donne, `https://dev.<domaine>/#lab`, ouvre cette fenêtre.
+
+**« Cet appareil est prêt à mesurer »** donne ton accord pour une heure (`[lab] accord`), à un appareil à la fois. Les demandes s'y enchaînent
+alors sans autre toucher, d'une version à l'autre, tant que l'app reste à l'écran, qui ne s'éteint pas. Chacune s'annonce cinq secondes avant.
+« Arrêter », dans le bandeau ou dans la page, y met fin, comme refuser ou arrêter une mesure. Un scénario qu'il faut jouer à la main attend
+toujours « Commencer ».
+
+### La file
+
+Une mesure de page à la fois ; les autres attendent leur tour, et la commande dit leur rang. En sortent seules : celle d'une tâche arrêtée, d'un
+commit remplacé par un plus récent, d'un aperçu qui n'a pas pu se préparer. Main demandée par deux tâches ne se mesure qu'une fois.
+`atboard lab arreter`, dans une tâche, ne retire que les siennes.
 
 ### Un programme de la machine
 
@@ -89,7 +134,8 @@ autre chose que 0 arrête la mesure.
 
 ```text
 atboard lab cibles                         ce qui se mesure, et avec quels scénarios
-atboard lab mesurer <cible> [--scenario S] [--duree s] [--passages N] [--etiquette T] [--attendre s]
+atboard lab mesurer <cible> [--scenario S] [--duree s] [--passages N] [--etiquette T] [--attendre s] [--main]
+atboard lab suite [cible] [--main] [--comparer] [--refaire] [--etiquette T] [--attendre s]
 atboard lab comparer <avant> <après>       un relevé se dit par son identifiant, « dernier », ou « reference »
 atboard lab liste [--cible C]
 atboard lab voir <relevé>
@@ -101,15 +147,21 @@ atboard lab arreter
 
 | Code | Ce qu'il dit |
 | --- | --- |
-| 0 | fait ; pour `comparer` : rien de moins bien |
+| 0 | fait ; pour `comparer` et `suite --comparer` : rien de moins bien |
 | 1 | échec : le message dit pourquoi (Lab éteint, cible arrêtée, commande en erreur) |
 | 2 | mauvais usage |
 | 3 | il faut le propriétaire : la mesure d'une page est demandée, le message dit quoi lui dire et quelle adresse ouvrir |
-| 4 | une autre mesure est en cours |
-| 5 | `comparer` : au moins une mesure est moins bien |
-| 6 | `comparer` : ces deux relevés ne se comparent pas, et pourquoi |
+| 4 | une autre mesure est en cours : pour un programme seulement, les pages font la queue |
+| 5 | `comparer`, `suite --comparer` : au moins une mesure est moins bien |
+| 6 | `comparer`, `suite --comparer` : ces relevés ne se comparent pas, et pourquoi |
 
-Un agent qui vérifie son travail :
+Un agent qui vérifie ce que son travail change à l'app, une fois fini, commité et poussé, et jamais après chaque retouche :
+
+```bash
+atboard lab suite --comparer --attendre 1800   # en tâche de fond : dit d'abord quoi demander au propriétaire, puis rend le verdict
+```
+
+Quand le Lab est allumé, la consigne de chaque tâche le lui dit. Et pour un programme de la machine :
 
 ```bash
 atboard lab mesurer tri --etiquette avant     # avant de rien changer
@@ -261,7 +313,13 @@ La page mesurée et le code mesuré ne sont pas de confiance.
 - **La page ne lance jamais une commande** : elle nomme une cible déclarée dans les réglages ou par un module du projet, et rien
   d'autre.
 - **Une mesure, un jeton** : tiré au hasard, donné à l'appareil qui commence, valable le temps de la mesure et pour un seul relevé.
-  Seule son empreinte est gardée.
+  Seule son empreinte est gardée. Dans une suite, chaque scénario a le sien.
+- **Changer de version, et dire un appareil prêt, se font depuis la page d'Atboard seule.** Le code d'un aperçu n'a aucun droit sur son origine :
+  il ne peut ni donner cet accord, ni le prolonger, ni choisir une version. La sonde d'un appareil prêt ne fait que ramener à la page
+  (`#lab=suite`), qui n'ouvre alors qu'une demande de la file, et tant que l'accord tient. Un aperçu malveillant pourrait y ramener aussi : il
+  n'obtiendrait que la mesure suivante, plus tôt. L'app, elle, peut toujours mettre fin à l'accord.
+- **L'accord est un cookie** que le code d'une page ne lit pas ; il n'en reste sur la machine que l'empreinte et l'heure de fin. Il ne remplace
+  aucune garde : sans la session du propriétaire, il ne vaut rien.
 - **Les gardes sont celles de l'outil** : la session, l'origine, et le propriétaire pour tout, lecture comprise. Aux autres comptes,
   la sonde se tait.
 - Le code d'un aperçu peut mentir sur ses propres chiffres : c'est lui qui se mesure. Le relevé note que c'était un aperçu, et son

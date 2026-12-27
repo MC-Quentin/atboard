@@ -544,7 +544,15 @@ Pour garder le dernier relevé sous les yeux : le « + » de la bande du haut, �
 « Mieux » et « moins bien » ne se disent que si l'écart dépasse le bruit de la mesure. Une mesure que ton navigateur ne donne pas est
 « absente », avec la raison.
 
-Un agent s'en sert par `atboard lab`, avant et après son travail. Le guide, avec ce qu'il faut ajouter à ton app : [docs/lab.md](docs/lab.md).
+Un agent peut demander à mesurer sa version avant de te la rendre. Sa demande se voit en tête de page et dans la fenêtre du Lab :
+
+1. Sur l'appareil à mesurer, « Ouvrir » mène à la bonne version (main, ou celle de la tâche), comme « Voir ». « Commencer » lance la suite, trois
+   minutes au plus : pose l'appareil et n'y touche plus. « La suivante » mène à la demande d'après.
+2. « Cet appareil est prêt à mesurer », dans la même fenêtre, évite ces touchers pendant une heure : les demandes s'enchaînent, d'une version à
+   l'autre, tant que l'app reste à l'écran. « Arrêter », dans le bandeau ou dans la fenêtre, y met fin.
+3. L'agent lit le verdict, et te le rapporte. « Retirer » efface une demande dont tu ne veux pas.
+
+Un agent s'en sert par `atboard lab`. Le guide, avec ce qu'il faut ajouter à ton app : [docs/lab.md](docs/lab.md).
 
 ## Les projets de la page
 

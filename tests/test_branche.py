@@ -144,7 +144,7 @@ class Branche(unittest.TestCase):
             cles = {id(x) for n in ast.walk(arbre) for x in ([n.slice] if isinstance(n, ast.Subscript) else n.keys if isinstance(n, ast.Dict) else n.args if isinstance(n, ast.Call) and getattr(n.func, "id", "") == "_lu" else ())}
             docs = {id(n.body[0].value) for n in ast.walk(arbre) if isinstance(n, (ast.Module, ast.FunctionDef, ast.ClassDef)) and n.body and isinstance(n.body[0], ast.Expr)}
             ecrits = [n.value for n in ast.walk(arbre) if isinstance(n, ast.Constant) and isinstance(n.value, str) and id(n) not in cles | docs and (n.value == "main" or "origin/main" in n.value or "heads/main" in n.value)]
-            permis = ("socle/reglages.py", "outil/projets.py", "lab/missions.py")  # sa valeur par défaut ; et `X-Atboard-Vue`, le même pour toute branche
+            permis = ("socle/reglages.py", "outil/projets.py", "lab/visee.py")  # sa valeur par défaut ; et `X-Atboard-Vue`, le même pour toute branche
             self.assertEqual(set(ecrits), {"main"} if chemin.endswith(permis) else set(), chemin)
 
 

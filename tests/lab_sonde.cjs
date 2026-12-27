@@ -5,7 +5,11 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
-const CODE = fs.readFileSync(path.join(__dirname, '../atboard/lab/sonde.js'), 'utf8');
+let CODE = fs.readFileSync(path.join(__dirname, '../atboard/lab/sonde.js'), 'utf8');
+for (const [vrai, court] of [['RYTHME = 5000', 'RYTHME = 120'], ['REBOURS = 5,', 'REBOURS = 0.15,'], ['JOUEUR = 10_000', 'JOUEUR = 300']]) { // ses attentes, en plus court
+  assert.ok(CODE.includes(vrai), vrai);
+  CODE = CODE.replace(vrai, court);
+}
 const dormir = ms => new Promise(f => { setTimeout(f, ms); });
 const MISSION = {id: 'm1', cible: "L'app", scenario: 'repos', titre: 'Au repos', consigne: "N'y touche pas.", sans_gestes: true, recharge: false, protocole: {chauffe: 0, duree: 0.1, passages: 2}};
 
@@ -20,10 +24,11 @@ class Noeud {
 }
 
 // Un onglet. `mission` : ce qui attend ; `garde` : ce que l'onglet a retenu d'une page à l'autre ; `refus` : l'adresse à laquelle le service dit 409.
-function onglet({mission = null, garde = new Map(), refus = '', types = ['longtask', 'layout-shift', 'resource', 'event', 'largest-contentful-paint'], ressources = [], recherche = '?jeton=SECRET', visible = true} = {}) {
+// `pret`, `ailleurs` : ce que le service dit de cet appareil et des autres versions ; `suivants` : les jetons des étapes suivantes d'une suite.
+function onglet({pret = null, ailleurs = null, suivants = [], mission = null, garde = new Map(), refus = '', types = ['longtask', 'layout-shift', 'resource', 'event', 'largest-contentful-paint'], ressources = [], recherche = '?jeton=SECRET', visible = true} = {}) {
   const envois = [], ecoutes = {}, racine = new Noeud(), observateurs = [];
   const ecouter = (type, f) => { (ecoutes[type] ??= new Set()).add(f); }, taire = (type, f) => ecoutes[type]?.delete(f);
-  const page = {envois, racine, garde, recharges: 0, commencer: false};
+  const page = {envois, racine, garde, recharges: 0, allees: []};
   class PerformanceObserver {
     static supportedEntryTypes = types;
     constructor(f) { this.f = f; }
@@ -36,18 +41,19 @@ function onglet({mission = null, garde = new Map(), refus = '', types = ['longta
   const document = {visibilityState: visible ? 'visible' : 'hidden', readyState: 'complete', title: 'SECRET', documentElement: racine, addEventListener: ecouter, removeEventListener: taire, getAnimations: () => [],
     createElement: () => new Noeud(), getElementsByTagName: () => ({length: 42})};
   const contexte = {
-    document, console: {error() {}}, URL, AbortController, setTimeout, PerformanceObserver, innerWidth: 390, innerHeight: 844, devicePixelRatio: 3,
+    document, console: {error() {}}, URL, AbortController, setTimeout, clearTimeout, PerformanceObserver, innerWidth: 390, innerHeight: 844, devicePixelRatio: 3,
     PerformanceEventTiming: class { get interactionId() { return 0; } },
     performance: {now: () => performance.now(), getEntriesByType: t => ressources.filter(e => e.entryType === t), getEntriesByName: n => ressources.filter(e => e.name === n), setResourceTimingBufferSize() {}},
     navigator: {userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.2 Mobile/15E148 Safari/604.1', maxTouchPoints: 5},
-    location: {pathname: '/clients/42', href: `https://dev.example.org:8443/clients/42${recherche}`, origin: 'https://dev.example.org:8443', reload() { page.recharges++; }},
+    location: {pathname: '/clients/42', href: `https://dev.example.org:8443/clients/42${recherche}`, origin: 'https://dev.example.org:8443', reload() { page.recharges++; }, assign(x) { page.allees.push(x); }},
     localStorage: memoire(new Map()), sessionStorage: memoire(garde), crypto: require('node:crypto').webcrypto,
     requestAnimationFrame: f => setTimeout(() => f(performance.now()), 4), addEventListener: ecouter, removeEventListener: taire,
     async fetch(adresse, {method = 'GET', body} = {}) {
       const quoi = adresse.replace('/__vue/lab/', ''), corps = body && JSON.parse(body);
       envois.push({quoi, method, corps});
       if (quoi === refus) return {ok: false, status: 409};
-      return {ok: true, status: 200, json: async () => quoi.startsWith('mission') ? {mission} : quoi === 'prendre' ? {jeton: 'J'.repeat(32)} : {}};
+      return {ok: true, status: 200, json: async () => quoi.startsWith('mission') ? {mission: page.finie ? null : mission, pret: page.plus ? null : pret, ailleurs} : quoi === 'prendre' ? {jeton: 'J'.repeat(32)}
+        : quoi === 'fini' ? (page.plus = true, {}) : quoi === 'releve' || quoi === 'renoncer' ? (page.finie = !suivants.length, {suivant: suivants.shift() ?? null}) : {}};
     },
   };
   contexte.window = contexte.top = contexte.globalThis = contexte;
@@ -70,7 +76,7 @@ const CAS = {
   async 'sans mesure demandée, elle ne pose qu’une question et ne montre rien'() {
     const o = onglet();
     await dormir(400);
-    assert.deepEqual(o.envois.map(e => e.quoi), ['mission?page=%2Fclients%2F42']);
+    assert.deepEqual(o.envois.map(e => e.quoi), ['mission?suite=1&page=%2Fclients%2F42']);
     assert.equal(o.bandeau(), '');
     o.lab.mesure('temps_gpu', 3);
     let vue = null;
@@ -196,6 +202,66 @@ const CAS = {
     assert.equal(passages.length, 2);
     assert.deepEqual([passages[0].mesures.ttfb, passages[0].mesures.fcp, passages[0].mesures.lcp, passages[0].mesures.octets], [120, 300, 400, 3]);
     assert.equal(garde.size, 0); // rien ne reste dans l'onglet
+  },
+  async 'une suite : chaque étape part d’un chargement neuf, avec son jeton, et celle qui manque n’arrête pas les autres'() {
+    const etape = (scenario, plus = {}) => ({scenario, titre: 'Au repos', consigne: '', sans_gestes: true, recharge: false, protocole: {chauffe: 0, duree: 0.05, passages: 1}, ...plus}), garde = new Map();
+    const etapes = [etape('repos'), etape('inconnu', {sans_gestes: false}), etape('defilement', {sans_gestes: false})], suivants = ['DEUX', 'TROIS'];
+    const mission = {id: 'm1', cible: "L'app", ...etapes[0], etapes, suite: true, chemin: '/', pour: 'tri (1a2b3c4d)', secondes: 100}, envois = [], arrivees = [];
+    let o = onglet({mission, garde, suivants});
+    await dormir(10);
+    assert.match(o.bandeau(), /tri \(1a2b3c4d\), suite rapide/);
+    o.toucher('Commencer');
+    for (let tour = 0; tour < 3; tour++) {
+      for (let k = 0; k < 400 && !o.allees.length; k++) await dormir(5);
+      arrivees.push(...o.allees);
+      envois.push(...o.envois);
+      o = onglet({mission, garde, suivants});
+      o.lab.scenario('defilement', async ({signal}) => { while (!signal.aborted) await dormir(5); });
+    }
+    await o.jusque('releve');
+    await dormir(30);
+    envois.push(...o.envois);
+    assert.deepEqual(arrivees, ['/', '/', '/']);
+    assert.deepEqual(envois.filter(e => ['prendre', 'releve', 'renoncer'].includes(e.quoi)).map(e => [e.quoi, e.corps.jeton, e.corps.raison]),
+      [['prendre', undefined, undefined], ['releve', 'J'.repeat(32), undefined], ['renoncer', 'DEUX', 'sans_joueur'], ['releve', 'TROIS', undefined]]);
+    assert.match(o.bandeau(), /relevé rendu/);
+    assert.equal(garde.size, 0);
+  },
+  async 'un appareil prêt commence seul, redemande, et s’arrête d’un toucher'() {
+    const o = onglet({mission: MISSION, pret: 4102444800});
+    await dormir(40);
+    assert.match(o.bandeau(), /Commence dans/);
+    assert.equal(o.recus('prendre').length, 0); // le temps de dire non
+    await o.jusque('releve');
+    await dormir(1800);
+    assert.match(o.bandeau(), /prêt à mesurer jusqu'à/);
+    o.toucher('Arrêter');
+    await dormir(200);
+    assert.deepEqual([o.recus('fini').length, o.bandeau()], [1, '']);
+    const avant = o.envois.length;
+    await dormir(400);
+    assert.equal(o.envois.length, avant); // plus rien ne se demande
+  },
+  async 'dire non pendant le compte à rebours : rien ne commence'() {
+    const o = onglet({mission: MISSION, pret: 4102444800});
+    await dormir(40);
+    o.toucher('Arrêter');
+    await dormir(400);
+    assert.deepEqual([o.recus('prendre').length, o.recus('fini').length], [0, 1]);
+    assert.match(o.bandeau(), /Commencer/); // la demande attend toujours, à la main
+  },
+  async 'un scénario qu’il faut jouer à la main ne commence pas seul'() {
+    const o = onglet({mission: {...MISSION, scenario: 'usage', sans_gestes: false}, pret: 4102444800});
+    await dormir(400);
+    assert.equal(o.recus('prendre').length, 0);
+    assert.match(o.bandeau(), /Commencer/);
+  },
+  async 'une autre version attend : un appareil prêt y va par la page d’Atboard, un autre n’en voit rien'() {
+    const ailleurs = 'https://dev.example.org/#lab=suite', prete = onglet({pret: 4102444800, ailleurs}), libre = onglet({ailleurs});
+    await dormir(40);
+    assert.match(prete.bandeau(), /une autre version attend/);
+    await dormir(400);
+    assert.deepEqual([prete.allees, libre.allees, libre.bandeau()], [[ailleurs], [], '']);
   },
   async 'une mesure trop vieille ne se reprend pas'() {
     const garde = new Map([['atboard-lab', JSON.stringify({mission: MISSION, jeton: 'x', passages: [], refaits: 0, limite: Date.now() - 1})]]), o = onglet({garde});

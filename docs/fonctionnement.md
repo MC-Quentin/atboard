@@ -113,7 +113,8 @@ Ces unités naissent d'un geste et disparaissent quand elles ont fini.
   dix minutes et sans dépenser de jeton.
 - Une relecture pose un worktree détaché dans `/var/tmp`, le temps de relire (trente minutes au plus).
 - Une mesure du Lab, si `[lab] actif` : celle d'un programme, lancée depuis la page, tourne dans l'unité `atboard-lab`, quelques minutes au
-  plus. Celle d'une page se fait dans le navigateur : ici, rien ne tourne ([lab.md](lab.md)).
+  plus. Celle d'une page se fait dans le navigateur : ici, rien ne tourne, sauf l'aperçu de la version d'une tâche, préparé comme par « Voir »
+  ([lab.md](lab.md)).
 - Un aperçu, si un module du projet en sert : deux unités par commit, celle qui le prépare et celle qui le sert, nommées
   d'après ses douze premiers caractères. Un module qui n'en sert qu'un à la fois lance `atboard-apercu-prep` et
   `atboard-apercu.service`.
@@ -302,7 +303,7 @@ Presque tout est dans le dossier d'état, `/var/lib/atboard-taches/` :
 | `jetons/` | le relevé de la consommation (`journaux.json`, `resume.json`) |
 | `ajustes.json` | ce que le propriétaire a réglé dans la page plutôt que dans le fichier de réglages |
 | `seuils.json` | par tâche : l'alerte déjà donnée, l'arrêt en cours, ce que le propriétaire a accordé |
-| `lab/` | si le Lab est allumé : ses relevés (`releves/`), les références choisies, où en est la mesure en cours |
+| `lab/` | si le Lab est allumé : ses relevés (`releves/`), les références choisies, la file des demandes, l'accord d'un appareil prêt (son empreinte) |
 | `traitements.jsonl` | les traitements lourds finis, une ligne chacun |
 | `charge.json` | le processeur et la mémoire de la machine sur 24 heures, un point toutes les cinq minutes |
 | `sessions.json` | les sessions ouvertes sur la page : l'empreinte de leur jeton, leur fin (celles d'un essai restent à côté de ses réglages) |

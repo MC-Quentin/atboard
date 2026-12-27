@@ -422,14 +422,15 @@ Le Lab ([lab.md](lab.md)) mesure ce que consomme ton logiciel, si `[lab] actif` 
 | Sorte | Ce qu'on en dit |
 | --- | --- |
 | `"cible"` | les mêmes clés que `[lab.cibles.<nom>]` ([reglages.md](reglages.md)) ; les réglages l'emportent sur un même nom |
-| `"scenario"` | `genres` : ceux des cibles pour lesquelles il vaut ; et, au choix, `titre`, `consigne`, `duree`, `passages`, `chauffe`, `sans_gestes`, `recharge`, `agir` |
+| `"scenario"` | `genres` : ceux des cibles pour lesquelles il vaut ; et, au choix, `titre`, `consigne`, `duree`, `passages`, `chauffe`, `sans_gestes`, `recharge`, `agir`, `suite` |
 | `"mesure"` | `lire` : `"module:fonction"` ; et, au choix, `titre`, `unite`, `sens` (`"moins"`, `"plus"`), `plancher`, `cumul`, `genres` |
 | `"budget"` | un nombre ; le nom est la clé qu'aurait `[lab.budgets]` |
 
 - **Un scénario** dit sa `consigne` au propriétaire, ou se joue seul. Pour un programme, `agir` est appelée dans son propre fil au début
   de la chauffe et de chaque passage : `agir(cible, secondes, arret)`, où `arret` est un `threading.Event` levé à la fin du passage. Si
   elle échoue, la mesure échoue. Pour une page, c'est l'app qui le joue (plus bas). `recharge` : la page se recharge à chaque passage.
-  `sans_gestes` : un geste fait refaire le passage.
+  `sans_gestes` : un geste fait refaire le passage. `suite=True`, pour une page : `atboard lab suite` le joue aussi, après ceux de l'outil ;
+  court (`duree=10`), il laisse de la place aux autres.
 - **Une mesure** : `lire(cible)` rend un nombre, ou `None`, qui s'écrit « absent ». Elle est relue une fois par seconde, et sa médiane
   gardée ; avec `cumul`, au début et à la fin du passage, et c'est l'écart qui est gardé. Son nom prend le préfixe `app_` : un budget
   s'écrit donc `"atelier.app_demandes"`. Sans `sens`, elle se montre et ne se juge pas. Elle ne vaut pas pour une page : là, l'app donne
@@ -444,8 +445,8 @@ def brancher():
     modules.lab("scenario", "rafale", titre="Sous une rafale de demandes", genres=("processus",), agir="module_lab.essai:rafale")
     modules.lab("mesure", "demandes", titre="Demandes servies", sens="plus", cumul=True, genres=("processus",), lire="module_lab.essai:faites")
     modules.lab("budget", "atelier.rafale.memoire", 200)
-    # Joué par l'app elle-même : `atboardLab.scenario("defilement", …)` dans son code.
-    modules.lab("scenario", "defilement", titre="En faisant défiler la liste", genres=("page",))
+    # Joué par l'app elle-même : `atboardLab.scenario("defilement", …)` dans son code. `suite` : `atboard lab suite` le joue aussi.
+    modules.lab("scenario", "defilement", titre="En faisant défiler la liste", genres=("page",), suite=True)
 ```
 
 **Dans une page**, l'app parle à la sonde par `globalThis.atboardLab`, qui n'existe que si la sonde est chargée, et ne fait rien hors
@@ -463,6 +464,9 @@ globalThis.atboardLab?.scenario('defilement', async ({secondes, signal}) => {
   }
 });
 ```
+
+Dans une suite, personne n'est là pour faire les gestes : un scénario que la version ouverte ne joue pas dix secondes après son chargement
+est laissé de côté, et le bilan le dit. C'est ce qui arrive à main tant que le scénario n'est que dans la branche de la tâche.
 
 ## Ce que la page montre de ce qu'un module ajoute
 

@@ -11,7 +11,7 @@ import tempfile
 import unittest
 from unittest import mock
 
-from atboard.lab import cibles, commande, comparer, metriques, releves
+from atboard.lab import cibles, commande, comparer, metriques, releves, visee
 from atboard.socle import modules, reglages
 
 CIBLES = {
@@ -30,9 +30,10 @@ class AvecLab(unittest.TestCase):
         self.etat = tmp.name
         self.regler(STATE=tmp.name, LAB=True, LAB_CIBLES=dict(CIBLES), LAB_BUDGETS={}, LAB_GARDER=200)
         cibles._dits.clear()
-        declares = mock.patch.object(modules, "_lab", [])
-        declares.start()
-        self.addCleanup(declares.stop)
+        for ou, nom, valeur in ((modules, "_lab", []), (visee, "tache_ici", lambda: None)):  # hors de toute tâche
+            change = mock.patch.object(ou, nom, valeur)
+            change.start()
+            self.addCleanup(change.stop)
 
     def regler(self, **valeurs):
         change = mock.patch.multiple(reglages, **valeurs)
@@ -251,11 +252,10 @@ class Commande(AvecLab):
         self.assertEqual(code, 3)
         self.assertIn(f"Ouvre {reglages.APP_SERVIE}/recherche", sortie)
         self.assertEqual(self.lancer("mesurer", "recherche", "--scenario", "usage", "--json")[0], 3)  # la même : elle attend toujours
-        code, _, erreurs = self.lancer("mesurer", "app")
-        self.assertEqual(code, 4)
-        self.assertIn("attend son appareil", erreurs)
-        self.assertIn("arrêtée", self.lancer("arreter")[1])
-        self.assertIn("Aucune mesure en cours", self.lancer("arreter")[1])
+        code, sortie, _ = self.lancer("mesurer", "app")  # une autre : à la suite
+        self.assertEqual(code, 3)
+        self.assertIn("rang 2 sur 2", sortie)
+        self.assertEqual([self.lancer("arreter")[1].strip() for _ in range(3)], ["Mesure arrêtée.", "Mesure arrêtée.", "Aucune mesure en cours."])
 
 
 if __name__ == "__main__":

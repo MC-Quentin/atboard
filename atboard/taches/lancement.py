@@ -16,7 +16,7 @@ from atboard.discord import annonces, niveaux
 from atboard.moteurs import ecriture, tour
 from atboard.pr import github, validation
 from atboard.seuils import accord
-from atboard.socle import commun, comptes, connecteurs, reglages, systeme
+from atboard.socle import commun, comptes, connecteurs, modules, reglages, systeme
 from atboard.taches import attente, depart, nommer, place, registre, trouver, worktrees
 
 
@@ -223,6 +223,17 @@ ESSAIS = ("Pendant le travail, ne lance que les tests de ce que tu touches ; la 
           "si elle le fait, sinon par toi.")  # fmt: skip
 
 
+def _lab():
+    """Le Lab, s'il est allumé : la commande, et quand s'en servir. Rien de plus : le reste, la commande le dit elle-même."""
+    if not reglages.LAB:
+        return ""
+    quand = "Si ton changement peut peser sur la vitesse ou la consommation, mesure-le une fois le travail fini, jamais après chaque retouche : "
+    if reglages.APP_MAIN and "apercu" in modules.capacites():
+        return quand + (f"commité et poussé, lance {commande()} lab suite --comparer --attendre 1800 en tâche de fond, dis au propriétaire ce qu'elle te demande de lui dire, "
+                        f"et lis son verdict entre {reglages.BRANCHE} et ta version. ")  # fmt: skip
+    return quand + f"{commande()} lab cibles dit ce qui se mesure, {commande()} lab mesurer <cible> le mesure, avant et après. "
+
+
 def accueil(name, account=reglages.COMPTE_DEFAUT, titre=""):
     """Ce que l'outil ajoute à la consigne d'une tâche neuve : ses règles à lui (répondre, un commit ou une PR, selon le travail),
     rien du projet, dont il ne suppose ni les règles ni les commandes. Son nom est donné (`titre`), ou à donner une fois. Son
@@ -233,7 +244,7 @@ def accueil(name, account=reglages.COMPTE_DEFAUT, titre=""):
     decrire = '"<une phrase>"' if titre else '"<titre précis, qui ne changera plus>" "<une phrase>"'
     return (
         f"(Tâche « {name} », lancée par `{reglages.NOM} tache`. Tu travailles dans ton worktree, sur la branche tache/{name} du projet, "
-        f"jamais sur {reglages.BRANCHE}. {_niveaux()} {'' if reglages.CONSIGNES else ESSAIS + ' '}Le propriétaire fusionne, jamais toi.{nom} {regles}Les règles que le projet se donne "
+        f"jamais sur {reglages.BRANCHE}. {_niveaux()} {'' if reglages.CONSIGNES else ESSAIS + ' '}{_lab()}Le propriétaire fusionne, jamais toi.{nom} {regles}Les règles que le projet se donne "
         f"passent avant celles-ci. Pour commencer, dis ce que tu fais : {commande()} decrire {decrire}.)"
     )
 
@@ -253,7 +264,7 @@ def contexte(name, branch, pr, path, titre="", rejointe=None):
         suite = f"{_niveaux()} Rien ne va sur {reglages.BRANCHE} par toi"
     if numero and reglages.VALIDATION:
         suite = f"{BROUILLON} {suite}"
-    return (f"Tu reprends la tâche « {name} » ({where}), dans son worktree {path}. Commence par voir où elle en est : {look}. "
+    return (f"Tu reprends la tâche « {name} » ({where}), dans son worktree {path}. Commence par voir où elle en est : {look}. {_lab()}"
             f"{suite} ; le propriétaire fusionne, et les règles que le projet se donne passent avant celles-ci.")  # fmt: skip
 
 

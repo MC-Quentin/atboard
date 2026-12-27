@@ -3,14 +3,16 @@
 //   <script src="/__vue/lab/sonde.js" defer></script>      en développement seulement, avant les scripts de l'app
 //
 // Hors d'une mesure, elle ne fait que deux choses : demander au service si une mesure attend, quand la page s'ouvre ou redevient
-// visible, et se tenir entre l'app et requestAnimationFrame, sans rien y compter. Elle ne lit ni texte, ni champ, ni adresse entière :
-// ce qu'elle rend, ce sont des nombres, et le service refait son relevé clé par clé (lab/recevoir.py).
+// visible, et se tenir entre l'app et requestAnimationFrame, sans rien y compter. Sur un appareil que son propriétaire a dit prêt à
+// mesurer (depuis la page d'Atboard, jamais d'ici), elle redemande toutes les cinq secondes et commence seule. Elle ne lit ni texte, ni
+// champ, ni adresse entière : ce qu'elle rend, ce sont des nombres, et le service refait son relevé clé par clé (lab/recevoir.py).
 (() => {
   'use strict';
   if (globalThis.atboardLab || window !== window.top) return;
 
   const ICI = '/__vue/lab/', CLE = 'atboard-lab', APPAREIL = 'atboard-lab-appareil';
   const REFAITS_MAX = 3, IMAGE_LONGUE = 50, FENETRE_CLS = 5000, SILENCE_CLS = 1000, AJOUTEES_MAX = 20, VALEURS_MAX = 5000;
+  const RYTHME = 5000, REBOURS = 5, JOUEUR = 10_000; // entre deux demandes d'un appareil prêt ; avant de commencer seul ; ce qu'on laisse à l'app pour donner son scénario
   // Pris avant que l'app ne les remplace.
   const heure = () => performance.now(), demander = fetch.bind(window), image = requestAnimationFrame.bind(window), plusTard = setTimeout.bind(window);
   const connues = globalThis.PerformanceObserver?.supportedEntryTypes ?? [];
@@ -47,17 +49,74 @@
     return r.json();
   }
 
-  let demande = false, propose = '';
+  let demande = false, propose = '', finie = false, tour = 0; // finie : une mesure vient de finir ici
   async function chercher() {
     if (demande || mesure || document.visibilityState !== 'visible') return;
     demande = true;
+    clearTimeout(tour);
+    let pret = null;
     try {
-      const r = await demander(`${ICI}mission?page=${encodeURIComponent(location.pathname)}`, {credentials: 'same-origin', cache: 'no-store'});
-      const {mission} = r.ok ? await r.json() : {};
+      const r = await demander(`${ICI}mission?suite=1&page=${encodeURIComponent(location.pathname)}`, {credentials: 'same-origin', cache: 'no-store'});
+      const dit = r.ok ? await r.json() : {};
       if (mesure) return;
-      if (mission && mission.id !== propose) proposer(mission);
-      else if (!mission && propose) { propose = ''; bandeau.fermer(); } // arrêtée depuis la page, ou prise par un autre appareil
-    } catch { /* le service ne répond pas : l'app n'a pas à le savoir */ } finally { demande = false; }
+      pret = dit.pret ?? null;
+      if (dit.mission) { if (dit.mission.id !== propose) (pret ? rebours : proposer)(dit.mission); }
+      else suite(pret, dit.ailleurs);
+    } catch { /* le service ne répond pas : l'app n'a pas à le savoir */ } finally {
+      demande = false;
+      if (pret && !mesure) tour = plusTard(chercher, RYTHME);
+      eveiller(!!pret);
+    }
+  }
+
+  // Rien à mesurer ici : une autre version attend, ou l'appareil prêt patiente. Changer de version se fait dans la page d'Atboard, qui seule
+  // en a le droit : l'app ne fait qu'y mener.
+  let attente = ''; // ce que dit le bandeau d'un appareil prêt
+  let depart = null; // le compte à rebours en cours : tout ce qui change ce qui est proposé l'annule
+  async function patienter() {
+    const moi = depart = {};
+    await new Promise(f => { plusTard(f, REBOURS * 1000); });
+    return depart === moi && !mesure;
+  }
+
+  function suite(pret, ailleurs) {
+    if (pret && ailleurs) return partir(ailleurs);
+    depart = null;
+    const jusqu = pret ? new Date(pret * 1000).toLocaleTimeString('fr', {hour: '2-digit', minute: '2-digit'}) : '';
+    if (pret && attente !== jusqu) {
+      bandeau.dire(`Lab : prêt à mesurer jusqu'à ${jusqu}`, 'Laisse l\'app à l\'écran : la prochaine demande commence seule.', ['Arrêter', plusPret]);
+      attente = jusqu;
+    } else if (!pret && ailleurs && finie) {
+      bandeau.dire('Lab : mesure rendue', 'Une autre version attend sa mesure.', ['Plus tard', () => bandeau.fermer()], ['La suivante', () => location.assign(ailleurs.replace(/=suite$/, '')), true]);
+    } else if (!pret && (propose || attente)) bandeau.fermer(); // arrêtée depuis la page, ou prise par un autre appareil
+    propose = '';
+    if (!pret) attente = '';
+    finie = false;
+  }
+
+  async function partir(ailleurs) {
+    if (propose === ailleurs) return;
+    propose = ailleurs;
+    attente = '';
+    if (!finie) { // quelqu'un se sert peut-être de l'app
+      bandeau.dire('Lab : une autre version attend sa mesure', `Elle s'ouvre dans ${REBOURS} s.`, ['Arrêter', plusPret]);
+      if (!(await patienter())) return;
+    }
+    location.assign(ailleurs);
+  }
+
+  function plusPret() {
+    propose = attente = '';
+    depart = null;
+    bandeau.fermer();
+    poster('fini', {}).catch(() => {}).finally(chercher);
+  }
+
+  // Un appareil prêt garde son écran allumé : éteint, il ne mesurerait plus.
+  let veille = null;
+  async function eveiller(oui) {
+    if (!oui) { veille?.release().catch(() => {}); veille = null; }
+    else if (!veille || veille.released) veille = await navigator.wakeLock?.request('screen').catch(() => null);
   }
 
   // ── Le bandeau ────────────────────────────────────────────────────────────────────────────────
@@ -91,15 +150,38 @@
     fermer() { this.hote?.remove(); this.hote = null; },
   };
 
-  function proposer(mission) {
-    propose = mission.id;
-    const {passages, duree} = mission.protocole;
-    bandeau.dire(`Lab : ${mission.cible}, ${mission.titre.toLowerCase()}`, `${mission.consigne} ${passages} × ${duree} s.`.trim(),
-      ['Refuser', () => { propose = ''; bandeau.fermer(); poster('renoncer', {id: mission.id, raison: 'refus'}).catch(() => {}); }], ['Commencer', () => commencer(mission), true]);
+  const minuscule = titre => titre.charAt(0).toLowerCase() + titre.slice(1);
+  const nommer = m => `Lab : ${m.pour ?? m.cible}, ${m.suite ? 'suite rapide' : minuscule(m.titre)}`;
+  function detailler(m) {
+    if (!m.suite) return `${m.consigne} ${m.protocole.passages} × ${m.protocole.duree} s.`.trim();
+    return `${m.etapes.map((e, k) => k ? minuscule(e.titre) : e.titre).join(', ')} : ${Math.max(1, Math.round(m.secondes / 60))} min environ. Ne touche plus à l'écran.`;
   }
 
-  const enCours = () => bandeau.dire('Lab : mesure en cours', `${mesure.mission.consigne} Passage ${Math.min(mesure.passages.length + 1, mesure.mission.protocole.passages)} sur ${mesure.mission.protocole.passages}.`.trim(),
-    ['Arrêter', () => arreter('arret')]);
+  function proposer(mission) {
+    propose = mission.id;
+    attente = '';
+    depart = null;
+    bandeau.dire(nommer(mission), detailler(mission),
+      ['Refuser', () => { propose = ''; bandeau.fermer(); poster('renoncer', {id: mission.id, raison: 'refus'}).catch(() => {}).finally(chercher); }], ['Commencer', () => commencer(mission), true]);
+  }
+
+  // Sur un appareil prêt : elle commence seule, après le temps de dire non. Un scénario qu'il faut jouer à la main attend quelqu'un.
+  async function rebours(mission) {
+    propose = mission.id;
+    attente = '';
+    bandeau.dire(nommer(mission), `Commence dans ${REBOURS} s. ${detailler(mission)}`, ['Arrêter', plusPret]);
+    if (!(await patienter())) return;
+    if (!mission.suite && !mission.sans_gestes && !mission.recharge && !joues.has(mission.scenario)) proposer(mission);
+    else if (document.visibilityState === 'visible') commencer(mission);
+    else propose = '';
+  }
+
+  const etape = () => mesure.mission.etapes[mesure.rang];
+  function enCours() {
+    const {titre, consigne, protocole} = etape(), n = mesure.mission.etapes.length;
+    bandeau.dire(n > 1 ? `Lab : ${minuscule(titre)}, ${mesure.rang + 1} sur ${n}` : 'Lab : mesure en cours', `${n > 1 ? 'Ne touche pas à l\'écran.' : consigne} Passage ${Math.min(mesure.passages.length + 1, protocole.passages)} sur ${protocole.passages}.`.trim(),
+      ['Arrêter', () => arreter('arret')]);
+  }
 
   // ── Compter ───────────────────────────────────────────────────────────────────────────────────
 
@@ -261,7 +343,7 @@
 
   // Joue le scénario de l'app, si elle en a donné un, le temps de `pendant`.
   async function jouer(secondes, pendant) {
-    const f = joues.get(mesure.mission.scenario);
+    const f = joues.get(etape().scenario);
     if (!f) return pendant();
     const fini = new AbortController();
     let rate = null;
@@ -278,45 +360,76 @@
   const partie = () => { if (mesure && !mesure.recharge) poster('renoncer', {jeton: mesure.jeton, raison: 'partie'}, {keepalive: true}).catch(() => {}); };
 
   function garder() {
-    const {mission, jeton, passages, refaits, chauffee, limite} = mesure;
-    sessionStorage.setItem(CLE, JSON.stringify({mission, jeton, passages, refaits, chauffee, limite}));
+    const {mission, rang, jeton, rendue, passages, refaits, chauffee, limite} = mesure;
+    sessionStorage.setItem(CLE, JSON.stringify({mission, rang, jeton, rendue, passages, refaits, chauffee, limite}));
   }
 
   function reprendre() {
     let garde = null;
     try { garde = JSON.parse(sessionStorage.getItem(CLE)); sessionStorage.removeItem(CLE); } catch { /* pas de mémoire : rien à reprendre */ }
-    return garde && Date.now() < garde.limite ? garde : null;
+    return garde?.mission.etapes && Date.now() < garde.limite ? garde : null;
+  }
+
+  // Une étape de plus : son jeton, et rien de celle d'avant.
+  function entamer(rang, jeton) {
+    const {chauffe, duree, passages} = mesure.mission.etapes[rang].protocole;
+    Object.assign(mesure, {rang, jeton, passages: [], refaits: 0, chauffee: false, limite: Date.now() + 1000 * (chauffe + (passages + REFAITS_MAX) * (duree + 10) + 60)});
   }
 
   async function commencer(mission) {
     if (mesure) return;
-    const {chauffe, duree, passages} = mission.protocole;
-    mesure = {mission, passages: [], refaits: 0, chauffee: false, limite: Date.now() + 1000 * (chauffe + (passages + REFAITS_MAX) * (duree + 10) + 60)};
+    mesure = {mission: {...mission, etapes: mission.etapes ?? [mission]}};
     await mener(async () => {
-      mesure.jeton = (await poster('prendre', {id: mission.id})).jeton;
-      if (mission.recharge) return recharger();
-      enCours();
-      await jouer(chauffe, () => attendre(chauffe * 1000));
-      while (mesure.passages.length < passages) {
-        await visible();
-        await poster('etape', {jeton: mesure.jeton, passage: mesure.passages.length + 1});
-        enCours();
-        await tenter(() => jouer(duree, async () => {
-          const p = ouvrir({sansGestes: mission.sans_gestes, chargement: false});
-          await attendre(duree * 1000, p);
-          return fermer(p, false);
-        }));
-      }
-      return rendre();
+      entamer(0, (await poster('prendre', {id: mission.id})).jeton);
+      return ouvrirEtape();
     });
   }
 
-  // Une page qui vient d'être rechargée par la mesure : elle se mesure depuis le début de sa navigation, puis se recharge.
+  // Une version visée, ou une suite : chaque étape part d'un chargement neuf, à l'adresse de la cible. La page ouverte a pu l'être avant que ce
+  // navigateur ne change de version, et l'étape d'avant y a laissé des traces.
+  function ouvrirEtape() {
+    if (mesure.mission.chemin) return quitter(() => location.assign(mesure.mission.chemin));
+    return etape().recharge ? recharger() : derouler();
+  }
+
+  // L'étape est rendue, ou n'a pas pu se mesurer : la suivante, si le service en donne le jeton.
+  function poursuite(suivant) {
+    if (!suivant) return undefined;
+    entamer(mesure.rang + 1, suivant);
+    return ouvrirEtape();
+  }
+
+  // Un scénario dans la page telle qu'elle est.
+  async function derouler() {
+    const {scenario, sans_gestes, protocole: {chauffe, duree, passages}} = etape();
+    enCours();
+    if (mesure.mission.suite && !sans_gestes) { // personne ne le jouera à la main : l'app de cette version le connaît-elle ?
+      for (const fin = heure() + JOUEUR; !joues.has(scenario);) {
+        if (heure() > fin) throw new Fin('sans_joueur');
+        await attendre(250);
+      }
+    }
+    await jouer(chauffe, () => attendre(chauffe * 1000));
+    while (mesure.passages.length < passages) {
+      await visible();
+      await poster('etape', {jeton: mesure.jeton, passage: mesure.passages.length + 1});
+      enCours();
+      await tenter(() => jouer(duree, async () => {
+        const p = ouvrir({sansGestes: sans_gestes, chargement: false});
+        await attendre(duree * 1000, p);
+        return fermer(p, false);
+      }));
+    }
+    return rendre();
+  }
+
+  // Une page que la mesure vient de charger. Un chargement se mesure depuis le début de la navigation, puis se refait.
   async function poursuivre(garde) {
     mesure = garde;
     await mener(async () => {
-      const {duree, passages} = mesure.mission.protocole, p = ouvrir({sansGestes: true, chargement: true});
+      const {recharge, protocole: {duree, passages}} = etape(), p = recharge ? ouvrir({sansGestes: true, chargement: true}) : null;
       if (document.readyState !== 'complete') await new Promise(f => { addEventListener('load', f, {once: true}); });
+      if (!recharge) return derouler();
       await attendre(1000, p);
       enCours(); // seulement maintenant : affiché plus tôt, il compterait dans ce que la page affiche
       if (mesure.chauffee) await tenter(async () => { await attendre(duree * 1000 - heure(), p); return fermer(p, true); });
@@ -328,10 +441,14 @@
   async function recharger() {
     await visible();
     await poster('etape', {jeton: mesure.jeton, passage: mesure.chauffee ? mesure.passages.length + 1 : 0});
+    return quitter(() => location.reload());
+  }
+
+  function quitter(partir) {
     garder();
     mesure.recharge = true;
-    location.reload();
-    return new Promise(() => {}); // la suite est dans la page rechargée
+    partir();
+    return new Promise(() => {}); // la suite est dans la page chargée
   }
 
   async function tenter(faire) {
@@ -341,30 +458,43 @@
     }
   }
 
+  const RATEE = {arriere_plan: "L'app a quitté l'écran à chaque essai.", geste: "L'écran a été touché à chaque essai.", scenario: "Le scénario de l'app a échoué.", sans_joueur: "Cette version de l'app ne joue pas ce scénario.",
+    erreur: 'La sonde a rencontré une erreur.'};
+
+  // Fait cela, puis tout ce qui suit : une étape qui n'a pas pu se mesurer n'arrête pas les autres.
+  async function enchainer(faire) {
+    for (;;) {
+      try { return await faire(); } catch (e) {
+        const raison = e instanceof Fin ? e.message : 'erreur';
+        if (raison === 'erreur') console.error(e);
+        for (const f of passage?.fermetures ?? []) f();
+        passage = null;
+        const {suivant} = raison && mesure.jeton ? await poster('renoncer', {jeton: mesure.jeton, raison}).catch(() => ({})) : {};
+        if (!suivant) return raison;
+        faire = () => poursuite(suivant);
+      }
+    }
+  }
+
   // Une mesure, de son accord à sa fin, quelle qu'elle soit : ce qu'elle a posé dans la page en repart.
   async function mener(faire) {
     mesure.arret = new AbortController();
     addEventListener('keydown', echap, true);
     addEventListener('pagehide', partie);
-    let veille = null;
     try {
-      veille = await navigator.wakeLock?.request('screen').catch(() => null);
-      await faire();
-      bandeau.dire('Lab : relevé rendu', 'Tu le retrouves dans Atboard.', ['Fermer', () => bandeau.fermer()]);
-    } catch (e) {
-      const raison = e instanceof Fin ? e.message : 'erreur';
-      if (raison === 'erreur') console.error(e);
-      if (raison && mesure.jeton) poster('renoncer', {jeton: mesure.jeton, raison}).catch(() => {});
-      bandeau.dire('Lab : mesure arrêtée', {arriere_plan: "L'app a quitté l'écran à chaque essai.", geste: "L'écran a été touché à chaque essai.", scenario: "Le scénario de l'app a échoué.", erreur: 'La sonde a rencontré une erreur.'}[raison] ?? 'Rien n\'est gardé.',
-        ['Fermer', () => bandeau.fermer()]);
+      await eveiller(true);
+      const ratee = await enchainer(faire); // undefined : tout est rendu
+      if (ratee === undefined || RATEE[ratee] && mesure.rendue) bandeau.dire('Lab : relevé rendu', ratee ? 'Une partie n\'a pas pu se mesurer.' : 'Tu le retrouves dans Atboard.', ['Fermer', () => bandeau.fermer()]);
+      else bandeau.dire('Lab : mesure arrêtée', RATEE[ratee] ?? 'Rien n\'est gardé.', ['Fermer', () => bandeau.fermer()]);
+      finie = ratee !== 'arret';
     } finally {
-      for (const f of passage?.fermetures ?? []) f();
-      passage = mesure = null;
-      propose = '';
-      veille?.release().catch(() => {});
+      mesure = null;
+      propose = attente = '';
+      eveiller(false);
       removeEventListener('keydown', echap, true);
       removeEventListener('pagehide', partie);
     }
+    plusTard(chercher, 1500); // le temps de lire comment elle a fini
   }
 
   // ── Rendre le relevé ──────────────────────────────────────────────────────────────────────────
@@ -394,7 +524,9 @@
     passages.forEach((p, k) => {
       for (const [nom, {unite, sens, valeur}] of Object.entries(p.ajoutees)) (ajoutees[nom] ??= {unite, sens, valeurs: passages.map(() => null)}).valeurs[k] = valeur;
     });
-    await poster('releve', {jeton, conditions: conditions(), passages: passages.map(({mesures, absents, muettes}) => ({mesures, absents, muettes})), ajoutees, refaits, cout: mediane(passages.map(p => p.cout))});
+    const {suivant} = await poster('releve', {jeton, conditions: conditions(), passages: passages.map(({mesures, absents, muettes}) => ({mesures, absents, muettes})), ajoutees, refaits, cout: mediane(passages.map(p => p.cout))});
+    mesure.rendue = true;
+    return poursuite(suivant);
   }
 
   // ── Au chargement ─────────────────────────────────────────────────────────────────────────────

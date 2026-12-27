@@ -75,9 +75,10 @@
   atboard livraison [verifier <commit>]
                                   ce qui est en production et ce qui reste à livrer ; verifier : (agents) cette mise à jour
                                   préparée depuis la page vaut-elle encore ? refuse si le projet ou la production ont bougé
-  atboard lab <cibles | mesurer | comparer | liste | voir | reference | arreter> [--json]
+  atboard lab <cibles | mesurer | suite | comparer | liste | voir | reference | arreter> [--json]
                                   si `[lab] actif` : mesure ce que consomme une page ou un programme du projet, compare deux relevés,
-                                  dit ce qui est mieux ou moins bien ; un agent s'en sert avant et après son travail (docs/lab.md)
+                                  dit ce qui est mieux ou moins bien (docs/lab.md). suite --comparer : (agents) la branche principale puis la version de
+                                  la tâche, sur l'appareil du propriétaire, une fois le travail fini
   atboard verifier                essaie pour de vrai ce que l'outil demande à cette machine (tmux, systemd, git, GitHub, les
                                   programmes d'agents), puis ses comptes, ses services et sa page ; ne change rien
   atboard sync-main               (minuteur) ramène le dépôt principal sur sa branche d'origin sans toucher au travail en cours

@@ -79,6 +79,14 @@ l'étiquette `vX.Y.Z` que pose la publication d'une version ; le fichier `VERSIO
 - Sur un ordinateur, l'arbre des branches revient à gauche de l'historique, dans la même case, comme sur une tablette et un téléphone.
   Il prend la largeur qu'il lui faut, un tiers de la page au plus, puis glisse de côté ; l'historique occupe les deux tiers à côté des
   tâches. Agrandir l'arbre dans « Organiser » envoyait la liste dessous : un rangement gardé se corrige seul, sans rien réinitialiser.
+- Lab : un agent mesure sa propre version. Lancé dans le worktree d'une tâche, `atboard lab mesurer app` vise le commit de cette tâche, prépare
+  son aperçu, et ne se propose qu'au navigateur qui le regarde ; `--main` vise main. Un commit pas poussé est refusé, avec quoi faire.
+- Lab : `atboard lab suite` joue plusieurs scénarios courts en une demande et un accord, trois minutes au plus par version ; `--comparer` la joue
+  sur main et sur la tâche, sur le même appareil, et rend le verdict. `[lab] suite` choisit les scénarios, un module y ajoute les siens
+  (`suite=True`).
+- Lab : les demandes des agents font la queue au lieu d'être refusées. Elles se voient en tête de page ; « Ouvrir » mène l'appareil à la bonne
+  version. « Cet appareil est prêt à mesurer » les enchaîne pendant une heure (`[lab] accord`) sans autre toucher. Allumé, le Lab est dit aux
+  agents dans la consigne de chaque tâche. Une app déjà branchée n'a rien à changer.
 
 ## 0.6.0 — 2026-12-25
 

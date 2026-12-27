@@ -10,5 +10,5 @@ def brancher():
     modules.lab("scenario", "rafale", titre="Sous une rafale de demandes", genres=("processus",), agir="module_lab.essai:rafale")
     modules.lab("mesure", "demandes", titre="Demandes servies", sens="plus", cumul=True, genres=("processus",), lire="module_lab.essai:faites")
     modules.lab("budget", "atelier.rafale.memoire", 200)
-    # Joué par l'app elle-même : `atboardLab.scenario("defilement", …)` dans son code.
-    modules.lab("scenario", "defilement", titre="En faisant défiler la liste", genres=("page",))
+    # Joué par l'app elle-même : `atboardLab.scenario("defilement", …)` dans son code. `suite` : `atboard lab suite` le joue aussi.
+    modules.lab("scenario", "defilement", titre="En faisant défiler la liste", genres=("page",), suite=True)
