@@ -10,12 +10,11 @@ const tache = (nom, i, plus) => { // une branche de plus, d'un commit, partie du
 };
 
 finir(async () => {
-  if (parcours !== 'deux') for (let i = 1; i <= 5; i++) tache(`lot-${i}`, i);
+  if (parcours !== 'deux') for (let i = 1; i <= (parcours === 'ordinateur' ? 35 : 5); i++) tache(`lot-${i}`, i);
   const { window, $, clic, module } = await ouvrir(page, (url) => (url.endsWith('/donnees') ? rendre(donnees) : url.includes('/conversation/') ? rendre(projet.echanges()) : null));
   const tous = (s) => [...window.document.querySelectorAll(s)], dit = (el) => el.textContent.replace(/\s+/g, ' ').trim(), arbre = $('#arbre');
   const relire = async () => { await clic('#refresh'); await souffle(20); };
   const colonnes = () => ({ cadre: $('.hist').style['--arbre'], dessin: $('#arbre .dessin').style.width, lignes: tous('#graph .row').length, noeuds: tous('#arbre .dessin g').length, dessins: tous('#graph .row > svg').length });
-  const chez = () => $('#colonne').closest('[data-widget]').dataset.widget;
   return ({
     cartes: async () => {
       const carte = tous('#encours .quick').length;
@@ -47,16 +46,18 @@ finir(async () => {
       await souffle(160);
       return colonnes();
     },
-    ordinateur: async () => { // la fenêtre s'élargit, on cherche, puis elle revient à un téléphone
-      const elargir = (l) => { window.innerWidth = l; window.dispatchEvent(new window.Event('resize')); };
+    ordinateur: async () => { // ce petit DOM ne mesure rien : la page et la case de l'historique reçoivent leur largeur à la main
       const chercher = async (mot) => { $('#q').value = mot; $('#q').dispatchEvent(new window.Event('input', { bubbles: true })); await souffle(160); };
-      elargir(1440);
-      const vu = { ou: chez(), colonnes: colonnes(), boutons: tous('#arbre button').length, texte: dit(arbre), fonds: tous('#arbre .fond').length, passees: tous('#graph .row.fusion').length, compte: [dit($('#arbre-count')), dit($('#hist-count'))] };
+      const mesurer = async (fenetre, page_, liste) => {
+        for (const [s, value] of [['#grille', page_], ['.hist', liste]]) Object.defineProperty($(s), 'clientWidth', { value, configurable: true });
+        window.innerWidth = fenetre;
+        window.dispatchEvent(new window.Event('resize'));
+        await chercher(''); // dans un navigateur, la case qui change de largeur suffit (ResizeObserver)
+        return colonnes();
+      };
+      const vu = { ou: arbre.closest('[data-widget]').dataset.widget, large: await mesurer(1440, 1392, 924), etroite: await mesurer(1440, 1392, 456), minuscule: await mesurer(1024, 976, 317), immense: await mesurer(1920, 1872, 1244), compte: dit($('#hist-count')) };
       await chercher('panneau');
-      vu.recherche = colonnes();
-      await chercher('');
-      elargir(390);
-      return { ...vu, retour: { ou: chez(), colonnes: colonnes(), compte: dit($('#hist-count')) } };
+      return { ...vu, recherche: colonnes(), telephone: await mesurer(390, 366, 366) };
     }
   })[parcours]();
 });

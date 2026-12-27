@@ -1,0 +1,16 @@
+/* Les réglages qui s'ajustent dans la page : un champ, d'où vient sa valeur, le retour à celle d'en dessous. */
+.ajustes{display:flex;flex-wrap:wrap;gap:12px;margin-top:12px}
+.ajuste{flex:1 1 140px;min-width:0;display:flex;flex-direction:column;align-items:flex-start}
+.ajuste label{font-size:13px;font-weight:600}
+.ajuste .saisi{position:relative;width:100%;margin:4px 0}
+.ajuste input,.ajuste select{width:100%;min-height:46px;padding:0 32px 0 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--text);font-size:16px;font-variant-numeric:tabular-nums}
+.ajuste input:focus-visible,.ajuste select:focus-visible,.ajuste button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.ajuste .saisi i{position:absolute;right:12px;top:0;line-height:46px;font-style:normal;color:var(--muted);pointer-events:none}
+.ajuste small{color:var(--muted);font-size:12px}
+.ajuste button{min-height:44px;padding:0;border:0;background:none;color:var(--accent-ink);font-size:14px;font-weight:600;text-align:left;cursor:pointer}
+[data-ajustes]>.actions{margin-top:8px}
+#seuils:not(:empty){margin-bottom:28px}
+/* Au-dessus de ce qui écrit à une tâche arrêtée (la saisie, « Corriger ») : ce qu'un message accorde. */
+.accord{margin:0 0 8px;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--wait) 14%,var(--surface));font-size:14px;line-height:1.4}
+.accord p{margin:0}
+.accord .btn{width:100%;margin-top:8px}

@@ -14,8 +14,9 @@ import time
 from atboard import conversations
 from atboard.discord import annonces, niveaux
 from atboard.moteurs import ecriture, tour
-from atboard.pr import github
-from atboard.socle import commun, comptes, connecteurs, reglages, systeme
+from atboard.pr import github, validation
+from atboard.seuils import accord
+from atboard.socle import ajustes, commun, comptes, connecteurs, modules, reglages, systeme
 from atboard.taches import attente, depart, nommer, place, registre, trouver, worktrees
 
 
@@ -190,27 +191,47 @@ def renoncer(name, raison):
 commande = commun.commande  # la commande de l'outil, telle qu'un agent doit l'écrire
 
 
+# Si le projet valide ses PR (`[pr] validation`, ce qu'il fait sauf réglage contraire), l'agent s'arrête au brouillon. Le crochet `pre-push` y
+# remet de lui-même une PR validée qu'un changement touche ; là où il n'est pas posé, le suivi des PR le fait après coup (pr/pousser.py).
+BROUILLON = ("Une PR en brouillon le reste : travail fini, vérifié et poussé, dis au propriétaire quoi essayer et arrête-toi, sans gh pr ready. C'est lui "
+             "qui la valide, et sa CI passe alors, une seule fois. S'il redemande un changement sur une PR qu'il a validée, remets-la en brouillon avant de "
+             f"pousser (gh pr ready --undo) ; pour une question, un conflit avec {reglages.BRANCHE} ou une CI à corriger, non.")  # fmt: skip
+
+
 # Jusqu'où va une tâche : l'agent en décide si le propriétaire ne l'a pas dit. Une PR à chaque conversation ferait payer une CI et une
 # fusion à une simple question. `[taches] consignes` le dit autrement, essais compris ; ce qui tient l'outil debout (le worktree, la branche,
-# qui fusionne, la PR d'un projet qui n'accepte qu'elles) reste dit à côté.
+# qui fusionne, la PR d'un projet qui n'accepte qu'elles, le brouillon qu'il valide) reste dit à côté.
 def _niveaux():
     if reglages.CONSIGNES:
         dites = reglages.CONSIGNES + ("" if reglages.CONSIGNES[-1] in ".!?…" else ".")
-        return dites + (" Du code, même un petit changement, passe toujours par une PR." if reglages.TOUJOURS_PR else "")
+        return dites + (" Du code, même un petit changement, passe toujours par une PR." if reglages.TOUJOURS_PR else "") + (f" {BROUILLON}" if ajustes.valeur("pr.validation") else "")
     # Si le projet passe toujours par une PR, pas un mot d'un commit sans elle : l'agent s'y arrêterait, et personne ne pourrait le poser.
     code = ("Du code, même un petit changement : toujours" if reglages.TOUJOURS_PR else
             "Un petit changement sûr : un commit sur ta branche, poussé (git push -u origin HEAD), sans PR ; le propriétaire le pose sur "
             f"{reglages.BRANCHE} depuis la page. Un changement plus gros ou risqué :")  # fmt: skip
+    pr = (f"en brouillon (gh pr create --draft). {BROUILLON} Si GitHub refuse les brouillons dans ce dépôt, ouvre-la prête et "
+          f"attends sa CI ({commande()} pr-attendre)." if ajustes.valeur("pr.validation") else
+          f"(gh pr create --draft tant que ce n'est pas fini, gh pr ready ensuite), puis attends sa CI ({commande()} pr-attendre).")  # fmt: skip
     return (
         "Si le propriétaire ne dit pas jusqu'où aller, choisis le plus léger qui convient. Une question, une analyse : réponds ici, sans commit "
-        f"ni PR. {code} une PR (gh pr create --draft tant que ce n'est pas fini, gh pr ready "
-        f"ensuite), puis attends sa CI ({commande()} pr-attendre). S'il complète une PR déjà ouverte, rejoins-la avant de rien changer "
+        f"ni PR. {code} une PR {pr} S'il complète une PR déjà ouverte, rejoins-la avant de rien changer "
         f"({commande()} rejoindre <numéro>) au lieu d'en ouvrir une autre."
     )
 
 
 ESSAIS = ("Pendant le travail, ne lance que les tests de ce que tu touches ; la suite entière passe une fois, à la fin : par la CI de la PR "
           "si elle le fait, sinon par toi.")  # fmt: skip
+
+
+def _lab():
+    """Le Lab, s'il est allumé : la commande, et quand s'en servir. Rien de plus : le reste, la commande le dit elle-même."""
+    if not ajustes.valeur("lab.actif"):
+        return ""
+    quand = "Si ton changement peut peser sur la vitesse ou la consommation, mesure-le une fois le travail fini, jamais après chaque retouche : "
+    if reglages.APP_MAIN and "apercu" in modules.capacites():
+        return quand + (f"commité et poussé, lance {commande()} lab suite --comparer --attendre 1800 en tâche de fond, dis au propriétaire ce qu'elle te demande de lui dire, "
+                        f"et lis son verdict entre {reglages.BRANCHE} et ta version. ")  # fmt: skip
+    return quand + f"{commande()} lab cibles dit ce qui se mesure, {commande()} lab mesurer <cible> le mesure, avant et après. "
 
 
 def accueil(name, account=reglages.COMPTE_DEFAUT, titre=""):
@@ -223,7 +244,7 @@ def accueil(name, account=reglages.COMPTE_DEFAUT, titre=""):
     decrire = '"<une phrase>"' if titre else '"<titre précis, qui ne changera plus>" "<une phrase>"'
     return (
         f"(Tâche « {name} », lancée par `{reglages.NOM} tache`. Tu travailles dans ton worktree, sur la branche tache/{name} du projet, "
-        f"jamais sur {reglages.BRANCHE}. {_niveaux()} {'' if reglages.CONSIGNES else ESSAIS + ' '}Le propriétaire fusionne, jamais toi.{nom} {regles}Les règles que le projet se donne "
+        f"jamais sur {reglages.BRANCHE}. {_niveaux()} {'' if reglages.CONSIGNES else ESSAIS + ' '}{_lab()}Le propriétaire fusionne, jamais toi.{nom} {regles}Les règles que le projet se donne "
         f"passent avant celles-ci. Pour commencer, dis ce que tu fais : {commande()} decrire {decrire}.)"
     )
 
@@ -241,7 +262,9 @@ def contexte(name, branch, pr, path, titre="", rejointe=None):
         suite = f"Cette PR est celle d'une autre tâche, à laquelle tu contribues : pousse par git push origin HEAD:{rejointe['branche']}, jamais sur {reglages.BRANCHE}"
     else:
         suite = f"{_niveaux()} Rien ne va sur {reglages.BRANCHE} par toi"
-    return (f"Tu reprends la tâche « {name} » ({where}), dans son worktree {path}. Commence par voir où elle en est : {look}. "
+    if numero and ajustes.valeur("pr.validation"):
+        suite = f"{BROUILLON} {suite}"
+    return (f"Tu reprends la tâche « {name} » ({where}), dans son worktree {path}. Commence par voir où elle en est : {look}. {_lab()}"
             f"{suite} ; le propriétaire fusionne, et les règles que le projet se donne passent avant celles-ci.")  # fmt: skip
 
 
@@ -319,6 +342,8 @@ def cmd_reprendre(argv):
     # Un autre compte prend la suite : sa conversation commence ici, même s'il en a déjà eu une. Elle en est restée à ce qu'il savait.
     ailleurs = bool(found) and found[0] != account
     consigne = (a.consigne or "").strip()
+    if refus := accord.refus(name) if consigne else None:
+        commun.die(refus, 1)
     # Les conversations sont rangées par dossier : une session née ailleurs (dans le dépôt principal) n'a rien à continuer
     # ici → une session neuve dans le worktree, avec le contexte de la tâche.
     if comptes.est_claude(account):
@@ -374,6 +399,8 @@ def cmd_ecrire(argv):
         message = avec_fichiers(name, a.consigne.strip(), a.joindre)
     except Echec as exc:
         commun.die(str(exc), 1)
+    if refus := accord.refus(name) if message else None:  # ni l'outil ni un autre agent ne relancent une tâche arrêtée par son seuil
+        commun.die(refus, 1)
     if not systeme.session_alive(wt["chemin"]):
         return cmd_reprendre([name, f"--consigne={message}", *([f"--modele={a.modele}"] if a.modele else []),
                               *([f"--effort={a.effort}"] if a.effort else [])])  # fmt: skip
@@ -390,6 +417,18 @@ def cmd_ecrire(argv):
             commun.die(f"message non envoyé à « {name} » : {error}.", 1)
         print(f"Message envoyé à « {name} ».")
     return 0
+
+
+def cmd_avertir_ci(argv):
+    """<tâche> <N° de PR> <commit> <message> : dit à l'agent que la CI de la PR validée a échoué (pr/suivi.py). Noté seulement si c'est parti :
+    `cmd_ecrire` sort sinon, et le tour suivant du suivi recommence."""
+    if len(argv) != 4 or not argv[1].isdigit():
+        commun.die(f"usage : {commun.commande()} avertir-ci <tâche> <N° de PR> <commit> <message>")
+    nom, numero, commit, message = argv
+    code = cmd_ecrire([nom, f"--consigne={message}"])
+    if not code:
+        validation.ajouter(int(numero), averti=commit)
+    return code
 
 
 def cmd_interrompre(argv):

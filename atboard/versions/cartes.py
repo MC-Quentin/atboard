@@ -4,12 +4,19 @@
 from atboard import conversations
 from atboard.captures import images
 from atboard.jetons import releve
-from atboard.pr import regles
+from atboard.pr import regles, validation
 from atboard.relecture import points
+from atboard.seuils import regle
 from atboard.socle import commun, connecteurs, depot, reglages, systeme
 from atboard.socle import comptes as socle_comptes
 from atboard.taches import registre
 from atboard.versions import apercus, quotas
+
+
+def _validee(pr):
+    """La version que couvre sa validation : celle de la PR si rien de neuf n'y est arrivé depuis, sinon celle qu'il avait essayée ; None : aucune."""
+    validee = validation.de(pr["number"])
+    return None if not validee else pr["headRefOid"] if pr["headRefOid"] in validation.couvertes(validee) else validee["sha"]
 
 
 def pr_summary(pr):
@@ -23,6 +30,7 @@ def pr_summary(pr):
         "auteur": (pr.get("author") or {}).get("login"), "maj": pr.get("updatedAt"), "fusion": pr.get("mergedAt"),
         "ajouts": pr.get("additions"), "retraits": pr.get("deletions"), "fichiers": pr.get("changedFiles"),
         "echecs": regles.failed_checks(pr) if ouverte else [], "echecs_passes": regles.echecs_passes(pr, notes), "conflit": ouverte and pr.get("mergeable") == "CONFLICTING",
+        "validee": _validee(pr) if ouverte and not pr["isDraft"] else None,
     }  # fmt: skip
 
 
@@ -92,7 +100,7 @@ def worktree_info(procs):
         alive = systeme.session_alive(path, procs)
         titre, description = named(name, path, reg)
         jetons = releve.de_tache(resume, name)
-        out[branch] = {"nom": name, "titre": titre, "nommee": bool(reg.get("titre")), "description": description, "jetons": jetons,
+        out[branch] = {"nom": name, "titre": titre, "nommee": bool(reg.get("titre")), "description": description, "jetons": jetons, "seuil": regle.situation(name, jetons),
                        "cree": commun.epoch(reg.get("cree")) or (jetons or {}).get("debut"),
                        "compte": reg.get("compte"), "session": alive, "rejointe": (reg.get("rejointe") or {}).get("numero"),
                        "posee": (reg.get("posee") or {}).get("tete"),

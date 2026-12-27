@@ -147,9 +147,9 @@ class CiSansReglage(EtatDeLaCi):
     def test_la_fusion_d_un_projet_sans_ci(self):
         regler(self, CI_REQUISE="", CI_CONTROLES=())
         with mock.patch.object(points, "review_of", return_value=None):
-            self.assertIsNone(regles.merge_refusal(pr(statusCheckRollup=[]), TETE, False, False, set(), ["docs/a.md"]))
-            self.assertIn("CI", regles.merge_refusal(pr(statusCheckRollup=[check("Tests", "FAILURE")]), TETE, False, False, set(), ["docs/a.md"]))
-            self.assertIsNotNone(regles.merge_refusal(pr(statusCheckRollup=[], isDraft=True), TETE, False, False, set(), ["docs/a.md"]))
+            self.assertIsNone(regles.merge_refusal(pr(statusCheckRollup=[]), TETE, False, ["docs/a.md"]))
+            self.assertIn("CI", regles.merge_refusal(pr(statusCheckRollup=[check("Tests", "FAILURE")]), TETE, False, ["docs/a.md"]))
+            self.assertIsNotNone(regles.merge_refusal(pr(statusCheckRollup=[], isDraft=True), TETE, False, ["docs/a.md"]))
 
 
 # Ce que dit pr/rendu.py d'une PR (tests/test_rendu.py).
@@ -161,11 +161,15 @@ DECLARE = {**VISIBLE, "invisible": "calcul déplacé dans un worker"}
 class Refus(Projet):
     """Ce que la fusion répond à une PR : pourquoi elle ne se fait pas, ou None."""
 
-    def refus(self, pr_, tete=TETE, regarde=False, accord=False, opened=(), relecture=None, files=("app/src/x.ts",), vu=None):
+    def refus(self, pr_, tete=TETE, accord=False, relecture=None, files=("app/src/x.ts",)):
         review = {"a_jour": True, "bloquantes": 0} if relecture is None else relecture
-        vu = vu or {**VISIBLE, "site": files is None or any(map(regles.du_site, files))}
         with mock.patch.object(points, "review_of", return_value=review):
-            return regles.merge_refusal(pr_, tete, regarde, accord, set(opened), None if files is None else list(files), vu)
+            return regles.merge_refusal(pr_, tete, accord, None if files is None else list(files))
+
+    def conseille(self, risque="moyen", files=("app/src/x.ts",), vu=None):
+        """L'aperçu se conseille-t-il ? Rien ne l'exige : une fusion ne le demande jamais."""
+        vu = vu or {**VISIBLE, "site": files is None or any(map(regles.du_site, files))}
+        return regles.merge_requirements(risque, None if files is None else list(files), vu)["rendu"]
 
 
 class Fusion(Refus):
@@ -180,24 +184,22 @@ class Fusion(Refus):
     def test_vers_main_seulement(self):
         self.assertIn("main", self.refus(pr(baseRefName="release/x")))
 
-    def test_risque_moyen_exige_l_apercu_de_cette_tete_et_le_rendu_verifie(self):
-        self.assertIn("ouvre", self.refus(pr("moyen"), regarde=True))
-        self.assertIn("ouvre", self.refus(pr("moyen"), regarde=True, accord=True, opened=["b" * 40]))
-        self.assertIn("rendu", self.refus(pr("moyen"), opened=[TETE]))  # ouvrir n'est pas avoir vu
-        self.assertIn("rendu", self.refus(pr("moyen"), regarde="oui", opened=[TETE]))
-        self.assertIsNone(self.refus(pr("moyen"), regarde=True, opened=[TETE]))
+    def test_l_apercu_se_conseille_et_ne_s_exige_jamais(self):
+        for risque in reglages.RISQUES:  # ce qui se voit, quel que soit le risque
+            self.assertTrue(self.conseille(risque), risque)
+            self.assertIsNone(self.refus(pr(risque), accord=risque == "eleve"), risque)
 
     def test_risque_eleve_exige_l_accord(self):
         infra = ["infra/nginx/x.conf"]
-        self.assertIn("accord", self.refus(pr("eleve"), regarde=True, opened=[TETE], files=infra))
+        self.assertIn("accord", self.refus(pr("eleve"), files=infra))
         self.assertIn("accord", self.refus(pr("eleve"), accord="oui", files=infra))
         self.assertIsNone(self.refus(pr("eleve"), accord=True, files=infra))
 
-    def test_risque_eleve_ne_dispense_pas_de_regarder_le_site(self):
+    def test_risque_eleve_conseille_aussi_de_regarder_le_site(self):
         files = ["app/src/lib/Page.svelte", "sql/migrations/x.sql"]
-        self.assertIn("aperçu", self.refus(pr("eleve"), accord=True, files=files))
-        self.assertIn("rendu", self.refus(pr("eleve"), accord=True, opened=[TETE], files=files))
-        self.assertIsNone(self.refus(pr("eleve"), accord=True, regarde=True, opened=[TETE], files=files))
+        self.assertTrue(self.conseille("eleve", files))
+        self.assertIn("accord", self.refus(pr("eleve"), files=files))  # son accord, lui, reste exigé
+        self.assertIsNone(self.refus(pr("eleve"), accord=True, files=files))
         self.assertTrue(regles.du_site("package-lock.json"))  # les dépendances du site
         sans_rendu = ("app/CLAUDE.md", "app/src/lib/x.test.ts", "packages/commun/src/__tests__/x.ts")
         for path in (*sans_rendu, "page/js/main.js", "api/src/x.ts", "outil/app/x.ts"):  # le chemin se lit depuis son début
@@ -206,22 +208,19 @@ class Fusion(Refus):
         self.assertEqual([regles.du_site(path) for path in (*sans_rendu, "api/src/x.ts")], [True, True, True, False])
 
     def test_rien_du_site_ne_change_aucun_apercu_quel_que_soit_le_risque(self):
-        self.assertIsNone(self.refus(pr("moyen"), files=["app/src/x.ts"], vu=INCHANGE))  # des commentaires seulement
-        self.assertIsNone(self.refus(pr("moyen"), files=["scripts/x.py"], vu=INCHANGE))
-        self.assertIn("accord", self.refus(pr("eleve"), files=["x.py", "app/src/x.ts"], vu=INCHANGE))  # lui ne change pas
-        self.assertIsNone(self.refus(pr("eleve"), accord=True, files=["x.py", "app/src/x.ts"], vu=INCHANGE))
+        for risque in reglages.RISQUES:
+            self.assertFalse(self.conseille(risque, ["app/src/x.ts"], INCHANGE))  # des commentaires seulement
+            self.assertFalse(self.conseille(risque, ["scripts/x.py"]))
+        self.assertIn("accord", self.refus(pr("eleve"), files=["x.py", "app/src/x.ts"]))  # lui ne change pas
 
-    def test_declare_invisible_l_apercu_n_est_plus_exige_le_reste_si(self):
-        self.assertIsNone(self.refus(pr("moyen"), vu=DECLARE))
-        self.assertIn("accord", self.refus(pr("eleve"), vu=DECLARE))
-        self.assertIsNone(self.refus(pr("eleve"), accord=True, vu=DECLARE))
-        self.assertIn("CI", self.refus(pr("moyen", statusCheckRollup=[REQUIS]), vu=DECLARE))
-        self.assertIn("bloquants", self.refus(pr("moyen"), vu=DECLARE, relecture={"a_jour": True, "bloquantes": 1}))
+    def test_declare_invisible_l_apercu_n_est_plus_conseille(self):
+        self.assertFalse(self.conseille(vu=DECLARE))
+        self.assertIn("CI", self.refus(pr("moyen", statusCheckRollup=[REQUIS])))  # ce qui s'exige ne dépend d'aucun aperçu
+        self.assertIn("bloquants", self.refus(pr("moyen"), relecture={"a_jour": True, "bloquantes": 1}))
 
-    def test_non_declare_ou_declaration_ecartee_l_apercu_reste_exige(self):
+    def test_non_declare_ou_declaration_ecartee_l_apercu_reste_conseille(self):
         for vu in (VISIBLE, {**VISIBLE, "ecartee": "le site a changé depuis"}):
-            self.assertIn("aperçu", self.refus(pr("moyen"), vu=vu))
-            self.assertIsNone(self.refus(pr("moyen"), vu=vu, regarde=True, opened=[TETE]))
+            self.assertTrue(self.conseille(vu=vu))
         need = regles.merge_requirements("moyen", ["app/src/x.ts"])  # personne n'a regardé ce que la PR change : on suppose que ça se voit
         self.assertTrue(need["rendu"])
 
@@ -247,7 +246,7 @@ class Fusion(Refus):
         bloque = {"a_jour": True, "bloquantes": 1}
         self.assertIn("bloquants", self.refus(pr(), relecture=bloque))
         with mock.patch.object(points, "review_of", return_value=bloque):
-            dire = lambda malgre, **x: regles.merge_refusal(pr(**x), TETE, False, False, set(), ["docs/a.md"], INCHANGE, malgre=malgre)  # noqa: E731
+            dire = lambda malgre, **x: regles.merge_refusal(pr(**x), TETE, False, ["docs/a.md"], malgre=malgre)  # noqa: E731
             self.assertEqual((dire(True), dire("oui") is None), (None, False))
             self.assertIn("CI", dire(True, statusCheckRollup=[check("Tests et construction", "FAILURE")]))  # il ne confirme que cela
         for relecture in ({}, {"a_jour": False, "bloquantes": 3}, {"a_jour": True, "bloquantes": 0}):
@@ -263,8 +262,7 @@ class SansEtiquetteDeRisque(Refus):
             for vue in (pr(None), pr("faible"), pr("<img>"), pr(labels=[{"name": "risque:faible"}, {"name": "risque:eleve"}])):
                 self.assertEqual(regles.risk_of(vue, files), "moyen")
         self.assertIsNone(self.refus(pr(None), files=["docs/a.md"]))  # ni « risque inconnu », ni accord : rien du site ne change
-        self.assertIn("aperçu", self.refus(pr(None)))  # le site change : niveau moyen, l'aperçu se regarde
-        self.assertIsNone(self.refus(pr(None), regarde=True, opened=[TETE]))
+        self.assertIsNone(self.refus(pr(None)))  # le site change : l'aperçu se conseille, rien de plus
         self.assertIn("accord", self.refus(pr(None), files=["api/src/a.ts"]))
 
     def test_le_niveau_par_defaut_se_regle(self):
@@ -276,7 +274,7 @@ class SansEtiquetteDeRisque(Refus):
 
 
 class SansSite(Refus):
-    """`[pr] site` vide : le projet n'a rien qui se regarde dans un aperçu, et rien ne l'exige jamais."""
+    """`[pr] site` vide : le projet n'a rien qui se regarde dans un aperçu, et rien ne le conseille jamais."""
 
     def setUp(self):
         super().setUp()
@@ -287,15 +285,15 @@ class SansSite(Refus):
         for chemin in ("app/src/x.ts", "package.json", "index.html", "x"):
             self.assertFalse(regles.du_site(chemin))
 
-    def test_l_apercu_n_est_jamais_exige(self):
+    def test_l_apercu_n_est_jamais_conseille(self):
         for risque in reglages.RISQUES:
             for fichiers in (["app/src/x.ts"], None):
                 need = regles.merge_requirements(risque, fichiers)
                 self.assertEqual((need["rendu"], need["site"]), (False, False), (risque, fichiers))
         with mock.patch.object(points, "review_of", return_value=None):
-            self.assertIsNone(regles.merge_refusal(pr("moyen"), TETE, False, False, set(), ["app/src/x.ts"]))
-            self.assertIn("accord", regles.merge_refusal(pr("eleve"), TETE, False, False, set(), ["app/src/x.ts"]))
-            self.assertIn("accord", regles.merge_refusal(pr("moyen"), TETE, False, False, set(), None))  # fichiers inconnus : l'accord, pas l'aperçu
+            self.assertIsNone(regles.merge_refusal(pr("moyen"), TETE, False, ["app/src/x.ts"]))
+            self.assertIn("accord", regles.merge_refusal(pr("eleve"), TETE, False, ["app/src/x.ts"]))
+            self.assertIn("accord", regles.merge_refusal(pr("moyen"), TETE, False, None))  # fichiers inconnus : l'accord, pas l'aperçu
 
     def test_sans_demander_quoi_que_ce_soit_a_git(self):
         with mock.patch.object(rendu.depot, "essayer", side_effect=AssertionError), mock.patch.object(rendu.depot, "has_commit", side_effect=AssertionError):
@@ -307,13 +305,13 @@ class SansSite(Refus):
 
 class SansApercu(Refus):
     """Un site, mais aucun module du projet ne sait en servir un commit à l'essai : ce qui se voit reste dit, rien n'en est
-    exigé. Personne ne pourrait ouvrir l'aperçu qu'on attendrait."""
+    conseillé. Personne ne pourrait ouvrir cet aperçu."""
 
     def setUp(self):
         super().setUp()
         capable(self)
 
-    def test_ce_qui_se_voit_reste_dit_sans_etre_exige(self):
+    def test_ce_qui_se_voit_reste_dit_sans_conseil(self):
         self.assertEqual((regles.a_un_site(), regles.a_un_apercu()), (True, False))
         for risque in reglages.RISQUES:
             for vu in (None, VISIBLE, {**VISIBLE, "ecartee": "le site a changé depuis"}, DECLARE):
@@ -323,24 +321,20 @@ class SansApercu(Refus):
         self.assertEqual(regles.merge_requirements("moyen", None), {"rendu": False, "accord": True, "hors": [], "installe": False, **VISIBLE})
 
     def test_la_fusion_n_attend_aucun_apercu(self):
-        self.assertIsNone(self.refus(pr("moyen")))  # ni « ouvre d'abord l'aperçu », ni rendu à confirmer
-        self.assertIsNone(self.refus(pr("moyen"), vu={**VISIBLE, "ecartee": "le site a changé depuis"}))
-        self.assertIsNone(self.refus(pr("moyen"), regarde=True, opened=[TETE]))  # une page qui l'attesterait quand même ne gêne pas
+        self.assertIsNone(self.refus(pr("moyen")))
         self.assertIn("accord", self.refus(pr("eleve")))  # le reste tient : l'accord du risque élevé,
         self.assertIsNone(self.refus(pr("eleve"), accord=True))
         self.assertIn("accord", self.refus(pr("moyen"), files=["app/src/x.ts", "api/src/a.ts"]))  # celui des dossiers `hors_apercu`,
         self.assertIn("CI", self.refus(pr("moyen", statusCheckRollup=[REQUIS])))  # la CI,
         self.assertIn("bloquants", self.refus(pr("moyen"), relecture={"a_jour": True, "bloquantes": 1}))  # la relecture
 
-    def test_des_que_le_projet_sait_en_servir_un_il_est_exige(self):
+    def test_des_que_le_projet_sait_en_servir_un_il_est_conseille(self):
         capable(self, "captures")  # des images avant/après ne sont pas un aperçu
         self.assertEqual((regles.a_un_apercu(), self.refus(pr("moyen"))), (False, None))
         capable(self, "captures", "apercu")
         self.assertTrue(regles.a_un_apercu())
         self.assertIs(regles.merge_requirements("moyen", ["app/src/x.ts"])["rendu"], True)
-        self.assertIn("ouvre", self.refus(pr("moyen")))
-        self.assertIn("rendu", self.refus(pr("moyen"), opened=[TETE]))
-        self.assertIsNone(self.refus(pr("moyen"), regarde=True, opened=[TETE]))
+        self.assertIsNone(self.refus(pr("moyen")))
 
     def test_pr_attendre_n_en_dit_rien(self):
         with mock.patch.object(rendu, "examiner", side_effect=AssertionError("rien à examiner")), mock.patch.object(rendu.depot, "has_commit", side_effect=AssertionError):
@@ -364,7 +358,7 @@ class Installe(Projet):
 
 
 class HorsApercu(Refus):
-    """Ce que l'aperçu ne montre pas demande l'accord : seul si le site ne change pas, en plus de l'aperçu sinon."""
+    """Ce que l'aperçu ne montre pas demande l'accord ; si le site change aussi, l'aperçu se conseille en plus."""
 
     def test_les_dossiers_que_l_apercu_ne_lance_pas(self):
         for dossier, nom in reglages.HORS_APERCU.items():
@@ -373,13 +367,12 @@ class HorsApercu(Refus):
             self.assertIn("accord", self.refus(pr("moyen"), files=[path]))
             self.assertIsNone(self.refus(pr("moyen"), accord=True, files=[path]))
             files = ["app/src/x.ts", path]
-            self.assertIn("aperçu", self.refus(pr("moyen"), accord=True, files=files))
-            self.assertIn("rendu", self.refus(pr("moyen"), accord=True, opened=[TETE], files=files))
-            self.assertIn("accord", self.refus(pr("moyen"), regarde=True, opened=[TETE], files=files))
-            self.assertIsNone(self.refus(pr("moyen"), regarde=True, accord=True, opened=[TETE], files=files))
+            self.assertTrue(self.conseille(files=files))
+            self.assertIn("accord", self.refus(pr("moyen"), files=files))
+            self.assertIsNone(self.refus(pr("moyen"), accord=True, files=files))
         self.assertEqual(regles.merge_requirements("moyen", ["mobile/a.ts", "api/b.ts", "api/c.ts"], INCHANGE)["hors"], ["API", "application mobile"])
 
-    def test_fichiers_inconnus_exigent_tout(self):
+    def test_fichiers_inconnus_demandent_tout(self):
         self.assertEqual(regles.merge_requirements("moyen", None), {"rendu": True, "accord": True, "hors": [], "installe": False, **VISIBLE})
 
     def test_sans_dossier_hors_apercu_l_accord_ne_vient_que_du_risque(self):

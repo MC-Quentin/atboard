@@ -391,7 +391,7 @@ def essayer(cas):
 
 def traces():
     """De quoi comprendre un échec, la machine disparaissant avec lui."""
-    for cmd in (("systemctl", "--failed", "--no-pager"), ("systemctl", "list-units", "--all", "--no-pager", "atboard*", "second*"), ("journalctl", "--no-pager", "-o", "cat", "-n", "250", "-u", "atboard*", "-u", "second*"), ("tail", "-n", "20", "/var/log/nginx/error.log")):
+    for cmd in (("systemctl", "--failed", "--no-pager"), ("systemctl", "list-units", "--all", "--no-pager", "atboard*", "second*"), ("journalctl", "--no-pager", "-o", "cat", "-n", "250", "-u", "atboard*", "-u", "second*"), ("ss", "-tanp"), ("tail", "-n", "20", "/var/log/nginx/error.log")):
         print(f"\n$ {' '.join(cmd)}\n{sh(*cmd, code=None)}")
 
 

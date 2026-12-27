@@ -13,7 +13,7 @@ from tests.test_page_modules import PAGE, node
 
 ORDINATEUR, TABLETTE, TELEPHONE = 1440, 800, 390
 # Chaque case : le widget, sa taille, sa première colonne, sa largeur en colonnes ; « boîte » : elle défile chez elle.
-D_ORDINATEUR = [["bandeau", "x", 1, 8], ["main", "m", 9, 2], ["outil", "m", 11, 2], ["encours", "g", 1, 4, "boîte"], ["arbre", "g", 5, 4, "boîte"], ["historique", "g", 9, 4, "boîte"]]
+D_ORDINATEUR = [["bandeau", "x", 1, 8], ["main", "m", 9, 2], ["outil", "m", 11, 2], ["encours", "g", 1, 4, "boîte"], ["historique", "x", 5, 8, "boîte"]]
 D_TABLETTE = [["bandeau", "x", 1, 8], ["main", "g", 1, 4], ["outil", "g", 5, 4], ["encours", "x", 1, 8], ["historique", "x", 1, 8]]
 DE_TELEPHONE = [["bandeau", "g", 1, 4], ["main", "m", 1, 2], ["outil", "m", 3, 2], ["encours", "g", 1, 4], ["historique", "g", 1, 4]]
 D_ORIGINE = {ORDINATEUR: D_ORDINATEUR, TABLETTE: D_TABLETTE, TELEPHONE: DE_TELEPHONE}
@@ -50,7 +50,7 @@ class Origine(unittest.TestCase):
             self.assertEqual(jouer("sans_outil", largeur)["vue"][1], attendu)
 
     def test_l_outil_a_installer_prend_son_bloc_et_main_avec(self):
-        """Sur un ordinateur, sa propre rangée : sous main seul, il décalerait une liste et pas les deux autres."""
+        """Sur un ordinateur, sa propre rangée : sous main seul, il décalerait une liste et pas l'autre."""
         for largeur, main, outil in ((ORDINATEUR, [9, 4], [1, 12]), (TELEPHONE, [1, 4], [1, 4])):
             vue = jouer("attente", largeur)["vue"]
             self.assertEqual(vue, [D_ORIGINE[largeur][0], ["main", "m", *main], ["outil", "m", *outil], *D_ORIGINE[largeur][3:]])
@@ -76,11 +76,11 @@ class Caler(unittest.TestCase):
 
     def test_une_hauteur_est_un_nombre_entier_de_lignes(self):
         """Une rangée a une seule hauteur ; une longue liste s'arrête au bas de l'écran."""
-        self.assertEqual(jouer("hauteurs", ORDINATEUR), {"bandeau": 3, "main": 3, "outil": 3, "encours": 18, "arbre": 18, "historique": 18})
+        self.assertEqual(jouer("hauteurs", ORDINATEUR), {"bandeau": 3, "main": 3, "outil": 3, "encours": 18, "historique": 18})
 
-    def test_les_trois_listes_commencent_a_la_meme_hauteur(self):
-        """L'arbre se lit en face de l'historique : la plus basse des trois fait descendre les autres."""
-        self.assertEqual(jouer("bande", ORDINATEUR), {"inegales": ["5"] * 3, "egales": [""] * 3})
+    def test_les_deux_listes_commencent_a_la_meme_hauteur(self):
+        """La plus basse fait descendre l'autre : leurs titres sont sur une ligne."""
+        self.assertEqual(jouer("bande", ORDINATEUR), {"inegales": ["5"] * 2, "egales": [""] * 2})
 
     def test_changer_de_largeur_change_de_rangement(self):
         self.assertEqual(jouer("ecrans", ORDINATEUR)["suite"], [D_ORDINATEUR, D_TABLETTE, DE_TELEPHONE, D_ORDINATEUR])
@@ -94,14 +94,14 @@ class Caler(unittest.TestCase):
 
 @unittest.skipUnless(NODE, "node absent")
 class Organiser(unittest.TestCase):
-    ORDRE = ["bandeau", "main", "outil", "apercu", "encours", "arbre", "historique"]
+    ORDRE = ["bandeau", "main", "outil", "apercu", "encours", "historique"]
 
     def test_une_taille_se_touche_et_se_retient_pour_cet_ecran(self):
         vu = jouer("taille", ORDINATEUR, {"telephone": [["encours", "g"]]})
         self.assertEqual((vu["barre"], vu["inertes"]), (True, True))  # pendant ce temps, rien de la page ne se touche
-        self.assertEqual(vu["tailles"], {"bandeau": "g x* t", "main": "m* g x", "outil": "m* g x", "encours": "g* x", "arbre": "m g* x", "historique": "g* x"})
-        self.assertEqual((vu["choisie"], vu["vue"][-1]), (["x"], ["historique", "x", 1, 8, "boîte"]))
-        self.assertEqual((dict(vu["retenu"]["ordinateur"])["historique"], vu["retenu"]["telephone"]), ("x", [["encours", "g"]]))
+        self.assertEqual(vu["tailles"], {"bandeau": "g x* t", "main": "m* g x", "outil": "m* g x", "encours": "g* x", "historique": "g x*"})
+        self.assertEqual((vu["choisie"], vu["vue"][-1]), (["g"], ["historique", "g", 5, 4, "boîte"]))
+        self.assertEqual((dict(vu["retenu"]["ordinateur"])["historique"], vu["retenu"]["telephone"]), ("g", [["encours", "g"]]))
         self.assertEqual(vu["fini"], [True, 0, False])
         self.assertEqual(jouer("relu", ORDINATEUR, vu["retenu"])["vue"], vu["vue"])  # la page rouverte
 
@@ -110,7 +110,7 @@ class Organiser(unittest.TestCase):
 
     def test_les_fleches_deplacent_sans_perdre_la_poignee(self):
         vu = jouer("clavier", TABLETTE)
-        montres = [x for x in self.ORDRE if x not in ("apercu", "arbre")]  # une case vide se franchit sans qu'on la voie
+        montres = [x for x in self.ORDRE if x != "apercu"]  # une case vide se franchit sans qu'on la voie
         self.assertEqual(vu["avance"], [[*montres[:3], "historique", "encours"], "encours", "En cours : 5 sur 5"])
         self.assertEqual((vu["bout"], vu["recule"]), (vu["avance"][0], montres))
 
@@ -131,17 +131,34 @@ class Organiser(unittest.TestCase):
     def test_un_rangement_abime_ou_ancien_se_complete(self):
         """Un widget retiré, une taille qu'il n'a pas, un doublon, un widget arrivé depuis : la page se range quand même."""
         garde = {"ordinateur": [["parti", "m"], ["historique", "p"], ["encours", "g"], ["encours", "x"], 7, ["constructor", "m"], ["outil", "g"]]}
-        self.assertEqual([x[:2] for x in jouer("relu", ORDINATEUR, garde)["vue"]], [["bandeau", "x"], ["main", "m"], ["encours", "g"], ["arbre", "g"], ["historique", "g"], ["outil", "g"]])
+        self.assertEqual([x[:2] for x in jouer("relu", ORDINATEUR, garde)["vue"]], [["bandeau", "x"], ["main", "m"], ["encours", "g"], ["historique", "x"], ["outil", "g"]])
         for garde in ({"ordinateur": "?"}, [], 3):
             self.assertEqual(jouer("relu", ORDINATEUR, garde)["vue"], D_ORDINATEUR)
 
-    def test_un_rangement_d_avant_la_case_de_l_arbre_lui_fait_sa_place(self):
-        """Les tâches y tenaient deux tiers de l'écran : l'arbre irait sous elles. Une taille choisie depuis, elle, reste."""
+    def test_un_rangement_ou_l_arbre_avait_sa_case_garde_l_historique_a_cote_des_taches(self):
+        """L'arbre en très grand prenait deux emplacements et poussait la liste dessous. Sa case écartée, l'historique, qui le contient,
+        prend la place que laissent les tâches, quelles que soient les tailles et l'ordre d'avant."""
+        debut = [[x[0], x[1]] for x in D_ORDINATEUR[:3]]
+        a_gauche, a_droite = D_ORDINATEUR[-2:], [["historique", "x", 1, 8, "boîte"], ["encours", "g", 9, 4, "boîte"]]
+        for listes, attendu in (
+            ([["encours", "g"], ["arbre", "x"], ["historique", "g"]], a_gauche),
+            ([["encours", "g"], ["arbre", "g"], ["historique", "g"]], a_gauche),
+            ([["arbre", "m"], ["encours", "g"], ["historique", "x"]], a_gauche),
+            ([["historique", "g"], ["arbre", "g"], ["encours", "g"]], a_droite),
+            ([["encours", "x"], ["arbre", "g"], ["historique", "x"]], [["encours", "x", 1, 8, "boîte"], ["historique", "g", 9, 4, "boîte"]]),
+        ):
+            with self.subTest(listes):
+                self.assertEqual(jouer("relu", ORDINATEUR, {"ordinateur": [*debut, *listes]})["vue"], [*D_ORDINATEUR[:3], *attendu])
+        tablette = [["encours", "g"], ["arbre", "x"], ["historique", "g"]]  # l'arbre y était déjà dans l'historique : rien à rendre
+        self.assertEqual(jouer("relu", TABLETTE, {"tablette": [["bandeau", "x"], *tablette]})["vue"][-2:], [["encours", "g", 1, 4], ["historique", "g", 5, 4]])
+
+    def test_un_rangement_des_premieres_versions_prend_les_tailles_d_aujourd_hui(self):
+        """Les tâches y tenaient d'origine deux tiers de l'écran. Une taille choisie depuis, elle, reste."""
         ancien = [["outil", "g"], ["apercu", "x"], ["encours", "x"], ["historique", "g"]]
         vue = jouer("relu", ORDINATEUR, {"ordinateur": ancien})["vue"]
-        self.assertEqual((vue[1][:2], vue[-3:]), (["main", "m"], D_ORDINATEUR[-3:]))
-        choisi = [*([x[0], x[1]] for x in D_ORDINATEUR[:3]), ["encours", "x"], ["arbre", "g"], ["historique", "g"]]
-        self.assertEqual(jouer("relu", ORDINATEUR, {"ordinateur": choisi})["vue"][3][:2], ["encours", "x"])
+        self.assertEqual((vue[1][:2], vue[-2:]), (["main", "m"], D_ORDINATEUR[-2:]))
+        choisi = [*([x[0], x[1]] for x in D_ORDINATEUR[:3]), ["encours", "x"], ["historique", "g"]]
+        self.assertEqual(jouer("relu", ORDINATEUR, {"ordinateur": choisi})["vue"][-2:], [["encours", "x", 1, 8, "boîte"], ["historique", "g", 9, 4, "boîte"]])
 
     def test_par_defaut_ne_reprend_que_cet_ecran(self):
         vu = jouer("origine_reprise", ORDINATEUR, {"ordinateur": [["encours", "g"]], "telephone": [["encours", "g"]]})

@@ -50,6 +50,7 @@ class Scenario(typing.NamedTuple):
     sans_gestes: bool = False  # un geste gâche le passage, et la cadence ne s'y mesure pas
     recharge: bool = False  # une page : elle se recharge à chaque passage
     agir: str = ""  # un programme : « module:fonction » qui s'en sert à la place du propriétaire
+    suite: bool = False  # une page : il fait partie de la suite rapide (lab/suite.py)
 
 
 FOURNIS = (
@@ -111,10 +112,12 @@ def _scenario(nom, dit):
         raise ValueError(f"`genres` : parmi {', '.join((PAGE, *PROGRAMMES))}")
     if dit.get("recharge") and genres != (PAGE,):
         raise ValueError("`recharge` ne vaut que pour une page")
+    if dit.get("suite") and PAGE not in genres:
+        raise ValueError("`suite` ne vaut que pour une page")
     if dit.get("agir") and PAGE in genres:
         raise ValueError("`agir` vaut pour un programme ; dans une page, c'est l'app qui joue le scénario (docs/lab.md)")
     s = Scenario(nom, str(dit.get("titre") or nom)[:60], str(dit.get("consigne") or "")[:200], genres, dit.get("duree", 0), dit.get("passages", 0),
-                 dit.get("chauffe", CHAUFFE), dit.get("sans_gestes") is True, dit.get("recharge") is True, str(dit.get("agir") or ""))  # fmt: skip
+                 dit.get("chauffe", CHAUFFE), dit.get("sans_gestes") is True, dit.get("recharge") is True, str(dit.get("agir") or ""), dit.get("suite") is True)  # fmt: skip
     if not all(type(x) is int for x in (s.duree, s.passages, s.chauffe)):
         raise ValueError("`duree`, `passages` et `chauffe` sont des nombres entiers")
     return s
@@ -169,6 +172,11 @@ def protocole(scenario, duree=0, passages=0):
     borne = lambda x, bas, haut: max(bas, min(haut, x))  # noqa: E731
     return {"chauffe": borne(scenario.chauffe, 0, CHAUFFE_MAX), "duree": borne(duree or scenario.duree or reglages.LAB_DUREE, DUREE_MIN, DUREE_MAX),
             "passages": borne(passages or scenario.passages or reglages.LAB_PASSAGES, 1, PASSAGES_MAX)}  # fmt: skip
+
+
+def secondes(scenario, p):
+    """Ce que dure cette mesure d'une page, chauffe et rechargements compris, si aucun passage n'est refait."""
+    return 8 + p["passages"] * (p["duree"] + 2) if scenario.recharge else p["chauffe"] + p["passages"] * (p["duree"] + 1)
 
 
 def budget(cible, scenario, mesure):

@@ -5,7 +5,7 @@ de la page le remplace par ceux de l'installation (versions/page.py)."""
 
 import json
 
-from atboard.socle import comptes, connecteurs, modules, reglages, systeme
+from atboard.socle import ajustes, comptes, connecteurs, modules, reglages, systeme
 
 
 def pour_la_page():
@@ -47,9 +47,10 @@ def pour_la_page():
         "efforts": list(reglages.EFFORTS),
         "risque_etiquete": reglages.RISQUE_ETIQUETE,
         "toujours_pr": reglages.TOUJOURS_PR,  # « Poser sur main » n'existe pas ici
+        "validation": ajustes.valeur("pr.validation"),  # une PR en brouillon s'essaie et se valide avant sa CI
         "acces": {"mode": reglages.ACCES_MODE, "connexion": reglages.ACCES_CONNEXION},
         # Ce que le projet a branché : la page ne montre rien de ce qui manque.
-        "modules": {"apercu": "apercu" in capacites, "captures": "captures" in capacites, "outil": bool(reglages.OUTIL_INSTALLE), "discord": bool(reglages.DISCORD["salons"]), "lab": bool(reglages.LAB)},
+        "modules": {"apercu": "apercu" in capacites, "captures": "captures" in capacites, "outil": bool(reglages.OUTIL_INSTALLE), "discord": bool(reglages.DISCORD["salons"]), "lab": ajustes.valeur("lab.actif")},
     }
 
 

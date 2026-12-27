@@ -91,6 +91,21 @@ def worktrees():
     return out
 
 
+def liens():
+    """Les fichiers locaux du dépôt principal (non versionnés) que chaque worktree lit comme lui, reliés et jamais copiés :
+    `reglages.WT_LIENS`, en chemins propres. Un chemin qui sortirait du dépôt est ignoré."""
+    propres = [os.path.normpath(rel) for rel in reglages.WT_LIENS if rel.strip()]
+    return [rel for rel in propres if rel != "." and not os.path.isabs(rel) and rel.split(os.sep)[0] != ".."]
+
+
+def dirty_files(path):
+    """Fichiers modifiés ou nouveaux du worktree, hors des liens locaux posés par le crochet (une branche
+    partie avant que .gitignore ne les couvre les voit comme nouveaux)."""
+    out = git("status", "--porcelain", cwd=path, check=False)
+    relies = set(liens())
+    return [l for l in out.splitlines() if l and l[3:].rstrip("/") not in relies]
+
+
 def sans_worktree(racine, dossiers):
     """Les dossiers de `racine` (un par tâche) dont la tâche n'a plus de worktree. Le disque fait foi, pas une liste : vide
     ou fausse, elle effacerait les images de tout le monde. Aucun dossier de worktrees visible : rien."""
@@ -99,10 +114,15 @@ def sans_worktree(racine, dossiers):
     return sorted(t for t in os.listdir(racine) if not any(os.path.isdir(os.path.join(d, t)) for d in dossiers))
 
 
+def nom_dans(adresse):
+    """« compte/depot » que dit cette adresse ; vide si elle ne mène pas à GitHub."""
+    trouve = re.search(r"github\.com[:/]([^/]+/[^/]+?)(?:\.git)?/?$", adresse.strip())
+    return trouve[1] if trouve else ""
+
+
 def nom_github():
     """« compte/depot » du projet : celui des réglages, sinon celui que dit `origin` ; vide si ce n'est pas GitHub."""
-    trouve = None if reglages.DEPOT_GITHUB else re.search(r"github\.com[:/]([^/]+/[^/]+?)(?:\.git)?/?$", brut("remote", "get-url", "origin", check=False).strip())
-    return trouve[1] if trouve else reglages.DEPOT_GITHUB
+    return reglages.DEPOT_GITHUB or nom_dans(brut("remote", "get-url", "origin", check=False))
 
 
 def depot_gh():

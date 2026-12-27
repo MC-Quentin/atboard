@@ -15,6 +15,7 @@ import {
 import { connecteurDe, DEFAUTS, EFFORTS, estClaude, NOMS, PRETS, reflechit, SIGLES } from './reglages.js';
 import { quickHtml, quoteMessage } from './reponses.js';
 import { post, schedule } from './reseau.js';
+import { accordHtml } from './seuils.js';
 import { lancerTache, renvoyee } from './taches.js';
 import { titleOf } from './textes.js';
 
@@ -44,7 +45,7 @@ export function renderComposer(b, force) {
   const cmds = [...tous.filter((x) => x.nom.startsWith(mot && mot[1])), ...tous.filter((x) => !x.nom.startsWith(mot && mot[1]))];
   const cite = cmds.length ? null : arobase(draft);
   const garde = cotes[b.nom] ? `<button class="garde" data-reprend><b>Message gardé</b><span>${esc(cotes[b.nom].replace(/\s+/g, ' ').trim().slice(0, 120))}</span></button>` : '';
-  const haut = garde + (cmds.length ? `<div class="cmds">${cmds.map((x) => `<button data-cmd="${esc(x.nom)}"><b>/${esc(x.nom)}</b><span>${esc(x.description)}</span></button>`).join('')}</div>` : cite ? citationsHtml(cite, rang) : '') + coutDe(b) +
+  const haut = accordHtml(b) + garde + (cmds.length ? `<div class="cmds">${cmds.map((x) => `<button data-cmd="${esc(x.nom)}"><b>/${esc(x.nom)}</b><span>${esc(x.description)}</span></button>`).join('')}</div>` : cite ? citationsHtml(cite, rang) : '') + coutDe(b) +
     (b.neuve ? sujetHtml(b.nom) : '') + jointesHtml(b.nom) +
     (cites.length ? `<div class="cites">${cites.map((c) => `<div><span><b>${esc(c.titre)}</b> ${esc(c.ou)}</span><button data-decite="${esc(c.id)}" aria-label="Retirer">×</button></div>`).join('')}</div>` : '') + (cmds.length || cite ? '' : quickHtml(b));
   if (haut !== renderComposer.haut) $('#c-haut').innerHTML = renderComposer.haut = haut;
@@ -111,7 +112,7 @@ const serre = (t) => String(t || '').replace(/\s+/g, '');
 const partis = {}; // par branche : ce qui vient de partir, à rendre s'il est arrêté avant d'avoir été lu
 const ARRETES = { agent: 'Arrêté', sous_agents: 'Sous-agents arrêtés', message: 'Arrêté, ton message est revenu' };
 
-function rendre(b, f) { // l'agent n'en a rien lu : texte, fichiers et points cités reviennent, devant ce qui a pu s'écrire depuis
+export function rendre(b, f) { // l'agent n'en a rien lu : texte, fichiers et points cités reviennent, devant ce qui a pu s'écrire depuis
   const dernier = ((f.conv && f.conv.messages) || []).filter((m) => m.qui === 'moi').pop(), p = partis[b.nom];
   const mien = p && (!dernier || serre(p.message) === serre(dernier.texte)); // sinon, parti d'un autre appareil : ses mots, tels que le journal les garde
   const cites = mien && F === f; // la fiche fermée a oublié ses points : ils reviennent alors dans le texte

@@ -64,7 +64,7 @@ tournent en root.
 | --- | --- | --- |
 | `atboard-sync-main.timer` | 2 min | `atboard sync-main` : l'arbre principal du projet suit `origin/main` |
 | `atboard-suivi-pr.timer` | 3 min | le suivi des PR : leurs événements, une relecture demandée, les fermetures, la mise en veille |
-| `atboard-jetons.timer` | 2 min | `atboard jetons` : ce que chaque compte et chaque tâche ont consommé |
+| `atboard-jetons.timer` | 2 min | `atboard jetons` : ce que chaque compte et chaque tâche ont consommé ; puis les seuils de dépense d'une tâche |
 | `atboard-menage.timer` | 04:30, ou `[horaires] menage` | `atboard menage --oui` : retire les worktrees devenus inutiles |
 
 Deux précisions, parce qu'elles touchent à ton dépôt :
@@ -76,7 +76,10 @@ Deux précisions, parce qu'elles touchent à ton dépôt :
   touche à rien ; l'installation s'arrête de même.
 - **`suivi-pr`** ferme la conversation d'une tâche dont la PR est fusionnée, dès que son agent attend, et met en veille celles où
   rien ne se passe depuis `[machine] veille` heures (`atboard veille --oui`). Il relève ce qui attend le propriétaire, et tient Discord à
-  jour s'il est réglé. Il lance au plus une relecture par tour, et seulement si elle a été demandée.
+  jour s'il est réglé. Il fait partir la relecture que tu as demandée dans
+  une unité passagère, `atboard-relecture-pr`, une à la fois, et ne l'attend pas. Il dit à l'agent,
+  une fois, que la CI d'une PR validée a échoué. Il remet en brouillon une PR validée qu'un changement a touchée sans passer par le crochet
+  `pre-push`, et tient à jour celui que l'installation a posé.
 
 ### Trois minuteurs posés, pas activés
 
@@ -110,7 +113,8 @@ Ces unités naissent d'un geste et disparaissent quand elles ont fini.
   dix minutes et sans dépenser de jeton.
 - Une relecture pose un worktree détaché dans `/var/tmp`, le temps de relire (trente minutes au plus).
 - Une mesure du Lab, si `[lab] actif` : celle d'un programme, lancée depuis la page, tourne dans l'unité `atboard-lab`, quelques minutes au
-  plus. Celle d'une page se fait dans le navigateur : ici, rien ne tourne ([lab.md](lab.md)).
+  plus. Celle d'une page se fait dans le navigateur : ici, rien ne tourne, sauf l'aperçu de la version d'une tâche, préparé comme par « Voir »
+  ([lab.md](lab.md)).
 - Un aperçu, si un module du projet en sert : deux unités par commit, celle qui le prépare et celle qui le sert, nommées
   d'après ses douze premiers caractères. Un module qui n'en sert qu'un à la fois lance `atboard-apercu-prep` et
   `atboard-apercu.service`.
@@ -126,8 +130,8 @@ où elle en est. `atboard apercu` seul les liste, `atboard apercu stop <version>
   adresse qui a son témoin sur le disque ; le témoin naît quand le serveur de cet aperçu y écoute, et part avant lui.
 - **Regarder ne change que son navigateur.** « Ouvrir » pose un cookie qui vise un commit ; s'il est éteint, la page le dit,
   sans en montrer un autre.
-- **La fusion** porte sur le commit exact : ouvrir une version voisine, ou une plus ancienne de la même branche, ne compte pas.
-  Un aperçu ouvert par un agent non plus : seule compte l'ouverture par le propriétaire, depuis la page.
+- **Le conseil** (« regarde l'aperçu ») porte sur le commit exact : ouvrir une version voisine, ou une plus ancienne de la même branche, ne
+  l'éteint pas. Un aperçu ouvert par un agent non plus : seule compte l'ouverture par le propriétaire, depuis la page. Rien ne l'exige.
 - **Ouvrir et fermer depuis la page** restent au propriétaire, sauf `[acces] role` réglé autrement.
 
 ### Plusieurs projets
@@ -185,15 +189,16 @@ Tout ce que la page montre hors des fiches tient dans des widgets, rangés par `
 
 - Une taille est un nombre de colonnes : petit 1, moyen 2, grand 4, très grand 8, toute la largeur 12. La hauteur est celle du contenu, arrondie à un nombre
   entier de lignes ; sur un téléphone, elle reste celle du contenu.
-- Sur un ordinateur, trois listes défilent dans leur case, qui s'arrête au bas de l'écran : les tâches, l'arbre, l'historique. Elles
-  se placent sous tout le reste et commencent à la même hauteur (`placer`, `aligner`). Ailleurs, la page défile.
-- L'arbre est un seul élément, `#colonne`, que `logerArbre` (`page/js/arbre.js`) met dans la case `arbre` sur un ordinateur, et devant
-  la marge gauche des lignes de l'historique ailleurs ; la case `arbre`, vide, ne se voit alors pas. Dans sa case, il a les hauteurs de
-  la liste et son défilement : celle des deux qu'on touche mène, l'autre suit.
+- Sur un ordinateur, deux listes défilent dans leur case, qui s'arrête au bas de l'écran : les tâches et l'historique. Elles se
+  placent sous tout le reste et commencent à la même hauteur (`placer`, `aligner`). Ailleurs, la page défile.
+- L'arbre est dans l'historique, sur tous les écrans : une colonne (`#arbre`) devant la marge gauche des lignes, aux mêmes hauteurs,
+  seule à glisser de côté. Sa largeur est celle du dessin, bornée par `cadrer` (`page/js/arbre.js`) : sur un ordinateur, un bloc de
+  quatre colonnes, tant que la liste garde 320 px.
 - La bande du haut est un seul widget, `bandeau` (`page/js/bandeau.js`, `page/styles/bandeau.css`) : ses tuiles défilent de côté, et la
   dernière case, « + », en ajoute. Elle prend toujours deux lignes de la grille. Ce qu'une tuile déroule s'ouvre sous sa rangée, sur
   toute la largeur, et pousse la suite vers le bas. Sans les données, elle ne montre que la machine.
-- Le rangement choisi reste dans le navigateur ; le service n'en sait rien.
+- Le rangement choisi reste dans le navigateur ; le service n'en sait rien. Une entrée qui n'existe plus est écartée à la lecture
+  (`planDe`). S'il date d'une version où l'arbre avait sa case, l'historique y prend ce que les tâches laissent de la largeur.
 
 Ajouter un widget à l'outil :
 
@@ -224,8 +229,12 @@ secondes. Une liste vide veut dire « rien à faire », sauf si cette heure est 
 `genre` vaut :
 
 - `pr` : elle est prête à décider ;
+- `essai` : (sauf `[pr] validation = false`) un brouillon dont le travail est fini, à essayer puis à valider ;
 - `question` : un agent en pose une, ou demande une autorisation ;
 - `livraison` : une tâche de livraison, celle que lance la fenêtre « Livraison », attend ton accord pour mettre en production.
+
+`conseil` n'est là que s'il y a lieu : `"aperçu conseillé"`, sur une PR qui change ce qui se voit et dont l'aperçu n'a pas été ouvert. Elle est
+prête quand même.
 
 Une mise à jour simplement possible n'y est pas : elle n'attend personne. Cette adresse se lit **sans session** : jamais le texte d'une
 question, d'une consigne ni d'une conversation. Une seule règle décide de ce qui attend (`atboard/pr/decider.py`) : la page, Discord et ce
@@ -234,7 +243,8 @@ relevé disent la même chose.
 ### nginx
 
 Avec `install.sh --nginx`, l'outil pose `/etc/nginx/sites-available/atboard.conf` et son lien dans `sites-enabled`
-(ou `/etc/nginx/conf.d/atboard.conf`), après `nginx -t`. nginx fait ce que le service ne peut pas faire :
+(ou `/etc/nginx/conf.d/atboard.conf`), après `nginx -t`, et ne se dit faite qu'une fois ses
+ports ouverts (`installation/ecoute.py`). nginx fait ce que le service ne peut pas faire :
 
 - n'ouvrir la page qu'aux réseaux de `[page] reseaux`, sur le port 443 ;
 - rediriger le port 80 vers https, sauf `/.well-known/acme-challenge/`, servi depuis `/var/www/html` pour le
@@ -266,6 +276,9 @@ Et dans le dépôt du projet, sans écraser ce qui s'y trouve :
   servir, et nulle part ailleurs ; si ce fichier est versionné par le projet, l'outil n'y touche pas et les écrit dans
   `.claude/settings.local.json` ;
 - le crochet git `pre-push` : depuis le worktree d'une tâche, il refuse de pousser `main`.
+- le crochet git `pre-push` : depuis le worktree d'une tâche, il refuse de pousser `main`. Il remet aussi en brouillon une PR validée dont
+  la poussée change le contenu (`atboard/pr/pousser.py`), avant que rien ne parte ; il n'arrête jamais une poussée pour cela. Le suivi des PR
+  le réécrit quand une nouvelle version le change. Un crochet que l'outil n'a pas posé n'est jamais touché.
 
 ### En service
 
@@ -286,12 +299,16 @@ Presque tout est dans le dossier d'état, `/var/lib/atboard-taches/` :
 | `captures/<tâche>/` | les images d'une tâche, si un module du projet en prend |
 | `relecture/` | les relectures de chaque PR, leurs demandes, les points écartés, les relecteurs en pause |
 | `suivi.json` | où en était chaque PR au dernier tour du suivi |
+| `validees.json` | le commit validé de chaque PR et ceux qui n'y ont rien changé, si son aperçu avait été ouvert, si l'agent a été averti d'un échec de sa CI |
 | `a_decider.json` | ce qui attend le propriétaire, tel que le sert `/traitements.json` ; jamais le texte d'une question |
 | `jetons/` | le relevé de la consommation (`journaux.json`, `resume.json`) |
-| `lab/` | si le Lab est allumé : ses relevés (`releves/`), les références choisies, où en est la mesure en cours |
+| `ajustes.json` | ce que le propriétaire a réglé dans la page plutôt que dans le fichier de réglages |
+| `seuils.json` | par tâche : l'alerte déjà donnée, l'arrêt en cours, ce que le propriétaire a accordé |
+| `lab/` | si le Lab est allumé : ses relevés (`releves/`), les références choisies, la file des demandes, l'accord d'un appareil prêt (son empreinte) |
 | `traitements.jsonl` | les traitements lourds finis, une ligne chacun |
 | `charge.json` | le processeur et la mémoire de la machine sur 24 heures, un point toutes les cinq minutes |
 | `sessions.json` | les sessions ouvertes sur la page : l'empreinte de leur jeton, leur fin (celles d'un essai restent à côté de ses réglages) |
+| `apercus-durees.json` | ce qu'ont mis les dernières préparations d'aperçu, celles qui construisent à part |
 | `apercus-ouverts.json`, `rendu-declare.json` | les commits dont le propriétaire a ouvert l'aperçu ; ce qu'un agent a déclaré « ne se voit pas » |
 | `installation*.json` | où en est l'installation que décrit le dépôt du projet (`[outil]`) |
 | `logs/<nom>.preparation.log` | le journal de la préparation d'un worktree |
@@ -318,7 +335,8 @@ Ce qui est sous `/run` disparaît au redémarrage de la machine.
   amont : un `git push` nu ne vise jamais `main`.
 - Sur GitHub, par `gh` et avec **ton** compte : la fusion d'une PR (en un commit, `--squash`, ou en gardant ceux de sa branche : `[pr] fusion`) à ton geste ; un
   commentaire de relecture par PR, mis à jour ; les étiquettes `relecture:ok` et `relecture:bloquant`, que l'outil crée
-  au besoin ; le retrait d'une étiquette `relire:<relecteur>` une fois la demande prise.
+  au besoin ; le retrait d'une étiquette `relire:<relecteur>` une fois la demande prise. Sauf `[pr] validation = false` : le
+  passage d'une PR en prête, à ton geste, et son retour en brouillon quand l'agent pousse un changement.
 - Une branche `release/<date>-<commit>` quand tu prépares une mise à jour partielle : la production actuelle, plus les PR choisies,
   recopiées par `git merge-tree` sans toucher à aucun dossier de travail.
 - Une branche `mise-a-jour-atboard-<version>` et sa PR, quand ton dépôt fixe la version de l'outil (`[outil] fichier_version`) et que tu
@@ -352,7 +370,9 @@ passée : elle ne casse rien, mais ce qu'elle disait manque à la page.
 Ce que l'outil **fait** à Claude Code :
 
 - il le lance (`claude -w <nom> --remote-control <nom> …`, puis `claude --continue` pour reprendre) ;
-- il tape dans son terminal : un message, la touche Échap pour l'interrompre, l'écran `/model` pour changer de modèle ;
+- il tape dans son terminal : un message, la touche Échap pour l'interrompre, l'écran `/model` pour changer de modèle. Devant un dialogue
+  qu'il ne connaît pas, il ne tape rien. Un panneau ouvert à côté de la conversation n'en est pas un : la saisie reste libre, et si le
+  panneau a pris le clavier, Échap le lui rend sans rien fermer ;
 - il répond à ses questions et à ses demandes d'autorisation par le crochet `PermissionRequest`, que Claude Code
   prévoit pour cela ;
 - il lui demande ses limites par `claude -p /usage`.

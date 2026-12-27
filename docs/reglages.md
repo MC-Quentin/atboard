@@ -28,6 +28,7 @@ ce qui manque à la machine, et tout ce qu'une vraie installation ferait.
 
 Un réglage modifié est lu au démarrage de chaque programme. Une commande le voit tout de suite ; pour les services, les
 unités et nginx, relance l'installation en root, qui est aussi la mise à jour : `./install.sh --config … [--nginx]`.
+Quelques-uns s'ajustent aussi dans la page, tout de suite et sans rien relancer : « [Ce qui s'ajuste dans la page](#ce-qui-sajuste-dans-la-page) ».
 
 ## Le minimum
 
@@ -195,7 +196,7 @@ incomplète est refusée, et l'installation dit pourquoi.
   (150 à 250 Mo chacune). Sa carte dit « En veille », et un message la rouvre là où elle en était ; d'ici là, elle ne se
   suit plus dans l'app Claude. Une session qui travaille, attend une réponse à choix ou une autorisation, a un brouillon
   dans sa saisie ou a laissé tourner un programme reste ouverte. Celles ouvertes depuis l'app Claude ne sont pas
-  concernées. `0` : jamais.
+  concernées. `0` : jamais. Le bouton « Mettre en veille » et `atboard endormir` marchent dans tous les cas.
 - `scripts` (défaut `{}`) : les scripts du projet qui passent par le verrou des traitements lourds, par leur nom de
   programme, et le libellé que la page montre tant qu'ils **attendent** leur tour :
   `{ "mes-tests.sh" = "tests : app" }`. Sans ce réglage, la page lit ce que leur ligne de commande dit qu'ils
@@ -238,9 +239,10 @@ mémoire et du processeur de la machine.
 
 - `consignes` (défaut vide) : ce que l'outil dit à chaque agent de la façon de livrer et d'essayer. Vide, ce sont ses mots à lui : aller au
   plus léger qui convient (répondre, un commit, une PR), ne lancer que les tests de ce qu'on touche, et la suite entière une fois à la fin.
-  Ton texte les remplace tous : `"Ouvre la PR en brouillon. Lance toute la suite avant de la passer prête."`. Le reste ne change pas : l'agent
+  Ton texte les remplace tous : `"Ouvre la PR en brouillon. Lance toute la suite avant de dire que tu as fini."`. Le reste ne change pas : l'agent
   travaille dans son worktree, sur sa branche, et c'est toi qui fusionnes. Pour n'accepter que des PR, ne l'écris pas ici mais dans
-  `[pr] toujours` : la page le sait alors, et l'agent le lit à la suite de ton texte. Les règles de ton dépôt (`[projet] regles`) passent avant.
+  `[pr] toujours` : la page le sait alors, et l'agent le lit à la suite de ton texte. Il y lit aussi que c'est toi qui valides le brouillon,
+  tant que `[pr] validation` est vrai. Les règles de ton dépôt (`[projet] regles`) passent avant.
 - `menage` (défaut `2`) : après combien de jours sans un message la nuit retire une tâche qui n'a rien à livrer. `0` : jamais. Une
   tâche dont la PR est fusionnée ou fermée est retirée la nuit suivante ; un fichier modifié ou un commit jamais poussé garde toujours la sienne.
 
@@ -353,11 +355,23 @@ voir [modules.md](modules.md).
   page, le service refuse la demande (`POST /__versions/poser`), et la consigne des agents ne propose plus de commit
   sans PR. Une question se répond toujours sans commit, et « Terminer » reste. Ce n'est pas la protection de `main` :
   celle-là se règle sur GitHub.
+- `validation` (défaut `true`) : tu essaies une PR **avant** sa CI. L'agent la laisse en brouillon ; quand son travail est fini, la carte dit
+  « À essayer », et « Valider » passe en prête la version que tu as vue : la CI part, une fois. « Fusionner » reste ton second geste.
+  `false` : l'agent passe sa PR en prête dès qu'il a fini, et la CI vérifie avant toi. Il s'ajuste aussi [dans la page](#ce-qui-sajuste-dans-la-page).
+  - Aucune CI n'est exigée. Sans CI, ou avec une CI qui tourne aussi sur les brouillons, « Fusionner » suit « Valider » sans attendre. Pour ne
+    payer qu'un passage, fais-lui sauter les brouillons et partir quand la PR devient prête. Dans GitHub Actions : `ready_for_review` dans
+    les `types` de `pull_request`, et `if: github.event_name == 'push' || !github.event.pull_request.draft` sur ses travaux. Une CI qui saute
+    les brouillons sans `ready_for_review` ne part pas à ta validation : elle attend la poussée suivante ;
+  - un changement poussé sur une PR validée la remet en brouillon juste avant, par le crochet git `pre-push` que pose l'installation et que
+    chaque version tient à jour. Si le dépôt a déjà son propre crochet, l'outil n'y touche pas : le suivi des PR fait la même chose
+    quelques minutes après, et une CI a pu partir pour rien ;
+  - `site`, plus bas, dit ce que tu regardes. Sans lui, corriger une CI en échec ne redemande jamais ta validation.
 - `risque_etiquete` (défaut `false`) : `true` si la CI du projet pose sur chaque PR une étiquette `risque:faible`,
   `risque:moyen` ou `risque:eleve` ; la fusion l'attend alors. `false` : toute PR vaut `risque_defaut`.
 - `risque_defaut` (défaut `"moyen"`) : `faible`, `moyen` ou `eleve`.
 - `site` (défaut vide) : ce qui se **voit** dans l'aperçu. Une expression régulière sur les chemins des fichiers, lue
-  depuis le début du chemin : `"(app/|packages/)"`. Vide : le projet n'a pas de site.
+  depuis le début du chemin : `"(app/|packages/)"`. Quand une PR y touche, la page conseille de regarder son aperçu, sans
+  jamais l'exiger. Vide : le projet n'a pas de site.
 - `sans_rendu` (défaut `'(\.md$|\.(test|spec)\.[cm]?[jt]sx?$|/__tests__/)'`) : parmi eux, ce qui ne change aucun
   rendu.
 - `hors_apercu` (défaut `{}`) : les dossiers de tête que l'aperçu ne lance pas, et le nom qu'on leur donne :
@@ -446,12 +460,15 @@ Ce que le projet ajoute à l'outil : voir [modules.md](modules.md). Ce code tour
 ## `[lab]`
 
 Facultatif. De courtes mesures de ce que consomme le logiciel du projet : [lab.md](lab.md). Le service de la page lit cette section à
-son démarrage.
+son démarrage ; `actif` et `accord` s'ajustent aussi [dans la page](#ce-qui-sajuste-dans-la-page), tout de suite.
 
 - `actif` (défaut `false`) : faux, rien n'en est montré, servi ni chargé.
 - `duree` (défaut `15`) : les secondes d'un passage, de 10 à 60.
 - `passages` (défaut `3`) : combien, au plus 9.
 - `garder` (défaut `200`) : les relevés gardés, les plus récents ; les références restent toujours.
+- `suite` (défaut `[]`) : les scénarios que joue `atboard lab suite`, dans l'ordre : `["chargement", "repos", "defilement"]`. Vide : au
+  chargement, au repos, puis ceux que les modules du projet y mettent (`suite=True`). La suite tient toujours en trois minutes environ.
+- `accord` (défaut `60`) : les minutes que dure « Cet appareil est prêt à mesurer », de 5 à 480.
 - `cibles` (défaut `{}`) : ce qui se mesure sur la machine, une table `[lab.cibles.<nom>]` par cible. `titre` : son nom dans la page
   (celui de la table, sinon). `genre`, et ce qui la désigne :
 
@@ -465,6 +482,37 @@ son démarrage.
 
 - `budgets` (défaut `{}`) : ce que le projet ne veut pas dépasser. La clé est une mesure (`"memoire"`), une mesure d'une cible
   (`"api.memoire"`) ou d'un scénario de cette cible (`"api.repos.memoire"`) : la plus précise gagne.
+
+## `[seuils]`
+
+Ce que dépense **une tâche** : toutes ses conversations et leurs sous-agents, tels que sa fiche les compte. L'unité est le
+dollar d'équivalent API, en entier : ce que ses jetons coûteraient par l'API, pas une facture. `0` éteint un seuil.
+
+- `alerte` (défaut `50`) : passé ce montant, tu es prévenu et l'agent continue. Sa carte et sa fiche le disent, et Discord aussi,
+  une fois, au niveau du genre `question` de `[discord.niveaux]`. Quand le seuil vient d'être posé ou changé, et au premier
+  relevé, les tâches déjà au-dessus se voient dans la page mais n'envoient rien.
+- `arret` (défaut `0`, éteint) : passé ce montant, l'agent et ses sous-agents s'arrêtent. La session reste ouverte et aucun
+  fichier n'est touché. La tâche compte parmi ce qui t'attend, jusqu'à ce que tu accordes une tranche de plus, égale à ce
+  montant : par « Continuer », ou en lui écrivant. `atboard ecrire` et `atboard reprendre --consigne` refusent de la
+  relancer. L'arrêt ne peut pas être sous l'alerte.
+
+Le compte se vérifie à la suite du relevé des jetons, toutes les deux minutes : un arrêt peut donc venir un peu après le seuil.
+S'il n'a pas pris, la page le dit et il se retente au relevé suivant. Une demande d'autorisation ou une question ouverte n'est
+pas touchée : l'agent ne dépense déjà plus, et il s'arrête une fois ta réponse donnée. Une session ouverte depuis l'app Claude
+n'est jamais arrêtée. Un modèle dont l'outil ne connaît pas le prix n'a pas de coût : les seuils ne s'y appliquent pas, et la
+fiche de la tâche le dit.
+
+### Ce qui s'ajuste dans la page
+
+Quelques réglages se changent dans la page, par son propriétaire, sans toucher à ce fichier ni relancer l'installation :
+
+- `[seuils] alerte` et `arret` : « Réglages », « Utilisation » ;
+- `[pr] validation`, `[lab] actif` et `[lab] accord` : « Réglages », « Projets ».
+
+Une valeur réglée dans la page passe avant ce fichier, qui passe avant le défaut ; la page dit
+d'où vient celle qui compte, et « Revenir à … » lui rend la main. Elles sont gardées dans `ajustes.json`, dans le dossier
+d'état. La liste de ce qui s'ajuste ainsi est fermée (`atboard/socle/ajustes.py`) : jamais un chemin, une commande, un accès,
+un jeton ni une adresse.
 
 ## `[discord]`
 
@@ -480,8 +528,8 @@ Facultatif. Sans salon ni jeton, rien n'est publié et rien n'échoue. Le détai
 
   | Genre | Quand | Défaut |
   | --- | --- | --- |
-  | `decision` | une PR est prête à décider : la page te propose « Fusionner » | `maintenant` |
-  | `question` | un agent te pose une question, ou demande une autorisation | `maintenant` |
+  | `decision` | une PR est prête à décider : la page te propose « Valider » ou « Fusionner » | `maintenant` |
+  | `question` | un agent te pose une question, ou demande une autorisation ; une tâche passe un seuil de dépense (`[seuils]`) | `maintenant` |
   | `fusion` | une PR est fusionnée, ou fermée | `point` |
   | `relecture` | une relecture est rendue | `point` |
   | `livraison` | la production a changé de version | `point` |

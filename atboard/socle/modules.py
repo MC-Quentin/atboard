@@ -128,6 +128,12 @@ def route(methode, adresse, fonction, origine="page"):
     _routes.append((methode.upper(), adresse, fonction, origine))
 
 
+def oublier_routes(*adresses):
+    """Ces adresses ne répondent plus. Une liste neuve : une requête en cours peut lire l'ancienne."""
+    global _routes
+    _routes = [r for r in _routes if r[1] not in adresses]
+
+
 def charger():
     """Importe les modules du projet, une fois. Rien n'est chargé sans réglage : les tests et un outil nu n'en ont pas."""
     global _charges

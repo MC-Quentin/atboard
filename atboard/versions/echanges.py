@@ -7,7 +7,7 @@ from collections import defaultdict
 
 from atboard import conversations
 from atboard.socle import commun, comptes, reglages, systeme
-from atboard.taches import depart, lancement, nommer, registre
+from atboard.taches import depart, lancement, nommer, registre, veille
 from atboard.versions import cartes, gardees, lancer
 
 MAX_MESSAGE = 12000
@@ -212,6 +212,21 @@ def interrupt(name):
     if not err:
         gardees.expire_payload()
     return fait, err
+
+
+def put_to_sleep(name, malgre=False):
+    """(ce qu'il en est, erreur) d'une mise en veille au geste (conversations/fermeture.py) ; déjà fermée, elle l'est. `t` : quand, pour
+    que la page sache quelles données l'ignorent encore."""
+    path = task_path(name)
+    if not path:
+        return None, "tâche inconnue"
+    with _ecritures[name]:
+        if depart.en_route(name):
+            return None, depart.EN_ROUTE
+        ouverte = systeme.session_alive(path, systeme.processes()[0])
+        fait, err = veille.endormir(name, path, malgre) if ouverte else ({"etat": "veille", "arret": None}, None)
+    gardees.expire_payload()  # refusée en route, elle a pu s'arrêter
+    return fait and {**fait, "t": int(time.time())}, err
 
 
 def close_conversation(pr):

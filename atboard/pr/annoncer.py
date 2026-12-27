@@ -7,7 +7,7 @@ from atboard.socle import reglages
 
 def _etape(pr, prete):
     if pr["isDraft"]:
-        return "Brouillon"
+        return "À essayer" if prete else "Brouillon"
     ci = regles.ci_state(pr)
     if ci == "echec":
         return f"CI en échec : {', '.join(c['nom'] or '?' for c in regles.failed_checks(pr))}"
@@ -15,7 +15,7 @@ def _etape(pr, prete):
         return "CI en cours" if ci == "en_cours" else "CI attendue"
     if pr.get("mergeable") == "CONFLICTING":
         return f"En conflit avec {reglages.BRANCHE}"
-    return "Prête à décider" if prete else "CI réussie"
+    return "Prête à décider" if prete else "CI réussie" if pr.get("statusCheckRollup") else "Pas de CI"  # sans contrôle, rien n'a réussi
 
 
 def ligne(pr, tache, prete):
@@ -25,10 +25,13 @@ def ligne(pr, tache, prete):
         return {"numero": n, "clos": True, "attend": None, "boutons": [], "texte": f"{'✅' if pr['state'] == 'MERGED' else '✖'} #{n} · {titre}, {'fusionnée' if pr['state'] == 'MERGED' else 'fermée sans fusion'}"}
     relecture = {"relecture:bloquant": "relecture : à corriger", "relecture:ok": "relecture ✓"}
     etape = " · ".join([_etape(pr, prete), *(mot for nom, mot in relecture.items() if any(l["name"] == nom for l in pr["labels"]))])
-    a_toi = "**À toi** : la fusionner, ou dire ce qui manque" + "".join(f" ; {x}" for x in prete["a_faire"]) if prete else ""
+    essai = bool(prete and prete.get("essai"))
+    a_toi = "**À toi** : " + ("l'essayer, puis la valider" if essai else "la fusionner") + ", ou dire ce qui manque" + "".join(f" ; {x}" for x in prete["a_faire"]) if prete else ""
     return {"numero": n, "clos": False, "boutons": [("La page", decider.lien(tache)), ("La PR", pr["url"])],
             "texte": "\n".join(x for x in (f"**#{n} · {titre}**", etape, a_toi) if x),
-            "attend": {"sha": prete["sha"], "texte": f"« {titre} » est prête à décider" + "".join(f", {x}" for x in prete["a_faire"])} if prete else None}  # fmt: skip
+            # Deux décisions sur le même commit, l'essai puis la fusion : chacune sonne une fois.
+            "attend": {"sha": f"essai:{prete['sha']}" if essai else prete["sha"], "sans_bruit": bool(prete.get("sans_bruit")),
+                       "texte": f"« {titre} » est {'à essayer' if essai else 'prête à décider'}" + "".join(f", {x}" for x in prete["a_faire"])} if prete else None}  # fmt: skip
 
 
 def accorder(prs, pretes, siennes):

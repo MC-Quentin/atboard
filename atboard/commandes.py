@@ -10,8 +10,8 @@
                                   donne une fois, au lancement ou ici, et ne change plus ; --titre la renomme, si le
                                   propriétaire le demande
   atboard se-voit non "<raison>" [--tache N]
-                                  (agents) du code du site change, mais rien ne se voit : l'aperçu n'est plus exigé pour
-                                  fusionner, la page montre la raison. Vaut pour ce commit : à refaire si le code du site
+                                  (agents) du code du site change, mais rien ne se voit : l'aperçu n'est plus conseillé
+                                  au propriétaire, la page montre la raison. Vaut pour ce commit : à refaire si le code du site
                                   change ensuite ; sans effet si une capture montre un changement ; `oui` la reprend
   atboard apercu <tâche | PR | branche | commit> [--json] [--refaire]
                                   ouvre cette version à l'essai : rend son adresse sur cette machine si elle est déjà servie,
@@ -33,6 +33,9 @@
   atboard clore <nom> [--attendre <s>]
                                   ferme la conversation si l'agent attend (s'il travaille : réessaie pendant <s> secondes) ;
                                   worktree et journal restent, `reprendre` la rouvre ; ce que l'agent a laissé tourner s'arrête
+  atboard endormir <nom> [--oui]  met la tâche en veille : arrête l'agent s'il travaille, puis ferme sa session, qui rend sa
+                                  mémoire ; un message la rouvre là où elle en était. S'il a laissé tourner un programme, le dit
+                                  et ne ferme rien ; --oui l'arrête avec elle
   atboard terminer <nom>          retire une tâche qui a rendu sa réponse : sa conversation se ferme, son worktree s'en va ;
                                   refusé tant qu'il y reste un commit non poussé, une modification ou une PR ouverte à elle
   atboard rejoindre <N° de PR> [--tache N]
@@ -41,14 +44,22 @@
   atboard veille [--oui]          (minuteur) ferme de même les sessions où rien ne se passe depuis `[machine] veille` heures (à
                                   blanc sans --oui) ; un message les rouvre
   atboard pr-attendre [N° de PR]  (agents) attend la CI de la PR, puis la résume avec la dernière relecture
+  atboard valider <N° de PR> [<commit>]
+                                  (le propriétaire) passe en prête la PR en brouillon qu'il a essayée, à ce commit exact ;
+                                  sa CI part. Sans commit : dit lequel est à essayer
   atboard relire <N° de PR> [--avec <compte>]
                                   demande une relecture, sur le quota du compte choisi (sans --avec : celui des réglages)
+  atboard relecture-demandee <N° de PR>
+                                  (l'unité que lance le suivi des PR) fait la relecture demandée de cette PR, une à la fois
+  atboard avertir-ci <nom> <N° de PR> <commit> <message>
+                                  (l'unité que lance le suivi des PR) dit à l'agent que la CI de sa PR validée a échoué
   atboard corrige <N° de PR> <réf>…
                                   (agents) marque des points de la relecture comme corrigés (R40 R41…) : la page les montre
                                   ainsi en attendant une relecture ; --en-cours en les commençant (la page le fait quand on
                                   y touche « Corriger ») ; --annuler les remet ouverts
   atboard jetons                  ce que chaque compte (24 h, 7 jours) et chaque tâche ont consommé, en jetons et en coût
-                                  équivalent API ; relève d'abord ce qui s'est ajouté (minuteur, 2 min)
+                                  équivalent API ; relève d'abord ce qui s'est ajouté (minuteur, 2 min), puis prévient, ou
+                                  arrête l'agent, quand une tâche passe un de ses seuils de dépense
   atboard lourd [--quoi "tests : site"] <commande…>
                                   fait passer cette commande à son tour : un build, des tests… autant à la fois que le veut
                                   `[charge] lourds`, les autres attendent ; la page montre qui passe et qui attend ; --quoi : ce
@@ -64,9 +75,10 @@
   atboard livraison [verifier <commit>]
                                   ce qui est en production et ce qui reste à livrer ; verifier : (agents) cette mise à jour
                                   préparée depuis la page vaut-elle encore ? refuse si le projet ou la production ont bougé
-  atboard lab <cibles | mesurer | comparer | liste | voir | reference | arreter> [--json]
+  atboard lab <cibles | mesurer | suite | comparer | liste | voir | reference | arreter> [--json]
                                   si `[lab] actif` : mesure ce que consomme une page ou un programme du projet, compare deux relevés,
-                                  dit ce qui est mieux ou moins bien ; un agent s'en sert avant et après son travail (docs/lab.md)
+                                  dit ce qui est mieux ou moins bien (docs/lab.md). suite --comparer : (agents) la branche principale puis la version de
+                                  la tâche, sur l'appareil du propriétaire, une fois le travail fini
   atboard verifier                essaie pour de vrai ce que l'outil demande à cette machine (tmux, systemd, git, GitHub, les
                                   programmes d'agents), puis ses comptes, ses services et sa page ; ne change rien
   atboard sync-main               (minuteur) ramène le dépôt principal sur sa branche d'origin sans toucher au travail en cours
@@ -81,6 +93,9 @@ Crochets de Claude Code (.claude/settings.json du dépôt principal) :
   atboard hook-create             WorktreeCreate : worktree de la tâche, branche tache/<nom> depuis la principale, fichiers
                                   locaux reliés, dépendances
   atboard hook-remove             WorktreeRemove : refuse s'il reste du travail non poussé
+Crochet git du dépôt du projet (pre-push) :
+  atboard hook-pousser <adresse> <ref> <commit d'avant> <commit neuf>
+                                  un changement poussé sur une PR validée la remet d'abord en brouillon
 Et dans les sessions qu'`atboard` lance (--settings) :
   atboard hook-demande <nom>      PermissionRequest : la question ou l'autorisation que Claude demande, tenue pour la page ;
                                   c'est elle qui y répond, au geste du propriétaire : aucune commande ne le fait
@@ -106,6 +121,7 @@ COMMANDES = {
     "ecrire": "taches.lancement:cmd_ecrire",
     "interrompre": "taches.lancement:cmd_interrompre",
     "clore": "taches.lancement:cmd_clore",
+    "endormir": "taches.veille:cmd_endormir",
     "terminer": "taches.terminer:cmd_terminer",
     "rejoindre": "taches.rejoindre:cmd_rejoindre",
     "veille": "taches.veille:cmd_veille",
@@ -113,7 +129,7 @@ COMMANDES = {
     "taches": "taches.liste:cmd_taches",
     "decrire": "taches.liste:cmd_decrire",
     "se-voit": "taches.liste:cmd_se_voit",
-    "jetons": "jetons.releve:cmd_jetons",
+    "jetons": "seuils.veiller:cmd_jetons",
     "lourd": "machine.passage:cmd_lourd",
     "deps": "taches.worktrees:cmd_deps",
     "menage": "taches.menage:cmd_menage",
@@ -128,9 +144,13 @@ COMMANDES = {
     "hook-create": "taches.worktrees:cmd_hook_create",
     "hook-remove": "taches.worktrees:cmd_hook_remove",
     "hook-demande": "taches.attente:cmd_hook_demande",
+    "hook-pousser": "pr.pousser:cmd_hook_pousser",
     "session-agent": "moteurs.tour:cmd_session_agent",
     "pr-attendre": "pr.attendre:cmd_pr_attendre",
+    "valider": "versions.valider:cmd_valider",
     "relire": "relecture.commandes:cmd_relire",
+    "relecture-demandee": "relecture.demandes:cmd_relecture_demandee",
+    "avertir-ci": "taches.lancement:cmd_avertir_ci",
     "corrige": "relecture.commandes:cmd_corrige",
 }
 ACCENTS = {"décrire": "decrire", "écrire": "ecrire", "aperçu": "apercu", "ménage": "menage"}

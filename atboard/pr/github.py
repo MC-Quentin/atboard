@@ -45,7 +45,19 @@ def github_prs():
             checks = pool.submit(gh_prs, "open", 200, "number,headRefOid,statusCheckRollup,mergeable,body")
         return with_checks(every.result(), checks.result())
 
-    return cache.cached("prs", 45, compute)
+    return cache.cached("prs", lambda prs: 5 if a_relire(prs) else 45, compute)
+
+
+CALCUL = 120  # s laissées à GitHub pour dire si une PR se fusionne encore ; ensuite, elle se relit au rythme ordinaire
+_incertaines = {}  # (n°, tête) d'une PR ouverte dont il ne le dit pas → depuis quand
+
+
+def a_relire(prs):
+    """GitHub calcule-t-il encore si une PR ouverte se fusionne ? Il recommence à chaque fois que main bouge, et ne rappelle pas."""
+    global _incertaines
+    now, avant = time.monotonic(), _incertaines
+    _incertaines = {cle: avant.get(cle, now) for cle in ((pr["number"], pr.get("headRefOid")) for pr in prs or [] if pr["state"] == "OPEN" and pr.get("mergeable") == "UNKNOWN")}
+    return any(now - depuis < CALCUL for depuis in _incertaines.values())
 
 
 def with_checks(prs, checks):

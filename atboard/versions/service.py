@@ -51,9 +51,8 @@ Le propriétaire seulement :
   POST /__versions/tache          {"consigne", "compte", "titre", "modele", "effort", "fichiers", "cle", "brouillon"} : lance une tâche (`atboard
                                   tache`) et rend son nom ; fichiers = les noms rendus par « joindre/~ » ; cle : le même envoi
                                   refait n'en lance pas une seconde ; brouillon = « <id>:<version> »
-  GET  /__versions/conversation/<tache>   les messages de la conversation d'une tâche (conversations/) ; avant le premier, où en
-                                  est son départ (taches/depart.py)
-  GET  /__versions/conversation/<tache>/<sous-agent>   celle d'un de ses sous-agents (conversations/sous_agents.py)
+  GET  /__versions/conversation/<tache>[/<sous-agent>]   les messages de la conversation d'une tâche (conversations/), ou d'un de ses
+                                  sous-agents (sous_agents.py) ; avant le premier, où en est son départ (taches/depart.py)
   GET  /__versions/actions/<tache>/<message|fin>[/<sous-agent>]   ce qu'il a fait juste avant ce message, une ligne par action
   GET  /__versions/image/<tache>/<fichier>   une image avant/après de cette tâche (captures/images.py)
   GET  /__versions/jointe/<place>/<fichier>  un fichier joint (conversations/jointes.py) : une image s'affiche, le reste se
@@ -71,24 +70,26 @@ Le propriétaire seulement :
                                   modele et effort (facultatifs) la règlent d'abord, pour elle seule ; compte : un autre prend la suite ; fichiers = les noms
                                   rendus par « joindre » ; « /nom … » lance une commande ou un skill de la session.
                                   Refus avec "sans_reglage" : le réglage seul a échoué, le message passerait sans lui
+  POST /__versions/continuer      {"tache"} : accorde une tranche de plus à une tâche arrêtée par son seuil ; lui écrire aussi (tranche.py)
   POST /__versions/repondre       {"tache", "id", "empreinte", puis "decision": oui|non et "mot", ou "reponses": [{"choix": [rangs], "autre"}, …]} :
                                   répond à CETTE demande de Claude Code (question à choix, autorisation), telle qu'elle a été vue ;
                                   409 si elle a changé ou a déjà eu sa réponse. Ici et nulle part ailleurs : le crochet qui la
                                   tient n'écoute que ce service (conversations/attentes.py), aucune commande `atboard` ne le fait
   POST /__versions/interrompre    {"tache"} : arrête l'agent, ou ses sous-agents quand eux seuls travaillent (conversations/arret.py) ;
                                   rend « agent », « sous_agents » ou « message » (il n'avait pas commencé : à renvoyer)
+  POST /__versions/veille         {"tache", "malgre"} : l'arrête s'il travaille, puis ferme sa session, qu'un message rouvre (conversations/fermeture.py) ;
+                                  « reste » et ses programmes s'ils s'arrêtaient avec elle : rien n'est fermé sans `malgre`
   POST /__versions/corriger       {"pr", "points": ["R1", …]} : ces points de la relecture sont en cours de correction
   POST /__versions/relire         {"pr", "relecteur": l'un de `reglages.RELECTEURS`} : demande une relecture (`atboard relire`)
   POST /__versions/classer        {"pr", "points", "annuler"} : écarte ces points, ni à corriger ni à compter, ou les rouvre
-  POST /__versions/poser          {"tache", "tete"} : pose sur main, en un commit, le petit changement d'une tâche sans PR (poser.py) ;
-                                  refusé si le projet passe toujours par une PR (`[pr] toujours`)
+  POST /__versions/poser          {"tache", "tete"} : pose sur main, en un commit, le petit changement d'une tâche sans PR (poser.py) ; refusé si `[pr] toujours`
   POST /__versions/terminer       {"tache"} : retire une tâche qui n'a plus rien à elle (`atboard terminer`)
-  POST /__versions/fusionner      {"pr", "tete", "regarde", "accord", "installer", "malgre"} : fusion dans main de CETTE tête, CI verte,
+  POST /__versions/valider        {"pr", "tete"} : passe en prête le brouillon qu'il a essayé, à CETTE tête : sa CI part (valider.py)
+  POST /__versions/fusionner      {"pr", "tete", "accord", "installer", "malgre"} : fusion dans main de CETTE tête, CI verte,
                                   et ce qu'elle exige (merge_requirements) ; malgre : avec des points bloquants encore ouverts ; la conversation
                                   de la tâche se ferme ensuite (`atboard clore`) ; une PR qui change l'installation de l'outil
                                   la met en service, si le bouton le disait (`installer`)
-  GET  /__versions/connexions     les comptes de l'installation et GitHub : connectés ou non (connexions.py)
-  GET  /__versions/connexions/<compte>   où en est la connexion qu'on y fait
+  GET  /__versions/connexions[/<compte>]   les comptes de l'installation et GitHub : connectés ou non ; où en est la connexion qu'on y fait
   POST /__versions/connecter      {"compte", puis rien, "code" ou "annuler": true} : lance le programme officiel de ce compte
                                   et rend son lien ; lui passe le code recollé ; ou l'abandonne
   POST /__versions/compte         {"connecteur", "nom", "sigle"} : ajoute un compte ; avec "id", change celui-là, et le "modele" et
@@ -96,6 +97,9 @@ Le propriétaire seulement :
   POST /__versions/serveur        {"compte", "voulu", "sessions"} : allume ou éteint, pour ce projet, le serveur des sessions de l'app de
                                   ce compte ; 409 s'il en fermerait plus que la page n'en a montré (`sessions`)
   GET  /__versions/usage          ce que chaque compte a consommé, jour par jour (jetons/releve.py)
+  GET  /__versions/seuils         les seuils de dépense d'une tâche, et ce qu'ont coûté les tâches récentes
+  GET  /__versions/ajustes        tout ce que la page ajuste : la valeur de chacun, et d'où elle vient (socle/ajustes.py)
+  POST /__versions/ajuster        {"valeurs": {"section.clé": valeur, ou null pour revenir au fichier de réglages}} (socle/ajustes.py)
   GET  /__versions/projets        les projets de la page, et où en est le dernier geste (outil/projets.py)
   POST /__versions/projet         {"github", "nom"} : ajoute ce dépôt aux projets de la page ; {"retirer": préfixe} : en retire un
   GET  /__versions/outil          la version de l'outil, toutes celles qui sont publiées avec leurs nouveautés, ses
@@ -142,15 +146,15 @@ from atboard.captures import images
 from atboard.outil import miseajour, version
 from atboard.relecture import points as relectures
 from atboard.socle import commun, comptes, modules, reglages, serveur, voisins
-from atboard.versions import acces, apercus, automatique, connexions, donnees, echanges, fusion, gardees, historique, installation, lancer, livrer, maj_par_pr, page, parametres, poser, publication
+from atboard.versions import acces, apercus, automatique, connexions, donnees, echanges, fusion, gardees, historique, installation, lab, lancer, livrer, maj_par_pr, page, parametres, poser, publication, tranche, valider
 
 SOCKET = reglages.SOCKET_PAGE
-PARAMETRES = {"usage": parametres.usage, "projets": parametres.les_projets, "outil": parametres.outil}  # ce que lisent les réglages de la page
+PARAMETRES = {"usage": parametres.usage, "seuils": parametres.seuils, "ajustes": parametres.ajustables, "projets": parametres.les_projets, "outil": parametres.outil}  # ce que lisent les réglages de la page
 MAX_BODY = 64 * 1024
 TYPES_IMAGE = {"jpg": "image/jpeg", "png": "image/png", "webp": "image/webp", "gif": "image/gif"}
 ACTIONS = ("choisir", "voir", "arreter")  # une session suffit, sauf `au_proprietaire`
 FONT_TRAVAILLER = ("voir", "arreter")  # celles-là lancent ou arrêtent quelque chose sur la machine
-DU_PROPRIETAIRE = ("tache", "ecrire", "repondre", "interrompre", "poser", "terminer", "classer", "brouillon", "brouillon-retirer", "corriger", "relire", "fusionner", "installer", "connecter", "compte", "serveur", "projet", "mettre-a-jour", "corriger-mise-a-jour", "publier", "livraison-essai", "livraison-preparer")
+DU_PROPRIETAIRE = ("tache", "ecrire", "continuer", "ajuster", "repondre", "interrompre", "veille", "poser", "terminer", "valider", "classer", "brouillon", "brouillon-retirer", "corriger", "relire", "fusionner", "installer", "connecter", "compte", "serveur", "projet", "mettre-a-jour", "corriger-mise-a-jour", "publier", "livraison-essai", "livraison-preparer")
 POINT_RE = re.compile(r"^[A-Za-z]{1,3}\d{1,4}$")  # la référence d'un point de relecture : R12
 AU_PROPRIETAIRE, SANS_PROPRIETAIRE = "réservé au compte du propriétaire", "compte du propriétaire non déclaré"
 INCONNU = (404, {"erreur": "inconnu"})
@@ -333,7 +337,7 @@ class Handler(serveur.Reponses):
                     payload.pop("publication", None)
                     for branch in payload.get("branches") or []:
                         task = branch.get("tache") or {}
-                        for where, keys in ((task, ("titre", "description", "captures")), (task.get("conversation") or {}, ("question", "extrait", "attentes", "nb_sous_agents"))):
+                        for where, keys in ((task, ("titre", "description", "captures", "seuil")), (task.get("conversation") or {}, ("question", "extrait", "attentes", "nb_sous_agents"))):
                             for key in keys:
                                 where.pop(key, None)
                 return self.send(200, json.dumps(payload, ensure_ascii=False, separators=(",", ":")))
@@ -490,7 +494,7 @@ class Handler(serveur.Reponses):
                 garde = conversations.brouillons.retirer(f"{data.get('id')}:{data.get('version')}")
                 return self.send(409, {"erreur": "modifié ailleurs", "brouillon": garde}) if garde else self.send(200, {"etat": "retire"})
             if route == "ecrire":
-                etat, err = echanges.write_to_task(*(str(data.get(key) or "") for key in ("tache", "message", "modele", "effort")), fichiers=noms, compte=str(data.get("compte") or ""))
+                etat, err = tranche.ecrire(*(str(data.get(key) or "") for key in ("tache", "message", "modele", "effort")), fichiers=noms, compte=str(data.get("compte") or ""))
                 # `t` : l'heure d'ici, celle du journal. La page y compare l'heure des réponses, pour savoir si l'une d'elles a pu
                 # partir après le réglage qu'elle vient de poser.
                 return self.send(400, {"erreur": err, **({"sans_reglage": True} if etat else {})}) if err else self.send(202, {"etat": etat, "t": round(time.time(), 3)})
@@ -498,9 +502,12 @@ class Handler(serveur.Reponses):
                 reponse = {"reponses": data["reponses"]} if "reponses" in data else {"decision": data.get("decision"), "mot": str(data.get("mot") or "")}
                 fait, err = echanges.answer(*(str(data.get(key) or "") for key in ("tache", "id", "empreinte")), reponse)
                 return self.send(409, {"erreur": err}) if err else self.send(200, fait)
-            if route == "interrompre":
-                fait, err = echanges.interrupt(str(data.get("tache") or ""))
+            if route in ("interrompre", "continuer"):
+                fait, err = (echanges.interrupt if route == "interrompre" else tranche.continuer)(str(data.get("tache") or ""))
                 return self.send(409, {"erreur": err}) if err else self.send(200, {"etat": fait})
+            if route == "veille":
+                fait, err = echanges.put_to_sleep(str(data.get("tache") or ""), data.get("malgre") is True)
+                return self.send(409, {"erreur": err}) if err else self.send(200, fait)
             if route == "poser":
                 fait, err = poser.poser(str(data.get("tache") or ""), str(data.get("tete") or ""))
                 return self.send(400, {"erreur": err}) if err else self.send(200, {"etat": "posee", **fait})
@@ -526,21 +533,24 @@ class Handler(serveur.Reponses):
                     return self.send(400, {"erreur": "demande invalide"})
                 code, out, err = lancer.run_atboard("relire", str(number), "--avec", reviewer, timeout=60)
                 return self.send(202, {"etat": "demandee", "message": out[-300:]}) if code == 0 else self.send(400, {"erreur": (err or out)[-300:]})
+            if route == "valider":
+                err = valider.valider(data.get("pr"), data.get("tete"))
+                return self.send(400, {"erreur": err}) if err else self.send(200, {"etat": "validee"})
             if route == "fusionner":
-                suite, err = fusion.merge_pr(*(data.get(key) for key in ("pr", "tete", "regarde", "accord", "installer", "malgre")))
-                return self.send(400, {"erreur": err}) if err else self.send(200, {"etat": "fusionnee", **suite})
+                suite, err = fusion.merge_pr(*(data.get(key) for key in ("pr", "tete", "accord", "installer", "malgre")))
+                return self.send(400, {"erreur": err, **(suite or {})}) if err else self.send(200, {"etat": "fusionnee", **suite})
             if route == "connecter":  # le code recollé n'est redit nulle part : ni dans une réponse, ni au journal
                 try:
                     fait = connexions.demander(str(data.get("compte") or ""), code=str(data["code"]) if data.get("code") else None, annuler=data.get("annuler") is True)
                 except ValueError as exc:
                     return self.send(400, {"erreur": str(exc)})
                 return self.send(202, {"connexion": fait})
-            if route == "compte":
+            if route in ("compte", "ajuster"):
                 try:
-                    fait = parametres.retirer_compte(str(data["retirer"])) if data.get("retirer") else parametres.regler_compte(data)
+                    fait = parametres.ajuster(data) if route == "ajuster" else {"compte": parametres.retirer_compte(str(data["retirer"])) if data.get("retirer") else parametres.regler_compte(data)}
                 except ValueError as exc:
                     return self.send(400, {"erreur": str(exc)})
-                return self.send(200, {"compte": fait})
+                return self.send(200, fait)
             if route == "serveur":
                 return self.send(*parametres.regler_serveur(data))
             if route == "projet":
@@ -573,17 +583,9 @@ class Server(serveur.ServeurUnix):
     request_queue_size = 64
 
 
-def brancher_le_lab():
-    """Éteint, son code n'est pas même lu. Il reçoit de quoi se lancer dans une unité : il ne dépend pas du service."""
-    if reglages.LAB:
-        from atboard.lab import routes
-
-        routes.brancher(lancer.in_unit)
-
-
 def main():
     modules.charger()  # au démarrage : un module qui ne se charge pas le dit ici, pas à la première demande
-    brancher_le_lab()
+    lab.brancher()
     for manque in acces.avertissements():
         commun.dire(manque)
     automatique.demarrer()

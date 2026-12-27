@@ -1,7 +1,7 @@
 // Le départ : un seul écouteur pour tous les boutons de la page, puis la première demande.
 import { deroulerFaites, deroulerFinis, ouvrirSousAgent } from './activite.js';
 import { reprendreAdresse } from './adresse.js';
-import { arreter, ouvrirApercu, voir } from './apercu.js';
+import { arreter, montrerApercu, oublierVoir, ouvrirApercu, refaire, voir } from './apercu.js';
 import { L, mettreEnAvant, quitterMise, unfold } from './arbre.js';
 import { decider } from './attente.js';
 import { gererBande } from './bandeau.js';
@@ -14,7 +14,7 @@ import { renderConv } from './conversation.js';
 import { AP } from './etat.js';
 import { closeSheet, F, openBranch, openCommit, renderFiche } from './fiche.js';
 import { doPoser, doTerminer, ouvrirPoser, ouvrirTerminer } from './finir.js';
-import { doMerge, openMerge } from './fusion.js';
+import { doMerge, openMerge, reglerConflit } from './fusion.js';
 import { organiser, rangerFini, reprendreOrigine, tailler } from './grille.js';
 import { ouvrirCapture } from './images.js';
 import { livrer } from './livraison.js';
@@ -26,18 +26,23 @@ import { citer, corriger, doRelire, renderPointsFoot } from './points.js';
 import { installer } from './outil.js';
 import { retirer } from './jointes.js';
 import { basculerDepart, quick } from './reponses.js';
+import { doValider, ouvrirValider } from './valider.js';
 import { ACCES, LAB, PROJET } from './reglages.js';
 import { schedule, tick } from './reseau.js';
 import { citerElement, ecrireDans, envoyerSansChanger, renderComposer, reprendreCote, toucherEnvoi } from './saisie.js';
+import { continuer } from './seuils.js';
 import { choisirCompte, openNewTask, reprendreDeparts } from './taches.js';
+import { mettreEnVeille } from './veille.js';
 
 document.addEventListener('click', (e) => {
   const t = e.target;
   const pick = (sel) => t.closest(sel);
   let el;
   if ((el = pick('[data-voir]'))) { e.preventDefault(); e.stopPropagation(); return voir(el.dataset.voir); }
+  if ((el = pick('[data-refaire]'))) return refaire(el.dataset.refaire);
   if ((el = pick('[data-ouvrir]'))) { e.stopPropagation(); return ouvrirApercu(el.dataset.ouvrir); }
   if ((el = pick('[data-merge]'))) { e.stopPropagation(); return openMerge(el.dataset.merge, el.dataset.tete); }
+  if ((el = pick('[data-valider]'))) return ouvrirValider(el.dataset.valider, el.dataset.tete);
   if ((el = pick('[data-poser]'))) return ouvrirPoser(el.dataset.poser, el.dataset.tete);
   if ((el = pick('[data-terminer]'))) return ouvrirTerminer(el.dataset.terminer);
   if ((el = pick('[data-reprendre]'))) return reprendrePoints(el.dataset.reprendre);
@@ -45,6 +50,7 @@ document.addEventListener('click', (e) => {
   if ((el = pick('[data-livrer]'))) return livrer(el);
   if ((el = pick('[data-maj]'))) return majProjet(el);
   if ((el = pick('[data-capture]'))) return ouvrirCapture(el.dataset.nom, el.dataset.capture, el.dataset.mode, el.dataset.etat);
+  if ((el = pick('[data-continuer]'))) return continuer(el);
   if ((el = pick('[data-quick]'))) return quick(el.dataset.nom, +el.dataset.quick);
   if ((el = pick('[data-onglet]'))) {
     if (el.dataset.nom) return openBranch(el.dataset.nom, el.dataset.onglet);
@@ -64,6 +70,7 @@ document.addEventListener('click', (e) => {
   }
   if ((el = pick('[data-account]'))) return choisirCompte(el.dataset.account);
   if ((el = pick('#m-go'))) return doMerge(el);
+  if ((el = pick('#v-go'))) return doValider(el);
   if ((el = pick('#p-go'))) return doPoser(el);
   if ((el = pick('#t-go'))) return doTerminer(el);
   if ((el = pick('[data-decide]'))) return decider(el, el.dataset.decide);
@@ -108,9 +115,13 @@ document.addEventListener('click', (e) => {
   if (pick('[data-act="recharger"]')) return schedule(0);
   if ((el = pick('[data-fermer]'))) { e.stopPropagation(); return arreter(el.dataset.fermer); }
   if ((el = pick('[data-act="stop"]'))) return arreter();
+  if (pick('[data-act="annonce-fini"]')) return oublierVoir();
+  if (pick('[data-act="annonce-apercu"]')) return montrerApercu();
+  if (pick('[data-act="regler-conflit"]')) return reglerConflit();
   if ((el = pick('[data-act="installer"]'))) return installer(el);
   if (pick('[data-act="neuve"]')) return location.reload();
   if ((el = pick('[data-act="err"]'))) return unfail();
+  if ((el = pick('[data-act="veille"],[data-act="veille-malgre"]'))) return mettreEnVeille(el, el.dataset.act === 'veille-malgre');
   if (pick('[data-act="annuler-classement"]')) return annulerClassement();
   if (pick('[data-act="annuler-brouillon"]')) return annulerSuppression();
   if (pick('[data-act="sans-reglage"]')) return envoyerSansChanger();

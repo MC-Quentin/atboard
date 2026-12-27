@@ -12,7 +12,7 @@
      par sujet (README.md). Ce qu'elle sait de l'installation (le projet, ses comptes, ce qui est branché) : js/installation.js,
      écrit par le service (atboard/socle/declaration.py) ; le titre de l'onglet et le nom dans l'en-tête en viennent (main.js).
      Données : /__versions/donnees, /__versions/conversation/<tâche> ; /traitements.json (atboard/machine/, service à part) ;
-     actions : /__versions/{voir,arreter,choisir,tache,ecrire,repondre,interrompre,relire,fusionner,installer,connecter} ;
+     actions : /__versions/{voir,arreter,choisir,tache,ecrire,repondre,interrompre,relire,valider,fusionner,installer,connecter} ;
      l'app du projet, s'il en sert une, est à une autre origine (APP) ; le choix de ce navigateur : /__vue/main, ou `choisir`
      pour un aperçu ; l'accès : /__vue/connexion et /__vue/deconnexion (la porte de la page), ou la connexion du projet. -->
 <link rel="stylesheet" href="styles/base.css">
@@ -29,6 +29,7 @@
 <link rel="stylesheet" href="styles/images.css">
 <link rel="stylesheet" href="styles/connexions.css">
 <link rel="stylesheet" href="styles/parametres.css">
+<link rel="stylesheet" href="styles/seuils.css">
 <link rel="stylesheet" href="styles/grille.css">
 <link rel="stylesheet" href="styles/livraison.css">
 <link rel="stylesheet" href="styles/miseajour.css">
@@ -36,6 +37,7 @@
 <!-- Tous les modules d'un coup : sans cette liste, le navigateur les découvrirait un étage à la fois (tests/test_page_modules.py la tient). -->
 <link rel="modulepreload" href="js/activite.js">
 <link rel="modulepreload" href="js/adresse.js">
+<link rel="modulepreload" href="js/ajustes.js">
 <link rel="modulepreload" href="js/apercu.js">
 <link rel="modulepreload" href="js/arbre.js">
 <link rel="modulepreload" href="js/attente.js">
@@ -73,11 +75,14 @@
 <link rel="modulepreload" href="js/reponses.js">
 <link rel="modulepreload" href="js/reseau.js">
 <link rel="modulepreload" href="js/saisie.js">
+<link rel="modulepreload" href="js/seuils.js">
 <link rel="modulepreload" href="js/sujets.js">
 <link rel="modulepreload" href="js/taches.js">
 <link rel="modulepreload" href="js/textes.js">
 <link rel="modulepreload" href="js/trace.js">
 <link rel="modulepreload" href="js/usage.js">
+<link rel="modulepreload" href="js/valider.js">
+<link rel="modulepreload" href="js/veille.js">
 <link rel="modulepreload" href="js/version.js">
 <script type="module" src="js/main.js"></script>
 </head>
@@ -107,7 +112,6 @@
     <section class="widget plein" data-widget="outil" aria-label="Atboard"><div class="corps" id="outil"></div></section>
     <section class="widget plein" data-widget="apercu" aria-label="Aperçu"><div class="corps" id="apercu"></div></section>
     <section class="widget" data-widget="encours" aria-label="En cours"><div class="corps" id="encours"></div></section>
-    <section class="widget plein" data-widget="arbre" aria-label="Arbre"><div class="corps"></div></section>
     <section class="widget plein" data-widget="historique" aria-label="Historique"><div class="corps hist">
       <div class="tete"><h2>Historique <small id="hist-count"></small></h2><button class="btn sec" id="livrer" data-livrer="ouvrir" hidden></button>
         <div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
@@ -115,10 +119,8 @@
           <button class="icon-btn" id="q-clear" aria-label="Effacer" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div></div>
       <div class="defile">
         <div id="repere" hidden><div id="mise"></div><button id="cote" hidden></button><div class="barre"><div class="ici" aria-hidden="true"></div><div id="maj"></div></div></div>
-        <!-- L'arbre, d'un seul tenant : dans sa case sur un ordinateur (js/grille.js l'y met), ailleurs devant la marge gauche des
-             lignes, où lui seul glisse de côté (js/arbre.js). -->
-        <div id="frise"><div id="colonne"><div class="tete"><h2>Arbre <small id="arbre-count"></small></h2></div>
-            <div id="arbre" role="group" aria-label="Arbre des branches"><div class="bande" hidden></div><div class="dessin" aria-hidden="true"></div></div></div>
+        <!-- L'arbre a sa colonne, d'un seul tenant, devant la marge gauche des lignes : lui seul glisse de côté (js/arbre.js). -->
+        <div id="frise"><div id="arbre" role="group" aria-label="Arbre des branches"><div class="dessin" aria-hidden="true"></div></div>
           <div id="graph" role="list"></div></div>
         <div id="more"></div>
         <!-- Sortir : un vrai formulaire. Le service ferme la session, efface le cookie et renvoie à sa porte ; montré par main.js
@@ -142,5 +144,6 @@
 </div>
 <dialog id="visio" aria-labelledby="visio-titre" tabindex="-1"></dialog>
 <div id="toast" role="status" aria-live="polite"></div>
+<div id="annonce" role="status" aria-live="polite" hidden></div>
 </body>
 </html>

@@ -146,8 +146,10 @@ titre de la colonne dit combien.
 | « Agent au travail » | il travaille |
 | « Attend ses sous-agents », « Attend une commande » | il attend la fin de ce qu'il a lancé |
 | « Attend ta réponse », « Attend ton autorisation » | il t'attend : la carte montre sa demande, et « Répondre » ouvre la conversation |
-| « Agent disponible » | il a fini son tour |
-| « En veille » | rien ne s'y passait depuis douze heures : sa session s'est fermée pour rendre sa mémoire ; lui écrire la rouvre |
+| « Arrêté : seuil atteint » | la tâche a coûté le montant que tu as choisi : « Continuer » accorde la suite (« Les seuils de dépense ») |
+| « Agent disponible » | il a fini son tour : sa session reste ouverte, prête à te lire |
+| « À essayer » | sa PR t'attend en brouillon, [à essayer puis à valider](#la-pr-la-ci-la-fusion) avant sa CI |
+| « En veille » | sa session est fermée et a rendu sa mémoire, à ton geste ou après douze heures sans rien ; lui écrire la rouvre là où elle en était |
 | « Agent arrêté » | sa session est fermée ; lui écrire la rouvre |
 | « Agent ailleurs » | la branche n'a pas de worktree sur cette machine : elle vient d'ailleurs |
 
@@ -155,14 +157,15 @@ Toucher une carte ouvre sa fiche, avec jusqu'à quatre onglets : « Conversation
 entre deux, ses sous-agents), « Points » (ce qu'une relecture ou la CI ont relevé), « Images » (si un module du projet
 en prend) et « Détails ». L'historique montre les commits, les branches et les fusions ; un champ y cherche.
 
-L'historique a deux parties : l'arbre des branches, et la liste des PR et des commits.
+L'historique a deux colonnes : l'arbre des branches à gauche, la liste des PR et des commits à droite.
 
-- Sur un ordinateur, la page a trois colonnes : les tâches, l'arbre, la liste. Un commit est à la même hauteur dans l'arbre et dans
-  la liste, et les deux défilent ensemble. Survoler l'un montre l'autre ; toucher un commit dans l'arbre, c'est toucher sa ligne.
-  Dans une recherche, l'arbre ne garde que le rond de chaque résultat.
-- Sur une tablette et un téléphone, l'arbre est à gauche de la liste, dans la même case.
-- Sur un téléphone, l'arbre montre quatre branches, `main` comprise. S'il y en a d'autres à cette hauteur, « +3 › » le dit en
-  haut de l'arbre : fais-le glisser du doigt, ou touche ce signe. La liste ne bouge pas.
+- Un commit est à la même hauteur des deux côtés, et les deux défilent ensemble. Survoler l'un montre l'autre ; toucher un commit
+  dans l'arbre, c'est toucher sa ligne.
+- L'arbre prend la largeur qu'il lui faut, jusqu'à une limite : quatre branches sur un téléphone, `main` comprise ; la moitié de la
+  case sur une tablette ; un tiers de la page sur un ordinateur, moins si la case est étroite.
+- S'il y a d'autres branches à cette hauteur, « +3 › » le dit en haut de l'arbre : fais-le glisser de côté, ou touche ce signe. La
+  liste ne bouge pas.
+- Pendant une recherche, l'arbre laisse sa place aux résultats, chacun avec son rond.
 - Toucher la ligne d'une PR passée déplie ses commits ; la toucher de nouveau les range.
 
 Depuis un terminal :
@@ -218,6 +221,9 @@ Quand l'agent travaille et que la saisie est vide, le bouton d'envoi devient « 
 Échap dans le terminal de Claude Code : le tour en cours s'arrête, la conversation reste. Si l'agent attend ses
 sous-agents, ce sont eux qui s'arrêtent.
 
+Un panneau ouvert à côté de sa conversation (un plan à commenter, par exemple) ne gêne ni l'arrêt, ni un message, ni un changement de
+modèle. Seul un commentaire que tu y as commencé retient la page : il se perdrait, et elle te le dit.
+
 ```bash
 atboard interrompre tri-de-la-liste
 ```
@@ -241,6 +247,15 @@ elle se ferme seule ; la carte dit « En veille », garde la question qui l'atte
 D'ici là, elle ne se suit plus dans l'app Claude. Reste ouverte celle qui travaille, attend une réponse à choix ou une autorisation,
 a un brouillon dans sa saisie, ou a laissé tourner un programme. La durée se règle : `[machine] veille`, en heures (`0` : jamais).
 `atboard veille` montre lesquelles se fermeraient maintenant.
+
+**La mettre en veille toi-même**, sans attendre : dans « Détails », « Mettre en veille ». Si l'agent travaille, le bouton dit « Arrêter et
+mettre en veille » : son tour s'arrête d'abord. Un message arrêté avant d'avoir été lu revient dans ta saisie. Rien ne se perd sans le dire :
+un brouillon dans son terminal ou une demande ouverte l'empêche, et un programme qu'il a laissé tourner est nommé avant d'être arrêté.
+
+```bash
+atboard endormir tri-de-la-liste         # l'arrête s'il travaille, puis ferme sa session
+atboard endormir tri-de-la-liste --oui   # même si un programme qu'il a lancé s'arrête avec elle
+```
 
 ## Changer de compte en cours de route
 
@@ -284,8 +299,8 @@ réglé à `capacite = 0` n'a pas de serveur : la page ne propose alors rien.
 
 ## La PR, la CI, la fusion
 
-Quand le travail demande une PR, l'agent pousse sa branche et l'ouvre en brouillon. Quand il a fini, il la passe prête (`gh pr ready`) et attend la
-CI (`atboard pr-attendre`). La carte suit les étapes : d'abord Agent et Commits, puis la PR ; une fois celle-ci prête, CI,
+Quand le travail demande une PR, l'agent pousse sa branche et l'ouvre en brouillon. Quand il a fini, tu l'essaies et tu la valides ; sa CI
+passe alors, puis tu fusionnes. La carte suit les étapes : d'abord Agent et Commits, puis Essai ; une fois la PR prête, CI,
 Relecture, Fusion (et Aperçu, si un module de ton projet en fournit un).
 
 **La CI.** Nomme le contrôle de ta CI dans `[pr] ci_requise` : tant qu'il n'a pas réussi, la PR n'est pas verte. Sans
@@ -294,6 +309,29 @@ ce réglage, une PR prête qui n'a encore aucun contrôle passe pour verte.
 Une CI se paie en temps de calcul : une fois par version d'une PR prête, puis une fois sur `main`, suffit. Dans GitHub Actions, limite
 `push` à `branches: [main]` (sinon chaque poussée sur une PR la lance deux fois) et saute les brouillons
 (`if: github.event_name == 'push' || !github.event.pull_request.draft`).
+
+**Essayer avant la CI.** Tu essaies, tu valides, la CI passe une fois, tu fusionnes. Une version que tu fais reprendre ne coûte alors
+aucune CI. C'est l'ordre ordinaire, sans rien régler ; sans CI, ou si la tienne tourne aussi sur les brouillons, rien n'attend et tu fusionnes
+aussitôt. Pour t'en passer : `[pr] validation = false` ([docs/reglages.md](docs/reglages.md)) ; l'agent passe alors sa PR prête lui-même
+dès qu'il a fini (`gh pr ready`) et attend sa CI (`atboard pr-attendre`).
+
+1. L'agent laisse sa PR en brouillon et te dit quoi regarder. Quand il a fini son tour, que tout est commité et poussé, la carte dit
+   « À essayer », passe devant, et Discord sonne une fois pour cette version.
+2. Il manque quelque chose : écris-le. Tu peux aussi demander une relecture dès maintenant, onglet « Points » : ses corrections se feront
+   avant la CI.
+3. C'est bon : « Valider ». La fiche redit de quelle version il s'agit, et refuse si l'agent a poussé depuis. La PR passe en prête, et sa CI
+   part si le projet en a une. En commande : `atboard valider 12` montre la version à essayer, `atboard valider 12 <commit>` la valide.
+4. CI verte : « Fusionner », comme toujours. L'aperçu que tu as ouvert avant de valider ne se conseille plus ; l'accord d'un risque élevé,
+   lui, reste exigé.
+
+Après ta validation :
+
+| Ce qui arrive | Ce que devient la PR |
+| --- | --- |
+| la CI échoue | l'agent en est averti une fois et corrige sur la PR prête ; elle ne revient à toi que si le code du site change |
+| tu demandes un changement | elle revient en brouillon juste avant que l'agent le pousse : aucune CI ne part, et tu l'essaies de nouveau. Si le dépôt garde son propre crochet `pre-push`, elle y revient quelques minutes après |
+| tu poses une question | rien : l'agent répond, la PR reste prête |
+| `main` a avancé, avec ou sans conflit | elle reste prête : reprendre `main` ne demande pas de nouvelle validation |
 
 **Le risque.** Si ta CI pose une étiquette `risque:faible`, `risque:moyen` ou `risque:eleve` (`[pr] risque_etiquete`),
 la carte la montre et la fusion l'attend. Sinon toute PR vaut `[pr] risque_defaut`.
@@ -306,10 +344,12 @@ la relecture et le risque, puis revérifie tout sur GitHub à l'instant. Elle re
 - la CI n'est pas verte ;
 - le niveau de risque est inconnu ;
 - ton accord explicite manque : risque élevé, ou risque moyen pour ce que l'aperçu ne montre pas
-  (`[pr] hors_apercu`). Le bouton devient alors « Donner mon accord et fusionner » ;
-- le code du site change (`[pr] site`) dans une PR qui n'est pas de risque faible, un aperçu est proposé, et tu ne
-  l'as pas ouvert. Le bouton dit alors ce que tu attestes : « Rendu vérifié, fusionner ». L'agent peut déclarer que
-  rien ne se voit (`atboard se-voit non "<raison>"`) : l'aperçu n'est alors plus exigé, et la fiche montre sa raison.
+  (`[pr] hors_apercu`). Le bouton devient alors « Donner mon accord et fusionner ».
+
+**L'aperçu se conseille, il ne s'exige pas.** Quand le code du site change (`[pr] site`) et que tu n'as pas ouvert l'aperçu de cette
+version, la carte dit « Aperçu : Conseillé » et la fiche « Changements visibles : regarde l'aperçu », avec « Voir ». « Valider » et
+« Fusionner » restent à côté, en un toucher. L'agent peut déclarer que rien ne se voit (`atboard se-voit non "<raison>"`) : rien n'est alors
+conseillé, et la fiche montre sa raison.
 
 Des points bloquants dans une relecture de cette version n'empêchent pas : le bouton dit « Fusionner malgré 2 points bloquants », et
 ils restent dans les [points ouverts](#les-points-ouverts).
@@ -318,8 +358,16 @@ La fusion écrase la branche en **un** commit sur `main` (`gh pr merge --squash`
 suit `main`, la conversation de la tâche se ferme, et le ménage de la nuit retire son worktree. Pour garder sur `main` les commits de la
 branche : `[pr] fusion`.
 
+**Un conflit avec `main`** se voit sur la carte dès qu'une autre PR le provoque : « Fusionner » n'y est plus, et l'onglet « Points » nomme
+les fichiers en cause. S'il n'apparaît qu'au moment de fusionner, rien ne part, et la fiche propose « Faire régler par l'agent » : le
+message part alors, et seulement alors.
+
 L'aperçu d'un commit n'existe que si un module de ton projet le fournit ([docs/modules.md](docs/modules.md)) : sans
-lui, rien n'en dépend. Si ce module en sert plusieurs, « Voir » dit avant le clic si la version est prête, en construction,
+lui, rien n'en dépend. Pendant qu'il se prépare, la carte « Aperçu » dit l'étape, le temps passé et celui que cela prend d'habitude, et
+le reste de la page continue. Si tu n'as rien touché depuis « Voir », il s'ouvre dès qu'il est prêt ; sinon un avis reste en haut de la page,
+même si tu l'as quittée entre-temps, avec « Ouvrir ». Une préparation bien plus longue que d'habitude le dit, et propose « Recommencer ».
+
+Si ce module en sert plusieurs, « Voir » dit avant le clic si la version est prête, en construction,
 construite ou à construire, et la case « Aperçus » liste les versions ouvertes : la croix en ferme une. Un agent ouvre la même
 version que toi :
 
@@ -394,6 +442,9 @@ Une relecture ne part jamais seule : elle se demande. Trois façons :
 - `atboard relire <N° de PR> [--avec codex|<compte>]` ;
 - sur GitHub, l'étiquette `relire:<relecteur>` (à créer une fois à la main dans le dépôt).
 
+Une seule relecture tourne à la fois, dans son propre service : les autres attendent leur tour, et le suivi des PR continue pendant ce temps.
+Si la machine redémarre, elle reprend au tour suivant ; interrompue deux fois, elle s'arrête et te le dit.
+
 Un relecteur est l'un de tes comptes, quel que soit son connecteur (`codex` : le compte ChatGPT de `~/.codex`). Il relit en lecture seule, dans un
 worktree à part, trente minutes au plus. Il écrit **un** commentaire sur la PR, mis à jour à chaque tour, et pose
 l'étiquette `relecture:ok` ou `relecture:bloquant`. Ses points sont numérotés (R1, R2…) et classés : bloquant,
@@ -415,8 +466,8 @@ remise à zéro. Ton projet ajoute ses propres consignes de relecture par `[rele
 ## Organiser la page
 
 La page est une grille, sur toute la largeur de l'écran : quatre colonnes sur un téléphone, huit sur une tablette, douze sur un
-ordinateur. La bande des visualisations, `main`, Atboard, l'aperçu, les tâches en cours et l'historique y ont leur case, et sur un
-ordinateur l'arbre a la sienne. Une petite (P) prend une colonne, une moyenne (M) deux, une grande (G) quatre, une très grande (XL)
+ordinateur. La bande des visualisations, `main`, Atboard, l'aperçu, les tâches en cours et l'historique, avec son arbre, y ont leur
+case. Une petite (P) prend une colonne, une moyenne (M) deux, une grande (G) quatre, une très grande (XL)
 huit, et XXL toute la largeur ; sa hauteur suit ce qu'elle montre.
 
 « Réglages », « Comptes », puis « Organiser », en bas :
@@ -460,10 +511,28 @@ l'autre déroulent le graphique en grand et ce qui tourne. La courbe se remplit 
 La dernière case, « + », ajoute une visualisation, en change l'ordre ou en retire une. Pour chaque compte : ses sessions, ses limites en jauges,
 sa consommation des quatorze derniers jours. Pour la machine : son état du moment, sa charge. Ce choix est gardé dans ce navigateur.
 
+### Les seuils de dépense
+
+Une tâche peut coûter cher avec ses sous-agents sans que tu le voies. « Réglages », « Utilisation » porte deux seuils, les mêmes
+pour chaque tâche, en dollars d'équivalent API. À côté, ce qu'ont coûté tes tâches récentes aide à les choisir.
+
+- L'**alerte** (50 $ au départ) te prévient une fois : la carte, la fiche, et Discord s'il est réglé. L'agent continue.
+- L'**arrêt** (éteint au départ) coupe l'agent et ses sous-agents. Sa conversation reste ouverte et ses fichiers ne bougent pas. La
+  carte dit « Arrêté : seuil atteint », avec le montant, et la tâche compte parmi ce qui t'attend.
+
+Pour la suite, « Continuer » accorde une tranche de plus, égale au seuil d'arrêt : arrêtée à 104 $ pour un seuil de 100 $, elle
+s'arrêtera de nouveau vers 204 $. Lui écrire vaut accord aussi, et la page le dit au-dessus de la saisie. Ni l'outil ni un autre
+agent ne la relancent. Relever l'arrêt ou l'éteindre lève ceux qui sont en cours, sans relancer les agents.
+
+Un champ vide est éteint. La page dit d'où vient chaque valeur (réglée ici, fichier de réglages, défaut) et y revient d'un geste. Le
+relevé passe toutes les deux minutes : un arrêt peut venir un peu après le seuil. S'il n'a pas pris, la carte le dit et il se retente
+au relevé suivant. Un agent qui attend une autorisation ou une réponse ne dépense rien : on n'y touche pas, il s'arrête ensuite.
+Les seuils ne s'appliquent pas à un modèle sans prix connu, et une session ouverte depuis l'app Claude n'est jamais arrêtée.
+
 ## Mesurer ce que ton projet consomme
 
-Le Lab est facultatif : `[lab] actif = true` dans les réglages de l'installation, puis le service de la page redémarre. Le propriétaire
-voit alors une fiole à côté des réglages.
+Le Lab est facultatif : « Réglages », « Projets » l'allume, ou `[lab] actif = true` dans les réglages de l'installation, puis le service de
+la page redémarre. Le propriétaire voit alors une fiole à côté des réglages.
 
 1. Choisis quoi mesurer (l'app, ou un programme déclaré dans les réglages) et comment : au repos, pendant que tu t'en sers, au chargement.
 2. « Lancer ». Pour l'app, ouvre-la sur l'appareil à mesurer et touche « Commencer » dans son bandeau ; « Arrêter » coupe à tout moment.
@@ -475,7 +544,15 @@ Pour garder le dernier relevé sous les yeux : le « + » de la bande du haut, �
 « Mieux » et « moins bien » ne se disent que si l'écart dépasse le bruit de la mesure. Une mesure que ton navigateur ne donne pas est
 « absente », avec la raison.
 
-Un agent s'en sert par `atboard lab`, avant et après son travail. Le guide, avec ce qu'il faut ajouter à ton app : [docs/lab.md](docs/lab.md).
+Un agent peut demander à mesurer sa version avant de te la rendre. Sa demande se voit en tête de page et dans la fenêtre du Lab :
+
+1. Sur l'appareil à mesurer, « Ouvrir » mène à la bonne version (main, ou celle de la tâche), comme « Voir ». « Commencer » lance la suite, trois
+   minutes au plus : pose l'appareil et n'y touche plus. « La suivante » mène à la demande d'après.
+2. « Cet appareil est prêt à mesurer », dans la même fenêtre, évite ces touchers pendant une heure : les demandes s'enchaînent, d'une version à
+   l'autre, tant que l'app reste à l'écran. « Arrêter », dans le bandeau ou dans la fenêtre, y met fin.
+3. L'agent lit le verdict, et te le rapporte. « Retirer » efface une demande dont tu ne veux pas.
+
+Un agent s'en sert par `atboard lab`. Le guide, avec ce qu'il faut ajouter à ton app : [docs/lab.md](docs/lab.md).
 
 ## Les projets de la page
 
@@ -490,6 +567,9 @@ naît sans session depuis l'app Claude (`capacite = 0`) : c'est un réglage de s
 
 Avec un compte Claude, Claude Code demande une fois de faire confiance à un dossier : ouvre `claude` dans le dépôt du nouveau projet
 avant sa première tâche.
+
+Au bas du volet, ce qui s'ajuste pour le projet ouvert : essayer et valider une PR avant sa CI, allumer le Lab, et combien de temps un
+appareil reste prêt à mesurer.
 
 « Retirer » arrête ses services et le sort de la page. Son dépôt, ses worktrees et son historique restent, et ses réglages sont
 mis de côté dans `/etc/atboard/retires/` : ajouté de nouveau, le même dépôt retrouve son historique ; un autre n'en hérite jamais. La page ne retire que ce qu'elle a ajouté et montre encore : un projet que tu as réglé à la main, ou qui a maintenant son adresse, se

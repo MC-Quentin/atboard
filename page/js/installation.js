@@ -112,6 +112,7 @@ export const INSTALLATION = {
   ],
   "risque_etiquete": true,
   "toujours_pr": false,
+  "validation": true,
   "acces": {
     "mode": "delegue",
     "connexion": ""

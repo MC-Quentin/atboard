@@ -126,6 +126,13 @@ class CeQuiSeDitAuxAgents(unittest.TestCase):
                 for texte in (lancement.accueil("t"), lancement.contexte("t", "tache/t", None, "/w/t")):
                     self.assertEqual((dit in texte, "Lance toute la suite. " in texte), (voulu, True))
 
+    def test_ni_que_le_proprietaire_valide_le_brouillon(self):
+        """`[pr] validation` : sans le savoir, l'agent passerait sa PR en prête, et sa CI partirait avant l'essai."""
+        for voulu in (True, False):
+            with mock.patch.multiple(reglages, CONSIGNES="Lance toute la suite", VALIDATION=voulu):
+                for texte in (lancement.accueil("t"), lancement.contexte("t", "tache/t", None, "/w/t")):
+                    self.assertEqual(("sans gh pr ready" in texte, "Lance toute la suite. " in texte), (voulu, True))
+
     def test_un_projet_de_plus_prend_les_memes_habitudes(self):
         ici = {"horaires": {"menage": "03:00"}, "taches": {"consignes": "Toujours une PR.", "menage": 5}}
         with mock.patch.object(projets, "_tous", lambda: [(os.path.realpath(reglages.CONFIG), ici)]):

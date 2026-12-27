@@ -27,6 +27,8 @@ l'étiquette `vX.Y.Z` que pose la publication d'une version ; le fichier `VERSIO
 - Des réglages essayés ailleurs que dans `/etc/atboard` ont leur propre mot de passe, leurs sessions et leur propre jeton Discord, à côté d'eux :
   jusqu'ici, ils remplaçaient ceux de l'installation en service qui a le même préfixe, et déconnectaient sa page.
 - `./install.sh` dit chaque étape au moment où il la fait, même vers un fichier ou par `tee` ; sa conclusion est toujours la dernière ligne.
+- `./install.sh --nginx` attend que nginx écoute vraiment sur les ports de la page avant de se dire fini, et redemande le rechargement s'il y a
+  renoncé. Un port resté pris arrête l'installation, qui dit par quel programme et remet l'ancienne configuration.
 - La CI du dépôt installe l'outil pour de vrai sur une machine jetable, l'y fait travailler avec chaque agent seul, le met à jour et le retire.
 - Le serveur qui permet d'ouvrir une session depuis l'app Claude se garde ou s'éteint, compte par compte : « Réglages », « Comptes »,
   « Sessions depuis l'app Claude ». Oui par défaut, comme avant. Éteint, il le reste après un redémarrage, une réinstallation ou une mise à
@@ -44,6 +46,50 @@ l'étiquette `vX.Y.Z` que pose la publication d'une version ; le fichier `VERSIO
 - `atboard lourd <commande>` fait passer un build ou des tests à son tour, sans script à écrire : `atboard lourd npm test`.
 - La page reconnaît les builds, les tests, les types et le lint d'autres langages que JavaScript (pytest, cargo, go, make, maven, gradle,
   dotnet…) ; `[machine] programmes` y ajoute ceux du projet.
+- **Une PR s'essaie avant sa CI : le comportement change sur toutes les installations, sans rien régler.** L'agent ne passe plus sa PR en prête :
+  il la laisse en brouillon, la carte dit « À essayer », et « Valider » passe en prête la version que tu as vue. Sa CI part alors, une fois ; «
+  Fusionner » reste ton second geste. Un changement demandé ensuite remet la PR en brouillon ; une question, un conflit avec `main` ou une CI à
+  corriger, non. En commande : `atboard valider`. Les brouillons déjà finis se proposent dès la mise à jour, sans faire sonner Discord. Dans la
+  page, une PR à valider ou à fusionner passe devant et se compte « t'attend ». Un projet sans CI, ou dont la CI tourne aussi sur les brouillons,
+  n'attend rien de plus. Rien n'est à relancer : l'outil met à jour le crochet `pre-push` qu'il a posé, et laisse le tien. Pour retrouver l'ordre
+  d'avant : `[pr] validation = false`.
+- **Regarder l'aperçu se conseille et ne s'exige plus, sur toutes les installations.** Une PR qui change ce qui se voit se fusionne sans l'avoir
+  ouvert : la page écrit « Changements visibles : regarde l'aperçu », avec « Voir », et « Fusionner » reste à côté. Elle est donc comptée
+  prête, et `/traitements.json` y ajoute `conseil`. Restent exigés : la CI verte, la version exacte, l'accord d'un risque élevé.
+- Discord et le bilan du soir jugent la CI comme la page : ni « réussie » avant que les tests aient commencé, ni « en échec » pour un
+  passage annulé puis relancé.
+- Une relecture demandée tourne dans son propre service, une à la fois : le suivi des PR ne l'attend plus. Une demande coupée par un
+  redémarrage reprend seule, sans se jouer deux fois.
+- Un panneau ouvert par Claude Code à côté de la conversation (un plan à commenter) ne bloque plus rien : écrire, changer de modèle, arrêter
+  et mettre en veille marchent pendant qu'il est ouvert. Les vraies demandes sont reconnues comme avant, et arrêter un agent dont la saisie
+  a un brouillon ne répond plus « l'agent ne travaille plus ».
+- « Mettre en veille », dans « Détails », et `atboard endormir` : l'agent s'arrête s'il travaille, puis sa session se ferme et rend sa mémoire ;
+  un message la rouvre là où elle en était. Un brouillon ou une demande ouverte l'empêche, un programme laissé en route se confirme.
+- Sur une carte, un agent qui a fini son tour est « Disponible », et non plus « En pause », qui se confondait avec « En veille ».
+- Pendant qu'un aperçu se prépare, les PR, la CI et les agents se relisent comme d'habitude : la page ne paraît plus figée. La carte dit le
+  temps que cela prend d'ordinaire, signale une préparation bien trop longue, et un avis prévient quand c'est prêt. L'aperçu ne s'ouvre seul
+  que si tu n'as rien touché depuis « Voir » ; retoucher « Voir » ou quitter la page ne relance ni ne perd rien.
+- Un conflit avec `main` se voit sur la carte dès qu'une fusion le provoque, avec les fichiers en cause. Découvert au moment de fusionner, il se
+  dit en français et se confie à l'agent sur place. Les autres refus de GitHub se disent en français aussi.
+- Après une fusion, l'état des autres PR ouvertes se relit toutes les quelques secondes jusqu'à ce que GitHub le connaisse, deux minutes au plus.
+- **Deux seuils de dépense par tâche, sous-agents compris.** L'alerte te prévient et l'agent continue ; l'arrêt coupe l'agent et ses
+  sous-agents, et attend ta décision. **L'alerte est allumée partout, à 50 $ d'équivalent API** ; l'arrêt est éteint. Ils se règlent dans la
+  page (« Réglages », « Utilisation »), ou dans `[seuils]`. Les tâches déjà au-dessus à l'installation de cette version n'envoient rien. Une
+  tâche arrêtée compte parmi ce qui t'attend : « Continuer », ou un message de toi, lui accorde une tranche de plus.
+- Un réglage peut s'ajuster dans la page : sa valeur passe avant le fichier de réglages, sans rien réinstaller, et un geste revient à
+  celle du fichier ou au défaut. Ces deux seuils, dans « Utilisation » ; dans « Projets », la validation d'une PR avant sa CI, le Lab
+  (allumé ou non, sans redémarrer) et le temps qu'un appareil y reste prêt à mesurer.
+- Sur un ordinateur, l'arbre des branches revient à gauche de l'historique, dans la même case, comme sur une tablette et un téléphone.
+  Il prend la largeur qu'il lui faut, un tiers de la page au plus, puis glisse de côté ; l'historique occupe les deux tiers à côté des
+  tâches. Agrandir l'arbre dans « Organiser » envoyait la liste dessous : un rangement gardé se corrige seul, sans rien réinitialiser.
+- Lab : un agent mesure sa propre version. Lancé dans le worktree d'une tâche, `atboard lab mesurer app` vise le commit de cette tâche, prépare
+  son aperçu, et ne se propose qu'au navigateur qui le regarde ; `--main` vise main. Un commit pas poussé est refusé, avec quoi faire.
+- Lab : `atboard lab suite` joue plusieurs scénarios courts en une demande et un accord, trois minutes au plus par version ; `--comparer` la joue
+  sur main et sur la tâche, sur le même appareil, et rend le verdict. `[lab] suite` choisit les scénarios, un module y ajoute les siens
+  (`suite=True`).
+- Lab : les demandes des agents font la queue au lieu d'être refusées. Elles se voient en tête de page ; « Ouvrir » mène l'appareil à la bonne
+  version. « Cet appareil est prêt à mesurer » les enchaîne pendant une heure (`[lab] accord`) sans autre toucher. Allumé, le Lab est dit aux
+  agents dans la consigne de chaque tâche. Une app déjà branchée n'a rien à changer.
 
 ## 0.6.0 — 2026-12-25
 
@@ -83,6 +129,9 @@ l'étiquette `vX.Y.Z` que pose la publication d'une version ; le fichier `VERSIO
 - Les comptes et la machine tiennent dans une bande qui défile de côté, avec une dernière case « + » : elle ajoute une visualisation, en
   change l'ordre ou en retire une. Neuves : la charge de la machine sur 24 heures (processeur et mémoire), les limites d'un compte en jauges, sa
   consommation des quatorze derniers jours. « Organiser » place la bande entière ; un ordre donné aux anciens carrés est à refaire dans le « + ».
+
+## 0.3.5 — 2026-12-24
+
 - Un projet, une adresse, une page : le nom du projet, dans l'en-tête, n'est plus un menu. Une page ne propose ni ne liste un projet qui a
   sa propre adresse, même avec une session ; `?projet=` répond la même chose qu'il existe ou non. Un projet montré dans la page d'un autre
   (`[page] chez`) s'ouvre depuis « Réglages », « Projets ».

@@ -33,6 +33,7 @@ class Depot(unittest.TestCase):
         for nom, valeur in (("MAIN", self.ici), ("STATE", tmp.name), ("CAPTURES", f"{tmp.name}/captures")):
             self.remplacer(reglages, nom, valeur)
         self.remplacer(rendu, "DECLARATIONS", f"{tmp.name}/rendu-declare.json")
+        self.remplacer(rendu, "OUVERTS", f"{tmp.name}/apercus-ouverts.json")
         self.remplacer(cache, "cached", lambda cle, duree, calcul: calcul())
         self.remplacer(depot, "worktrees", lambda: [{"nom": "t", "branche": "tache/t", "chemin": self.ici}])
         self.git("init", "-q", "-b", "main")
@@ -109,9 +110,11 @@ class EnMots(Depot):
         rendu.declarer(self.commit({"app/src/b.ts": "g(2);\n"}), RAISON)
         self.assertEqual(dire("moyen"), ["accord explicite"])
         self.commit({"app/src/b.ts": "g(3);\n"})
-        self.assertEqual(dire("moyen"), ["aperçu à regarder", "accord explicite"])
+        self.assertEqual(dire("moyen"), ["aperçu conseillé", "accord explicite"])
         with mock.patch.object(github, "fetch_pr_head", side_effect=subprocess.TimeoutExpired("git", 1)), mock.patch.object(commun, "dire"):
-            self.assertEqual(dire("eleve"), ["aperçu à regarder", "accord explicite"])  # git muet : rien n'est dispensé
+            self.assertEqual(dire("eleve"), ["aperçu conseillé", "accord explicite"])  # git muet : rien n'est dispensé
+        commun.ecrire_json(rendu.OUVERTS, {self.git("rev-parse", "HEAD"): 1})
+        self.assertEqual(dire("moyen"), ["accord explicite"])  # ouvert : il ne se conseille plus
 
 
 class Declaration(Depot):
@@ -274,8 +277,8 @@ class SansApercu(Depot):
     def test_le_jour_ou_un_module_sait_servir_un_commit(self):
         tete = self.commit({"app/src/b.ts": "g(2);\n"})
         capable(self, "apercu")
-        self.assertEqual(rendu.a_faire(self.vue(tete)), ["aperçu à regarder"])
-        self.assertIn("demandé au propriétaire", attendre.dire_rendu(self.vue(tete)))
+        self.assertEqual(rendu.a_faire(self.vue(tete)), ["aperçu conseillé"])
+        self.assertIn("conseillé au propriétaire", attendre.dire_rendu(self.vue(tete)))
 
 
 if __name__ == "__main__":

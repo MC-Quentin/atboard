@@ -1,14 +1,15 @@
-// L'historique : ses lignes et l'arbre des branches, une PR mise en avant, le repère collé en haut, la recherche.
+// L'historique : l'arbre des branches et ses lignes, une PR mise en avant, le repère collé en haut, la recherche.
 import { $, esc, num, toast } from './base.js';
 import { apercus, isPreviewed } from './branches.js';
 import { coutTexte } from './conso.js';
 import { D } from './etat.js';
 import { closeSheet } from './fiche.js';
+import { emplacement } from './grille.js';
 import { ICON } from './icones.js';
 import { BRANCHE } from './reglages.js';
 import { lastSeen } from './reseau.js';
 import { cap, dayKey, dayLabel, dayMonth, hhmm, parseSubj, plural, short, titleOf } from './textes.js';
-import { computeLayout, DAY, dessiner, etaler, graphWidth, nodeSvg, PAD, PLI, ROW, TRAIT, traitHtml, X } from './trace.js';
+import { computeLayout, DAY, dessiner, graphWidth, nodeSvg, PAD, PLI, ROW, TRAIT, traitHtml, X } from './trace.js';
 
 export let L = null; // l'arbre calculé (trace.js)
 let rendered = 0, graphSig = '', query = '';
@@ -36,10 +37,10 @@ function rowTags(r, flat) {
 const enTete = (c) => (L.heads.get(c.s) || []).some((b) => b.type === 'active') || c.s === D.main.locale;
 const estHors = (c) => !!mise && !mise.set.has(c.s);
 
-function rowHtml(r, i, flat) { // `flat` : un résultat de recherche, qui porte son rond quand l'arbre n'est pas là pour le montrer
+function rowHtml(r, i, flat) { // `flat` : un résultat de recherche, qui porte son rond ; ailleurs, il est dans l'arbre
   const c = r.c, sj = parseSubj(c.m), head = enTete(c);
   const kind = [sj.type, sj.scope].filter(Boolean).join(' · ');
-  const svg = flat && !aPart() ? `<svg width="${PAD * 2}" height="${ROW}" aria-hidden="true">${nodeSvg(r, PAD, ROW / 2, head, apercuDans(c.s))}</svg>` : '';
+  const svg = flat ? `<svg width="${PAD * 2}" height="${ROW}" aria-hidden="true">${nodeSvg(r, PAD, ROW / 2, head, apercuDans(c.s))}</svg>` : '';
   const fresh = (lastSeen && c.t > lastSeen ? ' nouveau' : '') + (!flat && estHors(c) ? ' hors' : ''), f = L.fusions.get(c.s), q = f || L.lignes.get(c.s);
   if (q) { // la ligne d'une PR passée ; dans l'arbre, la toucher montre ses commits, la retoucher les range
     const cle = 'pr:' + num(q.numero), pli = !flat && num(q.commits) > 0, quoi = `#${num(q.numero)} ${f ? `fusionnée<span class="dans"> dans ${BRANCHE}</span>` : q.etat === 'MERGED' ? 'fusionnée' : 'fermée'}`;
@@ -56,7 +57,9 @@ export function renderGraph(force) {
   const sig = D.commits.length + ':' + (D.commits[0] || {}).s + ':' + D.main.locale + ':' + (D.livraisons || []).map((x) => x.composant + x.version + x.sha).join(',') + ':' + (D.passees || []).map((q) => q.numero + q.tete + (q.jetons ? coutTexte(q.jetons) : '')).join(',') +
     ':' + D.branches.map((b) => b.nom + b.tete + b.type).join(',') +
     ':' + apercus().filter((x) => x.etat === 'pret').map((x) => x.sha).join(',');
-  compter();
+  const fresh = lastSeen ? D.commits.filter((c) => c.t > lastSeen).length : 0, first = D.commits[D.commits.length - 1];
+  $('#hist-count').innerHTML = [fresh ? `<span class="new">${fresh > 1 ? `${fresh} nouveaux` : '1 nouveau'}</span>` : '',
+    first ? `${D.commits.length.toLocaleString('fr-FR')} commits depuis le ${new Date(first.t * 1000).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}` : ''].filter(Boolean).join(' · ');
   if (sig === graphSig && !force) return;
   graphSig = sig;
   L = computeLayout(!query && !mise);
@@ -68,18 +71,8 @@ export function renderGraph(force) {
   drawGraph(Math.max(160, rendered));
 }
 
-function compter() { // combien de commits : dans la tête de l'arbre quand il a la sienne
-  const fresh = lastSeen ? D.commits.filter((c) => c.t > lastSeen).length : 0, first = D.commits[D.commits.length - 1];
-  const neufs = fresh ? `<span class="new">${fresh > 1 ? `${fresh} nouveaux` : '1 nouveau'}</span>` : '';
-  const depuis = first ? `${D.commits.length.toLocaleString('fr-FR')} commits depuis le ${new Date(first.t * 1000).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}` : '';
-  $('#arbre-count').textContent = depuis;
-  $('#hist-count').innerHTML = [neufs, aPart() ? '' : depuis].filter(Boolean).join(' · ');
-}
-
 function drawGraph(n = 160) {
   if (L.plie !== (!query && !mise)) L = computeLayout(!query && !mise); // la recherche et une mise en avant lisent l'arbre entier
-  etaler(aPart() ? $('#arbre').clientWidth : 0);
-  meneur = null;
   viser(null);
   $('#graph').style.minHeight = '';
   $('#graph').innerHTML = $('#arbre .dessin').innerHTML = '';
@@ -174,10 +167,7 @@ function caler(ancre) { // d'un dessin de l'arbre au suivant, la ligne touchée 
   const el = ancre && document.querySelector(`#graph .row[data-i="${L.rows.findIndex((r) => r.c.s === ancre.s)}"]`);
   if (!el) return false;
   const v = vue(), manque = v.scrollTop + el.getBoundingClientRect().top - ancre.y - (v.scrollHeight - (caseDe() ? v.clientHeight : window.innerHeight));
-  if (manque > 0) { // l'arbre replié autour d'une PR est court : la page garde de quoi défiler
-    $('#graph').style.minHeight = `${$('#graph').offsetHeight + manque}px`;
-    cadrer();
-  }
+  if (manque > 0) $('#graph').style.minHeight = `${$('#graph').offsetHeight + manque}px`; // l'arbre replié autour d'une PR est court : la page garde de quoi défiler
   v.scrollBy(0, el.getBoundingClientRect().top - ancre.y);
   if (ancre.clavier) el.focus({ preventScroll: true });
   return true;
@@ -227,48 +217,23 @@ export function unfold(range) {
 }
 const rowTop = (r) => { const el = document.querySelector(`.row[data-i="${L.rows.indexOf(r)}"]`); return el ? el.getBoundingClientRect().top : 0; };
 
-// ── L'arbre, à côté de sa liste ou dans sa case ───────────────────────────────────────────────
-// Sur un ordinateur, l'arbre a sa case (grille.js) et la liste la sienne : mêmes hauteurs, un seul défilement. Ailleurs la place
-// manque : il tient devant la marge gauche des lignes. Sur un téléphone, quatre branches au plus, main comprise ; sur une tablette,
-// toutes, tant que la liste garde la moitié de la case. Le reste se fait glisser : c'est l'arbre entier qui défile, d'un seul tenant.
-const VOIES = 4;
-const auTelephone = () => $('#grille').dataset.ecran === 'telephone';
-const aPart = () => !$('#frise').contains($('#colonne'));
+// ── La colonne de l'arbre ─────────────────────────────────────────────────────────────────────
+// L'arbre tient devant la marge gauche des lignes, aussi large qu'il lui faut, et jamais plus que sa part : sur un téléphone, quatre
+// branches, main comprise ; sur une tablette, la moitié de la case ; sur un ordinateur, un emplacement de la grille, tant que la liste
+// garde de quoi lire un titre. Le reste se fait glisser : c'est la colonne qui défile, l'arbre entier d'un seul tenant.
+const VOIES = 4, TITRE = 320; // partout, au moins VOIES branches ; TITRE : ce que la liste garde sur un ordinateur, en pixels
 let cadre = 0;
-
-export function logerArbre(ou) { // ou : le corps de sa case, ou rien
-  const colonne = $('#colonne'), la = ou || $('#frise');
-  if (colonne.parentNode === la) return;
-  la.prepend(colonne);
-  if (ou) $('.tete', colonne).append($('#cote')); else $('#mise').after($('#cote'));
-  $('.hist').classList.toggle('seule', !!ou);
-  if (!L) return;
-  compter();
-  drawGraph(Math.max(160, rendered));
-}
 
 function cadrer() {
   if (!L) return;
-  const arbre = $('#arbre'), liste = $('.defile'), dessin = $('#arbre .dessin'), large = aPart(), entier = query && !large ? 0 : graphWidth();
-  cadre = large ? arbre.clientWidth : Math.min(entier, auTelephone() ? graphWidth(VOIES) : Math.max(graphWidth(VOIES), Math.round($('.hist').clientWidth / 2)));
-  $('.hist').style.setProperty('--arbre', `${large ? 10 : cadre}px`); // la marge des lignes ; à part, celle de leur titre
+  const large = $('.hist').clientWidth, entier = query ? 0 : graphWidth();
+  const part = { telephone: 0, tablette: Math.round(large / 2) }[$('#grille').dataset.ecran] ?? Math.min(emplacement(), large - TITRE);
+  cadre = Math.min(entier, Math.max(graphWidth(VOIES), part));
+  $('.hist').style.setProperty('--arbre', `${cadre}px`);
   $('#frise').style.setProperty('--haut', `${bas}px`);
-  dessin.style.width = `${entier}px`;
-  dessin.style.marginTop = large ? `${$('#mise').offsetHeight}px` : ''; // la PR mise en avant pousse la liste d'autant
-  dessin.style.height = large ? `${liste.scrollHeight - liste.clientHeight + arbre.clientHeight - $('#mise').offsetHeight}px` : ''; // les deux finissent ensemble
-  $('#grille').style.setProperty('--tete', `${$('.hist .tete').offsetHeight}px`); // les titres des trois colonnes, sur une ligne
-  $('#grille').style.setProperty('--titre', `${$('.hist h2').offsetTop}px`);
-  accorder();
+  $('#arbre .dessin').style.width = `${entier}px`;
+  $('#grille').style.setProperty('--titre', `${$('.hist h2').offsetTop}px`); // celui des tâches se met sur la même ligne (grille.css)
 }
-
-// Un seul défilement pour deux cases : celle qu'on touche mène, l'autre suit.
-let meneur = null;
-function accorder() {
-  if (!aPart()) return;
-  const arbre = $('#arbre'), liste = $('.defile'), [de, vers] = meneur === arbre ? [arbre, liste] : [liste, arbre];
-  if (Math.abs(de.scrollTop - vers.scrollTop) >= 1) vers.scrollTop = de.scrollTop;
-}
-for (const el of [$('#arbre'), $('.defile')]) for (const geste of ['wheel', 'touchstart', 'pointerdown', 'keydown', 'focusin']) el.addEventListener(geste, () => { meneur = el; }, { passive: true });
 
 function montrerVoie(i) { // la branche mise en avant entre dans le cadre ; déjà vue, rien ne bouge
   const el = $('#arbre'), x = X(i);
@@ -286,8 +251,8 @@ function direCote() {
   }
   const nombre = (f) => [...voies].filter((i) => f(X(i))).length;
   const droite = nombre((a) => a > x + cadre - 4), gauche = nombre((a) => a < x + 4), el = $('#cote'), n = droite || gauche;
-  $('#colonne').classList.toggle('a-droite', !!droite);
-  $('#colonne').classList.toggle('a-gauche', !!gauche);
+  $('#frise').classList.toggle('a-droite', !!droite);
+  $('#frise').classList.toggle('a-gauche', !!gauche);
   if (el.hidden !== !n) el.hidden = !n;
   if (!n || el.dataset.vu === `${droite}:${gauche}`) return;
   el.dataset.vu = `${droite}:${gauche}`;
@@ -296,9 +261,9 @@ function direCote() {
 }
 $('#cote').addEventListener('click', () => { // sans doigt ni pavé tactile : un cadre plus loin, puis retour à main
   const el = $('#arbre'), pas = Math.max(cadre - PAD * 2, PAD);
-  el.scrollTo({ left: $('#colonne').classList.contains('a-droite') ? el.scrollLeft + pas : 0, behavior: 'smooth' });
+  el.scrollTo({ left: $('#frise').classList.contains('a-droite') ? el.scrollLeft + pas : 0, behavior: 'smooth' });
 });
-// Chaque hauteur de l'arbre est celle d'une ligne de la liste : l'y toucher, c'est toucher la ligne ; la survoler, la montrer des deux côtés.
+// L'arbre est devant la marge des lignes, aux mêmes hauteurs : y toucher, c'est toucher la ligne ; la survoler, la montrer entière.
 function ligneA(e) {
   const l = $('#graph').children, y = e.clientY - $('#arbre .dessin').getBoundingClientRect().top;
   let a = 0, b = l.length;
@@ -312,23 +277,16 @@ function viser(el) {
   visee?.classList.remove('visee');
   visee = el;
   el?.classList.add('visee');
-  const bande = $('#arbre .bande');
-  bande.hidden = !el || !aPart();
-  if (el) Object.assign(bande.style, { top: `${el.offsetTop + (aPart() ? $('#mise').offsetHeight : 0)}px`, height: `${el.offsetHeight}px` });
 }
 $('#arbre').addEventListener('click', (e) => { e.stopPropagation(); ligneA(e)?.click(); });
 $('#arbre').addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') viser(ligneA(e)); });
-$('#graph').addEventListener('pointerover', (e) => { if (e.pointerType === 'mouse') viser(e.target.closest('[data-i],[data-pli]')); });
-for (const el of [$('#arbre'), $('#graph')]) el.addEventListener('pointerleave', () => viser(null));
+$('#arbre').addEventListener('pointerleave', () => viser(null));
 
-let largeurs = '';
-const veille = new ResizeObserver(() => { // une case change de largeur, ou la page d'écran : le cadre suit ; l'arbre dans sa case se redessine
-  const vues = [$('.hist').clientWidth, $('#arbre').clientWidth].join(':'), change = aPart() && L && vues !== largeurs;
-  largeurs = vues;
-  if (change) drawGraph(Math.max(160, rendered)); else cadrer();
+const veille = new ResizeObserver(() => { // la case change de largeur, ou la page d'écran : le cadre suit, sans redessiner
+  cadrer();
   repereFrame = repereFrame || requestAnimationFrame(moveRepere);
 });
-for (const el of [$('.hist'), $('.hist .tete'), $('#colonne')]) veille.observe(el);
+for (const el of [$('.hist'), $('.hist .tete')]) veille.observe(el);
 
 function renderRepere() {
   const bar = $('#repere');
@@ -337,7 +295,7 @@ function renderRepere() {
     <${mise.branche ? `button data-branch="${esc(mise.branche)}"` : mise.fusion ? `button data-fiche="${esc(mise.fusion)}"` : 'div'} class="nom"><b>${esc(mise.nom)}</b><span>${esc(mise.titre)}</span><small>${plural(mise.nombre, 'commit')}</small></${mise.branche || mise.fusion ? 'button' : 'div'}>
     <button class="icon-btn" data-act="mise" aria-label="Tout l'historique"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>`;
   repereVu = '';
-  cadrer(); // la PR mise en avant compte dans les hauteurs
+  cadrer();
   moveRepere();
 }
 
@@ -376,7 +334,7 @@ function passagesAt(i) {
 }
 
 // `capture` : ce qui défile dans une case ne remonte pas jusqu'à la fenêtre.
-window.addEventListener('scroll', () => { accorder(); repereFrame = repereFrame || requestAnimationFrame(moveRepere); }, { passive: true, capture: true });
+window.addEventListener('scroll', () => { repereFrame = repereFrame || requestAnimationFrame(moveRepere); }, { passive: true, capture: true });
 window.addEventListener('resize', () => { repereFrame = repereFrame || requestAnimationFrame(moveRepere); });
 
 function haystack(r) {
@@ -391,14 +349,8 @@ function renderSearch() {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   const hits = [];
   L.rows.forEach((r, i) => { if (words.every((w) => haystack(r).includes(w))) hits.push(i); });
-  const vus = hits.slice(0, 300);
-  if (aPart()) { // l'arbre garde de chacun son rond, sur sa branche
-    const dessin = dessiner(0);
-    for (const i of vus) { const r = L.rows[i]; dessin.noeud(r, bas, enTete(r.c), apercuDans(r.c.s)); bas += ROW; }
-    $('#arbre .dessin').innerHTML = dessin.svg(bas);
-  }
   $('#graph').innerHTML = hits.length
-    ? vus.map((i) => rowHtml(L.rows[i], i, true)).join('')
+    ? hits.slice(0, 300).map((i) => rowHtml(L.rows[i], i, true)).join('')
     : '<div class="row" style="cursor:default;padding-left:16px"><span class="empty">Aucun commit</span></div>';
 }
 let qTimer = null;

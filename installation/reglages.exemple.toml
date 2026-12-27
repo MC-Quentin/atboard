@@ -135,8 +135,8 @@ connecteur = "claude"
 
 [taches]
 # Ce que l'outil dit à chaque agent de la façon de livrer (répondre, un commit ou une PR, selon le travail) et d'essayer (les tests de ce
-# qu'il touche, la suite une fois). Écrit ici, ton texte le remplace : « Ouvre la PR en brouillon. Lance toute la suite avant de la passer
-# prête. » Vide : les mots de l'outil. Les règles de ton dépôt (`[projet] regles`) passent toujours avant. Que des PR : `[pr] toujours`.
+# qu'il touche, la suite une fois). Écrit ici, ton texte le remplace : « Ouvre la PR en brouillon. Lance toute la suite avant de dire
+# que tu as fini. » Vide : les mots de l'outil. Les règles de ton dépôt (`[projet] regles`) passent toujours avant. Que des PR : `[pr] toujours`.
 #consignes = ""
 # Après combien de jours de silence la nuit retire une tâche qui n'a rien à livrer. 0 : jamais.
 #menage = 2
@@ -247,13 +247,16 @@ connecteur = "claude"
 # Vrai : du code passe toujours par une PR. « Poser sur main » disparaît de la page, le service le refuse, et les agents n'entendent
 # plus parler d'un commit sans PR. Une question se répond toujours sans commit.
 #toujours = false
+# Vrai : l'agent laisse sa PR en brouillon ; tu l'essaies, tu la valides depuis la page, et sa CI passe alors, une seule fois si elle saute
+# les brouillons (docs/reglages.md). Faux : l'agent la passe en prête dès qu'il a fini, et la CI vérifie avant toi.
+#validation = true
 # Vrai : la CI du projet pose sur chaque PR une étiquette « risque:faible », « risque:moyen » ou « risque:eleve », et la
 # fusion l'attend. Faux : toute PR vaut `risque_defaut`.
 #risque_etiquete = false
 #risque_defaut = "moyen"
 # Ce qui se VOIT dans l'aperçu : une expression régulière sur les chemins des fichiers du site, lue depuis le DÉBUT du
-# chemin (« (app/|packages/) » ; « .*\.css$ » pour une fin). Vide : le projet n'a pas de site. Une fusion n'attend qu'on
-# ait regardé l'aperçu que si la page le propose (`[apercu]`) et que la PR touche à ces chemins.
+# chemin (« (app/|packages/) » ; « .*\.css$ » pour une fin). Vide : le projet n'a pas de site. La page
+# conseille de regarder l'aperçu, si elle en propose un (`[apercu]`), quand la PR touche à ces chemins ; elle ne l'exige jamais.
 #site = ""
 # Parmi eux, ce qui ne change aucun rendu.
 #sans_rendu = '(\.md$|\.(test|spec)\.[cm]?[jt]sx?$|/__tests__/)'
@@ -318,10 +321,18 @@ connecteur = "claude"
 #duree = 15                   # les secondes d'un passage, de 10 à 60
 #passages = 3                 # au plus 9
 #garder = 200                 # les relevés gardés, en plus des références
+#suite = []                   # les scénarios de `atboard lab suite` ; vide : au chargement, au repos, et ceux que tes modules y mettent
+#accord = 60                  # les minutes que dure « Cet appareil est prêt à mesurer », de 5 à 480
 # Ce qui se mesure sur la machine, une table par cible : [lab.cibles.api], genre = "service", unite = "mon-api.service".
 #cibles = {}
 # Ce que le projet ne veut pas dépasser : { "memoire" = 500, "api.repos.processeur" = 5 }.
 #budgets = {}
+
+[seuils]
+# Ce que dépense UNE tâche, sous-agents compris, en dollars entiers d'équivalent API (ce que ses jetons coûteraient par l'API, pas une facture).
+# 0 : éteint. Ils s'ajustent dans la page (Réglages, « Utilisation »), qui passe avant ce fichier.
+#alerte = 50                  # tu es prévenu, l'agent continue
+#arret = 0                    # l'agent s'arrête et attend ta décision ; jamais sous l'alerte
 
 [discord]
 # Facultatif (atboard/discord/README.md) : sans salon ni jeton, rien n'est publié et rien n'échoue.

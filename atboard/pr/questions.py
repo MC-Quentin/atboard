@@ -17,6 +17,7 @@ import time
 from atboard.discord import annonces, api, questions
 from atboard.pr import decider
 
+DITS = {"autorisation": "attend ton autorisation", "seuil": "s'est arrêtée à son seuil de dépense"}  # les autres posent une question
 CLAIRE = 300  # s : une question en clair, au milieu d'un échange, a souvent sa réponse dans la minute ; seule celle qui reste s'annonce
 PRODUCTION = re.compile(r"\b(?:en|la) prod(?:uction)?\b|\bproduction\b|\bd[ée]ploy|\bd[ée]ploie|\bdeploy|\bmise en (?:ligne|service)\b|\blivraison\b|\blivrer\b|\bbascul", re.I)
 
@@ -24,16 +25,18 @@ PRODUCTION = re.compile(r"\b(?:en|la) prod(?:uction)?\b|\bproduction\b|\bd[ée]p
 def _dit(q, conversation_url):
     titre = decider.titre_de(q["tache"])
     autorise = q["genre"] == "autorisation"
-    marque = f"**{titre}** {'attend ton autorisation' if autorise else 'a une question'}"
+    marque = f"**{titre}** {DITS.get(q['genre'], 'a une question')}"
     lignes = [marque + (f" : {q['outil']}" if autorise and q["outil"] else "")]
-    for x in q["questions"] or ([{"question": q["texte"], "plusieurs": False, "choix": []}] if q["texte"] and not autorise else []):
+    for x in q["questions"] or ([{"question": q["texte"], "plusieurs": False, "choix": []}] if q["texte"] and q["genre"] not in DITS else []):
         lignes += ["", f"**{x['question'].strip()}**" + (" (plusieurs réponses possibles)" if x["plusieurs"] else "")]
         lignes += [f"- {c['nom']}" + (f" : {' '.join(c['description'].split())}" if c["description"] else "") for c in x["choix"]]
-    if q["livraison"]:
+    if q["genre"] == "seuil":
+        lignes += ["", q["texte"]]
+    elif q["livraison"]:
         lignes += ["", "Il s'agit d'une mise en production : ton silence ne vaut pas oui, l'agent attend ta réponse."]
     elif PRODUCTION.search(q["texte"] + json.dumps([q["questions"], q["entree"]], ensure_ascii=False)):
         lignes += ["", "Si cela touche à la production : ton silence ne vaut pas oui, l'agent attend ta réponse."]
-    boutons = [("Répondre", decider.lien(q["tache"])), *([("Dans l'app Claude", conversation_url)] if conversation_url else [])]
+    boutons = [("Décider" if q["genre"] == "seuil" else "Répondre", decider.lien(q["tache"])), *([("Dans l'app Claude", conversation_url)] if conversation_url else [])]
     return {"ident": q["ident"], "t": q["t"], "marque": marque, "texte": "\n".join(lignes), "boutons": boutons,
             "rappel": f"Rappel : {marque}, depuis plus d'une heure."}  # fmt: skip
 

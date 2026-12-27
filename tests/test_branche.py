@@ -41,9 +41,10 @@ vu["pose"] = [refus, depot.git("rev-parse", f"{commit}^") == depot.git("rev-pars
 crochets.poser(machine.Machine(sortie=lambda *_: None), crochets.prevoir(machine.Machine())[0])
 vu["pousse"] = [commun.run(["git", "push", "-q", "origin", f"HEAD:{ref}"], cwd=chemin, check=False, quiet=True).returncode for ref in ("trunk", "main", branche)]
 pr = {"state": "OPEN", "isDraft": False, "headRefOid": "x"}
-vu["pr"] = [regles.merge_refusal({**pr, "baseRefName": base}, "y", None, None, [], []) for base in ("main", "trunk")]
+vu["pr"] = [regles.merge_refusal({**pr, "baseRefName": base}, "y", None, [], []) for base in ("main", "trunk")]
 pr = {**pr, "number": 1, "title": "Un ajout", "url": "", "labels": []}
 vu["a_decider"] = [regles.fusionnable({**pr, "baseRefName": base}, "faible") for base in ("main", "trunk")]
+vu["a_essayer"] = [decider.pas_a_essayer({**pr, "isDraft": True, "headRefName": "x", "baseRefName": base}, []) for base in ("main", "trunk")]
 vu["non_pousses"] = decider._non_pousses(branche, None)  # « main », poussée plus haut, a déjà ce commit : ce n'est pas elle qui compte
 vu["conflit"] = annoncer.ligne({**pr, "mergeable": "CONFLICTING"}, None, None)["texte"]
 vu["dit"] = [lancement.accueil("essai"), consignes.PROMPT.format(n=1, titre="", sha="", base="", corps="", projet="", precedentes="", portee="", regles="", branche=reglages.BRANCHE)]
@@ -118,6 +119,7 @@ class Branche(unittest.TestCase):
         self.assertEqual((vu["page"], vu["synchro"], vu["part"], vu["ici"], vu["pose"]), (principale, [0, True], ["tache/essai", True, True], 1, [None, True]))
         self.assertEqual(([code != 0 for code in vu["pousse"]], vu["tetes"]), ([True, False, False], 1))  # elle est gardée ; « main » n'est ici qu'un nom comme un autre
         self.assertEqual([(f"ne vise pas {principale}" in (dit or "")) for dit in vu["pr"]], [True, False])
+        self.assertEqual([(f"ne vise pas {principale}" in dit) for dit in vu["a_essayer"]], [True, False])
         self.assertEqual((vu["a_decider"], vu["non_pousses"], f"En conflit avec {principale}" in vu["conflit"]), ([False, True], 1, True))
         self.assertEqual([(principale in dit, "main" in dit.split()) for dit in vu["dit"]], [(True, False)] * 2)
 
@@ -142,7 +144,7 @@ class Branche(unittest.TestCase):
             cles = {id(x) for n in ast.walk(arbre) for x in ([n.slice] if isinstance(n, ast.Subscript) else n.keys if isinstance(n, ast.Dict) else n.args if isinstance(n, ast.Call) and getattr(n.func, "id", "") == "_lu" else ())}
             docs = {id(n.body[0].value) for n in ast.walk(arbre) if isinstance(n, (ast.Module, ast.FunctionDef, ast.ClassDef)) and n.body and isinstance(n.body[0], ast.Expr)}
             ecrits = [n.value for n in ast.walk(arbre) if isinstance(n, ast.Constant) and isinstance(n.value, str) and id(n) not in cles | docs and (n.value == "main" or "origin/main" in n.value or "heads/main" in n.value)]
-            permis = ("socle/reglages.py", "outil/projets.py", "lab/missions.py")  # sa valeur par défaut ; et `X-Atboard-Vue`, le même pour toute branche
+            permis = ("socle/reglages.py", "outil/projets.py", "lab/visee.py")  # sa valeur par défaut ; et `X-Atboard-Vue`, le même pour toute branche
             self.assertEqual(set(ecrits), {"main"} if chemin.endswith(permis) else set(), chemin)
 
 

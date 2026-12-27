@@ -52,14 +52,14 @@ finir(async () => {
   if (parcours === 'hauteurs') { // le contenu, arrondi aux lignes ; ce qui est de front a la même hauteur, la bande avec, sans jamais la donner
     mesurer('bandeau', 900); mesurer('main', 60); mesurer('outil', 130); mesurer('encours', 5000);
     recaler();
-    return Object.fromEntries(['bandeau', 'main', 'outil', 'encours', 'arbre', 'historique'].map((id) => [id, lignes(id)]));
+    return Object.fromEntries(['bandeau', 'main', 'outil', 'encours', 'historique'].map((id) => [id, lignes(id)]));
   }
-  if (parcours === 'bande') { // au-dessus d'une des listes, une case plus haute que les autres ; puis plus rien ne dépasse
-    const hauts = (...px) => ['encours', 'arbre', 'historique'].forEach((id, i) => Object.defineProperty(caseDe(id), 'offsetTop', { value: px[i], configurable: true })), rangs = () => ['encours', 'arbre', 'historique'].map((id) => caseDe(id).style.getPropertyValue('--rang'));
-    hauts(96, 96, 192);
+  if (parcours === 'bande') { // au-dessus d'une des deux listes, une case plus haute que les autres ; puis plus rien ne dépasse
+    const hauts = (...px) => ['encours', 'historique'].forEach((id, i) => Object.defineProperty(caseDe(id), 'offsetTop', { value: px[i], configurable: true })), rangs = () => ['encours', 'historique'].map((id) => caseDe(id).style.getPropertyValue('--rang'));
+    hauts(96, 192);
     recaler();
     const inegales = rangs();
-    hauts(96, 96, 96);
+    hauts(96, 96);
     recaler();
     return { inegales, egales: rangs() };
   }
@@ -71,7 +71,7 @@ finir(async () => {
   await ouvrirRangement();
   const vu = { barre: !$('#rangement').hidden, inertes: tous('[data-widget] .corps').every((c) => c.inert), tailles: Object.fromEntries(montrees().map((w) => [w.dataset.widget, [...w.querySelectorAll('[data-vers]')].map((b) => b.dataset.vers + (b.getAttribute('aria-pressed') === 'true' ? '*' : '')).join(' ')])) };
   if (parcours === 'taille') {
-    await clic('[data-de="historique"][data-vers="x"]');
+    await clic('[data-de="historique"][data-vers="g"]');
     Object.assign(vu, { choisie: tous('[data-de="historique"][aria-pressed="true"]').map((b) => b.dataset.vers), retenu: retenu(), vue: vue() });
     await clic('[data-act="range"]');
     return { ...vu, fini: [$('#rangement').hidden, tous('.reglage').length, tous('[data-widget] .corps').some((c) => c.inert)] };

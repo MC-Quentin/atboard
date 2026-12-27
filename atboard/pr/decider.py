@@ -5,7 +5,8 @@ presque toujours, et le relevé ne pourrait plus dire « rien à faire ». Seule
 qui demande l'accord de mettre en production, y a le genre « livraison ».
 
 Une seule règle, celle de la page : une PR « prête à décider » est celle dont la carte propose « Fusionner » (`prete`), une question est
-celle que la carte montre (`questions_de`). La page la reçoit toute faite (versions/donnees.py) ; Discord, le point du matin et le bilan
+celle que la carte montre (`questions_de`), un brouillon « à essayer » celui dont elle propose « Valider » (`pas_a_essayer`, si le projet valide
+ses PR avant leur CI). La page la reçoit toute faite (versions/donnees.py) ; Discord, le point du matin et le bilan
 du soir la lisent ici.
 
     python3 -m atboard.pr.decider      le relevé du moment, en JSON, le texte des questions compris : pour le point du matin
@@ -24,10 +25,12 @@ import urllib.parse
 from atboard import conversations
 from atboard.discord import niveaux
 from atboard.pr import github, regles, rendu
-from atboard.socle import commun, depot, reglages, systeme
+from atboard.seuils import regle as seuils
+from atboard.socle import ajustes, commun, depot, reglages, systeme
 
 ESSAI = reglages.ESSAI  # une page à l'essai n'écrit rien de durable
 GARDER = object()  # « ce relevé n'en dit rien » : ce qui était écrit reste
+DES_PR = ("pr", "essai")  # les genres d'une PR qui l'attend : à fusionner, ou un brouillon à essayer
 
 
 # ── La règle ───────────────────────────────────────────────────────────────────────────────────
@@ -38,9 +41,41 @@ def au_travail(session, conversation):
     return bool(session and conversation and (conversation["etat"] == "travaille" or conversation["detail"]))
 
 
-def prete(fusionnable, a_pousser, session=False, conversation=None):
-    """La PR est au propriétaire : elle peut être fusionnée, GitHub a tout ce que l'agent a fait, et son tour est fini."""
-    return bool(fusionnable and not a_pousser and not au_travail(session, conversation))
+def prete(fusionnable, a_pousser, session=False, conversation=None, tache=None):
+    """La PR est au propriétaire : elle peut être fusionnée, GitHub a tout ce que l'agent a fait, et son tour est fini ; celui que le
+    seuil de dépense de sa `tache` a coupé ne l'est pas."""
+    return bool(fusionnable and not a_pousser and not au_travail(session, conversation) and not (tache and seuils.arret_de(tache)))
+
+
+def pas_a_essayer(pr, siennes):
+    """Pourquoi cette PR n'est pas à essayer, ou None si elle l'est : un brouillon de ce dépôt vers sa branche principale, dont la tâche est ici. Elle, et celles
+    qui l'ont rejointe, ont fini leur tour et n'ont plus rien à commiter ni à pousser. `siennes` : ce que rend `taches`."""
+    if not ajustes.valeur("pr.validation"):
+        return "ce projet ne fait pas valider ses PR avant leur CI (`[pr] validation`)"
+    if pr["state"] != "OPEN" or not pr["isDraft"]:
+        return "cette PR n'est plus un brouillon" if pr["state"] == "OPEN" else "cette PR est fermée"
+    if pr.get("isCrossRepository") or pr.get("baseRefName") != reglages.BRANCHE:
+        return "cette PR vient d'un fork" if pr.get("isCrossRepository") else f"cette PR ne vise pas {reglages.BRANCHE}"
+    nom = next((nom for nom, branche, _, _ in siennes if branche == pr["headRefName"]), None)
+    chemins = {w["nom"]: w["chemin"] for w in depot.worktrees()}
+    if nom not in chemins:
+        return "aucune tâche d'ici ne porte cette PR"
+    y_sont = [x for x in siennes if x[0] == nom or (_declaree(x[0]).get("rejointe") or {}).get("numero") == pr["number"]]
+    if any(au_travail(session, vue) for _, _, session, vue in y_sont):
+        return "l'agent y travaille encore"
+    if any(seuils.arret_de(x[0]) for x in y_sont):
+        return "son seuil de dépense a arrêté l'agent avant la fin"
+    tete = github.fetch_pr_head(pr)
+    if not tete:
+        return "sa dernière version n'est pas encore arrivée ici"
+    for autre, branche, _, _ in y_sont:
+        qui = "l'agent n'a pas fini" if autre == nom else f"« {autre} », qui y contribue, n'a pas fini"
+        if branche and _non_pousses(branche, tete):
+            return f"des commits ne sont pas poussés : {qui}"
+        # git garde le nom d'un worktree dont le dossier a disparu : plus rien n'y attend d'être commité.
+        if os.path.isdir(chemins.get(autre) or "") and depot.dirty_files(chemins[autre]):
+            return f"des modifications ne sont pas commitées : {qui}"
+    return None
 
 
 def compter_non_pousses(local, *connus):
@@ -52,8 +87,9 @@ def compter_non_pousses(local, *connus):
 def questions_de(nom, conversation):
     """Ce que cette conversation attend du propriétaire : [{ident, tache, genre, livraison, t, clair, texte, questions, entree, outil}]. Chaque
     demande que Claude Code tient ouverte ; à défaut, la question en clair qui finit son dernier message (`clair`). `livraison` : la question
-    d'une tâche de livraison ; une autorisation qu'elle demande en route n'est pas l'accord de mettre en production."""
-    return [{**q, "livraison": q["genre"] == "question" and bool(_declaree(nom).get("livraison"))} for q in _demandes(nom, conversation)]
+    d'une tâche de livraison ; une autorisation qu'elle demande en route n'est pas l'accord de mettre en production. D'abord, si elle s'est
+    arrêtée à son seuil de dépense (genre « seuil »), la suite à lui accorder."""
+    return [{**q, "livraison": q["genre"] == "question" and bool(_declaree(nom).get("livraison"))} for q in seuils.en_attente(nom) + _demandes(nom, conversation)]
 
 
 def _demandes(nom, conversation):
@@ -110,23 +146,27 @@ def _non_pousses(branche, tete):
 
 
 def fiche(pr, tache):
-    """Une PR prête, telle que `retenir` l'attend. `finie` : quand sa CI l'a été."""
+    """Une PR prête, ou à essayer, telle que `retenir` l'attend. `finie` : quand sa CI l'a été."""
     finie = max((commun.epoch(c.get("completedAt")) or 0 for c in pr.get("statusCheckRollup") or []), default=0)
     return {"numero": pr["number"], "tache": tache, "titre": titre_de(tache, pr), "url": pr["url"], "sha": pr["headRefOid"], "finie": finie}
 
 
 def pretes(prs, siennes):
-    """Les PR prêtes à décider (`fiche`), et ce que chacune demandera (`a_faire`). `siennes` : ce que rend `taches`."""
+    """Les PR prêtes à décider (`fiche`), et ce que chacune demandera (`a_faire`) ; les brouillons à essayer aussi (`essai`). `siennes` : ce
+    que rend `taches`."""
     par_branche, out = {branche: (nom, session, vue) for nom, branche, session, vue in siennes if branche}, []
     for pr in prs:
-        if pr["state"] != "OPEN" or pr["isDraft"] or regles.ci_state(pr) != "ok":
+        if pr["state"] != "OPEN" or (not ajustes.valeur("pr.validation") if pr["isDraft"] else regles.ci_state(pr) != "ok"):
             continue  # le cas ordinaire : rien à demander à git
         fork = pr.get("isCrossRepository")  # sa branche porte parfois le nom d'une des nôtres
         nom, session, vue = (None, False, None) if fork else par_branche.get(pr["headRefName"], (None, False, None))
         try:
+            if pr["isDraft"]:
+                out += [] if pas_a_essayer(pr, siennes) else [{**fiche(pr, nom), "a_faire": [x for x in rendu.a_faire(pr) if x == rendu.CONSEIL], "essai": True}]
+                continue
             tete = github.fetch_pr_head(pr)
             possible = tete and regles.fusionnable(pr, regles.risk_of(pr, github.pr_files(tete)))
-            if possible and prete(True, 0 if fork else _non_pousses(pr["headRefName"], tete), session, vue):
+            if possible and prete(True, 0 if fork else _non_pousses(pr["headRefName"], tete), session, vue, nom):
                 out.append({**fiche(pr, nom), "a_faire": rendu.a_faire(pr)})
         except (RuntimeError, OSError, ValueError, subprocess.SubprocessError) as exc:  # elle attendra un tour, pas les autres
             commun.dire(f"PR #{pr['number']} : {type(exc).__name__}")
@@ -138,24 +178,26 @@ def lire():
     return commun.lire_json(reglages.A_DECIDER)
 
 
-def _public(genre, tache, titre, pr, depuis, adresse):
-    return {"genre": genre, "tache": tache, "titre": titre, "pr": pr, "depuis": int(depuis), "lien": adresse}
+def _public(genre, tache, titre, pr, depuis, adresse, a_faire=()):
+    conseil = {"conseil": rendu.CONSEIL} if rendu.CONSEIL in a_faire else {}
+    return {"genre": genre, "tache": tache, "titre": titre, "pr": pr, "depuis": int(depuis), "lien": adresse, **conseil}
 
 
 def retenir(questions=GARDER, prs=GARDER, production=()):
     """Écrit le relevé, la plus ancienne attente d'abord, et le rend. Ce qu'on ne donne pas garde ce qui en était écrit. Une PR attend depuis
-    le premier relevé qui l'a vue prête ; au tout premier, depuis la fin de sa CI. `production` : les versions en service, vide si on ne
+    le premier relevé qui l'a vue prête, ou à essayer ; au tout premier, depuis la fin de sa CI. `production` : les versions en service, vide si on ne
     sait pas ; l'une d'elles a changé depuis, et cela se dit (discord/niveaux.py)."""
     dossier = os.path.dirname(reglages.A_DECIDER)
     os.makedirs(dossier, exist_ok=True)
     with commun.verrou(dossier, ".a_decider"):
         dernier, maintenant = lire(), time.time()
         avant, premier = dernier.get("elements") or [], "prs" not in dernier
-        vues = {e["pr"]: e["depuis"] for e in avant if e["genre"] == "pr"}
-        elements = [e for e in avant if e["genre"] != "pr"] if questions is GARDER else [
+        vues = {(e["genre"], e["pr"]): e["depuis"] for e in avant}
+        elements = [e for e in avant if e["genre"] not in DES_PR] if questions is GARDER else [
             _public("livraison" if q["livraison"] else "question", q["tache"], titre_de(q["tache"]), None, q["t"], lien(q["tache"])) for q in questions]  # fmt: skip
-        elements += [e for e in avant if e["genre"] == "pr"] if prs is GARDER else [
-            _public("pr", p["tache"], p["titre"], p["numero"], vues.get(p["numero"], premier and p["finie"] or maintenant), lien(p["tache"], p["url"])) for p in prs]  # fmt: skip
+        elements += [e for e in avant if e["genre"] in DES_PR] if prs is GARDER else [
+            _public(genre, p["tache"], p["titre"], p["numero"], vues.get((genre, p["numero"]), premier and p["finie"] or maintenant), lien(p["tache"], p["url"]), p.get("a_faire") or ())
+            for p in prs for genre in (DES_PR[bool(p.get("essai"))],)]  # fmt: skip
         elements.sort(key=lambda e: e["depuis"])
         if not ESSAI:
             faits = {"t": int(maintenant), "elements": elements}
@@ -170,14 +212,15 @@ def retenir(questions=GARDER, prs=GARDER, production=()):
 
 
 def attentes():
-    """Ce que dit un point : {questions: [{tache, titre, genre, texte, depuis, lien}], prs: [{numero, titre, a_faire, depuis, lien}]}. Les
+    """Ce que dit un point : {questions: [{tache, titre, genre, texte, depuis, lien}], prs: [{numero, titre, a_faire, depuis, lien}]}, `essai` sur un brouillon à essayer. Les
     questions, relevées à l'instant ; les PR, au dernier tour du suivi."""
     vues = [q for nom, _, _, vue in taches() for q in questions_de(nom, vue)]
     elements, dits = retenir(questions=vues), commun.lire_json(reglages.SUIVI)
     return {
         "questions": [{"tache": q["tache"], "titre": titre_de(q["tache"]), "genre": q["genre"], "depuis": q["t"], "lien": lien(q["tache"]),
                        "texte": q["texte"] or " ".join(x["question"] for x in q["questions"]) or q["outil"]} for q in sorted(vues, key=lambda q: q["t"])],
-        "prs": [{"numero": e["pr"], "titre": e["titre"], "depuis": e["depuis"], "lien": e["lien"], "a_faire": (dits.get(str(e["pr"])) or {}).get("a_faire") or []} for e in elements if e["genre"] == "pr"],
+        "prs": [{"numero": e["pr"], "titre": e["titre"], "depuis": e["depuis"], "lien": e["lien"], "a_faire": (dits.get(str(e["pr"])) or {}).get("a_faire") or [],
+                 **({"essai": True} if e["genre"] == "essai" else {})} for e in elements if e["genre"] in DES_PR],
     }  # fmt: skip
 
 

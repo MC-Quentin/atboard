@@ -12,8 +12,8 @@ from unittest import mock
 
 from atboard.apercu import ouverts
 from atboard.lab import cibles, missions, programme, recevoir, releves, routes
-from atboard.socle import modules, reglages
-from atboard.versions import service
+from atboard.socle import declaration, modules, reglages
+from atboard.versions import lab, service
 from tests import NODE, OUTIL
 from tests.test_lab import CIBLES
 from tests.test_page import AvecService
@@ -35,7 +35,7 @@ class Service(AvecService):
             self.addCleanup(patch.stop)
 
     def allumer(self):
-        service.brancher_le_lab()
+        lab.brancher()
 
     def app(self, methode, quoi, data=None, token="proprietaire-0123456789", vue="main", **entetes):
         entetes = {service.VUE: vue, "Origin": reglages.APP_SERVIE, **entetes}
@@ -63,6 +63,14 @@ class Eteint(Service):
         self.assertEqual(self.ici("mesurer", {"cible": "tri"})[0], 404)
         self.assertEqual(self.app("POST", "prendre", {"id": "x"})[0], 403)  # une adresse inconnue suit les gardes de la page : l'origine d'abord
 
+    def test_la_page_l_allume_et_l_eteint_sans_redemarrer(self):
+        with mock.patch.object(reglages, "AJUSTES", f"{self.tmp.name}/ajustes.json"), mock.patch.object(reglages, "LAB", False):
+            regler = lambda voulu: self.ask("POST", "ajuster", body=json.dumps({"valeurs": {"lab.actif": voulu}}), Origin=reglages.ORIGIN)[0]  # noqa: E731
+            vus = [self.ici("etat")[0]]
+            for voulu in (True, True, False, False, True):
+                vus += [(regler(voulu), self.ici("etat")[0], self.app("GET", "mission?page=/")[0], len(modules._routes), '"lab": true' in declaration.module_js())]
+        self.assertEqual(vus, [404, *[(200, 200, 200, 4, True)] * 2, *[(200, 404, 404, 0, False)] * 2, (200, 200, 200, 4, True)])
+
 
 class Gardes(Service):
     def setUp(self):
@@ -71,9 +79,9 @@ class Gardes(Service):
 
     def test_au_proprietaire_seul_lecture_comprise(self):
         for token, code in (("autre-admis-0123456789", 403), ("membre-0123456789abc", 403), ("inconnu-0123456789", 401)):
-            self.assertEqual({self.ici(quoi, token=token)[0] for quoi in ("etat", "suivi", "releve/dernier")}, {code})
-            self.assertEqual({self.ici(quoi, {}, token=token)[0] for quoi in ("mesurer", "arreter", "reference", "effacer")}, {code})
-            self.assertEqual({self.app("POST", quoi, {}, token=token)[0] for quoi in ("prendre", "etape", "releve", "renoncer")}, {code})
+            self.assertEqual({self.ici(quoi, token=token)[0] for quoi in ("etat", "suivi", "demandes", "releve/dernier")}, {code})
+            self.assertEqual({self.ici(quoi, {}, token=token)[0] for quoi in ("mesurer", "arreter", "reference", "effacer", "pret", "ouvrir")}, {code})
+            self.assertEqual({self.app("POST", quoi, {}, token=token)[0] for quoi in ("prendre", "etape", "releve", "renoncer", "fini")}, {code})
         self.demande()
         self.assertEqual(self.app("GET", "mission?page=/", token="autre-admis-0123456789"), (200, {"mission": None}))
 
@@ -121,7 +129,7 @@ class UneMesure(Service):
         suivi = self.ici("suivi")[1]
         self.assertEqual((suivi["mission"]["etat"], suivi["mission"]["passage"]), ("en_cours", 1))
         self.assertNotIn("jeton", suivi["mission"])
-        with open(f"{self.tmp.name}/lab/mission.json", encoding="utf-8") as f:
+        with open(f"{self.tmp.name}/lab/demandes.json", encoding="utf-8") as f:
             self.assertNotIn(jeton, f.read())  # son empreinte seule
         code, dit = self.app("POST", "releve", self.envoi(jeton))
         self.assertEqual(code, 200, dit)
@@ -151,10 +159,11 @@ class UneMesure(Service):
         self.assertEqual(self.ici("arreter", {})[0], 200)
         self.assertIsNone(self.app("GET", "mission?page=/")[1]["mission"])
         jeton = self.app("POST", "prendre", {"id": self.demande()["id"]})[1]["jeton"]
-        self.assertEqual(self.ici("mesurer", {"cible": "app", "scenario": "usage"})[0], 409)  # une à la fois
-        self.assertEqual(self.ici("arreter", {})[0], 200)
+        self.assertEqual(self.ici("mesurer", {"cible": "app", "scenario": "usage"})[0], 202)  # une à la fois : elle attend son tour
+        self.assertIsNone(self.app("GET", "mission?page=/")[1]["mission"])
+        self.assertEqual(self.ici("arreter", {})[0], 200)  # celle qui se mesure d'abord
         self.assertEqual({self.app("POST", quoi, self.envoi(jeton))[0] for quoi in ("etape", "releve")}, {409})
-        self.assertEqual(self.ici("arreter", {})[0], 409)
+        self.assertEqual([self.ici("arreter", {})[0] for _ in range(2)], [200, 409])
 
     def test_l_appareil_renonce_avec_une_raison_prise_dans_une_liste(self):
         ident = self.demande()["id"]

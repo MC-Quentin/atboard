@@ -354,8 +354,9 @@ class Page(unittest.TestCase):
         cls.vu = json.loads(fait.stdout)
 
     def test_chaque_carte_dit_son_compte_son_age_et_son_cout(self):
-        self.assertEqual(self.vu["cartes"], [["Pri", "2 j · Opus 5.5 · Très élevée", "1,7 M · 30 $", "3 commits, dernier il y a 14 min"],  # elle attend une réponse : la première
-                                             ["Sec", "3 h · Opus 5.5 · Moyenne", "370 k · 4,74 $", "#43 · 6 commits, dernier il y a 14 min"], ["GPT", "", None, "#44 · 1 commit, il y a 5 h"]])
+        self.assertEqual(self.vu["cartes"], [["GPT", "", None, "#44 · 1 commit, il y a 5 h"],  # ce qui l'attend d'abord : une PR à fusionner, puis une réponse à donner
+                                             ["Pri", "2 j · Opus 5.5 · Très élevée", "1,7 M · 30 $", "3 commits, dernier il y a 14 min"],
+                                             ["Sec", "3 h · Opus 5.5 · Moyenne", "370 k · 4,74 $", "#43 · 6 commits, dernier il y a 14 min"]])
 
     def test_un_carre_se_deroule_et_le_chevron_montre_la_suite(self):
         principal, second, codex = (self.vu["comptes"][c] for c in ("principal", "second", "codex"))
@@ -372,8 +373,8 @@ class Page(unittest.TestCase):
     def test_l_etat_de_l_agent_jusqu_a_la_carte(self):
         dit = {k: (x["agent"], x["etapes"][3].removeprefix("Fusion")) for k, x in self.vu["etats"].items()}
         self.assertEqual({k: dit[k] for k in ("travaille", "autorisation", "question", "arriere_plan", "repos", "arretee")}, {
-            "travaille": ("Agent au travail", "Après l'agent"), "autorisation": ("Attend ton autorisation", "Après l'agent"), "question": ("Attend ta réponse", "Après aperçu"),
-            "arriere_plan": ("Attend une commande", "Après l'agent"), "repos": ("Agent disponible", "Après aperçu"), "arretee": ("Agent arrêté", "Après aperçu")})  # fmt: skip
+            "travaille": ("Agent au travail", "Après l'agent"), "autorisation": ("Attend ton autorisation", "Après l'agent"), "question": ("Attend ta réponse", "Prête"),
+            "arriere_plan": ("Attend une commande", "Après l'agent"), "repos": ("Agent disponible", "Prête"), "arretee": ("Agent arrêté", "Prête")})  # fmt: skip
         self.assertEqual(dit["veille"][0], "En veille")
         boutons = {k: x["boutons"][0] for k, x in self.vu["etats"].items()}
         self.assertEqual((boutons["autorisation"], boutons["prete"]), ("Autoriser", "Fusionner"))

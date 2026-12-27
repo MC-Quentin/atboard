@@ -297,9 +297,9 @@ class Conversations(unittest.TestCase):
                 mock.patch.object(subprocess, "Popen"), mock.patch.object(regles, "merge_refusal", return_value=None), \
                 mock.patch.object(github, "pr_files", return_value=[]), mock.patch.object(github, "fetch_pr_head", return_value=TETE), \
                 mock.patch.object(rendu, "examiner", return_value=None):  # fmt: skip
-            self.assertEqual(fusion.merge_pr(7, TETE, True, True), ({"conversation": None, "installation": None}, None))
+            self.assertEqual(fusion.merge_pr(7, TETE, True), ({"conversation": None, "installation": None}, None))
             with mock.patch.object(regles, "merge_refusal", return_value="CI pas verte"):
-                self.assertEqual(fusion.merge_pr(7, TETE, True, True), (None, "CI pas verte"))
+                self.assertEqual(fusion.merge_pr(7, TETE, True), (None, "CI pas verte"))
         self.assertEqual(self.logs, ["clore après la PR #7 : OSError"])
 
 

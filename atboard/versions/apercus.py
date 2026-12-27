@@ -10,12 +10,10 @@ import threading
 import time
 
 from atboard.apercu import etat, ouverts
+from atboard.pr import rendu
 from atboard.socle import commun, depot, modules, reglages
 from atboard.versions import gardees, lancer
 
-# Les commits dont le propriétaire a ouvert l'aperçu prêt : {sha: date}. L'ouvrir n'est pas l'avoir vu : il l'atteste
-# lui-même en fusionnant (« Rendu vérifié, fusionner »).
-OUVERTS = reglages.STATE + "/apercus-ouverts.json"
 VUE = reglages.TEMOIN_VUE  # le choix de ce navigateur (installation/nginx.conf)
 SANS = "ce projet n'a pas d'aperçu"
 
@@ -39,7 +37,8 @@ def constater():
 
 
 def previews_opened():
-    return commun.lire_json(OUVERTS)
+    """{sha: date} : les commits dont le propriétaire a ouvert l'aperçu prêt. L'ouvrir n'est pas l'avoir vérifié : la page ne dit que cela."""
+    return rendu.ouverts()
 
 
 _seen_lock = threading.Lock()
@@ -49,12 +48,13 @@ def mark_opened(sha):
     with _seen_lock:
         seen = previews_opened()
         seen[sha] = int(time.time())
-        commun.ecrire_json(OUVERTS, dict(sorted(seen.items(), key=lambda kv: kv[1])[-300:]), indent=None)
+        commun.ecrire_json(rendu.OUVERTS, dict(sorted(seen.items(), key=lambda kv: kv[1])[-300:]), indent=None)
     gardees.expire_payload()
 
 
-def choose_preview(sha, proprietaire):
-    """(cookie, erreur) : ce navigateur regarde l'aperçu de CE commit, s'il est toujours servi."""
+def choose_preview(sha, proprietaire, personne=True):
+    """(cookie, erreur) : ce navigateur regarde l'aperçu de CE commit, s'il est toujours servi. `personne` : quelqu'un vient le voir ; faux pour
+    un appareil qui vient le mesurer (lab/routes.py)."""
     if not disponible():
         return None, SANS
     if plusieurs():
@@ -68,14 +68,14 @@ def choose_preview(sha, proprietaire):
     ready = state.get("etat") == "pret"
     if not (ready or state.get("servi")) or not reglages.ADRESSE_RE.match(state.get("adresse") or ""):
         return None, "cet aperçu n'est pas prêt"
-    if plusieurs() and not ouverts.regarder(sha, personne=True):  # fermé à l'instant
+    if plusieurs() and not ouverts.regarder(sha, personne=personne):  # fermé à l'instant
         return None, "cet aperçu est éteint"
     if ready and proprietaire:
         mark_opened(sha)
     return f"{VUE}=apercu.{state['adresse']}; Path=/; Max-Age=14400; Secure; HttpOnly; SameSite=Lax", None
 
 
-def start_preview(sha):
+def start_preview(sha, personne=True):
     """(sha complet, erreur) : demande au module du projet de préparer l'aperçu de ce commit."""
     if not disponible():
         return None, SANS
@@ -83,12 +83,15 @@ def start_preview(sha):
         return None, "commit inconnu"
     full = depot.git("rev-parse", sha, timeout=10)
     if plusieurs():
-        code, out, err = lancer.run_atboard("apercu", full, "--json", "--personne", "--refaire")
+        code, out, err = lancer.run_atboard("apercu", full, "--json", *(["--personne"] if personne else []), "--refaire")
         try:
             dit = json.loads(out)
         except ValueError:
             dit = {}
         return (full, None) if code == 0 else (None, str(dit.get("message") or err or "lancement refusé")[-300:])
+    vu = etat.constater()
+    if vu.get("sha") == full and vu.get("etat") == "preparation":  # demandé deux fois : la même, sans la reprendre du début
+        return full, None
     code, out, err = lancer.run_atboard("apercu", full, "--detache")
     if code != 0:
         return None, (err or out)[-300:] or "lancement refusé"

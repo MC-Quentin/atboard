@@ -15,7 +15,7 @@ from concurrent.futures import ThreadPoolExecutor
 from atboard.jetons import releve
 from atboard.livraison import contenu
 from atboard.outil import nouveaute
-from atboard.pr import decider, github, regles, rendu
+from atboard.pr import conflits, decider, github, regles, rendu
 from atboard.relecture import points
 from atboard.socle import commun, depot, modules, reglages, systeme
 from atboard.versions import cartes, gardees, historique, publication, quotas
@@ -36,6 +36,15 @@ def reste_a_pousser(local, pushed, main_sha, summary):
     return decider.compter_non_pousses(local, main_sha, pushed)
 
 
+def a_essayer(pr, siennes):
+    """La règle de pr/decider.py ; un dépôt qui la fait échouer sur une PR ne prive pas la page de toutes les autres."""
+    try:
+        return not decider.pas_a_essayer(pr, siennes)
+    except (RuntimeError, OSError, ValueError, subprocess.SubprocessError) as exc:
+        commun.dire(f"PR #{pr['number']} à essayer ? {type(exc).__name__}")
+        return False
+
+
 def adresse_du_depot():
     """L'adresse du dépôt sur GitHub, ou None."""
     nom = depot.nom_github()
@@ -43,6 +52,7 @@ def adresse_du_depot():
 
 
 def build_data():
+    genere = int(time.time())  # avant tout : ce qui change pendant ce calcul n'y est peut-être pas
     quota = threading.Thread(target=quotas.refresh_quotas, daemon=True)
     quota.start()
     with ThreadPoolExecutor(2) as pool:  # le réseau, tout ensemble
@@ -86,6 +96,7 @@ def build_data():
                 by_branch[name] = pr
 
     branches, pretes = [], []
+    siennes = [(t["nom"], branche, t.get("session"), t.get("conversation")) for branche, t in wts.items()]
     tips = [main_sha]
     for name, entry in refs.items():
         local, distant = entry.get("local"), entry.get("distant")
@@ -104,6 +115,10 @@ def build_data():
                 files = github.pr_files(oid)
                 summary["risque"] = regles.risk_of(pr, files)
                 summary["exige"] = regles.merge_requirements(summary["risque"], files, rendu.examiner(pr, oid))
+                siens = conflits.fichiers(main_sha, oid) if summary["base"] == reglages.BRANCHE else None
+                if siens:  # su ici dès que main a bougé, avant que GitHub ne le dise
+                    pr = {**pr, "mergeable": "CONFLICTING"}
+                    summary.update(conflit=True, conflits=siens[:20])
             else:  # introuvable pour l'instant : jamais l'ancien commit sous la CI et la relecture du nouveau
                 stale = True
                 summary.update(ci="attente", relecture=None, apercu_ouvert=False, tete=None)
@@ -136,14 +151,18 @@ def build_data():
             tete = github.fetch_pr_head(rejointes[name])
             a_pousser = ahead = decider.compter_non_pousses(local or head, main_sha, tete)
         tache = wts.get(name) or {}
-        a_decider = decider.prete((summary or {}).get("fusionnable"), a_pousser, tache.get("session"), tache.get("conversation"))
+        a_decider = decider.prete((summary or {}).get("fusionnable"), a_pousser, tache.get("session"), tache.get("conversation"), tache.get("nom"))
+        a_faire = rendu.en_mots(summary["exige"], pr["headRefOid"]) if summary and summary.get("exige") else []
         if a_decider:
-            pretes.append(decider.fiche(pr, tache.get("nom")))
+            pretes.append({**decider.fiche(pr, tache.get("nom")), "a_faire": a_faire})
+        essai = bool(summary and summary["brouillon"] and not stale and a_essayer(pr, siennes))
+        if essai:
+            pretes.append({**decider.fiche(pr, tache["nom"]), "a_faire": a_faire, "essai": True})
         item = {
             "nom": name, "tete": head[:12], "perimee": stale, "date": entry["date"], "type": kind,
             "avance": ahead, "retard": behind,
             "locale": bool(local), "poussee": bool(distant),
-            "non_poussee": bool(a_pousser and pushed), "a_pousser": a_pousser, "a_decider": a_decider,
+            "non_poussee": bool(a_pousser and pushed), "a_pousser": a_pousser, "a_decider": a_decider, "a_essayer": essai,
             "pr": summary, "tache": wts.get(name), "compte": cartes.compte_de(name, pr, wts.get(name)),
         }  # fmt: skip
         modules.appeler("carte", item, name, wts.get(name))
@@ -179,8 +198,9 @@ def build_data():
                                     "fichiers": pr.get("changedFiles"), "auteur": (pr.get("author") or {}).get("login")}  # fmt: skip
 
     donnees = {
-        "genere": int(time.time()),
+        "genere": genere,
         "github": prs is not None,
+        "a_relire": github.a_relire(prs),
         "depot": adresse_du_depot(),
         "main": {"tete": main_sha[:12], "locale": local_main[:12], "date": int(depot.brut("log", "-1", "--format=%ct", main_sha).strip())},
         "branches": sorted(branches, key=lambda b: -b["date"]),
@@ -238,10 +258,13 @@ def dire_livraison(donnees, prs, main_sha):
 
 
 def _recompute():
+    with gardees._payload_lock:
+        gardees._payload["perimee"] = False
     try:
-        body = json.dumps(build_data(), ensure_ascii=False, separators=(",", ":")).encode()
+        donnees = build_data()
+        body = json.dumps(donnees, ensure_ascii=False, separators=(",", ":")).encode()
         with gardees._payload_lock:
-            gardees._payload.update(body=body, at=time.monotonic())
+            gardees._payload.update(body=body, at=0.0 if gardees._payload["perimee"] else time.monotonic(), vite=bool(donnees.get("a_relire")))
     except Exception as exc:  # noqa: BLE001  la page garde les dernières données ; le journal dit pourquoi
         commun.dire(f"donnees : {type(exc).__name__} : {exc}")
     finally:
@@ -251,10 +274,11 @@ def _recompute():
 
 def data_payload():
     """Les données, tout de suite : la dernière version calculée (la page la redemande vite si elle a plus
-    d'une minute), recalculée en arrière-plan au plus toutes les 30 s (fetch de GitHub + gh : ≈ 4 s)."""
+    d'une minute), recalculée en arrière-plan au plus toutes les 30 s (fetch de GitHub + gh : ≈ 4 s) ; 4 s tant que GitHub calcule si les
+    PR ouvertes se fusionnent encore (pr/github.py, `a_relire`)."""
     with gardees._payload_lock:
         body, age, busy = gardees._payload["body"], time.monotonic() - gardees._payload["at"], gardees._payload["busy"]
-        start = age > 30 and not busy
+        start = age > (4 if gardees._payload["vite"] else 30) and not busy
         if start:
             gardees._payload["busy"] = True
     if body is None:

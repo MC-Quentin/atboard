@@ -20,7 +20,7 @@ from unittest import mock
 
 from atboard.apercu import commande, etat, ouverts
 from atboard.machine import autres, releve_github
-from atboard.pr import github
+from atboard.pr import github, rendu
 from atboard.socle import commun, modules, reglages
 from atboard.versions import apercus, lancer
 from tests import OUTIL, lire
@@ -46,7 +46,7 @@ class Machine(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.tmp, self.serveurs, self.arrets, self.prepares = tmp.name, {}, [], []
-        for nom, valeur in {"CGROUPS": f"{self.tmp}/cg", "APERCU_STATE": f"{self.tmp}/run/apercu.json", "APERCU_ACTIF": f"{self.tmp}/actif", "APERCU_PORT": port_libre(),
+        for nom, valeur in {"CGROUPS": f"{self.tmp}/cg", "APERCU_STATE": f"{self.tmp}/run/apercu.json", "APERCU_ACTIF": f"{self.tmp}/actif", "APERCU_DUREES": f"{self.tmp}/durees.json", "APERCU_PORT": port_libre(),
                             "APERCU_MAX": self.MAX, "APP_MAIN": "http://127.0.0.1:5173"}.items():  # fmt: skip
             self.poser(reglages, nom, valeur)
         self.poser(modules, "plusieurs_apercus", lambda: ("tests.test_apercus:preparer", "tests.test_apercus:ranger"))
@@ -511,7 +511,7 @@ class Page(Machine):
     def setUp(self):
         super().setUp()
         self.poser(modules, "capacites", lambda: frozenset({"apercu"}))
-        self.poser(apercus, "OUVERTS", f"{self.tmp}/ouverts.json")
+        self.poser(rendu, "OUVERTS", f"{self.tmp}/ouverts.json")
 
     def test_choisir_porte_sur_le_commit_exact_et_servi(self):
         self.ouvrir(A)

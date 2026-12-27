@@ -129,6 +129,11 @@ def chez_de(contenu):
     return os.path.abspath(ecrit) if ecrit else ""
 
 
+def est_ecrit(section, cle, genre):
+    """Notre fichier de réglages dit-il celui-là lui-même, et du bon genre ? Sinon, `_lu` en a pris le défaut."""
+    return type(_section(section).get(cle)) is genre
+
+
 def comptes_poses(contenu):
     """Ce que la page de cette installation règle des comptes."""
     return _lu("chemins", "etat", A_LUI[1].format(prefixe_de(contenu)), contenu) + "/comptes.json"
@@ -180,10 +185,18 @@ NAME_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,60}$")  # le nom d'une tâche
 MODULES_CHEMINS = tuple(_lu("modules", "chemins", []))
 MODULES_NOMS = tuple(_lu("modules", "noms", []))
 
+# ── Ce qu'une tâche dépense (seuils/) ──────────────────────────────────────────────────────────
+
+# En dollars d'équivalent API ; 0 : éteint. La page les ajuste : ils se lisent par `ajustes.valeur`, qui part de ceux-ci.
+SEUIL_ALERTE = _lu("seuils", "alerte", 50)  # le propriétaire est prévenu, l'agent continue
+SEUIL_ARRET = _lu("seuils", "arret", 0)  # l'agent s'arrête et attend sa décision
+
 # ── Ce que l'outil écrit ───────────────────────────────────────────────────────────────────────
 
 STATE = _lu("chemins", "etat", A_LUI[1].format(PREFIXE))
 REGISTRE = STATE + "/taches"  # une fiche JSON par tâche
+AJUSTES = os.environ.get("ATBOARD_AJUSTES", STATE + "/ajustes.json")  # ce que la page a réglé de cette installation (socle/ajustes.py) ; vide : rien (les tests)
+SEUILS = STATE + "/seuils.json"  # par tâche : l'alerte déjà donnée, l'arrêt en cours, ce que le propriétaire a accordé (seuils/etat.py)
 RELECTURE = STATE + "/relecture"  # <n° de PR>.json, .etat.json, .corriges.json
 DEMANDES = RELECTURE + "/demandes"
 PAUSES = RELECTURE + "/pauses.json"
@@ -322,6 +335,9 @@ CI_CONTROLES = tuple(_lu("pr", "ci_controles", [CI_REQUISE] if CI_REQUISE else [
 # Vrai : du code ne va sur main que par une PR. La page ne propose plus « Poser sur main », le service le refuse, et la consigne d'une
 # tâche ne parle plus d'un commit sans PR.
 TOUJOURS_PR = _lu("pr", "toujours", False)
+# L'agent laisse sa PR en brouillon, le propriétaire l'essaie et la valide, et c'est cela qui la passe en prête : la CI ne vérifie qu'une
+# version déjà essayée (pr/validation.py). Faux : l'agent la passe en prête lui-même, dès qu'il a fini.
+VALIDATION = _lu("pr", "validation", True)
 RISQUES = ("faible", "moyen", "eleve")
 # Le niveau de risque d'une PR, posé par la CI du projet en étiquette « risque:<niveau> ». Faux : le projet n'en pose pas,
 # et toute PR vaut `RISQUE_DEFAUT`.
@@ -353,6 +369,7 @@ WT_PREPARER_DELAI = _lu("worktree", "delai", 600)
 APERCU_UNIT = f"{PREFIXE}-apercu.service"
 APERCU_PREP = f"{PREFIXE}-apercu-prep"
 APERCU_STATE = _lu("chemins", "apercu", f"/run/{PREFIXE}-apercu.json")
+APERCU_DUREES = STATE + "/apercus-durees.json"  # ce qu'ont mis les dernières préparations (apercu/durees.py)
 # Un fichier vide au nom de l'adresse servie : nginx ne relaie un aperçu que s'il existe.
 APERCU_ACTIF = _lu("chemins", "apercu_actif", f"/run/{PREFIXE}-apercu-actif")
 # Combien d'aperçus s'ouvrent à la fois, quand le module du projet en sert plusieurs (apercu/ouverts.py).
@@ -463,6 +480,8 @@ LAB_DUREE, LAB_PASSAGES = _lu("lab", "duree", 15), _lu("lab", "passages", 3)  # 
 LAB_GARDER = _lu("lab", "garder", 200)  # les relevés gardés, en plus des références
 LAB_CIBLES = _lu("lab", "cibles", {})  # ce qui se mesure sur la machine (lab/cibles.py)
 LAB_BUDGETS = _lu("lab", "budgets", {})
+LAB_SUITE = _lu("lab", "suite", [])  # les scénarios de `atboard lab suite` ; vide : la composition de l'outil (lab/suite.py)
+LAB_ACCORD = _lu("lab", "accord", 60)  # minutes : combien de temps dure « cet appareil est prêt à mesurer »
 
 # ── La machine ─────────────────────────────────────────────────────────────────────────────────
 
