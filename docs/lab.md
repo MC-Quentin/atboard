@@ -10,7 +10,8 @@ fichiers.
 
 ## L'allumer
 
-Dans les réglages de l'installation ([reglages.md](reglages.md), section `[lab]`), puis redémarre le service de la page :
+Dans la page, « Réglages », « Projets » : tout de suite, sans rien redémarrer. Ou dans les réglages de l'installation
+([reglages.md](reglages.md), section `[lab]`), où se déclare aussi ce qui se mesure ; redémarre alors le service de la page :
 
 ```toml
 [lab]
@@ -110,7 +111,7 @@ tâche, l'écart compte aussi ce que la tâche n'a pas encore : le bilan le dit.
 La demande d'un agent se voit en tête de la page d'Atboard et dans la fenêtre du Lab : la tâche, la version, la durée. « Ouvrir » mène cet
 appareil à la bonne version, « Commencer » lance la suite. La page qu'un agent te donne, `https://dev.<domaine>/#lab`, ouvre cette fenêtre.
 
-**« Cet appareil est prêt à mesurer »** donne ton accord pour une heure (`[lab] accord`), à un appareil à la fois. Les demandes s'y enchaînent
+**« Cet appareil est prêt à mesurer »** donne ton accord pour une heure (`[lab] accord`, ou « Réglages », « Projets »), à un appareil à la fois. Les demandes s'y enchaînent
 alors sans autre toucher, d'une version à l'autre, tant que l'app reste à l'écran, qui ne s'éteint pas. Chacune s'annonce cinq secondes avant.
 « Arrêter », dans le bandeau ou dans la page, y met fin, comme refuser ou arrêter une mesure. Un scénario qu'il faut jouer à la main attend
 toujours « Commencer ».

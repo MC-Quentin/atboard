@@ -1,5 +1,6 @@
 // Le volet « Projets » des réglages : ceux que montre cette page, en ajouter un par son dépôt GitHub, en retirer un. D'un projet qui a sa
 // propre adresse, la page ne sait rien (socle/voisins.py).
+import { montrerAjustes } from './ajustes.js';
 import { $, busy, esc, fail } from './base.js';
 import { ICON } from './icones.js';
 import { attendre, recharger, refaire } from './parametres.js';
@@ -47,7 +48,8 @@ async function lire() {
 
 export function montrerProjets(el) {
   demande = rendre.html = '';
-  el.innerHTML = '<div id="projets-regles"></div>';
+  el.innerHTML = '<div id="projets-regles"></div><div id="ajustes"></div>';
+  montrerAjustes($('#ajustes'));
   rendre();
   lire();
 }

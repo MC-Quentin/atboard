@@ -357,7 +357,7 @@ voir [modules.md](modules.md).
   celle-là se règle sur GitHub.
 - `validation` (défaut `true`) : tu essaies une PR **avant** sa CI. L'agent la laisse en brouillon ; quand son travail est fini, la carte dit
   « À essayer », et « Valider » passe en prête la version que tu as vue : la CI part, une fois. « Fusionner » reste ton second geste.
-  `false` : l'agent passe sa PR en prête dès qu'il a fini, et la CI vérifie avant toi. Le changer ne demande pas de relancer l'installation.
+  `false` : l'agent passe sa PR en prête dès qu'il a fini, et la CI vérifie avant toi. Il s'ajuste aussi [dans la page](#ce-qui-sajuste-dans-la-page).
   - Aucune CI n'est exigée. Sans CI, ou avec une CI qui tourne aussi sur les brouillons, « Fusionner » suit « Valider » sans attendre. Pour ne
     payer qu'un passage, fais-lui sauter les brouillons et partir quand la PR devient prête. Dans GitHub Actions : `ready_for_review` dans
     les `types` de `pull_request`, et `if: github.event_name == 'push' || !github.event.pull_request.draft` sur ses travaux. Une CI qui saute
@@ -460,7 +460,7 @@ Ce que le projet ajoute à l'outil : voir [modules.md](modules.md). Ce code tour
 ## `[lab]`
 
 Facultatif. De courtes mesures de ce que consomme le logiciel du projet : [lab.md](lab.md). Le service de la page lit cette section à
-son démarrage.
+son démarrage ; `actif` et `accord` s'ajustent aussi [dans la page](#ce-qui-sajuste-dans-la-page), tout de suite.
 
 - `actif` (défaut `false`) : faux, rien n'en est montré, servi ni chargé.
 - `duree` (défaut `15`) : les secondes d'un passage, de 10 à 60.
@@ -504,8 +504,12 @@ fiche de la tâche le dit.
 
 ### Ce qui s'ajuste dans la page
 
-Ces deux réglages se changent dans la page, par son propriétaire (« Réglages », « Utilisation »), sans toucher à ce fichier ni
-relancer l'installation. Une valeur réglée dans la page passe avant ce fichier, qui passe avant le défaut ; la page dit
+Quelques réglages se changent dans la page, par son propriétaire, sans toucher à ce fichier ni relancer l'installation :
+
+- `[seuils] alerte` et `arret` : « Réglages », « Utilisation » ;
+- `[pr] validation`, `[lab] actif` et `[lab] accord` : « Réglages », « Projets ».
+
+Une valeur réglée dans la page passe avant ce fichier, qui passe avant le défaut ; la page dit
 d'où vient celle qui compte, et « Revenir à … » lui rend la main. Elles sont gardées dans `ajustes.json`, dans le dossier
 d'état. La liste de ce qui s'ajuste ainsi est fermée (`atboard/socle/ajustes.py`) : jamais un chemin, une commande, un accès,
 un jeton ni une adresse.

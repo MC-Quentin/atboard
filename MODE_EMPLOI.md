@@ -531,8 +531,8 @@ Les seuils ne s'appliquent pas à un modèle sans prix connu, et une session ouv
 
 ## Mesurer ce que ton projet consomme
 
-Le Lab est facultatif : `[lab] actif = true` dans les réglages de l'installation, puis le service de la page redémarre. Le propriétaire
-voit alors une fiole à côté des réglages.
+Le Lab est facultatif : « Réglages », « Projets » l'allume, ou `[lab] actif = true` dans les réglages de l'installation, puis le service de
+la page redémarre. Le propriétaire voit alors une fiole à côté des réglages.
 
 1. Choisis quoi mesurer (l'app, ou un programme déclaré dans les réglages) et comment : au repos, pendant que tu t'en sers, au chargement.
 2. « Lancer ». Pour l'app, ouvre-la sur l'appareil à mesurer et touche « Commencer » dans son bandeau ; « Arrêter » coupe à tout moment.
@@ -567,6 +567,9 @@ naît sans session depuis l'app Claude (`capacite = 0`) : c'est un réglage de s
 
 Avec un compte Claude, Claude Code demande une fois de faire confiance à un dossier : ouvre `claude` dans le dépôt du nouveau projet
 avant sa première tâche.
+
+Au bas du volet, ce qui s'ajuste pour le projet ouvert : essayer et valider une PR avant sa CI, allumer le Lab, et combien de temps un
+appareil reste prêt à mesurer.
 
 « Retirer » arrête ses services et le sort de la page. Son dépôt, ses worktrees et son historique restent, et ses réglages sont
 mis de côté dans `/etc/atboard/retires/` : ajouté de nouveau, le même dépôt retrouve son historique ; un autre n'en hérite jamais. La page ne retire que ce qu'elle a ajouté et montre encore : un projet que tu as réglé à la main, ou qui a maintenant son adresse, se

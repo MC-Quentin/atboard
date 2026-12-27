@@ -36,7 +36,7 @@ from atboard.discord import annonces, api, niveaux
 from atboard.pr import annoncer, bilan, decider, pousser, questions, regles, validation
 from atboard.relecture import demandes
 from atboard.seuils import regle as seuils
-from atboard.socle import commun, depot, reglages
+from atboard.socle import ajustes, commun, depot, reglages
 
 # La commande du dossier d'où tourne ce suivi : le même code que lui, que ce soit la version installée ou un dépôt à l'essai.
 ATBOARD = reglages.COMMANDE
@@ -68,7 +68,7 @@ def evenements(prs, suivi):
         n = str(pr["number"])
         avant = suivi.get(n)
         ci = regles.ci_state(pr)
-        apres = {"etat": pr["state"], "brouillon": pr["isDraft"], "sha": pr["headRefOid"], "ci": ci, "juge": JUGE, "validation": reglages.VALIDATION,
+        apres = {"etat": pr["state"], "brouillon": pr["isDraft"], "sha": pr["headRefOid"], "ci": ci, "juge": JUGE, "validation": ajustes.valeur("pr.validation"),
                  "vu_sha": avant["vu_sha"] if avant and avant.get("sha") == pr["headRefOid"] else now}  # fmt: skip
         echecs = regles.echecs_notes(pr, (avant or {}).get("echecs"))
         if echecs:

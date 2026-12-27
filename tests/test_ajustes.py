@@ -8,9 +8,13 @@ import tempfile
 import unittest
 from unittest import mock
 
-from atboard.socle import ajustes, commun, reglages
+from atboard.lab import accord
+from atboard.pr import decider
+from atboard.socle import ajustes, commun, declaration, reglages
+from atboard.taches import lancement
 from atboard.versions import donnees
 from tests import test_page
+from tests.aides import pr
 
 ALERTE, ARRET = "seuils.alerte", "seuils.arret"
 JAMAIS = ("chemin", "depot", "dossier", "commande", "programme", "acces", "jeton", "token", "adresse", "domaine", "url", "port", "socket", "fichier", "passe")
@@ -96,6 +100,19 @@ class Mecanisme(AvecAjustes):
             with self.assertRaisesRegex(ValueError, "oui ou non"):
                 ajustes.regler({"pr.toujours": 1})
 
+    def test_ceux_du_projet_changent_ce_que_fait_l_outil(self):
+        """`[pr] validation` et `[lab]`, lus par `valeur` partout où ils comptent : la page qui les règle passe avant le fichier."""
+        self.au_fichier("LAB", "lab.actif", True)
+        brouillon = pr(isDraft=True, baseRefName="autre")
+        dit = lambda: ("sans gh pr ready" in lancement.accueil("t"), " lab " in lancement.accueil("t"), "ne vise pas" in decider.pas_a_essayer(brouillon, []),  # noqa: E731
+                       json.loads(declaration.module_js().split("INSTALLATION = ")[1].rstrip(";\n"))["validation"], accord.minutes())  # fmt: skip
+        self.assertEqual(dit(), (True, True, True, True, 60))
+        ajustes.regler({"pr.validation": False, "lab.actif": False, "lab.accord": 15})
+        self.assertEqual(dit(), (False, False, False, False, 15))
+        self.assertEqual([(x["source"], x["retour"]["source"]) for x in map(self.vu, ("pr.validation", "lab.actif"))], [("page", "defaut"), ("page", "fichier")])
+        with self.assertRaisesRegex(ValueError, "va de 5 à 480"):
+            ajustes.regler({"lab.accord": 0})
+
     def test_a_l_essai_ou_sans_etat_rien_ne_se_garde(self):
         for nom, valeur in (("ESSAI", True), ("AJUSTES", "")):
             with mock.patch.object(reglages, nom, valeur), self.assertRaises(ValueError):
@@ -110,7 +127,7 @@ class Mecanisme(AvecAjustes):
 
 class Routes(AvecAjustes, test_page.AvecService):
     def test_au_proprietaire_seul(self):
-        self.assertEqual(self.ask("GET", "seuils", "autre-admis-0123456789")[0], 403)
+        self.assertEqual([self.ask("GET", route, "autre-admis-0123456789")[0] for route in ("seuils", "ajustes")], [403, 403])
         for route in ("ajuster", "continuer"):
             self.assertEqual(self.post(route, {}, "autre-admis-0123456789"), 403, route)
             self.assertEqual(self.post(route, {}, origin="https://ailleurs.example.org"), 403, route)
@@ -118,8 +135,8 @@ class Routes(AvecAjustes, test_page.AvecService):
     def test_regler_depuis_la_page(self):
         corps = lambda valeurs: json.dumps({"valeurs": valeurs})  # noqa: E731
         code, rendu = self.ask("POST", "ajuster", body=corps({ARRET: 70}), Origin=reglages.ORIGIN)
-        self.assertEqual((code, [(x["cle"], x["valeur"], x["source"]) for x in rendu["ajustes"]]), (200, [(ALERTE, 50, "defaut"), (ARRET, 70, "page")]))
-        self.assertEqual(self.ask("GET", "seuils")[1]["ajustes"], rendu["ajustes"])
+        self.assertEqual((code, [(x["cle"], x["valeur"], x["source"]) for x in rendu["ajustes"]]), (200, [(ALERTE, 50, "defaut"), (ARRET, 70, "page"), ("pr.validation", True, "defaut"), ("lab.actif", False, "defaut"), ("lab.accord", 60, "defaut")]))
+        self.assertEqual((self.ask("GET", "ajustes")[1], self.ask("GET", "seuils")[1]["ajustes"]), (rendu, rendu["ajustes"][:2]))
         code, rendu = self.ask("POST", "ajuster", body=corps({ARRET: 20}), Origin=reglages.ORIGIN)
         self.assertEqual((code, rendu), (400, {"erreur": "« Arrêt » (20 $) ne peut pas être sous « Alerte » (50 $)"}))
         self.assertEqual(self.post("ajuster", {}), 400)

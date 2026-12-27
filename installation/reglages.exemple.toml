@@ -135,8 +135,8 @@ connecteur = "claude"
 
 [taches]
 # Ce que l'outil dit à chaque agent de la façon de livrer (répondre, un commit ou une PR, selon le travail) et d'essayer (les tests de ce
-# qu'il touche, la suite une fois). Écrit ici, ton texte le remplace : « Ouvre la PR en brouillon. Lance toute la suite avant de la passer
-# prête. » Vide : les mots de l'outil. Les règles de ton dépôt (`[projet] regles`) passent toujours avant. Que des PR : `[pr] toujours`.
+# qu'il touche, la suite une fois). Écrit ici, ton texte le remplace : « Ouvre la PR en brouillon. Lance toute la suite avant de dire
+# que tu as fini. » Vide : les mots de l'outil. Les règles de ton dépôt (`[projet] regles`) passent toujours avant. Que des PR : `[pr] toujours`.
 #consignes = ""
 # Après combien de jours de silence la nuit retire une tâche qui n'a rien à livrer. 0 : jamais.
 #menage = 2

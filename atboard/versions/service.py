@@ -96,7 +96,9 @@ Le propriétaire seulement :
                                   l'"effort" qu'une tâche y prend sans choix ; {"retirer": id} : retire un compte ajouté ici (parametres.py)
   POST /__versions/serveur        {"compte", "voulu", "sessions"} : allume ou éteint, pour ce projet, le serveur des sessions de l'app de
                                   ce compte ; 409 s'il en fermerait plus que la page n'en a montré (`sessions`)
-  GET  /__versions/{usage,seuils}   ce que chaque compte a consommé, jour par jour (jetons/releve.py) ; les seuils d'une tâche, et ce qu'ont coûté les récentes
+  GET  /__versions/usage          ce que chaque compte a consommé, jour par jour (jetons/releve.py)
+  GET  /__versions/seuils         les seuils de dépense d'une tâche, et ce qu'ont coûté les tâches récentes
+  GET  /__versions/ajustes        tout ce que la page ajuste : la valeur de chacun, et d'où elle vient (socle/ajustes.py)
   POST /__versions/ajuster        {"valeurs": {"section.clé": valeur, ou null pour revenir au fichier de réglages}} (socle/ajustes.py)
   GET  /__versions/projets        les projets de la page, et où en est le dernier geste (outil/projets.py)
   POST /__versions/projet         {"github", "nom"} : ajoute ce dépôt aux projets de la page ; {"retirer": préfixe} : en retire un
@@ -144,10 +146,10 @@ from atboard.captures import images
 from atboard.outil import miseajour, version
 from atboard.relecture import points as relectures
 from atboard.socle import commun, comptes, modules, reglages, serveur, voisins
-from atboard.versions import acces, apercus, automatique, connexions, donnees, echanges, fusion, gardees, historique, installation, lancer, livrer, maj_par_pr, page, parametres, poser, publication, tranche, valider
+from atboard.versions import acces, apercus, automatique, connexions, donnees, echanges, fusion, gardees, historique, installation, lab, lancer, livrer, maj_par_pr, page, parametres, poser, publication, tranche, valider
 
 SOCKET = reglages.SOCKET_PAGE
-PARAMETRES = {"usage": parametres.usage, "seuils": parametres.seuils, "projets": parametres.les_projets, "outil": parametres.outil}  # ce que lisent les réglages de la page
+PARAMETRES = {"usage": parametres.usage, "seuils": parametres.seuils, "ajustes": parametres.ajustables, "projets": parametres.les_projets, "outil": parametres.outil}  # ce que lisent les réglages de la page
 MAX_BODY = 64 * 1024
 TYPES_IMAGE = {"jpg": "image/jpeg", "png": "image/png", "webp": "image/webp", "gif": "image/gif"}
 ACTIONS = ("choisir", "voir", "arreter")  # une session suffit, sauf `au_proprietaire`
@@ -581,18 +583,9 @@ class Server(serveur.ServeurUnix):
     request_queue_size = 64
 
 
-def brancher_le_lab():
-    """Éteint, son code n'est pas même lu. Il reçoit de quoi se lancer dans une unité, et mener un appareil à la version qu'il va mesurer par
-    le chemin de « Voir » : il ne dépend pas du service."""
-    if reglages.LAB:
-        from atboard.lab import routes
-
-        routes.brancher(lancer.in_unit, lambda sha: apercus.choose_preview(sha, False, personne=False), lambda sha: apercus.start_preview(sha, personne=False))
-
-
 def main():
     modules.charger()  # au démarrage : un module qui ne se charge pas le dit ici, pas à la première demande
-    brancher_le_lab()
+    lab.brancher()
     for manque in acces.avertissements():
         commun.dire(manque)
     automatique.demarrer()

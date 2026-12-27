@@ -1,9 +1,12 @@
 // Les réglages qui s'ajustent dans la page (atboard/socle/ajustes.py) : leur valeur, d'où elle vient, et le retour à celle d'en dessous. Un
 // volet pose un bloc (`poserAjustes`) ; les champs, l'envoi et les refus sont les mêmes pour tous.
 import { busy, esc, fail, toast, unfail } from './base.js';
-import { post, schedule } from './reseau.js';
+import { recharger } from './parametres.js';
+import { PROJET } from './reglages.js';
+import { api, post, schedule } from './reseau.js';
 
 const vus = {}; // { clé: le réglage, tel que le service vient de le dire }
+const AU_DEPART = ['pr.validation', 'lab.actif']; // la page les a lus en s'ouvrant (js/installation.js) : elle se relit
 const SOURCES = { page: 'Réglé ici', fichier: 'Fichier de réglages', defaut: 'Par défaut' };
 const ouiNon = (a) => typeof a.valeur === 'boolean';
 const dite = (a, v) => (ouiNon(a) ? (v ? 'oui' : 'non') : a.eteint && !v ? 'éteint' : `${v}${a.unite ? `\u00a0${a.unite}` : ''}`);
@@ -28,9 +31,23 @@ export function poserAjustes(el, liste) { // `el` porte data-ajustes="<section>"
   dessiner(el);
 }
 
+// Ceux du projet, au bas du volet « Projets ». Les seuils de dépense ont leur bloc, dans « Utilisation » (seuils.js).
+export async function montrerAjustes(el) {
+  const r = await api('ajustes').catch(() => null);
+  if (!r || !r.ok || !r.body.ajustes || !el.isConnected) return;
+  el.innerHTML = `<section class="bloc"><h4>PR de ${esc(PROJET)}</h4>
+    <p class="note">Oui : une PR finie reste en brouillon, tu l'essaies, et « Valider » lance sa CI. Non : l'agent la passe prête lui-même.</p>
+    <div data-ajustes="pr"></div></section>
+    <section class="bloc"><h4>Lab de ${esc(PROJET)}</h4>
+    <p class="note">Il mesure ce que consomme une page ou un programme du projet. Un appareil dit prêt enchaîne les mesures sans rien redemander, le temps choisi ici.</p>
+    <div data-ajustes="lab"></div></section>`;
+  el.querySelectorAll('[data-ajustes]').forEach((x) => poserAjustes(x, r.body.ajustes));
+}
+
 async function envoyer(btn, valeurs, mot) {
   const r = await busy(btn, btn.textContent, () => post('ajuster', { valeurs }).catch(() => null));
   if (!r || !r.ok) return fail(`Pas enregistré : ${(r && r.body.erreur) || 'service injoignable'}`);
+  if (AU_DEPART.some((c) => c in valeurs)) return recharger('projets');
   for (const a of r.body.ajustes) vus[a.cle] = a;
   document.querySelectorAll('[data-ajustes]').forEach(dessiner);
   toast(mot);

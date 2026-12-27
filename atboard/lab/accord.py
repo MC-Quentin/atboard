@@ -12,10 +12,9 @@ import secrets
 import time
 
 from atboard.lab import releves
-from atboard.socle import commun, reglages
+from atboard.socle import ajustes, commun, reglages
 
 TEMOIN = f"__Host-{reglages.PREFIXE}_lab"
-MINUTES = (5, 480)
 
 
 def _fichier():
@@ -33,7 +32,7 @@ def constater():
 
 
 def minutes():
-    return max(MINUTES[0], min(MINUTES[1], reglages.LAB_ACCORD))
+    return ajustes.valeur("lab.accord")
 
 
 def donner():

@@ -16,7 +16,7 @@ from atboard.discord import annonces, niveaux
 from atboard.moteurs import ecriture, tour
 from atboard.pr import github, validation
 from atboard.seuils import accord
-from atboard.socle import commun, comptes, connecteurs, modules, reglages, systeme
+from atboard.socle import ajustes, commun, comptes, connecteurs, modules, reglages, systeme
 from atboard.taches import attente, depart, nommer, place, registre, trouver, worktrees
 
 
@@ -204,13 +204,13 @@ BROUILLON = ("Une PR en brouillon le reste : travail fini, vérifié et poussé,
 def _niveaux():
     if reglages.CONSIGNES:
         dites = reglages.CONSIGNES + ("" if reglages.CONSIGNES[-1] in ".!?…" else ".")
-        return dites + (" Du code, même un petit changement, passe toujours par une PR." if reglages.TOUJOURS_PR else "") + (f" {BROUILLON}" if reglages.VALIDATION else "")
+        return dites + (" Du code, même un petit changement, passe toujours par une PR." if reglages.TOUJOURS_PR else "") + (f" {BROUILLON}" if ajustes.valeur("pr.validation") else "")
     # Si le projet passe toujours par une PR, pas un mot d'un commit sans elle : l'agent s'y arrêterait, et personne ne pourrait le poser.
     code = ("Du code, même un petit changement : toujours" if reglages.TOUJOURS_PR else
             "Un petit changement sûr : un commit sur ta branche, poussé (git push -u origin HEAD), sans PR ; le propriétaire le pose sur "
             f"{reglages.BRANCHE} depuis la page. Un changement plus gros ou risqué :")  # fmt: skip
     pr = (f"en brouillon (gh pr create --draft). {BROUILLON} Si GitHub refuse les brouillons dans ce dépôt, ouvre-la prête et "
-          f"attends sa CI ({commande()} pr-attendre)." if reglages.VALIDATION else
+          f"attends sa CI ({commande()} pr-attendre)." if ajustes.valeur("pr.validation") else
           f"(gh pr create --draft tant que ce n'est pas fini, gh pr ready ensuite), puis attends sa CI ({commande()} pr-attendre).")  # fmt: skip
     return (
         "Si le propriétaire ne dit pas jusqu'où aller, choisis le plus léger qui convient. Une question, une analyse : réponds ici, sans commit "
@@ -225,7 +225,7 @@ ESSAIS = ("Pendant le travail, ne lance que les tests de ce que tu touches ; la 
 
 def _lab():
     """Le Lab, s'il est allumé : la commande, et quand s'en servir. Rien de plus : le reste, la commande le dit elle-même."""
-    if not reglages.LAB:
+    if not ajustes.valeur("lab.actif"):
         return ""
     quand = "Si ton changement peut peser sur la vitesse ou la consommation, mesure-le une fois le travail fini, jamais après chaque retouche : "
     if reglages.APP_MAIN and "apercu" in modules.capacites():
@@ -262,7 +262,7 @@ def contexte(name, branch, pr, path, titre="", rejointe=None):
         suite = f"Cette PR est celle d'une autre tâche, à laquelle tu contribues : pousse par git push origin HEAD:{rejointe['branche']}, jamais sur {reglages.BRANCHE}"
     else:
         suite = f"{_niveaux()} Rien ne va sur {reglages.BRANCHE} par toi"
-    if numero and reglages.VALIDATION:
+    if numero and ajustes.valeur("pr.validation"):
         suite = f"{BROUILLON} {suite}"
     return (f"Tu reprends la tâche « {name} » ({where}), dans son worktree {path}. Commence par voir où elle en est : {look}. {_lab()}"
             f"{suite} ; le propriétaire fusionne, et les règles que le projet se donne passent avant celles-ci.")  # fmt: skip

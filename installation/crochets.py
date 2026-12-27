@@ -19,7 +19,7 @@ import json
 import os
 import shlex
 
-from atboard.socle import connecteurs, reglages, systeme
+from atboard.socle import ajustes, connecteurs, reglages, systeme
 from installation import machine
 
 ICI = os.path.dirname(os.path.abspath(__file__))
@@ -159,7 +159,7 @@ def _texte_pre_push():
 
 def _pre_push(m):
     """(chemin, texte, droits) du garde-fou, ou None s'il ne se pose pas, et pourquoi."""
-    sans = " ; une PR validée ne reviendra en brouillon que quelques minutes après la poussée d'un changement" if reglages.VALIDATION else ""
+    sans = " ; une PR validée ne reviendra en brouillon que quelques minutes après la poussée d'un changement" if ajustes.valeur("pr.validation") else ""
     ailleurs = _git(m, "config", "--get", "core.hooksPath")
     if ailleurs:
         return None, [f"le dépôt range ses crochets git ailleurs (core.hooksPath = {ailleurs}) : le garde-fou « pre-push » n'est pas posé{sans}"]

@@ -26,7 +26,7 @@ from atboard import conversations
 from atboard.discord import niveaux
 from atboard.pr import github, regles, rendu
 from atboard.seuils import regle as seuils
-from atboard.socle import commun, depot, reglages, systeme
+from atboard.socle import ajustes, commun, depot, reglages, systeme
 
 ESSAI = reglages.ESSAI  # une page à l'essai n'écrit rien de durable
 GARDER = object()  # « ce relevé n'en dit rien » : ce qui était écrit reste
@@ -50,7 +50,7 @@ def prete(fusionnable, a_pousser, session=False, conversation=None, tache=None):
 def pas_a_essayer(pr, siennes):
     """Pourquoi cette PR n'est pas à essayer, ou None si elle l'est : un brouillon de ce dépôt vers sa branche principale, dont la tâche est ici. Elle, et celles
     qui l'ont rejointe, ont fini leur tour et n'ont plus rien à commiter ni à pousser. `siennes` : ce que rend `taches`."""
-    if not reglages.VALIDATION:
+    if not ajustes.valeur("pr.validation"):
         return "ce projet ne fait pas valider ses PR avant leur CI (`[pr] validation`)"
     if pr["state"] != "OPEN" or not pr["isDraft"]:
         return "cette PR n'est plus un brouillon" if pr["state"] == "OPEN" else "cette PR est fermée"
@@ -156,7 +156,7 @@ def pretes(prs, siennes):
     que rend `taches`."""
     par_branche, out = {branche: (nom, session, vue) for nom, branche, session, vue in siennes if branche}, []
     for pr in prs:
-        if pr["state"] != "OPEN" or (not reglages.VALIDATION if pr["isDraft"] else regles.ci_state(pr) != "ok"):
+        if pr["state"] != "OPEN" or (not ajustes.valeur("pr.validation") if pr["isDraft"] else regles.ci_state(pr) != "ok"):
             continue  # le cas ordinaire : rien à demander à git
         fork = pr.get("isCrossRepository")  # sa branche porte parfois le nom d'une des nôtres
         nom, session, vue = (None, False, None) if fork else par_branche.get(pr["headRefName"], (None, False, None))

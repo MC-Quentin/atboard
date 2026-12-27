@@ -9,11 +9,11 @@ import sys
 
 from atboard.lab import cibles, comparer, demande, metriques, missions, programme, releves, visee
 from atboard.lab.metriques import PAGE
-from atboard.socle import commun, reglages
+from atboard.socle import ajustes, commun, reglages
 
 FAIT, ECHEC, OCCUPE, MOINS_BIEN, INCOMPARABLES = 0, 1, 4, 5, 6  # 3 : lab/demande.py
 VERDICTS = {comparer.MIEUX: "mieux", comparer.MOINS_BIEN: "moins bien", comparer.PAREIL: "pas de différence nette", comparer.SANS_AVIS: "sans avis"}
-ETEINT = "le Lab est éteint : `[lab] actif = true` dans les réglages de l'installation (docs/lab.md)"
+ETEINT = "le Lab est éteint : `[lab] actif = true` dans les réglages de l'installation, ou « Réglages », « Projets » dans la page (docs/lab.md)"
 
 
 def _sortir(a, donnees, lignes):
@@ -165,9 +165,9 @@ def cmd_lab(argv):
     a = p.parse_args(argv)
     if not a.geste:
         p.print_help()
-        return 0 if reglages.LAB else ECHEC
+        return 0 if ajustes.valeur("lab.actif") else ECHEC
     try:
-        if not reglages.LAB:
+        if not ajustes.valeur("lab.actif"):
             raise RuntimeError(ETEINT)
         return a.faire(a) or FAIT
     except (programme.Occupee, RuntimeError) as exc:

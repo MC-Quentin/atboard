@@ -15,7 +15,7 @@ from atboard.jetons import releve
 from atboard.outil import fixee, miseajour, nouveaute, projets
 from atboard.socle import ajustes, commun, comptes, connecteurs, reglages, systeme
 from atboard.taches import rc
-from atboard.versions import connexions, echanges, gardees, lancer, maj_par_pr, quotas
+from atboard.versions import connexions, echanges, gardees, lab, lancer, maj_par_pr, quotas
 
 COMPTES_MAX = 24
 
@@ -147,11 +147,16 @@ def seuils():
     return {"ajustes": ajustes.dire("seuils"), "recentes": releve.recentes(releve.lire())}
 
 
+def ajustables():
+    return {"ajustes": ajustes.dire()}
+
+
 def ajuster(data):
     """Règle ce que la page ajuste (socle/ajustes.py), et rend ces réglages tels qu'ils sont maintenant. ValueError : pourquoi pas."""
     ajustes.regler(data.get("valeurs"))
+    lab.brancher()
     gardees.expire_payload()
-    return {"ajustes": ajustes.dire()}
+    return ajustables()
 
 
 def les_projets():

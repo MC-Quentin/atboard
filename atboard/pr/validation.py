@@ -11,7 +11,7 @@ C'est l'ordre ordinaire ; `validation = false` l'éteint. Une PR passée en prê
 import os
 import time
 
-from atboard.socle import commun, reglages
+from atboard.socle import ajustes, commun, reglages
 
 GARDEES, TETES = 300, 20
 
@@ -24,12 +24,12 @@ def de(numero):
     """{branche, sha, t, vu} de cette PR, avec `tetes`, `averti` et `repare` s'il y a lieu ; vide : pas validée. `vu` : l'aperçu de ce commit
     avait été ouvert ; `tetes` : celles d'après que sa validation couvre encore ; `averti` : l'agent sait que la CI a échoué ; `repare` : il a
     poussé une correction de cette CI."""
-    return (commun.lire_json(_fichier()).get(str(numero)) or {}) if reglages.VALIDATION else {}
+    return (commun.lire_json(_fichier()).get(str(numero)) or {}) if ajustes.valeur("pr.validation") else {}
 
 
 def de_la_branche(branche):
     """(numéro, ce qui est noté) de la PR validée de cette branche, ou None."""
-    siennes = [(int(n), v) for n, v in commun.lire_json(_fichier()).items() if v.get("branche") == branche] if reglages.VALIDATION else []
+    siennes = [(int(n), v) for n, v in commun.lire_json(_fichier()).items() if v.get("branche") == branche] if ajustes.valeur("pr.validation") else []
     return max(siennes, key=lambda x: x[0], default=None)
 
 

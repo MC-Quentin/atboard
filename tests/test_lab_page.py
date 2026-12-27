@@ -12,8 +12,8 @@ from unittest import mock
 
 from atboard.apercu import ouverts
 from atboard.lab import cibles, missions, programme, recevoir, releves, routes
-from atboard.socle import modules, reglages
-from atboard.versions import service
+from atboard.socle import declaration, modules, reglages
+from atboard.versions import lab, service
 from tests import NODE, OUTIL
 from tests.test_lab import CIBLES
 from tests.test_page import AvecService
@@ -35,7 +35,7 @@ class Service(AvecService):
             self.addCleanup(patch.stop)
 
     def allumer(self):
-        service.brancher_le_lab()
+        lab.brancher()
 
     def app(self, methode, quoi, data=None, token="proprietaire-0123456789", vue="main", **entetes):
         entetes = {service.VUE: vue, "Origin": reglages.APP_SERVIE, **entetes}
@@ -62,6 +62,14 @@ class Eteint(Service):
         self.assertEqual({self.ici(quoi)[0] for quoi in ("etat", "suivi")} | {self.app("GET", quoi)[0] for quoi in ("sonde.js", "mission")}, {404})
         self.assertEqual(self.ici("mesurer", {"cible": "tri"})[0], 404)
         self.assertEqual(self.app("POST", "prendre", {"id": "x"})[0], 403)  # une adresse inconnue suit les gardes de la page : l'origine d'abord
+
+    def test_la_page_l_allume_et_l_eteint_sans_redemarrer(self):
+        with mock.patch.object(reglages, "AJUSTES", f"{self.tmp.name}/ajustes.json"), mock.patch.object(reglages, "LAB", False):
+            regler = lambda voulu: self.ask("POST", "ajuster", body=json.dumps({"valeurs": {"lab.actif": voulu}}), Origin=reglages.ORIGIN)[0]  # noqa: E731
+            vus = [self.ici("etat")[0]]
+            for voulu in (True, True, False, False, True):
+                vus += [(regler(voulu), self.ici("etat")[0], self.app("GET", "mission?page=/")[0], len(modules._routes), '"lab": true' in declaration.module_js())]
+        self.assertEqual(vus, [404, *[(200, 200, 200, 4, True)] * 2, *[(200, 404, 404, 0, False)] * 2, (200, 200, 200, 4, True)])
 
 
 class Gardes(Service):

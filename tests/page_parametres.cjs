@@ -30,6 +30,7 @@ const CAS = {
 };
 if (parcours === 'parpr') Object.assign(outil, { par_le_projet: true, par_pr: { ...ici, etat: 'possible' } });
 
+const ajuste = (cle, nom, valeur, source = 'defaut', unite = '') => ({ cle, nom, minimum: 5, maximum: 480, unite, eteint: false, propose: 0, valeur, source, retour: null });
 const repondre = (url, opts) => {
   const corps = opts && opts.body ? JSON.parse(opts.body) : null, route = url.split('/').at(-1);
   if (corps) envois.push([route, corps]);
@@ -54,6 +55,8 @@ const repondre = (url, opts) => {
   if (route === 'mettre-a-jour') { outil.geste = { etat: 'en_cours', version: corps.version, vu: 0 }; return rendre({ etat: 'en_cours' }, 202); }
   if (route === 'compte') return corps.sigle === 'Pri' ? rendre({ erreur: '« Pri » est déjà le sigle de Principal' }, 400) : rendre({ compte: 'x' });
   if (route === 'projets') { const g = regles.geste; if (g && g.etat === 'en_cours' && ++g.vu > 2) g.etat = 'ok'; return rendre(regles); }
+  if (route === 'ajustes') return rendre({ ajustes: [ajuste('seuils.alerte', 'Alerte', 50), ajuste('pr.validation', 'Valider', true), ajuste('lab.actif', 'Allumé', false, 'fichier'), ajuste('lab.accord', 'Prêt', 60, 'defaut', 'min')] });
+  if (route === 'ajuster') return rendre({ ajustes: [] });
   if (route === 'projet') { regles.geste = { etat: 'en_cours', projet: corps.github || corps.retirer, vu: 0 }; return rendre({ etat: 'en_cours' }, 202); }
   if (route === 'connecter') return rendre({ connexion: { etat: 'attente', lien: 'https://accounts.google.com/x', a_recoller: true } }, 202);
   if (route === 'ecrire') return rendre({ etat: 'reprise', t: 1 });
@@ -156,6 +159,12 @@ finir(async () => {
   if (parcours === 'projets') {
     await volet('projets');
     const vu = { rangs: tous('.raccord').map((r) => [dit(r.querySelector('b')), dit(r.querySelector('small')), tous('.btn,.chip', r).map(dit), r.querySelector('a') && r.querySelector('a').getAttribute('href')]) };
+    vu.ajustes = tous('#ajustes [data-ajustes]').map((x) => [x.dataset.ajustes, tous('.ajuste', x).map((a) => [dit(a.querySelector('label')), (a.querySelector('select') || a.querySelector('input')).value, dit(a.querySelector('small'))])]);
+    ecrire('[id="ajuste-pr.validation"]', '0', 'change');
+    await clic('[data-ajustes="pr"] [data-regler="ajuste-garder"]');
+    vu.regle = [envois.at(-1), relue, window.sessionStorage.getItem('atboard-reglages')]; // la page l'a lu en s'ouvrant : elle se relit
+    relue = 0;
+    window.sessionStorage.removeItem('atboard-reglages');
     ecrire('#p-github', 'exemple/trois');
     await clic('[data-regler="projet-ajouter"]');
     vu.pendant = dit($('.suivi'));
