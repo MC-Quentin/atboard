@@ -38,9 +38,10 @@ def conversation_of(name, path, session, veille=None):
 
 
 def agents_info(procs, codex_busy):
-    """Sessions de tâche par compte, relecture Codex en cours (s'il sert ici), quotas. Un serveur Remote Control n'existe que chez Claude."""
+    """Sessions de tâche par compte, relecture Codex en cours (s'il sert ici), quotas. Un serveur Remote Control n'existe que chez Claude ;
+    éteint par le propriétaire, il n'est ni une panne ni une place : ce compte se montre comme s'il n'en avait pas."""
     in_tasks = [(d, acc) for d, acc, argv in procs if d.startswith(reglages.WT_PREFIXES) and "remote-control" not in argv[1:2]]
-    comptes = {acc: {"sessions": sum(1 for _, a in in_tasks if a == acc), "capacite": cap,
+    comptes = {acc: {"sessions": sum(1 for _, a in in_tasks if a == acc), "capacite": cap if systeme.serveur_voulu(acc) else 0,
                      "serveur": systeme.peuple(reglages.RC_UNITE.format(acc))} for acc, cap in reglages.RC_CAPACITY.items()}  # fmt: skip
     for acc in socle_comptes.autres():
         comptes[acc] = {"sessions": sum(1 for _, a in in_tasks if a == acc), "occupe": codex_busy and acc == connecteurs.CODEX}

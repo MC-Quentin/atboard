@@ -9,7 +9,7 @@ from atboard.versions import apercus, echanges, gardees, installation, publicati
 
 
 def merge_pr(number, tete, regarde, accord, installer=False, malgre=False):
-    """Squash dans main de la tête que le propriétaire a confirmée, tout étant revérifié sur GitHub à l'instant. Ensuite le
+    """Fusion dans main (`reglages.FUSION`) de la tête que le propriétaire a confirmée, tout étant revérifié sur GitHub à l'instant. Ensuite le
     dépôt principal (`reglages.MAIN`) suit main tout de suite et, si la PR change l'installation de l'outil, celle-ci part.
     ({conversation, installation}, erreur) : conversation, voir close_conversation ; installation : « lancee », « ratee », « attente »
     (le bouton ne l'annonçait pas : la page propose « Installer ») ou None."""
@@ -26,7 +26,7 @@ def merge_pr(number, tete, regarde, accord, installer=False, malgre=False):
     refusal = regles.merge_refusal(pr, tete, regarde, accord, apercus.previews_opened(), files, rendu.examiner(pr, head), malgre)
     if refusal:
         return None, refusal
-    done = subprocess.run(["gh", "pr", "merge", str(number), "--squash", "--match-head-commit", pr["headRefOid"]],
+    done = subprocess.run(["gh", "pr", "merge", str(number), f"--{reglages.FUSION}", "--match-head-commit", pr["headRefOid"]],
                           cwd=reglages.MAIN, capture_output=True, text=True, timeout=90)  # fmt: skip
     if done.returncode != 0:
         return None, (done.stderr or done.stdout).strip()[-300:] or "fusion refusée"

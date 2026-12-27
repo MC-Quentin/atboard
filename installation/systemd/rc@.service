@@ -3,6 +3,8 @@ Description=Atboard (@PREFIXE@) — sessions à la demande depuis l'app Claude, 
 Documentation=file://@OUTIL@/MODE_EMPLOI.md
 Wants=network-online.target
 After=network-online.target
+# Éteint dans « Réglages » de la page, il ne démarre plus, qui que ce soit qui le demande : systemd passe, sans échec ni nouvel essai.
+ConditionPathExists=!@RC_ETEINTS@/%i
 
 [Service]
 Type=forking

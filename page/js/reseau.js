@@ -11,7 +11,7 @@ import { loger } from './grille.js';
 import { renderLivraison } from './livraison.js';
 import { refreshTraitements } from './machine.js';
 import { enInstallation } from './outil.js';
-import { ACCES, APP, cle, vers } from './reglages.js';
+import { ACCES, APP, BRANCHE, cle, vers } from './reglages.js';
 
 let loading = false;
 let timer = null, lues = 0; // lues : la dernière réponse entière
@@ -103,7 +103,7 @@ function porte() {
   const ou = ACCES.mode === 'proprietaire' ? '/__vue/connexion' : ACCES.mode === 'delegue' && /^(https?:\/\/|\/(?!\/))/.test(ACCES.connexion || '') ? ACCES.connexion : '';
   return ou ? `<a class="btn" href="${esc(ou)}">Se connecter</a>` : '<p class="empty">Connecte-toi au projet, puis reviens ici.</p>';
 }
-const versMain = (cls = '') => (APP ? `<a class="btn ${cls}" href="${esc(APP)}/__vue/main">Ouvrir main</a>` : ''); // sans app servie : rien à ouvrir
+const versMain = (cls = '') => (APP ? `<a class="btn ${cls}" href="${esc(APP)}/__vue/main">Ouvrir ${BRANCHE}</a>` : ''); // sans app servie : rien à ouvrir
 
 export function showState(status) {
   if (status === 401 || status === 403) closeSheet();

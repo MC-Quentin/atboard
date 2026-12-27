@@ -17,7 +17,7 @@ def task_rows():
         path, branch = wt["chemin"], wt["branche"]
         reg = registre.reg_read(wt["nom"])
         dirty = worktrees.dirty_files(path)
-        ahead = depot.git("rev-list", "--count", "origin/main..HEAD", cwd=path, check=False) or "?"
+        ahead = depot.git("rev-list", "--count", f"{reglages.ORIGINE}..HEAD", cwd=path, check=False) or "?"
         head = depot.git("rev-parse", "HEAD", cwd=path, check=False)
         pr = github.prs().get(branch) if branch else None
         row = {

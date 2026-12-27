@@ -81,7 +81,7 @@ def menage(dossiers):
         return
     for f in os.scandir(ici):
         nom, _, sorte = f.name.rpartition(".")
-        if sorte in ("saisie", "lancement") and not any(os.path.isdir(f"{d}/{nom}") for d in dossiers):
+        if sorte in ("saisie", "lancement", "place") and not any(os.path.isdir(f"{d}/{nom}") for d in dossiers):
             with contextlib.suppress(OSError):
                 if time.time() - f.stat().st_mtime > 3600:  # un départ à l'instant n'a pas encore son worktree
                     os.unlink(f.path)

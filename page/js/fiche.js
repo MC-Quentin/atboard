@@ -11,6 +11,7 @@ import { ICON } from './icones.js';
 import { capturesOf, renderCaptures } from './images.js';
 import { modelChip } from './modele.js';
 import { renderPoints } from './points.js';
+import { BRANCHE } from './reglages.js';
 import { api } from './reseau.js';
 import { renderComposer, renommer } from './saisie.js';
 import { departDe, envoiDe, teteNeuve } from './taches.js';
@@ -107,7 +108,7 @@ export async function openCommit(i) {
   const r = L.rows[i], c = r.c, sj = parseSubj(c.m);
   const old = L.passees.get(r.owner);
   const q = L.fusions.get(c.s);
-  const where = q ? `Fusion de #${num(q.numero)} ${short(q.nom)} dans main` : old ? `#${num(old.numero)} ${short(old.nom)} · ${old.etat === 'MERGED' ? 'fusionnée' : 'fermée'}` : r.owner && r.owner !== 'main' ? short(r.owner) : 'main';
+  const where = q ? `Fusion de #${num(q.numero)} ${short(q.nom)} dans ${BRANCHE}` : old ? `#${num(old.numero)} ${short(old.nom)} · ${old.etat === 'MERGED' ? 'fusionnée' : 'fermée'}` : r.owner && r.owner !== 'main' ? short(r.owner) : BRANCHE;
   const head = `<div class="kicker">${esc(where)} · ${esc(fullDate(c.t))}</div><h3 id="sheet-title">${esc(sj.text)}</h3>`;
   const tags = [];
   const t = L.traits.get(c.s);
@@ -200,17 +201,17 @@ export function refreshFiche() {
 function renderDetails(b) {
   const p = b.pr, url = urlOf(b), acts = [];
   if (mergeable(b)) acts.push(`<button class="btn" data-merge="${esc(b.nom)}" data-tete="${esc(p.tete)}">${ICON.merge}Fusionner</button>`);
-  if (posable(b)) acts.push(`<button class="btn" data-poser="${esc(b.nom)}" data-tete="${esc(b.tete)}">${ICON.merge}Poser sur main</button>`);
+  if (posable(b)) acts.push(`<button class="btn" data-poser="${esc(b.nom)}" data-tete="${esc(b.tete)}">${ICON.merge}Poser sur ${BRANCHE}</button>`);
   if (terminable(b)) acts.push(`<button class="btn sec" data-terminer="${esc(b.nom)}">Terminer</button>`);
   if (b.avance && !b.perimee) acts.push(mergeable(b) ? voirButton(b.tete, 'Voir').replace('class="btn"', 'class="btn sec"') : voirButton(b.tete, 'Voir'));
   if (url) acts.push(extLink(url, 'App Claude', ICON.chat));
   if (b.avance) acts.push(`<button class="btn sec" data-mise="${esc(p && p.etat === 'OPEN' ? 'pr:' + num(p.numero) : 'branche:' + b.nom)}">${ICON.graphe}Commits</button>`);
   if (p) acts.push(extLink(p.url, 'PR'), extLink(p.url + '/files', 'Différences'));
-  else if (D.depot && b.avance) acts.push(extLink(`${D.depot}/compare/main...${encodeURIComponent(b.nom)}`, 'Différences'));
+  else if (D.depot && b.avance) acts.push(extLink(`${D.depot}/compare/${encodeURIComponent(BRANCHE)}...${encodeURIComponent(b.nom)}`, 'Différences'));
   if (p && p.ci === 'echec') acts.push(extLink(p.url + '/checks', 'CI'));
   $('#sheet-body').innerHTML = (descOf(b) ? `<div class="msg" style="margin-top:10px">${esc(descOf(b))}</div>` : '') + `<div class="actions">${acts.join('')}</div>` +
     consoHtml(b.tache && b.tache.jetons) +
     (p && p.relecture && p.relecture.resume ? `<div class="msg">${esc(unwrap(p.relecture.resume))}</div>` : '') +
-    `<div class="fullsha">${p && p.ajouts != null ? `+${num(p.ajouts)} −${num(p.retraits)} · ${plural(num(p.fichiers), 'fichier')} · ` : ''}${num(b.retard) ? `${plural(num(b.retard), 'commit')} de retard sur main · ` : ''}${esc(b.nom)} · ${esc(b.tete)}</div>`;
+    `<div class="fullsha">${p && p.ajouts != null ? `+${num(p.ajouts)} −${num(p.retraits)} · ${plural(num(p.fichiers), 'fichier')} · ` : ''}${num(b.retard) ? `${plural(num(b.retard), 'commit')} de retard sur ${BRANCHE} · ` : ''}${esc(b.nom)} · ${esc(b.tete)}</div>`;
   $('#sheet-foot').innerHTML = '';
 }

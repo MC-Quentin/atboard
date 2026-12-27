@@ -15,4 +15,4 @@ ExecStart=@PYTHON@ -m atboard.pr.suivi
 Slice=@TRANCHE@
 Nice=10
 IOSchedulingClass=idle
-TimeoutStartSec=35min
+TimeoutStartSec=@DELAI_RELECTURE@

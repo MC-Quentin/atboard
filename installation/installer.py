@@ -3,7 +3,8 @@
 
     ATBOARD_CONFIG=/etc/atboard/<nom>.toml python3 installation/installer.py [--nginx] [--a-blanc]
 
-Dans l'ordre : ce qu'il faut à la machine (prerequis.py) ; avec `--nginx`, sa configuration, vérifiée AVANT tout le reste
+Dans l'ordre : ce qu'il faut à la machine (prerequis.py), et ce que l'outil lui demandera, essayé pour de vrai (epreuves.py) ; avec
+`--nginx`, sa configuration, vérifiée AVANT tout le reste
 (la page et nginx vont ensemble : sockets, adresses) ; le code, d'un bloc dans un dossier daté, essayé, puis le lien
 `courant` basculé d'un geste — une commande en route finit avec la version qu'elle a lue ; les unités ; la page et le relevé
 de la machine redémarrés, qui doivent RÉPONDRE ; les crochets du dépôt du projet ; les minuteurs et les serveurs des comptes.
@@ -16,12 +17,10 @@ Aucun identifiant n'est lu ni écrit : chacun connecte lui-même ses comptes, et
 """
 
 import argparse
-import contextlib
 import json
 import os
 import re
 import signal
-import socket
 import sys
 import time
 
@@ -29,10 +28,9 @@ ICI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(ICI))
 
 from atboard.socle import comptes, connecteurs, depot, reglages, systeme, voisins  # noqa: E402
-from installation import crochets, machine, prerequis, rendre  # noqa: E402
+from installation import crochets, epreuves, machine, prerequis, rendre  # noqa: E402
 
-# Où systemd et nginx lisent ce qu'on leur pose : les dossiers du système, les mêmes pour toutes les installations.
-SYSTEMD, NGINX = "/etc/systemd/system", "/etc/nginx"
+SYSTEMD, NGINX = machine.SYSTEMD, "/etc/nginx"  # où systemd et nginx lisent ce qu'on leur pose
 CODE = ("bin", "atboard", "page", "installation", "VERSION", "LICENSE")  # ce qui fait une version de l'outil
 # Sa documentation, quand elle est là, avec ce que ses liens nomment.
 EN_PLUS = ("README.md", "README.en.md", "MODE_EMPLOI.md", "CHANGELOG.md", "CONTRIBUTING.md", "SECURITY.md", "docs", "exemples")
@@ -40,9 +38,10 @@ SOURCE = "source.json"  # d'où vient cette version : ce qui permet à la page d
 DATEE = re.compile(r"^\d{8}-\d{6}")
 GARDEES = 3
 MINUTEURS = ("sync-main", "suivi-pr", "jetons", "menage")  # activés ici
-A_LA_DEMANDE = ("brief", "bilan", "relecture")  # posés ; ils parlent dans Discord, ou font relire Codex : au propriétaire de les activer
-REPONSE = 10  # secondes laissées à un service redémarré pour répondre
+A_LA_DEMANDE = ("brief", "bilan", "relecture")  # posés ; ils parlent dans Discord et dépensent des jetons : au propriétaire de les activer
+CONNEXIONS = {connecteurs.CHATGPT: "codex login", connecteurs.MISTRAL: "vibe --setup", connecteurs.GEMINI: "agy login"}  # Claude Code : `claude`, puis /login
 PAGE, RELEVE = reglages.PAGE_UNITE, reglages.MACHINE_UNITE
+SESSIONS_DE_L_APP = "import sys\nfrom atboard.taches import rc\nprint(rc.sessions(sys.argv[1]))"  # compté par le code qui le montre dans la page
 
 
 class Echec(Exception):
@@ -66,24 +65,6 @@ class Etat:
 
 def unite(nom):
     return f"{reglages.PREFIXE}-{nom}"
-
-
-def repond(chemin, adresse, delai=REPONSE):
-    """Le service derrière cette socket répond-il ? « Démarré » ne suffit pas : il peut mourir aussitôt."""
-    fin = time.monotonic() + delai
-    while True:
-        try:
-            with contextlib.closing(socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)) as s:
-                s.settimeout(2)
-                s.connect(chemin)
-                s.sendall(f"GET {adresse} HTTP/1.0\r\nHost: localhost\r\n\r\n".encode())
-                if s.recv(64).split(b" ")[1:2] == [b"200"]:
-                    return True
-        except OSError:
-            pass
-        if time.monotonic() >= fin:
-            return False
-        time.sleep(0.5)
 
 
 def site_nginx(m):
@@ -188,7 +169,9 @@ def _comptes(m):
 def _unites(m, e):
     m.titre("Les unités de systemd")
     e.unites = True
-    poses = [m.ecrire(f"{SYSTEMD}/{nom}", texte) for nom, texte in rendre.unites().items()]
+    poses = [m.ecrire(f"{SYSTEMD}/{nom}", texte) for nom, texte in {**rendre.unites(), **rendre.tranche()}.items()]
+    if not rendre.plafond():  # celui d'avant, si les réglages n'en demandent plus
+        poses.append(m.effacer(f"{SYSTEMD}/{rendre.fichier_du_plafond()}"))
     if not any(poses):
         m.dit("elles sont déjà celles-là")
     m.lancer(["systemctl", "daemon-reload"], "systemd ne relit pas ses unités")
@@ -206,7 +189,7 @@ def _services(m, e):
 
 
 def _repondent(m):
-    return repond(m.ici(reglages.SOCKET_PAGE), "/") and repond(m.ici(reglages.SOCKET_MACHINE), "/traitements.json")
+    return epreuves.repond(m.ici(reglages.SOCKET_PAGE), "/") and epreuves.repond(m.ici(reglages.SOCKET_MACHINE), "/traitements.json")
 
 
 def _minuteurs(m, e):
@@ -218,20 +201,37 @@ def _minuteurs(m, e):
     m.lancer(["systemctl", "enable", "--now", *minuteurs], "les minuteurs ne s'activent pas")
     for compte, dossier in reglages.PROFILS.items():
         serveur = reglages.RC_UNITE.format(compte)
-        if not reglages.RC_CAPACITY[compte]:  # pas de sessions depuis l'app Claude ici ; celui d'avant ce réglage s'arrête
+        eteint = m.existe(f"{reglages.RC_ETEINTS}/{compte}")
+        if eteint or not reglages.RC_CAPACITY[compte]:  # pas de sessions depuis l'app Claude ici ; celui d'avant ce réglage s'arrête
             if m.sonder(["systemctl", "is-enabled", "--quiet", serveur], delai=20)[0] == 0:
                 m.lancer(["systemctl", "disable", "--now", serveur], "", tolere=True)
-            m.dit(f"le compte « {compte} » n'a pas de serveur ici (`capacite = 0`)")
+            m.dit(f"le compte « {compte} » n'a pas de serveur ici (`capacite = 0`)" if not reglages.RC_CAPACITY[compte] else f"le serveur du compte « {compte} » reste éteint, comme choisi dans « Réglages »")
             continue
         e.actives.append(serveur)
         m.lancer(["systemctl", "enable", serveur], f"le serveur du compte « {compte} » ne s'active pas")
         if not m.existe(dossier):  # jamais connecté sur cette machine : il redémarrerait en boucle
-            m.dit(f"⚠ le compte « {compte} » n'a pas encore son dossier ({dossier}) : connecte-le, puis `systemctl start {serveur}`")
+            m.dit(f"⚠ le compte « {compte} » n'a pas encore son dossier ({dossier}) : connecte-le, puis touche « Oui » dans « Réglages », ou `systemctl start {serveur}`")
         elif m.a_blanc:
             m.geste(f"systemctl start {serveur} (s'il ne tourne pas déjà)")
         elif m.sonder(["systemctl", "is-active", "--quiet", serveur], delai=20)[0] != 0:
             if m.lancer(["systemctl", "start", serveur], "", tolere=True)[0] != 0:
                 m.dit(f"⚠ le serveur du compte « {compte} » ne démarre pas : journalctl -u {serveur}")
+
+
+def _serveurs_sans_compte(m):
+    """Le serveur de l'app Claude d'un compte que les réglages n'ont plus : renommé, retiré, ou qui n'y avait jamais été écrit, du temps où l'outil
+    l'ajoutait de lui-même. La page ne le montre pas : personne d'autre ne l'éteindrait. À la toute fin, comme le ménage, car rien n'en revient.
+    Des sessions ouvertes ne se coupent pas sans qu'on l'ait vu : le leur ne repartira pas, et il s'arrête à la main ou la fois d'après."""
+    siens = {reglages.RC_UNITE.format(compte) for compte in reglages.PROFILS}
+    for serveur in m.instances(reglages.RC_UNITE.format("*")):
+        if serveur in siens:
+            continue
+        compte = serveur.partition("@")[2].removesuffix(".service")
+        ouvertes = m.sonder([rendre.PYTHON, "-B", "-c", SESSIONS_DE_L_APP, compte], cwd=reglages.OUTIL, delai=30)[1].strip()
+        seul = ouvertes == "0"  # sans réponse, on ne sait pas : il finit comme s'il en avait
+        rate = m.lancer(["systemctl", "disable", *(["--now"] if seul else []), serveur], "", tolere=True)[0] != 0
+        suite = f"ne s'éteint pas : `systemctl disable --now {serveur}`" if rate else "est éteint" if seul else f"ne repartira pas ; il a encore des sessions ouvertes ({ouvertes or 'combien, on ne sait pas'}), que `systemctl stop {serveur}` fermerait"
+        m.dit(f"{'· ' if seul and not rate else '⚠ '}le compte « {compte} » n'est plus dans les réglages : son serveur pour l'app Claude {suite}")
 
 
 def _menage(m):
@@ -283,6 +283,7 @@ def poser(m, avec_nginx=False, fichiers=()):
     except BaseException as exc:  # un arrêt en route compris (Ctrl-C, SIGTERM) : remettre aussi
         raison = str(exc) if isinstance(exc, (machine.Refus, rendre.Erreur)) else f"arrêtée en route ({type(exc).__name__}{f' : {exc}' if str(exc) else ''})"
         raise Echec(raison, _revenir(m, e)) from None
+    _serveurs_sans_compte(m)
     _menage(m)
 
 
@@ -300,30 +301,49 @@ def _github(m):
         m.dit(f"{prerequis.ATTENTION} `[projet] github` manque, et l'adresse d'`origin` n'est pas celle d'un dépôt GitHub : les PR ne se liront pas.")
 
 
+def connexion(compte):
+    """La commande qui connecte ce compte, telle qu'elle se tape."""
+    connu = connecteurs.CONNECTEURS[comptes.connecteur(compte)]
+    avec = "".join(f"{k}={v} " for k, v in systeme.variables(compte).items())
+    if comptes.est_claude(compte):
+        return f"cd {reglages.MAIN} && {avec}claude"
+    return avec + (CONNEXIONS.get(comptes.connecteur(compte)) or connu.lignes.connexion or connu.programme)
+
+
 def _rappels(m, avec_nginx):
     """Ce qui reste au propriétaire : ses comptes, que personne d'autre ne peut connecter, et ce que l'installation n'active pas."""
     m.titre("À faire toi-même : l'installation ne lit ni ne pose aucun identifiant")
-    for compte in reglages.PROFILS:
-        dossier = reglages.PROFILS[compte]
-        avec = "" if dossier == reglages.CLAUDE_NATIF else f"CLAUDE_CONFIG_DIR={dossier} "
-        m.dit(f"· Claude Code, compte « {compte} » : `cd {reglages.MAIN} && {avec}claude` ; accepte de faire confiance au dossier, puis /login s'il n'est pas connecté")
-    m.dit("  Claude Code demande cette confiance une fois par dossier et par compte : sans elle, aucune tâche ne part")
-    for compte in comptes.autres():
-        connu = connecteurs.CONNECTEURS[comptes.connecteur(compte)]
-        avec = "".join(f"{k}={v} " for k, v in systeme.variables(compte).items())
-        geste = {connecteurs.CHATGPT: "codex login", connecteurs.MISTRAL: "vibe --setup", connecteurs.GEMINI: "agy login"}[comptes.connecteur(compte)]
-        m.dit(f"· {connu.agent}, compte « {compte} » (facultatif) : `{avec}{geste}`")
+    for compte in comptes.tous():
+        suite = " ; accepte de faire confiance au dossier, puis /login s'il n'est pas connecté" if comptes.est_claude(compte) else ""
+        m.dit(f"· {connecteurs.CONNECTEURS[comptes.connecteur(compte)].agent}, compte « {compte} » : `{connexion(compte)}`{suite}")
+    if reglages.PROFILS:
+        m.dit("  Claude Code demande cette confiance une fois par dossier et par compte : sans elle, aucune de ses tâches ne part")
     m.dit("· GitHub : `gh auth login`")
     m.dit("  ou, une fois la page ouverte : son bouton « Réglages » les connecte sans terminal")
     if reglages.ACCES_MODE == "proprietaire" and not reglages.CHEZ:
         m.dit(f"· le mot de passe de la page : `{os.path.basename(reglages.ATBOARD)} acces` (personne n'entre tant qu'il n'est pas choisi ; la même commande le change)")
     m.titre("À savoir")
     m.dit(f"· la page : {reglages.ADRESSE_PAGE}" + ("" if avec_nginx else f" — celle de {reglages.CHEZ}, où l'on choisit le projet : ni adresse, ni nginx, ni accès à régler ici" if reglages.CHEZ else " — nginx n'a pas été touché : `--nginx` rend, vérifie et pose sa configuration"))
-    m.dit("· posés, pas activés (ils parlent dans Discord, ou font relire Codex) : " + ", ".join(f"`systemctl enable --now {unite(nom)}.timer`" for nom in A_LA_DEMANDE))
-    plafond = (m.lire(f"{reglages.CGROUPS}/{reglages.SLICE}/memory.max") or "max").strip()
-    if plafond == "max":
-        m.dit(f"· {reglages.SLICE} n'a pas de plafond de mémoire : `systemctl set-property {reglages.SLICE} MemoryHigh=… MemoryMax=…` garde la machine debout quand les agents s'emballent")
+    m.dit("· posés, pas activés (ils parlent dans Discord, et prennent sur le quota d'un compte) : " + ", ".join(f"`systemctl enable --now {unite(nom)}.timer`" for nom in A_LA_DEMANDE))
+    if not reglages.MEMOIRE_AGENTS and (m.lire(f"{reglages.CGROUPS}/{reglages.SLICE}/memory.max") or "max").strip() == "max":
+        m.dit("· rien ne limite la mémoire des agents : `memoire = \"75%\"` dans `[charge]`, puis cette commande de nouveau, garde la machine debout quand ils s'emballent")
+    m.dit("· ce qui tourne à la fois (sessions, traitements lourds) se règle dans `[charge]`, selon ta machine")
     m.dit(f"· l'état : `{os.path.basename(reglages.ATBOARD)} taches` ; `systemctl status {PAGE} {RELEVE} '{reglages.RC_UNITE.format('*')}'`")
+
+
+def _epreuves(m):
+    """Ce que l'outil demandera à cette machine, essayé avant de rien poser : ce qui l'empêcherait d'y marcher. Là où il tourne déjà, un
+    défaut se dit sans arrêter sa mise à jour, qui est parfois ce qui le corrige."""
+    m.titre("Ce que l'outil lui demandera, essayé pour de vrai")
+    if m.a_blanc:
+        m.dit("· pas à blanc : la même commande avec `--verifier` à la place de `--a-blanc` le fait, sans rien installer")
+        return []
+    en_service, manques = m.existe(f"{reglages.INSTALLATION}/courant"), []
+    for niveau, texte in epreuves.jouer(m):
+        niveau = prerequis.ATTENTION if en_service and niveau == prerequis.BLOQUE else niveau
+        m.dit(f"{niveau} {texte}")
+        manques += [texte] if niveau == prerequis.BLOQUE else []
+    return manques
 
 
 def installer(m, avec_nginx=False):
@@ -346,6 +366,8 @@ def installer(m, avec_nginx=False):
         m.dit(f"{prerequis.BLOQUE} {exc}")
     for note in notes:
         m.dit(f"{prerequis.ATTENTION} {note}")
+    if not manques or m.a_blanc:
+        manques += _epreuves(m)
     if manques and not m.a_blanc:
         raise Echec(manques[0] if len(manques) == 1 else f"{len(manques)} choses manquent (les « ✗ » plus haut)", "rien n'est changé")
     poser(m, avec_nginx, fichiers)

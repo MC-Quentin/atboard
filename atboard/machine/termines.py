@@ -36,9 +36,9 @@ def lire_finis():
         resultat = None if code is None else "ok" if code == 0 else "memoire" if code in (75, 137) else "coupe" if code >= 128 else "echec"
         if code == 5 and genre == "tests":  # aucun test n'a tourné (le code de pytest quand il n'en trouve aucun)
             resultat = "vide"
-        path = rattachement.dossier_de(x.get("dossier")) or reglages.MAIN
+        path = rattachement.dossier_de(x.get("dossier"))  # None : hors de ce projet
         out.append({"genre": genre, "nom": nom, "ou": "machine", "debut": int(debut), "fin": int(fin),
-                    "duree_s": round(fin - debut), "resultat": resultat, "dossier": path})  # fmt: skip
+                    "duree_s": round(fin - debut), "resultat": resultat, "dossier": path, "pid": x.get("pid")})  # fmt: skip
     return out
 
 
@@ -61,12 +61,18 @@ def juger(lignes, connues, now):
         x["long"] = bool(habitude and x["etat"] == "tourne" and duree > 2 * habitude and duree > habitude + 60)
 
 
-def noter(pid, debut, quoi, path):
+def _notee(pid, debut):
+    """Sa ligne est-elle déjà au journal ? À sa date, à la seconde, ET à son numéro : deux commandes courtes finissent dans la même seconde,
+    même avec une seule place, et l'échec de l'une ne se perd pas derrière la réussite de l'autre."""
+    return any(abs(x["debut"] - int(debut)) <= 1 and str(x["pid"]) in (str(pid), "None") for x in lire_finis()[: 10 * reglages.LOURDS])
+
+
+def noter(pid, debut, quoi, path, code=None):
     """Une tâche lourde vient de finir : notée, sauf si elle l'a fait elle-même, avec son résultat (le protocole du verrou :
     machine/lourdes.py)."""
-    if any(abs(x["debut"] - int(debut)) <= 1 for x in lire_finis()[:10]):
+    if _notee(pid, debut):
         return
-    text = json.dumps({"pid": pid, "debut": round(debut, 1), "fin": round(time.time(), 1), "quoi": quoi, "dossier": path}, ensure_ascii=False)
+    text = json.dumps({"pid": pid, "debut": round(debut, 1), "fin": round(time.time(), 1), "quoi": quoi, "dossier": path, **({} if code is None else {"code": code})}, ensure_ascii=False)
     try:
         with open(os.open(reglages.TRAITEMENTS, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o644), "a", encoding="utf-8") as f:
             f.write(text + "\n")
@@ -80,11 +86,11 @@ def noter(pid, debut, quoi, path):
         commun.dire(f"journal des traitements : {exc}")
 
 
-def veiller():
-    """Suit la tâche qui tient le verrou jusqu'à sa fin, dite par le noyau (pidfd) : rien ne tourne entre-temps."""
+def veiller(verrou=None, annonce=None):
+    """Suit la tâche qui tient cette place jusqu'à sa fin, dite par le noyau (pidfd) : rien ne tourne entre-temps."""
     while True:
-        found = lourdes.detenteur()
-        if found and lourdes.verrou_pris():
+        found = lourdes.detenteur(annonce)
+        if found and lourdes.verrou_pris(verrou):
             pid, prise, quoi = found
             try:
                 fd = os.pidfd_open(pid)
@@ -98,7 +104,7 @@ def veiller():
                         procs = processus.processus()
                         path = rattachement.dossier(pid, procs, processus.enfants(procs))
                     # Finie, ou elle a rendu le verrou et continue sans lui.
-                    if select.select([fd], [], [], 20)[0] or lourdes.detenteur() != found:
+                    if select.select([fd], [], [], 20)[0] or lourdes.detenteur(annonce) != found:
                         break
             finally:
                 os.close(fd)

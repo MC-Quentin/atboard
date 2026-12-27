@@ -53,16 +53,16 @@ class Lire(unittest.TestCase):
 
     def test_des_reglages_abimes_ne_cassent_rien(self):
         for poses in ({"comptes": [], "retouches": 3}, {"comptes": {"a": 1, 2: {}}, "retouches": {"/h/.claude": "x"}}):
-            self.assertEqual([*self.lire({}, None, **poses)], ["principal"])
+            self.assertEqual([*self.lire({}, None, **poses)], [])
 
     def test_le_dossier_que_personne_n_a_dit_tient_au_rang_du_compte(self):
         """Un dossier écrit pour le premier ne déplace pas le second : il travaillerait avec un autre abonnement, sans ses conversations."""
         c = self.lire({"un": {"dossier": "/srv/claude-pro"}, "deux": {}, "g1": {"connecteur": "gemini", "dossier": "/srv/gem"}, "g2": {"connecteur": "gemini"}})
         self.assertEqual([x.dossier for x in c.values()], ["/srv/claude-pro", "/h/.claude-deux", "/srv/gem", "/h/.gemini-g2"])
 
-    def test_le_compte_claude_que_personne_n_a_ecrit_ne_prend_le_nom_d_aucun_autre(self):
-        c = self.lire({"principal": {"connecteur": "mistral"}, "claude": {"connecteur": "gemini"}}, comptes={"claude2": {"connecteur": "chatgpt"}})
-        self.assertEqual([(i, x.connecteur) for i, x in c.items()], [("claude3", "claude"), ("principal", "mistral"), ("claude", "gemini"), ("claude2", "chatgpt")])
+    def test_une_installation_n_a_que_les_comptes_qu_elle_ecrit_dans_leur_ordre(self):
+        c = self.lire({"principal": {"connecteur": "mistral"}, "claude": {"connecteur": "gemini"}, "un": {}}, comptes={"claude2": {"connecteur": "chatgpt"}})
+        self.assertEqual([(i, x.connecteur) for i, x in c.items()], [("principal", "mistral"), ("claude", "gemini"), ("un", "claude"), ("claude2", "chatgpt")])
 
 
 class Comptes(unittest.TestCase):
@@ -237,13 +237,16 @@ class Projets(unittest.TestCase):
         ecrit(f"{self.t}/conf/jeu-neuf.toml", 'prefixe = "jeu-neuf"\n')
         self.assertEqual(projets._prefixe("exemple/jeu.neuf"), "jeu-neuf-3")
 
-    def test_le_compte_claude_que_personne_n_a_ecrit_n_a_pas_de_serveur_chez_le_nouveau(self):
-        ecrit(self.config, f'prefixe = "porte"\n[projet]\ndepot = "{self.t}/srv/porte"\n[comptes.mis]\nconnecteur = "mistral"\n')
-        dits = connecteurs.lire({"mis": {"connecteur": "mistral"}}, {}, {"comptes": {"neuf": {"connecteur": "claude"}}}, self.t)
-        with mock.patch.object(reglages, "COMPTES", dits):
-            ecrits = projets.voisins.tomllib.loads(projets.reglages_de("jeu", "Jeu", "/x", "a/jeu"))["comptes"]
-        self.assertEqual(ecrits, {"mis": {"connecteur": "mistral", "capacite": 0}, "principal": {"dossier": f"{self.t}/.claude", "capacite": 0}})  # ni `[codex]`, ni ceux de la page
-        self.assertEqual([*ecrits], ["mis", "principal"])  # le premier reste le premier
+    def test_le_compte_que_personne_n_a_ecrit_n_a_pas_de_serveur_chez_le_nouveau(self):
+        """Un fichier sans aucune table : le compte que l'installation s'est trouvé, chez le programme qu'a la machine."""
+        for table, dits, attendu in (
+            ("", {"principal": {"connecteur": "claude"}}, {"principal": {"connecteur": "claude", "dossier": f"{self.t}/.claude", "capacite": 0}}),
+            ('[comptes.mis]\nconnecteur = "mistral"\n', {"mis": {"connecteur": "mistral"}}, {"mis": {"connecteur": "mistral", "capacite": 0}}),
+        ):
+            ecrit(self.config, f'prefixe = "porte"\n[projet]\ndepot = "{self.t}/srv/porte"\n{table}')
+            with mock.patch.object(reglages, "COMPTES", connecteurs.lire(dits, {}, {"comptes": {"neuf": {"connecteur": "claude"}}}, self.t)):
+                ecrits = projets.voisins.tomllib.loads(projets.reglages_de("jeu", "Jeu", "/x", "a/jeu"))["comptes"]
+            self.assertEqual(ecrits, attendu)  # ni `[codex]`, ni ceux de la page
 
     def test_un_projet_de_plus_se_met_a_jour_comme_celui_qui_a_la_page(self):
         dits = []
@@ -255,7 +258,7 @@ class Projets(unittest.TestCase):
     def test_ce_qui_ne_s_ajoute_pas_ne_laisse_rien(self):
         avant = os.listdir(f"{self.t}/conf")
         for github, vu, dit in (("exemple", self.vu, "s'écrit"), ("../x", self.vu, "s'écrit"), ("Exemple/Porte", self.vu, "déjà un projet"), ("a/b", None, "introuvable"), ("a/b", {**self.vu, "isEmpty": True}, "vide"),
-                                ("a/b", {**self.vu, "defaultBranchRef": {"name": "trunk"}}, "« trunk »")):  # fmt: skip
+                                ("a/b", {**self.vu, "defaultBranchRef": {"name": "à moi"}}, "« à moi »")):  # fmt: skip
             self.vu = vu
             self.assertEqual(self.commande("ajouter", "--", github), 1, github)
             self.assertIn(dit, projets.GESTE.dernier()["raison"])
@@ -300,6 +303,16 @@ class Retirer(Banc):
         self.assertEqual([os.path.lexists(self.ici(x)) for x in (reglages.ATBOARD, config, f"{reglages.MAIN}/.git/hooks/pre-push")], [False] * 3)
         self.assertEqual([os.path.exists(self.ici(x)) for x in (f"{reglages.DOSSIER_CONFIG}/retires/second.toml", f"{reglages.STATE}/temoin", f"{reglages.INSTALLATION}/courant")], [True] * 3)
         self.assertTrue(any(a.startswith("systemctl disable --now ") and "@." not in a for a in self.appels))
+
+    def test_le_serveur_d_un_compte_que_les_reglages_n_ont_plus_part_aussi(self):
+        """Resté activé, il manquerait son unité à chaque démarrage de la machine."""
+        self.poser()
+        ancien, config = reglages.RC_UNITE.format("ancien"), f"{reglages.DOSSIER_CONFIG}/second.toml"
+        ecrit(self.ici(config), 'prefixe = "atboard"\n')
+        ecrit(self.ici(f"{retirer.SYSTEMD}/multi-user.target.wants/{ancien}"), "")
+        with mock.patch.object(reglages, "CONFIG", config):
+            retirer.retirer(self.machine())
+        self.assertEqual([ancien in a for a in self.appels if a.startswith("systemctl disable ") and "@" in a], [True])
 
     def appels_du_retour(self, m):
         debut = len(self.appels)

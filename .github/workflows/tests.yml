@@ -1,5 +1,6 @@
 # Les tests de l'outil : une fois par version d'une PR prête, puis une fois sur `main` quand elle y arrive. Ni une branche sans PR, ni un
-# brouillon, ni une étiquette (son commit vient de passer sur `main`) n'en relancent. Aucun ne touche à la machine : ni systemd, ni nginx, ni compte.
+# brouillon, ni une étiquette (son commit vient de passer sur `main`) n'en relancent. « Python » : ils ne touchent pas à la machine, ni
+# systemd, ni nginx, ni compte. « Installation » : l'outil posé pour de vrai sur la machine prêtée par GitHub, qui est jetée après.
 name: Tests
 
 on:
@@ -38,3 +39,16 @@ jobs:
         with:
           node-version: 22
       - run: python -m unittest discover -s tests -t .
+
+  installation:
+    name: Installation
+    if: github.event_name == 'push' || !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      # Ceux de la distribution, comme chez un propriétaire ; `gh` et les agents y sont faux (tests/faux_agents.py).
+      - run: sudo apt-get update -q && sudo apt-get install -qy tmux nginx
+      - run: sudo GITHUB_ACTIONS=true ATBOARD_ESSAI_REEL=oui /usr/bin/python3 tests/installation_reelle.py

@@ -77,18 +77,26 @@ def _table(nom, contenu):
     return f"\n[{nom}]\n" + "".join(f"{cle} = {_toml(valeur)}\n" for cle, valeur in contenu.items())
 
 
-def reglages_de(prefixe, nom, dossier, github):
-    """Le fichier de réglages d'un projet de plus : le sien, et ce qui est à la machine plutôt qu'au projet (les comptes, où sont
-    les programmes). Aucun serveur de l'app Claude (`capacite = 0`) : il se règle ensuite, à la main."""
+def reglages_de(prefixe, nom, dossier, github, branche="main"):
+    """Le fichier de réglages d'un projet de plus : le sien, et ce qui est à la machine plutôt qu'au projet (les comptes et leurs
+    connecteurs, où sont les programmes). Aucun serveur de l'app Claude (`capacite = 0`) : il se règle ensuite, à la main."""
     ici = dict(next((contenu for chemin, contenu in _tous() if chemin == os.path.realpath(reglages.CONFIG)), {}))
     texte = f"{MARQUE}\n# Chaque réglage et sa valeur par défaut : installation/reglages.exemple.toml.\nprefixe = {_toml(prefixe)}\n"
-    texte += _table("projet", {"nom": nom, "depot": dossier, "github": github})
+    texte += _table("projet", {"nom": nom, "depot": dossier, "github": github, **({"branche": branche} if branche != "main" else {})})
     texte += _table("page", {"chez": _porte()})
     simples = lambda t: {k: v for k, v in t.items() if isinstance(v, (str, int, bool, list, dict)) and re.fullmatch(r"[a-z_]+", k)}  # noqa: E731
     machine = {k: v for k, v in simples(reglages.table(ici, "machine")).items() if k != "scripts"}  # ses scripts sont au projet
     if machine:
         texte += _table("machine", machine)
-    texte += _table("chemins", {"verrou": reglages.VERROU})  # une machine, un seul traitement lourd à la fois
+    # Une machine, une seule file de traitements lourds, à autant de places pour tous. Le plafond de mémoire est à la tranche des agents, que
+    # les projets partagent : il se règle dans l'installation qui l'a posé.
+    texte += _table("chemins", {"verrou": reglages.VERROU})
+    charge = {k: v for k, v in simples(reglages.table(ici, "charge")).items() if k != "memoire"}
+    if charge:
+        texte += _table("charge", charge)
+    for section in ("horaires", "taches"):  # les habitudes de la même personne
+        if ecrites := simples(reglages.table(ici, section)):
+            texte += _table(section, ecrites)
     if reglages.OUTIL_AUTOMATIQUE:
         texte += _table("outil", {"automatique": True})
     outils = {k: v for k, v in reglages.table(ici, "outils").items() if k in ("claude", "codex", "vibe", "agy") and isinstance(v, str)}
@@ -96,13 +104,16 @@ def reglages_de(prefixe, nom, dossier, github):
         texte += _table("outils", outils)
     if reglages.table(ici, "codex"):
         texte += _table("codex", simples(ici["codex"]))
+    for connecteur, ecrit in reglages.table(ici, "connecteurs").items():  # sans eux, les comptes qui les prennent n'existeraient pas là-bas
+        if isinstance(ecrit, dict) and connecteurs.NOM_RE.fullmatch(connecteur):
+            texte += _table(f"connecteurs.{connecteur}", simples(ecrit))
     for compte, ecrit in reglages.table(ici, "comptes").items():
         if isinstance(ecrit, dict) and connecteurs.NOM_RE.fullmatch(compte):
             texte += _table(f"comptes.{compte}", {**simples(ecrit), "capacite": 0})
-    # Le compte Claude que personne n'a écrit : sans sa table, le nouveau projet se le donnerait aussi, serveur compris.
+    # Celui que personne n'a écrit (un fichier sans aucune table) : sans la sienne, le nouveau projet se le donnerait aussi, serveur compris.
     for compte, c in reglages.COMPTES.items():
-        if c.source == "fichier" and c.connecteur == connecteurs.CLAUDE and compte not in reglages.table(ici, "comptes"):
-            texte += _table(f"comptes.{compte}", {"dossier": c.dossier, "capacite": 0})
+        if c.source == "fichier" and compte != connecteurs.CODEX and compte not in reglages.table(ici, "comptes"):
+            texte += _table(f"comptes.{compte}", {"connecteur": c.connecteur, "dossier": c.dossier, "capacite": 0})
     return texte
 
 
@@ -141,9 +152,10 @@ def ajouter(github, nom="", dossier=""):
         raise Rate(f"{github} est introuvable, ou le compte GitHub de la machine n'y a pas accès")
     github = vu.get("nameWithOwner") or github
     if vu.get("isEmpty"):
-        raise Rate(f"{github} est vide : il lui faut un premier commit sur main")
-    if (vu.get("defaultBranchRef") or {}).get("name") != "main":
-        raise Rate(f"la branche principale de {github} est « {(vu.get('defaultBranchRef') or {}).get('name')} » : l'outil travaille sur « main »")
+        raise Rate(f"{github} est vide : il lui faut un premier commit")
+    branche = (vu.get("defaultBranchRef") or {}).get("name")
+    if not reglages.branche_valide(branche):
+        raise Rate(f"la branche principale de {github} est « {branche} » : l'outil ne sait pas travailler avec ce nom")
     court = github.split("/")[1]
     dossier = os.path.abspath(dossier or f"{os.path.dirname(reglages.MAIN)}/{court}")
     if os.path.lexists(dossier):
@@ -155,7 +167,7 @@ def ajouter(github, nom="", dossier=""):
             raise Rate(f"le dépôt ne se clone pas : {(fait.stderr.strip().splitlines() or ['sans raison'])[-1][:200]}")
     prefixe = _prefixe(github)
     chemin = f"{reglages.DOSSIER_CONFIG}/{prefixe}.toml"
-    commun.ecrire(chemin, reglages_de(prefixe, " ".join(nom.split())[:40] or court, dossier, github))
+    commun.ecrire(chemin, reglages_de(prefixe, " ".join(nom.split())[:40] or court, dossier, github, branche))
     try:
         _programme("installer.py", chemin)
     except BaseException:

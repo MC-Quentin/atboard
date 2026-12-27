@@ -10,9 +10,11 @@ from unittest import mock
 from atboard.conversations import attentes
 from atboard.discord import annonces
 from atboard.discord import questions as messages
+from atboard.moteurs import ecriture, faits
 from atboard.pr import decider, questions
-from atboard.socle import commun, reglages
+from atboard.socle import commun, depot, reglages, systeme
 from tests.faux_discord import PAGE, AvecFaux
+from tests.test_pr import regler
 
 COULEUR = {"question": "Quelle couleur pour le bouton ?", "header": "Couleur", "multiSelect": False, "options": [{"label": "Rouge", "description": "comme les autres"}, {"label": "Bleu"}]}
 ECRANS = {"question": "Quels écrans ?", "header": "Écrans", "multiSelect": True, "options": [{"label": "Téléphone"}, {"label": "Ordinateur"}]}
@@ -158,6 +160,32 @@ class Questions(AvecFaux):
         questions.accorder()
         for fichier in (f"{reglages.STATE_DISCORD}/questions.json", reglages.A_DECIDER):
             self.assertNotIn("SECRET", commun.lire(fichier, 100_000), fichier)
+
+
+class AutreAgent(AvecFaux):
+    """Un agent qui n'est pas Claude Code ne pose ses questions qu'en clair, au bout de son message : de son vrai journal jusqu'à Discord."""
+
+    def test_sa_question_arrive_comme_les_autres(self):
+        regler(self, AGENTS=f"{self.tmp}/agents", PROFILS={}, AUTRES={"mis": "mistral"})
+        for objet, nom, valeur in ((depot, "worktrees", lambda: [{"nom": "tri", "chemin": "/wt/tri", "branche": "tache/tri"}]), (systeme, "processes", lambda: ([], False)), (systeme, "session_alive", lambda *_: True)):
+            patch = mock.patch.object(objet, nom, valeur)
+            patch.start()
+            self.addCleanup(patch.stop)
+        questions.accorder()
+        conversation = ecriture.Conversation("mis", "/wt/tri")
+        conversation.demande("Trie la liste")
+        conversation.ranger(faits.Texte("La liste est triée.\n\nJe garde les accents ?"))
+        conversation.fin(1)
+        questions.accorder()
+        self.assertEqual((self.textes(), [(e["genre"], e["tache"]) for e in decider.lire()["elements"]]), ([], [("question", "tri")]))  # le relevé la dit déjà
+        with mock.patch.object(questions, "CLAIRE", 0):
+            questions.accorder()
+            self.assertEqual(self.sonnent(), ["**tri** a une question\n\n**Je garde les accents ?**"])
+            (message,) = self.faux.messages.values()
+            self.assertEqual([b["label"] for b in message["components"][0]["components"]], ["Répondre"])  # pas d'app où la retrouver
+            conversation.demande("Oui")
+            questions.accorder()
+        self.assertEqual(self.textes(), [])
 
 
 class PremierAppel(AvecFaux):

@@ -12,7 +12,9 @@ import tomllib
 CHEMIN = os.path.join(os.path.dirname(os.path.abspath(__file__)), "reglages.exemple.toml")
 REGLAGE = re.compile(r"^#([a-z_]+ = \S.*)$")
 # Les tables dont les clés sont au choix de l'installation : un compte par nom, un salon par clé, un dossier par nom, un script par nom.
-LIBRES = (("comptes",), ("discord", "salons"), ("pr", "hors_apercu"), ("machine", "scripts"), ("lab", "cibles"), ("lab", "budgets"))
+LIBRES = (("comptes",), ("connecteurs",), ("discord", "salons"), ("pr", "hors_apercu"), ("machine", "scripts"), ("machine", "programmes"), ("lab", "cibles"), ("lab", "budgets"))
+NOMMEES = (("comptes",), ("connecteurs",))  # celles dont chaque clé est elle-même une table, faite comme celle de l'exemple
+DECLARE = re.compile(r"(?m)^#   \[connecteurs\.\w+\]\n(?:#   .*\n)+")
 
 
 def texte(decommente=False):
@@ -22,16 +24,22 @@ def texte(decommente=False):
     return "\n".join(REGLAGE.sub(r"\1", ligne) if decommente else ligne for ligne in lignes)
 
 
+def connecteur_declare():
+    """Le connecteur que l'exemple déclare en commentaire : tout ce qui peut s'en écrire. Il n'a pas de valeur par défaut."""
+    bloc = DECLARE.search(texte())[0]
+    return tomllib.loads(re.sub(r"(?m)^#   ", "", bloc))["connecteurs"]
+
+
 def complet():
     """Tous les réglages de l'exemple : {section: {clé: valeur par défaut}}, et les clés hors section."""
-    return tomllib.loads(texte(decommente=True))
+    return {**tomllib.loads(texte(decommente=True)), "connecteurs": connecteur_declare()}
 
 
 def _modele(chemin):
     """Ce que l'exemple attend à cet endroit d'un fichier de réglages ; None : rien de connu."""
     ici = complet()
     for i, cle in enumerate(chemin):
-        if chemin[:i] == ("comptes",):  # un compte, quel que soit son nom : comme le premier de l'exemple
+        if chemin[:i] in NOMMEES:  # un compte, quel que soit son nom : comme le premier de l'exemple
             cle = next(iter(ici))
         if not isinstance(ici, dict) or cle not in ici:
             return None
@@ -52,14 +60,14 @@ def ecarts(contenu, chemin=()):
     for cle, valeur in contenu.items():
         ou = (*chemin, cle)
         nom = f"[{'.'.join(chemin)}] {cle}" if chemin else cle
-        if chemin in LIBRES and chemin != ("comptes",):
+        if chemin in LIBRES and chemin not in NOMMEES:
             continue
         modele = _modele(ou)
         if modele is None:
             vus.append((nom, "inconnu de l'outil (une faute de frappe ?)"))
         elif not _du_type(valeur, modele):
             vus.append((nom, f"ignoré : {_GENRES.get(type(modele), 'une autre valeur')} est attendu"))
-        elif isinstance(valeur, dict) and ou not in LIBRES or ou == ("comptes",):
+        elif isinstance(valeur, dict) and ou not in LIBRES or ou in NOMMEES:
             vus += ecarts(valeur, ou)
     return vus
 

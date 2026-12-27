@@ -13,7 +13,7 @@ def sessions(procs, fils, lu=rattachement.cwd, ailleurs=()):
     out = []
     for pid, p in procs.items():
         tenue = systeme.session_agent(p.argv)
-        if not tenue and (processus.programme(p.argv)[0] != "claude" or p.argv[1:2] == ["remote-control"]) or pid in ailleurs:
+        if not tenue and (not systeme.est_claude(p.argv) or "remote-control" in p.argv[1:3]) or pid in ailleurs:
             continue
         compte, fiche = None, {}
         for nom, profil in comptes.journaux().items():

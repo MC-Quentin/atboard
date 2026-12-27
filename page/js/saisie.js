@@ -12,7 +12,7 @@ import {
   anneau, aRegler, choisiHtml, choix, compteDe, court, coutDe, dite, doutes, modelesDe, montre, nomModele, optionsCompte, optionsEffort,
   optionsModele, poser, reglageDe
 } from './modele.js';
-import { DEFAUTS, EFFORTS, estClaude, NOMS, PRETS, SIGLES } from './reglages.js';
+import { connecteurDe, DEFAUTS, EFFORTS, estClaude, NOMS, PRETS, reflechit, SIGLES } from './reglages.js';
 import { quickHtml, quoteMessage } from './reponses.js';
 import { post, schedule } from './reseau.js';
 import { lancerTache, renvoyee } from './taches.js';
@@ -141,16 +141,17 @@ async function arreterAgent(btn) {
 function renderReglage(b, force) {
   const box = $('#c-choix'), ici = compteDe(b), x = reglageDe(b), compte = x.compte || ici, c = x.compte ? {} : dite(b), offre = modelesDe(compte);
   const libre = !estClaude(compte), passe = !b.neuve && PRETS.some((a) => a !== ici); // passe : un autre compte peut prendre la suite
+  const pense = (offre.length || libre) && reflechit(connecteurDe(compte));
   const reel = x.compte ? DEFAUTS[compte] || {} : montre(b) || {}; // mis en avant : ce qu'aucune réponse ne montre encore, demandé ou déjà posé
   const chaud = !!(c.modele && c.chaud_jusqua > Date.now() / 1000), dedans = box.contains(document.activeElement);
   const sig = JSON.stringify([compte, passe, offre, x.modele, x.effort, c.modele, c.effort, chaud && Math.round(num(c.contexte) / 1e4)]);
-  box.hidden = !offre.length && !libre && !passe;
+  box.hidden = !offre.length && !pense && !passe;
   if (!box.hidden && sig !== box.dataset.sig && (force || !dedans)) {
     const actif = dedans ? document.activeElement.id : '';
     box.dataset.sig = sig;
     box.innerHTML = (passe ? choisiHtml('c-compte', 'compte', SIGLES[compte] || compte, '', optionsCompte(compte, ici), !!x.compte) : '') +
       (offre.length ? choisiHtml('c-modele', 'modele', x.modele === reel.modele && c.modele ? nomModele(c.modele) : court(x.modele), x.modele ? court(x.modele) : 'Défaut', optionsModele(offre, x, c, chaud, libre && !(DEFAUTS[compte] || {}).modele), x.modele !== reel.modele) : '') +
-      (offre.length || libre ? choisiHtml('c-effort', 'effort', EFFORTS[x.effort] || 'Réflexion', '', optionsEffort(x), x.effort !== reel.effort) : '');
+      (pense ? choisiHtml('c-effort', 'effort', EFFORTS[x.effort] || 'Réflexion', '', optionsEffort(x), x.effort !== reel.effort) : '');
     if (actif && matchMedia('(pointer:fine)').matches) $('#' + actif).focus({ preventScroll: true });
   }
   const a = anneau(c), ctx = $('#c-ctx');

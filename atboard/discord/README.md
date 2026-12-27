@@ -32,9 +32,9 @@ L'outil publie dans cinq salons, chacun désigné par une clé. Aucun n'est obli
 | Clé | Ce qui s'y écrit | Par |
 |---|---|---|
 | `taches` | une ligne par PR, tenue à jour ; ce qui t'attend ; une tâche qui n'a pas pu se lancer ; le bilan du soir | `pr/suivi.py`, `pr/questions.py`, la commande `atboard` |
-| `alertes` | relecture impossible, quota d'un relecteur épuisé, dépôt principal qui ne suit plus `origin/main` | `relecture/`, `taches/synchro.py` |
+| `alertes` | relecture impossible, quota d'un relecteur épuisé, arbre principal qui ne suit plus GitHub | `relecture/`, `taches/synchro.py` |
 | `brief` | le point quotidien | `discord/brief.py` |
-| `relecture` | la relecture de nuit des commits poussés sur `main` sans PR | `relecture/nuit.py` |
+| `relecture` | la relecture de nuit des commits poussés sur la branche principale sans PR | `relecture/nuit.py` |
 | `idees` | rien : le propriétaire y note ses idées, le point quotidien les relit | — |
 
 Deux façons de les avoir :
@@ -107,6 +107,7 @@ Le message porte la question entière, ses réponses possibles et le lien vers l
 choix ou une autorisation, cinq minutes après une question en clair au bout d'un message. Si elle attend encore une heure après, un
 rappel, un seul ; puis elle est en tête des deux points, avec depuis combien de temps. Répondue, où que ce soit, ses messages s'effacent.
 
+- Une question à choix ou une autorisation ne vient que de Claude Code. Un autre agent pose la sienne en clair, au bout de son message.
 - Le silence n'est jamais une réponse. Quand la question parle de production, le message le dit.
 - D'une autorisation, il ne dit que l'outil demandé : une commande peut porter un secret, elle se lit dans la page.
 - **Le texte d'une question part donc chez Discord.** Si tes agents peuvent y écrire ce qui ne doit pas sortir de ta machine, règle
@@ -116,9 +117,10 @@ rappel, un seul ; puis elle est en tête des deux points, avec depuis combien de
 
 - `python3 -m atboard.pr.suivi --essai` affiche la ligne de chaque PR, ce qui sonnerait et les questions en attente ; `python3 -m
   atboard.pr.suivi --bilan --essai` et `python3 -m atboard.discord.brief --essai`, les deux points. Rien n'est publié, et rien
-  ne compte comme dit : le vrai point suivant dira tout. Le brief à l'essai demande sa rédaction à Claude : il coûte quelques jetons.
-- Pour voir de vrais messages : un serveur Discord à toi seul, et une copie du fichier de réglages avec les salons de ce serveur et un
-  autre dossier `[chemins] etat_discord`. Puis `ATBOARD_CONFIG=<la copie> python3 -m atboard.discord.publier --sonne taches "Bonjour"`.
+  ne compte comme dit : le vrai point suivant dira tout. Le brief à l'essai demande sa rédaction à un de tes agents : il coûte quelques jetons.
+- Pour voir de vrais messages : un serveur Discord à toi seul, et une copie du fichier de réglages avec les salons de ce serveur, un autre
+  dossier `[chemins] etat_discord`, et `[discord] env` vers le fichier de ton jeton (sans lui, il se cherche à côté de la copie). Puis
+  `ATBOARD_CONFIG=<la copie> python3 -m atboard.discord.publier --sonne taches "Bonjour"`.
 
 ## La tête des deux points (`point.py`)
 
@@ -134,9 +136,9 @@ Le point du matin et le bilan du soir commencent de la même façon, écrits par
 
 Le script relève des faits sur la machine : commits des dernières 24 h, tâches des agents et leurs PR (`atboard taches
 --json`), idées du salon `idees`, dernière relecture de nuit, mémoire et disque, quotas des comptes, consommation de la
-veille (`conso.py` : par compte, coût équivalent API compté par `../jetons/`, reprises à froid). Claude (le compte par
-défaut de l'installation, sans outil, lancé hors du projet pour ne pas charger son contexte) les met en forme ; s'il
-échoue, les faits partent bruts. Une copie reste dans `<état de Discord>/brief/AAAA-MM-JJ.md` (`[chemins] etat_discord`).
+veille (`conso.py` : par compte, coût équivalent API compté par `../jetons/`, reprises à froid). Un de tes agents les met en forme : le
+compte de `[discord] compte`, ou celui par défaut, sans outil ou en lecture seule, lancé hors du projet pour ne pas charger son contexte.
+S'il échoue, ou si aucun ne peut le faire, les faits partent bruts. Une copie reste dans `<état de Discord>/brief/AAAA-MM-JJ.md` (`[chemins] etat_discord`).
 
 - `python3 -m atboard.discord.brief --essai` : affiche sans publier.
 - Sans salon `brief` ou sans jeton, il ne rédige rien : aucun jeton n'est dépensé.
@@ -144,11 +146,11 @@ défaut de l'installation, sans outil, lancé hors du projet pour ne pas charger
 
 ## La relecture de nuit (`../relecture/nuit.py`)
 
-Codex, en lecture seule, relit les commits arrivés sur `main` sans passer par une PR depuis sa dernière relecture (les PR
-ont la leur, à la demande : `atboard relire`). Le résultat va dans le salon `relecture` et dans `<état de
-Discord>/relecture/` (`derniere.md` pour le point quotidien) ; un échec, dans `alertes`. Aucun commit : rien n'est publié.
-Elle ne part que si Codex est actif et installé, et si le salon `relecture` est réglé. Elle lit beaucoup : à lancer à la
-main ou par son minuteur, selon ce que le quota de Codex permet.
+Le relecteur de l'installation (celui qu'une relecture prend sans choix : `[relecture]`), en lecture seule, relit les commits arrivés sur
+la branche principale sans passer par une PR depuis sa dernière relecture (les PR ont la leur, à la demande : `atboard relire`). Le
+résultat va dans le salon `relecture` et dans `<état de Discord>/relecture/` (`derniere.md` pour le point quotidien) ; un échec, dans
+`alertes`. Aucun commit : rien n'est publié. Elle ne part que si un compte peut relire sur cette machine, et si le salon `relecture` est
+réglé. Elle lit beaucoup : à lancer à la main ou par son minuteur, selon ce que le quota de ce compte permet.
 
 ## Les unités
 

@@ -12,6 +12,7 @@ Salon ou jeton non réglé : rien n'est publié, la commande le dit et finit san
 import sys
 
 from atboard.discord import api
+from atboard.socle import reglages
 
 
 def main(argv=None):
@@ -23,7 +24,7 @@ def main(argv=None):
     if not texte.strip():
         raise SystemExit('Texte vide : rien publié.')
     if not api.pret(argv[0]):
-        print(f'Discord : salon « {argv[0]} » ou jeton non réglé, rien publié.', file=sys.stderr)
+        print(f'Discord : salon « {argv[0]} » ou jeton ({reglages.DISCORD_ENV}) non réglé, rien publié.', file=sys.stderr)
         return
     try:
         api.publier(argv[0], texte, sonne)

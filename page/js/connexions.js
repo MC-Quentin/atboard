@@ -1,20 +1,21 @@
-// Le volet « Comptes » des réglages : ceux que l'outil fait travailler, rangés par connecteur (Claude, ChatGPT, Mistral, Gemini),
-// et GitHub. En ajouter, les nommer, dire ce qu'une tâche y prend sans choix, s'y connecter. Le programme officiel de chacun fait la
-// connexion ; la page montre le lien et le code qu'il donne, et lui passe celui qu'il demande de recoller. Mistral se connecte dans un
-// terminal : la page dit la commande.
-import { $, busy, esc, fail, toast } from './base.js';
+// Le volet « Comptes » des réglages : ceux que l'outil fait travailler, rangés par connecteur (Claude, ChatGPT, Mistral, Gemini, et
+// ceux que l'installation déclare), et GitHub. En ajouter, les nommer, dire ce qu'une tâche y prend sans choix, s'y connecter. Le programme officiel de chacun fait la
+// connexion ; la page montre le lien et le code qu'il donne, et lui passe celui qu'il demande de recoller. Mistral et un connecteur déclaré
+// se connectent dans un terminal : la page dit la commande. Puis, pour qui en a un, le serveur des sessions ouvertes depuis l'app de l'éditeur.
+import { $, busy, esc, fail, num, toast } from './base.js';
 import { marque } from './conso.js';
 import { ICON } from './icones.js';
 import { court, modelesDe } from './modele.js';
 import { recharger, refaire } from './parametres.js';
-import { CONNECTEURS, EFFORTS } from './reglages.js';
+import { CONNECTEURS, EFFORTS, reflechit } from './reglages.js';
 import { api, post } from './reseau.js';
-import { cap, dayMonth } from './textes.js';
+import { cap, dayMonth, plural, taille } from './textes.js';
 
 const GITHUB = 'github', chez = (x) => (x.genre === GITHUB ? 'GitHub' : (CONNECTEURS[x.genre] || {}).nom || x.genre);
 const SUIVI = 2000, BIENTOT = 7 * 86400; // ms entre deux regards sur une connexion en cours ; s avant une fin qui se dit
 
 let lus = null, demande = '', suivi = null; // les comptes ; celui dont on demande confirmation ; le prochain regard
+let aFermer = ''; // celui dont on demande s'il faut vraiment fermer les sessions de l'app
 let fiche = ''; // celui qu'on nomme : son identifiant, « + » et son connecteur pour un de plus, « - » et lui quand on demande s'il part vraiment
 const ouverts = () => $('#connexions');
 const compte = (id) => (lus || []).find((x) => x.id === id);
@@ -22,7 +23,7 @@ const enCours = (x) => x.en_cours && ['depart', 'attente', 'verifie'].includes(x
 
 function etatDe(x) { // [le point, le mot]
   if (x.absent) return ['gris', 'Programme absent de la machine'];
-  if (x.inconnu) return ['gris', 'État inconnu'];
+  if (x.inconnu) return ['gris', x.commande ? 'Se connecte dans un terminal' : 'État inconnu'];
   if (!x.connecte) return ['ko', x.commande ? 'Pas connecté : à faire dans un terminal' : 'Pas connecté'];
   const fin = x.fin && x.fin - Date.now() / 1000 < BIENTOT ? `expire le ${dayMonth(x.fin)}` : '';
   return ['', [x.genre === 'claude' ? `Claude ${cap(x.offre || '')}`.trim() : x.offre === 'clé d\'API' ? 'Connecté par une clé d\'API' : x.qui ? '' : 'Connecté', x.qui, fin].filter(Boolean).join(' · ')];
@@ -55,7 +56,7 @@ function defautHtml(x) {
   const liste = (nom, cle, choix, pris) => `<label>${nom} par défaut<select id="r-${cle}-${esc(x.id)}">${[...seul, ...choix].map(([v, dit]) =>
     `<option value="${esc(v)}"${v === pris ? ' selected' : ''}>${esc(dit)}</option>`).join('')}</select></label>`;
   const modeles = [...new Set([...offre, modele])].filter(Boolean).map((m) => [m, court(m)]); // un nom complet écrit dans le fichier n'est pas dans l'offre
-  return `<div class="champs">${offre.length ? liste('Modèle', 'modele', modeles, modele) : ''}${liste('Réflexion', 'effort', Object.entries(EFFORTS), effort)}</div>`;
+  return `<div class="champs">${offre.length ? liste('Modèle', 'modele', modeles, modele) : ''}${reflechit(x.genre) ? liste('Réflexion', 'effort', Object.entries(EFFORTS), effort) : ''}</div>`;
 }
 
 // Régler un compte : son nom, le sigle qui le montre partout, et ce qu'une tâche y prend. Un compte de plus se connecte ensuite, comme les autres.
@@ -76,16 +77,59 @@ function raccordHtml(x) {
 }
 
 function connecteurHtml([genre, c]) { // un connecteur, ses comptes, et de quoi en relier un de plus
-  const plus = c.pret === false ? `<a class="relier" href="${esc(c.installer)}" target="_blank" rel="noopener noreferrer">${esc(c.agent)} n'est pas sur la machine ${ICON.ext}</a>`
+  const absent = `${esc(c.agent)} n'est pas sur la machine`;
+  const plus = c.pret === false ? (c.installer ? `<a class="relier" href="${esc(c.installer)}" target="_blank" rel="noopener noreferrer">${absent} ${ICON.ext}</a>` : `<span class="relier">${absent}</span>`)
     : fiche === `+${genre}` ? ficheHtml(fiche, {}) : `<button class="relier" data-regler="compte-ouvrir" data-id="+${esc(genre)}">${ICON.plus}Ajouter un compte</button>`;
   return `<section class="bloc"><h4>${esc(c.nom)}<small>${esc(c.agent)}</small></h4>${lus.filter((x) => x.genre === genre).map(raccordHtml).join('')}${plus}</section>`;
+}
+
+// Ouvrir une session depuis l'app de l'éditeur demande un serveur allumé, un par compte : le garder ou non se choisit, pour ce projet.
+const ouvertes = (n) => `${plural(n, 'session')} ouverte${n > 1 ? 's' : ''}`;
+
+function serveurDit(x) {
+  const s = x.serveur;
+  if (!s.voulu) return s.tourne ? 'S\'éteint' : 'Éteint';
+  if (!s.tourne) return x.connecte ? 'Arrêté : « Oui » le relance' : 'Arrêté : connecte d\'abord ce compte';
+  return ['Allumé', s.memoire && `${taille(s.memoire / 1048576)} en ce moment`, s.sessions && ouvertes(s.sessions)].filter(Boolean).join(' · ');
+}
+
+function serveurHtml(x) {
+  const s = x.serveur, app = `l'app ${esc(chez(x))}`, geste = (voulu) => `data-regler="serveur" data-id="${esc(x.id)}" data-voulu="${voulu ? 1 : ''}"`;
+  const choix = (dit, voulu) => `<button id="app-${voulu ? 'oui' : 'non'}-${esc(x.id)}" ${geste(voulu)} aria-pressed="${s.voulu === voulu}">${dit}</button>`;
+  const les = s.sessions > 1 ? `les ${num(s.sessions)} sessions ouvertes` : 'la session ouverte';
+  return `<div class="raccord"><div class="rang serveur">${marque(x.id)}<span class="grow"><b>${esc(x.nom)}</b><small class="${s.voulu && !s.tourne ? 'ko' : ''}">${esc(serveurDit(x))}</small></span>
+      <div class="seg" role="group" aria-label="Sessions depuis ${app}, ${esc(x.nom)}">${choix('Oui', true)}${choix('Non', false)}</div></div>
+    ${aFermer === x.id ? `<div class="pas" role="alert"><p>L'éteindre ferme ${les} depuis ${app}. Leur travail reste sur la machine : écris à leur tâche, sur cette page, pour les reprendre.</p>
+      <div class="actions"><button class="btn ko" ${geste(false)} data-vues="${num(s.sessions)}">Éteindre</button><button class="btn sec" data-regler="serveur-garder">Annuler</button></div></div>` : ''}</div>`;
+}
+
+function appHtml([genre, c]) {
+  const siens = lus.filter((x) => x.genre === genre && x.serveur);
+  return !siens.length ? '' : `<section class="bloc"><h4>Sessions depuis l'app ${esc(c.nom)}</h4>${siens.map(serveurHtml).join('')}
+    <p class="note">Oui : tu peux aussi ouvrir une session depuis l'app ${esc(c.nom)}, un secours si cette page ne répond plus. Un serveur reste allumé pour cela, et garde de la mémoire en permanence. Les tâches lancées d'ici n'en ont pas besoin. Ce choix ne vaut que pour ce projet.</p></section>`;
+}
+
+export async function reglerServeur(btn) {
+  const x = compte(btn.dataset.id), voulu = !!btn.dataset.voulu, vues = num(btn.dataset.vues);
+  if (!voulu && x.serveur.sessions > vues) { aFermer = x.id; return rendre(); } // ce qui serait coupé se dit d'abord
+  const r = await busy(btn, voulu ? 'Oui' : 'Non', () => post('serveur', { compte: x.id, voulu, sessions: vues }).catch(() => null));
+  aFermer = r && r.status === 409 && r.body.sessions ? x.id : ''; // une session ouverte entre-temps : la question revient, avec le bon nombre
+  if (r && r.ok) x.serveur = r.body.serveur;
+  else if (aFermer) x.serveur.sessions = r.body.sessions;
+  else { fail(cap((r && r.body.erreur) || 'Service injoignable')); return lire(); }
+  rendre();
+}
+
+export function garderServeur() {
+  aFermer = '';
+  rendre();
 }
 
 function rendre() {
   if (!ouverts()) return;
   const github = (lus || []).filter((x) => x.genre === GITHUB);
   const h = !lus ? attend('Lecture des comptes')
-    : Object.entries(CONNECTEURS).map(connecteurHtml).join('') + (github.length ? `<section class="bloc"><h4>GitHub<small>les dépôts et leurs PR</small></h4>${github.map(raccordHtml).join('')}</section>` : '');
+    : Object.entries(CONNECTEURS).map(connecteurHtml).join('') + Object.entries(CONNECTEURS).map(appHtml).join('') + (github.length ? `<section class="bloc"><h4>GitHub<small>les dépôts et leurs PR</small></h4>${github.map(raccordHtml).join('')}</section>` : '');
   if (h !== rendre.html) refaire(ouverts(), rendre.html = h); // le code qu'on est en train de coller n'est pas effacé
 }
 
@@ -99,7 +143,7 @@ async function lire() {
 }
 
 export function montrerComptes(corps) { // le volet s'ouvre (parametres.js)
-  demande = fiche = rendre.html = '';
+  demande = fiche = aFermer = rendre.html = '';
   corps.innerHTML = `<div id="connexions"></div>
     <section class="bloc"><h4>Affichage</h4><div class="rang"><span class="grow"><b>Organiser la page</b><small>Taille et place des blocs, sur cet écran</small></span><button class="btn sec sm" data-act="organiser">Organiser</button></div></section>`;
   rendre();

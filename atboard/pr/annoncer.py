@@ -14,7 +14,7 @@ def _etape(pr, prete):
     if ci != "ok":
         return "CI en cours" if ci == "en_cours" else "CI attendue"
     if pr.get("mergeable") == "CONFLICTING":
-        return "En conflit avec main"
+        return f"En conflit avec {reglages.BRANCHE}"
     return "Prête à décider" if prete else "CI réussie"
 
 

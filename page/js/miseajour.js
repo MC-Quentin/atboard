@@ -7,6 +7,7 @@ import { proprio } from './branches.js';
 import { D } from './etat.js';
 import { closeSheet, openSheet } from './fiche.js';
 import { attendre, refaire } from './parametres.js';
+import { BRANCHE } from './reglages.js';
 import { post, schedule } from './reseau.js';
 import { cap, parseSubj, plural } from './textes.js';
 
@@ -21,7 +22,7 @@ function listeHtml(titres, nombre) {
   return `<ul class="nouveautes">${(titres || []).map((t) => `<li>${esc(cap(parseSubj(t).text))}</li>`).join('')}${reste > 0 ? `<li>et ${plural(reste, 'autre')}</li>` : ''}</ul>`;
 }
 
-const TESTS = { en_cours: ['wait', 'tests de main en cours', '<span class="tourne"></span>'], echec: ['ko', 'les tests de main échouent', ''] };
+const TESTS = { en_cours: ['wait', `tests de ${BRANCHE} en cours`, '<span class="tourne"></span>'], echec: ['ko', `les tests de ${BRANCHE} échouent`, ''] };
 function indication(nombre, prs, que, geste, [cls, dit, signe] = ['acc', '', '']) { // en entier au survol et pour un lecteur d'écran
   const entier = esc(`Mise à jour possible : ${quoi(nombre, prs)} de plus ${que}${dit ? `, ${dit}` : ''}`);
   return `<button class="chip ${cls}" ${geste} title="${entier}" aria-label="${entier}">${signe}Mise à jour · ${quoi(nombre, prs)}</button>`;
@@ -43,12 +44,12 @@ export function renderMiseAJour() {
 function dessiner() {
   const corps = $('#montee'), p = aPublier();
   if (!corps) return;
-  const tests = p && p.tests === 'echec' ? '<p class="note ko" role="alert">Les tests de main échouent : cette version ne se publie pas.</p>'
-    : p && p.tests === 'en_cours' ? attendre('Les tests de main tournent encore') : '';
+  const tests = p && p.tests === 'echec' ? `<p class="note ko" role="alert">Les tests de ${BRANCHE} échouent : cette version ne se publie pas.</p>`
+    : p && p.tests === 'en_cours' ? attendre(`Les tests de ${BRANCHE} tournent encore`) : '';
   const h = !p ? '<p class="note">Tout ce qui est fusionné est dans la dernière version.</p>' : `${listeHtml(p.titres, p.nombre)}
     <fieldset class="niveaux"><legend>Quelle version ?</legend>${Object.entries(NIVEAUX).map(([k, dit]) =>
     `<label><input type="radio" name="niveau" id="n-${k}" value="${k}"${k === niveau ? ' checked' : ''}><span><b>${cap(k)}<i>${esc(p.choix[k])}</i></b><small>${dit}</small></span></label>`).join('')}</fieldset>
-    ${tests || '<p class="note">La version se publie sur GitHub, avec cette liste pour notes. Rien n\'est ajouté à main.</p>'}
+    ${tests || `<p class="note">La version se publie sur GitHub, avec cette liste pour notes. Rien n'est ajouté à ${BRANCHE}.</p>`}
     <div class="actions"><button class="btn" id="v-publier" data-maj="publier"${p.tests === 'verts' ? '' : ' disabled'}>Publier la ${esc(p.choix[niveau])}</button></div>`;
   if (h !== dessiner.html) refaire(corps, dessiner.html = h);
 }

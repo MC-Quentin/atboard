@@ -15,3 +15,7 @@
 .pas .actions{margin-top:12px}
 .pas .suivi{display:flex;align-items:center;gap:9px;margin:12px 0 0;color:var(--muted)}
 .pas.refus{color:var(--ko)}
+/* Les sessions de l'app : oui ou non, et ce qu'il en est dessous, en entier. */
+.rang.serveur .grow small{white-space:normal}
+.rang.serveur .seg{flex:none;margin:0}
+.rang.serveur .seg button{min-width:56px;min-height:38px;flex-direction:row;gap:5px}

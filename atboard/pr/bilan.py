@@ -1,6 +1,6 @@
 """Le bilan du jour, le soir, dans le salon « taches » : ce qui attend le propriétaire, ce qui est arrivé, où en sont les agents.
 
-    python3 -m atboard.pr.suivi --bilan            le compose et le publie (un minuteur, à 18 h)
+    python3 -m atboard.pr.suivi --bilan            le compose et le publie (un minuteur : `[horaires] bilan`)
     python3 -m atboard.pr.suivi --bilan --essai    l'affiche"""
 
 import datetime as dt

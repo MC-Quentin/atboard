@@ -1,8 +1,9 @@
 """Les crochets posés dans le dépôt du projet, sans écraser ce qui s'y trouve.
 
     .claude/settings.json    WorktreeCreate, WorktreeRemove : une session de Claude Code qui demande un worktree (l'app
-                             Claude, `atboard tache`) le reçoit de l'outil (atboard/taches/worktrees.py)
-    <git>/hooks/pre-push     le worktree d'une tâche ne pousse jamais `main` (installation/pre-push)
+                             Claude, `atboard tache`) le reçoit de l'outil (atboard/taches/worktrees.py) ; là où Claude Code
+                             sert ou pourrait servir, et nulle part ailleurs : les autres agents n'en ont pas besoin
+    <git>/hooks/pre-push     le worktree d'une tâche ne pousse jamais la branche principale (installation/pre-push)
 
 `.claude/settings.json` est-il un fichier VERSIONNÉ du projet ? L'outil n'y touche pas : y écrire les chemins de cette
 machine arrêterait l'arbre principal à la première fusion qui le modifie. Les crochets vont alors dans
@@ -13,7 +14,7 @@ import json
 import os
 import shlex
 
-from atboard.socle import reglages
+from atboard.socle import connecteurs, reglages, systeme
 from installation import machine
 
 ICI = os.path.dirname(os.path.abspath(__file__))
@@ -98,6 +99,11 @@ def mene_dehors(m):
     return os.path.islink(lien) and _git(m, "ls-files", "--error-unmatch", "--", ".claude") is not None and not os.path.realpath(lien).startswith(racine + "/")
 
 
+def claude_sert():
+    """Un compte Claude, ou Claude Code sur la machine : un tel compte s'ajoute alors depuis la page."""
+    return bool(reglages.PROFILS or systeme.programme(connecteurs.CLAUDE))
+
+
 def _reglages_de_claude(m):
     """(chemin, texte, droits) du fichier où vont les crochets, et ce qu'il faut en dire."""
     if mene_dehors(m):
@@ -148,16 +154,16 @@ def _pre_push(m):
     with open(f"{ICI}/pre-push", encoding="utf-8") as f:
         texte = f.read()
     if reglages.TOUJOURS_PR:  # l'agent qui le lit n'a que sa PR à attendre
-        texte = texte.replace("la pose sur main depuis la page, ou fusionne sa PR", "fusionne sa PR")
-    return (chemin, texte, 0o755), []
+        texte = texte.replace("la pose sur @BRANCHE@ depuis la page, ou fusionne sa PR", "fusionne sa PR")
+    return (chemin, texte.replace("@BRANCHE@", reglages.BRANCHE), 0o755), []
 
 
 def prevoir(m):
     """Ce qui sera posé dans le dépôt du projet, sans rien y poser : ([(chemin, texte, droits)], avertissements). Lève
     `machine.Refus` si un fichier qui s'y trouve ne peut pas être repris : rien n'est alors installé."""
-    reglages_de_claude, notes = _reglages_de_claude(m)
+    reglages_de_claude, notes = _reglages_de_claude(m) if claude_sert() else (None, [])
     garde_fou, plus = _pre_push(m)
-    return [reglages_de_claude, *([garde_fou] if garde_fou else [])], notes + plus
+    return [x for x in (reglages_de_claude, garde_fou) if x], notes + plus
 
 
 def poser(m, fichiers):

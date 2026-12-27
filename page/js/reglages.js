@@ -15,17 +15,20 @@ export const PROJET = I.projet || '';
 export const vers = (chemin) => (I.chez ? `${chemin}${chemin.includes('?') ? '&' : '?'}projet=${encodeURIComponent(I.prefixe)}` : chemin);
 const ICI = I.prefixe || 'atboard';
 export const NOM_MACHINE = I.machine || 'Machine'; // le nom du carré de la machine, dans la bande
+export const BRANCHE = I.branche || 'main'; // la branche principale du dépôt, par son nom
 export const COMMANDE = I.commande || 'atboard'; // la commande de l'outil sur cette installation, telle qu'un agent l'écrit
 // Le nom de ce que le navigateur garde pour la page (brouillons, dernier commit vu…) : au préfixe de l'installation.
 export const cle = (nom) => `${ICI}-${nom}`;
 export const APP = app || ''; // l'app (main ou aperçu) ; cette page a sa propre origine. Vide : l'installation n'en sert pas
-// Les connecteurs (Claude, ChatGPT, Mistral, Gemini) : { id: { nom, agent, programme, installer, pret } }, dans l'ordre où ils se montrent.
+// Les connecteurs (Claude, ChatGPT, Mistral, Gemini, et ceux que l'installation déclare) : { id: { nom, agent, programme, installer, pret,
+// reflexion } }, dans l'ordre où ils se montrent.
 export const CONNECTEURS = I.connecteurs || {};
 // Les comptes, dans l'ordre de l'installation. Aucun nom n'est particulier : ce qui distingue un compte à l'écran est son sigle, et
 // la teinte de son rang.
 export const COMPTES = Object.keys(comptes);
 export const connecteurDe = (c) => (comptes[c] || {}).connecteur || (c === 'codex' ? 'chatgpt' : 'claude');
 export const estClaude = (c) => connecteurDe(c) === 'claude'; // lui seul dit le prix de ses jetons, son contexte et son cache
+export const reflechit = (genre) => (CONNECTEURS[genre] || {}).reflexion !== false; // ce connecteur prend-il une réflexion ?
 const prets = COMPTES.filter((c) => comptes[c].pret !== false);
 export const PRETS = prets.length ? prets : COMPTES; // ceux à qui confier du travail : leur programme est sur la machine
 export const COMPTE_DEFAUT = PRETS.includes(I.compte_defaut) ? I.compte_defaut : PRETS[0] || '';

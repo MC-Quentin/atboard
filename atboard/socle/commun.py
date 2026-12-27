@@ -34,6 +34,12 @@ def commande():
     return reglages.NOM if reglages.INSTALLE else reglages.COMMANDE
 
 
+def enumerer(noms, dernier="et"):
+    """« a, b et c »."""
+    *premiers, fin = noms or [""]
+    return f"{', '.join(premiers)} {dernier} {fin}" if premiers else fin
+
+
 def dire(message):
     """Au terminal, ou au journal du service."""
     print(message, file=sys.stderr, flush=True)

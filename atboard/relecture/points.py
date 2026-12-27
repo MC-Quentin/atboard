@@ -82,7 +82,7 @@ def review_request(number):
     """La relecture demandée, si elle n'est pas finie : {etat: demandee|en_cours|attente|echec, relecteur, quand…}."""
     asked, step = commun.lire_json(f"{reglages.RELECTURE}/demandes/{number}.json"), commun.lire_json(f"{reglages.RELECTURE}/{number}.etat.json")
     when = commun.epoch(step.get("quand")) or 0
-    if step.get("etat") == "en_cours" and time.time() - when > 2400:  # relecteur arrêté net : 30 min est son maximum
+    if step.get("etat") == "en_cours" and time.time() - when > reglages.RELECTURE_FIN:  # un relecteur arrêté net n'a rien dit de sa fin
         step = {}
     if step and not (asked and (commun.epoch(asked.get("quand")) or 0) > when):
         return {"etat": step.get("etat"), "relecteur": step.get("relecteur"), "quand": when,

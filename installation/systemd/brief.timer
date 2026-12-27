@@ -1,8 +1,8 @@
 [Unit]
-Description=Atboard (@PREFIXE@) — point quotidien dans Discord (7 h)
+Description=Atboard (@PREFIXE@) — point quotidien dans Discord
 
 [Timer]
-OnCalendar=*-*-* 07:00:00@FUSEAU@
+OnCalendar=*-*-* @HEURE_BRIEF@:00@FUSEAU@
 Persistent=true
 RandomizedDelaySec=2min
 

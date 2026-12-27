@@ -19,7 +19,7 @@ from unittest import mock
 from atboard.machine import service as machine
 from atboard.socle import commun, declaration, reglages, serveur, voisins
 from atboard.versions import mot_de_passe, page, service
-from installation import installer, prerequis
+from installation import installer, prerequis, rendre
 from tests import OUTIL, lire, test_installation
 from tests.aides import UnixConnection
 
@@ -54,7 +54,7 @@ class Deux(unittest.TestCase):
         r, groupe = cls.tmp, grp.getgrgid(os.getgid()).gr_name
         ecrit(f"{r}/etc/porte.toml", f'[projet]\nnom = "Projet"\ndomaine = "example.org"\n[acces]\nfichier = "{r}/porte.acces"\n[chemins]\netat = "{r}/etat"\n')
         ecrit(f"{r}/etc/autre.toml", f'prefixe = "autre"\n[projet]\nnom = "Autre"\ndepot = "{r}/depot"\nworktrees = "{r}/worktrees"\ndomaine = "ailleurs.example.net"\n'
-                                     f'[machine]\ngroupe_socket = "{groupe}"\n[page]\nchez = "{r}/etc/porte.toml"\n[chemins]\netat = "{r}/etat-autre"\nsessions = "{r}/sessions"\n')  # fmt: skip
+                                     f'[machine]\ngroupe_socket = "{groupe}"\n[page]\nchez = "{r}/etc/porte.toml"\n[comptes.principal]\n[chemins]\netat = "{r}/etat-autre"\nsessions = "{r}/sessions"\n')  # fmt: skip
         ecrit(f"{r}/etc/etranger.toml", 'prefixe = "etranger"\n[projet]\nnom = "Étranger"\ndomaine = "example.net"\n')  # sa page à lui
         ecrit(f"{r}/etc/casse.toml", "[projet\n")
         for d in ("etat", "etat-autre", "depot", "worktrees"):
@@ -77,7 +77,7 @@ class Deux(unittest.TestCase):
     def setUp(self):
         r = self.tmp
         for cible, nom, valeur in ((reglages, "CONFIG", f"{r}/etc/porte.toml"), (reglages, "DOSSIER_CONFIG", f"{r}/etc"), (reglages, "ACCES_MODE", "proprietaire"),
-                                   (reglages, "PROPRIETAIRE", "proprietaire"), (reglages, "ACCES_FICHIER", f"{r}/porte.acces"), (reglages, "ACCES_SESSIONS", f"{r}/etat/sessions.json"),
+                                   (reglages, "PROPRIETAIRE", "proprietaire"), (reglages, "ACCES_FICHIER", f"{r}/porte.acces"), (reglages, "ACCES_SESSIONS", f"{r}/etc/atboard.sessions.json"),
                                    (mot_de_passe, "COUT", {"n": 1 << 10, "r": 8, "p": 1}), (voisins, "SOCKETS", f"{r}/{{}}-{{}}.sock"), (commun, "dire", lambda *_: None)):  # fmt: skip
             remplace = mock.patch.object(cible, nom, valeur)
             remplace.start()
@@ -242,6 +242,14 @@ class SecondeInstallation(test_installation.Banc):
         with mock.patch.object(reglages, "CHEZ", ""):  # sa page à lui, à la même adresse : non
             self.assertTrue(all("`[projet] domaine`" in x for x in self.bloque()) and len(self.bloque()) == 2, self.bloque())
 
+    def test_deux_files_de_traitements_lourds_se_disent(self):
+        """Chacune n'en laisse passer qu'un : à elles deux, elles en feraient deux. Sans rien régler, la file est la même."""
+        self.assertEqual(list(prerequis._voisines(self.machine())), [])
+        with open(self.ici(self.PORTE), "a", encoding="utf-8") as f:
+            f.write('[chemins]\nverrou = "/run/lock/a-part.lock"\n')
+        (niveau, texte), = prerequis._voisines(self.machine())
+        self.assertEqual((niveau, [mot for mot in ("/run/lock/a-part.lock", reglages.VERROU, "`[chemins] verrou`") if mot not in texte]), (prerequis.ATTENTION, []))
+
     def test_la_page_doit_etre_la_et_nginx_est_a_elle(self):
         self.assertIn("`--nginx`", self.bloque(avec_nginx=True)[0])
         os.unlink(self.ici(self.PORTE))
@@ -271,6 +279,34 @@ class SecondeInstallation(test_installation.Banc):
         installer._rappels(self.machine(), False)
         dit = "\n".join(self.lignes)
         self.assertTrue(f"celle de {self.PORTE}" in dit and "?projet=" not in reglages.ORIGIN and "mot de passe" not in dit, dit)
+
+    def test_le_serveur_d_un_compte_que_les_reglages_n_ont_plus_s_eteint(self):
+        """Renommé, retiré, ou jamais écrit, du temps où l'outil ajoutait un compte Claude de lui-même : la page ne le montre pas, et il tournerait toujours."""
+        tourne, demarrerait, sien = (reglages.RC_UNITE.format(x) for x in ("ancien", "implicite", "second"))
+        for nom in (demarrerait, sien, "autre-rc@ancien.service"):  # celui d'une autre installation n'est pas à nous
+            ecrit(self.ici(f"{installer.SYSTEMD}/multi-user.target.wants/{nom}"), "")
+        self.pannes["systemctl list-units"] = (0, "".join(f"{nom} loaded active running Atboard\n" for nom in (tourne, sien)), "")
+        compte = f"{rendre.PYTHON} -B -c {installer.SESSIONS_DE_L_APP}"
+        self.pannes[compte] = (0, "0\n", "")
+        with mock.patch.object(installer, "_repondent", lambda _m: False), self.assertRaises(installer.Echec):
+            installer.poser(self.machine(), False, [])
+        eteints = lambda: [a for a in self.appels if a.startswith("systemctl disable") and "@" in a]  # noqa: E731
+        self.assertEqual(eteints(), [])  # ratée : rien de ce qui tournait ne s'arrête
+        self.poser()
+        self.assertEqual(eteints(), [f"systemctl disable --now {x}" for x in (tourne, demarrerait)])
+        self.assertGreater(self.appels.index(eteints()[0]), self.appels.index(f"systemctl enable {sien}"))  # à la fin : rien n'en reviendrait
+        self.assertTrue(any("« ancien » n'est plus dans les réglages" in x and "est éteint" in x for x in self.lignes), self.lignes)
+        for dit, combien in (("2\n", "(2)"), ("", "on ne sait pas")):  # des sessions ouvertes, ou de quoi en douter : jamais coupées en silence
+            self.appels.clear()
+            self.lignes.clear()
+            self.pannes[compte] = (0, dit, "")
+            self.poser()
+            self.assertEqual(eteints(), [f"systemctl disable {x}" for x in (tourne, demarrerait)])
+            self.assertTrue(any(combien in x and f"`systemctl stop {tourne}`" in x for x in self.lignes), self.lignes)
+        self.pannes[compte] = (0, "0\n", "")
+        self.pannes["systemctl disable"] = (1, "", "refusé")
+        self.poser()
+        self.assertTrue(any("ne s'éteint pas" in x for x in self.lignes))
 
 
 if __name__ == "__main__":

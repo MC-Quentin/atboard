@@ -3,7 +3,7 @@ import { L } from './arbre.js';
 import { num } from './base.js';
 import { AP, D } from './etat.js';
 import { ICON } from './icones.js';
-import { APERCU, GRAVITE, TOUJOURS_PR } from './reglages.js';
+import { APERCU, BRANCHE, GRAVITE, TOUJOURS_PR } from './reglages.js';
 import { short } from './textes.js';
 
 // { nom: branche } que le projet ne montre pas : un brouillon de nouvelle tâche (`neuve`, brouillons.js), une tâche qui démarre
@@ -75,7 +75,7 @@ export function pointsOf(b) {
   const travaille = auTravail(b);
   for (const c of p.echecs || []) out.push({ id: 'ci:' + c.nom, g: 'bloquant', titre: `CI en échec : ${c.nom}`, url: c.url, encours: travaille });
   for (const c of p.echecs_passes || []) out.push({ id: 'ci:' + c.nom, g: 'bloquant', titre: `CI en échec : ${c.nom}`, fait: c.corrige, encours: !c.corrige });
-  if (p.conflit) out.push({ id: 'conflit', g: 'bloquant', titre: 'La branche est en conflit avec main', encours: travaille });
+  if (p.conflit) out.push({ id: 'conflit', g: 'bloquant', titre: `La branche est en conflit avec ${BRANCHE}`, encours: travaille });
   const r = p.relecture;
   ((r && r.remarques) || []).forEach((m, k) => out.push({ id: String(m.id || 'r' + k), g: GRAVITE[m.gravite] ? m.gravite : 'mineur', ref: m.id, titre: m.titre || m.texte || '', ou: m.ou || '', texte: m.texte || '', vieux: !r.a_jour, fait: !!m.corrige, encours: !!m.en_cours && travaille }));
   return out;

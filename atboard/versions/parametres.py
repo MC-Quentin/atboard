@@ -14,6 +14,7 @@ import time
 from atboard.jetons import releve
 from atboard.outil import fixee, miseajour, nouveaute, projets
 from atboard.socle import commun, comptes, connecteurs, reglages, systeme
+from atboard.taches import rc
 from atboard.versions import connexions, echanges, gardees, lancer, maj_par_pr, quotas
 
 COMPTES_MAX = 24
@@ -116,6 +117,23 @@ def retirer_compte(ident):
         poses["retouches"].pop(dossier, None)
         poses["retires"].append(ident)
     _change(ident)
+
+
+def regler_serveur(data):
+    """Allume ou éteint le serveur des sessions de l'app d'un compte, pour ce projet (taches/rc.py). Rend le code et le corps de la réponse :
+    409 et leur nombre, sans rien changer, quand l'éteindre fermerait des sessions que la page n'a pas montrées."""
+    compte, vues = str(data.get("compte") or ""), data.get("sessions")
+    if type(data.get("voulu")) is not bool:
+        return 400, {"erreur": "demande invalide"}
+    try:
+        rc.regler(compte, data["voulu"], vues if type(vues) is int else 0)
+    except rc.Ouvertes as exc:
+        return 409, {"erreur": str(exc), "sessions": exc.nombre}
+    except ValueError as exc:
+        return 400, {"erreur": str(exc)}
+    finally:
+        gardees.expire_payload()  # la carte du compte
+    return 200, {"serveur": rc.etat(compte)}
 
 
 def usage():

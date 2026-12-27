@@ -1,11 +1,12 @@
 # Les programmes avec lesquels cette version d'Atboard a été essayée : « nom = version ».
 #
 # Atboard pilote Claude Code par son terminal et lit ses journaux : une autre version peut changer ce qu'il y trouve.
-# `install.sh` compare ces versions à celles de la machine et PRÉVIENT quand elles diffèrent, sans rien bloquer.
+# `install.sh` compare ces versions à celles de la machine et PRÉVIENT quand elles diffèrent, sans rien bloquer. D'un agent, il ne
+# regarde que ceux des comptes de l'installation : aucun n'est obligatoire.
 # Vibe et Antigravity n'y sont pas : aucune version n'en a encore été essayée ici.
 # Une version courte vaut pour toutes celles qui commencent ainsi : « 2.39 » couvre 2.39.5.
 claude = 2.1.353   # Claude Code
-codex = 0.177.4    # Codex CLI (facultatif)
+codex = 0.177.4    # Codex CLI
 tmux = 3.3a
 git = 2.39
 gh = 2.108

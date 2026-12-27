@@ -14,6 +14,7 @@ from atboard.socle import commun, depot, modules, reglages, systeme
 from atboard.taches import depart, registre, trouver
 
 # La préparation d'un worktree (`reglages.WT_PREPARER`) : son enveloppe mémoire dans la tranche des agents, et sa durée.
+CROCHET = "hook-create"  # la commande que Claude Code lance pour avoir un worktree (`cmd_hook_create`, installation/crochets.py)
 INTROUVABLE, TROP_LONGUE = 127, 124  # ses codes de sortie quand elle n'a pas pu partir, ou pas finir : ceux d'un shell
 
 
@@ -76,17 +77,18 @@ def unique_name(base, pris=()):
     return name
 
 
-def create_worktree(name, start="origin/main", branch=None, detach=False):
-    """Crée et prépare le worktree de ce nom, sous `reglages.WT_ROOT`. Rend (chemin, branche)."""
+def create_worktree(name, start=None, branch=None, detach=False):
+    """Crée et prépare le worktree de ce nom, sous `reglages.WT_ROOT`, depuis `start` (sinon la branche principale). Rend (chemin, branche)."""
+    start = start or reglages.ORIGINE
     os.makedirs(reglages.WT_ROOT, exist_ok=True)
-    depot.git("fetch", "-q", "origin", "main", check=False, timeout=60)
+    depot.git("fetch", "-q", "origin", reglages.BRANCHE, check=False, timeout=60)
     path = f"{reglages.WT_ROOT}/{name}"
     if detach:
         depot.git("worktree", "add", "-q", "--detach", path, start)
         branch = None
     else:
         branch = branch or f"tache/{name}"
-        # --no-track : la branche n'a pas origin/main pour amont (un `git push` nu ne vise jamais main).
+        # --no-track : la branche n'a pas la principale pour amont (un `git push` nu ne la vise jamais).
         depot.git("worktree", "add", "-q", "--no-track", "-b", branch, path, start)
     try:
         link_local_files(path)
@@ -130,7 +132,7 @@ def dirty_files(path):
 def rien_a_elle(nom, path):
     """Sa branche ne porte rien que main n'ait déjà : aucun commit, ou ceux que le propriétaire a posés sur main (`posee`)."""
     tete = depot.git("rev-parse", "HEAD", cwd=path, check=False)
-    return bool(tete) and (registre.reg_read(nom).get("posee") or {}).get("tete") == tete or depot.git("rev-list", "--count", "origin/main..HEAD", cwd=path, check=False) == "0"
+    return bool(tete) and (registre.reg_read(nom).get("posee") or {}).get("tete") == tete or depot.git("rev-list", "--count", f"{reglages.ORIGINE}..HEAD", cwd=path, check=False) == "0"
 
 
 def commits_only_here(path):
@@ -140,7 +142,7 @@ def commits_only_here(path):
     if rien_a_elle(nom, path):
         return 0
     branch = depot.git("rev-parse", "--abbrev-ref", "HEAD", cwd=path, check=False)
-    known = ["origin/main"]
+    known = [reglages.ORIGINE]
     if depot.git("rev-parse", "--verify", "-q", f"refs/remotes/origin/{branch}", cwd=path, check=False):
         known.append(f"refs/remotes/origin/{branch}")
     pr = trouver.pr_de(nom, branch)

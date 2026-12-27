@@ -5,6 +5,7 @@ import { branchMeta, render } from './cartes.js';
 import { D } from './etat.js';
 import { closeSheet, openBranch, openSheet } from './fiche.js';
 import { ICON } from './icones.js';
+import { BRANCHE } from './reglages.js';
 import { post, schedule } from './reseau.js';
 import { parseSubj, plural, titleOf } from './textes.js';
 
@@ -20,11 +21,11 @@ export function ouvrirPoser(nom, tete) {
   if (!b) return;
   if (b.tete !== tete || !posable(b)) { openBranch(nom); return toast('La branche a changé : voici sa dernière version'); }
   const commits = siens(b);
-  openSheet(`<div class="kicker">${branchMeta(b)} · ${esc(tete.slice(0, 7))}</div><h3 id="sheet-title">Poser sur main</h3>`, `<div class="msg" style="margin-top:6px">${esc(titleOf(b))}</div>
+  openSheet(`<div class="kicker">${branchMeta(b)} · ${esc(tete.slice(0, 7))}</div><h3 id="sheet-title">Poser sur ${BRANCHE}</h3>`, `<div class="msg" style="margin-top:6px">${esc(titleOf(b))}</div>
     <ul class="checks">${commits.map((c) => `<li><span>${esc(parseSubj(c.m).text)}</span><b>${esc(c.s.slice(0, 7))}</b></li>`).join('')}</ul>
-    <div class="msg">${commits.length > 1 ? `${plural(commits.length, 'commit')}, réunis en un seul sur main. ` : ''}Aucune CI n'a vu ce changement : celle de main passera après.</div>
-    <div class="actions"><button class="btn" id="p-go" data-nom="${esc(nom)}" data-tete="${esc(tete)}">${ICON.merge}Poser sur main</button>
-    ${D.depot && b.poussee ? `<a class="btn sec" href="${esc(`${D.depot}/compare/main...${encodeURIComponent(b.nom)}`)}" target="_blank" rel="noopener">Différences ${ICON.ext}</a>` : ''}</div>`);
+    <div class="msg">${commits.length > 1 ? `${plural(commits.length, 'commit')}, réunis en un seul sur ${BRANCHE}. ` : ''}Aucune CI n'a vu ce changement : celle de ${BRANCHE} passera après.</div>
+    <div class="actions"><button class="btn" id="p-go" data-nom="${esc(nom)}" data-tete="${esc(tete)}">${ICON.merge}Poser sur ${BRANCHE}</button>
+    ${D.depot && b.poussee ? `<a class="btn sec" href="${esc(`${D.depot}/compare/${encodeURIComponent(BRANCHE)}...${encodeURIComponent(b.nom)}`)}" target="_blank" rel="noopener">Différences ${ICON.ext}</a>` : ''}</div>`);
 }
 
 export async function doPoser(btn) {
@@ -33,7 +34,7 @@ export async function doPoser(btn) {
   const r = await busy(btn, 'En cours', () => post('poser', { tache: b.tache.nom, tete: btn.dataset.tete }).catch(() => null));
   if (!r || !r.ok) return fail(`Pas posé : ${(r && r.body.erreur) || 'service injoignable'}`);
   closeSheet();
-  toast(`Sur main · ${r.body.commit.slice(0, 7)}${r.body.conversation ? ' · conversation close' : ''}`);
+  toast(`Sur ${BRANCHE} · ${r.body.commit.slice(0, 7)}${r.body.conversation ? ' · conversation close' : ''}`);
   schedule(2500);
 }
 

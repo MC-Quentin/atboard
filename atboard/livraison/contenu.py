@@ -138,7 +138,7 @@ def _elements(manques, base, prs):
     """Une ligne par PR, dans l'ordre de main, et une pour les commits sans PR. `commits` : ce qu'il faut poser sur `base` ; vide, elle
     l'a déjà (`impose` : cette ligne part de toute façon, un autre composant l'attend)."""
     de_main = {c.sha: c for liste in manques.values() for c in liste}
-    rang = {sha: i for i, sha in enumerate(depot.brut("rev-list", "--first-parent", "--reverse", "origin/main").split())} if de_main else {}
+    rang = {sha: i for i, sha in enumerate(depot.brut("rev-list", "--first-parent", "--reverse", reglages.ORIGINE).split())} if de_main else {}
     ordre = sorted(de_main.values(), key=lambda c: rang.get(c.sha, -1))
     fusionnees = {(pr.get("mergeCommit") or {}).get("oid"): pr for pr in prs or [] if pr["state"] == "MERGED"}
     lignes, a_poser = {}, {c.sha for c in manques.get(base, [])}
