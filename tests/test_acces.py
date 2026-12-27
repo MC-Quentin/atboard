@@ -457,7 +457,7 @@ class Porte(Coffre):
             self.addCleanup(patch.stop)
         self.path = f"{self.tmp.name}/page.sock"
         with mock.patch.object(shutil, "chown"):
-            self.server = service.Server(self.path, service.Handler)
+            self.server = service.serveur.ServeurUnix(self.path, service.Handler)
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
         self.addCleanup(self.server.server_close)
         self.addCleanup(self.server.shutdown)

@@ -64,6 +64,9 @@ class Corps:
 class ServeurUnix(ThreadingHTTPServer):
     address_family = socket.AF_UNIX
     daemon_threads = True
+    # Les connexions que le noyau garde en attendant qu'on les prenne : au-delà, il refuse, et nginx rend un 502. Large exprès : une page
+    # ouverte demande tous ses fichiers d'un coup, et leur nombre n'a pas à suivre ce réglage. Le noyau la plafonne (`net.core.somaxconn`).
+    request_queue_size = 512
 
     def server_bind(self):
         if os.path.exists(self.server_address):

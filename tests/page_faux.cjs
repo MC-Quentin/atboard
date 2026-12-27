@@ -17,16 +17,17 @@ class Evenement {
   stopImmediatePropagation() { this.arrete = this.net = true; }
 }
 class Cible {
-  addEventListener(type, fn, options) { ((this.ecoutes ||= {})[type] ||= []).push({ fn, une: !!(options && options.once) }); }
+  addEventListener(type, fn, options) { ((this.ecoutes ||= {})[type] ||= []).push({ fn, une: !!(options && options.once), aller: options === true || !!(options && options.capture) }); }
   removeEventListener(type, fn) { const l = (this.ecoutes || {})[type] || []; const i = l.findIndex((x) => x.fn === fn); if (i >= 0) l.splice(i, 1); }
-  dispatchEvent(e) { // de la cible jusqu'à la fenêtre, si l'événement remonte
+  dispatchEvent(e) { // de la cible jusqu'à la fenêtre ; s'il ne remonte pas, seuls ses ancêtres qui écoutent à l'aller le voient
     e.target = this;
     const chemin = [];
     for (let n = this; n; n = n.parentNode || (n.nodeType === 9 ? n.defaultView : null)) chemin.push(n);
-    for (const n of e.bubbles ? chemin : [this]) {
+    for (const n of chemin) {
+      const ici = e.bubbles || n === this;
       e.currentTarget = n;
-      for (const x of [...((n.ecoutes || {})[e.type] || [])]) { if (x.une) n.removeEventListener(e.type, x.fn); x.fn.call(n, e); if (e.net) break; }
-      if (typeof n['on' + e.type] === 'function') n['on' + e.type](e);
+      for (const x of ((n.ecoutes || {})[e.type] || []).filter((l) => ici || l.aller)) { if (x.une) n.removeEventListener(e.type, x.fn); x.fn.call(n, e); if (e.net) break; }
+      if (ici && typeof n['on' + e.type] === 'function') n['on' + e.type](e);
       if (e.arrete) break;
     }
     return !e.defaultPrevented;
@@ -114,7 +115,7 @@ class Texte extends Noeud {
 }
 
 const REFLETS = ['hidden', 'disabled', 'open', 'multiple', 'required', 'readonly']; // présents ou absents
-const TEXTES = { id: 'id', className: 'class', name: 'name', title: 'title', placeholder: 'placeholder', src: 'src', download: 'download', alt: 'alt' };
+const TEXTES = { id: 'id', className: 'class', name: 'name', title: 'title', placeholder: 'placeholder', src: 'src', rel: 'rel', download: 'download', alt: 'alt' };
 const NULS = ['offsetHeight', 'offsetWidth', 'offsetTop', 'offsetLeft', 'clientHeight', 'clientWidth', 'scrollHeight', 'scrollWidth']; // aucune mise en page ici
 
 class Element extends Noeud {
@@ -222,6 +223,7 @@ function lireHtml(html, parent) {
   let ou = 0;
   const texte = (t) => { if (t) pile.at(-1).pose([new Texte(doc, lu(t))]); };
   for (const m of html.matchAll(BALISE)) {
+    if (m.index < ou) continue; // dans un script : du texte
     texte(html.slice(ou, m.index));
     ou = m.index + m[0].length;
     if (m[1]) { const i = pile.findLastIndex((el) => el.localName === m[1].toLowerCase()); if (i > 0) pile.length = i; }
@@ -230,6 +232,7 @@ function lireHtml(html, parent) {
       for (const a of m[3].matchAll(/([^\s=>/]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g)) el.attrs.set(a[1].toLowerCase(), lu(a[2] ?? a[3] ?? a[4] ?? ''));
       pile.at(-1).pose([el]);
       if (!m[4] && !VIDES.has(el.localName)) pile.push(el);
+      if (el.localName === 'script') { const debut = ou; ou = html.indexOf('</script', debut); el.pose([new Texte(doc, html.slice(debut, ou))]); }
     }
   }
   texte(html.slice(ou));
@@ -244,10 +247,10 @@ class Garde { // localStorage, sessionStorage : ce qu'on y met se lit comme les 
   get length() { return Object.keys(this).length; }
 }
 
-// La page ouverte : son HTML sans ses fichiers, la fenêtre et ce que le navigateur fournit d'ordinaire, posés pour les modules.
-exports.navigateur = (html, adresse = 'https://dev.example.org/') => {
+// La page ouverte : son HTML sans ses scripts ni ses styles (`entiere` : avec, à charger par l'appelant), la fenêtre et ce que le navigateur fournit d'ordinaire, posés pour les modules.
+exports.navigateur = (html, adresse = 'https://dev.example.org/', entiere = false) => {
   const fenetre = new Cible(), document = new Document(fenetre), url = new URL(adresse);
-  lireHtml(html.replace(/<script[^>]*src=[^>]*><\/script>|<link[^>]*>/g, ''), document);
+  lireHtml(entiere ? html : html.replace(/<script[^>]*>[\s\S]*?<\/script>|<link[^>]*>/g, ''), document);
   class Rien { observe() {} unobserve() {} disconnect() {} }
   class Image_ { set src(x) { this.adresse = x; } get src() { return this.adresse || ''; } }
   // L'image suivante vient tout de suite (requestAnimationFrame) : un parcours touche en quelques millisecondes ce qu'une main

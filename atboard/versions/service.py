@@ -579,10 +579,6 @@ class Handler(serveur.Reponses):
         return self.send(*INCONNU)
 
 
-class Server(serveur.ServeurUnix):
-    request_queue_size = 64
-
-
 def main():
     modules.charger()  # au démarrage : un module qui ne se charge pas le dit ici, pas à la première demande
     lab.brancher()
@@ -590,4 +586,4 @@ def main():
         commun.dire(manque)
     automatique.demarrer()
     commun.dire(f"atboard-versions : {SOCKET}")
-    Server(SOCKET, Handler).serve_forever()
+    serveur.ServeurUnix(SOCKET, Handler).serve_forever()
