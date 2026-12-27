@@ -23,8 +23,9 @@ A, B, C = "a" * 40, "b" * 40, "c" * 40
 class GitHub:
     """Ce que `gh api` rendrait d'un dépôt de l'outil, une fois passé par `--jq`."""
 
-    def __init__(self, etiquettes, sujets=(), pousse=True, controles=(("completed", "success"),), notes=()):
+    def __init__(self, etiquettes, sujets=(), pousse=True, controles=(("completed", "success"),), notes=(), passages=("completed",)):
         self.etiquettes, self.sujets, self.pousse, self.controles, self.notes, self.demandes = etiquettes, list(sujets), pousse, controles, notes, []
+        self.passages = passages
 
     def __call__(self, *args, **_):
         route = args[1].removeprefix("repos/exemple/atboard").partition("?")[0]
@@ -39,7 +40,9 @@ class GitHub:
             return None if self.notes is None else [{"nom": nom, "date": date, "notes": notes} for nom, date, notes in self.notes]
         if route.startswith("/compare/"):
             return {"nombre": len(self.sujets), "tete": C, "sujets": self.sujets}
-        return [{"status": s, "conclusion": c} for s, c in self.controles]
+        if route == "/actions/runs":
+            return None if self.passages is None else [{"status": s} for s in self.passages]
+        return [{"name": "Tests" if n == 0 else f"Autre {n}", "status": s, "conclusion": c} for n, (s, c) in enumerate(self.controles)]
 
 
 class Avec(unittest.TestCase):
@@ -57,7 +60,7 @@ class Avec(unittest.TestCase):
         self.tmp = os.path.realpath(tmp.name)
         self.remplacer(reglages, STATE=f"{self.tmp}/etat", MAIN=self.tmp, OUTIL_INSTALLE=None, OUTIL_DEPOT="")
         self.remplacer(nouveaute, posee=lambda: self.ICI, _vu={"cle": None, "a": 0.0, "dit": None})
-        self.remplacer(publication, _vu={"a": None, "dit": None})
+        self.remplacer(publication, _vu={"a": None, "dit": None}, _neuf={"commit": None, "a": 0.0})
         self.remplacer(commun, dire=lambda *_: None)
 
     def github(self, *args, **options):
@@ -285,7 +288,7 @@ class Publier(Avec):
         super().setUp()
         self.lances, self.rendu = [], mock.Mock(returncode=0, stdout="", stderr="")
         self.remplacer(publication.subprocess, run=lambda cmd, **k: self.lances.append((cmd, k.get("input"))) or self.rendu)
-        self.remplacer(reglages, CONTROLE=(), DEPOT_GITHUB="exemple/atboard", PROJET="Mon projet")
+        self.remplacer(reglages, CONTROLE=(), DEPOT_GITHUB="exemple/atboard", PROJET="Mon projet", CI_REQUISE="Tests", CI_CONTROLES=("Tests",))
         self.remplacer(nouveaute, chez=lambda: "exemple/autre")
 
     def test_ce_qui_attend_et_les_trois_numeros(self):
@@ -299,13 +302,34 @@ class Publier(Avec):
         self.assertEqual((publication.constater()["tests"], publication.constater()["nombre"], len(gh.demandes)), ("en_cours", 2, 4))
         heure[0] += publication.TESTS + 1  # les tests de main tournent : on y revient vite
         gh.controles = [("completed", "success")]
-        self.assertEqual((publication.constater()["tests"], len(gh.demandes)), ("verts", 8))
+        self.assertEqual((publication.constater()["tests"], len(gh.demandes)), ("verts", 9))
         heure[0] += publication.TESTS + 1
         publication.constater()
-        self.assertEqual(len(gh.demandes), 8)
+        self.assertEqual(len(gh.demandes), 9)
         gh.sujets.append("Trois (#3)")
         publication.oublier()  # une fusion, faite de cette page
         self.assertEqual(publication.constater()["nombre"], 3)
+
+    def test_un_passage_evite_est_vert_un_passage_pas_commence_est_en_cours(self):
+        reussi, saute = ("completed", "success"), ("completed", "skipped")
+        for controles, passages, dit in (([reussi, saute, saute], ["completed"], "verts"),  # la CI n'a pas rejoué ce qu'elle venait de vérifier
+                                         ([], ["queued"], "en_cours"), ([reussi, reussi], ["completed", "in_progress"], "en_cours"),  # rien n'est né, ou entre deux travaux
+                                         ([reussi, ("completed", "cancelled")], ["completed"], "echec"), ([reussi], None, "verts")):  # fmt: skip
+            self.github({}, controles=controles, passages=passages)
+            self.assertEqual(publication._tests("exemple/atboard", C), dit, (controles, passages))
+
+    def test_le_controle_attendu_a_un_moment_pour_naitre(self):
+        heure = [1000.0]
+        self.remplacer(publication.time, monotonic=lambda: heure[0])
+        self.github({}, controles=[], passages=[])
+        dit = lambda commit=C: publication._tests("exemple/atboard", commit)  # noqa: E731
+        self.assertEqual(dit(), "en_cours")
+        heure[0] += publication.NAITRE - 1
+        self.assertEqual(dit(), "en_cours")
+        heure[0] += 1
+        self.assertEqual((dit(), dit(B)), ("verts", "en_cours"))  # une CI qui ne passe pas sur main ne retient rien pour toujours ; un autre commit repart de zéro
+        with mock.patch.object(reglages, "CI_REQUISE", ""), mock.patch.object(reglages, "CI_CONTROLES", ()):
+            self.assertEqual(dit(A), "verts")  # un projet sans CI n'attend rien
 
     def test_sans_version_ni_droit_de_pousser_la_page_n_en_dit_rien(self):
         self.github({}, self.SUJETS)  # un projet qui ne publie pas de versions

@@ -426,8 +426,9 @@ c'est le commit en production, et la suite est la fenêtre « Livraison » (`atb
 
 **« Publier »** (`atboard/versions/publication.py`) crée alors une « release » de GitHub par `gh`, avec le compte de la machine : l'étiquette,
 sur le commit de `main` que la page a montré, et les titres de ce qu'elle emporte, relus d'abord par `[pr] controle`. Tout est redemandé à
-GitHub au moment du geste : le droit de pousser, le numéro, le commit, les tests de `main`. Le projet de l'outil publie ainsi ses propres
-versions, que chaque installation voit ensuite dans son volet « Version ».
+GitHub au moment du geste : le droit de pousser, le numéro, le commit, les tests de `main`. Un contrôle sauté est vert ; un passage créé mais
+pas commencé est en cours, comme, pendant deux minutes, un contrôle attendu (`[pr] ci_requise`) que GitHub n'a pas encore créé. Le projet de
+l'outil publie ainsi ses propres versions, que chaque installation voit ensuite dans son volet « Version ».
 
 ## Défaire une installation
 

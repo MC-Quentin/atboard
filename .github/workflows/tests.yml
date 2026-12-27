@@ -1,6 +1,7 @@
-# Les tests de l'outil : une fois par version d'une PR prête, puis une fois sur `main` quand elle y arrive. Ni une branche sans PR, ni un
-# brouillon, ni une étiquette (son commit vient de passer sur `main`) n'en relancent. « Python » : ils ne touchent pas à la machine, ni
-# systemd, ni nginx, ni compte. « Installation » : l'outil posé pour de vrai sur la machine prêtée par GitHub, qui est jetée après.
+# Les tests de l'outil : une fois par version d'une PR prête, puis sur `main` quand elle y arrive, sauf si ce contenu-là, à l'octet près, vient
+# de passer en entier (« Preuve »). Ni une branche sans PR, ni un brouillon, ni une étiquette n'en relancent. Les parts des tests ne touchent pas
+# à la machine, ni systemd, ni nginx, ni compte ; « Python 3.11 » est leur verdict. « Installation » : l'outil posé pour de vrai sur la machine
+# prêtée par GitHub, qui est jetée après.
 name: Tests
 
 on:
@@ -18,31 +19,85 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  tests:
-    name: Python ${{ matrix.python }}
-    if: github.event_name == 'push' || !github.event.pull_request.draft
+  # Sur `main` seulement. Une étape qui échoue n'arrête rien : sans réponse, tout se joue.
+  preuve:
+    name: Preuve
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      deja: ${{ steps.arbre.outputs.deja }}
+    steps:
+      - uses: actions/checkout@v4
+        continue-on-error: true
+        with:
+          persist-credentials: false
+      - id: arbre
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tests/preuve.py
+
+  parts:
+    name: Tests ${{ matrix.part }}
+    needs: preuve
+    if: needs.preuve.outputs.deja != 'oui' && !cancelled() && (github.event_name == 'push' || !github.event.pull_request.draft)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        python: ["3.11", "3.13"]
+        part: [1, 2, 3]
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
       - uses: actions/setup-python@v5
         with:
-          python-version: ${{ matrix.python }}
+          python-version: "3.11"
       # La page est en modules ES, sans construction : Node ne sert qu'à ses tests.
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: python -m unittest discover -s tests -t .
+      - run: python -m tests.parts ${{ matrix.part }}
+
+  # Le contrôle que les installations attendent, sous ce nom exact. `always()` : sauté parce qu'une part manque, il passerait pour vert.
+  python:
+    name: Python 3.11
+    needs: [preuve, parts]
+    if: always() && (github.event_name == 'push' || !github.event.pull_request.draft)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          PARTS: ${{ needs.parts.result }}
+          DEJA: ${{ needs.preuve.outputs.deja }}
+        run: test "$PARTS" = success || test "$GITHUB_EVENT_NAME $DEJA $PARTS" = "push oui skipped"
+      # Ce que « Preuve » cherchera : l'arbre de la fusion essayée, celui que `main` aura si rien ne s'y pose avant.
+      - id: arbre
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          arbre=$(gh api "repos/$GITHUB_REPOSITORY/git/commits/$GITHUB_SHA" --jq .tree.sha)
+          echo "$arbre" > arbre
+          echo "arbre=$arbre" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        if: steps.arbre.outputs.arbre != ''
+        continue-on-error: true
+        with:
+          name: arbre-${{ steps.arbre.outputs.arbre }}
+          path: arbre
+          retention-days: 30
 
   installation:
     name: Installation
-    if: github.event_name == 'push' || !github.event.pull_request.draft
+    needs: preuve
+    if: needs.preuve.outputs.deja != 'oui' && !cancelled() && (github.event_name == 'push' || !github.event.pull_request.draft)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:

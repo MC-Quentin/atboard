@@ -8,6 +8,10 @@ l'étiquette `vX.Y.Z` que pose la publication d'une version ; le fichier `VERSIO
 - La page ne reste plus bloquée sur « Chargement… » quand un de ses fichiers est refusé à l'ouverture : elle le redemande d'elle-même, trois fois
   au plus, puis le dit et propose « Réessayer ». Et le refus ne devrait plus arriver : les deux services gardent 512 connexions en attente, au
   lieu de 64 et de 5. L'écran de secours de nginx ne se garde plus dans le navigateur ; `./install.sh --nginx` pose cette ligne-là.
+- « Publier » attend aussi des tests qui n'ont pas encore commencé : juste après une fusion, avant que GitHub ait créé le moindre contrôle, `main`
+  passait pour vérifiée. Un contrôle sauté compte toujours pour vert.
+- La CI du dépôt joue sa suite une fois, sous Python 3.11, en trois parts à la fois ; et `main` ne rejoue plus ce qu'une PR vient de faire passer à
+  l'identique. Un correctif se livre en un commit, sans PR ([CONTRIBUTING.md](CONTRIBUTING.md)).
 
 ## 0.7.0 — 2026-12-27
 
