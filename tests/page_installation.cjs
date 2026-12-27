@@ -65,7 +65,7 @@ finir(async () => {
     return { ...tete, forme: [sortie.tagName, sortie.getAttribute('method'), sortie.getAttribute('action')], bouton: [bouton.getAttribute('type'), dit(bouton)], libre, appels: appels.slice(avant), ou: window.location.href };
   }
   if (parcours === 'reserve') { // l'aperçu devant un service qui le garde au propriétaire (403), qui refuse pour une autre raison, puis qui se tait
-    const voir = `.card[data-branch="${B}"] [data-voir]`, poster = async (s, r) => { reponse = r; $('#toast').innerHTML = ''; await clic(s); return { toast: dit($('#toast')), apercu: dit($('#apercu')), retenu: window.sessionStorage.getItem('atboard-voir') }; };
+    const voir = `.card[data-branch="${B}"] [data-voir]`, poster = async (s, r) => { reponse = r; $('#toast').innerHTML = ''; await clic(s); return { toast: dit($('#toast')), apercu: dit($('#apercu')), retenu: window.localStorage.getItem('atboard-voir') }; };
     const vu = { voir: await poster(voir, [403, { erreur: 'réservé au compte du propriétaire' }]), autre: await poster(voir, [409, { erreur: 'un aperçu se prépare déjà' }]), muet: await poster(voir, null) };
     donnees.apercu = { etat: 'pret', sha: projet.sha('b1').padEnd(40, '0'), libelle: 'Une étape plus tôt', adresse: 'b1', branche: null };
     await clic('#refresh');

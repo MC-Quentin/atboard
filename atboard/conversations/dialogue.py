@@ -1,10 +1,16 @@
 """Un dialogue de Claude Code ouvert à l'écran : lequel, et s'il n'est qu'un conseil qu'on peut refermer.
 
 Il prend toutes les touches, même quand la zone de saisie reste dessinée dessous (vu : « /model » avalé par un conseil, et
-une touche Entrée y aurait choisi « Yes »). On le reconnaît à son pied (« enter to confirm · esc to cancel ») et à sa liste."""
+une touche Entrée y aurait choisi « Yes »). On le reconnaît à son pied (« enter to confirm · esc to cancel ») et à sa liste.
+
+Un panneau ouvert À CÔTÉ de la conversation (un plan à commenter, `/btw`) n'en est pas un, même si son pied y ressemble : la saisie
+reste libre. Essayé sur une vraie session (Claude Code 2.1.358) : tant que le curseur est dans la saisie, Entrée y envoie ce qui est
+écrit et Échap coupe le tour, sans fermer le panneau. S'il a pris le clavier, la frappe y part en commentaire, et l'écran ne dit même
+plus que l'agent travaille : Échap ne fait alors que rendre la saisie."""
 
 import collections
 import re
+import unicodedata
 
 from atboard.socle import commun
 
@@ -18,6 +24,41 @@ OPTION = re.compile(r"^[\s│]*(❯?)\s*(\d+)\.\s+(.*?)[\s│]*$")
 SEPARATION = re.compile(r"^\s*[─▔━╭╰═╌]{3}|^\s*⏺")  # au-dessus commence autre chose : la conversation, un cadre
 
 Dialogue = collections.namedtuple("Dialogue", "titre options ici")  # `ici` : le rang du curseur, None s'il n'y a pas de liste
+# Le panneau qui a pris le clavier. `rend` : Échap le rend sans rien effacer ; sinon un commentaire y est commencé, ou on n'en sait rien.
+Panneau = collections.namedtuple("Panneau", "rend titre options ici", defaults=("", (), None))
+RENDRE = re.compile(r"\besc to go back\b", re.I)
+A_COTE = 20  # colonnes : en deçà, un « │ » est le bord d'un cadre ou d'une citation, pas celui d'un panneau
+ECART = 8  # colonnes : la largeur d'un emoji se compte parfois autrement ici et dans le terminal
+
+
+def _bords(ligne):
+    """[(colonne à l'écran, rang dans la ligne)] de ses « │ » ; un emoji, un idéogramme prennent deux colonnes."""
+    out, colonne = [], 0
+    for rang, c in enumerate(ligne):
+        if c == "│" and colonne >= A_COTE:
+            out.append((colonne, rang))
+        colonne += 2 if unicodedata.east_asian_width(c) in "WF" else 0 if unicodedata.combining(c) or c in "\u200d\ufe0f" else 1
+    return out
+
+
+def bord(lignes):
+    """Où couper chaque ligne de l'écran pour laisser de côté le panneau : un même « │ », sans un trou depuis la toute première
+    ligne. [] s'il n'y en a pas ; les lignes d'en dessous, qui prennent toute la largeur, n'y sont pas."""
+    mieux = []
+    for ici, _ in _bords(lignes[0]) if lignes else ():
+        rangs = []
+        for ligne in lignes:
+            pres = min(_bords(ligne), key=lambda b: abs(b[0] - ici), default=None)
+            if not pres or abs(pres[0] - ici) > ECART:
+                break
+            rangs.append(pres[1])
+        mieux = max(mieux, rangs, key=len)
+    return mieux if len(mieux) > 2 else []
+
+
+def panneau(cote):
+    """Celui qui a pris le clavier, d'après ses lignes."""
+    return Panneau(any(RENDRE.search(ligne) for ligne in cote))
 
 
 def lire(lignes, marge):
@@ -44,5 +85,7 @@ def est_conseil(ouvert):
 
 def dire(ouvert):
     """Lequel est ouvert, et où y répondre."""
+    if isinstance(ouvert, Panneau):
+        return "le panneau ouvert à côté de la conversation garde le clavier : un commentaire y est sans doute commencé. Finis-le, ou efface-le, dans le terminal de la session"
     nom = f"« {commun.court(ouvert.titre, 90)} »" if ouvert.titre else "une question de Claude Code"
     return f"{nom} est ouvert dans la session de l'agent : réponds-y sur sa fiche ou dans l'app Claude"

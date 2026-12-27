@@ -199,13 +199,13 @@ class Acces(AvecService):
     def test_l_origine_d_un_apercu_est_refusee(self):
         self.assertEqual((reglages.ORIGIN, reglages.APP_ORIGIN), ("https://dev.example.org", "https://dev.example.org:8443"))
         for origin in (reglages.APP_ORIGIN, "https://example.org", "null", None):
-            for route in ("tache", "ecrire", "repondre", "interrompre", "fusionner", "installer", "compte", "projet", "poser", "terminer", "classer", "choisir", "voir", "arreter"):
+            for route in ("tache", "ecrire", "repondre", "interrompre", "veille", "fusionner", "installer", "compte", "projet", "poser", "terminer", "classer", "choisir", "voir", "arreter"):
                 self.assertEqual(self.post(route, {}, origin=origin), 403)
         self.assertEqual(self.calls, [])
 
     def test_le_compte_du_proprietaire_seulement(self):
         for token, status in (("autre-admis-0123456789", 403), ("membre-0123456789abc", 403), ("inconnu-0123456789", 401)):
-            for route in ("tache", "ecrire", "repondre", "interrompre", "fusionner", "installer", "compte", "projet", "poser", "terminer", "classer"):
+            for route in ("tache", "ecrire", "repondre", "interrompre", "veille", "fusionner", "installer", "compte", "projet", "poser", "terminer", "classer"):
                 self.assertEqual(self.post(route, {}, token=token), status)
         with mock.patch.object(reglages, "PROPRIETAIRE", ""):
             self.assertEqual(self.post("fusionner", {"pr": 7}), 403)

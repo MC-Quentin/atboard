@@ -25,6 +25,7 @@ class Recents(dict):
 
 
 def cached(key, ttl, compute):
+    """`ttl` : des secondes, ou la fonction qui les dit d'après la réponse (elle n'est pas toujours bonne aussi longtemps)."""
     now = time.monotonic()
     with _cache_lock:
         hit = _cache.get(key)
@@ -34,7 +35,7 @@ def cached(key, ttl, compute):
     with _cache_lock:
         for old in [k for k, (_, end) in _cache.items() if end < now]:  # clés datées d'un commit : jamais relues
             del _cache[old]
-        _cache[key] = (value, now + ttl)
+        _cache[key] = (value, now + (ttl(value) if callable(ttl) else ttl))
     return value
 
 

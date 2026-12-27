@@ -12,7 +12,8 @@ Le protocole d'un module qui sert PLUSIEURS commits (celui qui n'en sert qu'un :
     construits([sha, …])            ce qui est construit d'avance, sans être servi : la page le montre
 
 L'état d'un aperçu : `etat` (« preparation », « pret », « echec »), `etape`, `sha`, `libelle`, `branche`, `pr`, `adresse` (« a.b.c »),
-`servi`, `message`, `debut` et `pret` (heures ISO), `regarde` (secondes). Deux unités de systemd par commit font foi, comme pour un seul.
+`servi`, `message`, `debut` et `pret` (heures ISO), `regarde` (secondes) ; `habituel`, pendant qu'il se prépare : combien de secondes
+cela prend d'ordinaire (apercu/durees.py). Deux unités de systemd par commit font foi, comme pour un seul.
 
 Ce qui ne se négocie pas. Une adresse est à UN commit : elle n'en sert jamais un autre, même fermé puis rouvert. Son témoin, que lit
 nginx, n'existe que si le serveur de CET aperçu écoute lui-même à cette adresse : le code d'un autre aperçu, qui écouterait partout, ne
@@ -32,6 +33,7 @@ import sys
 import time
 import urllib.parse
 
+from atboard.apercu import durees
 from atboard.socle import commun, depot, modules, reglages, systeme
 
 RECENT = 3600  # s : ce qu'une personne a ouvert depuis moins longtemps ne cède pas sa place
@@ -40,7 +42,7 @@ ECHEC_GARDE = 86400  # s : un échec que personne n'a fermé s'oublie
 MEMOIRE = 500  # adresses et constructions retenues
 ETATS = ("preparation", "pret", "echec")
 CHAMPS = ("etat", "etape", "servi", "message", "libelle", "branche", "pr")  # ce que le module dit ; le reste est à l'outil
-PUBLICS = ("etat", "etape", "sha", "libelle", "branche", "pr", "adresse", "servi", "message", "debut", "pret", "regarde", "maj")
+PUBLICS = ("etat", "etape", "sha", "libelle", "branche", "pr", "adresse", "servi", "message", "debut", "pret", "regarde", "maj", "habituel")
 UNITE_RE = re.compile(rf"/{re.escape(reglages.APERCU_PREP.removesuffix('-prep'))}(-prep)?-[0-9a-f]{{12}}\.service")
 
 
@@ -152,6 +154,8 @@ def constater():
                 if x.get("servi"):
                     (_allumer if vu["servi"] else _souffler)(x["adresse"])
     vus = sorted((v for v in vus if v["etat"] != "arrete"), key=lambda v: -(v.get("regarde") or 0))
+    for v in vus:
+        v["habituel"] = durees.habituel(v) if v["etat"] == "preparation" else None
     return {"apercus": [{k: v.get(k) for k in PUBLICS} for v in vus], "construits": list(construits_), "max": maximum()}
 
 
@@ -186,6 +190,10 @@ def noter(sha, **champs):
             _allumer(x["adresse"])
         elif "servi" in champs:
             _souffler(x["adresse"])
+        if champs.get("etape") == "construction":
+            x["a_construit"] = True
+        if champs.get("etat") == "pret" and x["etat"] == "preparation":
+            durees.retenir({**x, **champs})
         x.update(champs, maj=commun.now_iso())
     return True
 
@@ -358,7 +366,8 @@ def demander(sha, libelle=None, branche=None, pr=None, personne=False, refaire=F
         with _changer() as state:
             adresse = _adresse(state, sha)
             x = state["apercus"][sha] = {"etat": "preparation", "etape": "version", "sha": sha, "libelle": libelle or sha[:7], "branche": branche, "pr": pr, "adresse": adresse,
-                                         "servi": False, "debut": commun.now_iso(), "maj": commun.now_iso(), "depart": time.time()}  # fmt: skip
+                                         "servi": False, "debut": commun.now_iso(), "maj": commun.now_iso(), "depart": time.time(),
+                                         "avance": sha in state["construits"] if state["construits"] else None}  # fmt: skip
             _regarde(x, personne)
         erreur = None
         try:

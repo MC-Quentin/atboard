@@ -60,6 +60,17 @@ def laisses(nom):
     return [x for x in _nes(vu[0], vu[1]) if x[0] not in a_elle]
 
 
+def nommer(programmes):
+    """Leur commande, telle qu'elle a été lancée. Celui qu'un autre de la liste a lancé n'y ajoute rien."""
+    pids, out = {p for p, _ in programmes}, []
+    for pid in sorted(pids):
+        champs = commun.lire(f"/proc/{pid}/stat").rpartition(")")[2].split()
+        mots = [m for m in commun.lire(f"/proc/{pid}/cmdline").split("\0") if m]
+        if mots and not (len(champs) > 1 and int(champs[1]) in pids):
+            out.append(" ".join([os.path.basename(mots[0]), *mots[1:]]))
+    return out
+
+
 def fermer(nom):
     """Ferme la session, puis ce qui lui survit."""
     vu = _panneau(nom)

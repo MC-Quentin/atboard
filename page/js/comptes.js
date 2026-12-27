@@ -83,7 +83,7 @@ function enCoursHtml(compte, c) {
   const relues = D.branches.filter((b) => { const r = b.pr && b.pr.relecture_demande; return r && RELIT[r.etat] && (r.relecteur || 'codex') === compte; });
   const out = [...relues.map((b) => rang(b.pr.relecture_demande.etat === 'en_cours' ? 'now' : '', titleOf(b), `${RELIT[b.pr.relecture_demande.etat]} · #${num(b.pr.numero)}`, '', b.nom)),
     ...siennes.map((b) => rang(b.tache ? agentDe(b)[0] : '', titleOf(b), dit(b), b.tache && b.tache.jetons ? `<b>${coutTexte(b.tache.jetons)}</b>${aussi(b.tache.jetons)}` : '', b.nom)),
-    ...sessionsHorsTache(compte).map((g) => rang(g.agent === 'travaille' ? 'now' : '', g.titre || g.groupe, [g.agent === 'travaille' ? 'Travaille' : 'En pause', age(g.depuis)].join(' · '), g.jetons ? `<small>${jetons(neufs(g.jetons))}</small>` : ''))];
+    ...sessionsHorsTache(compte).map((g) => rang(g.agent === 'travaille' ? 'now' : '', g.titre || g.groupe, [g.agent === 'travaille' ? 'Travaille' : 'Disponible', age(g.depuis)].join(' · '), g.jetons ? `<small>${jetons(neufs(g.jetons))}</small>` : ''))];
   const places = c.capacite ? `<small>${num(c.sessions)}/${num(c.capacite)} sessions${c.serveur ? '' : ' · serveur arrêté'}</small>` : '';
   return `<section class="bloc"><h4>En cours${places}</h4>${out.join('') || '<div class="empty">Rien en cours</div>'}</section>`;
 }

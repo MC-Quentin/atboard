@@ -21,7 +21,7 @@ class SansPR(unittest.TestCase):
 
     def test_poser_sur_main(self):
         vu = self.jouer("poser")
-        self.assertEqual((vu["etapes"], vu["boutons"][0]), (["AgentEn pause", "Commits3", "Sur mainÀ poser"], "Poser sur main"))
+        self.assertEqual((vu["etapes"], vu["boutons"][0]), (["AgentDisponible", "Commits3", "Sur mainÀ poser"], "Poser sur main"))
         titre, commits, dit = vu["fiche"]
         self.assertEqual((titre, [x[:7] for x in commits]), ("Poser sur main", ["étape 3", "étape 2", "étape 1"]))
         self.assertIn("3 commits, réunis en un seul sur main. Aucune CI n'a vu ce changement", dit[1])
@@ -30,7 +30,7 @@ class SansPR(unittest.TestCase):
 
     def test_toujours_une_pr_rien_ne_se_pose_sur_main(self):
         vu = self.jouer("toujours")
-        self.assertEqual((vu["etapes"], vu["poser"]), (["AgentEn pause", "Commits3", "PRÀ ouvrir"], 0))
+        self.assertEqual((vu["etapes"], vu["poser"]), (["AgentDisponible", "Commits3", "PRÀ ouvrir"], 0))
         for boutons in (vu["cartes"], vu["fiche"]):
             self.assertNotIn("Poser sur main", boutons)
         self.assertIn("Ouvrir la PR", vu["rapides"])
@@ -38,7 +38,7 @@ class SansPR(unittest.TestCase):
 
     def test_une_question_repondue_se_termine_sans_rien_livrer(self):
         vu = self.jouer("terminer")
-        self.assertEqual((vu["etapes"], vu["boutons"][0]), (["AgentEn pause", "CommitsAucun"], "Terminer"))  # ni PR ni fusion « pas encore »
+        self.assertEqual((vu["etapes"], vu["boutons"][0]), (["AgentDisponible", "CommitsAucun"], "Terminer"))  # ni PR ni fusion « pas encore »
         self.assertEqual((vu["envois"], len(vu["restent"])), ([["terminer", {"tache": A}]], 1))
 
     def test_ce_qui_attend_le_proprietaire_passe_devant(self):
