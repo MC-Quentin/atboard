@@ -70,6 +70,12 @@ l'étiquette `vX.Y.Z` que pose la publication d'une version ; le fichier `VERSIO
 - Un conflit avec `main` se voit sur la carte dès qu'une fusion le provoque, avec les fichiers en cause. Découvert au moment de fusionner, il se
   dit en français et se confie à l'agent sur place. Les autres refus de GitHub se disent en français aussi.
 - Après une fusion, l'état des autres PR ouvertes se relit toutes les quelques secondes jusqu'à ce que GitHub le connaisse, deux minutes au plus.
+- **Deux seuils de dépense par tâche, sous-agents compris.** L'alerte te prévient et l'agent continue ; l'arrêt coupe l'agent et ses
+  sous-agents, et attend ta décision. **L'alerte est allumée partout, à 50 $ d'équivalent API** ; l'arrêt est éteint. Ils se règlent dans la
+  page (« Réglages », « Utilisation »), ou dans `[seuils]`. Les tâches déjà au-dessus à l'installation de cette version n'envoient rien. Une
+  tâche arrêtée compte parmi ce qui t'attend : « Continuer », ou un message de toi, lui accorde une tranche de plus.
+- Un réglage peut s'ajuster dans la page : sa valeur passe avant le fichier de réglages, sans rien réinstaller, et un geste revient à
+  celle du fichier ou au défaut. Pour l'instant, ces deux seuils.
 
 ## 0.6.0 — 2026-12-25
 

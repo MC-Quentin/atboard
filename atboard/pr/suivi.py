@@ -35,6 +35,7 @@ import time
 from atboard.discord import annonces, api, niveaux
 from atboard.pr import annoncer, bilan, decider, pousser, questions, regles, validation
 from atboard.relecture import demandes
+from atboard.seuils import regle as seuils
 from atboard.socle import commun, depot, reglages
 
 # La commande du dossier d'où tourne ce suivi : le même code que lui, que ce soit la version installée ou un dépôt à l'essai.
@@ -194,7 +195,7 @@ def avertir_des_echecs(prs):
         siennes = {branche: (nom, session, vue) for nom, branche, session, vue in decider.taches() if branche}
         for pr in ratees:
             n, (nom, session, vue) = pr["number"], siennes.get(pr["headRefName"], (None, False, None))
-            if not nom or decider.au_travail(session, vue):
+            if not nom or decider.au_travail(session, vue) or seuils.arret_de(nom):  # arrêté par son seuil : une fois la suite accordée
                 continue
             mots = (f"La CI de la PR #{n}, que le propriétaire a essayée et validée, a échoué : {', '.join(c['nom'] or '?' for c in regles.failed_checks(pr))}. "
                     f"Corrige-la sur cette PR, qui reste prête, pousse et attends sa CI ({commun.commande()} pr-attendre {n}) : il n'a pas à la valider de nouveau. "

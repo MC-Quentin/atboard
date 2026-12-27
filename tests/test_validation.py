@@ -77,6 +77,11 @@ class AEssayer(Fini):
             self.assertIn("pas commitées", self.pourquoi())
         self.assertIsNone(self.pourquoi())  # le dossier a disparu, git le nomme encore : plus rien n'y attend
 
+    def test_ni_quand_son_seuil_de_depense_l_a_arrete(self):
+        """Son tour a été coupé, pas fini : ce qu'il a poussé ne s'essaie pas encore, et un échec de CI ne le relance pas."""
+        with mock.patch.object(decider.seuils, "arret_de", lambda nom: {"etat": "arrete"} if nom == "tri" else None):
+            self.assertIn("seuil de dépense", self.pourquoi())
+
     def test_ni_tant_qu_une_autre_tache_y_contribue(self):
         commun.ecrire_json(f"{reglages.REGISTRE}/aide.json", {"rejointe": {"numero": 7}})
         siennes = [*decider.taches(), ("aide", "tache/aide", True, {**self.vue, "etat": "travaille"})]
@@ -446,6 +451,8 @@ class Suivi(Fini):
         self.vue["etat"] = "travaille"
         self.assertEqual(self.tour(), [])  # il y est déjà : au tour suivant, s'il s'arrête sans l'avoir corrigée
         self.vue["etat"] = "attend"
+        with mock.patch.object(suivi.seuils, "arret_de", lambda _: {"etat": "arrete"}):
+            self.assertEqual(self.tour(), [])  # arrêté par son seuil de dépense : au tour qui suit l'accord du propriétaire
         lance = self.tour()[-1]
         self.assertEqual(lance[-7:-1], (sys.executable, suivi.ATBOARD, "avertir-ci", "tri", "7", TETE))
         for mot in ("La CI de la PR #7", "a échoué : Tests et construction", "qui reste prête", "pr-attendre 7", "gh pr ready 7 --undo"):

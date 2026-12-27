@@ -14,6 +14,7 @@ import { renderPoints } from './points.js';
 import { BRANCHE } from './reglages.js';
 import { api } from './reseau.js';
 import { renderComposer, renommer } from './saisie.js';
+import { seuilFiche } from './seuils.js';
 import { departDe, envoiDe, teteNeuve } from './taches.js';
 import { dayMonth, descOf, fullDate, parseSubj, plural, short, titleOf, unwrap } from './textes.js';
 import { veilleButton } from './veille.js';
@@ -180,7 +181,7 @@ export function renderFiche(refresh) {
 }
 
 // Les données se rafraîchissent toutes les 30 s : la fiche ouverte ne se redessine que si elle change.
-const ficheSig = (b) => JSON.stringify([b.tete, b.pr, b.a_essayer, sessionLive(b), canWrite(b), convOf(b) && [convOf(b).etat, convOf(b).detail, convOf(b).question, convOf(b).nb_sous_agents, attentesDe(b).map((x) => [x.id, x.genre])], F.onglet, tabsOf(b), capturesOf(b), F.onglet === 'details' && b.tache && b.tache.jetons, !!departDe(b), b.neuve && D.agents, etatApercu(b.tete || '-')]);
+const ficheSig = (b) => JSON.stringify([b.tete, b.pr, b.a_essayer, sessionLive(b), canWrite(b), convOf(b) && [convOf(b).etat, convOf(b).detail, convOf(b).question, convOf(b).nb_sous_agents, attentesDe(b).map((x) => [x.id, x.genre])], F.onglet, tabsOf(b), capturesOf(b), F.onglet === 'details' && b.tache && b.tache.jetons, b.tache && b.tache.seuil, !!departDe(b), b.neuve && D.agents, etatApercu(b.tete || '-')]);
 
 export function refreshFiche() {
   for (const [nom, p] of Object.entries(provisoires)) if (!p.neuve && D.branches.some((x) => x.tache && x.tache.nom === p.tache.nom)) delete provisoires[nom];
@@ -214,7 +215,7 @@ function renderDetails(b) {
   if (p && p.ci === 'echec') acts.push(extLink(p.url + '/checks', 'CI'));
   if (endormable(b) && !departDe(b)) acts.push(veilleButton(b));
   $('#sheet-body').innerHTML = (descOf(b) ? `<div class="msg" style="margin-top:10px">${esc(descOf(b))}</div>` : '') + `<div class="actions">${acts.join('')}</div>` +
-    consoHtml(b.tache && b.tache.jetons) +
+    consoHtml(b.tache && b.tache.jetons) + seuilFiche(b) +
     (p && p.relecture && p.relecture.resume ? `<div class="msg">${esc(unwrap(p.relecture.resume))}</div>` : '') +
     `<div class="fullsha">${p && p.ajouts != null ? `+${num(p.ajouts)} −${num(p.retraits)} · ${plural(num(p.fichiers), 'fichier')} · ` : ''}${num(b.retard) ? `${plural(num(b.retard), 'commit')} de retard sur ${BRANCHE} · ` : ''}${esc(b.nom)} · ${esc(b.tete)}</div>`;
   $('#sheet-foot').innerHTML = '';

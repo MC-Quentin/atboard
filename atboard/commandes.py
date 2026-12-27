@@ -58,7 +58,8 @@
                                   ainsi en attendant une relecture ; --en-cours en les commençant (la page le fait quand on
                                   y touche « Corriger ») ; --annuler les remet ouverts
   atboard jetons                  ce que chaque compte (24 h, 7 jours) et chaque tâche ont consommé, en jetons et en coût
-                                  équivalent API ; relève d'abord ce qui s'est ajouté (minuteur, 2 min)
+                                  équivalent API ; relève d'abord ce qui s'est ajouté (minuteur, 2 min), puis prévient, ou
+                                  arrête l'agent, quand une tâche passe un de ses seuils de dépense
   atboard lourd [--quoi "tests : site"] <commande…>
                                   fait passer cette commande à son tour : un build, des tests… autant à la fois que le veut
                                   `[charge] lourds`, les autres attendent ; la page montre qui passe et qui attend ; --quoi : ce
@@ -127,7 +128,7 @@ COMMANDES = {
     "taches": "taches.liste:cmd_taches",
     "decrire": "taches.liste:cmd_decrire",
     "se-voit": "taches.liste:cmd_se_voit",
-    "jetons": "jetons.releve:cmd_jetons",
+    "jetons": "seuils.veiller:cmd_jetons",
     "lourd": "machine.passage:cmd_lourd",
     "deps": "taches.worktrees:cmd_deps",
     "menage": "taches.menage:cmd_menage",

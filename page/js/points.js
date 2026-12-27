@@ -9,6 +9,7 @@ import { GRAVITE, relecteur, RELECTEURS } from './reglages.js';
 import { fixMessage } from './reponses.js';
 import { post, schedule } from './reseau.js';
 import { envoyer } from './saisie.js';
+import { accordHtml } from './seuils.js';
 import { hhmm, plural, rel } from './textes.js';
 
 function reviewersHtml(b) { // en haut : qui a relu cette version, qui relit, à qui le demander (les relecteurs de l'installation)
@@ -54,7 +55,7 @@ export function renderPoints(b) {
 export function renderPointsFoot(b) {
   const pts = aFaire(b), ko = blockingOf(pts).length, n = F.sel.size;
   if (!canWrite(b) || !(pts.length || n)) { $('#sheet-foot').innerHTML = ''; return; }
-  $('#sheet-foot').innerHTML = `<div class="actions">${n
+  $('#sheet-foot').innerHTML = `${accordHtml(b)}<div class="actions">${n
     ? `<button class="btn" data-corriger="sel">${ICON.fix}Corriger · ${n}</button><button class="btn sec" data-citer="sel">${ICON.reply}Citer · ${n}</button>`
     : `<button class="btn" data-corriger="tout">${ICON.fix}Tout corriger · ${pts.length}</button>${ko && ko < pts.length ? `<button class="btn sec" data-corriger="bloquants">Bloquants · ${ko}</button>` : ''}`}</div>`;
 }

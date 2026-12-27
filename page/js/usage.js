@@ -7,6 +7,7 @@ import { marque } from './conso.js';
 import { attendre } from './parametres.js';
 import { COMPTES, estClaude, NOMS } from './reglages.js';
 import { api } from './reseau.js';
+import { montrerSeuils } from './seuils.js';
 import { dayMonth, dollars, jetons, rel } from './textes.js';
 
 const PARTS = [['taches', 'Tâches'], ['relectures', 'Relectures et points'], ['autres', 'Hors de ce projet']];
@@ -76,7 +77,8 @@ function rendre() {
 }
 
 export async function montrerUsage(el) {
-  el.innerHTML = '<div id="usage"></div>';
+  el.innerHTML = '<div id="seuils"></div><div id="usage"></div>';
+  montrerSeuils($('#seuils'));
   rendre(); // la dernière lecture reste, le temps de la suivante
   const r = await api('usage').catch(() => null);
   if (!$('#usage')) return;

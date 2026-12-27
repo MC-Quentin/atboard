@@ -30,6 +30,7 @@ import { doValider, ouvrirValider } from './valider.js';
 import { ACCES, LAB, PROJET } from './reglages.js';
 import { schedule, tick } from './reseau.js';
 import { citerElement, ecrireDans, envoyerSansChanger, renderComposer, reprendreCote, toucherEnvoi } from './saisie.js';
+import { continuer } from './seuils.js';
 import { choisirCompte, openNewTask, reprendreDeparts } from './taches.js';
 import { mettreEnVeille } from './veille.js';
 
@@ -49,6 +50,7 @@ document.addEventListener('click', (e) => {
   if ((el = pick('[data-livrer]'))) return livrer(el);
   if ((el = pick('[data-maj]'))) return majProjet(el);
   if ((el = pick('[data-capture]'))) return ouvrirCapture(el.dataset.nom, el.dataset.capture, el.dataset.mode, el.dataset.etat);
+  if ((el = pick('[data-continuer]'))) return continuer(el);
   if ((el = pick('[data-quick]'))) return quick(el.dataset.nom, +el.dataset.quick);
   if ((el = pick('[data-onglet]'))) {
     if (el.dataset.nom) return openBranch(el.dataset.nom, el.dataset.onglet);

@@ -25,6 +25,7 @@ import urllib.parse
 from atboard import conversations
 from atboard.discord import niveaux
 from atboard.pr import github, regles, rendu
+from atboard.seuils import regle as seuils
 from atboard.socle import commun, depot, reglages, systeme
 
 ESSAI = reglages.ESSAI  # une page à l'essai n'écrit rien de durable
@@ -40,9 +41,10 @@ def au_travail(session, conversation):
     return bool(session and conversation and (conversation["etat"] == "travaille" or conversation["detail"]))
 
 
-def prete(fusionnable, a_pousser, session=False, conversation=None):
-    """La PR est au propriétaire : elle peut être fusionnée, GitHub a tout ce que l'agent a fait, et son tour est fini."""
-    return bool(fusionnable and not a_pousser and not au_travail(session, conversation))
+def prete(fusionnable, a_pousser, session=False, conversation=None, tache=None):
+    """La PR est au propriétaire : elle peut être fusionnée, GitHub a tout ce que l'agent a fait, et son tour est fini ; celui que le
+    seuil de dépense de sa `tache` a coupé ne l'est pas."""
+    return bool(fusionnable and not a_pousser and not au_travail(session, conversation) and not (tache and seuils.arret_de(tache)))
 
 
 def pas_a_essayer(pr, siennes):
@@ -61,6 +63,8 @@ def pas_a_essayer(pr, siennes):
     y_sont = [x for x in siennes if x[0] == nom or (_declaree(x[0]).get("rejointe") or {}).get("numero") == pr["number"]]
     if any(au_travail(session, vue) for _, _, session, vue in y_sont):
         return "l'agent y travaille encore"
+    if any(seuils.arret_de(x[0]) for x in y_sont):
+        return "son seuil de dépense a arrêté l'agent avant la fin"
     tete = github.fetch_pr_head(pr)
     if not tete:
         return "sa dernière version n'est pas encore arrivée ici"
@@ -83,8 +87,9 @@ def compter_non_pousses(local, *connus):
 def questions_de(nom, conversation):
     """Ce que cette conversation attend du propriétaire : [{ident, tache, genre, livraison, t, clair, texte, questions, entree, outil}]. Chaque
     demande que Claude Code tient ouverte ; à défaut, la question en clair qui finit son dernier message (`clair`). `livraison` : la question
-    d'une tâche de livraison ; une autorisation qu'elle demande en route n'est pas l'accord de mettre en production."""
-    return [{**q, "livraison": q["genre"] == "question" and bool(_declaree(nom).get("livraison"))} for q in _demandes(nom, conversation)]
+    d'une tâche de livraison ; une autorisation qu'elle demande en route n'est pas l'accord de mettre en production. D'abord, si elle s'est
+    arrêtée à son seuil de dépense (genre « seuil »), la suite à lui accorder."""
+    return [{**q, "livraison": q["genre"] == "question" and bool(_declaree(nom).get("livraison"))} for q in seuils.en_attente(nom) + _demandes(nom, conversation)]
 
 
 def _demandes(nom, conversation):
@@ -161,7 +166,7 @@ def pretes(prs, siennes):
                 continue
             tete = github.fetch_pr_head(pr)
             possible = tete and regles.fusionnable(pr, regles.risk_of(pr, github.pr_files(tete)))
-            if possible and prete(True, 0 if fork else _non_pousses(pr["headRefName"], tete), session, vue):
+            if possible and prete(True, 0 if fork else _non_pousses(pr["headRefName"], tete), session, vue, nom):
                 out.append({**fiche(pr, nom), "a_faire": rendu.a_faire(pr)})
         except (RuntimeError, OSError, ValueError, subprocess.SubprocessError) as exc:  # elle attendra un tour, pas les autres
             commun.dire(f"PR #{pr['number']} : {type(exc).__name__}")

@@ -1,4 +1,5 @@
 // Les réglages : quatre volets dans une même fiche, un module par volet, et les gestes qu'on y fait.
+import { garderAjustes, proposerAjuste, rendreAjuste } from './ajustes.js';
 import { $, esc } from './base.js';
 import { fermerCompte, garderCompte, garderServeur, montrerComptes, ouvrirCompte, reglerServeur, retirerCompte } from './connexions.js';
 import { D } from './etat.js';
@@ -40,7 +41,7 @@ const GESTES = {
   'compte-ouvrir': ouvrirCompte, 'compte-fermer': fermerCompte, 'compte-garder': garderCompte, 'compte-retirer': retirerCompte,
   serveur: reglerServeur, 'serveur-garder': garderServeur,
   duree: changerDuree, 'projet-ajouter': ajouterProjet, 'projet-demander': demanderRetrait, 'projet-retirer': retirerProjet, 'version-installer': mettreAJour,
-  'version-corriger': corrigerMiseAJour, 'version-poser': poserVersion
+  'ajuste-garder': garderAjustes, 'ajuste-proposer': proposerAjuste, 'ajuste-rendre': rendreAjuste, 'version-corriger': corrigerMiseAJour, 'version-poser': poserVersion
 };
 export const regler = (el) => GESTES[el.dataset.regler](el);
 
