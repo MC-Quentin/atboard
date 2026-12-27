@@ -353,7 +353,7 @@ class Preparer(Projet):
             p.start()
             self.addCleanup(p.stop)
         with mock.patch.object(shutil, "chown"):  # le groupe de nginx n'est pas à nous
-            serveur_ = service.Server(f"{self.t}/s.sock", service.Handler)
+            serveur_ = service.serveur.ServeurUnix(f"{self.t}/s.sock", service.Handler)
         threading.Thread(target=serveur_.serve_forever, daemon=True).start()
         self.addCleanup(serveur_.server_close)
         self.addCleanup(serveur_.shutdown)

@@ -69,7 +69,7 @@ class Modules(unittest.TestCase):
         annonces = "".join(lire(f"page/js/{m}") for m in MODULES if m not in A_LA_DEMANDE)
         self.assertEqual(re.findall(r"[./\w]*/lab[a-z]*\.(?:js|css)", annonces), ["./lab.js"])  # un seul endroit le charge, à côté de lui
         self.assertIn("if (LAB) document.head.append(", annonces)  # et seulement s'il est allumé
-        self.assertEqual(re.findall(r"<script[^>]*>", html), ['<script type="module" src="js/main.js">'])
+        self.assertEqual(re.findall(r"<script[^>]*>", html), ['<script>', '<script type="module" src="js/main.js">'])  # le secours, puis la page
         self.assertNotRegex(html, r"\son[a-z]+=")  # un module n'a pas de fonction globale à appeler
 
     def test_rien_ne_vient_d_ailleurs(self):

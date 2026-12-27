@@ -7,7 +7,8 @@ import { OUTIL, VERSION } from './reglages.js';
 import { post, schedule } from './reseau.js';
 import { cap, dayMonth, hhmm, parseSubj } from './textes.js';
 
-const ICI = (/\/page\/([0-9a-f]{12})\//.exec(import.meta.url) || [])[1]; // la version de la page ouverte ici
+// La version de la page ouverte ici : celle que nomme index.html, pas l'adresse de ce module, qu'un nouvel essai a pu changer (index.html, le secours).
+const ICI = (/\/page\/([0-9a-f]{12})\//.exec(document.querySelector('script[type="module"]')?.src) || [])[1];
 export const enInstallation = () => !!(D && (D.mise_a_jour || OUTIL && D.outil && D.outil.etat === 'en_cours'));
 // Mise à jour depuis que cette page est ouverte. Par le numéro, pas par l'empreinte : un compte ajouté ailleurs change aussi celle-ci.
 export const depassee = () => !!(D && D.version && D.version !== VERSION);

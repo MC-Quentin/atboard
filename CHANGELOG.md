@@ -5,6 +5,12 @@ l'étiquette `vX.Y.Z` que pose la publication d'une version ; le fichier `VERSIO
 
 ## À venir
 
+- La page ne reste plus bloquée sur « Chargement… » quand un de ses fichiers est refusé à l'ouverture : elle le redemande d'elle-même, trois fois
+  au plus, puis le dit et propose « Réessayer ». Et le refus ne devrait plus arriver : les deux services gardent 512 connexions en attente, au
+  lieu de 64 et de 5. L'écran de secours de nginx ne se garde plus dans le navigateur ; `./install.sh --nginx` pose cette ligne-là.
+
+## 0.7.0 — 2026-12-27
+
 - **Un seul agent suffit, n'importe lequel.** Atboard n'a plus besoin de Claude Code : une installation marche avec Codex, Vibe ou Antigravity
   seul, ou avec un autre programme que tu déclares en quelques lignes (`[connecteurs.<nom>]` : quoi lancer, avec quels arguments). Les
   relectures, le point quotidien et la relecture de nuit prennent les agents que tu as. L'installation n'en exige aucun par son nom.

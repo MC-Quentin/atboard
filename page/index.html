@@ -15,6 +15,39 @@
      actions : /__versions/{voir,arreter,choisir,tache,ecrire,repondre,interrompre,relire,valider,fusionner,installer,connecter} ;
      l'app du projet, s'il en sert une, est à une autre origine (APP) ; le choix de ce navigateur : /__vue/main, ou `choisir`
      pour un aperçu ; l'accès : /__vue/connexion et /__vue/deconnexion (la porte de la page), ou la connexion du projet. -->
+<!-- Le secours, écrit ici et avant tout le reste : un seul module refusé (une coupure, un service qui redémarre) empêche tout main.js de
+     démarrer. Il ne dépend donc d'aucun fichier. Le navigateur peut garder l'échec d'une adresse : le nouvel essai en prend une autre, à
+     une empreinte qui n'a jamais servi, et le service y rend le fichier d'aujourd'hui (atboard/versions/page.py). Les modules s'importent
+     par des adresses relatives : main.js redemandé ailleurs y mène tous les autres, et rien de la première fois n'avait démarré. -->
+<script>
+(() => {
+  const PAUSES = [300, 1500, 4000]; // ms avant chaque nouvel essai d'un même fichier ; après le dernier, la page le dit
+  const MODULES = 'script[type="module"][src$="/js/main.js"]', FEUILLE = 'link[rel="stylesheet"]'; // pas le Lab : ailleurs, il doublerait les modules déjà en marche
+  const essais = {};
+  let demarree = false;
+  const ailleurs = (url) => url.replace(/\/[0-9a-f]{12}(?=\/(?:js|styles)\/)/, `/${Date.now().toString(16).padStart(12, '0')}`);
+  const renoncer = () => {
+    if (demarree) return; // la page dit déjà elle-même où elle en est
+    const etat = document.getElementById('state');
+    etat.innerHTML = '<div class="state" role="alert"><h1>La page ne s\'est pas chargée</h1><p>Un de ses fichiers n\'est pas arrivé.</p><button class="btn" type="button">Réessayer</button></div>';
+    etat.querySelector('button').addEventListener('click', () => location.reload());
+  };
+  // `true` : l'échec d'un fichier ne remonte pas jusqu'à la fenêtre, il ne s'y voit qu'à l'aller.
+  window.addEventListener('load', (e) => { if (e.target.matches?.(MODULES)) demarree = true; }, true);
+  window.addEventListener('error', (e) => {
+    const rate = e.target, module = rate.matches?.(MODULES);
+    if (!module && !rate.matches?.(FEUILLE)) return;
+    const adresse = module ? rate.src : rate.href, nom = adresse.split('/').pop(), pause = PAUSES[essais[nom] ||= 0];
+    if (!pause) { renoncer(); return; }
+    essais[nom] += 1;
+    setTimeout(() => {
+      const neuf = document.createElement(rate.localName);
+      if (module) Object.assign(neuf, { type: 'module', src: ailleurs(adresse) }); else Object.assign(neuf, { rel: 'stylesheet', href: ailleurs(adresse) });
+      rate.after(neuf); // à sa place : l'ordre des feuilles compte
+    }, pause);
+  }, true);
+})();
+</script>
 <link rel="stylesheet" href="styles/base.css">
 <link rel="stylesheet" href="styles/cartes.css">
 <link rel="stylesheet" href="styles/machine.css">
