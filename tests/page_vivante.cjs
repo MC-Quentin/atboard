@@ -10,6 +10,7 @@ let apercu = { etat: 'aucun' }, lente = 0, quand = 0; // lente : ce que mettent 
 const refus = {}; // route → [réponse, code]
 const prepare = (plus) => ({ etat: 'preparation', etape: 'construction', sha: tete, libelle: 'Tri', branche: B, debut: iso(40), ...plus });
 if (parcours === 'revenir') apercu = prepare({});
+if (parcours === 'veille') quand = Math.floor(Date.now() / 1000); // calculées avant le geste, comme celles du service : jamais datées d'après lui
 const repondre = (url, opts) => {
   const route = url.replace('/__versions/', '');
   appels.push(route);
@@ -125,6 +126,7 @@ finir(async () => {
       await clic(`[data-merge="${B}"]`);
       while (!$('#sheet-root').classList.contains('open')) await pause(5);
       refus.fusionner = [{ erreur: 'elle est en conflit avec main (liste.ts, tri.ts)', conflit: ['liste.ts', 'tri.ts'] }, 400];
+      lente = 5000; // sa carte le dit sans attendre les données d'après
       await clic('#m-go');
       const vu = { dit: erreur(), envois: envois.splice(0).map((x) => x[0]), carte: tous(`.card[data-branch="${B}"] .avance li`).at(-1), fusionner: !!$(`.card[data-branch="${B}"] [data-merge]`) };
       await clic('[data-act="regler-conflit"]');
