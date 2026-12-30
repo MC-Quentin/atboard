@@ -260,9 +260,35 @@ atboard endormir tri-de-la-liste --oui   # même si un programme qu'il a lancé 
 ## Changer de compte en cours de route
 
 Sous la saisie d'une tâche, la première liste est son compte. En choisir un autre, puis écrire : il prend la suite, dans le
-même worktree et sur la même branche. C'est une conversation neuve : l'outil lui donne la consigne de départ, les derniers
-échanges et ton message ; l'ancienne reste dans son journal. Revenir au premier compte en commence une neuve aussi : son
-ancien fil ignore ce qui s'est fait depuis. L'agent d'avant doit avoir fini son tour, ou être arrêté.
+même worktree et sur la même branche. C'est une conversation neuve : l'outil lui donne la fiche de contexte de la tâche, l'état de Git, la
+consigne de départ, ce que tu as répondu aux questions, les derniers échanges, puis ton message. « Voir ce qu'il saura », au-dessus de la
+saisie, te montre ce texte mot pour mot avant l'envoi. Revenir au premier compte en commence une neuve aussi : son ancien fil ignore ce qui
+s'est fait depuis. L'agent d'avant doit avoir fini son tour, ou être arrêté.
+
+Pour toi, la conversation reste un seul fil : un trait dit quel agent prend la suite, et « Plus ancien » remonte jusqu'au début.
+
+### La fiche de contexte
+
+Une décision prise il y a trente messages ne tient pas dans les derniers échanges. Chaque tâche a donc une fiche, au bas de « Détails » :
+objectif, décisions, contraintes, problèmes rencontrés, contrôles faits, reste à vérifier, questions en attente, références. L'agent y
+note une phrase au passage ; aucun autre agent n'est payé pour la rédiger. Touche un point pour le récrire, le retirer ou dire que tu l'as
+vérifié ; « Ajouter » en pose un. L'agent apprend tes changements la prochaine fois qu'il note quelque chose : si c'est pressé, écris-lui.
+
+Un contrôle dit toujours d'où il vient :
+
+- **Déclaré, pas vérifié** : l'agent le dit, personne ne l'a contrôlé ;
+- **Test réussi** ou **en échec**, à tel commit : l'outil a lancé ce test lui-même et vu son résultat. Si le code a changé depuis, il le dit ;
+- **Constaté par Atboard** : la CI de la PR, une relecture, ta validation ou ta fusion ;
+- **Vérifié par le propriétaire** : tu l'as dit dans la page.
+
+```bash
+atboard noter                                          # dans le worktree : la fiche entière
+atboard noter decision "On garde SQLite" reste "Essayer sur un vieux téléphone"
+atboard noter --regler R1                              # ce point n'a plus cours
+atboard noter --test npm test                          # lance le test, et note son résultat
+```
+
+Une fiche vide ne gêne rien : la passation donne alors l'état de Git et les échanges.
 
 ## Avec un autre agent que Claude Code
 
@@ -674,6 +700,13 @@ atboard menage          # à blanc : dit ce qui serait retiré, et pourquoi le r
 atboard menage --oui    # le fait
 atboard deps            # dans un worktree : refait sa préparation, après un changement de dépendances
 ```
+
+**Ce qui reste d'une tâche.** Son worktree parti, sa fiche et ses échanges restent sur la machine, tous agents confondus : « Tâches finies »,
+sous les tâches en cours, ou « Échanges » sur le commit de sa PR dans l'historique. Ce sont les paroles seules, jamais ce qu'un outil a rendu ;
+les images et les fichiers joints partent avec la tâche. Tout est dans `contextes/<tâche>/`, sous le dossier d'état
+(`/var/lib/atboard-taches/`), lisible du seul compte qui fait tourner Atboard. Une tâche garde 2 Mo d'échanges au plus, sa première demande
+et les plus récents ; toutes ensemble, 200 Mo : au-delà, ceux des plus vieilles tâches finies s'effacent, jamais leur fiche. Pour en oublier
+une, efface son dossier. Les tâches retirées avant cette version n'y sont pas.
 
 ## Ce que la machine porte à la fois
 

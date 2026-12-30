@@ -533,7 +533,7 @@ class DansLaPage(unittest.TestCase):
     def test_une_tache_se_confie_a_chaque_compte(self):
         vu = self.voir("tache")
         self.assertEqual(vu["comptes"], ["Sec · Second", "Pri · Principal", "GPT · ChatGPT", "Gem · Gemini"])  # sans celui dont le programme manque
-        self.assertEqual(vu["choisi"], ["Nouvelle conversation avec ChatGPT", ["GPT", "Modèle par défaut", "Réflexion"], ["Modèle par défaut", "GPT-6 Sol", "GPT-6 Luna"]])
+        self.assertEqual(vu["choisi"], ["Nouvelle conversation avec ChatGPT Voir ce qu'il saura", ["GPT", "Modèle par défaut", "Réflexion"], ["Modèle par défaut", "GPT-6 Sol", "GPT-6 Luna"]])
         self.assertEqual((vu["vide"], vu["envoi"]), (["Dis à ChatGPT quoi faire", 0], {"tache": "tri-colonnes", "message": "Finis les tests", "compte": "codex", "modele": "gpt-6-sol"}))
         self.assertEqual((vu["onglets"][3], vu["gemini"], vu["tache"]), (["gem", "Gem"], [False, "Réflexion"], {"consigne": "Corrige la page des réglages", "compte": "gem", "effort": "high"}))
 

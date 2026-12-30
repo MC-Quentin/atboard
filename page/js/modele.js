@@ -60,7 +60,7 @@ export function poser(b, x, r) { // le service a confirmé ce réglage : inutile
 // Un autre modèle relit toute la conversation ; une autre réflexion garde le cache. Déjà froid : rien à perdre.
 export function coutDe(b) {
   const c = dite(b), x = reglageDe(b);
-  if (x.compte) return `<div class="cout wait">Nouvelle conversation avec ${esc(NOMS[x.compte])}</div>`;
+  if (x.compte) return `<div class="cout wait">Nouvelle conversation avec ${esc(NOMS[x.compte])}${b.neuve ? '' : ' <button data-contexte="transmis">Voir ce qu\'il saura</button>'}</div>`;
   if (!x.neuf || !c.modele || !c.chaud_jusqua || c.chaud_jusqua < Date.now() / 1000) return '';
   return x.modele === famille(c.modele) ? '<div class="cout">Cache gardé</div>'
     : `<div class="cout wait">Cache perdu${num(c.contexte) ? ` · ${jetons(c.contexte)} jetons à relire` : ''}</div>`;

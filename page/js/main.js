@@ -10,6 +10,7 @@ import { branchByName } from './branches.js';
 import { annulerSuppression, confierBrouillon, ecarter, reprendre, reprendreBrouillons, supprimer } from './brouillons.js';
 import { deroulerCompte, deroulerSuite } from './comptes.js';
 import { abandonner, confirmer, copierCode, recoller, seConnecter } from './connexions.js';
+import { contexte } from './contexte.js';
 import { renderConv } from './conversation.js';
 import { AP } from './etat.js';
 import { closeSheet, F, openBranch, openCommit, renderFiche } from './fiche.js';
@@ -57,6 +58,7 @@ document.addEventListener('click', (e) => {
     if (F && F.onglet !== el.dataset.onglet) { F.onglet = el.dataset.onglet; renderFiche(); $('#sheet-tabs [aria-pressed="true"]')?.focus(); }
     return;
   }
+  if ((el = pick('[data-contexte]'))) return contexte(el);
   if ((el = pick('[data-corriger]'))) return corriger(el.dataset.corriger);
   if ((el = pick('[data-citer]'))) return citer(el.dataset.citer);
   if ((el = pick('[data-decite]'))) { F.cites.delete(el.dataset.decite); return renderComposer(branchByName(F.nom)); }
