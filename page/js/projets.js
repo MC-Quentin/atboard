@@ -3,6 +3,7 @@
 import { montrerAjustes } from './ajustes.js';
 import { $, busy, esc, fail } from './base.js';
 import { ICON } from './icones.js';
+import { montrerDossiers } from './memoire.js';
 import { attendre, recharger, refaire } from './parametres.js';
 import { COMPTES, estClaude } from './reglages.js';
 import { api, post } from './reseau.js';
@@ -48,8 +49,9 @@ async function lire() {
 
 export function montrerProjets(el) {
   demande = rendre.html = '';
-  el.innerHTML = '<div id="projets-regles"></div><div id="ajustes"></div>';
+  el.innerHTML = '<div id="projets-regles"></div><div id="ajustes"></div><div id="memoire-regles"></div>';
   montrerAjustes($('#ajustes'));
+  montrerDossiers($('#memoire-regles'));
   rendre();
   lire();
 }

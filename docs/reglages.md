@@ -509,6 +509,8 @@ Quelques réglages se changent dans la page, par son propriétaire, sans toucher
 - `[seuils] alerte` et `arret` : « Réglages », « Utilisation » ;
 - `[pr] validation`, `[lab] actif` et `[lab] accord` : « Réglages », « Projets ».
 
+Les dossiers de la mémoire du projet se choisissent au même endroit, et là seulement : ils n'ont pas de clé dans ce fichier.
+
 Une valeur réglée dans la page passe avant ce fichier, qui passe avant le défaut ; la page dit
 d'où vient celle qui compte, et « Revenir à … » lui rend la main. Elles sont gardées dans `ajustes.json`, dans le dossier
 d'état. La liste de ce qui s'ajuste ainsi est fermée (`atboard/socle/ajustes.py`) : jamais un chemin, une commande, un accès,

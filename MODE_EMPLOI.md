@@ -529,6 +529,21 @@ relevé passe toutes les deux minutes : un arrêt peut venir un peu après le se
 au relevé suivant. Un agent qui attend une autorisation ou une réponse ne dépense rien : on n'y touche pas, il s'arrête ensuite.
 Les seuils ne s'appliquent pas à un modèle sans prix connu, et une session ouverte depuis l'app Claude n'est jamais arrêtée.
 
+## Lire la mémoire du projet
+
+Le livre, en haut de la page, ouvre les notes Markdown de ton projet, telles qu'elles sont sur la branche principale. Elles s'y lisent,
+rien ne s'y modifie.
+
+- **« Notes »** les range par dossier. La recherche regarde les titres, les descriptions et les contenus, sans tenir compte des accents ;
+  « Actives », « Terminées » et « Caduques » suivent la ligne `status` de l'en-tête. Une note sans en-tête se lit aussi.
+- **Une note ouverte** mène à celles qu'elle cite, dit lesquelles la citent, et donne ses derniers commits. « Retour » ramène d'où tu viens.
+- **« À vérifier »** réunit ce qui a peut-être vieilli : un chemin qui n'existe plus, un lien vers une note absente, une PR dite ouverte
+  alors qu'elle est fusionnée. C'est à toi de juger : rien n'est corrigé.
+- **« Tâches »** montre ce que la branche de chaque tâche ajoute, change ou retire. Toucher une note la compare à celle d'aujourd'hui.
+
+Les dossiers qui portent un nom habituel (`docs`, `memory`, `notes`, `wiki`, `adr`…) sont pris d'eux-mêmes. Pour en choisir d'autres :
+« Réglages », « Projets », « Mémoire », en bas.
+
 ## Mesurer ce que ton projet consomme
 
 Le Lab est facultatif : « Réglages », « Projets » l'allume, ou `[lab] actif = true` dans les réglages de l'installation, puis le service de
