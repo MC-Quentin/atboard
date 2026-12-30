@@ -26,7 +26,7 @@ DEPEND = {
     "seuils": {"conversations", "discord", "jetons"},
     "pr": {"captures", "conversations", "discord", "relecture", "seuils"},
     "taches": {"apercu", "captures", "conversations", "discord", "moteurs", "pr", "seuils"},
-    "livraison": {"pr"},
+    "livraison": {"discord", "pr", "taches"},
     "machine": {"apercu", "jetons"},
     "lab": {"apercu", "machine"},
     "outil": {"taches"},

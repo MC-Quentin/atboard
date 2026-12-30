@@ -13,7 +13,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 
 from atboard.jetons import releve
-from atboard.livraison import contenu
+from atboard.livraison import contenu, croiser, operations, registre
 from atboard.outil import nouveaute
 from atboard.pr import conflits, decider, github, regles, rendu
 from atboard.relecture import points
@@ -227,7 +227,7 @@ def build_data():
             commun.dire(f"module (donnees) : « {cle} » écartée : {type(exc).__name__}")
             del donnees[cle]
     dire_livraison(donnees, prs, main_sha)
-    if "livraisons" not in donnees:  # aucun module ne dit de livraisons, le projet se compare à sa dernière version publiée
+    if "livraisons" not in donnees:  # ni module, ni registre ne disent de livraisons, le projet se compare à sa dernière version publiée
         donnees["publication"] = publication.constater()  # au propriétaire seul (service.py)
     noter_ce_qui_attend(donnees, wts, pretes if prs is not None else decider.GARDER)
     return donnees
@@ -245,18 +245,32 @@ def noter_ce_qui_attend(donnees, wts, pretes):
 def en_service(donnees):
     """Les versions en production, ou la dernière publiée ; vide : on ne sait pas."""
     if donnees.get("livraison"):
-        return donnees["livraison"]["production"]
+        sures = all(x.get("version") and not x.get("doute") for x in donnees.get("livraisons") or () if isinstance(x, dict) and x.get("retenue"))
+        return donnees["livraison"]["production"] if sures else []
     return [f"version {donnees['publication']['derniere']}"] if donnees.get("publication") else []
 
 
 def dire_livraison(donnees, prs, main_sha):
-    """Si un module dit des livraisons : ce qui est en production, ce qui attend (None : contenu inconnu), et ce que porte chaque `release/…`."""
+    """Si le projet ou le registre d'Atboard disent des livraisons (croiser.py) : ce qui est en production, ce qui attend (None : contenu
+    inconnu), l'opération en route, celle de chaque tâche de livraison, et ce que porte chaque `release/…`."""
     try:
+        if not reglages.ESSAI:
+            registre.constater(donnees.get("livraisons"))
+        ops = registre.toutes()
+        if croisees := croiser.croiser(donnees.get("livraisons"), registre.lignes(ops[::-1])):
+            donnees["livraisons"] = croisees
+        demandent = {t["nom"] for b in donnees["branches"] if (t := b.get("tache") or {}).get("livraison") is not None and any(q["livraison"] for q in decider.questions_de(t["nom"], t["conversation"]))}
+        for b in donnees["branches"]:
+            t = b.get("tache") or {}
+            if t.get("livraison") is not None and (op := next((op for op in ops if registre.tache_de(op) == t["nom"]), None)):
+                t["livraison"] = {"id": op["id"], "etat": operations.etat_vu(op, demandent), "reste": op.get("reste")}
         vu = contenu.etat(donnees.get("livraisons"), prs, main_sha)
         if vu:
             elements = vu["elements"][::-1]  # le plus récent d'abord
             donnees["livraison"] = {"attente": len(elements) if vu["connu"] else None, "prs": sum(bool(e["numero"]) for e in elements), "titres": nouveaute.titres([e["titre"] or e["sujets"][-1] for e in elements]),
                                     "production": [f"{x['composant']} {x['version']}".strip() for x in vu["production"]]}  # fmt: skip
+            if op := operations.courante(ops):
+                donnees["livraison"]["operation"] = {"id": op["id"], "etat": operations.etat_vu(op, demandent)}
         for b in donnees["branches"]:
             if b["type"] == "livraison":
                 b["livraison"] = contenu.de_branche(b["tete"], main_sha, vu, donnees.get("livraisons"))

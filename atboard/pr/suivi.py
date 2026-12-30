@@ -21,7 +21,8 @@
 3. Les PR que le propriétaire a validées (`[pr] validation`, validation.py). L'une a changé sans que le crochet `pre-push` la remette en
    brouillon : c'est fait ici (pousser.py). La CI d'une autre échoue : son agent en est averti, une fois.
 4. Conversation d'une tâche dont la PR est fusionnée : fermée dès que son agent attend (`atboard clore`). Celles où rien ne se
-   passe depuis des heures sont mises en veille (`atboard veille`).
+   passe depuis des heures sont mises en veille (`atboard veille`), et la tâche d'une livraison réussie est rangée
+  (`atboard livraison ranger`).
 Le premier tour ne fait que relever l'état (aucune avalanche de messages).
 """
 
@@ -245,6 +246,15 @@ def tenir_le_crochet():
         print(f"crochet pre-push : {type(exc).__name__} : {exc}", file=sys.stderr)
 
 
+def ranger_les_livraisons():
+    """La tâche d'une livraison réussie s'en va seule, si rien ne s'y perdrait (livraison/ranger.py)."""
+    try:
+        if dit := commun.sh(sys.executable, ATBOARD, "livraison", "ranger", *([] if annonces.ESSAI else ["--oui"])):
+            print(dit)
+    except Exception as exc:  # noqa: BLE001  la suite du tour n'en dépend pas
+        print(f"livraisons à ranger : {exc}", file=sys.stderr)
+
+
 def mettre_en_veille():
     try:
         if dit := commun.sh(sys.executable, ATBOARD, "veille", *([] if annonces.ESSAI else ["--oui"])):
@@ -274,6 +284,7 @@ def main():
         commun.ecrire_json(reglages.SUIVI, suivi)
     avertir_des_echecs(prs)
     clore_fusionnees(prs)
+    ranger_les_livraisons()
     mettre_en_veille()
     faire_relire(prs)
 

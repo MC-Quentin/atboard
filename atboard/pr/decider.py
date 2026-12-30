@@ -1,8 +1,8 @@
 """Ce qui attend le propriétaire : les questions de ses agents, et les PR qui n'attendent plus qu'un oui.
 
 Une mise à jour simplement possible (la branche principale en avance sur la production, ou sur la dernière version) n'attend personne : elle l'est
-presque toujours, et le relevé ne pourrait plus dire « rien à faire ». Seule la question d'une tâche de livraison (versions/livrer.py),
-qui demande l'accord de mettre en production, y a le genre « livraison ».
+presque toujours, et le relevé ne pourrait plus dire « rien à faire ». Seuls l'accord que demande une tâche de livraison
+(versions/livrer.py), et celui qu'attend un module du projet qui livre sans agent (`accords`), y ont le genre « livraison ».
 
 Une seule règle, celle de la page : une PR « prête à décider » est celle dont la carte propose « Fusionner » (`prete`), une question est
 celle que la carte montre (`questions_de`), un brouillon « à essayer » celui dont elle propose « Valider » (`pas_a_essayer`, si le projet valide
@@ -30,6 +30,7 @@ from atboard.socle import ajustes, commun, depot, reglages, systeme
 
 ESSAI = reglages.ESSAI  # une page à l'essai n'écrit rien de durable
 GARDER = object()  # « ce relevé n'en dit rien » : ce qui était écrit reste
+ACCORDER = "Prête à partir en production : elle attend ton accord, dans « Livraison »."
 DES_PR = ("pr", "essai")  # les genres d'une PR qui l'attend : à fusionner, ou un brouillon à essayer
 
 
@@ -105,6 +106,14 @@ def _demandes(nom, conversation):
     dit = json.dumps([nom, clair, devinee.get("questions"), devinee["genre"]], ensure_ascii=False)
     return [{"ident": hashlib.sha256(dit.encode("utf-8", "surrogatepass")).hexdigest()[:16], "tache": nom, "genre": devinee["genre"], "t": int(conversation["dernier"]), "clair": not vues,
              "texte": clair or "", "questions": devinee.get("questions") or [], "entree": {}, "outil": ""}]  # fmt: skip
+
+
+def accords():
+    """Les livraisons prêtes qu'aucun agent ne demande d'accorder : [{ident, t, quoi}]. C'est sur la page que l'accord se donne ; le registre des livraisons
+    dit depuis quand (`attend`, livraison/registre.py)."""
+    ops = (commun.lire_json(reglages.LIVRAISONS) if reglages.LIVRAISONS else {}).get("livraisons")
+    return [{"ident": hashlib.sha256(op["id"].encode()).hexdigest()[:16], "t": op["attend"], "quoi": ", ".join(op["composants"])}
+            for op in (ops if isinstance(ops, list) else ()) if isinstance(op, dict) and op.get("attend")]  # fmt: skip
 
 
 # ── Le relevé ──────────────────────────────────────────────────────────────────────────────────
@@ -193,8 +202,9 @@ def retenir(questions=GARDER, prs=GARDER, production=()):
         dernier, maintenant = lire(), time.time()
         avant, premier = dernier.get("elements") or [], "prs" not in dernier
         vues = {(e["genre"], e["pr"]): e["depuis"] for e in avant}
-        elements = [e for e in avant if e["genre"] not in DES_PR] if questions is GARDER else [
-            _public("livraison" if q["livraison"] else "question", q["tache"], titre_de(q["tache"]), None, q["t"], lien(q["tache"])) for q in questions]  # fmt: skip
+        elements = [e for e in avant if e["genre"] not in DES_PR] if questions is GARDER else [*[
+            _public("livraison" if q["livraison"] else "question", q["tache"], titre_de(q["tache"]), None, q["t"], lien(q["tache"])) for q in questions],
+            *(_public("livraison", None, f"Livraison : {x['quoi']}", None, x["t"], lien(None)) for x in accords())]  # fmt: skip
         elements += [e for e in avant if e["genre"] in DES_PR] if prs is GARDER else [
             _public(genre, p["tache"], p["titre"], p["numero"], vues.get((genre, p["numero"]), premier and p["finie"] or maintenant), lien(p["tache"], p["url"]), p.get("a_faire") or ())
             for p in prs for genre in (DES_PR[bool(p.get("essai"))],)]  # fmt: skip
@@ -218,7 +228,8 @@ def attentes():
     elements, dits = retenir(questions=vues), commun.lire_json(reglages.SUIVI)
     return {
         "questions": [{"tache": q["tache"], "titre": titre_de(q["tache"]), "genre": q["genre"], "depuis": q["t"], "lien": lien(q["tache"]),
-                       "texte": q["texte"] or " ".join(x["question"] for x in q["questions"]) or q["outil"]} for q in sorted(vues, key=lambda q: q["t"])],
+                       "texte": q["texte"] or " ".join(x["question"] for x in q["questions"]) or q["outil"]} for q in sorted(vues, key=lambda q: q["t"])]
+        + [{"tache": None, "titre": f"Livraison : {x['quoi']}", "genre": "livraison", "depuis": x["t"], "lien": lien(None), "texte": ACCORDER} for x in accords()],
         "prs": [{"numero": e["pr"], "titre": e["titre"], "depuis": e["depuis"], "lien": e["lien"], "a_faire": (dits.get(str(e["pr"])) or {}).get("a_faire") or [],
                  **({"essai": True} if e["genre"] == "essai" else {})} for e in elements if e["genre"] in DES_PR],
     }  # fmt: skip

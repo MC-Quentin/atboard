@@ -72,9 +72,12 @@
                                   réglages, installe l'outil pour lui ; c'est ce que font les réglages de la page
   atboard projet retirer <préfixe>
                                   retire un projet ajouté ainsi ; son dépôt, ses worktrees et son état restent
-  atboard livraison [verifier <commit>]
+  atboard livraison [verifier <commit> | noter <commit> <état> [--composant C]… | liste [--json] | ranger [--oui]]
                                   ce qui est en production et ce qui reste à livrer ; verifier : (agents) cette mise à jour
-                                  préparée depuis la page vaut-elle encore ? refuse si le projet ou la production ont bougé
+                                  préparée depuis la page vaut-elle encore ? refuse si le projet ou la production ont bougé ;
+                                  noter : (agents, modules) où en est cette livraison, gardé hors du dépôt du projet (`noter -h` : accord,
+                                  en-cours, reussie, echouee, retour, contrôles) ; liste : celles qui sont notées ; ranger : (minuteur)
+                                  retire la tâche d'une livraison réussie, si rien ne s'y perdrait
   atboard lab <cibles | mesurer | suite | comparer | liste | voir | reference | arreter> [--json]
                                   si `[lab] actif` : mesure ce que consomme une page ou un programme du projet, compare deux relevés,
                                   dit ce qui est mieux ou moins bien (docs/lab.md). suite --comparer : (agents) la branche principale puis la version de

@@ -5,6 +5,12 @@ l'étiquette `vX.Y.Z` que pose la publication d'une version ; le fichier `VERSIO
 
 ## À venir
 
+- **Des livraisons fiables, qui ne laissent rien traîner.** Atboard tient son propre registre des mises en production, hors du dépôt du projet : une
+  note oubliée sur une branche n'affiche plus « contenu inconnu ». Chaque composant est suivi à part, et une moitié livrée se dit telle. La
+  tâche d'une livraison reste visible pendant qu'elle attend ton accord, puis se range seule une fois réussie ; s'il y reste un travail à
+  garder, la page dit lequel et propose le geste. Un module du projet peut maintenant livrer sans aucun agent, de bout en bout : contrôles, accord
+  donné sur la page, échec, retour en arrière (`modules.livraison(…, basculer=…)`, `atboard livraison noter`). Rien à régler ; ce qui
+  marchait marche encore.
 - La page ne reste plus bloquée sur « Chargement… » quand un de ses fichiers est refusé à l'ouverture : elle le redemande d'elle-même, trois fois
   au plus, puis le dit et propose « Réessayer ». Et le refus ne devrait plus arriver : les deux services gardent 512 connexions en attente, au
   lieu de 64 et de 5. L'écran de secours de nginx ne se garde plus dans le navigateur ; `./install.sh --nginx` pose cette ligne-là.

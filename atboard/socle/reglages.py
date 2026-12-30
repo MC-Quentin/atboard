@@ -195,6 +195,7 @@ SEUIL_ARRET = _lu("seuils", "arret", 0)  # l'agent s'arrête et attend sa décis
 
 STATE = _lu("chemins", "etat", A_LUI[1].format(PREFIXE))
 REGISTRE = STATE + "/taches"  # une fiche JSON par tâche
+LIVRAISONS = os.environ.get("ATBOARD_LIVRAISONS", STATE + "/livraisons.json")  # le registre des livraisons (livraison/registre.py) ; vide : aucun (les tests)
 AJUSTES = os.environ.get("ATBOARD_AJUSTES", STATE + "/ajustes.json")  # ce que la page a réglé de cette installation (socle/ajustes.py) ; vide : rien (les tests)
 SEUILS = STATE + "/seuils.json"  # par tâche : l'alerte déjà donnée, l'arrêt en cours, ce que le propriétaire a accordé (seuils/etat.py)
 RELECTURE = STATE + "/relecture"  # <n° de PR>.json, .etat.json, .corriges.json

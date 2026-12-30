@@ -10,7 +10,7 @@ import { D } from './etat.js';
 import { refreshFiche } from './fiche.js';
 import { merging } from './fusion.js';
 import { ICON } from './icones.js';
-import { livraisonDite } from './livraison.js';
+import { livraisonChip, livraisonDite } from './livraison.js';
 import { renderMiseAJour } from './miseajour.js';
 import { reelTexte } from './modele.js';
 import { renderOutil } from './outil.js';
@@ -131,7 +131,7 @@ export function branchChips(b) {
   if (autres.length) h += `<button class="chip" data-branch="${esc(autres[0].nom)}">${plural(autres.length + 1, 'conversation')}</button>`;
   if (cible) h += `<button class="chip acc" data-branch="${esc(cible.nom)}">Pour la PR #${num(cible.pr.numero)}</button>`;
   if (isPreviewed(b.tete) && !plusieurs()) h += '<span class="chip ko">En aperçu</span>';
-  h += seuilChip(b) + warmChip(b);
+  h += livraisonChip(b) + seuilChip(b) + warmChip(b);
   return h;
 }
 const auteurDe = (b) => (b.pr && b.pr.auteur && b.compte !== 'codex' && b.pr.auteur !== (D.depot || '').split('/')[3] ? b.pr.auteur : ''); // le propriétaire du dépôt : ne dit rien

@@ -374,16 +374,94 @@ Un module peut ne servir qu'un commit à la fois ; il marche comme avant, sans c
 prépare et sert ce commit, `atboard apercu stop` l'éteint) et dit où il en est par `etat.ecrire(...)`
 (`atboard/apercu/etat.py`). L'outil n'y ajoute que `--json`. Un module qui déclare les deux suit `modules.apercus`.
 
-### La suite d'une mise à jour : `modules.livraison(preparer, bascule=False)`
+### La suite d'une mise à jour : `modules.livraison(preparer, bascule=False, basculer="")`
 
-La fenêtre « Livraison » s'ouvre dès que `livraisons` a une ligne lisible. L'outil compare la production à `main`, laisse le
-propriétaire choisir, prépare le commit exact et le pousse. Il ne sait pas déployer : la suite est à ton module. Sans module qui la
-prenne, une tâche d'agent part avec une consigne complète et demande un accord avant la bascule.
+La fenêtre « Livraison » s'ouvre dès qu'une livraison se lit : dans `livraisons`, que dit ton module, ou dans le registre d'Atboard. L'outil
+compare la production à `main`, laisse le propriétaire choisir, prépare le commit exact et le pousse. Il ne sait pas déployer : la suite est à
+ton module, et une livraison ordinaire ne lance alors **aucun agent**. Sans module qui la prenne, une tâche d'agent part avec une consigne
+complète et demande un accord avant la bascule.
 
-**Ce qui est en production.** Pour chaque composant, la livraison à la `date` la plus récente compte. Son champ facultatif `livre` est
-le commit **réellement** en production, en 40 caractères, même s'il n'est pas dans `main` :
+```python
+def brancher():
+    modules.brancher("donnees", livrer.completer)
+    modules.livraison("mon_module.livrer:preparer", basculer="mon_module.livrer:basculer")
+```
 
-- `sha`, lui, reste un commit de `main` : c'est là que le trait se dessine dans l'historique ;
+| Étape | Qui | Ce que la page montre |
+| --- | --- | --- |
+| 1. le propriétaire choisit et confirme | la page appelle `preparer(livraison)` | En préparation |
+| 2. ton module construit, contrôle, puis note `accord` | ton module | Attend ton accord, avec ses contrôles |
+| 3. le propriétaire touche « Mettre en production », relit, donne son accord | la page vérifie que rien n'a bougé, puis appelle `basculer(livraison)` | En cours |
+| 4. ton module bascule, vérifie, puis note `reussie`, `echouee` ou `retour` | ton module | Réussie, Échouée, Revenue en arrière |
+
+**Ce que reçoivent `preparer` et `basculer`**, des chemins `"module:fonction"`, appelées dans le service de la page avec un dictionnaire :
+
+| Clé | Ce que c'est |
+| --- | --- |
+| `id` | le nom de cette livraison dans le registre |
+| `commit` | le commit à livrer, en 40 caractères, déjà sur `origin` |
+| `composants` | ceux à mettre à jour, et eux seuls |
+| `branche` | sa branche `release/…` ; `None` si c'est la tête de `main` (`tout` est alors vrai) |
+| `part` | `[{numero, titre, …}, …]` ; `numero` est `None` pour les commits sans PR. `preparer` y a aussi `cle`, `sujets`, `date`, `risque`, `url` |
+| `production` | `[{composant, version, date, livre}, …]`, au moment de la préparation |
+| `accord` | `basculer` seulement : `{par, temoin, t}` |
+| `reste`, `correctifs`, `connu` | `preparer` seulement : ce qui n'est pas parti ; ce qui est en production sans être dans `main` (livrer tout `main` le retire) ; faux si le contenu de la production est inconnu, `part` et `reste` sont alors vides |
+
+Elles rendent la main **tout de suite** (le travail long va dans une unité à part, que rien n'arrête si la page redémarre), et peuvent rendre
+une phrase, que la page montre. Une exception s'affiche au propriétaire, qui peut réessayer : la même mise à jour peut donc arriver deux
+fois à `preparer`. Une exception de `basculer` veut dire que **rien n'est parti** : la livraison attend de nouveau l'accord. Les titres sont
+écrits par d'autres : ne les passe jamais à un shell.
+
+**L'accord du propriétaire est obligatoire**, et jamais supposé. Sans `basculer`, ton module le demande à sa façon, lance juste avant la
+bascule `atboard livraison verifier <commit>`, qui rend 1 si `main` ou la production ont bougé, puis note `en-cours` avec qui l'a donné.
+Avec `bascule=True`, `preparer` met elle-même en production : le bouton dit « Mettre en production », ce geste est l'accord, et `basculer`
+ne sert pas.
+
+**Rendre compte.** Par la commande, d'où que ce soit ; ou, depuis un programme lancé par `atboard`, par la fonction qu'elle appelle :
+
+```bash
+atboard livraison noter <commit> accord --controle "tests=ok" --controle "taille=ok"
+atboard livraison noter <commit> en-cours --accord "propriétaire"
+atboard livraison noter <commit> reussie --composant site --version 1.5.0 --controle "santé=ok"
+atboard livraison noter <commit> echouee --composant site --message "disque plein" --intacte
+atboard livraison noter <commit> retour --composant site --vers <commit> --message "la page ne répondait pas"
+```
+
+```python
+from atboard.livraison import registre
+
+registre.noter(commit, registre.REUSSIE, ["site"], version="1.5.0", controles=[("santé", True, "")])
+```
+
+- chaque composant a son état : `reussie` et `retour` les nomment dès qu'il y en a plusieurs. Une moitié livrée se montre « En partie livrée » ;
+- `--livre <commit>` : le commit réellement en production, si ce n'est pas celui qui était préparé ;
+- `en-cours` est refusé sans accord noté ; après un échec, un nouvel essai demande un nouvel accord ;
+- `echouee` : avant `en-cours`, la production n'a pas bougé. Après, ce qui tourne n'est plus sûr et la page dit « contenu inconnu », sauf avec
+  `--intacte` ;
+- `retour` sans `--vers` : la version d'avant cette livraison tourne de nouveau ;
+- un commit que ni le dépôt ni `origin` n'ont, ou un composant jamais vu (`--nouveau` s'il l'est vraiment), est refusé.
+
+Un échec et un retour en arrière se disent aussi sur Discord, au niveau du genre `livraison`.
+
+**Ce qui est en production : ton module et le registre.** Le registre est à Atboard, hors de ton dépôt. Il suffit à lui seul : `livraisons` est
+facultatif. Quand ton module en dit aussi, la livraison à la `date` la plus récente compte pour chaque composant, et ses champs facultatifs
+sont :
+
+- `livre`, le commit **réellement** en production, en 40 caractères, même s'il n'est pas dans `main`. `sha`, lui, reste un commit de `main` :
+  c'est là que le trait se dessine dans l'historique ;
+- `vu`, l'heure où tu as interrogé la production elle-même, si tu l'as fait. Ne le mets pas pour une réponse lue dans un fichier de notes.
+
+Si les deux ne disent pas pareil, composant par composant, dans cet ordre (`atboard/livraison/croiser.py`) :
+
+1. ton module a interrogé la production (`vu`) après la note du registre : ton module est cru ;
+2. l'un dit le commit et l'autre seulement la même version : le commit complète la version ;
+3. le plus ancien des deux est une étape déjà passée du plus récent, ou le plus récent est un retour en arrière noté : le plus récent est cru ;
+4. un jour au moins les sépare : le plus récent est cru ;
+5. tout le reste (la même version pour deux commits, deux commits sans lien le même jour, le plus récent sans commit) : **rien n'est affirmé**. La
+   page dit « contenu inconnu », et qui dit quoi. Noter ce qui tourne vraiment le règle.
+
+Une livraison attendue que ton module dit en production est tenue pour réussie, même si personne ne l'a notée.
+
 - sans `livre`, ou s'il est introuvable dans le dépôt et sur `origin`, la page dit « contenu inconnu » et ne propose que tout `main` ;
 - une PR est livrée si son commit de `main` est dans `livre`, ou s'il y a été recopié : l'origine que note `git cherry-pick -x`, le
   « (#12) » qui finit le titre, les commits d'origine de sa branche, ou le même changement ;
@@ -393,26 +471,7 @@ le commit **réellement** en production, en 40 caractères, même s'il n'est pas
 Ce que tu gardes de la production (une réponse gardée cinq minutes, par exemple) retarde d'autant le constat qu'elle a bougé.
 Garde-le par `atboard.socle.cache.cached` : l'outil vide ce cache avant de préparer.
 
-**Ce que reçoit `preparer`**, un chemin `"module:fonction"`, appelée dans le service de la page avec un dictionnaire :
-
-| Clé | Ce que c'est |
-| --- | --- |
-| `commit` | le commit à livrer, en 40 caractères, déjà sur `origin` |
-| `branche` | sa branche `release/…` ; `None` si c'est la tête de `main` (`tout` est alors vrai) |
-| `part`, `reste` | `[{cle, numero, titre, sujets, date, risque, url}, …]` ; `numero` est `None` pour les commits sans PR |
-| `production` | `[{composant, version, date, livre}, …]`, au moment de l'accord |
-| `correctifs` | ce qui est en production sans être dans `main` : livrer tout `main` le retire |
-| `connu` | faux : contenu de la production inconnu, `part` et `reste` sont vides |
-
-Elle rend la main **tout de suite** (le travail long va dans une unité), et peut rendre une phrase, que la page montre. Une exception
-s'affiche au propriétaire, qui peut réessayer : la même mise à jour peut donc lui arriver deux fois. Les titres sont écrits par
-d'autres : ne les passe jamais à un shell.
-
-**`bascule`** dit ce que fait le bouton. `False` : « Préparer la mise à jour » ; rien ne part, ton module demande un accord juste avant
-la bascule et lance d'abord `atboard livraison verifier <commit>`, qui rend 1 si `main` ou la production ont bougé. `True` : ton module
-met lui-même en production ; le bouton dit « Mettre en production », et ce geste est l'accord.
-
-Un exemple complet est dans `exemples/module_livraison/`.
+Un exemple complet, sans agent, avec contrôles et retour en arrière, est dans `exemples/module_livraison/`.
 
 ### Le Lab : `modules.lab(sorte, nom, …)`
 
@@ -475,7 +534,7 @@ C'est la limite la plus nette de la v0.1. La page ne lit que deux clés ajoutée
 | Clé | Forme | Ce que la page en fait |
 | --- | --- | --- |
 | `jalons` | `{commit: [texte, …]}` | un trait au-dessus de ce commit, dans l'historique, avec ces textes |
-| `livraisons` | `[{composant, version, sha, date, livre}, …]` | « <composant> <version> en production <jour> », de même ; et la fenêtre « Livraison » |
+| `livraisons` | `[{composant, version, sha, date, livre, vu}, …]` | « <composant> <version> en production <jour> », de même ; et la fenêtre « Livraison » |
 
 Un commit s'y écrit sur ses 12 premiers caractères, comme dans `commits[].s` ; `date` est une heure Unix, en secondes.
 

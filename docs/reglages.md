@@ -532,7 +532,7 @@ Facultatif. Sans salon ni jeton, rien n'est publié et rien n'échoue. Le détai
   | `question` | un agent te pose une question, ou demande une autorisation ; une tâche passe un seuil de dépense (`[seuils]`) | `maintenant` |
   | `fusion` | une PR est fusionnée, ou fermée | `point` |
   | `relecture` | une relecture est rendue | `point` |
-  | `livraison` | la production a changé de version | `point` |
+  | `livraison` | la production a changé de version, une livraison a échoué ou est revenue en arrière | `point` |
   | `tache` | une tâche est lancée, ou reprise | `jamais` |
   | `pr` | une PR est ouverte, ou n'est plus un brouillon | `jamais` |
   | `ci` | la CI d'une PR a réussi, ou échoué : l'agent s'en charge | `jamais` |
