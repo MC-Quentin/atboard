@@ -300,7 +300,8 @@ qui fait foi est dans `tests/test_architecture.py`.
 | --- | --- |
 | `atboard/socle/` | ce dont tous les sujets ont besoin : réglages, modules, git, système. Il n'importe rien d'autre |
 | `atboard/taches/` | les tâches : une tâche = un worktree = une session = une branche |
-| `atboard/conversations/` | la conversation d'une tâche : la lire dans son journal, écrire à l'agent |
+| `atboard/conversations/` | la conversation d'une tâche : la lire dans son journal, écrire à l'agent, garder une copie de ce qui s'est dit |
+| `atboard/contexte/` | la fiche de contexte d'une tâche : ce qu'un autre agent doit savoir pour prendre la suite, et ce qui en reste après |
 | `atboard/moteurs/` | les agents autres que Claude Code : lancer Codex, Vibe, Antigravity ou un agent déclaré, et tenir leur conversation |
 | `atboard/pr/` | les PR : GitHub, leurs règles, leur suivi |
 | `atboard/relecture/` | les relectures de PR, à la demande du propriétaire |

@@ -12,6 +12,7 @@ import subprocess
 import time
 
 from atboard import conversations
+from atboard.contexte import constats, passation
 from atboard.discord import annonces, niveaux
 from atboard.moteurs import ecriture, tour
 from atboard.pr import github, validation
@@ -223,6 +224,12 @@ ESSAIS = ("Pendant le travail, ne lance que les tests de ce que tu touches ; la 
           "si elle le fait, sinon par toi.")  # fmt: skip
 
 
+def _noter():
+    """La fiche de la tâche (contexte/) : la seule façon que ses décisions passent à un autre agent, sans payer personne pour les résumer."""
+    return (f"Au fil du travail, note en une phrase ce qu'il faudrait savoir pour prendre ta suite : {commande()} noter <genre> \"<phrase>\" "
+            f"(decision, contrainte, probleme, verifie, reste, question, ref) ; un test qui compte : {commande()} noter --test <commande>. ")  # fmt: skip
+
+
 def _lab():
     """Le Lab, s'il est allumé : la commande, et quand s'en servir. Rien de plus : le reste, la commande le dit elle-même."""
     if not ajustes.valeur("lab.actif"):
@@ -244,7 +251,7 @@ def accueil(name, account=reglages.COMPTE_DEFAUT, titre=""):
     decrire = '"<une phrase>"' if titre else '"<titre précis, qui ne changera plus>" "<une phrase>"'
     return (
         f"(Tâche « {name} », lancée par `{reglages.NOM} tache`. Tu travailles dans ton worktree, sur la branche tache/{name} du projet, "
-        f"jamais sur {reglages.BRANCHE}. {_niveaux()} {'' if reglages.CONSIGNES else ESSAIS + ' '}{_lab()}Le propriétaire fusionne, jamais toi.{nom} {regles}Les règles que le projet se donne "
+        f"jamais sur {reglages.BRANCHE}. {_niveaux()} {'' if reglages.CONSIGNES else ESSAIS + ' '}{_lab()}{_noter()}Le propriétaire fusionne, jamais toi.{nom} {regles}Les règles que le projet se donne "
         f"passent avant celles-ci. Pour commencer, dis ce que tu fais : {commande()} decrire {decrire}.)"
     )
 
@@ -264,8 +271,18 @@ def contexte(name, branch, pr, path, titre="", rejointe=None):
         suite = f"{_niveaux()} Rien ne va sur {reglages.BRANCHE} par toi"
     if numero and ajustes.valeur("pr.validation"):
         suite = f"{BROUILLON} {suite}"
-    return (f"Tu reprends la tâche « {name} » ({where}), dans son worktree {path}. Commence par voir où elle en est : {look}. {_lab()}"
+    return (f"Tu reprends la tâche « {name} » ({where}), dans son worktree {path}. Commence par voir où elle en est : {look}. {_lab()}{_noter()}"
             f"{suite} ; le propriétaire fusionne, et les règles que le projet se donne passent avant celles-ci.")  # fmt: skip
+
+
+def passer(wt, prs=None):
+    """Tout ce que reçoit une session neuve qui prend la suite, avant le message du propriétaire ; la page montre ce même texte avant de
+    changer d'agent, avec les PR qu'elle connaît déjà (`prs`, par branche)."""
+    path, name, branch = wt["chemin"], wt["nom"], wt.get("branche") or ""
+    prs, fiche = github.prs() if prs is None else prs, registre.reg_read(name)
+    blocs = passation.preparer(name, path, branch, conversations.recit(path, fiche.get("consigne")), constats.de(trouver.pr_de(name, branch, prs)))
+    dite = contexte(name, branch, prs.get(branch) if branch else None, path, fiche.get("titre"), fiche.get("rejointe"))
+    return "\n".join(x for x in (dite, blocs) if x)
 
 
 def cmd_tache(argv):
@@ -360,11 +377,7 @@ def cmd_reprendre(argv):
     if has_conversation:
         command = [reglages.CLAUDE, "--continue", "--remote-control", name, "-n", name, *attente.reglage_session(name), *options] + ([as_prompt(consigne)] if consigne else [])
     else:
-        branch = wt.get("branche") or ""
-        pr = github.prs().get(branch) if branch else None
-        fiche = registre.reg_read(name)
-        avant = conversations.recit(path, fiche.get("consigne"))
-        prompt = "\n".join(x for x in (contexte(name, branch, pr, path, fiche.get("titre"), fiche.get("rejointe")), avant) if x) + "\n\n" + (consigne or "Fais le point en quelques lignes, ne modifie rien et ne pousse rien, puis attends ma consigne.")
+        prompt = passer(wt) + "\n\n" + (consigne or "Fais le point en quelques lignes, ne modifie rien et ne pousse rien, puis attends ma consigne.")
         command = [reglages.CLAUDE, "--remote-control", name, "-n", name, *attente.reglage_session(name), *options, prompt]
     if manque and consigne:
         depart.rouvrir(name)

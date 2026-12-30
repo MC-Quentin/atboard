@@ -5,6 +5,7 @@ import time
 
 from atboard import conversations
 from atboard.captures import images
+from atboard.contexte import archives
 from atboard.socle import depot, modules, reglages, systeme
 from atboard.taches import depart, trouver, worktrees
 
@@ -46,6 +47,7 @@ def cmd_menage(argv):
         conversations.menage_jointes(reglages.WT_RACINES)
         conversations.restes.menage(reglages.WT_RACINES)
         depart.menage()
+        archives.menage()
         modules.appeler("menage")  # ce que les modules du projet gardent de leur côté
     verb = "Retiré" if really else "À retirer (à blanc ; --oui pour le faire)"
     for line in removed:

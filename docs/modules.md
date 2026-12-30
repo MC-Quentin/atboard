@@ -133,7 +133,7 @@ Ce qu'il faut savoir de chacun :
 
 - **`donnees`** reçoit l'objet entier que la page lira, avec les clés de l'outil : `genere`, `github`, `depot`,
   `main`, `branches`, `passees`, `commits`, `fusions`, `agents`. La fonction y ajoute les siennes. Le service pose
-  ensuite `livraison`, `apercu`, `moi`, `modeles`, `outil` et `page` : ne prends pas ces noms. Ce que tu ajoutes doit se dire en
+  ensuite `livraison`, `apercu`, `moi`, `modeles`, `outil` et `page`, et `finies` au même point que toi : ne prends pas ces noms. Ce que tu ajoutes doit se dire en
   JSON : une clé ajoutée qui ne s'y écrit pas est écartée, et le journal du service la nomme. Si tu changes une clé
   de l'outil en quelque chose qui ne s'écrit pas, les données ne se renouvellent plus et la page garde les
   dernières. Et tout cela va à **toute session admise**, pas au seul propriétaire : rien de secret.

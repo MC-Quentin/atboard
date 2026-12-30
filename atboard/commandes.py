@@ -9,6 +9,10 @@
                                   (agents) ce que la tâche change, en clair (défaut : la tâche de ce worktree). Son titre se
                                   donne une fois, au lancement ou ici, et ne change plus ; --titre la renomme, si le
                                   propriétaire le demande
+  atboard noter [<genre> "<phrase>"]… [--regler <réf>…] [--test <commande…>] [--tache N]
+                                  (agents) garde dans la fiche de la tâche ce que devrait savoir l'agent qui prendrait la
+                                  suite ; genres : objectif, decision, contrainte, probleme, verifie, reste, question, ref ;
+                                  --regler retire un point ; --test lance ce test et note son issue ; seule, la montre
   atboard se-voit non "<raison>" [--tache N]
                                   (agents) du code du site change, mais rien ne se voit : l'aperçu n'est plus conseillé
                                   au propriétaire, la page montre la raison. Vaut pour ce commit : à refaire si le code du site
@@ -128,6 +132,7 @@ COMMANDES = {
     "apercu": "apercu.commande:cmd_apercu",
     "taches": "taches.liste:cmd_taches",
     "decrire": "taches.liste:cmd_decrire",
+    "noter": "taches.noter:cmd_noter",
     "se-voit": "taches.liste:cmd_se_voit",
     "jetons": "seuils.veiller:cmd_jetons",
     "lourd": "machine.passage:cmd_lourd",

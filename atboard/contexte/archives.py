@@ -1,0 +1,82 @@
+"""Ce qui reste d'une tâche dont le worktree est parti : sa fiche, close, et la copie de ses échanges."""
+
+import contextlib
+import os
+import time
+
+from atboard import conversations
+from atboard.contexte import constats, fiche
+from atboard.socle import cache, commun, depot, reglages
+
+_FINIES = cache.Recents(5000)  # {nom: (date de sa fiche, ce qu'elle dit de sa fin)} : la page les redemande toutes, elles ne changent plus
+TOUTES = 200 << 20  # octets de toutes les copies ensemble : au-delà, celles des tâches finies depuis le plus longtemps s'effacent. Leur fiche reste
+
+
+def clore(nom, chemin, branche, pr=None):
+    """La tâche s'en va : ses derniers échanges sont copiés, et sa fiche garde ce qui la fera retrouver (son titre, sa PR, son commit) et ce
+    qui était constaté à ce moment. Rien de tout cela n'empêche jamais de retirer un worktree."""
+    if not conversations.copie.dossier(nom):
+        return
+    try:
+        conversations.copie.garder(chemin)
+        declare = commun.lire_json(f"{reglages.REGISTRE}/{nom}.json")
+        titre = declare.get("titre") or conversations.titrer(declare.get("consigne"))[0] or nom.replace("-", " ")
+        fin = {"t": time.time(), "titre": titre, "branche": branche, "compte": (conversations.journal(chemin) or [declare.get("compte")])[0], "pr": pr and pr["number"],
+               "commit": (declare.get("posee") or {}).get("commit"), "constats": constats.de(pr)}  # fmt: skip
+        fiche.changer(nom, lambda f: f.update(fin=fin))
+    except Exception as exc:  # noqa: BLE001  le motif peut citer la conversation : son type suffit
+        commun.dire(f"contexte de {nom} pas gardé : {type(exc).__name__}")
+
+
+def existe(nom):
+    """Quelque chose est gardé d'une tâche de ce nom : une autre ne le prend pas, elle écrirait dans son histoire."""
+    ici = conversations.copie.dossier(nom)
+    return bool(ici) and os.path.isdir(ici)
+
+
+def _noms():
+    try:
+        return sorted(e.name for e in os.scandir(reglages.CONTEXTES) if e.is_dir()) if reglages.CONTEXTES else []
+    except OSError:
+        return []
+
+
+def _fin(nom):
+    try:
+        date = os.stat(f"{reglages.CONTEXTES}/{nom}/fiche.json").st_mtime_ns
+    except OSError:
+        return None
+    if _FINIES.get(nom, (0,))[0] != date:
+        _FINIES[nom] = date, fiche.lire(nom).get("fin")
+    return _FINIES[nom][1]
+
+
+def lister():
+    """[{nom, titre, t, compte, pr, commit}] des tâches finies, la dernière d'abord."""
+    vues = [(nom, _fin(nom)) for nom in depot.sans_worktree(reglages.CONTEXTES, reglages.WT_RACINES)] if reglages.CONTEXTES else []
+    return sorted(({"nom": nom, **{k: fin.get(k) for k in ("titre", "t", "compte", "pr", "commit")}} for nom, fin in vues if fin), key=lambda x: -x["t"])
+
+
+def menage():
+    """Chaque nuit : les échanges de toutes les tâches se copient, avant que leur programme n'efface ses journaux ; un worktree retiré sans
+    passer par l'outil se clôt ; et l'ensemble garde sa taille."""
+    for w in depot.worktrees():
+        with contextlib.suppress(OSError):
+            conversations.copie.garder(w["chemin"])
+    for nom in depot.sans_worktree(reglages.CONTEXTES, reglages.WT_RACINES) if reglages.CONTEXTES else ():
+        chemin, fin = next((p + nom for p in reglages.WT_PREFIXES if conversations.journal(p + nom)), f"{reglages.WT_ROOT}/{nom}"), _fin(nom)
+        if not fin:
+            clore(nom, chemin, f"tache/{nom}")
+        elif time.time() - fin["t"] < 2 * 86400:  # un agent qui finissait sa phrase pendant qu'on retirait son worktree
+            with contextlib.suppress(OSError):
+                conversations.copie.garder(chemin)
+    taille = lambda nom: os.path.getsize(f"{reglages.CONTEXTES}/{nom}/echanges.jsonl")  # noqa: E731
+    finies, total = [x["nom"] for x in lister()], 0
+    for nom in _noms():
+        with contextlib.suppress(OSError):
+            total += taille(nom)
+    while total > TOUTES and finies:
+        nom = finies.pop()
+        with contextlib.suppress(OSError):
+            total -= taille(nom)
+            os.unlink(f"{reglages.CONTEXTES}/{nom}/echanges.jsonl")

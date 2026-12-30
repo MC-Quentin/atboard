@@ -206,6 +206,7 @@ CAPTURES = STATE + "/captures"
 JOINTES = STATE + "/jointes"  # les fichiers joints aux messages, un dossier par tâche
 BROUILLONS = STATE + "/brouillons"  # ceux d'une tâche pas encore lancée ; à part : le ménage efface de JOINTES ce qui n'est pas une tâche
 DEPARTS = STATE + "/departs"  # une tâche, de sa demande à son premier message
+CONTEXTES = os.environ.get("ATBOARD_CONTEXTES", STATE + "/contextes")  # par tâche, gardés après son worktree : sa fiche de contexte, la copie de ses échanges ; vide : rien (les tests)
 # Les traitements finis, une ligne chacun : écrits par ceux qui prennent le verrou des tâches lourdes (avec leur résultat
 # s'ils le disent), par le service de la machine pour les autres.
 TRAITEMENTS = os.environ.get("ATBOARD_TRAITEMENTS_JOURNAL", STATE + "/traitements.jsonl")

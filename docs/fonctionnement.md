@@ -240,6 +240,22 @@ Une mise à jour simplement possible n'y est pas : elle n'attend personne. Cette
 question, d'une consigne ni d'une conversation. Une seule règle décide de ce qui attend (`atboard/pr/decider.py`) : la page, Discord et ce
 relevé disent la même chose.
 
+### D'un agent à l'autre
+
+Un agent d'un autre compte ne lit pas la conversation du précédent : la sienne commence par un texte que l'outil compose
+(`atboard/contexte/passation.py`), et que la page montre mot pour mot avant l'envoi. Dans l'ordre :
+
+1. la tâche, sa branche, sa PR, et les règles de l'outil ;
+2. `<fiche>` : sa fiche de contexte, 6 000 caractères au plus ; les décisions et les contraintes cèdent leur place en dernier ;
+3. `<git>` : les commits de la branche, ce qui n'est pas poussé, ce qui n'est pas commité ;
+4. `<echanges>` : la consigne de départ, les réponses du propriétaire aux questions à choix, les douze derniers échanges.
+
+Un bloc vide n'y est pas. La fiche ne coûte que les phrases qu'un agent y note : rien n'est résumé par un autre modèle.
+
+Ce qui s'est dit se copie, à mesure, des journaux de tous les comptes vers `contextes/<tâche>/echanges.jsonl` : quand un autre agent prend la
+suite, quand la page remonte plus haut, quand le worktree s'en va, et chaque nuit. Claude Code efface ses propres journaux après quelque
+temps ; la copie, elle, n'a que les bornes dites plus bas. Un nom de tâche déjà pris par une copie n'est pas redonné.
+
 ### nginx
 
 Avec `install.sh --nginx`, l'outil pose `/etc/nginx/sites-available/atboard.conf` et son lien dans `sites-enabled`
@@ -296,6 +312,7 @@ Presque tout est dans le dossier d'état, `/var/lib/atboard-taches/` :
 | `mise-a-jour-par-pr.json` | la dernière PR de mise à jour préparée, ou pourquoi elle ne l'a pas été |
 | `livraison.json` | la dernière mise à jour préparée : son commit, ce qui part, ce qui reste |
 | `jointes/<tâche>/` | les fichiers joints aux messages |
+| `contextes/<tâche>/` (0700) | gardés après le worktree : sa fiche de contexte (`fiche.json`), la copie de ses échanges (`echanges.jsonl`), où en est cette copie (`lus.json`) ; fichiers en 0600. 2 Mo d'échanges par tâche, 200 Mo en tout : la première demande et les plus récents restent, puis les plus vieilles tâches finies perdent les leurs |
 | `captures/<tâche>/` | les images d'une tâche, si un module du projet en prend |
 | `relecture/` | les relectures de chaque PR, leurs demandes, les points écartés, les relecteurs en pause |
 | `suivi.json` | où en était chaque PR au dernier tour du suivi |

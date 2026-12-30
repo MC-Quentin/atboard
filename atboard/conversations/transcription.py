@@ -25,9 +25,10 @@ RAPPORT = "SubagentHandback"  # l'outil par lequel un sous-agent rend son dernie
 REGLAGE_CLI = ("/model", "/effort")  # tapées par `regler` : un réglage, pas un message
 
 # Ce qu'ajoutent `atboard tache`, `atboard reprendre` et `en_message` autour des mots du propriétaire (taches/lancement.py) :
-# devant, UN paragraphe qui commence par « Tu reprends la tâche « », quelle qu'en soit la suite, et ce qui s'est dit avant
-# (passation.py) ; derrière, une parenthèse.
-ATBOARD_AVANT = re.compile(r"^(?:Tu reprends la tâche « [^\n]*\n(?:<echanges>\n(?s:.*?)\n</echanges>\n)?\n)?(?:Consigne :\n)?")
+# devant, UN paragraphe qui commence par « Tu reprends la tâche « », quelle qu'en soit la suite, puis la fiche de la tâche, l'état de Git
+# (contexte/passation.py) et ce qui s'est dit avant (passation.py), chacun dans son bloc ; derrière, une parenthèse.
+BLOCS = ("fiche", "git", "echanges")
+ATBOARD_AVANT = re.compile(rf"^(?:Tu reprends la tâche « [^\n]*\n(?:<({'|'.join(BLOCS)})>\n(?s:.*?)\n</\1>\n)*\n)?(?:Consigne :\n)?")
 ATBOARD_APRES = re.compile(r"\n\n\(Tâche « [^»]+ », lancée par `[\w.-]+ tache`\..*$", re.S)
 
 # Durée de vie du cache de prompt, remise à zéro à chaque appel au modèle.
