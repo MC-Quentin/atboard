@@ -85,6 +85,9 @@ def build_data():
         entry = refs.setdefault(name, {"nom": name})
         entry[side] = sha
         entry["date"] = max(entry.get("date", 0), int(when))
+    for branche, t in wts.items():  # une tâche dont la branche n'existe plus reste une tâche : le commit où elle en est la montre
+        if branche not in refs and t.get("detachee"):
+            refs[branche] = {"nom": branche, "local": t["detachee"], "sans_branche": True, "date": int(depot.brut("log", "-1", "--format=%ct", t["detachee"], timeout=10).strip())}
 
     # PR ouverte dont la branche n'est pas chez nous (fork, référence pas encore reçue) : sa tête, demandée à GitHub.
     for pr in prs or []:
@@ -134,7 +137,7 @@ def build_data():
             kind = "fusionnee"
         elif summary and summary["etat"] == "CLOSED":
             kind = "fermee" if ahead else "dans_main"
-        elif name.startswith("release/") and ahead:
+        elif name.startswith(depot.LIVRAISON) and ahead:
             kind = "livraison"  # à sa place même ancienne, et même ouverte dans un worktree : ce n'est jamais une tâche sans PR
         elif name in wts and local and local == wts[name].get("posee"):
             kind = "dans_main"  # posée sur main d'un geste (poser.py) : git, lui, ne relie pas les deux commits
@@ -151,6 +154,10 @@ def build_data():
             tete = github.fetch_pr_head(rejointes[name])
             a_pousser = ahead = decider.compter_non_pousses(local or head, main_sha, tete)
         tache = wts.get(name) or {}
+        seuls = tache.get("seuls") or 0  # commités sur un HEAD détaché : ni sa branche ni GitHub ne les ont, et la carte le dit
+        a_pousser += seuls
+        if entry.get("sans_branche"):  # le commit où elle est peut être celui d'une `release/…` : seuls ceux qu'elle a faits sont à elle
+            ahead = a_pousser = seuls
         a_decider = decider.prete((summary or {}).get("fusionnable"), a_pousser, tache.get("session"), tache.get("conversation"), tache.get("nom"))
         a_faire = rendu.en_mots(summary["exige"], pr["headRefOid"]) if summary and summary.get("exige") else []
         if a_decider:
