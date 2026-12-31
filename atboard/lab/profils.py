@@ -1,0 +1,136 @@
+"""Les profils : où part ce que consomme le logiciel. Un fichier chacun, à part des relevés (docs/lab.md, « Où part le temps »).
+
+Un profil ralentit ce qu'il regarde : ses chiffres disent des parts, pas une vitesse. Il n'entre donc jamais dans les relevés, et une version
+de l'outil qui ne le connaît pas ne le voit pas. `v` est le numéro de son format."""
+
+import contextlib
+import os
+import typing
+
+from atboard.lab import arbre, cibles, releves
+from atboard.lab.noms import Nom
+from atboard.socle import commun
+
+VERSION = 1
+GARDES = 40  # les derniers gardés : un profil pèse cent fois un relevé
+NOEUDS, NOMS = 20_000, 6_000  # par piste ; par profil
+PROCESSEUR, CARTE, MEMOIRE, PROJET = RESSOURCES = ("processeur", "carte_graphique", "memoire", "projet")
+TITRES = {PROCESSEUR: "Processeur", CARTE: "Carte graphique", MEMOIRE: "Mémoire", PROJET: "Ce que le projet déclare"}
+TEMPS, OCTETS = "µs", "octets"
+IMPORT = "import"  # la cible et le scénario d'un profil enregistré ailleurs sans qu'on dise de quoi
+
+
+class Piste(typing.NamedTuple):
+    """UN fil d'exécution, UNE carte graphique, UNE mémoire : rien ne s'additionne d'une piste à l'autre."""
+
+    id: str
+    titre: str
+    ressource: str
+    source: str  # d'où viennent ces chiffres, en clair
+    passages: list  # [(Arbre, durée, images ou None)] : la durée est le temps écoulé, en µs ; pour la mémoire, zéro
+    unite: str = TEMPS
+    declare: bool = False  # ce que dit l'app, que rien ici n'a mesuré
+    pas: int = 0  # µs entre deux échantillons ; 0 : des durées, pas des échantillons
+    cumule: bool = False  # plusieurs fils réunis : leur somme n'est pas du temps écoulé
+
+
+def dossier():
+    ici = releves.dossier() + "/profils"
+    os.makedirs(ici, exist_ok=True)
+    return ici
+
+
+def _chemin(ident):
+    return f"{dossier()}/{ident}.json"
+
+
+def _piste(p, table, limite):
+    """Une piste telle qu'elle s'écrit. Les noms sont des numéros dans la table du profil."""
+    dit, reunis = arbre.borner(arbre.reunir([a for a, _, _ in p.passages]), limite)
+    # Passé `NOMS`, les noms de trop se confondent : leur temps reste compté.
+    numeros = [-1] + [table.setdefault(n, len(table)) if n in table or len(table) < NOMS else table.setdefault(arbre._PETITS, len(table)) for n in dit["noms"][1:]]
+    images = [i for _, _, i in p.passages]
+    return {
+        "id": p.id, "titre": p.titre, "ressource": p.ressource, "source": p.source, "unite": p.unite, "declare": p.declare, "pas": p.pas, "cumule": p.cumule,
+        "durees": [int(d) for _, d, _ in p.passages], "images": images if all(images) else None, "reunis": reunis,
+        "parents": dit["parents"], "noms": numeros, "propre": dit["propre"], "appels": dit["appels"] if any(dit["appels"]) else None,
+    }  # fmt: skip
+
+
+def construire(cible, scenario, protocole, *, pistes, absents, conditions, quand, empreinte="", genre="", version=None, note="", avertissements=(), cout=None, origine="mesure"):
+    """Le profil, prêt à ranger. `cible`, `scenario` : leurs noms. `absents` : [(ressource, titre, raison)] de ce que rien n'a donné."""
+    table, limite = {}, max(1000, NOEUDS if len(pistes) < 3 else 2 * NOEUDS // len(pistes))
+    faites = [_piste(p, table, limite) for p in pistes]
+    if reunis := sum(p["reunis"] for p in faites):
+        avertissements = [*avertissements, f"{reunis} postes trop petits pour être gardés un par un sont réunis : leur temps reste compté"]
+    return {
+        "v": VERSION, "id": releves.neuf(quand), "t": int(quand), "origine": origine,
+        "cible": cible, "genre": genre, "scenario": scenario, "empreinte": empreinte, "etiquette": releves.etiquette(note),
+        "version": {"commit": None, "modifie": False, "vue": "", **(version or {})},
+        "protocole": protocole, "conditions": conditions, "avertissements": list(avertissements), "cout": cout,
+        "noms": [list(n) for n in table], "pistes": faites, "absents": [{"ressource": r, "titre": t, "raison": raison} for r, t, raison in absents],
+    }  # fmt: skip
+
+
+def ranger(profil):
+    commun.ecrire_json(_chemin(profil["id"]), profil, indent=None, mode=0o600)
+    for ancien in _identifiants()[GARDES:]:
+        effacer(ancien)
+    return profil
+
+
+def effacer(ident):
+    if releves.ID_RE.match(ident):
+        with contextlib.suppress(FileNotFoundError):
+            os.unlink(_chemin(ident))
+
+
+def _identifiants():
+    return sorted((nom[:-5] for nom in os.listdir(dossier()) if nom.endswith(".json") and releves.ID_RE.match(nom[:-5])), reverse=True)
+
+
+def lire(ident):
+    """Ce profil, ou None : inconnu, illisible, ou d'un format que ce code ne connaît pas."""
+    dit = commun.lire_json(_chemin(ident)) if releves.ID_RE.match(ident or "") else {}
+    return dit if dit.get("v") == VERSION else None
+
+
+def resume(profil):
+    """Un profil dans une liste : ce qu'il est, sans ses arbres."""
+    return {**{k: profil[k] for k in ("id", "t", "origine", "cible", "genre", "scenario", "etiquette", "version", "protocole")}, "nom": profil["conditions"].get("nom"),
+            "pistes": [p["titre"] for p in profil["pistes"]]}  # fmt: skip
+
+
+def liste(cible="", scenario="", combien=GARDES):
+    """Les profils, le plus récent en tête, sans leurs arbres."""
+    vus = (resume(p) for ident in _identifiants() if (p := lire(ident)))
+    return [p for p in vus if (not cible or p["cible"] == cible) and (not scenario or p["scenario"] == scenario)][:combien]
+
+
+def trouver(dit, contre=None):
+    """Le profil que nomme ce mot : son identifiant (ou son début), « dernier », ou « precedent » : celui d'avant `contre`, même cible, même
+    scénario, même appareil. RuntimeError sinon."""
+    idents = _identifiants()
+    if dit == "dernier":
+        idents = idents[:1]
+    elif dit == "precedent":
+        meme = lambda p: p and contre and releves.cle(p) == releves.cle(contre)  # noqa: E731
+        idents = [next((x for x in idents if contre and x < contre["id"] and meme(lire(x))), "")]
+    else:
+        idents = [x for x in idents if dit and x.startswith(dit)]
+    if len(idents) != 1 or not (p := lire(idents[0])):
+        raise RuntimeError("aucun profil pour l'instant" if dit == "dernier" else "pas de profil d'avant : même cible, même scénario, même appareil" if dit == "precedent"
+                           else f"profil {'ambigu' if len(idents) > 1 else 'inconnu'} : {str(dit)[:40]!r}")  # fmt: skip
+    return p
+
+
+def nom_de(profil, numero):
+    return Nom(*profil["noms"][numero])
+
+
+def en_clair(profil):
+    """Une ligne : ce qui a été regardé, comment, quand."""
+    if profil["origine"] == "mesure":
+        return releves.en_clair(profil)
+    connue = cibles.toutes().get(profil["cible"])
+    return " · ".join(x for x in (connue.titre if connue else "Profil importé", profil["conditions"].get("nom") or "", profil["etiquette"]) if x)
