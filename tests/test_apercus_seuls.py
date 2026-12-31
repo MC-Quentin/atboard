@@ -17,7 +17,7 @@ from atboard.machine import lourdes, mesure
 from atboard.pr import github, rendu
 from atboard.socle import commun, depot, modules, reglages
 from atboard.taches import apercus_seuls as seuls
-from tests import test_apercus
+from tests import lire, test_apercus
 
 A, B = test_apercus.A, test_apercus.B
 
@@ -26,14 +26,15 @@ class Davance(test_apercus.Depot):
     """L'aperçu qui se prépare sans qu'on le demande (taches/apercus_seuls.py) : la PR #7, de la tâche « tri », que son agent a finie."""
 
     MAX = 2
+    VRAIE = staticmethod(modules.gratuite)
 
     def setUp(self):
         super().setUp()
-        self.machine, self.occupe, self.limite = "calme", False, ""
+        self.machine, self.occupe, self.gratuit = "calme", False, True
         self.vu = {"site": True, "invisible": None}
         self.prs = {"tache/tri": {"number": 7, "state": "OPEN", "headRefOid": self.tri, "headRefName": "tache/tri", "isCrossRepository": False}}
         for ou, nom, valeur in ((reglages, "STATE", self.tmp), (seuls, "NOTES", f"{self.tmp}/seuls.json"), (reglages, "A_DECIDER", f"{self.tmp}/a-decider.json"), (rendu, "OUVERTS", f"{self.tmp}/ouverts.json"),
-                                (reglages, "AJUSTES", f"{self.tmp}/ajustes.json"), (modules, "capacites", lambda: {"apercu"}), (modules, "limite", lambda capacite: self.limite),
+                                (reglages, "AJUSTES", f"{self.tmp}/ajustes.json"), (modules, "capacites", lambda: {"apercu"}), (modules, "gratuite", lambda capacite: self.gratuit),
                                 (mesure, "machine", lambda: {"etat": self.machine}), (lourdes, "verrou_pris", lambda verrou=None: self.occupe), (rendu, "examiner", lambda pr, sha: self.vu),
                                 (rendu, "site_change", lambda sha: "index.html"), (github, "fetch_pr_head", lambda pr: pr["headRefOid"]), (depot, "gh", lambda *a: self.prs["tache/tri"])):  # fmt: skip
             self.poser(ou, nom, valeur)
@@ -77,10 +78,10 @@ class Davance(test_apercus.Depot):
             rien(etat_)
         self.machine, self.occupe = "calme", True
         rien("un traitement lourd")
-        self.occupe, self.limite = False, "chaque version coûte une construction chez l'hébergeur"
-        rien("payant ou limité")
-        self.assertIn("ne part jamais seul : chaque version coûte", self.tour())
-        self.limite = ""
+        self.occupe, self.gratuit = False, False
+        rien("le module ne déclare rien")
+        self.assertIn("ne déclare pas qu'il ne passe par aucun service payant ou limité", self.tour())
+        self.gratuit = True
         for change in ({"conseil": None}, {"tache": None}, {"age": seuls.RELEVE + 1}):  # rien à voir ; la PR d'un fork ; un relevé d'avant
             self.relever(**change)
             rien(change)
@@ -175,11 +176,21 @@ class Davance(test_apercus.Depot):
         self.assertEqual(len([x for x in test_apercus.RECUS if x == ["stop"]]), 1)  # ouvert : il reste, et rien ne le remplace
 
     def test_ce_que_le_module_declare(self):
-        for limites in ((), ("un quota",)):
-            with mock.patch.dict(modules._limites, clear=True), mock.patch.object(modules, "_apercus", []), mock.patch.object(modules, "_capacites", set()):
-                modules.apercus("m:preparer", "", *limites)
-                modules.declarer("apercu")  # redit sans raison : la première tient
-                self.assertEqual((modules._limites.get("apercu", ""), modules._apercus), ("".join(limites), [("m:preparer", "")]))
+        """Un module qui ne dit rien, ou autre chose que oui, ne laisse rien partir seul."""
+        for dit, gratuit in (({}, False), ({"gratuit": "non"}, False), ({"gratuit": False}, False), ({"gratuit": True}, True)):
+            with self.subTest(dit), mock.patch.object(modules, "_gratuites", set()), mock.patch.object(modules, "_apercus", []), mock.patch.object(modules, "_capacites", set()), \
+                    mock.patch.object(modules, "charger", lambda: None):  # fmt: skip
+                modules.apercus("m:preparer", "", **dit)
+                modules.declarer("apercu")  # redit sans rien : la première tient
+                self.assertEqual((self.VRAIE("apercu"), modules._apercus), (gratuit, [("m:preparer", "")]))
+                modules.apercus("autre:preparer")  # une autre façon de préparer, qui ne dit rien
+                self.assertFalse(self.VRAIE("apercu"))
+
+    def test_l_exemple_le_declare_et_un_seul_apercu_aussi(self):
+        with mock.patch.object(modules, "_gratuites", set()), mock.patch.object(modules, "_capacites", set()), mock.patch.object(modules, "charger", lambda: None):
+            modules.declarer("apercu", gratuit=True)
+            self.assertTrue(self.VRAIE("apercu"))
+        self.assertIn("gratuit=True)", lire("exemples/module_apercu/__init__.py"))
 
 
 if __name__ == "__main__":

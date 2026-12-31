@@ -2,7 +2,7 @@
 
 À chaque tour du suivi (pr/suivi.py), un au plus, et seulement si tout y est :
 
-- le projet sait servir un commit, et son module ne le dit ni payant ni limité (`limite`, socle/modules.py) ;
+- le projet sait servir un commit, et son module déclare qu'aucun service payant ou limité n'y passe (`gratuit`, socle/modules.py) ;
 - la machine est calme, aux seuils de `[charge]` (machine/mesure.py), sans traitement lourd ni préparation en route ;
 - l'agent d'ici a fini : la PR est à essayer ou à fusionner, au relevé que le suivi vient de faire (pr/decider.py). Celle d'un fork n'y a pas de
   tâche : son code ne se lance jamais sans qu'on le demande ;
@@ -45,8 +45,8 @@ def jamais():
     """Pourquoi, dans ce projet, aucun ne part seul ; None : rien ne s'y oppose."""
     if "apercu" not in modules.capacites():
         return commande.SANS
-    if limite := modules.limite("apercu"):
-        return f"cet aperçu ne part jamais seul : {limite}"
+    if not modules.gratuite("apercu"):
+        return "le module d'aperçu ne déclare pas qu'il ne passe par aucun service payant ou limité (docs/modules.md, `gratuit`)"
     return None if ajustes.valeur("apercu.seul") else "réglé pour attendre qu'on le demande"
 
 

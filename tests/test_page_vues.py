@@ -110,6 +110,9 @@ class Ensemble(unittest.TestCase):
         self.assertEqual(vu["ici"], ou("#reglages=projets", "plus", "Réglages"))
         self.assertEqual(vu["blocs"], [["pr", "Valider"], ["taches", "Archiver après"], ["apercu", "Préparer d'avance l'aperçu d'une PR"], ["lab", "Allumé"]])
         self.assertEqual(vu["revient"], ou("#plus", "plus"))
+        # Un module qui ne déclare rien : le réglage dit que rien ne part seul, et pourquoi. Déclaré gratuit : ce qui partira.
+        self.assertEqual(vu["apercu"], "Aucun ne part seul pour l'instant : le module d'aperçu de ton projet ne déclare pas qu'il ne passe par aucun service payant ou limité.")
+        self.assertTrue(jouer("reglages-gratuit")["apercu"].startswith("Oui : quand un agent a fini une PR qui change ce qui se voit, son aperçu se prépare seul"))
 
 
 @unittest.skipUnless(NODE, "node absent")

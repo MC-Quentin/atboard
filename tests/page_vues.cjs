@@ -42,7 +42,7 @@ const PASSE = [{ etat: { rang: 0, vue: 'accueil', fond: 0, fenetre: false }, url
   { etat: { rang: 2, vue: 'travaux', fond: 1, fenetre: true, hauts: [640] }, url: `${RACINE}#ouvrir=${B}` }];
 
 finir(async () => {
-  const { window, $, clic, retour, module } = await ouvrir(page, repondre, { donnees, adresse: RACINE + fragment, installation: (I) => { if (parcours === 'reglages') I.modules.apercu = true; }, ...(parcours === 'recharge' ? { passe: PASSE } : {}) }), { document, history } = window;
+  const { window, $, clic, retour, module } = await ouvrir(page, repondre, { donnees, adresse: RACINE + fragment, installation: (I) => { if (parcours.startsWith('reglages')) Object.assign(I.modules, { apercu: true, apercu_gratuit: parcours === 'reglages-gratuit' }); }, ...(parcours === 'recharge' ? { passe: PASSE } : {}) }), { document, history } = window;
   const calme = async () => { for (let i = 0; i < 10; i++) await souffle(2); }; // des tours, pas une durée : une étape sautée en demande deux, la machine chargée ou non
   await calme();
   const dit = (el) => (el ? el.textContent.replace(/[\s\u00a0\u202f]+/g, ' ').trim() : null), tous = (s) => [...document.querySelectorAll(s)];
@@ -128,12 +128,12 @@ finir(async () => {
     await aller('versions');
     return { ici: ou(), dites: tous('[data-widget="historique"] .row.fusion .quoi').map(dit), cases: cases() };
   }
-  if (parcours === 'reglages') { // de « Plus » aux réglages du projet, et retour
+  if (parcours.startsWith('reglages')) { // de « Plus » aux réglages du projet, et retour
     await aller('plus');
     await clic('#reglages');
     await clic('[data-regler="volet"][data-volet="projets"]');
     await calme();
-    return { ici: ou(), blocs: tous('#sheet-body [data-ajustes]').map((x) => [x.dataset.ajustes, dit(x.querySelector('label'))]), revient: await reculer() };
+    return { ici: ou(), blocs: tous('#sheet-body [data-ajustes]').map((x) => [x.dataset.ajustes, dit(x.querySelector('label'))]), apercu: dit($('[data-ajustes="apercu"]').parentElement.querySelector('.note')), revient: await reculer() };
   }
   if (parcours === 'adresse') return { ...ou(), toast: dit($('#toast')) };
   if (parcours === 'lien') { // une adresse touchée ou tapée, la page déjà ouverte

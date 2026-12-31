@@ -140,7 +140,8 @@ où elle en est. `atboard apercu` seul les liste, `atboard apercu stop <version>
   d'une PR que son agent a finie et qui change ce qui se voit, si la machine est calme, sans traitement lourd ni autre préparation, et s'il
   reste une place. Chaque version n'y a droit qu'une fois, retenue dans `apercus-seuls.json` : échouée, fermée ou évincée, elle ne revient pas
   seule. Il cède sa place à toute demande, tant que personne ne l'a demandé ni ouvert, et s'éteint quand sa PR avance ou se termine. La page ne
-  prévient pas : le bouton « Voir » dit « prête ». `[apercu] seul` l'éteint ; le module d'un service payant ou compté l'interdit par `limite`.
+  prévient pas : le bouton « Voir » dit « prête ». Rien ne part tant que le module du
+  projet n'a pas déclaré qu'il ne passe par aucun service payant ou limité (`gratuit`, [modules.md](modules.md)). `[apercu] seul` l'éteint.
 
 ### Plusieurs projets
 

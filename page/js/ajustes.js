@@ -2,7 +2,7 @@
 // volet pose un bloc (`poserAjustes`) ; les champs, l'envoi et les refus sont les mêmes pour tous.
 import { busy, esc, fail, toast, unfail } from './base.js';
 import { recharger } from './parametres.js';
-import { APERCU, PROJET } from './reglages.js';
+import { APERCU, APERCU_GRATUIT, PROJET } from './reglages.js';
 import { api, post, schedule } from './reseau.js';
 
 const vus = {}; // { clé: le réglage, tel que le service vient de le dire }
@@ -42,7 +42,8 @@ export async function montrerAjustes(el) {
     <p class="note">Une question à laquelle l'agent a répondu quitte « En cours », puis s'archive seule après ce délai. Rien ne se perd : elle se relit dans « Tâches finies », où un message la rouvre.</p>
     <div data-ajustes="taches"></div></section>${APERCU ? `
     <section class="bloc"><h4>Aperçus de ${esc(PROJET)}</h4>
-    <p class="note">Oui : quand un agent a fini une PR qui change ce qui se voit, son aperçu se prépare seul, une fois par version, si la machine est calme. Il cède sa place à ceux que tu demandes. Celui que ton projet dit payant ou limité ne part jamais seul.</p>
+    <p class="note">${APERCU_GRATUIT ? 'Oui : quand un agent a fini une PR qui change ce qui se voit, son aperçu se prépare seul, une fois par version, si la machine est calme. Il cède sa place à ceux que tu demandes.'
+      : 'Aucun ne part seul pour l\'instant : le module d\'aperçu de ton projet ne déclare pas qu\'il ne passe par aucun service payant ou limité.'}</p>
     <div data-ajustes="apercu"></div></section>` : ''}
     <section class="bloc"><h4>Lab de ${esc(PROJET)}</h4>
     <p class="note">Il mesure ce que consomme une page ou un programme du projet. Un appareil dit prêt enchaîne les mesures sans rien redemander, le temps choisi ici.</p>

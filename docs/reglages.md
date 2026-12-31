@@ -340,8 +340,8 @@ Le reste ne sert qu'au mode « delegue ». Ce que l'outil demande au serveur du 
   celui qu'une personne a ouvert dans l'heure ; si aucun ne peut céder, la demande est refusée et le dit. Chaque aperçu
   occupe la mémoire d'un serveur. Un aperçu préparé d'avance cède sa place le premier, même en préparation, et n'éteint personne.
 - `seul` (défaut `true`) : l'aperçu d'une PR se prépare d'avance, dès que son agent a fini, si la machine est calme (`[charge]`) et sans traitement
-  lourd en route ; une fois par version, et seulement si la PR change ce qui se voit (`[pr] site`). Jamais pour la PR d'un fork, ni pour un module
-  qui se dit payant ou limité ([modules.md](modules.md)). Se règle aussi dans la page (« Réglages », « Projets »).
+  lourd en route ; une fois par version, et seulement si la PR change ce qui se voit (`[pr] site`). Jamais pour la PR d'un fork, ni tant que
+  le module du projet n'a pas déclaré qu'il ne passe par aucun service payant ou limité ([modules.md](modules.md)). Se règle aussi dans la page (« Réglages », « Projets »).
 
 Avec une app servie et l'accès par mot de passe, nginx garde l'app par la session de la page : il lui faut son module
 `auth_request`, et l'installation le vérifie. L'aperçu d'un commit (« Voir ») demande en plus un module du projet :

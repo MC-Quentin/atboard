@@ -532,7 +532,8 @@ message part alors, et seulement alors.
 
 L'aperçu d'un commit n'existe que si un module de ton projet le fournit ([docs/modules.md](docs/modules.md)) : sans
 lui, rien n'en dépend. Celui d'une PR se prépare d'avance, quand son agent a fini et
-que la machine est calme : « Voir » dit alors « prête ». Cela s'éteint dans « Réglages », « Projets ». Pendant qu'il se prépare, la carte « Aperçu » dit l'étape, le temps passé et celui que cela prend d'habitude, et
+que la machine est calme, si ce module déclare qu'il ne passe par aucun service payant ou limité : « Voir » dit alors « prête ». Cela s'éteint dans
+« Réglages », « Projets ». Pendant qu'il se prépare, la carte « Aperçu » dit l'étape, le temps passé et celui que cela prend d'habitude, et
 le reste de la page continue. Si tu n'as rien touché depuis « Voir », il s'ouvre dès qu'il est prêt ; sinon un avis reste en haut de la page,
 même si tu l'as quittée entre-temps, avec « Ouvrir ». Une préparation bien plus longue que d'habitude le dit, et propose « Recommencer ».
 

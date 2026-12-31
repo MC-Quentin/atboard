@@ -44,7 +44,7 @@ export const DEFAUTS = Object.fromEntries(COMPTES.map((c) => [c, comptes[c].defa
 export const MODELES = Object.fromEntries(COMPTES.map((c) => [c, comptes[c].modeles || []]));
 export const ACCES = I.acces || {};
 // Ce que l'installation n'a pas ne se montre pas : ni bouton, ni état, ni pastille.
-export const APERCU = !!(APP && modules.apercu);
+export const APERCU = !!(APP && modules.apercu), APERCU_GRATUIT = !!modules.apercu_gratuit;
 export const CAPTURES = !!modules.captures;
 export const OUTIL = !!modules.outil;
 export const LAB = !!modules.lab;

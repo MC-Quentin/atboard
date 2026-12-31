@@ -359,7 +359,7 @@ def lire(ligne):
 
 Une exception de cette fonction n'arrête pas l'agent : elle est dite au journal, et la ligne se lit comme sans module.
 
-### Plusieurs aperçus : `modules.apercus(preparer, ranger, limite="")`
+### Plusieurs aperçus : `modules.apercus(preparer, ranger, gratuit=False)`
 
 Déclare la capacité `"apercu"` et dit, par leur chemin `"module:fonction"`, comment servir **un** commit. L'outil tient le
 reste : la commande `atboard apercu`, la liste et sa fermeture dans la page, une adresse par commit, le nombre maximal
@@ -369,10 +369,9 @@ reste : la commande `atboard apercu`, la liste et sa fermeture dans la page, une
   travail dans son unité et **rend la main tout de suite**. `adresse` vaut `"a.b.c"` : le serveur écoute sur `127.a.b.c`,
   au port `ouverts.port()`.
 - `ranger(sha)`, facultative, est appelée après que cet aperçu s'est éteint.
-- `limite`, facultative : pourquoi un aperçu ne doit jamais se préparer sans qu'on le demande, en quelques mots
-  (`limite="chaque version consomme une construction chez l'hébergeur"`). **Dis-la si ta préparation passe par un service payant ou compté.**
-  Sans elle, l'outil tient l'aperçu pour local et gratuit : il prépare d'avance celui d'une PR finie (`[apercu] seul`). Il ne peut pas le deviner.
-  Avec un seul aperçu : `modules.declarer("apercu", limite="…")`.
+- `gratuit=True`, facultatif : ta préparation ne passe par **aucun service payant ou limité** (une construction chez un hébergeur, un quota).
+  L'outil prépare alors d'avance l'aperçu d'une PR finie (`[apercu] seul`). Il ne peut pas le deviner : si ton module n'en dit rien, aucun aperçu ne
+  part sans qu'on le demande, et le réglage de la page le dit. Avec un seul aperçu : `modules.declarer("apercu", gratuit=True)`.
 
 Le module se sert de `atboard.apercu.ouverts` :
 
@@ -421,7 +420,8 @@ from atboard.socle import modules
 
 
 def brancher():
-    modules.apercus("module_apercu.apercu:preparer", "module_apercu.apercu:ranger")
+    # Tout se construit et se sert sur cette machine. Si `construire` appelle un jour un service payant ou limité, retire `gratuit`.
+    modules.apercus("module_apercu.apercu:preparer", "module_apercu.apercu:ranger", gratuit=True)
     modules.commande("apercu-construire", "module_apercu.apercu:cmd_construire", "(l'outil) construit et sert un aperçu, dans son unité")
 ```
 
@@ -497,7 +497,7 @@ mémoire. `construire`, lui, tourne en root dans cet exemple : n'y lance pas les
 ### Un seul aperçu : l'autre protocole
 
 Un module peut ne servir qu'un commit à la fois ; il marche comme avant, sans changement. Il déclare
-`modules.declarer("apercu")`, apporte la commande par `modules.commande("apercu", …)` (`atboard apercu <sha> --detache`
+`modules.declarer("apercu")` (avec `gratuit=True`, il se prépare aussi d'avance), apporte la commande par `modules.commande("apercu", …)` (`atboard apercu <sha> --detache`
 prépare et sert ce commit, `atboard apercu stop` l'éteint) et dit où il en est par `etat.ecrire(...)`
 (`atboard/apercu/etat.py`). L'outil n'y ajoute que `--json`. Un module qui déclare les deux suit `modules.apercus`.
 
