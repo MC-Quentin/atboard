@@ -331,7 +331,7 @@ Un bloc vide n'y est pas. La fiche ne coûte que les phrases qu'un agent y note 
 
 Ce qui s'est dit se copie, à mesure, des journaux de tous les comptes vers `contextes/<tâche>/echanges.jsonl` : quand un autre agent prend la
 suite, quand la page remonte plus haut, quand le worktree s'en va, et chaque nuit. Claude Code efface ses propres journaux après quelque
-temps ; la copie, elle, n'a que les bornes dites plus bas. Un nom de tâche déjà pris par une copie n'est pas redonné.
+temps ; la copie, elle, n'a que les bornes dites plus bas. D'un sous-agent, elle garde la mission et la conclusion, jamais le fil. Un nom de tâche déjà pris par une copie n'est pas redonné.
 
 ### nginx
 
@@ -455,7 +455,7 @@ machine diffèrent.
 | Ce qu'il lit | Où | Pour quoi faire |
 | --- | --- | --- |
 | le journal d'une conversation | `<dossier du compte>/projects/<worktree>/*.jsonl` | messages, état, jetons |
-| les journaux des sous-agents | à côté du journal, sous `subagents/` | ce qu'ils font, s'ils ont fini |
+| les journaux des sous-agents | à côté du journal, sous `subagents/` ; effacés au bout de deux jours environ | ce qu'ils font, leur conclusion, leur durée, leurs jetons. Ensuite, le journal dit encore comment ils ont fini, et la copie leur conclusion |
 | la fiche d'une session | `<dossier du compte>/sessions/<pid>.json` | quelle session tourne, sur quel compte |
 | deux réglages, et eux seuls | `<dossier du compte>/settings.json` | la fenêtre de contexte, par modèle |
 | le quota gardé en cache | le fichier `.claude.json` du compte | en secours, si la demande échoue |
@@ -492,6 +492,17 @@ tout ce qu'il avait lancé.
 | Vibe | `vibe -p … --output streaming`, puis `--resume` | `VIBE_HOME` | ce qu'il écrit et son bilan ; si `.env` existe, jamais ce qu'il contient |
 | Antigravity | `agy -p … --output-format stream-json`, puis `--conversation` | `HOME` | ce qu'il écrit |
 | un agent déclaré | `commencer`, puis `reprendre`, tels que tu les écris | `variable` (défaut `HOME`) | ce qu'il écrit, pris pour sa réponse |
+
+De leurs **sous-agents** et de leurs **étapes**, chaque connecteur remplit la même description (`atboard/moteurs/faits.py`) avec ce que son
+programme dit, et rien d'autre : la page n'affiche pas ce qui manque.
+
+| Programme | Ses sous-agents | Ses étapes |
+| --- | --- | --- |
+| Claude Code | mission, état, dernières actions, conclusion, durée, jetons, conversation entière | sa liste de tâches, quand il en tient une (ses modèles récents n'en tiennent plus d'eux-mêmes) |
+| Codex | les mêmes, lus dans le journal qu'il tient de chacun (`<compte>/sessions`). Leur consigne y est chiffrée : la mission est le nom que l'agent leur a donné | son plan ; il ne dit que « fait » ou « pas fait », la première pas faite passe pour en cours |
+| Vibe | mission, état, conclusion (son outil `task`) | sa liste (son outil `todo`) |
+| Antigravity | mission et sorte, à leur lancement ; ni leur fin ni leur conclusion | non |
+| un agent déclaré | ce qu'un module en lit (`modules.lecture`, [modules.md](modules.md)) ; rien sans lui | de même |
 
 Personne n'est là pour répondre à une autorisation : `autonomie = "prudente"` (le défaut) prend le mode de chaque programme qui
 juge lui-même et refuse ce qui est risqué ; `"totale"` lève ses gardes. Ce qu'un agent déclaré a le droit de faire est dans ses

@@ -170,6 +170,16 @@ Toucher une carte ouvre sa fiche, avec jusqu'à quatre onglets : « Conversation
 entre deux, ses sous-agents), « Points » (ce qu'une relecture ou la CI ont relevé), « Images » (si un module du projet
 en prend) et « Détails ». L'historique montre les commits, les branches et les fusions ; un champ y cherche.
 
+Dans la conversation :
+
+- **Où en est l'agent**, au bas du fil pendant qu'il travaille : l'étape qu'il s'est donnée (« étape 2 sur 5 ») si son programme la dit,
+  sinon ce qu'il fait, et pourquoi quand il l'a écrit.
+- **Ce qu'il a confié à d'autres**, là où il l'a fait : « 3 sous-agents · 2 finis · 4 min ». Toucher la ligne déroule la mission et la
+  conclusion de chacun ; toucher l'un d'eux ouvre sa conversation, tant que son programme la garde. Ceux qui travaillent se voient aussi en
+  bas, avec leur action du moment.
+- Un programme qui ne dit rien de ses sous-agents ou de ses étapes n'en montre rien : la page ne devine pas. Ce que chacun
+  dit : [docs/fonctionnement.md](docs/fonctionnement.md#ce-que-loutil-fait-des-autres-agents).
+
 L'historique a deux colonnes : l'arbre des branches à gauche, la liste des PR et des commits à droite.
 
 - Un commit est à la même hauteur des deux côtés, et les deux défilent ensemble. Survoler l'un montre l'autre ; toucher un commit

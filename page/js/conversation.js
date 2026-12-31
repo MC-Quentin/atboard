@@ -1,5 +1,5 @@
 // La conversation d'une tâche : la relire, la montrer. Un seul fil, quel que soit l'agent qui la portait.
-import { enCoursHtml, faitesHtml, lireSousAgent, signature, suivreFaites, teteSousHtml } from './activite.js';
+import { enCoursHtml, faitesHtml, lireSousAgent, lotHtml, retenirLots, signature, suivreFaites, teteSousHtml } from './activite.js';
 import { $, esc } from './base.js';
 import { branchByName, convOf } from './branches.js';
 import { brouillonsHtml } from './brouillons.js';
@@ -81,7 +81,7 @@ export function messageHtml(m, avant, { faites = '', tache = '', replie = false,
   let h = '';
   if (m.t - (avant ? avant.t : 0) > 1800) h += `<div class="when">${dayKey(m.t) === dayKey(Date.now() / 1000) ? hhmm(m.t) : `${esc(dayMonth(m.t))} ${hhmm(m.t)}`}</div>`;
   if (avant && avant.compte && m.compte && m.compte !== avant.compte) h += `<div class="note passe">${esc(NOMS[m.compte] || 'Un autre agent')} prend la suite</div>`;
-  h += faites;
+  h += faites + lotHtml(m.lot);
   if (m.reponses) return h + `<div class="bulle moi reponse">${m.reponses.map(([q, r]) => `<div><small>${esc(q)}</small>${r ? `<p>${esc(r)}</p>` : ''}</div>`).join('')}</div>`;
   if (m.qui === 'note') return h + `<div class="note">${esc(m.texte)}</div>`;
   const images = tache ? m.images || [] : [], fichiers = m.fichiers || [];
@@ -100,6 +100,7 @@ export function renderConv() {
   if (vu === F.vu) return;
   const first = !F.vu, bottom = first || box.scrollHeight - box.scrollTop - box.clientHeight < 90, top = box.scrollTop;
   F.vu = vu;
+  retenirLots(box);
   F.deplie = F.deplie || new Set();
   let h = F.sous || !msgs.length ? '' : avantHtml(c.tronque);
   const captures = (avant) => { while (lots.length && lots[0].t < avant) { const x = lots.shift(); h += `<div class="vignettes ${x.moi ? 'moi' : ''}">${x.html}</div>`; } };

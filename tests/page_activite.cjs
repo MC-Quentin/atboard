@@ -20,14 +20,38 @@ finir(async () => {
       sorties.carte = tous('#encours .chip').filter((x) => x.includes('sous-agent'));
       await aller();
       Object.assign(sorties, { travail: nu('.travail'), vifs: tous('.annexes .sous-agent'), reponse: nu('.bulle.reponse') });
-      await clic('[data-finis]');
-      sorties.finis = tous('.annexes .sous-agent.fini');
+      sorties.lots = tous('.lot > summary');
       await clic('.travail');
       await souffle(20);
-      sorties.actions = tous('.faites > *');
+      sorties.actions = tous('.conv > .faites > *');
       await loadConv(); // relue toutes les 3 s : la liste ouverte suit
       await souffle(20);
       sorties.ouverte = !!$('.faites');
+    },
+    lot: async () => { // ouvert, il le reste quand la page se relit ; sa ligne ouvre la conversation, sauf quand elle ne se garde plus
+      await aller();
+      sorties.plies = window.document.querySelectorAll('.lot[open]').length;
+      $('.lot').setAttribute('open', '');
+      conv.actions_en_cours += 1;
+      await loadConv();
+      Object.assign(sorties, { ouverts: tous('.lot[open] > summary'), confies: tous('.lot[open] .sous-agent'), conclusion: $('.lot[open] .md').innerHTML, ouvrent: [...window.document.querySelectorAll('.lot[open] [data-sous-agent]')].map((x) => x.dataset.sousAgent) });
+    },
+    avancement: async () => { // l'étape d'abord ; sans elle, l'action et ce qu'il en a dit, sauf si son message vient de le dire
+      await aller();
+      sorties.redit = nu('.travail');
+      conv.messages[conv.messages.length - 1].texte += ` ${'Le détail suit. '.repeat(20)}`;
+      await loadConv();
+      sorties.pourquoi = [nu('.travail b'), nu('.travail .pourquoi')];
+      conv.avancee = { texte: "Corriger l'ordre du tri", rang: 2, total: 5 };
+      await loadConv();
+      sorties.etape = [nu('.travail b'), nu('.travail small'), nu('.travail .pourquoi')];
+      conv.avancee = { texte: "Corriger l'ordre du tri" };
+      await loadConv();
+      sorties.sans_rang = nu('.travail small');
+      Object.assign(conv, { avancee: null, pourquoi: null, action: null, lot: [], sous_agents: [], fonds: [] }); // un programme qui ne dit rien : rien ne se devine
+      for (const m of conv.messages) delete m.lot;
+      await loadConv();
+      sorties.muet = [nu('.travail b'), nu('.travail .pourquoi'), tous('.lot').length, tous('.annexes .sous-agent').length];
     },
     sous_agent: async () => {
       await aller();
