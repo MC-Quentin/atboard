@@ -128,7 +128,7 @@ Sept points existent. Un autre nom lève `ValueError`.
 | `"worktree_retire"` | `(nom)` | un worktree de tâche vient d'être retiré (crochet, ou ménage) |
 | `"menage"` | `()` | à la fin de `atboard menage --oui`, chaque nuit |
 | `"brief"` | `(moment, depuis)` | le point du matin et le bilan du soir se préparent, pour Discord |
-| `"impact"` | `(commit, fichiers)` | le service de la page calcule ce que touche une PR, une fois par version |
+| `"impact"` | `(commit, fichiers)` | le service de la page calcule ce que touche une PR, ou l'explorateur s'ouvre ; une fois par version |
 
 Ce qu'il faut savoir de chacun :
 
@@ -169,11 +169,50 @@ modules.brancher("impact", impact)
 | --- | --- |
 | `composants` | un nom, et ses dossiers ou ses fichiers. Le chemin le plus précis l'emporte ; ce qui n'est nommé nulle part garde son nom d'office |
 | `liens` | `de` utilise `vers` : deux fichiers, ou un dossier entier pour l'un ou l'autre. `raison`, facultative, se lit dans la page |
+| `graphe` | un graphe entier, déjà calculé par les outils du projet : voir ci-dessous |
 
 - Un lien dit par ton module compte comme lu : la page écrit « dit par le projet », jamais « supposé ».
 - Un chemin absent de cette version est laissé de côté, et le journal du service dit combien. Lis donc `fichiers`, pas le disque : la PR regardée
   n'y est pas.
 - Une fonction qui échoue, ou n'a pas répondu en 20 secondes, est laissée de côté : le reste s'affiche sans elle.
+
+#### Donner son propre graphe, déjà calculé
+
+L'outil lit les imports de Python, JavaScript, TypeScript, Vue, Svelte et Rust. Pour un autre langage, ou si un outil de ton projet les
+connaît mieux (son compilateur, son gestionnaire de paquets), rends le graphe qu'il a calculé, dans la même réponse :
+
+```python
+import json
+
+def graphe(commit, fichiers):
+    """Le fichier qu'une tâche du projet récrit de temps en temps, avec le commit où elle l'a fait."""
+    with open("/srv/mon-projet/graphe.json", encoding="utf-8") as f:
+        return {"graphe": json.load(f)}
+
+modules.brancher("impact", graphe)
+```
+
+```json
+{
+  "commit": "le commit entier où il a été calculé",
+  "source": "go list",
+  "liens": {"api/routes.go": ["api/base.go", "outils/"], "api/base.go": []},
+  "supposes": {"api/routes.go": ["api/plugins/csv.go"]}
+}
+```
+
+| Clé | Ce que c'est |
+| --- | --- |
+| `commit` | la version dont il vient. Absente ou vide : la version regardée elle-même |
+| `source` | ce qui l'a calculé, en deux mots ; la page l'écrit à côté de chaque lien |
+| `liens` | pour chaque fichier, tout ce qu'il utilise : des fichiers, ou un dossier entier (« outils/ »). Une liste vide dit qu'il n'utilise rien |
+| `supposes` | de même, pour ce qui n'est pas certain ; la page le dit « supposé » |
+
+- Un fichier qu'il nomme n'est plus lu par l'outil : le graphe l'emporte. Les autres se lisent comme d'habitude.
+- Il peut être en retard. Un fichier qui a changé depuis `commit` n'est plus cru sur parole : l'outil lit ses imports lui-même ou, s'il ne sait
+  pas lire ce langage, garde ces liens en les disant supposés. Un fichier parti depuis est ignoré.
+- Un `commit` que le dépôt ne connaît pas fait laisser tout le graphe de côté, et le journal du service le dit. Au plus 300 000 liens.
+- Ne calcule rien de long dans la fonction : elle a 20 secondes. Calcule ailleurs, et lis ici le résultat.
 
 #### Parler dans le point du matin et le bilan du soir
 

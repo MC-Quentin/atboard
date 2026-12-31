@@ -11,13 +11,13 @@ import time
 import unittest
 from unittest import mock
 
-from atboard.impact import calcul, graphe, imports, paquets, portee, projet, resoudre
+from atboard.impact import calcul, graphe, imports, lieux, paquets, portee, projet, resoudre
 from atboard.memoire import arbre
 from atboard.socle import cache, commun, modules
 from tests import lire
 from tests.test_notes import Depot
 
-IMPORT, PROJET, ENTREE, PAQUET, NOM, MANIFESTE = resoudre.IMPORT, resoudre.PROJET, resoudre.ENTREE, resoudre.PAQUET, resoudre.NOM, resoudre.MANIFESTE
+IMPORT, PROJET, ENTREE, PAQUET, NOM, MANIFESTE = lieux.IMPORT, lieux.PROJET, lieux.ENTREE, lieux.PAQUET, lieux.NOM, lieux.MANIFESTE
 
 
 def cites(chemin, texte):
@@ -57,7 +57,7 @@ const s = "import x from './chaine'", g = `import x from './gabarit' ${s}`;
         self.assertEqual(set(cites("a.vue", "<template><p>import x from './non'</p></template>\n<script setup>\nimport y from './oui'\n</script>")), {"./oui"})
 
     def test_un_langage_non_lu_se_dit(self):
-        for chemin, langue in (("a.go", "Go"), ("a.rs", "Rust")):
+        for chemin, langue in (("a.go", "Go"), ("a.php", "PHP")):
             self.assertEqual(imports.langue(chemin), (langue, False))
         self.assertEqual(imports.langue("LISEZMOI.md")[0], "")
         self.assertTrue(imports.lire("a.py", b"import importlib\nimportlib.import_module(nom)\n").calcule)
@@ -167,7 +167,9 @@ PROJET_INVENTE = {
 }  # fmt: skip
 
 
-class IndexEtPortee(unittest.TestCase):
+class AvecIndex(unittest.TestCase):
+    """De quoi indexer un projet inventé, sans dépôt."""
+
     def setUp(self):
         self.git = FauxGit(self)
 
@@ -177,6 +179,8 @@ class IndexEtPortee(unittest.TestCase):
     def mesurer(self, *chemins, index=None, geste=portee.CHANGE):
         return portee.mesurer(index or self.index(), "base", dict.fromkeys(chemins, geste))
 
+
+class IndexEtPortee(AvecIndex):
     def test_un_composant_est_un_paquet_sinon_un_dossier(self):
         i = self.index()
         self.assertEqual([i.composant(c) for c in ("paquets/ui/src/bouton.ts", "api/base.py", "LISEZMOI.md", "paquets/ui/")], ["paquets/ui", "api", "", "paquets/ui"])
