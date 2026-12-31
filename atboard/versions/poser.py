@@ -50,6 +50,23 @@ def _suivre():
     subprocess.Popen([reglages.ATBOARD, "sync-main"], cwd=reglages.MAIN, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
+def pousser(commit, menage=(), noter=None):
+    """Met ce commit sur main ; rend pourquoi rien n'est parti, ou None. Le seul chemin vers main avec la fusion d'une PR : une note de la
+    mémoire le prend aussi (memoire/ecrire.py). `menage` : le bail d'une branche, et son retrait, du même geste. `noter` : ce qui
+    s'écrit une fois le commit arrivé, avant que la page ne se relise."""
+    if reglages.TOUJOURS_PR:
+        return "ce projet passe toujours par une PR"
+    fait = _git("push", "--atomic", *menage[:1], "origin", f"{commit}:refs/heads/{reglages.BRANCHE}", *menage[1:], delai=120)
+    if fait.returncode:
+        return f"GitHub a refusé, rien n'est parti : {(fait.stderr or fait.stdout).strip()[-300:]}"
+    if noter:
+        noter()
+    _suivre()
+    publication.oublier()  # la page propose la mise à jour sans attendre
+    gardees.expire_payload()
+    return None
+
+
 def poser(nom, tete):
     """({commit, conversation}, None), ou (None, pourquoi rien n'est parti). `tete` : le commit que la page a montré, et lui seul."""
     if reglages.TOUJOURS_PR:  # la page ne le propose plus ; une page restée ouverte d'avant le réglage, si
@@ -82,11 +99,7 @@ def poser(nom, tete):
     # La branche poussée part du même geste, ou rien ne part : restée sur GitHub, elle passerait pour un travail en cours. Le bail :
     # un commit arrivé dessus à l'instant fait tout refuser.
     menage = [f"--force-with-lease=refs/heads/{branche}:{distante}", f":refs/heads/{branche}"] if poussee else []
-    fait = _git("push", "--atomic", *menage[:1], "origin", f"{commit}:refs/heads/{reglages.BRANCHE}", *menage[1:], delai=120)
-    if fait.returncode:
-        return None, f"GitHub a refusé, rien n'est parti : {(fait.stderr or fait.stdout).strip()[-300:]}"
-    registre.reg_write(nom, {"nom": nom, "posee": {"tete": ici, "commit": commit, "date": commun.now_iso()}})
-    _suivre()
-    publication.oublier()  # la page propose la mise à jour sans attendre
-    gardees.expire_payload()
+    refus = pousser(commit, menage, lambda: registre.reg_write(nom, {"nom": nom, "posee": {"tete": ici, "commit": commit, "date": commun.now_iso()}}))
+    if refus:
+        return None, refus
     return {"commit": commit[:12], "conversation": echanges.close_conversation({"headRefName": branche, "isCrossRepository": False})}, None
