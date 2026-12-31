@@ -21,6 +21,7 @@ import { organiser, rangerFini, reprendreOrigine, tailler } from './grille.js';
 import { ouvrirCapture } from './images.js';
 import { gererImpact } from './impact.js';
 import { livrer } from './livraison.js';
+import { gererRetour } from './retour.js';
 import { deroulerMachine, montrerJetons, refreshTraitements } from './machine.js';
 import { gererMemoire } from './memoire.js';
 import { majProjet } from './miseajour.js';
@@ -58,6 +59,7 @@ document.addEventListener('click', (e) => {
   if ((el = pick('[data-reprendre]'))) return reprendrePoints(el.dataset.reprendre);
   if ((el = pick('[data-classer]'))) return classerPoint(el.dataset.classer);
   if ((el = pick('[data-livrer]'))) return livrer(el);
+  if ((el = pick('[data-retour]'))) return gererRetour(el);
   if ((el = pick('[data-maj]'))) return majProjet(el);
   if ((el = pick('[data-memoire]')) && !(el.localName === 'a' && (e.ctrlKey || e.metaKey || e.shiftKey))) { e.preventDefault(); return gererMemoire(el); }
   if ((el = pick('[data-impact]'))) return gererImpact(el);

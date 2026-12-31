@@ -151,8 +151,8 @@ Ce qu'il faut savoir de chacun :
   gardait pour elle.
 - **`menage`** : pour ce que le module garde de son côté et que rien d'autre ne retirerait. Il n'est pas appelé par
   un ménage à blanc (`atboard menage` sans `--oui`).
-- **`brief`**, **`impact`** et **`tests`** sont les seuls dont le **retour** compte : les lignes que ton projet veut dire à son propriétaire, les noms et
-  les liens de ses composants, la commande qui lance ses tests.
+- **`brief`**, **`impact`** et **`tests`** sont les seuls dont le **retour** compte : les lignes que ton projet veut dire à son propriétaire, les noms,
+  les liens et les contrôles à la main de ses composants, la commande qui lance ses tests.
 
 #### Choisir la commande qui teste une PR ailleurs que chez GitHub
 
@@ -190,12 +190,31 @@ modules.brancher("impact", impact)
 | --- | --- |
 | `composants` | un nom, et ses dossiers ou ses fichiers. Le chemin le plus précis l'emporte ; ce qui n'est nommé nulle part garde son nom d'office |
 | `liens` | `de` utilise `vers` : deux fichiers, ou un dossier entier pour l'un ou l'autre. `raison`, facultative, se lit dans la page |
-| `graphe` | un graphe entier, déjà calculé par les outils du projet : voir ci-dessous |
+| `controles` | un composant, et ce qui se vérifie à la main quand il est touché : voir ci-dessous |
+| `graphe` | un graphe entier, déjà calculé par les outils du projet : voir plus bas |
 
 - Un lien dit par ton module compte comme lu : la page écrit « dit par le projet », jamais « supposé ».
 - Un chemin absent de cette version est laissé de côté, et le journal du service dit combien. Lis donc `fichiers`, pas le disque : la PR regardée
   n'y est pas.
 - Une fonction qui échoue, ou n'a pas répondu en 20 secondes, est laissée de côté : le reste s'affiche sans elle.
+
+#### Demander un contrôle à la main
+
+Certaines choses ne se vérifient pas par un programme : un essai sur un vrai téléphone, une mesure, une impression sur papier. Associe-les au composant qui les demande,
+dans la même réponse :
+
+```python
+def a_la_main(commit, fichiers):
+    return {"controles": {"Site": ["Essai sur un vrai téléphone", "Temps d'ouverture de l'accueil"], "API": ["Import d'un gros fichier"]}}
+
+modules.brancher("impact", a_la_main)
+```
+
+- Une PR qui touche ce composant, directement ou par un lien lu, les ajoute à sa liste de contrôles. Un lien seulement supposé n'en demande aucun.
+- Chacun est « Pas fait » tant que le propriétaire ne l'a pas coché, dans « Ce que touche cette PR », pour ce commit précis. Un nouveau commit le remet à faire.
+- Rien n'est bloqué : c'est un rappel, au moment de valider, de fusionner et de livrer. Sans cette clé, rien ne s'ajoute.
+- Le nom du composant est celui que montre la page : celui que tu donnes dans `composants`, sinon le chemin de son dossier. Douze contrôles par composant au plus, 80
+  caractères chacun.
 
 #### Donner son propre graphe, déjà calculé
 
@@ -504,7 +523,7 @@ Un module peut ne servir qu'un commit à la fois ; il marche comme avant, sans c
 prépare et sert ce commit, `atboard apercu stop` l'éteint) et dit où il en est par `etat.ecrire(...)`
 (`atboard/apercu/etat.py`). L'outil n'y ajoute que `--json`. Un module qui déclare les deux suit `modules.apercus`.
 
-### La suite d'une mise à jour : `modules.livraison(preparer, bascule=False, basculer="")`
+### La suite d'une mise à jour : `modules.livraison(preparer, bascule=False, basculer="", revenir="")`
 
 La fenêtre « Livraison » s'ouvre dès qu'une livraison se lit : dans `livraisons`, que dit ton module, ou dans le registre d'Atboard. L'outil
 compare la production à `main`, laisse le propriétaire choisir, prépare le commit exact et le pousse. Il ne sait pas déployer : la suite est à
@@ -514,7 +533,7 @@ complète et demande un accord avant la bascule.
 ```python
 def brancher():
     modules.brancher("donnees", livrer.completer)
-    modules.livraison("mon_module.livrer:preparer", basculer="mon_module.livrer:basculer")
+    modules.livraison("mon_module.livrer:preparer", basculer="mon_module.livrer:basculer", revenir="mon_module.livrer:revenir")
 ```
 
 | Étape | Qui | Ce que la page montre |
@@ -547,12 +566,56 @@ bascule `atboard livraison verifier <commit>`, qui rend 1 si `main` ou la produc
 Avec `bascule=True`, `preparer` met elle-même en production : le bouton dit « Mettre en production », ce geste est l'accord, et `basculer`
 ne sert pas.
 
+**Revenir à la version d'avant.** `revenir` est facultative. Sans elle, ton module marche comme avant et la page n'offre pas le geste. Avec elle, la fenêtre
+« Livraison » propose « Revenir en arrière » sur chaque composant. La page dit quelle version revient, ce que cela retire, et demande un accord à part ;
+elle appelle ensuite `revenir(livraison)`, avec :
+
+| Clé | Ce que c'est |
+| --- | --- |
+| `id` | le nom de ce retour dans le registre : c'est une livraison de plus, avec son accord et son résultat |
+| `commit`, `version` | la version à remettre |
+| `identite` | ce que tu avais noté d'elle à sa livraison (`identite`, plus bas) ; vide sinon |
+| `composants` | un seul : celui qui revient |
+| `remplace` | `{livre, version, date, doute}` : ce qui tourne maintenant ; `livre` est `None` si ce n'est pas sûr |
+| `production`, `accord` | comme pour `basculer` |
+
+- Elle rend la main tout de suite, comme les deux autres. **Vérifie d'abord que la version existe encore** (son dossier, son image) : une exception
+  veut dire que rien n'a bougé, et sa phrase est montrée au propriétaire.
+- Puis elle note le résultat, sous le `commit` et l'`id` reçus : `reussie`, cette version tourne de nouveau ; `echouee`, avec `--intacte` si rien n'a bougé ;
+  `retour`, le retour n'a pas tenu et la version qui tournait est revenue.
+- « D'avant » se lit dans le registre et dans tes `livraisons`. Un second retour recule encore, il ne remet pas ce qui vient d'être retiré. Quand la version d'avant est
+  inconnue, n'a pas dit son commit, ou que ce commit n'existe plus, la page refuse et dit pourquoi.
+- Après une bascule échouée en route, le geste reste offert : ce qui tournait avant est connu. Il ne dépend pas de GitHub.
+- Le code revient, pas les données : une migration de base ne se défait pas ainsi. Si une version ne peut pas être remise à cause d'elle, refuse par une exception.
+
+**Tenir un journal technique.** Facultatif. Les étapes et les sorties de tes commandes, que le propriétaire suit en direct depuis la carte de la livraison (« Journal »), puis relit
+après coup :
+
+```python
+from atboard.livraison import journal
+
+journal.etape(livraison["id"], "Construction")
+code = journal.suivre(livraison["id"], ["make", "build"], cwd=dossier, timeout=900)    # note ce qu'elle écrit, à mesure ; rend son code
+journal.ecrire(livraison["id"], "12 fichiers copiés")
+```
+
+Depuis un script, `atboard livraison journal <commit> --etape "Construction"`, puis `make build 2>&1 | atboard livraison journal <commit> --ajouter`.
+`atboard livraison journal` relit le dernier.
+
+- Il est gardé hors du dépôt, sur la machine (dossier en 0700, fichiers en 0600), et ne se montre qu'au propriétaire. Les 50 derniers restent, environ 600 Ko chacun :
+  plus long, un journal perd son milieu, jamais ses étapes, ni son début, ni sa fin.
+- C'est un texte, jamais autre chose : rien n'en est exécuté, ni affiché comme une page.
+- **Ce qui ressemble à un secret est masqué avant d'être écrit. Ce masque ne suffit pas.** Il reconnaît des formes connues (jetons courants, clés privées, mots de passe dans une adresse,
+  `MOT_DE_PASSE=…`, valeurs des variables d'environnement au nom parlant). Un secret d'une autre forme passe tel quel. Ne laisse donc aucune commande en écrire un : pas de
+  `set -x` autour d'un mot de passe, pas de `env` ni de configuration affichée en entier.
+- Un journal qui ne peut pas s'écrire n'arrête pas la livraison.
+
 **Rendre compte.** Par la commande, d'où que ce soit ; ou, depuis un programme lancé par `atboard`, par la fonction qu'elle appelle :
 
 ```bash
 atboard livraison noter <commit> accord --controle "tests=ok" --controle "taille=ok"
 atboard livraison noter <commit> en-cours --accord "propriétaire"
-atboard livraison noter <commit> reussie --composant site --version 1.5.0 --controle "santé=ok"
+atboard livraison noter <commit> reussie --composant site --version 1.5.0 --controle "santé=ok" --identite "sha256:…"
 atboard livraison noter <commit> echouee --composant site --message "disque plein" --intacte
 atboard livraison noter <commit> retour --composant site --vers <commit> --message "la page ne répondait pas"
 ```
@@ -560,11 +623,14 @@ atboard livraison noter <commit> retour --composant site --vers <commit> --messa
 ```python
 from atboard.livraison import registre
 
-registre.noter(commit, registre.REUSSIE, ["site"], version="1.5.0", controles=[("santé", True, "")])
+registre.noter(commit, registre.REUSSIE, ["site"], version="1.5.0", controles=[("santé", True, "")], identite="sha256:…", ident_=livraison["id"])
 ```
 
 - chaque composant a son état : `reussie` et `retour` les nomment dès qu'il y en a plusieurs. Une moitié livrée se montre « En partie livrée » ;
 - `--livre <commit>` : le commit réellement en production, si ce n'est pas celui qui était préparé ;
+- `--identite`, avec `reussie` ou `retour` : ce qui a été réellement déployé, tel que ton projet le reconnaît (l'empreinte d'une image, d'une archive). Le registre la garde,
+  la carte la montre, et `revenir` la reçoit : de quoi remettre exactement la même chose, pas une reconstruction ;
+- `ident_`, l'`id` reçu : à donner depuis un module, car un même commit peut être livré, puis revenir plus tard ;
 - un contrôle noté par le module qui mène la livraison se montre « Réussi » ou « Échoué » ; noté par un agent, « Déclaré » : il juge son propre
   travail. La fenêtre y joint d'elle-même la CI, la relecture et l'essai de chaque PR qui part ;
 - dans Discord, `reussie` se dit au genre `livraison`, avec ce que personne n'a vérifié ; `echouee` et `retour`, au genre `echec`, qui sonne ;
@@ -603,7 +669,7 @@ Une livraison attendue que ton module dit en production est tenue pour réussie,
 Ce que tu gardes de la production (une réponse gardée cinq minutes, par exemple) retarde d'autant le constat qu'elle a bougé.
 Garde-le par `atboard.socle.cache.cached` : l'outil vide ce cache avant de préparer.
 
-Un exemple complet, sans agent, avec contrôles et retour en arrière, est dans `exemples/module_livraison/`.
+Un exemple complet, sans agent, avec contrôles, journal, empreinte de ce qui tourne et retour en arrière, est dans `exemples/module_livraison/`.
 
 ### Le Lab : `modules.lab(sorte, nom, …)`
 

@@ -8,8 +8,10 @@ registre (livraison/registre.py), que le module ou l'agent tient à jour ; la pa
 Un accord ne vaut que pour ce qui était montré, et un quart d'heure : la page renvoie la marque de main et de la production, le commit
 qu'elle a vu et l'heure du service. Le moindre écart le refuse, avec l'état neuf."""
 
+import contextlib
 import importlib
 import json
+import subprocess
 import threading
 import time
 
@@ -21,36 +23,43 @@ from atboard.versions import donnees, echanges, gardees
 FICHE = f"{reglages.STATE}/{registre.PREPAREE}"  # la dernière mise à jour préparée
 DELAI = 15 * 60  # s : au-delà, ce qui a été lu ne tient plus lieu d'accord
 BOUGE = "main ou la production ont changé : relis ce qui part"
-_une_seule = threading.Lock()
+une_seule = threading.Lock()  # un geste de livraison à la fois, retour en arrière compris (revenir.py)
 
 
-def _lire(frais=False):
-    """L'état de la livraison ; None si aucun module n'en dit. `frais` : rien de gardé, et GitHub doit répondre."""
+def relever(frais=False, sans_github=False):
+    """(l'état de la livraison, None si aucun module n'en dit ; les livraisons dites et notées ; les PR). `frais` : rien de gardé, et GitHub doit
+    répondre, sauf `sans_github`."""
     if frais:
         cache.vider()
-        depot.brut("fetch", "-q", "origin", timeout=60)
+        with contextlib.suppress(*((RuntimeError, subprocess.TimeoutExpired) if sans_github else ())):
+            depot.brut("fetch", "-q", "origin", timeout=20 if sans_github else 60)
         vu = donnees.build_data()
-        if not vu["github"]:
+        if not vu["github"] and not sans_github:
             raise RuntimeError("GitHub ne répond pas : rien n'est préparé")
     else:
         vu = json.loads(donnees.data_payload())
-    return contenu.etat(vu.get("livraisons"), github.github_prs(), depot.brut("rev-parse", reglages.ORIGINE).strip())
+    livraisons, prs = vu.get("livraisons"), github.github_prs()
+    return contenu.etat(livraisons, prs, depot.brut("rev-parse", reglages.ORIGINE).strip()), livraisons, prs
 
 
-def _montrer(etat):
+def _lire(frais=False):
+    return relever(frais)[0]
+
+
+def montrer(etat):
     """L'état, les livraisons du registre, et à qui la suite d'une préparation sera confiée. `illisible` : pourquoi le registre ne se lit pas."""
     livreur, illisible = modules.livreur(), None
     try:
         registre.lire()
     except RuntimeError as exc:
         illisible = str(exc)
-    suite = {"module": True, "bascule": livreur[1], **({"accord": True} if modules.basculeur() else {})} if livreur else {"module": False, "compte": comptes.nom(reglages.COMPTE_DEFAUT)}
+    suite = {"module": True, "bascule": livreur[1], **({"accord": True} if modules.basculeur() else {}), **({"retour": True} if modules.remetteur() else {})} if livreur else {"module": False, "compte": comptes.nom(reglages.COMPTE_DEFAUT)}
     return {**etat, "operations": operations.montrer(etat), "illisible": illisible, "suite": suite, "t": int(time.time())}
 
 
 def constater():
     etat = _lire()
-    return _montrer(etat) if etat else None
+    return montrer(etat) if etat else None
 
 
 def _choix(data):
@@ -74,7 +83,7 @@ def essayer(data):
     """(code, réponse) : ce choix tient-il ? La page le demande à chaque case touchée."""
     choix, etat = _choix(data), _lire()
     if not etat or data.get("marque") != etat["marque"]:
-        return 409, {"erreur": BOUGE, "livraison": etat and _montrer(etat)}
+        return 409, {"erreur": BOUGE, "livraison": etat and montrer(etat)}
     return 200, {**essai.essayer(etat, choix), "marque": etat["marque"], "t": int(time.time())}
 
 
@@ -83,7 +92,7 @@ def preparer(data):
     choix, vu = _choix(data), data.get("t")
     if type(vu) is not int:
         raise ValueError("demande invalide")
-    if not _une_seule.acquire(blocking=False):
+    if not une_seule.acquire(blocking=False):
         return 409, {"erreur": "une mise à jour se prépare déjà"}
     try:
         faite = commun.lire_json(FICHE)
@@ -93,14 +102,16 @@ def preparer(data):
         if not etat:
             return 409, {"erreur": "plus aucune livraison n'est connue"}
         if not 0 <= time.time() - vu <= DELAI:
-            return 409, {"erreur": "ton accord date de plus d'un quart d'heure : relis ce qui part", "livraison": _montrer(etat)}
+            return 409, {"erreur": "ton accord date de plus d'un quart d'heure : relis ce qui part", "livraison": montrer(etat)}
         resultat = essai.essayer(etat, choix) if data.get("marque") == etat["marque"] else {"commit": None}
         if not resultat["commit"] or resultat["commit"] != data.get("commit"):
-            return 409, {"erreur": BOUGE, "livraison": _montrer(etat)}
+            return 409, {"erreur": BOUGE, "livraison": montrer(etat)}
         part = [e for e in etat["elements"] if e["cle"] in choix or e["impose"]]
         if any(e["risque"] == "eleve" for e in part) and data.get("accord") is not True:
             return 400, {"erreur": "ton accord explicite manque : cette mise à jour a un élément à risque élevé"}
         composants, livreur = _composants(data, etat, resultat["commit"]), modules.livreur()
+        if livreur and livreur[1] and (raison := _tenu(composants)):
+            return 409, {"erreur": raison, "livraison": montrer(etat)}
         registre.lire()  # illisible, il refuse ici : avant que rien ne parte
         fiche = _pousser(etat, resultat, part, vu)
         fiche.update(id=registre.ident(fiche["commit"], vu), composants=composants)
@@ -112,7 +123,7 @@ def preparer(data):
         gardees.expire_payload()
         return 200, fiche
     finally:
-        _une_seule.release()
+        une_seule.release()
 
 
 def _pousser(etat, resultat, part, vu):
@@ -125,7 +136,13 @@ def _pousser(etat, resultat, part, vu):
             "part": [dire(e) for e in part], "reste": [dire(e) for e in etat["elements"] if e not in part], "correctifs": etat["correctifs"], "vu": vu, "t": int(time.time())}  # fmt: skip
 
 
-def _au_module(chemin, livraison):
+def _tenu(composants):
+    """Pourquoi ces composants ne peuvent pas partir maintenant, ou None : un retour en arrière est en route sur l'un d'eux."""
+    op = registre.en_route(composants, retours=True)
+    return op and f"un retour en arrière de {', '.join(op['composants'])} est en route : attends son résultat"
+
+
+def au_module(chemin, livraison):
     """(ce que rend la fonction du module, son erreur). Elle ne fait jamais tomber la page."""
     module, _, fonction = chemin.partition(":")
     try:
@@ -140,7 +157,7 @@ def _confier(fiche):
     """À qui la suite est passée : {module, dit}, {tache} ou {erreur}. Le commit, lui, est prêt quoi qu'il arrive."""
     livreur = modules.livreur()
     if livreur:
-        dit, erreur = _au_module(livreur[0], fiche)
+        dit, erreur = au_module(livreur[0], fiche)
         if erreur:
             return {"erreur": f"le module du projet n'a pas pris la suite : {erreur}"}
         if livreur[1]:  # ce geste était l'accord : elle est partie, que le module le note ou non
@@ -158,7 +175,7 @@ def accorder(data):
     ident, maj, vu = data.get("id"), data.get("maj"), data.get("t")
     if not isinstance(ident, str) or type(maj) is not int or type(vu) is not int or data.get("accord") is not True:
         raise ValueError("demande invalide")
-    if not _une_seule.acquire(blocking=False):
+    if not une_seule.acquire(blocking=False):
         return 409, {"erreur": "une mise à jour se prépare déjà"}
     try:
         etat = _lire(frais=True)
@@ -170,19 +187,20 @@ def accorder(data):
                  else "ton accord date de plus d'un quart d'heure : relis ce qui part" if not 0 <= time.time() - vu <= DELAI else None)  # fmt: skip
         if not refus and (raison := operations.depassee(op, etat)):
             refus = f"{raison} : la mise à jour est à refaire"
+        refus = refus or _tenu(prets)
         if refus:
-            return 409, {"erreur": refus, "livraison": _montrer(etat)}
+            return 409, {"erreur": refus, "livraison": montrer(etat)}
         op = registre.noter(op["commit"], registre.EN_COURS, prets, accord=registre.PROPRIETAIRE, temoin=registre.PAGE, ident_=ident)
-        dit, erreur = _au_module(basculer, {**{k: op[k] for k in ("id", "commit", "branche", "tout", "production", "part", "accord")}, "composants": prets})
+        dit, erreur = au_module(basculer, {**{k: op[k] for k in ("id", "commit", "branche", "tout", "production", "part", "accord")}, "composants": prets})
         if erreur:
             op = next(x for x in registre.lire() if x["id"] == ident)
             encore = [nom for nom in prets if op["composants"][nom]["etat"] == registre.EN_COURS]  # le module a pu dire autre chose avant d'échouer
             if encore:
                 registre.noter(op["commit"], registre.ACCORD, encore, message=f"rien n'est parti : {erreur}", temoin=registre.PAGE, ident_=ident)
         gardees.expire_payload()
-        return (409, {"erreur": f"rien n'est parti : {erreur}", "livraison": _montrer(etat)}) if erreur else (200, {"dit": dit, "livraison": _montrer(etat)})
+        return (409, {"erreur": f"rien n'est parti : {erreur}", "livraison": montrer(etat)}) if erreur else (200, {"dit": dit, "livraison": montrer(etat)})
     finally:
-        _une_seule.release()
+        une_seule.release()
 
 
 def _ligne(e):
@@ -232,7 +250,7 @@ CE QUE TU FAIS
 
 
 def _verifier(commit, etat):
-    op = next((x for x in reversed(registre.lire()) if not x.get("hors_page")), None)
+    op = next((x for x in reversed(registre.lire()) if not x.get("hors_page") and not registre.est_un_retour(x)), None)
     if not op or op["commit"] != commit:
         raise RuntimeError("ce commit n'est pas la dernière mise à jour préparée")
     if raison := operations.depassee(op, etat):
@@ -252,7 +270,7 @@ def cmd_livraison(argv):
         except ValueError as exc:
             commun.die(str(exc), 1)
     if argv and (argv[0] != "verifier" or len(argv) != 2):
-        commun.die(commun.nommer("usage : atboard livraison [verifier <commit> | noter <commit> <état> … | liste | ranger]"))
+        commun.die(commun.nommer("usage : atboard livraison [verifier <commit> | noter <commit> <état> … | journal [<commit>] | liste | ranger]"))
     with commun.sortie_reservee():
         etat = _lire(frais=True)
     if not etat:

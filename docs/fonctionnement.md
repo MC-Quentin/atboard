@@ -275,7 +275,7 @@ terminé (« done », « terminé », « livré »…), caduc (« caduc », « o
 ### Ce que touche une PR
 
 `atboard/impact/` part des fichiers changés et remonte vers ceux qui les utilisent, de proche en proche, dans la version de la PR. Il ne fait que
-lire, et seulement git, comme la mémoire du projet : ni le disque, ni le réseau, ni rien d'exécuté.
+lire le projet, et seulement par git, comme la mémoire : ni le disque, ni le réseau, ni rien d'exécuté.
 
 - **Un composant** est un paquet (le dossier d'un `package.json`, `pyproject.toml`, `Cargo.toml`, `go.mod`…), sinon un dossier : là où
   aucun paquet ne découpe, le premier étage où le code se partage entre plusieurs (`src/app/ventes`, `src/app/stock`), et le dossier de premier
@@ -293,6 +293,8 @@ lire, et seulement git, comme la mémoire du projet : ni le disque, ni le résea
   que si un fichier arrivé ou parti peut changer sa réponse. Au plus 30 000 fichiers de code, 256 Mo en tout, 512 Ko chacun : au-delà, la page le dit.
 - **Le calcul se fait à côté**, une PR à la fois. La page reçoit tout de suite ce qui est su et redemande le reste. Ce que touche une PR se garde
   tant que ni sa tête ni son point de départ ne changent.
+- **Les contrôles à la main** que le module du projet associe à ces composants se notent à ce moment-là, par version, dans `atboard-etat/controles-main.json`
+  (`atboard/pr/a_la_main.py`), avec ce que le propriétaire a coché. C'est la seule chose que l'outil écrit ici.
 
 Ajouter un langage : ce qu'il écrit dans `imports.py`, où cela mène dans `resoudre.py`, ses manifestes dans `paquets.py`. Rust a ses deux
 fichiers, `rust.py` et `caisses.py`.
@@ -355,6 +357,7 @@ propriétaire, le registre des livraisons.
 - `atboard/contexte/constats.py` y ajoute ce que la fiche de contexte a gardé : ses tests en nombres, jamais ses mots.
 - `atboard/livraison/controles.py` réunit les contrôles notés d'une livraison et ceux des PR qu'elle porte, une ligne par contrôle, à son pire
   état. Une tâche finie garde la liste de sa PR (`atboard-etat/contextes/<tâche>/`) : la livraison la relit telle qu'elle était à la fusion.
+- `atboard/pr/a_la_main.py` y ajoute ceux qu'aucun programme ne fait : « pas fait » tant que le propriétaire ne les a pas cochés pour ce commit.
 - Un contrôle sans objet n'y est pas : aucune remarque, pas de ligne « Corrections ».
 - `reserve` est le manque en trois mots. Les cartes, l'accueil et Discord ne montrent que cela ; les fenêtres montrent la liste entière.
 
@@ -483,7 +486,9 @@ Presque tout est dans le dossier d'état, `/var/lib/atboard-taches/`. Les module
 | `mise-a-jour.json` | où en est la dernière mise à jour de l'outil |
 | `mise-a-jour-par-pr.json` | la dernière PR de mise à jour préparée, ou pourquoi elle ne l'a pas été |
 | `livraison.json` | la dernière mise à jour préparée : son commit, ce qui part, ce qui reste |
-| `atboard-etat/livraisons.json` | le registre des livraisons : pour chacune, ses composants, version, commit réellement livré, dates, accord, contrôles, résultat, retour en arrière ; les 300 dernières, les autres dans `livraisons-anciennes.jsonl` |
+| `atboard-etat/livraisons.json` | le registre des livraisons : pour chacune, ses composants, version, commit réellement livré, dates, accord, contrôles, résultat, retour en arrière, identité de ce qui a été déployé ; les 300 dernières, les autres dans `livraisons-anciennes.jsonl` |
+| `atboard-etat/livraisons/` (0700) | le journal technique des 50 dernières livraisons qui en ont un : ses étapes et ce qu'ont écrit ses commandes, sans ce qui ressemble à un secret ; fichiers en 0600, environ 600 Ko chacun |
+| `atboard-etat/controles-main.json` | les contrôles à la main que demande chaque version d'une PR, et ceux que le propriétaire a cochés |
 | `jointes/<tâche>/` | les fichiers joints aux messages |
 | `atboard-etat/contextes/<tâche>/` (0700) | gardés après le worktree : sa fiche de contexte (`fiche.json`), la copie de ses échanges (`echanges.jsonl`), où en est cette copie (`lus.json`) ; pour une tâche archivée sans PR, ses fichiers joints et ses images (`jointes/`, `images/`), 500 Mo en tout ; fichiers en 0600. 2 Mo d'échanges par tâche, 200 Mo en tout : la première demande et les plus récents restent, puis les plus vieilles tâches finies perdent les leurs |
 | `atboard-etat/contextes/.chantiers/<id>/fiche.json` (0700) | un chantier : son nom, ses tâches, et sa fiche, sous la même forme que celle d'une tâche |
@@ -659,6 +664,15 @@ son côté est croisé avec elle, et la règle est écrite dans [modules.md](mod
   minutes après le dernier échange. Elle reste s'il y a un fichier non commité, un commit jamais poussé, un commit poussé mais pas sur la
   branche principale, une PR ouverte ou une question sans réponse ; la fenêtre dit alors pourquoi, et propose le geste. La livraison, elle, ne
   quitte pas le registre ; la fiche de contexte et les échanges de sa tâche restent dans `atboard-etat/contextes/<tâche>/`, comme ceux de toute tâche finie.
+
+**Revenir à la version d'avant**, si le module du projet sait le faire, est une opération de plus dans le registre, avec son accord et son résultat
+(`atboard/livraison/retour.py`, `atboard/versions/revenir.py`). « D'avant » se déduit de ce qui a tourné, rejoué dans l'ordre : remettre une version efface celles d'après, un second
+retour recule donc encore. L'accord vaut pour deux commits précis, celui qui tourne et celui qui revient, et un quart d'heure. Une bascule ou un autre retour en route sur ce
+composant l'arrête, sauf si l'on n'en a plus de nouvelles depuis une heure. Rien n'y dépend de GitHub.
+
+**Le journal technique** (`atboard/livraison/journal.py`) s'écrit à mesure, à côté du registre. La page redemande toutes les deux secondes ce qui s'est ajouté, tant que la livraison est
+en route. Les caractères qui commandent un terminal s'en vont, et ce qui ressemble à un secret est masqué ligne par ligne avant d'être écrit
+(`atboard/socle/secret.py`). Ce masque ne suffit pas : il ne connaît que des formes courantes.
 
 **Fusionné n'est pas livré.** La page compare chaque commit de la branche principale à ce qui tourne (`atboard/livraison/contenu.py`) et le dit là où
 se lit une PR finie : sa ligne d'historique (« #12 à livrer », « #12 livrée »), son commit, sa carte, et la liste des tâches finies. Avec plusieurs

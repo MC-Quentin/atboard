@@ -1,11 +1,13 @@
-/* « Livraison » : ce qui part ou reste. */
-#livraison h4{display:flex;align-items:baseline;gap:8px;margin:18px 0 6px;font-size:15px}
-#livraison h4 small{color:var(--muted);font-weight:500}
+/* « Livraison » : ce qui part ou reste ; revenir à la version d'avant, et le journal (js/retour.js). */
+#livraison h4,#revenir h4,#journal-lignes h4{display:flex;align-items:baseline;gap:8px;margin:18px 0 6px;font-size:15px}
+#livraison h4 small,#revenir h4 small,#journal-lignes h4 small{color:var(--muted);font-weight:500}
 #livraison .note{margin:4px 0 0}
 .enprod{margin:8px 0 0;padding:0;list-style:none;font-size:14px;color:var(--muted)}
-.enprod li{padding:2px 0}
+.enprod li{display:flex;align-items:center;padding:2px 0}
+.enprod li>span:not(.dot){flex:1;min-width:0;overflow-wrap:anywhere}
+.enprod .btn{flex:none;min-height:44px;margin-left:10px}
 .enprod b{color:var(--text)}
-.enprod .dot{display:inline-block;width:8px;height:8px;margin-right:8px;border-radius:50%;background:var(--ok)}
+.enprod .dot{flex:none;width:8px;height:8px;margin-right:8px;border-radius:50%;background:var(--ok)}
 .parts{border-radius:14px;background:var(--surface-2);overflow:hidden}
 .part{display:flex;align-items:flex-start;gap:12px;width:100%;min-height:56px;padding:10px 14px;border:0;background:none;text-align:left;cursor:pointer}
 .part+.part{border-top:1px solid var(--line)}
@@ -30,6 +32,7 @@
 .composants li.ok{--c:var(--ok)}.composants li.ko{--c:var(--ko)}.composants li.wait{--c:var(--wait)}.composants li.acc{--c:var(--accent)}
 .composants .dot{flex:none;width:8px;height:8px;margin-top:6px;border-radius:50%;background:var(--c)}
 .composants small{display:block}
+.composants code{font:12px var(--mono);overflow-wrap:anywhere}
 .verifie summary{min-height:44px;padding:12px 0;color:var(--muted);font-size:13px;cursor:pointer}
 .verifie .checks{margin:0}
 #livraison .others{margin-top:12px}
@@ -41,5 +44,7 @@
 .noms i{margin-right:7px;color:var(--muted);font-style:normal;font-variant-numeric:tabular-nums}
 .apres{margin:4px 0 0;font-size:14px;line-height:1.45}
 .apres code{font:13px var(--mono)}
+#journal-dit{display:flex;align-items:center;gap:8px;min-height:32px}
+#journal-lignes .log{max-height:none;margin:6px 0 0}
 .sheet-foot [data-livrer]{height:auto;padding-block:8px;white-space:normal}
 .sheet-foot .actions [data-livrer="preparer"]{flex-basis:100%}
