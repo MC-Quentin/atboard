@@ -217,6 +217,23 @@ se demande pas au service. Le choix et l'ordre restent dans le navigateur, les m
 La charge vient du service de la machine, qui note le processeur et la mémoire toutes les cinq minutes et garde 24 heures
 (`atboard/machine/courbe.py`) ; `/traitements.json?courbe=1` la rend seule. Un moment où il ne tournait pas reste un blanc.
 
+### La mémoire du projet
+
+La vue « Mémoire » lit les notes Markdown de la branche principale, telle que GitHub l'a (`atboard/memoire/`). Elle n'écrit rien dans le dépôt.
+
+- **Tout vient de git, rien du disque.** Le service demande la liste des fichiers du commit, puis leur contenu par numéro d'objet. Un chemin reçu
+  de la page ne sert qu'à retrouver un nom dans cette liste : `..`, un chemin absolu ou un lien symbolique ne mènent nulle part.
+- **Un index par commit**, bâti à la première ouverture et gardé en mémoire. Quand la branche avance, seules les notes changées se relisent. Au
+  plus 3000 notes ; une note de plus de 256 Ko se montre dans la liste sans s'ouvrir.
+- **Le texte d'une note n'est pas cru** : tout est échappé avant d'être mis en forme, aucune balise n'est interprétée, aucune image n'est chargée.
+- **« À vérifier »** relève trois choses, sans rien corriger : un chemin cité qu'un commit a retiré (un chemin qui n'a jamais existé est pris
+  pour un exemple), un lien dont la cible est absente, une PR dite en brouillon ou ouverte alors que GitHub la donne fusionnée. Une note
+  caduque n'est pas vérifiée.
+- **Ce que propose une tâche** se compare depuis le commit d'où part sa branche, et seulement ce qu'elle a enregistré dans un commit.
+
+L'en-tête d'une note est facultatif : `name`, `description`, `type`, `status`, `modified`, entre deux lignes `---`. L'état se lit dans `status` :
+terminé (« done », « terminé », « livré »…), caduc (« caduc », « obsolete », « superseded »…), actif sinon.
+
 ### Ce qui attend le propriétaire, pour un autre outil
 
 `/traitements.json` porte `a_decider`, la plus ancienne attente d'abord, et `a_decider_releve`, l'heure du dernier relevé des PR en
@@ -322,6 +339,7 @@ Presque tout est dans le dossier d'état, `/var/lib/atboard-taches/` :
 | `a_decider.json` | ce qui attend le propriétaire, tel que le sert `/traitements.json` ; jamais le texte d'une question |
 | `jetons/` | le relevé de la consommation (`journaux.json`, `resume.json`) |
 | `ajustes.json` | ce que le propriétaire a réglé dans la page plutôt que dans le fichier de réglages |
+| `memoire.json` | les dossiers de notes choisis dans la page ; sans lui, ceux qui portent un nom habituel |
 | `seuils.json` | par tâche : l'alerte déjà donnée, l'arrêt en cours, ce que le propriétaire a accordé |
 | `lab/` | si le Lab est allumé : ses relevés (`releves/`), les références choisies, la file des demandes, l'accord d'un appareil prêt (son empreinte) |
 | `traitements.jsonl` | les traitements lourds finis, une ligne chacun |

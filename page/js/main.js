@@ -20,6 +20,7 @@ import { organiser, rangerFini, reprendreOrigine, tailler } from './grille.js';
 import { ouvrirCapture } from './images.js';
 import { livrer } from './livraison.js';
 import { deroulerMachine, montrerJetons, refreshTraitements } from './machine.js';
+import { gererMemoire } from './memoire.js';
 import { majProjet } from './miseajour.js';
 import { annulerClassement, classerPoint, reprendrePoints } from './ouverts.js';
 import { ouvrirReglages, regler, reprendreReglages } from './parametres.js';
@@ -50,6 +51,7 @@ document.addEventListener('click', (e) => {
   if ((el = pick('[data-classer]'))) return classerPoint(el.dataset.classer);
   if ((el = pick('[data-livrer]'))) return livrer(el);
   if ((el = pick('[data-maj]'))) return majProjet(el);
+  if ((el = pick('[data-memoire]'))) { e.preventDefault(); return gererMemoire(el); }
   if ((el = pick('[data-capture]'))) return ouvrirCapture(el.dataset.nom, el.dataset.capture, el.dataset.mode, el.dataset.etat);
   if ((el = pick('[data-continuer]'))) return continuer(el);
   if ((el = pick('[data-quick]'))) return quick(el.dataset.nom, +el.dataset.quick);
