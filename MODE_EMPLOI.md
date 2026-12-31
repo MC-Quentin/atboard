@@ -356,7 +356,7 @@ Une CI se paie en temps de calcul : une fois par version d'une PR prête, puis u
 **Ailleurs que chez GitHub.** « Réglages », « Tests » fait passer les tests sur cette machine, ou sur une autre que tu y associes par
 son nom ssh, pour tout le projet ; la fiche d'une PR, « Détails », pour elle seule. Il y faut la commande de ton projet, que la page aide à
 écrire. Leur résultat vaut pour un seul commit et tient alors lieu de CI : la carte dit « Tests », jamais « CI », et « Fusionner » redit où, quand
-et avec quelle commande ils ont tourné. Ce que cela isole, et ce que cela n'isole pas : [docs/tests.md](docs/tests.md).
+et avec quelle commande ils ont tourné. Au bas du même volet, les minutes de CI qu'il reste au compte GitHub. Ce que cela isole, et ce que cela n'isole pas : [docs/tests.md](docs/tests.md).
 
 **Essayer avant la CI.** Tu essaies, tu valides, la CI passe une fois, tu fusionnes. Une version que tu fais reprendre ne coûte alors
 aucune CI. C'est l'ordre ordinaire, sans rien régler ; sans CI, ou si la tienne tourne aussi sur les brouillons, rien n'attend et tu fusionnes

@@ -14,6 +14,9 @@ l'étiquette `vX.Y.Z` que pose la publication d'une version ; le fichier `VERSIO
   arrête. Jamais pour la PR d'un fork.
 - **Ou sur une autre machine**, que tu associes dans la page par son nom ssh. Atboard ne lit pas ta clé, vérifie ce qu'il y faut, dit ce qui manque et n'y
   installe rien.
+- **Les minutes de CI du compte GitHub** se lisent dans « Réglages », « Tests » : utilisées, restantes, remise à zéro. C'est le compteur de GitHub si `gh` a le
+  droit de le lire, sinon une estimation dite comme telle, avec la commande qui ajoute ce droit. À 80 %, la page et Discord préviennent
+  (`[minutes] alerte`).
 - **Leur résultat suffit pour fusionner**, là où tu as choisi de les faire passer : pour ce commit seulement, sous leur propre nom, avec le lieu, l'heure et
   la commande dans la liste de contrôles et dans « Fusionner ». Un contrôle de GitHub en échec compte toujours. Un niveau de risque que ces tests ne
   disent pas demande ton accord.

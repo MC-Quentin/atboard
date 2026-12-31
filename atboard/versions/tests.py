@@ -5,13 +5,14 @@
     POST /__versions/tests/lieu                {"lieu"} : celui du projet, null : le réglage du fichier ; avec {"pr"} : celui de cette PR seulement
     POST /__versions/tests/lancer              {"pr", "tete"} : lance les tests de cette version ; {"lieu"} : là, et ce sera celui de la PR
     POST /__versions/tests/arreter             {"tete"} : arrête ceux qui tournent
-    POST /__versions/tests/machine             {"nom"} : ajoute cette machine associée, ou la vérifie de nouveau ; {"retirer": true} : l'oublie"""
+    POST /__versions/tests/machine             {"nom"} : ajoute cette machine associée, ou la vérifie de nouveau ; {"retirer": true} : l'oublie
+    POST /__versions/tests/minutes             relit tout de suite les minutes de CI du compte GitHub"""
 
 import json
 import subprocess
 import urllib.parse
 
-from atboard.ci import commande, lieux, machines, passages
+from atboard.ci import commande, lieux, machines, minutes, passages
 from atboard.pr import tests
 from atboard.socle import ajustes, modules, reglages
 from atboard.versions import gardees
@@ -33,7 +34,8 @@ def _possibles():
 
 def _donnees(donnees):
     """De quoi montrer le choix sur chaque PR, sans rien demander de plus."""
-    donnees["tests"] = {"lieu": lieux.du_projet()[0], "lieux": _possibles()}
+    vu = minutes.montrer()
+    donnees["tests"] = {"lieu": lieux.du_projet()[0], "lieux": _possibles(), **({"minutes": {k: vu[k] for k in ("part", "remise", "source")}} if vu.get("alerte") else {})}
 
 
 def _reglages():
@@ -41,7 +43,8 @@ def _reglages():
     return {"lieu": lieu, "source": source, "lieux": _possibles(), "commande": commande.en_mots(reglages.TESTS_COMMANDE), "module": modules.branches("tests"),
             "a_ecrire": None if commande.connue() else commande.a_ecrire(), "fichier": reglages.CONFIG, "memoire": reglages.TESTS_MEMOIRE, "reseau": bool(reglages.TESTS_RESEAU),
             "machines": [{"nom": nom, "lieu": lieux.de_machine(nom), **{k: vu.get(k) for k in ("verifiee", "manque", "memoire", "place", "coeurs")}} for nom, vu in lieux.machines().items()],
-            "preparer": commande.en_mots(reglages.WT_PREPARER), "ajustes": ajustes.dire("tests")}  # fmt: skip
+            "preparer": commande.en_mots(reglages.WT_PREPARER), "ajustes": ajustes.dire("tests"),
+            "minutes": {**minutes.montrer(), "ajustes": ajustes.dire("minutes")}}  # fmt: skip
 
 
 def _lieu(data):
@@ -76,7 +79,12 @@ def _machine(data):
     return _reglages()
 
 
-GESTES = {"lieu": _lieu, "machine": _machine, "lancer": _lancer, "arreter": _arreter}
+def _minutes(_data):
+    minutes.relever(force=True)
+    return _reglages()
+
+
+GESTES = {"minutes": _minutes, "lieu": _lieu, "machine": _machine, "lancer": _lancer, "arreter": _arreter}
 
 
 def _journal(handler):

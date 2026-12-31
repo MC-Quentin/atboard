@@ -6,7 +6,7 @@ import { branchMeta } from './cartes.js';
 import { controlesHtml } from './controles.js';
 import { closeSheet, openBranch, openSheet } from './fiche.js';
 import { ICON } from './icones.js';
-import { ouDit } from './lieux.js';
+import { minutesDites, ouDit } from './lieux.js';
 import { toucheHtml } from './impact.js';
 import { APERCU, BRANCHE } from './reglages.js';
 import { post, schedule } from './reseau.js';
@@ -39,6 +39,7 @@ export function ouvrirValider(nom, tete) {
       ${p.conflit ? ligne(`Conflit avec ${BRANCHE}`, "à régler par l'agent, avant sa CI", 'wait') : ''}
     </ul>${toucheHtml(b, 'validation')}
     <div class="msg">Cette version passe en prête : ${suiteCi(p)}. Il te restera à fusionner.</div>
+    ${minutesDites() && !ailleurs(p) ? `<div class="msg">${esc(minutesDites())} : ses tests peuvent passer ailleurs, dans « Détails ».</div>` : ''}
     ${conseil ? `<div class="msg">${CONSEIL}.</div>` : ''}
     <div class="actions">${conseil ? voirHtml(b.tete, '', 'Voir') : ''}<button class="btn ${conseil ? 'sec' : ''}" id="v-go" data-pr="${num(p.numero)}" data-tete="${esc(tete)}" data-ensuite="${esc(suiteCi(p))}">${ICON.check}Valider</button></div>`);
 }

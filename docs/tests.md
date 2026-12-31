@@ -78,6 +78,22 @@ Une clé qui ouvre root ailleurs a de la valeur : une machine faite pour cela, s
 fichier que nomme la commande, est toujours à risque élevé. Ce qu'écrit la commande, le code de la PR peut l'écrire aussi : si ce niveau compte, préfère
 le module, qui n'exécute rien d'elle.
 
+## Les minutes de CI du compte GitHub
+
+« Réglages », « Tests » montre celles du compte qui porte le dépôt : utilisées, restantes, et la remise à zéro, le 1er du mois à minuit UTC. Le suivi des
+PR les relève une fois par heure.
+
+- **Le vrai compteur**, si le jeton de `gh` a le droit de lire la facturation. Pour un compte personnel c'est la portée `user`, que tu ajoutes toi-même :
+  `gh auth refresh -h github.com -s user`. Pour une organisation, il faut en être propriétaire ou en gérer la facturation. Un jeton fin ne le peut pas.
+- **Sinon, une estimation**, dite comme telle : les travaux du mois dans les 30 dépôts privés les plus récents que ce compte voit, chacun arrondi à la
+  minute. Un mois chargé se lit en plusieurs relevés, et la page dit ce qu'il reste à lire.
+- **Un dépôt public** n'en consomme aucune sur les machines ordinaires de GitHub, et la page le dit.
+
+GitHub compte le forfait en dollars, au tarif de chaque machine. Tout est donc rendu en minutes de Linux : une minute de Windows en vaut un peu moins de
+deux, une de macOS une dizaine. Le forfait vient de la formule du compte (Free : 2 000 ; Pro et Team : 3 000), ou de `[minutes] incluses` si GitHub ne la dit pas.
+
+À 80 % (`[minutes] alerte`, qui s'ajuste dans la page), l'accueil et « Valider » le disent, et le salon Discord des alertes sonne une fois dans le mois.
+
 ## Ce que l'enveloppe isole, et ce qu'elle n'isole pas
 
 Ces tests exécutent le code d'une PR sur une machine qui peut porter des secrets. Ils tournent dans une unité de systemd passagère, sous un compte

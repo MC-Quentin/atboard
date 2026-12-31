@@ -363,6 +363,9 @@ TESTS_COMMANDE = tuple(x for x in _lu("tests", "commande", []) if isinstance(x, 
 TESTS_MEMOIRE = _lu("tests", "memoire", "2G")  # leur enveloppe, et leur durée au plus, en minutes (la page l'ajuste)
 TESTS_DELAI = _lu("tests", "delai", 30)
 TESTS_RESEAU = _lu("tests", "reseau", True)  # faux : ni Internet, ni les services de la machine
+# Les minutes de CI du compte GitHub (ci/minutes.py) : prévenir à ce pourcentage du mois (0 : jamais), et le forfait si GitHub ne dit pas la formule.
+MINUTES_ALERTE = _lu("minutes", "alerte", 80)
+MINUTES_INCLUSES = _lu("minutes", "incluses", 2000)
 
 # ── Les worktrees des tâches ───────────────────────────────────────────────────────────────────
 

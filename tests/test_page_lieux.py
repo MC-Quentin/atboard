@@ -81,6 +81,17 @@ class Lieux(unittest.TestCase):
         self.assertEqual(vu["apres"], [False, ["[GitHub]", "Cette machine"]])
         self.assertEqual(vu["envois"], [["tests/machine", {"nom": "grange"}], ["tests/machine", {"nom": "grange", "retirer": True}]])
 
+    def test_les_minutes_et_ce_qui_manque_pour_le_vrai_compteur(self):
+        vu = self.jouer("minutes")
+        self.assertEqual(len(vu["accueil"]), 1)
+        self.assertIn("Environ 85 % des minutes de CI du mois utilisées", vu["accueil"][0])
+        self.assertEqual((vu["titre"], vu["dit"][0]), ("Minutes de CI chez GitHub compte", "Environ 85 % 1 700 utilisées sur 2 000, 300 restantes"))
+        for attendu in ("Remise à zéro le 1 févr. 2030", "Estimation, d'après les travaux du mois dans 2 dépôts privés", "3 passages encore à lire", "GitHub ne dit pas la formule", "Relevé il y a 11 min"):
+            self.assertIn(attendu, vu["dit"][1])
+        self.assertEqual((vu["dit"][2], vu["commande"]), ("Pour le vrai compteur, il manque un <droit> au jeton de gh : user. À lancer toi-même sur cette machine :", "gh auth refresh -h github.com -s user"))
+        self.assertEqual((vu["seuil"], vu["ailleurs"]), ("80", True))
+        self.assertEqual((vu["public"], vu["champ"], vu["envois"]), (["Dépôt public : ses tests ne consomment aucune minute."], False, [["tests/minutes", {}]]))
+
     def test_la_pr_d_un_fork_n_a_pas_le_choix(self):
         self.assertFalse(self.jouer("fork")["la"])
 

@@ -3,7 +3,7 @@ const path = require('path'), { finir, ouvrir, rendre, souffle } = require('./pa
 const page = path.resolve(process.argv[2]), parcours = process.argv[3], { B } = projet, envois = [], demandes = [], donnees = projet.donnees();
 const b = donnees.branches[1];
 const lieux = [{ id: 'github', nom: 'GitHub' }, { id: 'ici', nom: 'Cette machine' }, { id: 'ssh:atelier', nom: 'atelier <b>' }], reglages = { lieu: 'github', source: 'defaut', lieux, commande: '', module: false, a_ecrire: '[tests]\ncommande = ["npm", "run", "test"]', fichier: '/etc/atboard/<p>.toml',
-  machines: [], memoire: '2G', reseau: true, preparer: 'npm ci', ajustes: [{ cle: 'tests.delai', nom: 'Durée au plus', minimum: 1, maximum: 360, unite: 'min', eteint: false, propose: 0, valeur: 30, source: 'defaut', retour: null }] };
+  machines: [], minutes: { source: 'estimation', compte: 'compte', vu: Date.now() / 1000 - 700, utilisees: 1700, incluses: 2000, restantes: 300, part: 85, remise: Date.UTC(2030, 1, 1, 12) / 1000, alerte: true, formule: null, depots: 2, reste: 3, manque: { droit: 'user', commande: 'gh auth refresh -h github.com -s user', dit: 'il manque un <droit> au jeton de gh' }, ajustes: [{ cle: 'minutes.alerte', nom: 'Prévenir à', minimum: 0, maximum: 100, unite: '%', eteint: true, propose: 80, valeur: 80, source: 'defaut', retour: null }] }, memoire: '2G', reseau: true, preparer: 'npm ci', ajustes: [{ cle: 'tests.delai', nom: 'Durée au plus', minimum: 1, maximum: 360, unite: 'min', eteint: false, propose: 0, valeur: 30, source: 'defaut', retour: null }] };
 const journal = { texte: 'ligne <1>\n', passage: { etat: 'en_cours', phase: 'tests', debut: 1768200000, commande: 'npm run test' } };
 let refus = null;
 const repondre = (url, opts) => {
@@ -15,6 +15,7 @@ const repondre = (url, opts) => {
   envois.push([route, corps]);
   if (refus) return rendre({ erreur: refus }, 400);
   if (route === 'tests/lieu' && corps.pr) b.pr.tests = { lieu: corps.lieu || 'github', propre: !!corps.lieu };
+  if (route === 'tests/minutes') { Object.assign(reglages, { minutes: { source: 'public', compte: 'compte', ajustes: [] } }); return rendre(reglages); }
   if (route === 'tests/machine') {
     Object.assign(reglages, corps.retirer ? { lieux: lieux.slice(0, 2), machines: [] } : { lieux: [...lieux.slice(0, 2), { id: 'ssh:grange', nom: 'grange', pas_prete: true }], machines: [{ nom: 'grange', lieu: 'ssh:grange', verifiee: Date.now() / 1000, manque: ["git n'y est pas <installé>"], memoire: 8 * 2 ** 30, place: 40 * 2 ** 30, coeurs: 4 }] });
     return rendre(reglages);
@@ -29,7 +30,8 @@ const attendre = globalThis.setTimeout;
 if (parcours === 'journal') globalThis.setTimeout = (f, ms, ...x) => attendre(f, ms === 3000 ? 5 : ms, ...x);
 
 finir(async () => {
-  donnees.tests = { lieu: 'github', lieux };
+  donnees.tests = { lieu: 'github', lieux, ...(parcours === 'minutes' && { minutes: { part: 85, remise: Date.UTC(2030, 1, 1, 12) / 1000, source: 'estimation' } }) };
+  if (parcours === 'minutes') Object.assign(b.pr, { brouillon: true, ci: 'aucune', fusionnable: false });
   b.pr.tests = { lieu: 'github', propre: false };
   b.pr.fork = parcours === 'fork';
   if (parcours === 'journal') b.pr.tests = { lieu: 'ici', propre: false, ...journal.passage };
@@ -84,6 +86,13 @@ finir(async () => {
       await clic('#tests-regles [data-lieu="ici"]');
       await clic('#tests-regles [data-lieu="ici"]'); // déjà choisi : rien ne part
       return { ...vu, apres: choix('#tests-regles'), dit: dit($('#toast')), envois };
+    },
+    minutes: async () => {
+      const vu = { accueil: tous('[data-reponse="decision"] .rep').filter((x) => x.includes('minutes')) };
+      await clic('[data-tests="ouvrir"]'); // la ligne de l'accueil mène au volet
+      Object.assign(vu, { titre: dit($('#minutes h4')), dit: tous('#minutes p'), commande: dit($('#minutes .court code')), seuil: $('[id="ajuste-minutes.alerte"]').value, ailleurs: !!$('[id="ajuste-tests.delai"]') });
+      await clic('#minutes [data-tests="minutes"]');
+      return { ...vu, public: tous('#minutes p'), champ: !!$('[id="ajuste-minutes.alerte"]'), envois };
     },
     machines: async () => {
       await clic('#reglages');

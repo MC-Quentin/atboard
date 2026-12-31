@@ -397,6 +397,7 @@ Presque tout est dans le dossier d'état, `/var/lib/atboard-taches/` :
 | `suivi.json` | où en était chaque PR au dernier tour du suivi |
 | `tests.json` | où passent les tests des PR, choisi dans la page : le lieu du projet, celui des PR qui ont le leur, et les machines associées (leur nom ssh et ce que la dernière vérification a vu, jamais une clé) |
 | `tests/` (0700) | les tests passés ailleurs que chez GitHub, un fichier par commit : le lieu, l'heure, la commande, l'issue ; et leur journal. Les 100 derniers |
+| `minutes.json` | le dernier relevé des minutes de CI du compte GitHub, et le mois où l'alerte est partie |
 | `ci-refus.json` | pour chaque contrôle en échec, si GitHub l'a vraiment lancé, et sinon pourquoi (plus de minutes, paiement refusé) ; les 1000 derniers |
 | `validees.json` | le commit validé de chaque PR et ceux qui n'y ont rien changé, si son aperçu avait été ouvert, si l'agent a été averti d'un échec de sa CI |
 | `a_decider.json` | ce qui attend le propriétaire, tel que le sert `/traitements.json` ; jamais le texte d'une question |

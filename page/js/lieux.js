@@ -5,10 +5,10 @@ import { $, busy, esc, fail, num, toast, unfail } from './base.js';
 import { ailleurs, branchByName, proprio } from './branches.js';
 import { D } from './etat.js';
 import { openSheet } from './fiche.js';
-import { attendre } from './parametres.js';
+import { attendre, ouvrirReglages } from './parametres.js';
 import { PROJET } from './reglages.js';
 import { api, post, schedule } from './reseau.js';
-import { hhmm, plural, rel } from './textes.js';
+import { dayMonth, dollars, hhmm, plural, rel } from './textes.js';
 
 let lu = null; // les réglages, tels que le service vient de les dire
 const nomDe = (id) => (((D && D.tests) || {}).lieux || []).find((x) => x.id === id)?.nom || id;
@@ -65,9 +65,31 @@ function rendre() {
     <p class="note">Vaut pour toutes ses PR ; la fiche d'une PR peut en choisir un autre, pour elle seule. Celle d'un fork reste toujours chez GitHub.</p></section>
     <section class="bloc"><h4>Ailleurs que chez GitHub</h4>${commandeHtml()}<div data-ajustes="tests"></div>
     <p class="note">Ils tournent sur une copie propre du commit, à leur tour derrière les traitements lourds, avec ${esc(lu.memoire)} de mémoire au plus${lu.reseau ? '' : ', sans réseau'}. Leur code ne voit ni les jetons ni les fichiers d'Atboard.</p></section>
-    ${machinesHtml()}`;
-  if (lu) poserAjustes(corps.querySelector('[data-ajustes]'), lu.ajustes);
+    ${machinesHtml()}${minutesHtml(lu.minutes)}`;
+  if (lu) corps.querySelectorAll('[data-ajustes]').forEach((el) => poserAjustes(el, el.dataset.ajustes === 'tests' ? lu.ajustes : lu.minutes.ajustes));
 }
+
+// Les minutes de CI du compte GitHub : le compteur de GitHub, ou une estimation qui dit qu'elle en est une, et ce qui manque pour le vrai.
+const nombre = (n) => num(n).toLocaleString('fr-FR');
+function minutesHtml(m) {
+  const corps = !m.source ? `<p class="note">${m.dit ? `${esc(m.dit)}.` : 'Pas encore relevées : le suivi des PR le fait dans les minutes qui viennent.'}</p>`
+    : m.source === 'public' ? '<p>Dépôt public : ses tests ne consomment aucune minute.</p>' : compteHtml(m);
+  return `<section class="bloc" id="minutes"><h4>Minutes de CI chez GitHub ${m.compte ? `<small>${esc(m.compte)}</small>` : ''}</h4>${corps}
+    <div class="actions"><button class="btn sec sm" data-tests="minutes">Relever maintenant</button></div>${m.source === 'public' ? '' : '<div data-ajustes="minutes"></div>'}</section>`;
+}
+
+function compteHtml(m) {
+  const estime = m.source === 'estimation', q = m.manque || {}, environ = estime ? 'Environ ' : '';
+  const suite = [estime && `Estimation, d'après les travaux du mois dans ${plural(num(m.depots), 'dépôt')} privé${num(m.depots) > 1 ? 's' : ''} que ce compte GitHub voit${num(m.reste) ? ` ; ${plural(num(m.reste), 'passage')} encore à lire` : ''}.`,
+    m.formule ? `Forfait « ${m.formule} ».` : 'GitHub ne dit pas la formule du compte : le forfait est celui réglé dessous.', 'Compté en minutes de Linux ; Windows et macOS en valent plusieurs.',
+    num(m.facture) > 0 && `${dollars(num(m.facture))} facturés au-delà.`, m.dit && `${m.dit} : chiffres d'avant.`, `Relevé ${rel(m.vu)}.`].filter(Boolean).join(' ');
+  return `<p><span class="chip ${m.part >= 100 ? 'ko' : m.alerte ? 'wait' : 'ok'}">${environ}${num(m.part)} %</span> ${nombre(m.utilisees)} utilisées sur ${nombre(m.incluses)}, <b>${nombre(m.restantes)} restantes</b></p>
+    <p class="note">Remise à zéro le ${dayMonth(m.remise)}. ${esc(suite)}</p>
+    ${estime && q.dit ? `<div class="pas"><p>Pour le vrai compteur, ${esc(q.dit)}${q.droit ? ` : <code>${esc(q.droit)}</code>. À lancer toi-même sur cette machine :` : '.'}</p>${q.commande ? ligneHtml(q.commande) : ''}</div>` : ''}`;
+}
+
+// Le seuil est passé : dit là où une CI va partir, et sur l'accueil.
+export const minutesDites = () => { const m = D.tests && D.tests.minutes; return m ? `${m.source === 'estimation' ? 'Environ ' : ''}${num(m.part)} % des minutes de CI du mois utilisées` : ''; };
 
 // Les machines associées : ce que la dernière vérification en a vu, et ce qui leur manque. Rien ne s'y installe d'ici.
 function machinesHtml() {
@@ -173,5 +195,12 @@ async function machine(btn) {
   schedule(2500);
 }
 
-const GESTES = { machine, lieu: choisir, lancer, arreter, journal: ouvrirJournal };
+async function minutes(btn) {
+  const r = await busy(btn, 'Relevé', () => post('tests/minutes').catch(() => null));
+  if (!r || !r.ok) return fail(`Pas relevées : ${(r && r.body.erreur) || 'service injoignable'}`);
+  lu = r.body;
+  rendre();
+}
+
+const GESTES = { minutes, ouvrir: () => ouvrirReglages('tests'), machine, lieu: choisir, lancer, arreter, journal: ouvrirJournal };
 export const gererTests = (el) => GESTES[el.dataset.tests](el);

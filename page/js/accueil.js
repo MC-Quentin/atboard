@@ -6,6 +6,7 @@ import { agentDe, apercuConseille, attendMoi, attentesDe, auTravail, convOf, dec
 import { reservesDe } from './controles.js';
 import { D } from './etat.js';
 import { ICON } from './icones.js';
+import { minutesDites } from './lieux.js';
 import { etatDe } from './livraison.js';
 import { APERCU, BRANCHE, VALIDATION } from './reglages.js';
 import { age, cap, dayMonth, parseSubj, plural, titleOf } from './textes.js';
@@ -42,6 +43,7 @@ function aDecider(actives) {
     else if (posable(b)) out.push({ titre: titleOf(b), dit: `${plural(num(b.avance), 'commit')}, sans PR`, geste: { poser: b.nom, tete: b.tete }, mot: 'Poser', cls: 'wait' });
   }
   if (op.etat === 'accord' && !dite) out.unshift({ titre: 'Livraison prête', dit: ['Attend ton accord', reserves(op.reserves || [])].filter(Boolean).join(' · '), geste: { livrer: 'ouvrir' }, mot: 'Lire', cls: 'wait' });
+  if (minutesDites() && proprio()) out.push({ titre: minutesDites(), dit: `Remises à zéro le ${dayMonth(D.tests.minutes.remise)} ; les tests peuvent passer ailleurs`, geste: { tests: 'ouvrir' }, mot: 'Voir', cls: 'wait' });
   return out;
 }
 

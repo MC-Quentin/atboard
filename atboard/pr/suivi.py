@@ -34,7 +34,7 @@ import subprocess
 import sys
 import time
 
-from atboard.ci import lieux
+from atboard.ci import lieux, minutes
 from atboard.discord import annonces, api, niveaux
 from atboard.pr import annoncer, bilan, decider, pousser, questions, regles, tests, validation
 from atboard.relecture import demandes
@@ -226,6 +226,16 @@ def tenir_les_tests(prs, lues):
         print(f"tests hors de GitHub : {type(exc).__name__} : {exc}", file=sys.stderr)
 
 
+def relever_les_minutes():
+    """Celles du compte GitHub (ci/minutes.py) ; au seuil réglé, Discord le dit une fois par mois."""
+    try:
+        minutes.relever()
+        if dit := minutes.a_dire():
+            annonces.dire("alertes", dit, sonne=True)
+    except Exception as exc:  # noqa: BLE001  la suite du tour n'en dépend pas
+        print(f"minutes de CI : {type(exc).__name__} : {exc}", file=sys.stderr)
+
+
 def clore_fusionnees(prs):
     """D'après l'état, pas l'événement : un tour manqué ou un agent resté occupé est repris au tour suivant."""
     try:
@@ -304,6 +314,7 @@ def main():
     ranger_les_livraisons()
     mettre_en_veille()
     faire_relire(prs)
+    relever_les_minutes()  # en dernier : GitHub peut y prendre son temps
 
 
 if __name__ == "__main__":

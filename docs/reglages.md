@@ -393,6 +393,13 @@ Où passent les tests d'une PR, et comment ils tournent ailleurs que chez GitHub
 - `delai` (défaut `30`) : leur durée au plus, préparation comprise, en minutes. S'ajuste aussi dans la page.
 - `reseau` (défaut `true`) : `false` les coupe d'Internet et des services de la machine ; la préparation n'y télécharge alors plus rien.
 
+## `[minutes]`
+
+Les minutes de CI du compte GitHub qui porte le projet ([tests.md](tests.md)).
+
+- `alerte` (défaut `80`) : prévenir une fois par mois, dans la page et sur Discord, à ce pourcentage du forfait. `0` : jamais.
+- `incluses` (défaut `2000`) : le forfait du mois, en minutes de Linux, si GitHub ne dit pas la formule du compte.
+
 ## `[worktree]`
 
 - `liens` (défaut `[]`) : les fichiers locaux du dépôt principal, jamais versionnés, reliés dans chaque worktree
@@ -522,7 +529,7 @@ Quelques réglages se changent dans la page, par son propriétaire, sans toucher
 
 - `[seuils] alerte` et `arret` : « Réglages », « Utilisation » ;
 - `[pr] validation`, `[lab] actif` et `[lab] accord` : « Réglages », « Projets » ;
-- `[tests] lieu` et `delai` : « Réglages », « Tests ».
+- `[tests] lieu` et `delai`, `[minutes] alerte` et `incluses` : « Réglages », « Tests ».
 
 Les dossiers de la mémoire du projet se choisissent au même endroit, et là seulement : ils n'ont pas de clé dans ce fichier.
 

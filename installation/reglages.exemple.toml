@@ -276,6 +276,11 @@ connecteur = "claude"
 #delai = 30                   # minutes ; au-delà, ils sont arrêtés. La page l'ajuste aussi
 #reseau = true                # faux : ni Internet, ni les services de cette machine ; la préparation n'y télécharge donc plus rien
 
+[minutes]
+# Les minutes de CI du compte GitHub qui porte le projet (« Réglages », « Tests »). La page ajuste les deux.
+#alerte = 80                  # prévient une fois par mois à ce pourcentage ; 0 : jamais
+#incluses = 2000              # le forfait du mois, si GitHub ne dit pas la formule du compte (Free : 2000 ; Pro et Team : 3000)
+
 [worktree]
 # Les fichiers locaux du dépôt principal, jamais versionnés, reliés dans chaque worktree neuf : [".env"].
 #liens = []
