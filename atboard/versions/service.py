@@ -100,7 +100,7 @@ Le propriétaire seulement :
   GET  /__versions/seuils         les seuils de dépense d'une tâche, et ce qu'ont coûté les tâches récentes
   GET  /__versions/ajustes        tout ce que la page ajuste : la valeur de chacun, et d'où elle vient (socle/ajustes.py)
   POST /__versions/ajuster        {"valeurs": {"section.clé": valeur, ou null pour revenir au fichier de réglages}} (socle/ajustes.py)
-  …    /__versions/memoire/…      les notes du projet, en lecture seule (memoire/routes.py)
+  …    /__versions/memoire/…      les notes du projet : les lire, et y poser ce qu'il confirme (memoire/routes.py)
   GET  /__versions/impact/…       ce que touche une PR : composants, dépendances, tests (impact/routes.py)
   GET  /__versions/projets        les projets de la page, et où en est le dernier geste (outil/projets.py)
   POST /__versions/projet         {"github", "nom"} : ajoute ce dépôt aux projets de la page ; {"retirer": préfixe} : en retire un
@@ -588,7 +588,7 @@ def main():
     modules.charger()  # au démarrage : un module qui ne se charge pas le dit ici, pas à la première demande
     lab.brancher()
     contexte.brancher()
-    memoire.brancher()
+    memoire.brancher(poser.pousser)
     impact.brancher()
     for manque in acces.avertissements():
         commun.dire(manque)

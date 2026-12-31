@@ -612,17 +612,27 @@ veut dire qu'aucun import lu ne le montre en entier. « Touché » ne veut pas d
 
 Il n'y a rien à régler. Toi seul le vois.
 
-## Lire la mémoire du projet
+## Tenir la mémoire du projet
 
-Le livre, en haut de la page, ouvre les notes Markdown de ton projet, telles qu'elles sont sur la branche principale. Elles s'y lisent,
-rien ne s'y modifie.
+Le livre, en haut de la page, ouvre les notes Markdown de ton projet, telles qu'elles sont sur la branche principale. Elles s'y lisent, et s'y
+changent avec ton accord : la page montre toujours la différence, et rien ne part avant que tu confirmes.
 
 - **« Notes »** les range par dossier. La recherche regarde les titres, les descriptions et les contenus, sans tenir compte des accents ;
   « Actives », « Terminées » et « Caduques » suivent la ligne `status` de l'en-tête. Une note sans en-tête se lit aussi.
 - **Une note ouverte** mène à celles qu'elle cite, dit lesquelles la citent, et donne ses derniers commits. « Retour » ramène d'où tu viens.
 - **« À vérifier »** réunit ce qui a peut-être vieilli : un chemin qui n'existe plus, un lien vers une note absente, une PR dite ouverte
-  alors qu'elle est fusionnée. C'est à toi de juger : rien n'est corrigé.
-- **« Tâches »** montre ce que la branche de chaque tâche ajoute, change ou retire. Toucher une note la compare à celle d'aujourd'hui.
+  alors qu'elle est fusionnée. C'est à toi de juger. Quand la correction est certaine, « Voir la correction » la montre toute prête.
+- **« Modifier »**, au bas d'une note : écris, « Voir la différence », puis « Poser sur main ». C'est un commit ordinaire, de cette note seule.
+  Si la branche a bougé entre-temps, rien ne part et la page compare de nouveau. Un texte commencé reste dans ce navigateur.
+- **« Tâches »** montre ce que la branche de chaque tâche ajoute, change ou retire. Touche une note, puis « Accepter » la pose tout de suite, elle
+  seule ; « Refuser » l'écarte. Un refus ne change pas la branche : dis-le à l'agent, sinon la note arrivera avec le reste. Plus bas, les
+  décisions des tâches finies : coche celles qui doivent durer, la page prépare la note.
+- **« Épingler pour les agents »** : les prochains agents reçoivent cette note en commençant une tâche ou en prenant la suite d'un autre.
+  « Ce que reçoivent les agents » montre ce texte mot pour mot ; il est borné à 8 000 caractères.
+- **« Origine »** dit de quelle tâche et de quelle PR vient chaque passage. Dans l'autre sens, l'onglet « Contexte » d'une tâche finie liste les notes
+  qu'elle a changées.
+
+Si ton projet passe toujours par une PR (`[pr] toujours`), la page montre tout cela sans rien poser : une note s'y change par une tâche.
 
 Les dossiers qui portent un nom habituel (`docs`, `memory`, `notes`, `wiki`, `adr`…) sont pris d'eux-mêmes. Pour en choisir d'autres :
 « Réglages », « Projets », « Mémoire », en bas.

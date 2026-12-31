@@ -6,6 +6,7 @@ import { D } from './etat.js';
 import { F, openBranch, openSheet } from './fiche.js';
 import { ICON } from './icones.js';
 import { choix } from './modele.js';
+import { notesDeTache } from './notes.js';
 import { NOMS } from './reglages.js';
 import { api, post } from './reseau.js';
 import { renderComposer } from './saisie.js';
@@ -148,7 +149,8 @@ function volet(lequel) {
   finie.volet = lequel;
   $('#sheet-tabs').innerHTML = `<div class="seg" role="group" aria-label="Tâche finie">${[['echanges', 'Échanges'], ['fiche', 'Contexte']].map(([k, mot]) => `<button aria-pressed="${k === lequel}" data-contexte="volet" data-volet="${k}">${mot}</button>`).join('')}</div>`;
   const box = $('#sheet-body');
-  box.innerHTML = lequel === 'fiche' ? `<section class="contexte">${pointsHtml(lues[finie.nom], false)}</section>` : echangesHtml();
+  box.innerHTML = lequel === 'fiche' ? `<section class="contexte">${pointsHtml(lues[finie.nom], false)}</section><section class="bloc" id="mem-tache" data-nom="${esc(finie.nom)}"></section>` : echangesHtml();
+  if (lequel === 'fiche') notesDeTache(finie.nom);
   box.scrollTop = lequel === 'fiche' ? 0 : box.scrollHeight;
 }
 
