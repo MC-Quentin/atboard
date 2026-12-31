@@ -358,6 +358,11 @@ HORS_APERCU = {str(k): str(v) for k, v in _lu("pr", "hors_apercu", {}).items()}
 # ── Où passent les tests d'une PR (ci/) ────────────────────────────────────────────────────────
 
 TESTS_LIEU = _lu("tests", "lieu", "github")  # « github » ou « ici », cette machine ; la page passe devant (ci/lieux.py)
+# Ailleurs que chez GitHub : la commande qui les lance (un module du projet peut la donner aussi), sans shell, après `[worktree] preparer`.
+TESTS_COMMANDE = tuple(x for x in _lu("tests", "commande", []) if isinstance(x, str))
+TESTS_MEMOIRE = _lu("tests", "memoire", "2G")  # leur enveloppe, et leur durée au plus, en minutes (la page l'ajuste)
+TESTS_DELAI = _lu("tests", "delai", 30)
+TESTS_RESEAU = _lu("tests", "reseau", True)  # faux : ni Internet, ni les services de la machine
 
 # ── Les worktrees des tâches ───────────────────────────────────────────────────────────────────
 

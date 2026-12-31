@@ -12,7 +12,7 @@ import os
 import subprocess
 import time
 
-from atboard.pr import decider, validation
+from atboard.pr import decider, tests, validation
 from atboard.socle import cache, commun, depot, reglages
 from atboard.versions import apercus, gardees
 
@@ -63,6 +63,8 @@ def valider(numero, tete):
         validation.noter(numero, pr["headRefName"], tete, vu)  # de nouveau : une poussée au même instant a pu l'oublier
     else:
         validation.oublier(numero)
+    if not refus:  # ses tests passent peut-être ailleurs que chez GitHub
+        tests.tenir([{**pr, "isDraft": False}])
     cache.oublier("prs")
     gardees.expire_payload()
     return refus

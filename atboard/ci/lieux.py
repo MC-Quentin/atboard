@@ -89,7 +89,8 @@ def choisir_pr(numero, lieu):
     changer(faire)
 
 
-def oublier_closes(ouvertes):
+def oublier_closes(numeros):
     """Une PR fermée rend son choix : son numéro ne resservira pas."""
-    if set((lire().get("prs") or {})) - {str(n) for n in ouvertes}:
-        changer(lambda garde: garde.update(prs={n: x for n, x in (garde.get("prs") or {}).items() if n in {str(o) for o in ouvertes}}))
+    closes = {str(n) for n in numeros} & set(lire().get("prs") or {})
+    if closes:
+        changer(lambda garde: garde.update(prs={n: x for n, x in (garde.get("prs") or {}).items() if n not in closes}))

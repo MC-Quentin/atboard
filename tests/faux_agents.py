@@ -17,6 +17,7 @@ import time
 RELECTURE = {"resume": "Rien de grave.", "remarques": [{"id": "R1", "titre": "Cas vide", "gravite": "mineur", "ou": "a.py:1", "texte": "t", "statut": "nouveau"}]}
 VERSIONS = {"claude": "2.1.353 (Claude Code)", "codex": "codex-cli 0.177.4", "gh": "gh version 2.108.0 (2026-01-01)"}
 LIVRE = "livre.txt"
+PR = "/root/.faux-pr.json"  # la seule PR que connaisse le faux GitHub, si l'épreuve en pose une
 LIVRER = (["git", "add", LIVRE], ["git", "commit", "-q", "-m", "Un commit d'agent"], ["git", "push", "-q", "-u", "origin", "HEAD"], ["atboard", "decrire", "Un essai", "Un fichier de plus"])
 CONNECTES = (["auth", "status"], ["login", "status"], ["login", "--status"])
 ID = "0a1b2c3d-0000-4000-8000-00000000abcd"
@@ -36,11 +37,14 @@ def repondre(message, fil):
 
 
 def github(args):
-    """Un compte connecté, un dépôt sans PR ni version publiée."""
+    """Un compte connecté, un dépôt sans PR (sauf celle de `PR`) ni version publiée."""
     if args[:2] == ["auth", "status"]:
         print(json.dumps({"hosts": {"github.com": [{"active": True, "state": "success", "login": "essai"}]}}) if "--json" in args else "Logged in to github.com")
     elif "list" in args:
         print("[]")
+    elif args[:2] == ["pr", "view"] and os.path.exists(PR):
+        with open(PR, encoding="utf-8") as f:
+            print(f.read())
     else:
         sys.exit("gh: Not Found (HTTP 404)")
 

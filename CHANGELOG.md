@@ -9,6 +9,9 @@ l'étiquette `vX.Y.Z` que pose la publication d'une version ; le fichier `VERSIO
   fusion, Discord et `atboard pr-attendre` le disent pour ce que c'est, et personne n'est envoyé corriger un code qui n'a rien.
 - **Où passent les tests d'une PR** se choisit dans « Réglages », « Tests » : GitHub, comme avant, ou cette machine. La fiche d'une PR permet un autre
   choix, pour elle seule.
+- **Les tests d'une PR passent aussi sur ta machine** : la commande de ton projet (`[tests] commande`, ou un module), sur une copie propre du commit exact,
+  à son tour derrière les traitements lourds, dans une enveloppe sans aucun droit ni secret. La fiche de la PR montre où ils en sont, leur journal, et les
+  arrête. Jamais pour la PR d'un fork.
 - **La page s'ouvre sur ce qui t'attend.** L'accueil répond à cinq questions : ta décision, ce qui est en cours, ce que tu peux essayer, ce qui est
   prêt à livrer, ce qui tourne en production ; toucher une ligne mène au geste. Les comptes et la machine sont juste dessous, et une tâche finie
   ne traîne plus dans « En cours ». Un rangement déjà choisi le reçoit en tête, et se change comme avant.

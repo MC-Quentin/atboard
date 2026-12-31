@@ -20,6 +20,7 @@
    Elle tourne dans son unité, une à la fois : le tour suivant ne l'attend pas.
 3. Les PR que le propriétaire a validées (`[pr] validation`, validation.py). L'une a changé sans que le crochet `pre-push` la remette en
    brouillon : c'est fait ici (pousser.py). La CI d'une autre échoue : son agent en est averti, une fois.
+   Et les tests que le propriétaire fait passer ailleurs que chez GitHub partent pour toute PR prête qui n'en a pas (tests.py).
 4. Conversation d'une tâche dont la PR est fusionnée : fermée dès que son agent attend (`atboard clore`). Celles où rien ne se
    passe depuis des heures sont mises en veille (`atboard veille`), et la tâche d'une livraison réussie est rangée
   (`atboard livraison ranger`).
@@ -33,8 +34,9 @@ import subprocess
 import sys
 import time
 
+from atboard.ci import lieux
 from atboard.discord import annonces, api, niveaux
-from atboard.pr import annoncer, bilan, decider, pousser, questions, regles, validation
+from atboard.pr import annoncer, bilan, decider, pousser, questions, regles, tests, validation
 from atboard.relecture import demandes
 from atboard.seuils import regle as seuils
 from atboard.socle import ajustes, commun, depot, reglages
@@ -213,6 +215,15 @@ def avertir_des_echecs(prs):
         print(f"CI en échec à dire à l'agent : {type(exc).__name__} : {exc}", file=sys.stderr)
 
 
+def tenir_les_tests(prs, lues):
+    """Ceux que le propriétaire fait passer ailleurs que chez GitHub (pr/tests.py)."""
+    try:
+        lieux.oublier_closes([pr["number"] for pr in prs if pr["state"] != "OPEN"])
+        tests.tenir(prs, lues)
+    except Exception as exc:  # noqa: BLE001  la suite du tour n'en dépend pas
+        print(f"tests hors de GitHub : {type(exc).__name__} : {exc}", file=sys.stderr)
+
+
 def clore_fusionnees(prs):
     """D'après l'état, pas l'événement : un tour manqué ou un agent resté occupé est repris au tour suivant."""
     try:
@@ -276,6 +287,7 @@ def main():
         fcntl.flock(verrou, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except OSError:
         return  # le tour précédent n'a pas fini
+    lues = time.time()
     prs = lister()
     suivi = commun.lire_json(reglages.SUIVI)
     tenir_le_crochet()
@@ -283,6 +295,7 @@ def main():
         pousser.rattraper(prs, suivi)  # avant tout le reste : une PR qui revient en brouillon n'est plus « prête à décider »
     ce_qui_attend(prs, suivi, evenements(prs, suivi))
     if not annonces.ESSAI:
+        tenir_les_tests(prs, lues)
         commun.ecrire_json(reglages.SUIVI, suivi)
     avertir_des_echecs(prs)
     clore_fusionnees(prs)

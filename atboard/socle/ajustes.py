@@ -33,6 +33,7 @@ LISTE = {
     "seuils.alerte": Ajuste("SEUIL_ALERTE", "Alerte", 0, 10_000, "$", eteint=True, propose=50),
     "seuils.arret": Ajuste("SEUIL_ARRET", "Arrêt", 0, 10_000, "$", eteint=True, propose=100, pas_sous="seuils.alerte"),
     "pr.validation": Ajuste("VALIDATION", "Essayer et valider avant la CI"),
+    "tests.delai": Ajuste("TESTS_DELAI", "Durée au plus", 1, 360, "min"),
     "lab.actif": Ajuste("LAB", "Allumé"),
     "lab.accord": Ajuste("LAB_ACCORD", "Un appareil reste prêt", 5, 480, "min"),
 }

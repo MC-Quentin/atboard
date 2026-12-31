@@ -1,25 +1,34 @@
 // Où passent les tests d'une PR, sur une page inventée (page_faux.cjs). Lancé par test_page_lieux.py : parcours.
-const path = require('path'), { finir, ouvrir, rendre } = require('./page_faux.cjs'), projet = require('./page_donnees.cjs');
-const page = path.resolve(process.argv[2]), parcours = process.argv[3], { B } = projet, envois = [], donnees = projet.donnees();
+const path = require('path'), { finir, ouvrir, rendre, souffle } = require('./page_faux.cjs'), projet = require('./page_donnees.cjs');
+const page = path.resolve(process.argv[2]), parcours = process.argv[3], { B } = projet, envois = [], demandes = [], donnees = projet.donnees();
 const b = donnees.branches[1];
-const lieux = [{ id: 'github', nom: 'GitHub' }, { id: 'ici', nom: 'Cette machine' }, { id: 'ssh:atelier', nom: 'atelier <b>' }], reglages = { lieu: 'github', source: 'defaut', lieux };
+const lieux = [{ id: 'github', nom: 'GitHub' }, { id: 'ici', nom: 'Cette machine' }, { id: 'ssh:atelier', nom: 'atelier <b>' }], reglages = { lieu: 'github', source: 'defaut', lieux, commande: '', module: false, a_ecrire: '[tests]\ncommande = ["npm", "run", "test"]', fichier: '/etc/atboard/<p>.toml',
+  memoire: '2G', reseau: true, preparer: 'npm ci', ajustes: [{ cle: 'tests.delai', nom: 'Durée au plus', minimum: 1, maximum: 360, unite: 'min', eteint: false, propose: 0, valeur: 30, source: 'defaut', retour: null }] };
+const journal = { texte: 'ligne <1>\n', passage: { etat: 'en_cours', phase: 'tests', debut: 1768200000, commande: 'npm run test' } };
 let refus = null;
 const repondre = (url, opts) => {
   if (url.endsWith('/donnees')) return rendre(donnees);
   if (url.endsWith('/tests/reglages')) return rendre(reglages);
+  if (url.includes('/tests/journal?')) { demandes.push(url.split('?')[1]); if (demandes.length > 1) Object.assign(journal, { texte: 'ligne <1>\nfin\n', passage: { ...journal.passage, etat: 'reussi', fin: 1768200300 } }); return rendre(journal); }
   if (!opts || opts.method !== 'POST') return null;
   const route = url.split('/__versions/').pop(), corps = JSON.parse(opts.body);
   envois.push([route, corps]);
   if (refus) return rendre({ erreur: refus }, 400);
   if (route === 'tests/lieu' && corps.pr) b.pr.tests = { lieu: corps.lieu || 'github', propre: !!corps.lieu };
   if (route === 'tests/lieu' && !corps.pr) Object.assign(reglages, { lieu: corps.lieu, source: 'page' });
+  if (route === 'tests/lancer') { b.pr.tests = { lieu: corps.lieu || b.pr.tests.lieu, propre: !!corps.lieu, etat: 'attend', demande: 1768200000 }; return rendre({ tests: b.pr.tests }); }
   return rendre(route === 'tests/lieu' ? reglages : { etat: 'ok' });
 };
+
+const attendre = globalThis.setTimeout;
+globalThis.setTimeout = (f, ms, ...x) => attendre(f, ms === 3000 ? 5 : ms, ...x); // le regard sur un journal en route : tout de suite
 
 finir(async () => {
   donnees.tests = { lieu: 'github', lieux };
   b.pr.tests = { lieu: 'github', propre: false };
   b.pr.fork = parcours === 'fork';
+  if (parcours === 'journal') b.pr.tests = { lieu: 'ici', propre: false, ...journal.passage };
+  if (parcours === 'passage') b.pr.tests = { lieu: 'ici', propre: true };
   if (parcours === 'refus') Object.assign(b.pr, { ci: 'refusee', fusionnable: false, echecs: [], refus: { raison: 'plus de minutes de CI, ou un <paiement> refusé', url: 'https://example.org/1' } });
   projet.jugee(b);
   const { window, $, clic } = await ouvrir(page, repondre, { donnees });
@@ -27,11 +36,30 @@ finir(async () => {
   const carte = $(`.card[data-branch="tache/${B}"]`);
   const choix = (ou) => tous(`${ou} [data-tests="lieu"]`).map((nom, i) => (window.document.querySelectorAll(`${ou} [data-tests="lieu"]`)[i].getAttribute('aria-pressed') === 'true' ? `[${nom}]` : nom));
   const sorties = {
-    refus: async () => ({ etapes: tous('.avance li', carte), dit: tous('.ask', carte), boutons: tous('.actions .btn', carte), bilan: tous('.bilan', carte) }),
+    refus: async () => ({ etapes: tous('.avance li', carte), dit: tous('.ask', carte), boutons: tous('.actions .btn', carte), bilan: tous('.bilan', carte), ...(await (async () => { await clic('[data-tests="lancer"][data-lieu="ici"]'); return { envois, dite: dit($('#toast')) }; })()) }),
+    passage: async () => {
+      await clic(`.card[data-branch="tache/${B}"]`);
+      if (!$('#lieu-pr')) await clic('.seg [data-onglet="details"]');
+      const vue = () => [dit($('#lieu-pr .chip')), tous('#lieu-pr .btn')], vu = { avant: vue() };
+      await clic('#lieu-pr [data-tests="lancer"]');
+      vu.parti = vue();
+      await clic('#lieu-pr [data-tests="arreter"]');
+      vu.arrete = vue();
+      return { ...vu, envois };
+    },
+    journal: async () => {
+      await clic(`.card[data-branch="tache/${B}"]`);
+      if (!$('#lieu-pr')) await clic('.seg [data-onglet="details"]');
+      await clic('#lieu-pr [data-tests="journal"]');
+      const vu = { titre: dit($('#sheet-title')), texte: $('#journal-tests').textContent };
+      for (let i = 0; i < 20 && demandes.length < 2; i++) await souffle(5);
+      await souffle(20);
+      return { ...vu, fin: $('#journal-tests').textContent, etat: dit($('#journal-etat .chip')), note: dit($('#journal-etat .note')), demandes };
+    },
     projet: async () => {
       await clic('#reglages');
       await clic('[data-volet="tests"]');
-      const vu = { avant: choix('#tests-regles'), source: dit($('#tests-regles h4 small')) };
+      const vu = { avant: choix('#tests-regles'), source: dit($('#tests-regles h4 small')), commande: dit($('#tests-regles .pas')), delai: $('[id="ajuste-tests.delai"]').value };
       refus = 'cette page est à l\'essai';
       await clic('#tests-regles [data-lieu="ici"]');
       vu.refus = [dit($('#sheet-err span')), choix('#tests-regles')];

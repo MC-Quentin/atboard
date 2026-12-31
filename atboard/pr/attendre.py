@@ -4,7 +4,7 @@ import json
 import os
 import time
 
-from atboard.pr import regles, rendu
+from atboard.pr import regles, rendu, tests
 from atboard.socle import ajustes, commun, depot, reglages
 
 
@@ -45,6 +45,7 @@ def cmd_pr_attendre(argv):
                        "dis-lui quoi essayer et arrête-toi. Ne lance pas `gh pr ready`.", 2)  # fmt: skip
         if pr["isDraft"]:
             commun.die(f"PR #{pr['number']} en brouillon : pas de CI. `gh pr ready {pr['number']}` quand elle est FINIE (une fois).", 2)
+        tests.tenir([pr])  # s'ils passent ailleurs que chez GitHub, ils n'attendent pas le prochain tour du suivi
         ci = regles.ci_summary(pr)
         if ci == "CI pas lancée":
             print(f"PR #{pr['number']} ({pr['url']}) — {regles.dire_refus(pr)}.")

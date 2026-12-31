@@ -1,11 +1,14 @@
 // Où passent les tests d'une PR : GitHub, cette machine, ou une machine associée (atboard/ci/lieux.py). Le choix du projet est dans les
 // réglages, celui d'une PR dans sa fiche ; et ce que GitHub a refusé de lancer se dit sur sa carte (atboard/pr/refus.py).
+import { poserAjustes } from './ajustes.js';
 import { $, busy, esc, fail, num, toast, unfail } from './base.js';
 import { branchByName, proprio } from './branches.js';
 import { D } from './etat.js';
+import { openSheet } from './fiche.js';
 import { attendre } from './parametres.js';
 import { PROJET } from './reglages.js';
 import { api, post, schedule } from './reseau.js';
+import { hhmm } from './textes.js';
 
 let lu = null; // les réglages, tels que le service vient de les dire
 const nomDe = (id) => (((D && D.tests) || {}).lieux || []).find((x) => x.id === id)?.nom || id;
@@ -16,8 +19,11 @@ export const refusDit = (p) => (p && p.refus ? `GitHub n'a pas lancé les tests 
 export function refusHtml(b) {
   const p = b.pr;
   if (!p || p.etat !== 'OPEN' || p.ci !== 'refusee') return '';
-  return `<div class="ask"><b>GitHub n'a pas lancé les tests</b>${esc(p.refus.raison)}. Le code n'y est pour rien.</div>`;
+  const ailleurs = reglable(p) ? D.tests.lieux.filter((x) => x.id !== 'github') : [];
+  return `<div class="ask"><b>GitHub n'a pas lancé les tests</b>${esc(p.refus.raison)}. Le code n'y est pour rien.</div>${ailleurs.length ? `<div class="actions">${
+    ailleurs.map((x) => bouton('lancer', p, x.id === 'ici' ? 'Les lancer sur cette machine' : `Les lancer sur ${x.nom}`, 'sec', ` data-lieu="${esc(x.id)}"`)).join('')}</div>` : ''}`;
 }
+const bouton = (geste, p, mot, cls = '', plus = '') => `<button class="btn ${cls}" data-tests="${geste}" data-pr="${num(p.numero)}" data-tete="${esc(p.tete)}"${plus}>${esc(mot)}</button>`;
 
 const choixHtml = (lieux, choisi, plus = '') => `<div class="seg rangees" role="group" aria-label="Où passent les tests">${lieux.map((x) =>
   `<button aria-pressed="${x.id === choisi}" data-tests="lieu" data-lieu="${esc(x.id)}"${plus}>${esc(x.nom)}</button>`).join('')}</div>`;
@@ -28,8 +34,23 @@ export const lieuHtml = (b) => (reglable(b.pr) ? `<section class="bloc" id="lieu
 
 function lieuCorps(b) {
   const p = b.pr, tests = D.tests;
-  return `<h4>Où passent ses tests</h4>${choixHtml(tests.lieux, p.tests.lieu, ` data-pr="${num(p.numero)}" data-nom="${esc(b.nom)}"`)}
+  return `<h4>Où passent ses tests</h4>${p.tests.lieu === 'github' ? '' : passageHtml(p)}${choixHtml(tests.lieux, p.tests.lieu, ` data-pr="${num(p.numero)}" data-nom="${esc(b.nom)}"`)}
     <p class="note">${p.tests.propre ? `Pour cette PR seulement ; le projet : ${esc(nomDe(tests.lieu))}.` : 'Comme le projet. Un autre choix ne vaudra que pour cette PR.'}</p>`;
+}
+
+// Le passage de cette version, là où elle doit passer : ce que l'outil en a constaté, jamais présenté comme un contrôle de GitHub.
+const DITS = { attend: ['wait', 'Ils attendent leur tour'], en_cours: ['acc', 'Ils tournent'], reussi: ['ok', 'Réussis'], echoue: ['ko', 'Échoués'], delai: ['ko', 'Trop longs, arrêtés'], arrete: ['wait', 'Arrêtés'], impossible: ['wait', "Ils n'ont pas tourné"] };
+const enRoute = (t) => t.etat === 'attend' || t.etat === 'en_cours';
+
+function etatHtml(t) {
+  const [cls, mot] = DITS[t.etat] || ['', 'Pas encore lancés sur cette version'], quand = enRoute(t) ? t.debut || t.demande : t.fin;
+  const suite = [t.dit, t.phase === 'preparation' && t.etat === 'en_cours' && 'préparation', quand && `${enRoute(t) ? 'depuis' : 'à'} ${hhmm(quand)}`, t.commande].filter(Boolean).join(' · ');
+  return `<span class="chip ${cls}">${mot}</span>${suite ? `<p class="note">${esc(suite)}</p>` : ''}`;
+}
+
+function passageHtml(p) {
+  const t = p.tests, geste = enRoute(t) ? bouton('arreter', p, 'Arrêter', 'sec') : bouton('lancer', p, t.etat ? 'Relancer' : 'Lancer les tests', t.etat === 'reussi' ? 'sec' : '');
+  return `${etatHtml(t)}<div class="actions">${geste}${t.debut ? bouton('journal', p, 'Journal', 'sec') : ''}</div>`;
 }
 
 const SOURCES = { page: 'Choisi ici', fichier: 'Fichier de réglages', defaut: 'Par défaut' };
@@ -39,7 +60,17 @@ function rendre() {
   if (!corps) return;
   corps.innerHTML = !lu ? attendre('Lecture des réglages') : `<section class="bloc"><h4>Où passent les tests de ${esc(PROJET)} <small>${SOURCES[lu.source] || ''}</small></h4>
     ${choixHtml(lu.lieux, lu.lieu)}
-    <p class="note">Vaut pour toutes ses PR ; la fiche d'une PR peut en choisir un autre, pour elle seule. Celle d'un fork reste toujours chez GitHub.</p></section>`;
+    <p class="note">Vaut pour toutes ses PR ; la fiche d'une PR peut en choisir un autre, pour elle seule. Celle d'un fork reste toujours chez GitHub.</p></section>
+    <section class="bloc"><h4>Ailleurs que chez GitHub</h4>${commandeHtml()}<div data-ajustes="tests"></div>
+    <p class="note">Ils tournent sur une copie propre du commit, à leur tour derrière les traitements lourds, avec ${esc(lu.memoire)} de mémoire au plus${lu.reseau ? '' : ', sans réseau'}. Leur code ne voit ni les jetons ni les fichiers d'Atboard.</p></section>`;
+  if (lu) poserAjustes(corps.querySelector('[data-ajustes]'), lu.ajustes);
+}
+
+const ligneHtml = (code) => `<div class="court"><code>${esc(code)}</code><button class="btn sec sm" data-copier="${esc(code)}">Copier</button></div>`;
+function commandeHtml() {
+  if (lu.commande) return `<div class="pas"><p>${lu.preparer ? `Après <code>${esc(lu.preparer)}</code>, la` : 'La'} commande qui les lance :</p><div class="court"><code>${esc(lu.commande)}</code></div></div>`;
+  if (lu.module) return '<p class="note">Un module du projet donne la commande qui les lance.</p>';
+  return `<div class="pas"><p>Il manque la commande qui les lance. À écrire dans ${lu.fichier ? `<code>${esc(lu.fichier)}</code>` : 'le fichier de réglages'}, puis relance l'installation :</p>${ligneHtml(lu.a_ecrire)}</div>`;
 }
 
 export async function montrerTests(el) {
@@ -65,5 +96,51 @@ async function choisir(btn) {
   schedule(2500); // le service finit de recalculer : plus tôt, il redirait l'ancien choix
 }
 
-const GESTES = { lieu: choisir };
+// Lancés, ils tournent sur la machine sans attendre la page : sa carte dit la suite.
+async function lancer(btn) {
+  const { pr, tete, lieu } = btn.dataset;
+  const r = await busy(btn, 'Départ', () => post('tests/lancer', { pr: Number(pr), tete, ...(lieu ? { lieu } : {}) }).catch(() => null));
+  if (!r || !r.ok) return fail(`Pas lancés : ${(r && r.body.erreur) || 'service injoignable'}`);
+  reprendre(Number(pr), r.body.tests);
+  toast(`Tests de la #${pr} : ils partent sur ${nomDe(r.body.tests.lieu).replace(/^C/, 'c')}`);
+  schedule(2500);
+}
+
+async function arreter(btn) {
+  const r = await busy(btn, 'Arrêt', () => post('tests/arreter', { tete: btn.dataset.tete }).catch(() => null));
+  if (!r || !r.ok) return fail(`Pas arrêtés : ${(r && r.body.erreur) || 'service injoignable'}`);
+  reprendre(Number(btn.dataset.pr), { etat: 'arrete', dit: 'arrêtés par le propriétaire' });
+  schedule(2500);
+}
+
+function reprendre(numero, tests) { // la fiche ouverte dit la suite sans attendre la prochaine lecture
+  const b = D.branches.find((x) => x.pr && x.pr.numero === numero);
+  if (!b) return;
+  b.pr.tests = { ...b.pr.tests, ...tests };
+  if ($('#lieu-pr')) $('#lieu-pr').innerHTML = lieuCorps(b);
+}
+
+const SUIVI = 3000; // ms entre deux lectures du journal d'un passage en route
+let relecture = null;
+
+function ouvrirJournal(btn) {
+  const { pr, tete } = btn.dataset;
+  openSheet(`<div class="kicker">${esc(tete.slice(0, 7))}</div><h3 id="sheet-title">Tests de la #${num(pr)}</h3>`, `<div id="journal-etat"></div><pre class="log" id="journal-tests">Lecture du journal</pre>`);
+  return lireJournal(tete);
+}
+
+async function lireJournal(tete) {
+  clearTimeout(relecture);
+  const r = await api(`tests/journal?tete=${encodeURIComponent(tete)}`).catch(() => null);
+  const el = $('#journal-tests');
+  if (!el) return;
+  if (!r || !r.ok) return fail(r && r.status === 404 ? "Ce passage n'est plus gardé" : 'Service injoignable');
+  const bas = el.scrollTop + el.clientHeight >= el.scrollHeight - 40;
+  $('#journal-etat').innerHTML = etatHtml(r.body.passage);
+  el.textContent = r.body.texte.trim() || "Rien d'écrit pour l'instant";
+  if (bas) el.scrollTop = el.scrollHeight; // il suit la fin, sauf si on remonte lire
+  if (enRoute(r.body.passage)) relecture = setTimeout(lireJournal, SUIVI, tete);
+}
+
+const GESTES = { lieu: choisir, lancer, arreter, journal: ouvrirJournal };
 export const gererTests = (el) => GESTES[el.dataset.tests](el);

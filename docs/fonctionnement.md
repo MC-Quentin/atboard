@@ -79,7 +79,8 @@ Deux précisions, parce qu'elles touchent à ton dépôt :
   jour s'il est réglé. Il fait partir la relecture que tu as demandée dans
   une unité passagère, `atboard-relecture-pr`, une à la fois, et ne l'attend pas. Il dit à l'agent,
   une fois, que la CI d'une PR validée a échoué. Il remet en brouillon une PR validée qu'un changement a touchée sans passer par le crochet
-  `pre-push`, et tient à jour celui que l'installation a posé.
+  `pre-push`, et tient à jour celui que l'installation a posé. Il lance, chacun dans son unité (`atboard-tests-<commit>`), les tests des PR prêtes que tu
+  fais passer ailleurs que chez GitHub ([tests.md](tests.md)).
 
 ### Trois minuteurs posés, pas activés
 
@@ -395,6 +396,7 @@ Presque tout est dans le dossier d'état, `/var/lib/atboard-taches/` :
 | `relecture/` | les relectures de chaque PR, leurs demandes, les points écartés, les relecteurs en pause |
 | `suivi.json` | où en était chaque PR au dernier tour du suivi |
 | `tests.json` | où passent les tests des PR, choisi dans la page : le lieu du projet, et celui des PR qui ont le leur |
+| `tests/` (0700) | les tests passés ailleurs que chez GitHub, un fichier par commit : le lieu, l'heure, la commande, l'issue ; et leur journal. Les 100 derniers |
 | `ci-refus.json` | pour chaque contrôle en échec, si GitHub l'a vraiment lancé, et sinon pourquoi (plus de minutes, paiement refusé) ; les 1000 derniers |
 | `validees.json` | le commit validé de chaque PR et ceux qui n'y ont rien changé, si son aperçu avait été ouvert, si l'agent a été averti d'un échec de sa CI |
 | `a_decider.json` | ce qui attend le propriétaire, tel que le sert `/traitements.json` ; jamais le texte d'une question |

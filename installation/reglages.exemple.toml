@@ -269,6 +269,12 @@ connecteur = "claude"
 [tests]
 # Où passent les tests d'une PR : « github », sa CI ; « ici », cette machine. La page le change aussi (« Réglages », « Tests »), et passe devant.
 #lieu = "github"
+# Ailleurs que chez GitHub, la commande qui les lance : ["npm", "test"]. Sans shell, sur une copie propre du commit, après `[worktree] preparer`,
+# à son tour derrière les traitements lourds. Vide : la page dit laquelle écrire. Un module du projet peut la donner aussi (docs/modules.md).
+#commande = []
+#memoire = "2G"               # leur mémoire au plus (une taille de systemd)
+#delai = 30                   # minutes ; au-delà, ils sont arrêtés. La page l'ajuste aussi
+#reseau = true                # faux : ni Internet, ni les services de cette machine ; la préparation n'y télécharge donc plus rien
 
 [worktree]
 # Les fichiers locaux du dépôt principal, jamais versionnés, reliés dans chaque worktree neuf : [".env"].

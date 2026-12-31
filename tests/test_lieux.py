@@ -5,9 +5,10 @@
 import os
 import tempfile
 import unittest
+from unittest import mock
 
-from atboard.ci import lieux
-from atboard.socle import commun, modules, reglages
+from atboard.ci import lieux, passages, passer
+from atboard.socle import commun, depot, modules, reglages
 from atboard.versions import cartes, tests as routes
 from tests import aides, test_page
 from tests.test_pr import regler
@@ -43,7 +44,7 @@ class Choix(AvecLieux):
         lieux.choisir(ICI)
         lieux.choisir_pr(7, GITHUB)
         self.assertEqual([lieux.de(aides.pr(number=n)) for n in (7, 8)], [GITHUB, ICI])
-        lieux.oublier_closes([8])
+        lieux.oublier_closes([7, 9])
         self.assertEqual((lieux.de(aides.pr(number=7)), commun.lire_json(reglages.TESTS)), (ICI, {"lieu": ICI, "prs": {}}))
         lieux.choisir_pr(8, ICI)
         lieux.choisir_pr(8, None)
@@ -77,6 +78,34 @@ class Routes(AvecLieux, test_page.AvecService):
         self.assertEqual([self.ask("GET", "tests/reglages", qui)[0] for qui in ("autre-admis-0123456789", "inconnu-0123456789", "proprietaire-0123456789")], [403, 401, 200])
         self.assertEqual([self.post("tests/lieu", {"lieu": ICI}, *x) for x in (("autre-admis-0123456789",), ("proprietaire-0123456789", reglages.APP_ORIGIN), ("proprietaire-0123456789", None))], [403] * 3)
         self.assertFalse(os.path.exists(reglages.TESTS))
+
+    def test_lancer_arreter_et_lire_le_journal(self):
+        vue = aides.pr(number=7, title="t", url="https://example.org/pr/7", headRefName="tache/tri")
+        regler(self, TESTS_COMMANDE=("make", "test"))
+        partis = []
+        for objet, nom, valeur in ((depot, "gh", lambda *a, **k: vue), (passer, "demarrer", lambda *a: partis.append(a)), (passer, "couper", lambda sha: None)):
+            patch = mock.patch.object(objet, nom, valeur)
+            patch.start()
+            self.addCleanup(patch.stop)
+        geste = {"pr": 7, "tete": aides.TETE}
+        self.assertEqual(self.post("tests/lancer", geste, "autre-admis-0123456789"), 403)
+        self.assertEqual([self.post("tests/lancer", x) for x in (geste, {**geste, "tete": "f" * 40, "lieu": ICI}, {**geste, "pr": "7"}, {**geste, "lieu": "ailleurs"})], [400] * 4)
+        self.assertEqual((partis, lieux.propre(7)), ([], False))  # ses tests passent chez GitHub, et rien d'autre n'a changé
+        self.assertEqual((self.post("tests/lancer", {**geste, "lieu": ICI}), len(partis), lieux.de(vue)), (200, 1, ICI))
+        self.assertEqual(self.post("tests/lancer", geste), 400)  # ils sont déjà partis
+        with open(passages.journal(aides.TETE), "w", encoding="utf-8") as f:
+            f.write("ligne\n")
+        self.assertEqual(self.ask("GET", f"tests/journal?tete={aides.TETE}", "autre-admis-0123456789")[0], 403)
+        code, vu = self.ask("GET", f"tests/journal?tete={aides.TETE}")
+        self.assertEqual((code, vu["texte"], vu["passage"]["etat"]), (200, "ligne\n", "attend"))
+        self.assertEqual([self.ask("GET", f"tests/journal?tete={x}")[0] for x in ("f" * 40, "..%2F..%2Fetc%2Fpasswd", "")], [404] * 3)
+        self.assertEqual([self.post("tests/arreter", {"tete": x}) for x in (aides.TETE, aides.TETE, None)], [200, 400, 400])
+
+    def test_sans_commande_la_page_dit_laquelle_ecrire(self):
+        self.assertIn("[tests]\ncommande = [", self.ask("GET", "tests/reglages")[1]["a_ecrire"])
+        regler(self, TESTS_COMMANDE=("make", "test"))
+        vu = self.ask("GET", "tests/reglages")[1]
+        self.assertEqual((vu["a_ecrire"], vu["commande"], [x["cle"] for x in vu["ajustes"]]), (None, "make test", ["tests.delai"]))
 
     def test_le_choix_se_fait_et_se_relit(self):
         self.assertEqual([self.post("tests/lieu", x) for x in ({"lieu": ICI}, {"pr": 7, "lieu": GITHUB}, {"lieu": "x"}, {"pr": "7", "lieu": ICI}, [])], [200, 200, 400, 400, 400])

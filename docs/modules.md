@@ -118,7 +118,7 @@ La fonction reçoit la liste de ce qui suit le nom de la commande et rend un cod
 
 ### Un point de branchement : `modules.brancher(point, fonction)`
 
-Sept points existent. Un autre nom lève `ValueError`.
+Huit points existent. Un autre nom lève `ValueError`.
 
 | Point | La fonction reçoit | Quand, et dans quel programme |
 | --- | --- | --- |
@@ -129,12 +129,13 @@ Sept points existent. Un autre nom lève `ValueError`.
 | `"menage"` | `()` | à la fin de `atboard menage --oui`, chaque nuit |
 | `"brief"` | `(moment, depuis)` | le point du matin et le bilan du soir se préparent, pour Discord |
 | `"impact"` | `(commit, fichiers)` | le service de la page calcule ce que touche une PR, une fois par version |
+| `"tests"` | `(commit, fichiers)` | les tests d'une PR vont passer ailleurs que chez GitHub, dans l'unité qui les lance |
 
 Ce qu'il faut savoir de chacun :
 
 - **`donnees`** reçoit l'objet entier que la page lira, avec les clés de l'outil : `genere`, `github`, `depot`,
   `main`, `branches`, `passees`, `commits`, `fusions`, `agents`. La fonction y ajoute les siennes. Le service pose
-  ensuite `livraison`, `apercu`, `moi`, `modeles`, `outil` et `page`, et `finies` au même point que toi : ne prends pas ces noms. Ce que tu ajoutes doit se dire en
+  ensuite `livraison`, `apercu`, `moi`, `modeles`, `outil` et `page`, `finies` et `tests` au même point que toi : ne prends pas ces noms. Ce que tu ajoutes doit se dire en
   JSON : une clé ajoutée qui ne s'y écrit pas est écartée, et le journal du service la nomme. Si tu changes une clé
   de l'outil en quelque chose qui ne s'écrit pas, les données ne se renouvellent plus et la page garde les
   dernières. Et tout cela va à **toute session admise**, pas au seul propriétaire : rien de secret.
@@ -147,8 +148,25 @@ Ce qu'il faut savoir de chacun :
   gardait pour elle.
 - **`menage`** : pour ce que le module garde de son côté et que rien d'autre ne retirerait. Il n'est pas appelé par
   un ménage à blanc (`atboard menage` sans `--oui`).
-- **`brief`** et **`impact`** sont les seuls dont le **retour** compte : les lignes que ton projet veut dire à son propriétaire, et les noms et
-  les liens de ses composants.
+- **`brief`**, **`impact`** et **`tests`** sont les seuls dont le **retour** compte : les lignes que ton projet veut dire à son propriétaire, les noms et
+  les liens de ses composants, la commande qui lance ses tests.
+
+#### Choisir la commande qui teste une PR ailleurs que chez GitHub
+
+Une commande fixe s'écrit dans `[tests] commande` : rien d'autre à faire. Un module sert quand elle dépend de ce que la PR change, ou pour dire le
+niveau de risque, si le projet l'attend (`[pr] risque_etiquete`) :
+
+```python
+def tests(commit, fichiers):
+    """`fichiers` : ceux que la PR change, ou None si on ne le sait pas. Tout est facultatif dans la réponse."""
+    api = fichiers is None or any(f.startswith("api/") for f in fichiers)
+    return {"commande": ["npm", "run", "test:tout" if api else "test:site"], "preparer": ["npm", "ci"], "risque": "eleve" if api else "faible"}
+
+modules.brancher("tests", tests)
+```
+
+La fonction tourne dans l'outil, avec ses droits : elle choisit la commande, elle ne lance rien de la PR. `commande` et `preparer` sont des listes,
+sans shell ; absentes, ce sont `[tests] commande` et `[worktree] preparer`. Où et comment elles tournent : [tests.md](tests.md).
 
 #### Nommer ses composants, et dire les liens qu'aucun import ne montre
 
