@@ -500,8 +500,8 @@ class DansLaPage(unittest.TestCase):
         self.assertEqual(vu, {"raison": "Mise à jour ratée : la page ne répond pas ; l'ancienne version est toujours en service", "bouton": "Réessayer", "relue": 0})
 
     def test_seule_le_volet_dit_ce_qui_va_se_passer(self):
-        self.assertEqual(self.voir("seule"), ["Elle s'installe seule dans le quart d'heure", "Nouvel essai sans toi demain", "La page redémarre, puis se recharge sur cette version",
-                                              "Elle s'installera seule une fois les changements du projet installés", "Elle se prépare seule dans le quart d'heure"])  # fmt: skip
+        self.assertEqual(self.voir("seule"), ["Elle s'installe seule d'ici quelques minutes", "Nouvel essai sans toi demain", "La page redémarre, puis se recharge sur cette version",
+                                              "Elle s'installera seule une fois les changements du projet installés", "Elle se prépare seule d'ici quelques minutes"])  # fmt: skip
 
     def test_ailleurs_que_sur_la_page_installee_rien_ne_se_met_a_jour(self):
         self.assertEqual(self.voir("fixee"), {"note": "La version est fixée par le dépôt du projet : c'est là qu'elle se change.", "boutons": [], "services": 2})

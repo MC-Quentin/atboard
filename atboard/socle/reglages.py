@@ -507,6 +507,8 @@ def verrou_de(contenu):
 
 
 VERROU = os.environ.get("HEAVY_LOCK", verrou_de(_C))
+# Une mise à jour de l'outil à la fois sur la machine. Dans /run, à root seul : /run/lock est à tous, et n'importe qui l'y retiendrait.
+VERROU_MISE_A_JOUR = "/run/atboard-mise-a-jour.lock"
 # Qui le tient : « pid<TAB>heure UTC<TAB>tâche ».
 DETENTEUR = os.path.splitext(VERROU)[0] + ".holder"
 

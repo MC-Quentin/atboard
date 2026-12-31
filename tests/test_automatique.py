@@ -83,13 +83,46 @@ class Seule(test_nouveaute.Avec):
             automatique.demarrer()
             fil.assert_called_once_with(target=automatique._veiller, daemon=True)
 
-    def test_un_regard_qui_rate_n_arrete_pas_les_suivants(self):
+    def veiller(self, *minutes):
+        """Ce que fait la veille à chaque minute : (l'étiquette a changé, ce que rend le tour). Rend les minutes où elle a vraiment regardé."""
         class Assez(BaseException):
             pass
 
-        dits, tours = [], mock.Mock(side_effect=[RuntimeError("x"), None])
-        self.remplacer(commun, dire=dits.append)
-        with mock.patch.object(automatique, "tour", tours), mock.patch.object(automatique.time, "sleep", side_effect=[None, None, Assez]) as pauses:
+        heure, regards = [0], []
+        reveil = mock.Mock(wraps=automatique._reveil)
+
+        def attendre(delai):
+            self.assertEqual(delai, automatique.VEILLE)
+            heure[0] += 1
+            if heure[0] == len(minutes):
+                raise Assez
+
+        def tour():
+            regards.append(heure[0])
+            if isinstance(minutes[heure[0]][1], Exception):
+                raise minutes[heure[0]][1]
+
+        reveil.wait = attendre
+        self.addCleanup(automatique._reveil.clear)
+        self.remplacer(automatique, _reveil=reveil, tour=tour)
+        self.remplacer(nouveaute, a_change=lambda: minutes[heure[0]][0])
+        with mock.patch.object(automatique.time, "sleep") as depart, mock.patch.object(automatique.time, "monotonic", lambda: 5000 + heure[0] * automatique.VEILLE):
             self.assertRaises(Assez, automatique._veiller)
-        self.assertEqual((tours.call_count, dits), (2, ["mise à jour automatique : RuntimeError"]))
-        self.assertEqual([x.args[0] for x in pauses.call_args_list], [automatique.DEPART, automatique.RYTHME, automatique.RYTHME])
+        depart.assert_called_once_with(automatique.DEPART)  # rien avant que la page soit debout
+        return regards
+
+    def test_elle_ne_regarde_vraiment_que_si_quelque_chose_a_change_ou_au_quart_d_heure(self):
+        rien = (False, None)
+        self.assertEqual(self.veiller(rien, rien, (True, None), *[rien] * 16), [0, 2, 17])
+
+    def test_un_regard_qui_rate_n_arrete_pas_les_suivants(self):
+        dits = []
+        self.remplacer(commun, dire=dits.append)
+        self.assertEqual((self.veiller((True, RuntimeError("x")), (True, None)), dits), ([0, 1], ["mise à jour automatique : RuntimeError"]))
+
+    def test_publiee_d_ici_son_tour_vient_tout_de_suite_et_une_fois(self):
+        self.addCleanup(automatique._reveil.clear)
+        automatique.reveiller()
+        self.assertTrue(automatique._reveil.wait(0))  # l'attente en cours s'arrête là
+        self.assertEqual(self.veiller((False, None), (False, None)), [0])
+        self.assertFalse(automatique._reveil.is_set())

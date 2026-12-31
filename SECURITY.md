@@ -52,7 +52,7 @@ Ces points sont voulus, et dits dans la documentation. Ils restent des limites �
   cela, une page ne dit rien d'un projet qui a sa propre adresse, même avec une session.
 - **« Mettre à jour » exécute en root le code du dépôt de l'outil**, à l'étiquette de la version choisie, comme le ferait
   `git pull` puis `./install.sh`. Qui peut pousser dans ce dépôt peut donc publier ce que tu installeras. Avec
-  `[outil] automatique = true` (éteint par défaut), ce code s'exécute dans le quart d'heure, sans geste ni relecture de ta part.
+  `[outil] automatique = true` (éteint par défaut), ce code s'exécute une minute environ après sa publication, sans geste ni relecture de ta part.
 - **Un module du projet** tourne avec les droits de l'outil : c'est du code que le propriétaire a choisi de brancher.
 - **Une page mesurée par le Lab peut mentir sur ses propres chiffres** : c'est elle qui se mesure, et la sonde tourne dans la même page que
   son code. Elle ne peut fausser que son relevé, qui dit si c'était un aperçu et de quel commit, d'après nginx.

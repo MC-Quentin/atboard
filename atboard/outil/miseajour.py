@@ -10,6 +10,9 @@ dans un dossier neuf qui disparaît ensuite. Le clone d'où l'on a installé la 
 sur une branche, il ne change pas ce qui s'installe. `install.sh` est tout ou rien : un échec laisse la version d'avant en service. Il ne
 touche pas à la configuration de nginx, que seul `--nginx` pose, à la main.
 
+Une seule à la fois sur la machine : ses installations voient la même version à la même minute, et partagent la tranche des agents, la mémoire
+et le processeur. La suivante attend son tour, déjà « en cours » pour sa page.
+
 Un projet qui a SON installateur (`[outil] installer`) le garde : il reçoit cette version dans ATBOARD_SOURCE, et pose ce qui est à lui."""
 
 import argparse
@@ -96,7 +99,8 @@ def cmd_mettre_a_jour(argv):
         with GESTE.tenir():
             GESTE.noter("en_cours", version)
             try:
-                mettre_a_jour(version)
+                with commun.verrou(*os.path.split(reglages.VERROU_MISE_A_JOUR)):
+                    mettre_a_jour(version)
             except (Rate, OSError, subprocess.SubprocessError) as exc:
                 raison = str(exc) if isinstance(exc, Rate) else f"{type(exc).__name__}"
                 GESTE.noter("echec", version, raison)

@@ -15,7 +15,7 @@ from atboard.livraison import contenu
 from atboard.outil import nouveaute
 from atboard.relecture import passe
 from atboard.socle import depot, reglages
-from atboard.versions import gardees
+from atboard.versions import automatique, gardees
 
 NIVEAUX = ("corrective", "classique", "principale")
 GARDE, TESTS = 300, 30  # s entre deux demandes à GitHub ; tant que les tests de main tournent
@@ -72,11 +72,14 @@ def oublier():
 def publier(data):
     """(le numéro publié, None), ou (None, pourquoi pas). Dans les deux cas, ce que la page montrait se relit."""
     try:
-        return _publier(data)
+        numero, err = _publier(data)
     finally:
         oublier()
         nouveaute.oublier()  # si c'est une version de l'outil : ses réglages la voient tout de suite
         gardees.expire_payload()
+    if numero and depot.nom_github().lower() == nouveaute.chez().lower():
+        automatique.reveiller()  # et elle s'installe ici sans attendre, si c'est réglé
+    return numero, err
 
 
 def _publier(data):
