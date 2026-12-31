@@ -19,7 +19,7 @@ class Livraison(unittest.TestCase):
     def test_choisir_puis_preparer(self):
         vu = self.jouer("choix")
         dix7, notes, dix4, sans, douze = "Connexion par clé de sécurité", "<b>le brouillon</b> ne se perd plus", "Enregistrer ses filtres", "2 commits sans PR", "Filtres par étiquette"
-        self.assertEqual(vu["entree"], ["Livraison 5", "Livraison, 5 éléments en attente"])
+        self.assertEqual(vu["entree"], ["Mise à jour · 5 changements", "Mise à jour possible : 5 changements de plus qu'en production"])
         groupes, pied, injecte = vu["tout"]
         self.assertEqual((groupes["Part dans cette mise à jour"], groupes["Restera à livrer"], pied, injecte), ([dix7, notes, dix4, sans, douze], [], ["Continuer avec tout (5)"], False))
         self.assertEqual(groupes["À fusionner d'abord"], ["Tri par colonne"])
@@ -28,7 +28,7 @@ class Livraison(unittest.TestCase):
         self.assertEqual(vu["ecartes"], [[dix4, douze], ["Continuer avec 3 sur 5"]])
         titre, groupes, haut, suite, pied = vu["recap"]
         self.assertEqual((titre, groupes["Part"], groupes["Restera à livrer"]), ("Préparer la mise à jour ?", [f"#17{dix7}", f"#15{notes}", sans], [f"#14{dix4}", f"#12{douze}"]))
-        self.assertEqual((haut, pied), (f"Risque élevé : #17 {dix7}", ["Modifier", "Donner mon accord et préparer la mise à jour"]))
+        self.assertEqual((haut, pied), (f"Risque élevé : #17 {dix7}", ["Donner mon accord et préparer la mise à jour"]))
         self.assertIn("Rien ne part en production à ce geste.", suite)
         self.assertEqual(vu["envoi"], ["livraison-preparer", {"choix": ["sans", "pr:15", "pr:17"], "marque": "m1", "commit": "d" * 40, "t": 1000, "accord": True}])
         self.assertEqual(vu["fin"][:2], ["Mise à jour préparée", ["Commitddddddd", "Brancherelease/2026-12-19-ddddddd"]])
@@ -41,13 +41,13 @@ class Livraison(unittest.TestCase):
 
     def test_un_contenu_inconnu_se_dit_et_ne_liste_rien(self):
         vu = self.jouer("inconnu")
-        self.assertEqual((vu["entree"], vu["cases"], vu["pied"]), (["Livraison", "Livraison, contenu de la production inconnu"], 0, ["Continuer avec tout main"]))
+        self.assertEqual((vu["entree"], vu["cases"], vu["pied"]), (["Livraison · contenu inconnu", "Livraison, contenu de la production inconnu"], 0, ["Continuer avec tout main"]))
         self.assertTrue(vu["alerte"].startswith("Contenu inconnu"))
         self.assertEqual((vu["envoi"][1]["choix"], vu["envoi"][1]["commit"]), ([], "a" * 40))
 
     def test_un_module_qui_bascule_le_dit_sur_le_bouton(self):
         vu = self.jouer("bascule")
-        self.assertEqual((vu["titre"], vu["pied"]), ("Mettre en production ?", ["Modifier", "Donner mon accord et mettre en production"]))
+        self.assertEqual((vu["titre"], vu["pied"]), ("Mettre en production ?", ["Donner mon accord et mettre en production"]))
         self.assertIn("Sera retiré de la production : Urgence. main ne le contient pas.", vu["alertes"])
         self.assertIn("C'est ton accord.", vu["suite"])
 
@@ -70,9 +70,9 @@ class Livraison(unittest.TestCase):
 
     def test_l_accord_se_donne_sur_la_page_apres_avoir_relu_les_controles(self):
         vu = self.jouer("accord")
-        self.assertEqual(vu["entree"], ["Livraison ton accord", "Livraison, attend ton accord"])
+        self.assertEqual(vu["entree"], ["Livraison · ton accord", "Livraison, attend ton accord"])
         self.assertEqual(vu["op"][1], ["Mettre en production"])
-        self.assertEqual(vu["relu"], ["Mettre en production ?", ["testsconstaté par le projetRéussi", "taille+12 %Échoué", "Ton essaipas fait : #12Pas fait"], "1 contrôle en échec.", ["Retour", "Donner mon accord et mettre en production"]])
+        self.assertEqual(vu["relu"], ["Mettre en production ?", ["testsconstaté par le projetRéussi", "taille+12 %Échoué", "Ton essaipas fait : #12Pas fait"], "1 contrôle en échec.", ["Donner mon accord et mettre en production"]])
         self.assertEqual((vu["envoi"][1], vu["apres"]), ({"id": "x-1", "maj": 900, "t": 1000, "accord": True}, ["En cours", []]))
 
     def test_deux_dires_qui_se_contredisent_ne_donnent_aucune_liste(self):
@@ -95,7 +95,7 @@ class Livraison(unittest.TestCase):
         self.assertEqual(dites, ["", "livraison", "livraison : #1, #2, #3, #4, 2 PR de plus et 1 commit sans PR"])
 
     def test_l_entree_n_est_qu_au_proprietaire_et_qu_avec_des_livraisons(self):
-        self.assertEqual(self.jouer("autre"), [True, True])
+        self.assertEqual(self.jouer("autre"), [False, False])
 
 
 if __name__ == "__main__":

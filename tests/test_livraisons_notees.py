@@ -252,6 +252,19 @@ class Suivre(test_livraison.Preparation):
         self.assertEqual((self.lancees, len(self.branches())), ([], 1))
         self.assertIn("ne se lit pas", livrer.constater()["illisible"])
 
+    def test_un_fichier_du_projet_qui_s_appelle_livraisons_json_ne_compte_pas(self):
+        """Un module du projet écrit dans le même dossier d'état : son fichier n'est ni lu, ni changé, ni signalé."""
+        dits, siens = [], {f"{reglages.STATE}/livraisons.json": '[{"version": "1.0"}]', f"{reglages.STATE}/livraisons-anciennes.jsonl": "du projet\n"}
+        for chemin, texte in siens.items():
+            commun.ecrire(chemin, texte)
+        self.assertEqual((registre.toutes(), livrer.constater()["illisible"]), ([], None))
+        with mock.patch.object(registre, "GARDEES", 1), mock.patch.object(commun, "dire", dits.append):
+            registre.ouvrir({"commit": self.un, "vu": 1, "tout": True, "main": self.direct, "marque": "m", "part": [], "production": [{"composant": "site", "version": "1.0.0", "date": 1, "livre": self.livre}]})
+            livrer.preparer(self.demande("pr:1"))
+        self.assertEqual((len(registre.toutes()), livrer.constater()["illisible"], {c: commun.lire(c) for c in siens}), (1, None, siens))
+        self.assertEqual(sorted(os.listdir(os.path.dirname(reglages.LIVRAISONS))), [".livraisons", "livraisons-anciennes.jsonl", "livraisons.json"])
+        self.assertFalse([dit for dit in dits if "ne se lit pas" in dit])
+
     def test_sans_agent_le_module_prepare_la_page_accorde_le_module_bascule(self):
         recus, module = [], mock.Mock()
         module.preparer = lambda x: recus.append(x) or "Construction lancée"

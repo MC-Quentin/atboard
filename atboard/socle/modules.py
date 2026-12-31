@@ -30,6 +30,8 @@ démarrage de chaque programme de l'outil, il a une fonction `brancher()` qui d�
                                                 handler.send(code, corps) (versions/service.py)
     modules.declarer("apercu")                  ce que le projet sait faire en plus, et que la page montre alors : « apercu »
                                                 (servir un commit à l'essai), « captures » (des images avant/après)
+                                                `gratuit=True` : rien de payant ni de limité ne s'y emploie, l'outil peut donc s'en
+                                                servir sans qu'on le demande ; `modules.apercus` le prend aussi. Sans lui, jamais
     modules.apercus("mon_module.apercu:preparer", "mon_module.apercu:ranger")
                                                 le projet sait servir PLUSIEURS commits à la fois : déclare « apercu », et dit la
                                                 fonction qui en prépare un, preparer(sha, adresse), et celle, facultative, qui range
@@ -68,6 +70,7 @@ _routes = []  # (méthode, adresse, fonction, origine)
 ORIGINES = ("page", "app")
 _capacites = set()
 CAPACITES = ("apercu", "captures")
+_gratuites = set()  # celles que leur module déclare sans rien de payant ni de limité : l'outil peut s'en servir sans qu'on le demande
 _apercus = []  # (préparer, ranger), des chemins « module:fonction » ; vide : aucun module n'en sert plusieurs
 _livraison = []  # (« module:fonction », bascule) ; vide : la page lance une tâche d'agent
 _lectures = {}  # connecteur déclaré → « module:fonction »
@@ -86,21 +89,30 @@ def brancher(point, fonction):
     _branches[point].append(fonction)
 
 
-def declarer(capacite):
+def declarer(capacite, gratuit=False):
     if capacite not in CAPACITES:
         raise ValueError(f"capacité inconnue : {capacite}")
     _capacites.add(capacite)
+    if gratuit is True:
+        _gratuites.add(capacite)
 
 
-def apercus(preparer, eteindre=""):
+def apercus(preparer, eteindre="", gratuit=False):
     _apercus[:] = [(preparer, eteindre)]
-    declarer("apercu")
+    _gratuites.discard("apercu")  # la déclaration vaut pour cette façon de préparer, pas pour celle d'un autre module
+    declarer("apercu", gratuit)
 
 
 def plusieurs_apercus():
     """(préparer, ranger) du module qui sert plusieurs aperçus à la fois, ou None : aucun, ou un seul commit à la fois."""
     charger()
     return _apercus[0] if _apercus else None
+
+
+def gratuite(capacite):
+    """Son module déclare-t-il qu'elle ne passe par aucun service payant ou limité ? L'outil ne peut pas le deviner : rien de dit vaut non."""
+    charger()
+    return capacite in _gratuites
 
 
 def livraison(preparer, bascule=False, basculer=""):

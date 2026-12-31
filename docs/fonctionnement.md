@@ -63,7 +63,7 @@ tournent en root.
 | Minuteur | Rythme | Ce qu'il lance |
 | --- | --- | --- |
 | `atboard-sync-main.timer` | 2 min | `atboard sync-main` : l'arbre principal du projet suit `origin/main` |
-| `atboard-suivi-pr.timer` | 3 min | le suivi des PR : leurs événements, une relecture demandée, les fermetures, la mise en veille, le rangement d'une livraison réussie |
+| `atboard-suivi-pr.timer` | 3 min | le suivi des PR : leurs événements, une relecture demandée, les fermetures, la mise en veille, l'archivage d'une question répondue, le rangement d'une livraison réussie, un aperçu préparé d'avance |
 | `atboard-jetons.timer` | 2 min | `atboard jetons` : ce que chaque compte et chaque tâche ont consommé ; puis les seuils de dépense d'une tâche, et le quota des comptes au travail |
 | `atboard-menage.timer` | 04:30, ou `[horaires] menage` | `atboard menage --oui` : retire les worktrees devenus inutiles |
 
@@ -136,6 +136,12 @@ où elle en est. `atboard apercu` seul les liste, `atboard apercu stop <version>
 - **Le conseil** (« regarde l'aperçu ») porte sur le commit exact : ouvrir une version voisine, ou une plus ancienne de la même branche, ne
   l'éteint pas. Un aperçu ouvert par un agent non plus : seule compte l'ouverture par le propriétaire, depuis la page. Rien ne l'exige.
 - **Ouvrir et fermer depuis la page** restent au propriétaire, sauf `[acces] role` réglé autrement.
+- **D'avance.** À chaque tour, le suivi des PR peut en préparer un, et un seul (`atboard apercu-seul --oui`, `atboard/taches/apercus_seuls.py`) : celui
+  d'une PR que son agent a finie et qui change ce qui se voit, si la machine est calme, sans traitement lourd ni autre préparation, et s'il
+  reste une place. Chaque version n'y a droit qu'une fois, retenue dans `apercus-seuls.json` : échouée, fermée ou évincée, elle ne revient pas
+  seule. Il cède sa place à toute demande, tant que personne ne l'a demandé ni ouvert, et s'éteint quand sa PR avance ou se termine. La page ne
+  prévient pas : le bouton « Voir » dit « prête ». Rien ne part tant que le module du
+  projet n'a pas déclaré qu'il ne passe par aucun service payant ou limité (`gratuit`, [modules.md](modules.md)). `[apercu] seul` l'éteint.
 
 ### Plusieurs projets
 
@@ -180,9 +186,23 @@ le sien. Un dépôt dont `.claude` est un lien versionné vers le reste de la ma
 page à l'essai. Les comptes ajoutés dans la page (`comptes.json`) valent pour tous ses projets ; celui qui la quitte pour sa propre adresse
 en emporte une copie.
 
-### La page, une grille de widgets
+### La page, cinq vues et un chemin
 
-Tout ce que la page montre hors des fiches tient dans des widgets, rangés par `page/js/grille.js` et `page/styles/grille.css`.
+Tout ce que la page montre hors des fenêtres tient dans des widgets, et chaque widget est dans une vue, une seule : `accueil`, `travaux`, `projet`,
+`versions` ou `plus` (`page/js/vues.js`). Une vue sans rien à montrer n'a pas son onglet : un compte qui ne fait que lire n'a ni « Accueil » ni
+« Projet ».
+
+- **Une étape de l'historique du navigateur par vue et par fenêtre** (`page/js/parcours.js`). Une fenêtre s'ouvre par `aller(montrer, adresse)` :
+  `montrer` la dessine, et la redessine au retour, avec ce qui est vrai à ce moment-là. S'il rend `false`, il n'y a plus rien à montrer, et
+  l'étape se saute. Un autre volet de la même fenêtre passe par `remplacer`.
+- **La hauteur** se note en quittant une étape et se rend en y revenant : celle de la page, d'une liste qui défile dans sa case, et de la fenêtre.
+- **Les adresses** sont dans `FENETRES` (`page/js/adresse.js`). Une adresse ouvre et n'agit jamais ; hors `#ouvrir=`, au propriétaire seul. Un
+  fragment n'arrive à aucun serveur.
+- **La croix** ferme tout le chemin et rend la vue ; « Retour » ne remonte que d'une étape.
+
+### Les vues, des grilles de widgets
+
+Les widgets sont rangés par `page/js/grille.js` et `page/styles/grille.css`.
 
 | Écran | Largeur | Colonnes |
 | --- | --- | --- |
@@ -190,26 +210,26 @@ Tout ce que la page montre hors des fiches tient dans des widgets, rangés par `
 | tablette | de 640 à 1023 px | 8 |
 | ordinateur | 1024 px et plus | 12 |
 
-- Une taille est un nombre de colonnes : petit 1, moyen 2, grand 4, très grand 8, toute la largeur 12. La hauteur est celle du contenu, arrondie à un nombre
+- Une taille est un nombre de colonnes : grand 4, très grand 8, toute la largeur 12. La hauteur est celle du contenu, arrondie à un nombre
   entier de lignes ; sur un téléphone, elle reste celle du contenu.
-- Sur un ordinateur, deux listes défilent dans leur case, qui s'arrête au bas de l'écran : les tâches et l'historique. Elles se
-  placent sous tout le reste et commencent à la même hauteur (`placer`, `aligner`). Ailleurs, la page défile.
+- Sur un ordinateur, l'historique défile dans sa case, qui s'arrête au bas de l'écran et se place sous tout le reste (`placer`). Ailleurs, la
+  page défile.
 - L'arbre est dans l'historique, sur tous les écrans : une colonne (`#arbre`) devant la marge gauche des lignes, aux mêmes hauteurs,
   seule à glisser de côté. Sa largeur est celle du dessin, bornée par `cadrer` (`page/js/arbre.js`) : sur un ordinateur, un bloc de
   quatre colonnes, tant que la liste garde 320 px.
 - L'accueil, `accueil` (`page/js/accueil.js`), est le premier : cinq réponses, une ligne chacune, au propriétaire seul. Il ne juge rien : ses règles sont
-  celles des cartes (`page/js/branches.js`) et du service. Un rangement déjà gardé le reçoit en tête.
+  celles des cartes (`page/js/branches.js`) et du service.
 - La bande des visualisations est un seul widget, `bandeau` (`page/js/bandeau.js`, `page/styles/bandeau.css`) : ses tuiles défilent de côté, et la
   dernière case, « + », en ajoute. Elle prend toujours deux lignes de la grille. Ce qu'une tuile déroule s'ouvre sous sa rangée, sur
   toute la largeur, et pousse la suite vers le bas. Sans les données, elle ne montre que la machine.
 - Le rangement choisi reste dans le navigateur ; le service n'en sait rien. Une entrée qui n'existe plus est écartée à la lecture
-  (`planDe`). S'il date d'une version où l'arbre avait sa case, l'historique y prend ce que les tâches laissent de la largeur.
+  (`planDe`). Celui d'avant les vues, quand tout était sur une page, ne se lit plus.
 
 Ajouter un widget à l'outil :
 
 1. dans `page/index.html`, sa `<section class="widget" data-widget="…" aria-label="…">` avec un `<div class="corps">`, au rang
    qu'il prend d'origine (`plein` en plus, si sa case est une seule carte) ;
-2. dans `page/js/grille.js`, sa ligne dans `WIDGETS`, au même rang : son nom, ses tailles, celle d'origine sur chaque écran ;
+2. dans `page/js/grille.js`, sa ligne dans `WIDGETS`, au même rang : son nom, ses tailles, celle d'origine sur chaque écran, et sa vue ;
 3. ce qui écrit dans son `.corps`. Vide, sa case disparaît.
 
 Son contenu se règle sur la largeur de sa case (`@container widget (…)`), jamais sur celle de l'écran : le même widget est petit
@@ -224,7 +244,7 @@ La charge vient du service de la machine, qui note le processeur et la mémoire 
 
 ### La mémoire du projet
 
-La vue « Mémoire » lit les notes Markdown de la branche principale, telle que GitHub l'a (`atboard/memoire/`), et y pose ce que le propriétaire
+La fenêtre « Mémoire » lit les notes Markdown de la branche principale, telle que GitHub l'a (`atboard/memoire/`), et y pose ce que le propriétaire
 confirme.
 
 - **Tout vient de git, rien du disque.** Le service demande la liste des fichiers du commit, puis leur contenu par numéro d'objet. Un chemin reçu
@@ -257,8 +277,9 @@ terminé (« done », « terminé », « livré »…), caduc (« caduc », « o
 `atboard/impact/` part des fichiers changés et remonte vers ceux qui les utilisent, de proche en proche, dans la version de la PR. Il ne fait que
 lire, et seulement git, comme la mémoire du projet : ni le disque, ni le réseau, ni rien d'exécuté.
 
-- **Un composant** est un paquet (le dossier d'un `package.json`, `pyproject.toml`, `Cargo.toml`, `go.mod`…), sinon un dossier de premier niveau.
-  Un manifeste à la racine ne découpe rien. Un module du projet peut les nommer autrement ([modules.md](modules.md)).
+- **Un composant** est un paquet (le dossier d'un `package.json`, `pyproject.toml`, `Cargo.toml`, `go.mod`…), sinon un dossier : là où
+  aucun paquet ne découpe, le premier étage où le code se partage entre plusieurs (`src/app/ventes`, `src/app/stock`), et le dossier de premier
+  niveau s'il ne se partage pas, s'il est de test, ou s'il en ferait plus de quarante. Un manifeste à la racine ne découpe rien. Un module du projet peut les nommer autrement ([modules.md](modules.md)).
 - **Lu** : un import de Python, JavaScript, TypeScript, Vue, Svelte ou Rust qui mène à un fichier du dépôt, `paths` d'un `tsconfig.json` et entrées
   d'un `package.json` compris. **Supposé** : un paquet dont l'entrée se construit, un nom trouvé à un seul endroit, un manifeste qui dit
   dépendre d'un autre paquet sans import lu. Un composant est « supposé » quand aucun chemin de liens lus n'y mène, et le détail dit pourquoi.
@@ -333,7 +354,7 @@ propriétaire, le registre des livraisons.
 
 - `atboard/contexte/constats.py` y ajoute ce que la fiche de contexte a gardé : ses tests en nombres, jamais ses mots.
 - `atboard/livraison/controles.py` réunit les contrôles notés d'une livraison et ceux des PR qu'elle porte, une ligne par contrôle, à son pire
-  état. Une tâche finie garde la liste de sa PR (`contextes/<tâche>/`) : la livraison la relit telle qu'elle était à la fusion.
+  état. Une tâche finie garde la liste de sa PR (`atboard-etat/contextes/<tâche>/`) : la livraison la relit telle qu'elle était à la fusion.
 - Un contrôle sans objet n'y est pas : aucune remarque, pas de ligne « Corrections ».
 - `reserve` est le manque en trois mots. Les cartes, l'accueil et Discord ne montrent que cela ; les fenêtres montrent la liste entière.
 
@@ -359,9 +380,31 @@ session ouverte depuis l'app Claude.
 
 Un bloc vide n'y est pas. La fiche ne coûte que les phrases qu'un agent y note : rien n'est résumé par un autre modèle.
 
-Ce qui s'est dit se copie, à mesure, des journaux de tous les comptes vers `contextes/<tâche>/echanges.jsonl` : quand un autre agent prend la
+Ce qui s'est dit se copie, à mesure, des journaux de tous les comptes vers `atboard-etat/contextes/<tâche>/echanges.jsonl` : quand un autre agent prend la
 suite, quand la page remonte plus haut, quand le worktree s'en va, et chaque nuit. Claude Code efface ses propres journaux après quelque
 temps ; la copie, elle, n'a que les bornes dites plus bas. D'un sous-agent, elle garde la mission et la conclusion, jamais le fil. Un nom de tâche déjà pris par une copie n'est pas redonné.
+
+### Le parcours d'une tâche
+
+Rien ne se choisit au départ : `atboard/taches/parcours.py` déduit le parcours de ce que l'agent a produit, chaque fois que la page le demande.
+
+| Parcours | À quoi il se reconnaît | Ses étapes |
+| --- | --- | --- |
+| Question ou analyse | l'agent a rendu la main, sans commit, sans PR et sans fichier changé | réponse rendue → archivage |
+| Petit changement | des fichiers changés ou des commits, sans PR | travail à commiter → changement prêt → posé sur la branche principale |
+| Développement | une PR ouverte, ou des commits dans un projet qui passe toujours par une PR (`[pr] toujours`) | essai → validation → CI (ou tests) → fusion → livraison |
+
+Au travail et sans rien de produit, une tâche n'a pas encore de parcours, et la carte le dit. Chaque tâche porte l'étape en cours, la suivante et
+le geste attendu du propriétaire ; une question ou une autorisation que demande l'agent passe avant l'étape.
+
+**Une question répondue s'archive seule**, `[taches] menage` jours après le dernier mot (`atboard archiver`, à chaque tour du suivi ;
+`atboard/taches/repondues.py`). Elle reste au moindre doute : agent au travail, question posée au propriétaire, fichier modifié, commit à elle,
+échanges pas encore copiés. Avant de retirer son worktree, l'outil range ses fichiers joints et ses images à côté de sa fiche.
+
+**Un message la rouvre** (`atboard rouvrir <tâche> --consigne "…"`, ou la page) : son worktree repart de la branche principale, au même endroit et
+sous le même nom, ses fichiers joints reviennent, et l'agent reprend sa conversation si son programme l'a gardée, sinon ses échanges lui sont
+transmis comme à un autre agent. Si la réouverture échoue, elle reste archivée. Une tâche finie par sa PR ne se rouvre pas : sa suite est
+une tâche neuve.
 
 ### Une discussion, en lecture seule
 
@@ -381,7 +424,8 @@ que les mêmes outils. Ceux de Codex restent dans le bac à sable, même quand l
 d'Antigravity ont les droits de l'agent qui les lance, d'après sa documentation. « Passer la main à… », le conseil de compte et le message sur un
 quota qui s'épuise n'y proposent qu'un compte que l'outil sait tenir en lecture seule.
 
-Son nom, son compte, sa copie et sa fiche sont ceux d'une tâche, au même endroit. L'archiver ferme sa session, marque sa fiche et retire le dossier vide.
+Son nom, son compte, sa copie et sa fiche sont ceux d'une tâche, au même endroit. L'archiver ferme sa session, marque sa fiche et retire le dossier vide. Un message la rouvre, comme une
+question répondue (« Le parcours d'une tâche »).
 
 ### nginx
 
@@ -425,7 +469,9 @@ Et dans le dépôt du projet, sans écraser ce qui s'y trouve :
 
 ### En service
 
-Presque tout est dans le dossier d'état, `/var/lib/atboard-taches/` :
+Presque tout est dans le dossier d'état, `/var/lib/atboard-taches/`. Les modules du projet peuvent y écrire aussi : ce que l'outil y ajoute depuis la
+0.7.1 va donc dans `atboard-etat/`, un dossier qui n'est qu'à lui.
+
 
 | Fichier ou dossier | Ce qu'il garde |
 | --- | --- |
@@ -438,29 +484,30 @@ Presque tout est dans le dossier d'état, `/var/lib/atboard-taches/` :
 | `mise-a-jour.json` | où en est la dernière mise à jour de l'outil |
 | `mise-a-jour-par-pr.json` | la dernière PR de mise à jour préparée, ou pourquoi elle ne l'a pas été |
 | `livraison.json` | la dernière mise à jour préparée : son commit, ce qui part, ce qui reste |
-| `livraisons.json` | le registre des livraisons : pour chacune, ses composants, version, commit réellement livré, dates, accord, contrôles, résultat, retour en arrière ; les 300 dernières, les autres dans `livraisons-anciennes.jsonl` |
+| `atboard-etat/livraisons.json` | le registre des livraisons : pour chacune, ses composants, version, commit réellement livré, dates, accord, contrôles, résultat, retour en arrière ; les 300 dernières, les autres dans `livraisons-anciennes.jsonl` |
 | `jointes/<tâche>/` | les fichiers joints aux messages |
-| `contextes/<tâche>/` (0700) | gardés après le worktree : sa fiche de contexte (`fiche.json`), la copie de ses échanges (`echanges.jsonl`), où en est cette copie (`lus.json`) ; fichiers en 0600. 2 Mo d'échanges par tâche, 200 Mo en tout : la première demande et les plus récents restent, puis les plus vieilles tâches finies perdent les leurs |
-| `contextes/.chantiers/<id>/fiche.json` (0700) | un chantier : son nom, ses tâches, et sa fiche, sous la même forme que celle d'une tâche |
+| `atboard-etat/contextes/<tâche>/` (0700) | gardés après le worktree : sa fiche de contexte (`fiche.json`), la copie de ses échanges (`echanges.jsonl`), où en est cette copie (`lus.json`) ; pour une tâche archivée sans PR, ses fichiers joints et ses images (`jointes/`, `images/`), 500 Mo en tout ; fichiers en 0600. 2 Mo d'échanges par tâche, 200 Mo en tout : la première demande et les plus récents restent, puis les plus vieilles tâches finies perdent les leurs |
+| `atboard-etat/contextes/.chantiers/<id>/fiche.json` (0700) | un chantier : son nom, ses tâches, et sa fiche, sous la même forme que celle d'une tâche |
 | `captures/<tâche>/` | les images d'une tâche, si un module du projet en prend |
 | `relecture/` | les relectures de chaque PR, leurs demandes, les points écartés, les relecteurs en pause |
 | `suivi.json` | où en était chaque PR au dernier tour du suivi |
-| `tests.json` | où passent les tests des PR, choisi dans la page : le lieu du projet, celui des PR qui ont le leur, et les machines associées (leur nom ssh et ce que la dernière vérification a vu, jamais une clé) |
-| `tests/` (0700) | les tests passés ailleurs que chez GitHub, un fichier par commit : le lieu, l'heure, la commande, l'issue ; et leur journal. Les 100 derniers |
-| `minutes.json` | le dernier relevé des minutes de CI du compte GitHub, et le mois où l'alerte est partie |
-| `ci-refus.json` | pour chaque contrôle en échec, si GitHub l'a vraiment lancé, et sinon pourquoi (plus de minutes, paiement refusé) ; les 1000 derniers |
+| `atboard-etat/tests.json` | où passent les tests des PR, choisi dans la page : le lieu du projet, celui des PR qui ont le leur, et les machines associées (leur nom ssh et ce que la dernière vérification a vu, jamais une clé) |
+| `atboard-etat/tests/` (0700) | les tests passés ailleurs que chez GitHub, un fichier par commit : le lieu, l'heure, la commande, l'issue ; et leur journal. Les 100 derniers |
+| `atboard-etat/minutes.json` | le dernier relevé des minutes de CI du compte GitHub, et le mois où l'alerte est partie |
+| `atboard-etat/ci-refus.json` | pour chaque contrôle en échec, si GitHub l'a vraiment lancé, et sinon pourquoi (plus de minutes, paiement refusé) ; les 1000 derniers |
 | `validees.json` | le commit validé de chaque PR et ceux qui n'y ont rien changé, si son aperçu avait été ouvert, si l'agent a été averti d'un échec de sa CI |
 | `a_decider.json` | ce qui attend le propriétaire, tel que le sert `/traitements.json` ; jamais le texte d'une question |
 | `jetons/` | le relevé de la consommation (`journaux.json`, `resume.json`) |
 | `ajustes.json` | ce que le propriétaire a réglé dans la page plutôt que dans le fichier de réglages |
-| `memoire.json` | les dossiers de notes choisis dans la page (sans eux, ceux qui portent un nom habituel), les épingles, les versions refusées, les tâches dont les décisions sont tranchées, la tâche de chaque commit posé depuis « Mémoire » |
-| `quotas.json` | ce qu'il reste à chaque compte au dernier relevé, et les limites dont le propriétaire a déjà été prévenu |
+| `atboard-etat/memoire.json` | les dossiers de notes choisis dans la page (sans eux, ceux qui portent un nom habituel), les épingles, les versions refusées, les tâches dont les décisions sont tranchées, la tâche de chaque commit posé depuis « Mémoire » |
+| `atboard-etat/quotas.json` | ce qu'il reste à chaque compte au dernier relevé, et les limites dont le propriétaire a déjà été prévenu |
 | `seuils.json` | par tâche : l'alerte déjà donnée, l'arrêt en cours, ce que le propriétaire a accordé |
 | `lab/` | si le Lab est allumé : ses relevés (`releves/`), les références choisies, la file des demandes, l'accord d'un appareil prêt (son empreinte) |
 | `traitements.jsonl` | les traitements lourds finis, une ligne chacun |
 | `charge.json` | le processeur et la mémoire de la machine sur 24 heures, un point toutes les cinq minutes |
 | `sessions.json` | les sessions ouvertes sur la page : l'empreinte de leur jeton, leur fin (celles d'un essai restent à côté de ses réglages) |
 | `apercus-durees.json` | ce qu'ont mis les dernières préparations d'aperçu, celles qui construisent à part |
+| `atboard-etat/apercus-seuls.json` | les versions dont l'aperçu a déjà été préparé d'avance |
 | `apercus-ouverts.json`, `rendu-declare.json` | les commits dont le propriétaire a ouvert l'aperçu ; ce qu'un agent a déclaré « ne se voit pas » |
 | `installation*.json` | où en est l'installation que décrit le dépôt du projet (`[outil]`) |
 | `logs/<nom>.preparation.log` | le journal de la préparation d'un worktree |
@@ -589,8 +636,8 @@ Plusieurs installations d'une même machine la voient donc ensemble : elles s'in
 ## La mise à jour du projet
 
 « Mise à jour », dans le repère collé au-dessus de l'historique, compare `main` à ce que le projet a en service. S'il a un module qui dit ses `livraisons`,
-c'est le commit en production, et la suite est la fenêtre « Livraison » (`atboard/versions/livrer.py`). Sinon, c'est sa dernière étiquette
-`vX.Y.Z`, demandée à GitHub toutes les cinq minutes tant qu'une page est ouverte, si le compte de la machine peut pousser dans le dépôt.
+c'est le commit en production, et la suite est la fenêtre « Livraison » (`atboard/versions/livrer.py`) ; une livraison en route
+s'y dit à la place du compte. Sinon, c'est sa dernière étiquette `vX.Y.Z`, demandée à GitHub toutes les cinq minutes tant qu'une page est ouverte, si le compte de la machine peut pousser dans le dépôt.
 
 **« Publier »** (`atboard/versions/publication.py`) crée alors une « release » de GitHub par `gh`, avec le compte de la machine : l'étiquette,
 sur le commit de `main` que la page a montré, et les titres de ce qu'elle emporte, relus d'abord par `[pr] controle`. Tout est redemandé à
@@ -612,7 +659,13 @@ son côté est croisé avec elle, et la règle est écrite dans [modules.md](mod
 - **Son rangement** : à chaque tour du suivi, `atboard livraison ranger --oui` retire la tâche d'une livraison réussie sur tous ses composants, dix
   minutes après le dernier échange. Elle reste s'il y a un fichier non commité, un commit jamais poussé, un commit poussé mais pas sur la
   branche principale, une PR ouverte ou une question sans réponse ; la fenêtre dit alors pourquoi, et propose le geste. La livraison, elle, ne
-  quitte pas le registre ; la fiche de contexte et les échanges de sa tâche restent dans `contextes/<tâche>/`, comme ceux de toute tâche finie.
+  quitte pas le registre ; la fiche de contexte et les échanges de sa tâche restent dans `atboard-etat/contextes/<tâche>/`, comme ceux de toute tâche finie.
+
+**Fusionné n'est pas livré.** La page compare chaque commit de la branche principale à ce qui tourne (`atboard/livraison/contenu.py`) et le dit là où
+se lit une PR finie : sa ligne d'historique (« #12 à livrer », « #12 livrée »), son commit, sa carte, et la liste des tâches finies. Avec plusieurs
+composants, chacun est nommé : « En production sur api ; pas encore sur site ». Un composant dont le commit livré n'est pas connu se dit inconnu,
+sans taire les autres. Un projet qui publie des versions au lieu de livrer lit « publié » ou « pas encore publié », d'après l'étiquette de la
+dernière. Une PR que le dépôt d'ici n'a pas encore reçue ne dit rien.
 
 ## Défaire une installation
 

@@ -39,7 +39,7 @@ const repondre = (url) => {
 };
 
 finir(async () => {
-  const { window, $, clic } = await ouvrir(page, repondre), { document } = window;
+  const { window, $, clic, retour } = await ouvrir(page, repondre), { document } = window;
   const dit = (el) => (el ? el.textContent.replace(/[\s\u00a0\u202f]+/g, ' ').trim() : null), tous = (s) => [...document.querySelectorAll(s)];
   const jusqua = async (vrai) => { for (let i = 0; i < 1200 && !vrai(); i++) await souffle(); if (!vrai()) throw new Error(`jamais : ${vrai}\n${dit($('#sheet-body'))}`); };
   const lignes = () => tous('.touche').map(dit), titre = () => dit($('#sheet-title')), images = () => document.querySelectorAll('#sheet-root img').length;
@@ -59,7 +59,7 @@ finir(async () => {
     await clic('#sheet-body .touche');
     await jusqua(() => $('.tou-dit'));
     const detail = titre();
-    await clic('[data-impact="retour"]');
+    await retour();
     return { fenetre, ligne, detail, retour: titre(), demandes, verifie, garde: JSON.stringify(controles()) === JSON.stringify(verifie) && dit($('#sheet-body .touche')) === ligne, carte: surCarte };
   }
   await clic('.touche');
@@ -75,10 +75,8 @@ finir(async () => {
   await jusqua(() => $('.ex-texte'));
   suite.push(titre());
   const pieges = images();
-  await clic('[data-explorer="retour"]');
+  await retour();
   suite.push(titre());
   const { open } = tous('.tou-pli')[0];
-  await clic('[data-impact="retour"]');
-  suite.push(titre());
-  return { suite, demande: vus, tete: pr.tete, images: pieges, ouvert: open };
+  return { suite, premiere: $('#sheet-retour').hidden, demande: vus, tete: pr.tete, images: pieges, ouvert: open };
 });

@@ -1,15 +1,17 @@
 // La fenêtre du Lab (docs/lab.md) : choisir ce qu'on mesure, lancer, suivre, lire, comparer. main.js ne charge ce fichier que si le
 // Lab est allumé ; il pose lui-même ses styles et son bouton, et rien d'autre dans la page ne le connaît.
+import { lienDe, nommer } from './adresse.js';
 import { proposer, renderAgents } from './bandeau.js';
 import { $, busy, esc, fail, toast } from './base.js';
 import { proprio } from './branches.js';
-import { D } from './etat.js';
 import { openSheet } from './fiche.js';
+import { ICON } from './icones.js';
 import { montrerPoint } from './labcourbe.js';
 import { enchainer, enFile, fileHtml, fini, installer, poserFile, pret, retirer, surChange, viser } from './labfile.js';
 import { comparaisonHtml, quand, releveHtml } from './labreleve.js';
 import { seul } from './machine.js';
 import { attendre, refaire } from './parametres.js';
+import { aller, remplacer } from './parcours.js';
 import { BRANCHE } from './reglages.js';
 import { api, post } from './reseau.js';
 
@@ -99,7 +101,9 @@ async function suivre() {
   minuteur = setTimeout(suivre, RYTHME);
 }
 
-async function accueil() {
+const accueil = (comment = aller) => comment(montrerAccueil, lienDe('lab'));
+
+async function montrerAccueil() {
   R = null;
   dessiner.html = '';
   openSheet('<h3 id="sheet-title">Lab</h3>', `<div id="lab-accueil">${attendre('Lecture des relevés')}</div>`);
@@ -123,11 +127,15 @@ async function arreter(btn) {
 
 // ── Un relevé ─────────────────────────────────────────────────────────────────
 
-async function ouvrir(id) {
+async function ouvrir(id, comment = aller) {
   const r = await api(`lab/releve/${id}`).catch(() => null);
   if (!r || !r.ok) return fail(`Relevé illisible : ${(r && r.body.erreur) || 'service injoignable'}`);
   if (!R || R.releve.cible !== r.body.releve.cible) ouvertes = new Set();
-  R = r.body;
+  return comment(() => (r.body.efface ? false : montrerReleve(r.body)));
+}
+
+function montrerReleve(lu) {
+  R = lu;
   const x = R.releve;
   openSheet(`<div class="kicker">${esc([titreCible(x.cible), titreScenario(x.scenario).toLowerCase(), x.etiquette].filter(Boolean).join(' · '))}</div><h3 id="sheet-title">Relevé du ${esc(quand(x.t))}</h3>`, `<div id="lab-releve">${releveHtml(R, ouvertes)}</div>`);
   $('.sheet').classList.add('large');
@@ -151,13 +159,15 @@ async function reference(btn) {
   if (!r || !r.ok) return fail('La référence n\'a pas changé : service injoignable');
   E.references = r.body.references;
   toast(retirer ? 'Référence retirée' : 'Les suivants se compareront à ce relevé');
-  return ouvrir(R.releve.id);
+  return ouvrir(R.releve.id, remplacer);
 }
 
 async function effacer(btn) {
   if (!btn.dataset.sur) { btn.dataset.sur = '1'; btn.textContent = 'Effacer pour de bon'; return undefined; }
   const r = await busy(btn, 'Un instant', () => post('lab/effacer', { releve: R.releve.id }).catch(() => null));
-  return r && r.ok ? accueil() : fail('Pas effacé : service injoignable');
+  if (!r || !r.ok) return fail('Pas effacé : service injoignable');
+  R.efface = true; // « Retour » passe par-dessus
+  return accueil(remplacer);
 }
 
 // ── La tuile de la bande : le dernier relevé, ou la mesure en cours ───────────
@@ -177,7 +187,7 @@ function tuile() {
 
 // ── Dans la page ──────────────────────────────────────────────────────────────
 
-const GESTES = { viser, retirer, pret, fini, accueil, mesurer, arreter, reference, effacer, ouvrir: (b) => ouvrir(b.dataset.id), point: montrerPoint };
+const GESTES = { viser, retirer, pret, fini, accueil: () => accueil(), mesurer, arreter, reference, effacer, ouvrir: (b) => ouvrir(b.dataset.id), point: montrerPoint };
 document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-lab]');
   if (b) GESTES[b.dataset.lab](b);
@@ -194,23 +204,14 @@ document.addEventListener('toggle', (e) => {
 }, true);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) suivre(); }); // on revient de l'app : le relevé est peut-être là
 
-// Le bouton vient avec les styles, à côté des réglages : comme eux, au propriétaire seul (styles/lab.css).
+// Sa ligne vient avec les styles, dans « Plus », sous la consommation : comme elle, au propriétaire seul (styles/lab.css).
 const styles = Object.assign(document.createElement('link'), { rel: 'stylesheet', href: new URL('../styles/lab.css', import.meta.url) });
-styles.addEventListener('load', () => $('#reglages').insertAdjacentHTML('afterend', `<button class="icon-btn" id="lab" data-lab="accueil" aria-label="Lab : mesurer ce que consomme le projet" title="Lab">${FIOLE}</button>`));
+styles.addEventListener('load', () => $('#conso').insertAdjacentHTML('afterend', `<button class="entree" id="lab" data-lab="accueil">${FIOLE}<span class="grow"><b>Lab</b><small>Mesurer ce que consomme le projet</small></span>${ICON.suite}</button>`));
 document.head.append(styles);
 
 installer();
 surChange(() => { if (E && ouverte('#lab-accueil')) { dessiner(); if (!minuteur) suivre(); } });
 
 // `#lab` ouvre la fenêtre : l'adresse que donne un agent. `#lab=suite` : un appareil prêt revient de l'app, la demande suivante s'ouvre.
-async function suivreAdresse() {
-  const [, suite] = /^#lab(=suite)?$/.exec(location.hash) || [null, null];
-  if (suite === null) return;
-  if (!D) { setTimeout(suivreAdresse, 500); return; } // la page se charge encore, ou il faut d'abord se connecter
-  history.replaceState(null, '', location.pathname + location.search);
-  await accueil();
-  if (suite) enchainer();
-}
-window.addEventListener('hashchange', suivreAdresse);
-suivreAdresse();
+nommer('lab', async (suite) => { await accueil(); if (suite) enchainer(); });
 proposer('lab', { de: 'Lab', nom: 'Dernier relevé', large: true, reservee: true, icone: FIOLE, tuile, relire });

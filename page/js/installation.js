@@ -119,6 +119,7 @@ export const INSTALLATION = {
   },
   "modules": {
     "apercu": false,
+    "apercu_gratuit": false,
     "captures": false,
     "outil": true,
     "discord": false,

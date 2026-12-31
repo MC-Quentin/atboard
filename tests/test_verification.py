@@ -146,6 +146,24 @@ class Demander(AvecRelecture):
         self.relire("7", "--avec", AUTRE)
         self.assertNotIn("corriges", commun.lire_json(f"{reglages.DEMANDES}/7.json"))
 
+    def test_sans_choix_c_est_celui_que_la_page_conseille(self):
+        """Le même calcul des deux côtés (relecture/conseil.py) : ceux qui ont travaillé à la PR, d'après sa tâche, puis les quotas."""
+        self.remplacer(systeme, "pret", lambda compte: True)
+        lus = {"codex": lu(12), DEFAUT: lu(5)}
+        self.remplacer(conseil.quotas, "quotas", lambda: lus)
+        self.remplacer(conseil.depot, "gh", lambda *a, **_: {"headRefName": "tache/route", "author": {"login": "quelqu-un"}})
+        self.remplacer(conseil.depot, "worktrees", lambda: [{"nom": "route", "branche": "tache/route"}])
+        self.remplacer(conseil.releve, "lire", dict)
+        self.remplacer(reglages, "REGISTRE", f"{reglages.RELECTURE}/taches")
+        commun.ecrire_json(f"{reglages.REGISTRE}/route.json", {"compte": DEFAUT})
+        code, dit = self.relire("7")
+        self.assertEqual((code, commun.lire_json(f"{reglages.DEMANDES}/7.json")["relecteur"]), (0, "codex"))
+        self.assertIn("Relecteur conseillé : Claude a écrit ce code ; Codex a utilisé 12 % de sa semaine. Un autre : --avec.", dit)
+        self.assertEqual(conseil.de_la_pr("tache/route", None, {"compte": DEFAUT, "jetons": None}), conseil.de_ce_numero(7))
+        with mock.patch.object(conseil.depot, "gh", lambda *a, **_: None):  # GitHub muet : le premier qui peut relire, comme avant
+            self.assertNotIn("conseillé", self.relire("7")[1])
+        self.assertEqual(commun.lire_json(f"{reglages.DEMANDES}/7.json")["relecteur"], relecteurs.defaut())
+
     def test_un_quota_epuise_garde_ce_qui_etait_demande(self):
         demandes.demander(7, AUTRE, True)
         with mock.patch.object(verification, "verifier", side_effect=relecteurs.QuotaEpuise(time.time() + 99, "quota")), mock.patch.object(demandes.annonces, "dire"):

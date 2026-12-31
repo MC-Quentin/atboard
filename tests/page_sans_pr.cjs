@@ -15,7 +15,8 @@ const relecture = (plus) => ({ a_jour: true, sha: b.pr.tete, date: '2026-12-19T1
 
 finir(async () => {
   if (parcours === 'poser' || parcours === 'toujours') repos(a);
-  if (parcours === 'terminer') { repos(a); Object.assign(a, { avance: 0 }); }
+  if (parcours === 'terminer') { repos(a); Object.assign(a, { avance: 0, parcours: { genre: 'question', nom: 'Question ou analyse', etape: 'Réponse rendue', suite: 'Archivage', geste: null, part: Date.now() / 1000 + 47.5 * 3600 } }); }
+  if (parcours === 'inacheve') { repos(a); Object.assign(a, { avance: 0, parcours: { genre: 'changement', nom: 'Petit changement', etape: 'Travail à commiter', suite: 'Poser sur main', geste: "Demande-lui de commiter ce qu'il a changé, ou d'y renoncer", part: null } }); }
   if (parcours === 'attend') {
     repos(a, { question: 'Je garde les accents ?' });
     a.date = 1;
@@ -55,6 +56,12 @@ finir(async () => {
       await clic(`[data-terminer="tache/${A}"]`);
       await clic('#t-go');
       return { finie, titres, encours, accueil, envois, restent: tous('.finie-ici') };
+    },
+    inacheve: async () => { // rien de commité, mais des fichiers changés : ce n'est pas une question répondue
+      const vu = { carte: tous('.parcours > div', carte(A)), finies: tous('.finie-ici').length, boutons: tous('.actions .btn', carte(A)) };
+      await clic(`.card[data-branch="tache/${A}"] [data-onglet="conversation"]`);
+      await clic('#sheet-tabs [data-onglet="details"]');
+      return { ...vu, fiche: tous('#sheet-body .parcours > div') };
     },
     attend: async () => {
       const cartes = [...window.document.querySelectorAll('#encours .card.tap')];

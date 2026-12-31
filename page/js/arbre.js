@@ -1,11 +1,12 @@
 // L'historique : l'arbre des branches et ses lignes, une PR mise en avant, le repère collé en haut, la recherche.
+import { arriveeDePr, signatureArrivee } from './arrivee.js';
 import { $, esc, num, toast } from './base.js';
 import { apercus, isPreviewed } from './branches.js';
 import { coutTexte } from './conso.js';
 import { D } from './etat.js';
-import { closeSheet } from './fiche.js';
 import { emplacement } from './grille.js';
 import { ICON } from './icones.js';
+import { allerVue } from './parcours.js';
 import { BRANCHE } from './reglages.js';
 import { lastSeen } from './reseau.js';
 import { cap, dayKey, dayLabel, dayMonth, hhmm, parseSubj, plural, short, titleOf } from './textes.js';
@@ -43,7 +44,7 @@ function rowHtml(r, i, flat) { // `flat` : un résultat de recherche, qui porte 
   const svg = flat ? `<svg width="${PAD * 2}" height="${ROW}" aria-hidden="true">${nodeSvg(r, PAD, ROW / 2, head, apercuDans(c.s))}</svg>` : '';
   const fresh = (lastSeen && c.t > lastSeen ? ' nouveau' : '') + (!flat && estHors(c) ? ' hors' : ''), f = L.fusions.get(c.s), q = f || L.lignes.get(c.s);
   if (q) { // la ligne d'une PR passée ; dans l'arbre, la toucher montre ses commits, la retoucher les range
-    const cle = 'pr:' + num(q.numero), pli = !flat && num(q.commits) > 0, quoi = `#${num(q.numero)} ${f ? `fusionnée<span class="dans"> dans ${BRANCHE}</span>` : q.etat === 'MERGED' ? 'fusionnée' : 'fermée'}`;
+    const cle = 'pr:' + num(q.numero), pli = !flat && num(q.commits) > 0, a = f && arriveeDePr(num(q.numero)), quoi = `#${num(q.numero)} ${a && a.court ? a.court : f ? `fusionnée<span class="dans"> dans ${BRANCHE}</span>` : q.etat === 'MERGED' ? 'fusionnée' : 'fermée'}`;
     return `<div class="row fusion${fresh}" style="--c:${L.color[cle] || 'var(--grey)'}" role="listitem" tabindex="0" data-i="${i}"${pli ? ` data-mise="${cle}" aria-expanded="${!!mise && mise.cle === cle}"` : ''}>${svg}
     <div class="txt"><div class="subj">${esc(parseSubj(q.titre).text)}</div>
     <div class="meta2"><span>${flat ? dayMonth(c.t) + ' ' : ''}${hhmm(c.t)}</span>${pli ? `<span class="quoi">${quoi}</span>` : `<button class="quoi" data-mise="${cle}">${quoi}</button>`}<span class="nb">${plural(num(q.commits), 'commit')}${q.jetons ? ` · ${coutTexte(q.jetons)}` : ''}${pli ? ICON.bas : ''}</span>${rowTags(r, flat)}</div></div></div>`;
@@ -55,7 +56,7 @@ function rowHtml(r, i, flat) { // `flat` : un résultat de recherche, qui porte 
 
 export function renderGraph(force) {
   const sig = D.commits.length + ':' + (D.commits[0] || {}).s + ':' + D.main.locale + ':' + (D.livraisons || []).map((x) => x.composant + x.version + x.sha).join(',') + ':' + (D.passees || []).map((q) => q.numero + q.tete + (q.jetons ? coutTexte(q.jetons) : '')).join(',') +
-    ':' + D.branches.map((b) => b.nom + b.tete + b.type).join(',') +
+    ':' + D.branches.map((b) => b.nom + b.tete + b.type).join(',') + ':' + signatureArrivee() +
     ':' + apercus().filter((x) => x.etat === 'pret').map((x) => x.sha).join(',');
   const fresh = lastSeen ? D.commits.filter((c) => c.t > lastSeen).length : 0, first = D.commits[D.commits.length - 1];
   $('#hist-count').innerHTML = [fresh ? `<span class="new">${fresh > 1 ? `${fresh} nouveaux` : '1 nouveau'}</span>` : '',
@@ -146,8 +147,8 @@ export function mettreEnAvant(cle, ligne, clavier) { // ligne : la ligne d'une P
   if (mise && mise.cle === cle) return quitterMise(ancre);
   const m = miseDe(cle);
   if (!m) return toast('Commits introuvables');
+  allerVue('versions'); // d'une fiche, ou d'une autre vue
   const retour = mise ? mise.retour : { y: vue().scrollTop, x: $('#arbre').scrollLeft, n: query ? 160 : rendered };
-  closeSheet();
   if (query) { query = $('#q').value = ''; $('#q-clear').hidden = true; }
   mise = { ...m, ouverts: new Set(), retour };
   drawGraph();
@@ -232,7 +233,6 @@ function cadrer() {
   $('.hist').style.setProperty('--arbre', `${cadre}px`);
   $('#frise').style.setProperty('--haut', `${bas}px`);
   $('#arbre .dessin').style.width = `${entier}px`;
-  $('#grille').style.setProperty('--titre', `${$('.hist h2').offsetTop}px`); // celui des tâches se met sur la même ligne (grille.css)
 }
 
 function montrerVoie(i) { // la branche mise en avant entre dans le cadre ; déjà vue, rien ne bouge
@@ -309,6 +309,7 @@ let repereVu = '', repereFrame = 0;
 
 function moveRepere() {
   repereFrame = 0;
+  if ($('[data-widget="historique"]').hidden) return; // une autre vue défile : rien ne se mesure, et la fin de la liste n'approche pas
   const bar = $('#repere');
   const v = caseDe();
   if (v && v.scrollHeight - v.scrollTop - v.clientHeight < 1200) renderMore(); // la marge de l'observateur, plus bas, ne vaut que pour la page

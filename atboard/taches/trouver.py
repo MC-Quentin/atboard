@@ -2,6 +2,7 @@
 
 import os
 
+from atboard.contexte import archives
 from atboard.pr import github
 from atboard.socle import commun, depot, reglages
 from atboard.taches import registre
@@ -46,4 +47,6 @@ def find_task(arg):
         return partial[0]
     if partial:
         commun.die(f"« {arg} » désigne plusieurs tâches : {', '.join(w['nom'] for w in partial)}.")
+    if reglages.NAME_RE.match(arg) and archives.existe(arg):
+        commun.die(f"« {arg} » est archivée : `{reglages.NOM} rouvrir {arg} --consigne \"…\"` la rouvre.")
     commun.die(f"aucune tâche « {arg} » ({reglages.NOM} taches).")

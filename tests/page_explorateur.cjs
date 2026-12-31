@@ -56,20 +56,20 @@ const repondre = (url, opts) => {
 };
 
 finir(async () => {
-  const { window, $, clic, ecrire, module } = await ouvrir(page, repondre), { document } = window;
+  const { window, $, clic, ecrire, retour, module } = await ouvrir(page, repondre), { document } = window;
   const dit = (el) => (el ? el.textContent.replace(/[\s\u00a0\u202f]+/g, ' ').trim() : null), tous = (s) => [...document.querySelectorAll(s)];
   const jusqua = async (vrai) => { for (let i = 0; i < 1200 && !vrai(); i++) await souffle(); if (!vrai()) throw new Error(`jamais : ${vrai}\n${dit($('#sheet-body'))}`); };
   const titre = () => dit($('#sheet-title')), images = () => tous('#sheet-root img').length, pret = () => jusqua(() => $('#explorer-vue') && !$('#explorer-vue .suivi'));
   const toucher = async (sel, texte) => { const el = tous(sel).find((x) => dit(x).startsWith(texte)); if (!el) throw new Error(`absent : ${sel} « ${texte} » dans ${tous(sel).map(dit)}`); el.click(); await souffle(); await pret(); };
-  const volet = (nom) => toucher('#sheet-tabs button', nom), voletsDits = () => tous('#sheet-tabs button').map(dit), revenir = async () => { await clic('[data-explorer="retour"]'); await pret(); };
+  const volet = (nom) => toucher('#sheet-tabs button', nom), voletsDits = () => tous('#sheet-tabs button').map(dit), revenir = async () => { await retour(); await pret(); };
   await jusqua(() => !$('#content').hidden);
-  if (parcours === 'lecteur') return { bouton: !!$('#main-card [data-explorer]'), demandes };
+  if (parcours === 'lecteur') return { bouton: !!$('[data-explorer="ouvrir"]'), demandes };
   const ouvrirFichier = async (chemin) => { document.body.insertAdjacentHTML('beforeend', '<button id="essai" data-explorer="fichier"></button>'); $('#essai').dataset.chemin = chemin; $('#essai').click(); $('#essai').remove(); await souffle(); await pret(); };
-  await clic('#main-card [data-explorer="ouvrir"]');
+  await clic('#portes [data-explorer="ouvrir"]');
   await pret();
   if (parcours === 'panne') { const avant = dit($('#ex-liste')); await clic('[data-explorer="refaire"]'); await pret(); return { avant, apres: dit($('#ex-liste')), demandes: demandes.length }; }
   if (parcours === 'dossiers') {
-    const vu = { titre: titre(), volets: voletsDits(), choix: tous('#ex-branche option').map(dit), rangs: tous('.ex-rang').map(dit), pied: dit($('#ex-liste')).split('Vider')[0].slice(-48), sansRetour: !$('[data-explorer="retour"]') };
+    const vu = { titre: titre(), volets: voletsDits(), choix: tous('#ex-branche option').map(dit), rangs: tous('.ex-rang').map(dit), pied: dit($('#ex-liste')).split('Vider')[0].slice(-48), sansRetour: $('#sheet-retour').hidden };
     await toucher('.ex-rang', 'api');
     Object.assign(vu, { api: tous('.ex-rang').map(dit), fil: dit($('.ex-fil')), plus: dit($('#ex-liste .note')) });
     ecrire('#ex-q', 'long');
@@ -97,7 +97,7 @@ finir(async () => {
     await clic('[data-explorer="note"]');
     await jusqua(() => $('.mem-texte'));
     const note = titre();
-    await clic('[data-memoire="retour"]');
+    await retour();
     await pret();
     Object.assign(vu, { note, retour: [titre(), $('#sheet-tabs [aria-pressed="true"]').textContent] });
     await volet('Commits');
@@ -136,7 +136,7 @@ finir(async () => {
     await clic(`[data-explorer="confier"][data-nom="${A}"]`);
     vu.saisie = $('#c-msg').value;
     await clic('[data-close]');
-    await clic('#main-card [data-explorer="ouvrir"]');
+    await clic('#portes [data-explorer="ouvrir"]');
     await pret();
     $('#ex-branche').value = B;
     $('#ex-branche').dispatchEvent(new window.Event('change', { bubbles: true }));
@@ -148,7 +148,7 @@ finir(async () => {
     await clic('[data-explorer="conversation"]'); // sa branche a une conversation : c'est la sienne
     vu.directe = $('#c-msg').value;
     await clic('[data-close]');
-    await clic('#main-card [data-explorer="ouvrir"]');
+    await clic('#portes [data-explorer="ouvrir"]');
     await pret();
     await ouvrirFichier(BASE);
     await clic('[data-explorer="tache"]');

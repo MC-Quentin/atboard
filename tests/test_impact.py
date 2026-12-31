@@ -185,6 +185,19 @@ class IndexEtPortee(AvecIndex):
         i = self.index()
         self.assertEqual([i.composant(c) for c in ("paquets/ui/src/bouton.ts", "api/base.py", "LISEZMOI.md", "paquets/ui/")], ["paquets/ui", "api", "", "paquets/ui"])
 
+    def test_sans_paquet_le_dossier_ou_le_code_se_partage(self):
+        i = self.index({
+            "pyproject.toml": '[project]\nname = "tout"\n', "outil/__init__.py": "", "outil/ventes/a.py": "", "outil/ventes/fin/b.py": "", "outil/stock/c.py": "", "outil/tests/test_a.py": "", "outil/notes.md": "",
+            "src/main/java/org/x/un/A.java": "", "src/main/java/org/x/deux/B.java": "", "src/test/java/org/x/un/ATest.java": "", "src/main/logo.svg": "", "tests/unite/t.py": "", "tests/ecran/t.py": "",
+            "page/js/a.js": "", "page/index.html": "", "melange/ui/package.json": '{"name": "ui"}', "melange/ui/a.js": "", "melange/autre/b.js": "", **{f"miettes/m{n}/x.py": "" for n in range(60)},
+        })  # fmt: skip
+        vus = {c: i.composant(c) for c in i.fichiers}
+        self.assertEqual([vus[c] for c in ("outil/ventes/a.py", "outil/ventes/fin/b.py", "outil/stock/c.py", "outil/__init__.py", "outil/tests/test_a.py", "outil/notes.md")], ["outil/ventes"] * 2 + ["outil/stock"] + ["outil"] * 3)
+        self.assertEqual([vus[c] for c in ("src/main/java/org/x/un/A.java", "src/main/java/org/x/deux/B.java", "src/main/logo.svg", "src/test/java/org/x/un/ATest.java")], ["src/main/java/org/x/un", "src/main/java/org/x/deux", "src", "src"])
+        self.assertEqual({vus[c] for c in vus if c.startswith(("tests/", "page/", "miettes/"))}, {"tests", "page", "miettes"})  # de test, d'un seul tenant, en miettes
+        self.assertEqual((vus["melange/ui/a.js"], vus["melange/autre/b.js"], vus["pyproject.toml"]), ("melange/ui", "melange", ""))  # ses paquets le découpent déjà
+        self.assertEqual((i.ou("outil/ventes"), i.paquet("outil/ventes")), ("outil/ventes", ""))
+
     def test_direct_par_dependance_et_les_tests(self):
         vu = self.mesurer("api/base.py")
         self.assertEqual(([x["nom"] for x in vu["directs"]], [(x["nom"], x["sur"], x["depuis"]) for x in vu["indirects"]]), (["api"], [("taches", True, "api")]))
@@ -239,7 +252,7 @@ class IndexEtPortee(AvecIndex):
         with mock.patch.object(modules, "_branches", {"impact": []}):
             exec(compile(bloc, "docs/modules.md", "exec"), {"modules": modules})
             i = self.index({"services/api/routes.py": "", "scripts/migrer.py": "", "apps/site/page.ts": "", "apps/autre/x.ts": ""})
-        self.assertEqual([i.composant(c) for c in ("services/api/routes.py", "scripts/migrer.py", "apps/site/page.ts", "apps/autre/x.ts")], ["API", "API", "Site", "apps"])
+        self.assertEqual([i.composant(c) for c in ("services/api/routes.py", "scripts/migrer.py", "apps/site/page.ts", "apps/autre/x.ts")], ["API", "API", "Site", "apps/autre"])
         self.assertEqual([(x["nom"], x["sur"]) for x in self.mesurer("services/api/routes.py", index=i)["indirects"]], [("Site", True)])
 
     def test_des_noms_hostiles_restent_des_noms(self):

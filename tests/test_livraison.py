@@ -28,7 +28,7 @@ class Projet(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.t, self.ici, self.date, self.prs = tmp.name, f"{tmp.name}/projet", 1_700_000_000, []
-        for objet, nom, valeur in ((reglages, "MAIN", self.ici), (livrer, "FICHE", f"{self.t}/etat/livraison.json"), (reglages, "LIVRAISONS", f"{self.t}/etat/livraisons.json"), (reglages, "A_DECIDER", f"{self.t}/etat/a_decider.json"), (modules, "_charges", True), (modules, "_livraison", []),
+        for objet, nom, valeur in ((reglages, "MAIN", self.ici), (reglages, "STATE", f"{self.t}/etat"), (livrer, "FICHE", f"{self.t}/etat/livraison.json"), (reglages, "LIVRAISONS", f"{self.t}/etat/atboard-etat/livraisons.json"), (reglages, "A_DECIDER", f"{self.t}/etat/a_decider.json"), (modules, "_charges", True), (modules, "_livraison", []),
                                    (cache, "_cache", {}), (livrer.github, "github_prs", lambda: self.prs), (livrer.github, "gh_prs", lambda *_: None), (commun, "dire", lambda x: None)):  # fmt: skip
             p = mock.patch.object(objet, nom, valeur)
             p.start()
@@ -112,6 +112,28 @@ class Contenu(Projet):
             vu = self.etat()
             self.assertEqual((vu["connu"], vu["partiel"], vu["pourquoi"], vu["elements"]), (False, False, "contenu", []), livre)
             self.assertEqual(essai.essayer(vu, []), {"tout": True, "commit": vu["main"], "conflit": None})
+
+    def test_ce_que_chaque_composant_n_a_pas(self):
+        self.livraisons = [self.livraison(), self.livraison(self.un, "api"), self.livraison(composant="web", livre="f" * 40)]
+        main, tous = self.git("rev-parse", "origin/main"), [self.un, self.deux, self.trois, self.direct]
+        self.assertEqual(contenu.par_composant(self.livraisons, self.prs, main), [
+            {"composant": "api", "connu": True, "manque": [c[:12] for c in tous[1:]]},
+            {"composant": "site", "connu": True, "manque": [c[:12] for c in tous]},
+            {"composant": "web", "connu": False, "manque": []}])  # fmt: skip ; l'un, inconnu, ne tait pas les autres
+        with mock.patch.object(contenu, "LISTE", 3):
+            self.assertEqual([(x["connu"], len(x["manque"])) for x in contenu.par_composant(self.livraisons, self.prs, main)], [(True, 3), (False, 0), (False, 0)])
+
+    def test_ce_que_la_derniere_version_publiee_n_a_pas(self):
+        main = self.git("rev-parse", "origin/main")
+        self.git("tag", "v1.2.0", self.deux)
+        self.assertEqual(contenu.de_la_version("1.2.0", self.prs, main), [{"composant": "", "connu": True, "manque": [self.trois[:12], self.direct[:12]]}])
+        self.assertFalse(contenu.de_la_version("9.9.9", self.prs, main)[0]["connu"])  # son étiquette n'est pas ici
+
+    def test_une_pr_fusionnee_ailleurs_ou_pas_encore_arrivee_ne_dit_rien(self):
+        main = self.git("rev-parse", "origin/main")
+        ailleurs = [{"number": 8, "state": "MERGED", "mergeCommit": {"oid": self.prs[0]["headRefOid"]}}, {"number": 9, "state": "MERGED", "mergeCommit": None}, {"number": 10, "state": "OPEN"}]
+        self.assertEqual(contenu.fusionnees([*self.prs, *ailleurs], main), {1: self.un[:12], 2: self.deux[:12], 3: self.trois[:12]})
+        self.assertEqual(contenu.fusionnees(None, main), {})
 
     def test_une_pr_recopiee_est_livree_quelle_que_soit_la_facon(self):
         def pose(*gestes):
@@ -339,8 +361,9 @@ class Preparer(Preparation):
         self.assertEqual(livrer.constater()["operations"][0]["etat"], "reussie")
 
     def test_le_compte_de_la_page_et_les_branches(self):
-        vu = {"livraisons": self.livraisons, "branches": [{"type": "livraison", "tete": self.un[:12]}, {"type": "active"}]}
+        vu = {"livraisons": self.livraisons, "fusions": {1: {}}, "branches": [{"type": "livraison", "tete": self.un[:12]}, {"type": "active"}]}
         donnees.dire_livraison(vu, self.prs, self.direct)
+        self.assertEqual((vu["fusions"], [len(x["manque"]) for x in vu["livraison"].pop("contenu")]), ({1: {"commit": self.un[:12]}}, [4]))
         attendu = {"attente": 4, "prs": 3, "titres": ["un réglage", "Pied de page", "Titre du haut, encore", "Titre du haut"], "production": ["site 1.0.0"],
                    "tourne": [{"composant": "site", "version": "1.0.0", "date": self.livraisons[0]["date"]}]}  # fmt: skip ; le plus récent d'abord
         self.assertEqual((vu["livraison"], vu["branches"][0]["livraison"]["etat"], "livraison" in vu["branches"][1]), (attendu, "preparee", False))

@@ -7,11 +7,12 @@ PAGE, DECLARE, PRODUCTION = "page", "declare", "production"  # qui le dit : le g
 
 
 def etat_de(op):
-    """Où en est l'opération, d'après ses composants."""
+    """Où en est l'opération, d'après ses composants. Celui qu'une autre mise à jour a repris n'attend plus rien d'elle : il ne compte que s'ils le sont tous."""
     etats = {c["etat"] for c in op["composants"].values()}
+    etats = etats - {ABANDONNEE} or etats
     if len(etats) == 1:
         return next(iter(etats))
-    return next(e for e in (EN_COURS, REUSSIE, ECHOUEE, RETOUR, ACCORD, PREPARATION, ABANDONNEE) if e in etats).replace(REUSSIE, PARTIELLE)
+    return next(e for e in (EN_COURS, REUSSIE, ECHOUEE, RETOUR, ACCORD, PREPARATION) if e in etats).replace(REUSSIE, PARTIELLE)
 
 
 def attendent_l_accord(op):

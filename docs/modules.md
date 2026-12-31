@@ -23,6 +23,9 @@ Tout passe par un seul fichier de l'outil, `atboard/socle/modules.py`. Ce docume
   l'installation prévient quand ce n'est pas le cas.
 - Il s'écrit pour le Python de l'outil, `/usr/bin/python3` (3.11 ou plus). L'outil n'apporte que la bibliothèque
   standard : ce que ton module importe d'autre doit être installé pour ce Python-là.
+- Il peut garder ses fichiers dans le dossier d'état (`reglages.STATE`), à côté de ceux de l'outil, sauf sous un des noms que dit
+  [fonctionnement.md](fonctionnement.md) (« En service »). Ce que l'outil y ajoute désormais va dans `atboard-etat/`, qui n'est qu'à lui : aucune version
+  neuve ne prend un nom déjà à toi.
 - De l'outil, un module importe `atboard.socle.modules` et, pour lire les réglages de l'installation,
   `atboard.socle.reglages` (et, pour garder une réponse lente, `atboard.socle.cache`). Le reste d'`atboard/` est l'intérieur de l'outil : en v0.1, il peut changer d'une version
   à l'autre sans prévenir.
@@ -170,7 +173,7 @@ sans shell ; absentes, ce sont `[tests] commande` et `[worktree] preparer`. Où 
 
 #### Nommer ses composants, et dire les liens qu'aucun import ne montre
 
-Sans module, un composant est un paquet, sinon un dossier de premier niveau, et ses liens sont les imports lus. Le tien peut faire mieux :
+Sans module, un composant est un paquet, sinon un dossier (le premier étage où le code se partage entre plusieurs), et ses liens sont les imports lus. Le tien peut faire mieux :
 
 ```python
 def impact(commit, fichiers):
@@ -359,7 +362,7 @@ def lire(ligne):
 
 Une exception de cette fonction n'arrête pas l'agent : elle est dite au journal, et la ligne se lit comme sans module.
 
-### Plusieurs aperçus : `modules.apercus(preparer, ranger)`
+### Plusieurs aperçus : `modules.apercus(preparer, ranger, gratuit=False)`
 
 Déclare la capacité `"apercu"` et dit, par leur chemin `"module:fonction"`, comment servir **un** commit. L'outil tient le
 reste : la commande `atboard apercu`, la liste et sa fermeture dans la page, une adresse par commit, le nombre maximal
@@ -369,6 +372,9 @@ reste : la commande `atboard apercu`, la liste et sa fermeture dans la page, une
   travail dans son unité et **rend la main tout de suite**. `adresse` vaut `"a.b.c"` : le serveur écoute sur `127.a.b.c`,
   au port `ouverts.port()`.
 - `ranger(sha)`, facultative, est appelée après que cet aperçu s'est éteint.
+- `gratuit=True`, facultatif : ta préparation ne passe par **aucun service payant ou limité** (une construction chez un hébergeur, un quota).
+  L'outil prépare alors d'avance l'aperçu d'une PR finie (`[apercu] seul`). Il ne peut pas le deviner : si ton module n'en dit rien, aucun aperçu ne
+  part sans qu'on le demande, et le réglage de la page le dit. Avec un seul aperçu : `modules.declarer("apercu", gratuit=True)`.
 
 Le module se sert de `atboard.apercu.ouverts` :
 
@@ -399,7 +405,7 @@ L'état que rend `/__versions/etat` (et `apercu`, dans les données de la page) 
       "etat": "pret", "etape": "demarrage", "sha": "<40 caractères>", "libelle": "#12 · tri", "branche": "tache/tri", "pr": 12,
       "adresse": "83.201.7", "servi": true, "message": null,
       "debut": "2026-01-05T09:00:00+00:00", "pret": "2026-01-05T09:01:10+00:00", "maj": "2026-01-05T09:01:10+00:00", "regarde": 1767603670.0,
-      "habituel": null
+      "habituel": null, "seul": false
     }
   ],
   "construits": ["<40 caractères>"],
@@ -417,7 +423,8 @@ from atboard.socle import modules
 
 
 def brancher():
-    modules.apercus("module_apercu.apercu:preparer", "module_apercu.apercu:ranger")
+    # Tout se construit et se sert sur cette machine. Si `construire` appelle un jour un service payant ou limité, retire `gratuit`.
+    modules.apercus("module_apercu.apercu:preparer", "module_apercu.apercu:ranger", gratuit=True)
     modules.commande("apercu-construire", "module_apercu.apercu:cmd_construire", "(l'outil) construit et sert un aperçu, dans son unité")
 ```
 
@@ -493,7 +500,7 @@ mémoire. `construire`, lui, tourne en root dans cet exemple : n'y lance pas les
 ### Un seul aperçu : l'autre protocole
 
 Un module peut ne servir qu'un commit à la fois ; il marche comme avant, sans changement. Il déclare
-`modules.declarer("apercu")`, apporte la commande par `modules.commande("apercu", …)` (`atboard apercu <sha> --detache`
+`modules.declarer("apercu")` (avec `gratuit=True`, il se prépare aussi d'avance), apporte la commande par `modules.commande("apercu", …)` (`atboard apercu <sha> --detache`
 prépare et sert ce commit, `atboard apercu stop` l'éteint) et dit où il en est par `etat.ecrire(...)`
 (`atboard/apercu/etat.py`). L'outil n'y ajoute que `--json`. Un module qui déclare les deux suit `modules.apercus`.
 
@@ -588,6 +595,7 @@ Si les deux ne disent pas pareil, composant par composant, dans cet ordre (`atbo
 
 Une livraison attendue que ton module dit en production est tenue pour réussie, même si personne ne l'a notée.
 
+- `livre` sert aussi à dire, de chaque PR et de chaque tâche finie, si elle est en production, composant par composant ;
 - sans `livre`, ou s'il est introuvable dans le dépôt et sur `origin`, la page dit « contenu inconnu » et ne propose que tout `main` ;
 - une PR est livrée si son commit de `main` est dans `livre`, ou s'il y a été recopié : l'origine que note `git cherry-pick -x`, le
   « (#12) » qui finit le titre, les commits d'origine de sa branche, ou le même changement ;
@@ -667,7 +675,7 @@ Un commit s'y écrit sur ses 12 premiers caractères, comme dans `commits[].s` ;
 Le reste part bien vers le navigateur, mais la page ne l'affiche pas : ni une autre clé de `donnees`, ni ce qu'un
 module ajoute à une carte par le point `carte`. Un module ne peut pas non plus ajouter de bouton, d'onglet ni de
 script à la page. Une installation peut seulement changer ses couleurs (`[page] style`). Un widget de plus s'ajoute aujourd'hui dans l'outil
-lui-même : [fonctionnement.md](fonctionnement.md), « La page, une grille de widgets ».
+lui-même : [fonctionnement.md](fonctionnement.md), « Les vues, des grilles de widgets ».
 
 ## Quand un module échoue
 

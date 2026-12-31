@@ -96,7 +96,7 @@ class Ci(EtatDeLaCi):
         for started in (None, "", "0001-01-01T00:00:00Z"):  # relancé, encore en file
             self.assertEqual(self.state(REQUIS, {**check(T, "", "QUEUED"), "startedAt": started}, new), "en_cours")
 
-    @mock.patch.object(refus, "_demander", lambda *_: "")  # ses échecs en sont de vrais : rien à demander à GitHub
+    @mock.patch.object(refus, "raison", lambda _: "")  # ses échecs en sont de vrais : rien à demander à GitHub, ni à garder dans l'état
     def test_deux_passages_du_meme_commit_ne_se_melangent_pas(self):
         """`gh pr ready` juste après la poussée : le passage du brouillon, sauté en entier, porte une seconde de plus que le vrai."""
         c = lambda nom, etat, passage, heure=0: {**check(nom, etat, "COMPLETED" if etat else "IN_PROGRESS"), "workflowName": "CI", "startedAt": f"2030-01-15T08:00:{heure:02}Z",  # noqa: E731

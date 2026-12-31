@@ -12,7 +12,7 @@ const repondre = (url, opts) => {
 
 finir(async () => {
   const avancer = horloge();
-  const { window, $, clic, ecrire, module } = await ouvrir(page, repondre), { openBranch } = await module('fiche'), { loadConv } = await module('conversation');
+  const { window, $, clic, ecrire, retour, module } = await ouvrir(page, repondre), { openBranch } = await module('fiche'), { loadConv } = await module('conversation');
   const nu = (s) => ($(s) ? $(s).textContent.replace(/\s+/g, ' ').trim() : null), tous = (s) => [...window.document.querySelectorAll(s)].map((x) => x.textContent.replace(/\s+/g, ' ').trim()), sorties = {};
   const bouton = () => $('#c-send').getAttribute('aria-label'), aller = async (attente = 0) => { openBranch(B, 'conversation'); do await souffle(20); while (!$('#sheet-root').classList.contains('open')); avancer(attente); };
   await ({
@@ -58,7 +58,7 @@ finir(async () => {
       await clic('[data-sous-agent="a11"]');
       await souffle(20);
       Object.assign(sorties, { tete: nu('.tete-sous'), consigne: nu('.bulle.consigne'), travail: nu('.travail'), efface: $('.sheet').classList.contains('sous') });
-      await clic('.tete-sous button');
+      await retour();
       await souffle(20);
       sorties.retour = [nu('.tete-sous'), $('.sheet').classList.contains('sous'), !!$('.bulle.reponse')];
     },

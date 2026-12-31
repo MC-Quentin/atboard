@@ -46,7 +46,7 @@ finir(async () => {
     await clic('[data-visu="limites-principal"] button');
     vu.deroule = [!!$('#compte').firstChild, tous('#vues [aria-expanded="true"]').map((x) => x.parentNode.dataset.visu)];
     await clic('[data-visu="usage-principal"] button');
-    vu.volet = dit($('#sheet-tabs [aria-pressed="true"]'));
+    vu.volet = dit($('#sheet-title'));
     return vu;
   }
   if (parcours === 'ranger') {

@@ -54,6 +54,12 @@ class Vivante(unittest.TestCase):
         self.assertTrue(vu["retenu"])  # la page quittée maintenant le redirait
         self.assertEqual((vu["apres"][0][0], vu["apres"][1:]), ("choisir", [None, None]))
 
+    def test_preparee_d_avance_elle_ne_derange_personne(self):
+        vu = self.jouer("davance")
+        self.assertEqual((vu["avant"], vu["prete"][0], vu["prete"][2:]), ([None, None, 0], None, ["Voirprête", 0]))
+        self.assertTrue(vu["prete"][1].endswith("· préparé d'avance"), vu["prete"][1])
+        self.assertEqual((vu["envois"], vu["retenu"]), (["voir"], True))
+
     def test_quitter_la_page_ne_perd_pas_la_demande(self):
         vu = self.jouer("revenir")
         self.assertEqual((vu["encore"][0], vu["encore"][2]), (None, 0))

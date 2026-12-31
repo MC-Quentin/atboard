@@ -5,6 +5,18 @@ l'étiquette `vX.Y.Z` que pose la publication d'une version ; le fichier `VERSIO
 
 ## À venir
 
+- **Une version à essayer est prête sans attendre.** L'aperçu d'une PR se prépare de lui-même quand son agent a fini, si la machine est calme, une fois par
+  version et seulement pour ce qui se voit. Il cède toujours sa place à celui que tu demandes. « Réglages », « Projets » l'éteint. Pour en
+  profiter, le module du projet déclare qu'il ne passe par aucun service payant ou limité (`gratuit=True`, docs/modules.md) ; sinon, rien ne part
+  sans toi, comme avant.
+- **Chaque tâche dit son parcours**, déduit de ce que l'agent produit : question ou analyse, petit changement, développement. Sa carte montre l'étape en
+  cours, la suivante, et ce qui est attendu de toi. Rien à choisir au départ.
+- **Une question répondue s'archive seule**, deux jours après le dernier message ; ce délai se règle dans la page. Ses échanges et ses fichiers joints
+  restent, et **un message la rouvre**, là où elle en était.
+- **Fusionné n'est pas livré.** Chaque PR et chaque tâche finie disent si leur contenu est en production, composant par composant quand la livraison le
+  sait, ou s'il reste à livrer. Un projet qui publie des versions lit « publiée » ou « à publier ».
+- **Restes des vagues d'avant.** La tâche d'une livraison préparée puis remplacée se range seule. `atboard relire` sans `--avec` suit le conseil de la
+  page. Un lien d'une note vers un fichier ouvre l'explorateur. Un projet sans paquets a des composants plus fins que ses dossiers de premier niveau.
 - **Plus de minutes de CI n'est plus un échec du code.** Quand GitHub refuse de lancer les tests (minutes épuisées, paiement refusé), la carte, la
   fusion, Discord et `atboard pr-attendre` le disent pour ce que c'est, et personne n'est envoyé corriger un code qui n'a rien.
 - **Où passent les tests d'une PR** se choisit dans « Réglages », « Tests » : GitHub, comme avant, ou cette machine. La fiche d'une PR permet un autre
@@ -39,8 +51,14 @@ l'étiquette `vX.Y.Z` que pose la publication d'une version ; le fichier `VERSIO
 - **« Ce que cet agent sait »**, au bas de « Détails » : le texte exact qu'il a reçu, les règles du projet, et ce que recevrait un autre. C'est la
   vue de « Voir ce qu'il saura », ouverte à tout moment. Un agent autre que Claude qui prend la suite est maintenant prié de lire ces règles.
 - **La page s'ouvre sur ce qui t'attend.** L'accueil répond à cinq questions : ta décision, ce qui est en cours, ce que tu peux essayer, ce qui est
-  prêt à livrer, ce qui tourne en production ; toucher une ligne mène au geste. Les comptes et la machine sont juste dessous, et une tâche finie
-  ne traîne plus dans « En cours ». Un rangement déjà choisi le reçoit en tête, et se change comme avant.
+  prêt à livrer, ce qui tourne en production ; toucher une ligne mène au geste. Une tâche finie ne traîne plus dans « En cours ».
+- **Une page rangée autour du projet.** Cinq vues : « Accueil », « Travaux », « Projet », « Versions », et « Plus » pour le reste. Sur un téléphone,
+  leur barre est sous le pouce. « Retour », le bouton comme le geste, ramène d'où tu viens, à la même hauteur. Chaque vue et chaque fenêtre
+  importante a son adresse, qui se partage ; les anciens liens marchent encore.
+- **À savoir : des boutons ont changé de place.** « Réglages », la consommation (elle n'est plus dans « Réglages »), le Lab, « Organiser la page » et
+  « Se déconnecter » sont dans « Plus ». « Livraison » n'a plus son bouton : « Mise à jour », dans « Versions », y mène. L'ancien rangement de la
+  page unique ne se reprend pas : chaque vue a le sien, à refaire si tu l'avais changé.
+- Tout ce qui se touche fait 44 px ou presque, et les étiquettes se lisent mieux en thème clair.
 - **Ce qui a été vérifié, et ce qui ne l'a pas été.** Chaque PR et chaque livraison a sa liste : CI, relecture, corrections, relecture de ces
   corrections, ton essai. Chaque contrôle dit s'il est réussi, échoué, seulement déclaré par l'agent, pas fait, ou à refaire parce que le code a
   changé. Une remarque que l'agent dit corrigée ne passe plus pour vérifiée. Rien ne bloque, tu décides en le sachant.
@@ -55,7 +73,7 @@ l'étiquette `vX.Y.Z` que pose la publication d'une version ; le fichier `VERSIO
   saura » montre ce texte avant l'envoi. Rien à régler.
 - **Un seul fil par tâche**, quel que soit l'agent, avec un repère à chaque changement ; « Plus ancien » remonte jusqu'au début. Les échanges
   et la fiche restent lisibles après le worktree : « Tâches finies », ou le commit de la PR dans l'historique. La copie vit dans le dossier
-  d'état (`contextes/`, 0700), sans aucune sortie d'outil : 2 Mo par tâche, 200 Mo en tout.
+  d'état (`atboard-etat/contextes/`, 0700), sans aucune sortie d'outil : 2 Mo par tâche, 200 Mo en tout.
 - **Des livraisons fiables, qui ne laissent rien traîner.** Atboard tient son propre registre des mises en production, hors du dépôt du projet : une
   note oubliée sur une branche n'affiche plus « contenu inconnu ». Chaque composant est suivi à part, et une moitié livrée se dit telle. La
   tâche d'une livraison reste visible pendant qu'elle attend ton accord, puis se range seule une fois réussie ; s'il y reste un travail à
@@ -77,7 +95,7 @@ l'étiquette `vX.Y.Z` que pose la publication d'une version ; le fichier `VERSIO
 - **La mémoire du projet se lit dans la page** : ses notes Markdown telles qu'elles sont sur la branche principale, leur
   recherche, leurs liens, leur historique, ce qui est à vérifier, et ce que chaque tâche propose d'y changer. Rien à régler : les dossiers qui
   portent un nom habituel (`docs`, `memory`, `notes`…) sont pris d'eux-mêmes, et se changent dans « Réglages », « Projets ».
-- **Explorer le projet et ses dépendances**, sans éditeur : « Explorer », sur la carte de la branche principale. Les fichiers de cette branche ou de celle
+- **Explorer le projet et ses dépendances**, sans éditeur : « Projet », « Fichiers ». Les fichiers de la branche principale ou de celle
   d'une tâche, ce qu'elle y change, leurs derniers commits, qui utilise quoi, et les notes qui les citent. D'un fichier, « Ajouter à la conversation » ou
   « Créer une tâche » préparent la saisie sans rien envoyer. Un dessin montre les composants les plus reliés, puis les voisins d'un fichier. Un secret
   probable ne s'affiche qu'avec ton accord. Rien à régler.

@@ -247,20 +247,50 @@ class Garde { // localStorage, sessionStorage : ce qu'on y met se lit comme les 
   get length() { return Object.keys(this).length; }
 }
 
+// L'adresse et l'historique de l'onglet, comme un navigateur les tient : `pushState` ajoute une étape, une adresse au fragment changé aussi (son
+// état est vide), et `go` ne répond qu'après coup, par `popstate`, puis par `hashchange` si le fragment change.
+function parcourir(fenetre, adresse, passe) {
+  const lieu = { reload() {}, assign(x) { this.href = x; }, replace(x) { this.href = x; } }, etapes = passe || [{ etat: null, url: adresse }];
+  let ici = etapes.length - 1, diese = '';
+  const etre = (url) => { const u = new URL(url); for (const k of ['href', 'origin', 'protocol', 'host', 'hostname', 'pathname', 'search']) lieu[k] = u[k]; diese = u.hash; };
+  const dire = (avant) => { fenetre.dispatchEvent(new Evenement('popstate', { state: fenetre.history.state })); if (avant !== diese) fenetre.dispatchEvent(new Evenement('hashchange')); };
+  const ajouter = (etat, url) => { etapes.length = ici + 1; etapes.push({ etat, url }); ici += 1; etre(url); };
+  const versUrl = (vers) => new URL(vers || lieu.href, lieu.href).href;
+  Object.defineProperty(lieu, 'hash', { enumerable: true, get: () => diese, set(x) {
+    const avant = diese, u = new URL(lieu.href);
+    u.hash = x;
+    if (u.hash === avant) return;
+    ajouter(null, u.href);
+    setTimeout(() => dire(avant), 0);
+  } });
+  fenetre.location = lieu;
+  fenetre.history = {
+    scrollRestoration: 'auto',
+    get state() { return etapes[ici].etat; },
+    get length() { return etapes.length; },
+    pushState(etat, _, vers) { ajouter(structuredClone(etat), versUrl(vers)); },
+    replaceState(etat, _, vers) { etapes[ici] = { etat: structuredClone(etat), url: versUrl(vers) }; etre(etapes[ici].url); },
+    go(n) { setTimeout(() => { if (!n || !etapes[ici + n]) return; const avant = diese; ici += n; etre(etapes[ici].url); dire(avant); }, 0); },
+    back() { this.go(-1); },
+    forward() { this.go(1); }
+  };
+  etre(etapes[ici].url);
+}
+
 // La page ouverte : son HTML sans ses scripts ni ses styles (`entiere` : avec, à charger par l'appelant), la fenêtre et ce que le navigateur fournit d'ordinaire, posés pour les modules.
-exports.navigateur = (html, adresse = 'https://dev.example.org/', entiere = false) => {
-  const fenetre = new Cible(), document = new Document(fenetre), url = new URL(adresse);
+exports.navigateur = (html, adresse = 'https://dev.example.org/', entiere = false, passe = null) => {
+  const fenetre = new Cible(), document = new Document(fenetre);
   lireHtml(entiere ? html : html.replace(/<script[^>]*>[\s\S]*?<\/script>|<link[^>]*>/g, ''), document);
   class Rien { observe() {} unobserve() {} disconnect() {} }
   class Image_ { set src(x) { this.adresse = x; } get src() { return this.adresse || ''; } }
   // L'image suivante vient tout de suite (requestAnimationFrame) : un parcours touche en quelques millisecondes ce qu'une main
   // touche bien après le dessin, la fiche ouverte pour de bon.
   Object.assign(fenetre, { window: fenetre, document, localStorage: new Garde(), sessionStorage: new Garde(), Event: Evenement, MouseEvent: Evenement, KeyboardEvent: Evenement, CustomEvent: Evenement, Image: Image_,
-    location: { href: url.href, origin: url.origin, protocol: url.protocol, host: url.host, hostname: url.hostname, pathname: url.pathname, search: url.search, hash: url.hash, reload() {}, assign(x) { this.href = x; }, replace(x) { this.href = x; } },
     matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }), getComputedStyle: () => new Proxy({}, { get: (_, k) => (k === 'getPropertyValue' ? () => '' : '') }),
-    requestAnimationFrame: (f) => setTimeout(() => f(performance.now()), 0), cancelAnimationFrame: (n) => clearTimeout(n), scrollTo() {}, scrollBy() {},
+    requestAnimationFrame: (f) => setTimeout(() => f(performance.now()), 0), cancelAnimationFrame: (n) => clearTimeout(n), scrollBy() {},
+    scrollTo(x, y) { fenetre.scrollY = globalThis.scrollY = Math.max(0, (typeof x === 'object' ? x.top : y) || 0); },
     CSS: { escape: (x) => String(x).replace(/["\\\]]/g, '\\$&') }, ResizeObserver: Rien, IntersectionObserver: Rien, scrollY: 0, innerWidth: 390, innerHeight: 844 });
-  fenetre.history = { state: null, replaceState(etat, _, vers) { const u = new URL(vers, fenetre.location.href); Object.assign(fenetre.location, { href: u.href, pathname: u.pathname, search: u.search, hash: u.hash }); } };
+  parcourir(fenetre, new URL(adresse).href, passe);
   for (const [nom, value] of Object.entries(fenetre)) if (nom !== 'ecoutes') Object.defineProperty(globalThis, nom, { value, configurable: true, writable: true });
   return fenetre;
 };
@@ -276,10 +306,10 @@ exports.souffle = (ms = 5) => new Promise((ok) => setTimeout(ok, ms));
 // Une horloge que le parcours avance lui-même : un garde-fou de 0,8 s se vérifie sans dépendre de la charge de la machine.
 exports.horloge = () => { let t = Date.now(); Date.now = () => t; return (ms) => { t += ms; }; };
 
-// `options` : { donnees : ce que rend /__versions/donnees, garde : ce que ce navigateur a retenu, onglet : cet onglet, adresse, installation : (I) => { … } qui
+// `options` : { donnees : ce que rend /__versions/donnees, garde : ce que ce navigateur a retenu, onglet : cet onglet, adresse, passe : les étapes qu'il garde d'avant un rechargement, [{ etat, url }], installation : (I) => { … } qui
 // règle l'installation de CET essai avant que la page ne la lise (un compte de plus, un module de moins…) }.
 exports.ouvrir = async (page, repondre, options = {}) => {
-  const window = exports.navigateur(fs.readFileSync(path.join(page, 'index.html'), 'utf8'), options.adresse), donnees = options.donnees || {};
+  const window = exports.navigateur(fs.readFileSync(path.join(page, 'index.html'), 'utf8'), options.adresse, false, options.passe), donnees = options.donnees || {};
   for (const [cle, valeur] of Object.entries(options.garde || {})) window.localStorage.setItem(cle, valeur);
   for (const [cle, valeur] of Object.entries(options.onglet || {})) window.sessionStorage.setItem(cle, valeur);
   globalThis.fetch = (url, opts) => { try { return Promise.resolve(repondre(url, opts) || exports.rendre(url.endsWith('/donnees') ? donnees : {})); } catch (e) { return Promise.reject(e); } };
@@ -290,7 +320,8 @@ exports.ouvrir = async (page, repondre, options = {}) => {
   if (options.installation) options.installation(INSTALLATION);
   await module('main');
   await exports.souffle();
-  return { window, donnees, $, clic, ecrire, module, INSTALLATION };
+  const retour = async () => { if ($('#sheet-retour').hidden) throw new Error('aucun « Retour » dans cette fenêtre'); await clic('#sheet-retour'); await exports.souffle(); }; // le navigateur y revient un instant après
+  return { window, donnees, $, clic, ecrire, retour, module, INSTALLATION };
 };
 
 exports.finir = (parcours) => parcours().then((x) => { console.log(JSON.stringify(x)); process.exit(0); }).catch((e) => { console.error(e); process.exit(1); });

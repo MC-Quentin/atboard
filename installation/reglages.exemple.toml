@@ -138,7 +138,8 @@ connecteur = "claude"
 # qu'il touche, la suite une fois). Écrit ici, ton texte le remplace : « Ouvre la PR en brouillon. Lance toute la suite avant de dire
 # que tu as fini. » Vide : les mots de l'outil. Les règles de ton dépôt (`[projet] regles`) passent toujours avant. Que des PR : `[pr] toujours`.
 #consignes = ""
-# Après combien de jours de silence la nuit retire une tâche qui n'a rien à livrer. 0 : jamais.
+# Après combien de jours de silence s'archive seule une question répondue, ou ce qui n'a rien à livrer ; un message la rouvre. 0 : jamais.
+# Se règle aussi dans la page.
 #menage = 2
 
 [horaires]
@@ -233,6 +234,9 @@ connecteur = "claude"
 # Combien d'aperçus restent ouverts à la fois, si le module en sert plusieurs. Au-delà, celui qui n'a pas été regardé depuis le
 # plus longtemps s'éteint : jamais `main`, ni celui qu'une personne a ouvert dans l'heure. Chacun occupe la mémoire d'un serveur.
 #max = 3
+# L'aperçu d'une PR se prépare d'avance quand son agent a fini, machine calme, une fois par version ; il cède toujours sa place à celui qu'on
+# demande. Seulement si le module déclare qu'il ne passe par aucun service payant ou limité (docs/modules.md). Se règle aussi dans la page.
+#seul = true
 
 [pr]
 # Comment la page fusionne une PR : « squash », un seul commit sur `main` ; « merge », un commit de fusion, et ceux de la branche gardés.

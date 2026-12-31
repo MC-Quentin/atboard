@@ -27,7 +27,7 @@ class Tache(test_sans_pr.SansPR):
     def setUp(self):
         super().setUp()
         self.vues = {}
-        for objet, nom, valeur in ((reglages, "LIVRAISONS", f"{self.tmp}/etat/livraisons.json"), (reglages, "A_DECIDER", f"{self.tmp}/etat/a_decider.json"), (modules, "_charges", True),
+        for objet, nom, valeur in ((reglages, "STATE", f"{self.tmp}/etat"), (reglages, "LIVRAISONS", f"{self.tmp}/etat/atboard-etat/livraisons.json"), (reglages, "A_DECIDER", f"{self.tmp}/etat/a_decider.json"), (modules, "_charges", True),
                                    (decider, "taches", lambda: [(w["nom"], w["branche"], False, self.vues.get(w["nom"])) for w in depot.worktrees()])):  # fmt: skip
             self.remplacer(objet, nom, valeur)
         self.avant = self.git("rev-parse", "HEAD")
@@ -131,6 +131,27 @@ class Ranger(Tache):
         self.vieillir()
         self.vues["maj"] = {"etat": "attend", "detail": None, "question": None, "dernier": time.time() - 30, "attentes": []}
         self.assertEqual(self.reste(), ([], None))
+
+    def test_preparee_puis_remplacee_elle_s_en_va_aussi(self):
+        """L'accord qu'elle demandait n'a plus rien à mettre en production ; une autre demande, elle, la retient."""
+        prod = [{"composant": nom, "version": "1", "date": 1, "livre": self.avant} for nom in ("site", "api")]
+        fiche = {"commit": self.release, "vu": 1, "tout": False, "main": self.avant, "marque": "m", "part": [], "production": prod}
+        registre.confier(registre.ouvrir(fiche)["id"], {"tache": "maj"})
+        self.vues["maj"] = {"etat": "attend", "detail": None, "question": "Je bascule ?", "dernier": 1, "attentes": []}
+        self.vieillir()
+        self.assertEqual((self.reste(), len(depot.worktrees())), (([], None), 1))  # elle attend l'accord
+        registre.noter(self.release, registre.REUSSIE, ["site"])
+        registre.ouvrir({**fiche, "vu": 2, "composants": ["api"]})
+        self.vieillir()
+        self.assertEqual([registre.etat_de(op) for op in registre.toutes()], ["preparation", "reussie"])  # ce qu'elle a livré l'est ; le reste est à l'autre
+        self.assertEqual(ranger.ranger(True), ["Gardée : maj (l'agent attend une réponse)"])  # livrée en partie, sa question peut être une vraie
+        with registre._changer() as ops:
+            next(op for op in ops if op.get("suite"))["composants"]["site"]["etat"] = registre.ABANDONNEE
+        self.vues["maj"]["attentes"] = [{"id": "", "genre": "autorisation", "questions": []}]
+        self.assertIn("Gardée", ranger.ranger(True)[0])
+        self.vues["maj"]["attentes"] = []
+        self.assertEqual(ranger.ranger(True), ["Rangée : maj"])
+        self.assertEqual(depot.worktrees(), [])
 
     def test_ce_qui_la_retient_se_dit_avec_le_geste(self):
         self.livrer()

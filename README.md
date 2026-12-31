@@ -32,9 +32,10 @@ en a été retiré, et ce que chacun fait à sa façon se règle. Ce dépôt a p
 
 ## Ce que montre la page
 
-- **Une grille** : la bande du haut et chaque bloc de la page y prennent une case, de petite à très grande.
-  « Organiser » les déplace et change leur taille ; un téléphone, une tablette et un ordinateur gardent chacun leur rangement.
-- **Une bande qui défile** : un carré par compte, avec son sigle (la part de la semaine déjà prise, ses sessions, sa limite des
+- **Cinq vues** : « Accueil » (ce qui t'attend), « Travaux », « Projet », « Versions » et « Plus », dans une barre sous le pouce sur un
+  téléphone. « Retour » ramène d'où tu viens, à la même hauteur, et chaque vue a son adresse. « Organiser la page » déplace leurs blocs et change
+  leur taille, un rangement par sorte d'écran.
+- **Les comptes et la machine, d'un regard** : un carré par compte, avec son sigle (la part de la semaine déjà prise, ses sessions, sa limite des
   5 heures), un pour la machine (calme, chargée ou saturée, et ce qui y tourne), et sa charge sur 24 heures. Le « + », au bout, ajoute
   d'autres graphiques.
 - **Les cartes des tâches en cours** : qui la porte, où en est l'agent, où en est son travail. Celles qui t'attendent passent devant.
@@ -55,7 +56,7 @@ en a été retiré, et ce que chacun fait à sa façon se règle. Ce dépôt a p
   n'est pas une facture (les jetons seuls pour un modèle dont l'outil n'a pas le prix).
 - **Les réglages** : tes comptes, les projets que montre la page, la version de l'outil et l'état de ses services.
 - **Ce que touche une PR**, avant de la fusionner : les composants qu'elle change, ceux qui en dépendent et par quel chemin, les tests qui y passent.
-- **Explorer le projet** depuis un téléphone : ses fichiers, ce qu'une tâche y change, qui utilise quoi, et un fichier confié à un agent d'un geste.
+- **L'explorateur**, depuis un téléphone aussi : ses fichiers, ce qu'une tâche y change, qui utilise quoi, et un fichier confié à un agent d'un geste.
 - **La mémoire du projet** : ses notes Markdown, reliées entre elles, ce qui a peut-être vieilli, et ce que chaque tâche propose d'y changer. Tu
   les modifies, acceptes ou refuses depuis la page, et tu épingles celles que tes agents doivent connaître.
 - **Le Lab**, facultatif : de courtes mesures de ce que consomme ton logiciel, une page sur ton appareil ou un programme de la machine,
@@ -227,7 +228,7 @@ atboard acces
 `atboard verifier` refait la vérification quand tu veux, et regarde aussi les comptes, les services et l'adresse de la page. C'est la
 première chose à lancer quand quelque chose ne va pas.
 
-**Mettre à jour** : quand une version plus récente est publiée, une pastille paraît sur « Réglages ». Son volet « Version » liste
+**Mettre à jour** : quand une version plus récente est publiée, un point paraît sur « Plus », puis sur « Réglages ». Son volet « Version » liste
 toutes les versions et leurs nouveautés ; « Mettre à jour » installe la dernière et recharge la page dessus. Si elle ne démarre pas, l'ancienne
 reprend ; les
 trois dernières restent sur la machine. À la main : `git pull` dans le clone, puis la même commande `./install.sh`,

@@ -194,7 +194,7 @@ class Dossiers(unittest.TestCase):
         self.tmp, self.ecran, self.morte, self.annonces, self.touches = tmp.name, "", "0", [], []
         self.lancees, self.nait, self.nom_rendu, self.nommees = [], True, "", []
         os.mkdir(f"{self.tmp}/wt")
-        for nom in ("REGISTRE", "DEPARTS", "JOINTES", "BROUILLONS"):
+        for nom in ("REGISTRE", "DEPARTS", "JOINTES", "BROUILLONS", "SOCK_DIR"):
             self.remplacer(reglages, nom, f"{self.tmp}/{nom.lower()}")
         for module, nom, valeur in (
             (reglages, "WT_ROOT", f"{self.tmp}/wt"), (reglages, "PROFILS", {"principal": f"{self.tmp}/principal", "second": f"{self.tmp}/second"}), (lancement, "launch_hidden", self.lancer),

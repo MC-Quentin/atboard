@@ -18,4 +18,4 @@
 /* Les sessions de l'app : oui ou non, et ce qu'il en est dessous, en entier. */
 .rang.serveur .grow small{white-space:normal}
 .rang.serveur .seg{flex:none;margin:0}
-.rang.serveur .seg button{min-width:56px;min-height:38px;flex-direction:row;gap:5px}
+.rang.serveur .seg button{min-width:56px;flex-direction:row;gap:5px}

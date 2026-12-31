@@ -4,7 +4,6 @@
 @media (max-width:420px){.top:has(#lab) #new-task span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}} /* un bouton de plus encore : « + » suffit à l'œil, un lecteur d'écran garde le mot */
 #memoire-vue>.search{margin:12px 0}
 #memoire-vue>.seg{margin:0 0 6px}
-#memoire-vue>.seg button{min-height:40px}
 #memoire-vue>.seg button:disabled{opacity:.45;cursor:default}
 .mem-notes,.mem-avis,.mem-citee,.mem-histoire{margin:0;padding:0;list-style:none}
 .mem-notes li+li,.mem-histoire li+li,.mem-citee li+li{border-top:1px solid var(--line)}

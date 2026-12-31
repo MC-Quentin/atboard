@@ -28,7 +28,7 @@ PARTIR = 90  # secondes laissées à son unité pour s'annoncer
 
 
 def dossier():
-    return f"{reglages.STATE}/tests"
+    return f"{reglages.STATE}/{reglages.A_PART}/tests"
 
 
 def _fichier(sha):

@@ -1,8 +1,8 @@
-/* La mise à jour du projet : l'indication, au bout du repère de l'historique ; sa fenêtre, ce qu'elle apporte et le numéro à choisir. */
+/* La mise à jour du projet : l'indication, au bout du repère de l'historique, seule entrée des livraisons ; sa fenêtre, ce qu'elle apporte et le numéro à choisir. */
 #maj{flex:none;margin-right:14px}
 #maj:empty{display:none}
 #maj .chip{position:relative}
-#maj .chip::before{content:"";position:absolute;inset:-6px -5px} /* au doigt : toute la hauteur du repère */
+#maj .chip::before{content:"";position:absolute;inset:-6px -5px -14px} /* au doigt : toute la hauteur du repère, et un peu plus */
 #maj .tourne{width:10px;height:10px}
 .nouveautes{margin:10px 0 14px;padding:0 0 0 18px;font-size:14px;line-height:1.5}
 .note.ko{color:var(--ko)}

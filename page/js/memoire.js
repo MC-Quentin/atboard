@@ -1,14 +1,17 @@
 // La mémoire du projet : ses notes, telles qu'elles sont sur la branche principale (atboard/memoire/). Ici, les lire ; ce qui les change est
 // dans notes.js. Le texte d'une note ne vaut rien de plus que du texte : tout passe par `esc` ou par `md`, et un lien ne mène qu'où le
 // service l'a résolu.
+import { lienDe } from './adresse.js';
 import { $, busy, esc, fail, num, toast } from './base.js';
 import { branchByName, proprio } from './branches.js';
 import { D } from './etat.js';
+import { ouvrirFichier } from './explorateur.js';
 import { openSheet } from './fiche.js';
 import { ICON } from './icones.js';
 import { md } from './markdown.js';
 import { ECRITS, bouton, commence, decisionsHtml, epingleHtml, epingleesHtml } from './notes.js';
 import { attendre, ouvrirReglages } from './parametres.js';
+import { aller, refaire as redessinerTout } from './parcours.js';
 import { BRANCHE, PROJET, TOUJOURS_PR } from './reglages.js';
 import { api, post } from './reseau.js';
 import { dayMonth, fullDate, parseSubj, plural, rel, titleOf } from './textes.js';
@@ -19,10 +22,11 @@ const DEPLIEES = 40; // au-delà, les dossiers s'ouvrent au toucher
 const PAUSE = 250; // ms après la dernière lettre avant de chercher
 export let I = null, P = null; // les notes ; ce que proposent les tâches
 let onglet = 'notes', filtre = '', demande = '', trouve = null, frappe = null;
-let ici = null, pile = [], haut = 0, tour = 0; // la vue ouverte, celles d'avant ; où en était la liste ; la dernière chose demandée
+let tour = 0; // la dernière chose demandée
 const plis = new Map(); // les dossiers ouverts ou fermés à la main
 
 export const vue = () => ($('#sheet-root').hidden ? null : $('#memoire-vue'));
+const accueil = () => { const v = vue(); return v && v.dataset.accueil ? v : null; }; // la fenêtre montre les notes, pas l'une d'elles
 export const tourner = () => ++tour; // ce qui a été demandé avant n'a plus à s'afficher
 export const encore = (n) => n === tour && !!vue();
 export const lire = async (route) => (await api(`memoire/${route}`).catch(() => null)) || { ok: false, body: {} };
@@ -31,7 +35,7 @@ export const noteDe = (chemin) => (I && I.notes.find((n) => n.chemin === chemin)
 const dossierDe = (chemin) => chemin.split('/').slice(0, -1).join(' / ');
 const github = (chemin, commit) => (D && D.depot ? `${D.depot}/blob/${commit}/${chemin.split('/').map(encodeURIComponent).join('/')}` : '');
 export const dehors = (href, libelle, classe = '') => `<a${classe ? ` class="${classe}"` : ''} href="${esc(href)}" target="_blank" rel="noopener">${libelle}</a>`;
-export const versNote = (chemin, libelle, classe = '', geste = 'ouvrir') => `<a${classe ? ` class="${classe}"` : ''} href="#" data-memoire="${geste}" data-chemin="${esc(chemin)}">${libelle}</a>`;
+export const versNote = (chemin, libelle, classe = '') => `<a${classe ? ` class="${classe}"` : ''} href="${esc(lienDe('memoire', chemin))}" data-memoire="ouvrir" data-chemin="${esc(chemin)}">${libelle}</a>`;
 
 // ── À vérifier ────────────────────────────────────────────────────────────────
 
@@ -128,19 +132,19 @@ function tachesHtml() {
 
 // ── L'accueil ─────────────────────────────────────────────────────────────────
 
-const ONGLETS = { notes: ['Notes', notesHtml], verifier: ['À vérifier', verifierHtml], taches: ['Tâches', tachesHtml] };
+const ONGLETS = { notes: ['Notes', notesHtml], verifier: ['À vérifier', verifierHtml], taches: ['Propositions', tachesHtml] };
 
 function dessinerOnglets() {
-  if (!vue() || ici !== accueil) return;
+  if (!accueil()) return;
   const n = { verifier: I && aVerifier().length, taches: P && P.taches.filter((x) => x.notes.some((y) => !y.refusee)).length + P.finies.length };
   $('#sheet-tabs').innerHTML = I ? `<div class="seg" role="group" aria-label="Mémoire">${Object.entries(ONGLETS).map(([k, [nom]]) =>
     `<button aria-pressed="${k === onglet}" data-memoire="onglet" data-onglet-memoire="${k}">${nom}${n[k] ? `<small>${n[k]}</small>` : ''}</button>`).join('')}</div>` : '';
 }
 
 function dessiner() {
-  if (!vue() || ici !== accueil) return;
+  if (!accueil()) return;
   dessinerOnglets();
-  vue().innerHTML = I ? ONGLETS[onglet][1]() : attendre('Lecture des notes');
+  accueil().innerHTML = I ? ONGLETS[onglet][1]() : attendre('Lecture des notes');
   dessinerListe();
 }
 
@@ -166,9 +170,9 @@ async function chercher() {
 export async function charger() { // à chaque ouverture : la branche principale a pu avancer. Ce qu'on savait reste montré en attendant
   const avant = I, r = await lire('index');
   if (r.ok) I = r.body;
-  else if (vue() && ici === accueil) {
+  else if (accueil()) {
     if (I) return fail(`Pas à jour : ${raison(r)}`);
-    vue().innerHTML = `<p class="empty">La mémoire ne se lit pas : ${esc(raison(r))}</p><div class="actions"><button class="btn sec" data-memoire="accueil">Réessayer</button></div>`;
+    vue().innerHTML = `<p class="empty">La mémoire ne se lit pas : ${esc(raison(r))}</p><div class="actions"><button class="btn sec" data-memoire="relire">Réessayer</button></div>`;
   }
   if (!r.ok) return undefined;
   if (avant && JSON.stringify(avant) === JSON.stringify(I)) dessinerOnglets(); else redessiner();
@@ -183,26 +187,35 @@ export function ouvrirVue(tete, corps) {
   $('.sheet').classList.add('large'); // la même hauteur d'une note à l'autre
 }
 
-function accueil() {
+function montrerAccueil() { // telle qu'on l'avait laissée : son onglet, son filtre, sa recherche
+  tour++;
   ouvrirVue(`<div class="kicker">${esc(PROJET)} · ${esc(BRANCHE)}</div><h3 id="sheet-title">Mémoire</h3>`, '');
+  vue().dataset.accueil = '1';
   dessiner();
-  $('#sheet-body').scrollTop = haut;
+}
+
+export function ouvrirMemoire(chemin = '', volet = 'notes') { // une note, ou toutes
+  if (chemin) return aller(() => montrerNote(chemin), lienDe('memoire', chemin));
+  [onglet, filtre, demande, trouve] = [volet, '', '', null];
+  aller(montrerAccueil, lienDe('memoire'));
+  return charger();
 }
 
 // ── Une note ──────────────────────────────────────────────────────────────────
 
-// Un lien d'une note : vers une autre note, un fichier du dépôt (sur GitHub), un site. Ce qui n'a pas été résolu reste du texte.
+// Un lien d'une note : vers une autre note, un fichier ou un dossier du dépôt (dans l'explorateur, à la version que la note cite), un site. Ce qui n'a
+// pas été résolu reste du texte.
 export const relierPar = (liens, commit) => (cible, libelle) => {
   if (/^https?:\/\//i.test(cible)) return dehors(cible, libelle);
   const x = Object.hasOwn(liens, cible) ? liens[cible] : null;
   if (!x) return '';
   if (x.genre === 'note') return versNote(x.chemin, libelle);
-  const lien = x.chemin && github(x.chemin, commit);
-  if (x.genre === 'fichier') return lien ? dehors(lien, libelle) : `<span>${libelle}</span>`;
+  if (x.genre === 'fichier' && !x.chemin) return `<span>${libelle}</span>`; // la tâche qui propose cette note l'ajoute peut-être
+  if (['fichier', 'dossier'].includes(x.genre)) return `<a href="${esc(lienDe('explorateur', `:${x.chemin}${x.genre === 'dossier' ? '/' : ''}`))}" data-memoire="explorer" data-genre="${x.genre}" data-chemin="${esc(x.chemin)}" data-commit="${esc(commit)}">${libelle}</a>`;
   return x.genre === 'dehors' ? '' : `<span class="mem-absent" title="À vérifier : absent de ${esc(BRANCHE)}">${libelle}</span>`;
 };
 export const TROP = '<p class="note">Cette note est trop longue pour s\'ouvrir ici.</p>';
-export const pied = (...boutons) => { $('#sheet-foot').innerHTML = `<div class="actions"><button class="btn sec" data-memoire="retour">${ICON.retour}Retour</button>${boutons.join('')}</div>`; };
+export const pied = (...boutons) => { $('#sheet-foot').innerHTML = boutons.some(Boolean) ? `<div class="actions">${boutons.join('')}</div>` : ''; };
 
 export function commitHtml(c, suite = '') {
   const texte = `<b>${esc(parseSubj(c.sujet).text)}</b><small>${esc([dayMonth(c.date), c.auteur, c.sha.slice(0, 7)].join(' · '))}</small>`;
@@ -269,31 +282,16 @@ function garderDossiers(btn) {
 
 // ── Les gestes ────────────────────────────────────────────────────────────────
 
-export function aller(suivante, avant = accueil) { // « Retour » ramène d'où l'on vient, la liste là où elle était ; `avant` : quand on ne vient pas d'ici
-  if (ici === accueil && vue()) haut = $('#sheet-body').scrollTop;
-  if (ici && vue()) pile.push(ici); else pile = [avant];
-  ici = suivante;
-  return ici();
-}
-
-export const retour = () => { ici = pile.pop() || accueil; tour++; return ici(); };
-export const refaire = () => (ici === accueil ? redessiner() : ici()); // la même vue, avec ce qui est vrai maintenant
-export const arriver = (suivante) => { pile = []; ici = null; return aller(suivante); }; // « Retour » y mène à l'accueil
+export const refaire = () => (accueil() ? redessiner() : redessinerTout()); // la même vue, avec ce qui est vrai maintenant
 
 const GESTES = {
-  accueil: () => {
-    if (!proprio()) return undefined;
-    [pile, haut, ici, onglet, filtre, demande, trouve] = [[], 0, accueil, 'notes', '', '', null];
-    tour++;
-    accueil();
-    return charger();
-  },
-  retour,
+  accueil: (el) => (proprio() ? ouvrirMemoire('', el.dataset.ongletMemoire) : undefined),
   onglet: (el) => { onglet = el.dataset.ongletMemoire; dessiner(); $('#sheet-body').scrollTop = 0; $('#sheet-tabs [aria-pressed="true"]')?.focus(); },
   filtre: (el) => { filtre = el.dataset.etat; dessiner(); $(`[data-memoire="filtre"][data-etat="${filtre}"]`)?.focus({ preventScroll: true }); },
-  ouvrir: (el) => { const { chemin } = el.dataset; return aller(() => montrerNote(chemin)); },
+  ouvrir: (el) => ouvrirMemoire(el.dataset.chemin),
+  explorer: ({ dataset: { chemin, commit, genre } }) => ouvrirFichier({ tete: commit, chemin, dossier: genre === 'dossier' }),
   garder: garderDossiers, rendre: (btn) => envoyerDossiers(btn, null),
-  regler: () => ouvrirReglages('projets')
+  regler: () => ouvrirReglages('projets'), relire: () => { dessiner(); return charger(); }
 };
 export const gererMemoire = (el) => (GESTES[el.dataset.memoire] || ECRITS[el.dataset.memoire])(el);
 

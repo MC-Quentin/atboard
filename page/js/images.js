@@ -1,6 +1,7 @@
 // Les captures avant/après : vignettes de la conversation, onglet Images, plein écran (images : /__versions/image/<tâche>/<fichier>).
 import { $, esc } from './base.js';
 import { branchByName } from './branches.js';
+import { aller, dessusFerme } from './parcours.js';
 import { CAPTURES, vers } from './reglages.js';
 import { dayKey, hhmm, rel } from './textes.js';
 
@@ -48,15 +49,19 @@ let V = null; // { b, vues, vue, etat, mode, choix, x, pleine } : les vues telle
 const FLECHE = { g: '<path d="m15 18-6-6 6-6"/>', d: '<path d="m9 18 6-6-6-6"/>', x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>', plus: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/><path d="M11 8v6"/><path d="M8 11h6"/>', moins: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/><path d="M8 11h6"/>', rideau: '<path d="m9 7-5 5 5 5"/><path d="m15 7 5 5-5 5"/>' };
 const trait = (k) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${FLECHE[k]}</svg>`;
 
-export function ouvrirCapture(nom, cle, mode, serie) {
+// Une étape par-dessus la fiche (parcours.js) : « Retour » ferme l'image, et la fiche est restée dessous.
+export const ouvrirCapture = (nom, cle, mode, serie) => aller(() => montrerCapture(nom, cle, mode, serie), '', () => $('#visio').close());
+
+function montrerCapture(nom, cle, mode, serie) {
   const b = branchByName(nom), vues = capturesOf(b), vue = vues.findIndex((v) => cleVue(v) === cle), v = vues[vue];
-  if (!v) return;
+  if (!v) return false;
   const etat = serie == null ? -1 : v.etats.findIndex((x) => x.serie === +serie);
   V = { b, vues, vue, etat: etat < 0 ? v.etats.length - 1 : etat, mode, choix: mode, x: 0.5, pleine: false };
   renderVisio();
   if (!$('#visio').open) $('#visio').showModal();
   mesurer();
   $('#visio').focus({ preventScroll: true });
+  return undefined;
 }
 
 function renderVisio() {
@@ -134,5 +139,5 @@ $('#visio').addEventListener('keydown', (e) => {
   if (e.target.closest('.rideau')) tirer(V.x + pas * 0.05); else changerVue(pas);
 });
 
-$('#visio').addEventListener('close', () => { V = null; $('#visio').innerHTML = ''; });
+$('#visio').addEventListener('close', () => { V = null; $('#visio').innerHTML = ''; dessusFerme(); });
 window.addEventListener('resize', () => { if (V) mesurer(); });

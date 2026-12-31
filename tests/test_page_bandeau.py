@@ -45,7 +45,7 @@ class Bande(unittest.TestCase):
         self.assertEqual(vu["barres"], [14, "height:100.0%", "height:50.0%", "height:0.0%"])
         self.assertEqual(vu["retenu"], {"vues": [*ORIGINE, "limites-principal", "usage-principal"], "retirees": []})
         self.assertEqual(vu["deroule"], [True, ["compte-principal", "limites-principal"]])
-        self.assertEqual(vu["volet"], "Utilisation")
+        self.assertEqual(vu["volet"], "Consommation")
         self.assertEqual(jouer("relu", vu["retenu"])["cases"], [*vu["retenu"]["vues"], PLUS])  # la page rouverte
 
     def test_ranger_et_retirer(self):

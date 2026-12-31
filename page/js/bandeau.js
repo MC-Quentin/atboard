@@ -13,6 +13,7 @@ import { closeSheet, openSheet } from './fiche.js';
 import { caler } from './grille.js';
 import { ICON } from './icones.js';
 import { machineOuverte, machineTile, renderMachine, replierMachine, seul } from './machine.js';
+import { aller } from './parcours.js';
 import { COMPTES, connecteurDe, CONNECTEURS, estClaude, NOM_MACHINE, NOMS, PRETS, cle } from './reglages.js';
 import { fullDate, rel } from './textes.js';
 import { refreshUsage, usageTile } from './usage.js';
@@ -117,7 +118,7 @@ function bords() { // un bouton de chaque côté où il reste à voir
   apres.hidden = l.scrollLeft + l.clientWidth > l.scrollWidth - 4;
 }
 $('#vues').addEventListener('scroll', bords, { passive: true });
-window.addEventListener('resize', bords);
+new ResizeObserver(bords).observe($('#vues')); // la fenêtre change de largeur, ou « Plus » se montre : cachée, la bande ne se mesure pas
 
 // ── La fiche du « + » : ce qui s'ajoute, et ce que la bande montre déjà ───────────────────────────────────────────────────────
 const offertes = () => [...COMPTES, undefined].flatMap((c) => Object.keys(VUES).filter((id) => VUES[id].qui === c && (!VUES[id].reservee || proprio()))); // compte par compte, puis la machine
@@ -150,7 +151,7 @@ function deplacer(id, pas) { // par-dessus celles que cette session ne voit pas
 }
 
 const GESTES = {
-  ouvrir: () => openSheet('<h3 id="sheet-title">Visualisations</h3>', ficheHtml()),
+  ouvrir: () => aller(() => openSheet('<h3 id="sheet-title">Visualisations</h3>', ficheHtml())),
   glisser: (id, el) => $('#vues').scrollBy({ left: num(el.dataset.sens) * $('#vues').clientWidth * 0.8 }),
   ajouter: (id) => {
     vues = [...vues, id];

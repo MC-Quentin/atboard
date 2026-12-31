@@ -42,8 +42,7 @@ finir(async () => {
   const { window, $, clic, ecrire } = await ouvrir(page, repondre), { document } = window;
   const dit = (el) => (el ? el.textContent.replace(/[\s\u00a0\u202f]+/g, ' ').trim() : null), tous = (s, el = document) => [...el.querySelectorAll(s)];
   if (['reglage', 'neuf', 'muet', 'ouinon'].includes(parcours)) {
-    await clic('#reglages');
-    await clic('[data-volet="usage"]');
+    await clic('#conso');
     await souffle(20);
     if (parcours === 'ouinon') {
       const choix = $('.ajuste select'), vu = [tous('option', choix).map(dit), choix.value, dit($('[data-regler="ajuste-rendre"]'))];

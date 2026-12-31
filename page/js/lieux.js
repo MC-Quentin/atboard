@@ -6,6 +6,7 @@ import { ailleurs, branchByName, proprio } from './branches.js';
 import { D } from './etat.js';
 import { openSheet } from './fiche.js';
 import { attendre, ouvrirReglages } from './parametres.js';
+import { aller } from './parcours.js';
 import { PROJET } from './reglages.js';
 import { api, post, schedule } from './reseau.js';
 import { dayMonth, dollars, hhmm, plural, rel } from './textes.js';
@@ -163,8 +164,9 @@ function reprendre(numero, tests) { // la fiche ouverte dit la suite sans attend
 const SUIVI = 3000; // ms entre deux lectures du journal d'un passage en route
 let relecture = null;
 
-function ouvrirJournal(btn) {
-  const { pr, tete } = btn.dataset;
+const ouvrirJournal = ({ dataset: { pr, tete } }) => aller(() => montrerJournal(pr, tete));
+
+function montrerJournal(pr, tete) {
   openSheet(`<div class="kicker">${esc(tete.slice(0, 7))}</div><h3 id="sheet-title">Tests de la #${num(pr)}</h3>`, `<div id="journal-etat"></div><pre class="log" id="journal-tests">Lecture du journal</pre>`);
   return lireJournal(tete);
 }

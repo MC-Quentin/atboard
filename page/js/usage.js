@@ -1,4 +1,4 @@
-// Le volet « Utilisation » des réglages : ce que chaque compte a consommé, jour après jour, et par où c'est passé. Un graphe par
+// La fenêtre « Consommation » : ce que chaque compte a consommé, jour après jour, et par où c'est passé. Un graphe par
 // compte, chacun à son échelle : leurs unités diffèrent (un coût équivalent API pour Claude, des jetons ailleurs, ou quand aucun
 // des modèles de la période n'a de prix ici).
 import { renderAgents } from './bandeau.js';

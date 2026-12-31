@@ -1,13 +1,15 @@
 // Ce que fait l'agent : son étape ou son action en cours, celles d'avant chaque message, ses sous-agents et leur conversation, ses commandes
 // d'arrière-plan. Lu dans les journaux (conversations/fil.py, sous_agents.py, avancement.py) ; ce que son programme ne dit pas ne se montre pas.
-import { $, esc, num } from './base.js';
+import { lienDe } from './adresse.js';
+import { esc, num } from './base.js';
 import { branchByName } from './branches.js';
-import { loadConv, renderConv } from './conversation.js';
-import { F, renderFiche } from './fiche.js';
+import { renderConv } from './conversation.js';
+import { F, rouvrir } from './fiche.js';
 import { ICON } from './icones.js';
 import { md } from './markdown.js';
+import { aller } from './parcours.js';
 import { api } from './reseau.js';
-import { duree, jetons, plural, short } from './textes.js';
+import { duree, jetons, plural } from './textes.js';
 
 const depuis = (t) => (t ? duree(Math.max(60, Date.now() / 1000 - t)) : ''); // à la minute : la conversation ne se redessine pas à chaque seconde
 const ETATS = { travaille: 'au travail', fini: 'fini', rate: 'en échec', arrete: 'arrêté' };
@@ -108,12 +110,9 @@ export const signature = (c) => JSON.stringify([c.detail, c.action, c.avancee, c
 
 // ── La conversation d'un sous-agent ───────────────────────────────────────────────────────────
 
-export function ouvrirSousAgent(id) { // '' : retour à celle de l'agent
-  if (!F) return;
-  F.sous = id ? { id, conv: null } : null;
-  renderFiche();
-  if (!id) $('#sheet-body').scrollTop = $('#sheet-body').scrollHeight;
-  loadConv();
+export function ouvrirSousAgent(id) { // « Retour » ramène à celle de l'agent, là où on la lisait
+  const fiche = F;
+  return fiche && aller(() => rouvrir(fiche, { id, conv: null }), lienDe('ouvrir', fiche.tache || fiche.nom));
 }
 
 export async function lireSousAgent(f, b) {
@@ -121,7 +120,7 @@ export async function lireSousAgent(f, b) {
   if (r && r.ok && f.sous === s) s.conv = r.body;
 }
 
-export function teteSousHtml(b) {
+export function teteSousHtml() {
   const c = F.sous.conv || {}, meta = [c.type, ETATS[c.etat], temps(c), c.jetons ? `${jetons(c.jetons)} jetons` : ''].filter(Boolean).join(' · ');
-  return `<div class="tete-sous"><button data-sous-agent="" aria-label="Revenir à la conversation de ${esc(short(b.nom))}">${ICON.retour}</button><div><b>${esc(c.nom || 'Sous-agent')}</b><small>${esc(meta)}</small></div></div>`;
+  return `<div class="tete-sous"><b>${esc(c.nom || 'Sous-agent')}</b><small>${esc(meta)}</small></div>`;
 }

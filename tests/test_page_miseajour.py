@@ -15,9 +15,13 @@ class MiseAJour(unittest.TestCase):
         return node("page_miseajour.cjs", PAGE, parcours)
 
     def test_main_n_a_rien_de_plus_rien_ne_se_montre(self):
-        for parcours in ("a_jour", "sans_version", "lecteur", "livre", "inconnue"):
+        for parcours in ("a_jour", "sans_version", "lecteur"):
             with self.subTest(parcours):
                 self.assertIsNone(self.voir(parcours)["indique"])
+
+    def test_un_projet_qui_se_livre_y_garde_l_entree_de_ses_livraisons(self):
+        self.assertEqual(self.voir("livre")["indique"], {"texte": "Livraison · à jour", "entier": "Livraison, rien en attente", "genre": "chip "})
+        self.assertEqual(self.voir("inconnue")["indique"], {"texte": "Livraison · contenu inconnu", "entier": "Livraison, contenu de la production inconnu", "genre": "chip wait"})
 
     def test_une_pr_de_plus_que_la_derniere_version_se_publie(self):
         vu = self.voir("fusion")

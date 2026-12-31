@@ -1,22 +1,25 @@
 // La fiche de contexte d'une tâche : la lire, la corriger ; ce que son agent a reçu, ce que recevrait un autre ; ce qui reste d'une tâche finie.
+import { lienDe } from './adresse.js';
 import { $, busy, esc, fail, num, toast, unfail } from './base.js';
 import { branchByName, finie as estFinie, proprio } from './branches.js';
 import { messageHtml, plusAncien } from './conversation.js';
 import { D } from './etat.js';
-import { F, openBranch, openSheet } from './fiche.js';
+import { F, openSheet } from './fiche.js';
 import { ICON } from './icones.js';
 import { choix } from './modele.js';
 import { notesDeTache } from './notes.js';
+import { aller } from './parcours.js';
 import { NOMS } from './reglages.js';
 import { api, post } from './reseau.js';
-import { renderComposer } from './saisie.js';
 import { cap, plural, rel, titleOf } from './textes.js';
 import { chantierHtml } from './chantiers.js'; // en dernier : les modules s'importent en rond
 import { versTache } from './discussions.js';
+import { devenir } from './arrivee.js';
+import { rouverte } from './taches.js';
 
 const lues = {}; // { tâche: sa fiche, telle que le service vient de la dire }
 let ouvert = null; // le point qu'on récrit, ou « neuf » : { tache, ref, genre, texte }
-let finie = null; // la tâche finie qu'on relit : { nom, titre, volet, messages, tronque }
+let finie = null; // la tâche finie qu'on relit : { nom, titre, volet, messages, tronque, rouvrable, mot : ce qui s'écrit pour la rouvrir }
 
 const lire = (quoi) => api('contexte/' + quoi).catch(() => null);
 const ratee = (r) => (r && r.body.erreur) || 'service injoignable';
@@ -30,9 +33,9 @@ export const contexteHtml = (b) => (proprio() && b.tache && !b.neuve ? `<section
 export async function montrerContexte() {
   const el = $('#sheet-body .contexte');
   if (!el) return;
-  const nom = el.dataset.tache, branche = F.nom;
+  const nom = el.dataset.tache;
   dessiner(nom);
-  if ($('#mem-tache')) notesDeTache(nom, () => (branchByName(branche) ? openBranch(branche, 'details') : relire(nom, 'fiche'))); // sous « Finies », son worktree encore là
+  if ($('#mem-tache')) notesDeTache(nom); // sous « Finies », son worktree encore là
   const r = await lire('fiche/' + encodeURIComponent(nom));
   if (r && r.ok && r.body.points) { lues[nom] = r.body; dessiner(nom); }
 }
@@ -102,8 +105,6 @@ async function changer(btn, geste, mot) {
 // ── Ce que sait un agent ───────────────────────────────────────────────────────────────────────
 // Une seule vue, deux entrées : depuis « Détails », ce que l'agent en place a reçu d'abord ; avant de changer d'agent, ce que recevra l'autre.
 
-let cites = []; // les points qu'il citait dans son message : la fiche rouverte les a oubliés
-
 const volets = { // chacun mot pour mot, replié : { titre, note, corps }
   transmis: (r, compte) => ({ titre: compte ? `Ce que recevra ${NOMS[compte]}` : 'Ce que recevrait un autre agent',
     note: 'Avant ton message, dans une conversation neuve. Pour y changer quelque chose, corrige la fiche.', corps: `<div class="msg transmis">${esc(r.texte)}</div>` }),
@@ -113,12 +114,13 @@ const volets = { // chacun mot pour mot, replié : { titre, note, corps }
     corps: r.regles.map((x) => `<h5>${esc(x.fichier)}</h5>${x.lien ? `<p class="note">Un lien vers ${esc(x.lien)}</p>` : `<div class="msg transmis">${esc(x.texte)}</div>`}`).join('') })
 };
 
+const ouvrirSu = (nom, compte) => aller(() => { const b = branchByName(nom); return b ? montrerSu(b, compte) : false; });
+
 async function montrerSu(b, compte) {
   openSheet(`<div class="kicker">${esc(titleOf(b))}</div><h3 id="sheet-title">${compte ? `Ce que recevra ${esc(NOMS[compte])}` : 'Ce que cet agent sait'}</h3>`, `<div id="transmis" class="contexte" data-nom="${esc(b.nom)}"><p class="note">Chargement…</p></div>`);
   const r = await lire(`transmis/${encodeURIComponent(b.tache.nom)}${compte ? `/${encodeURIComponent(compte)}` : ''}`), el = $('#transmis');
   if (!el || el.dataset.nom !== b.nom) return; // une autre fiche a été ouverte entre-temps
-  const details = `<button class="btn sec" data-onglet="details" data-nom="${esc(b.nom)}">${compte ? 'Corriger la fiche' : `${ICON.retour}Retour`}</button>`;
-  el.innerHTML = `<div class="actions">${compte ? `<button class="btn" data-contexte="revenir" data-nom="${esc(b.nom)}">${ICON.retour}Mon message</button>` : ''}${details}</div>` +
+  el.innerHTML = (compte ? `<div class="actions"><button class="btn sec" data-onglet="details" data-nom="${esc(b.nom)}">Corriger la fiche</button></div>` : '') +
     (!r || !r.ok ? `<p class="note">Pas lisible : ${esc(ratee(r))}</p>` : (compte ? ['transmis', 'regles', 'recu'] : ['recu', 'regles', 'transmis']).map((k, rang) => {
       const v = volets[k](r.body, compte);
       return `<details class="others"${rang ? '' : ' open'}><summary>${esc(v.titre)}</summary><p class="note">${esc(v.note)}</p>${v.corps}</details>`;
@@ -127,21 +129,12 @@ async function montrerSu(b, compte) {
 
 function transmis() { // avant de changer d'agent
   const b = F && branchByName(F.nom), compte = b && (choix[b.nom] || {}).compte;
-  if (!compte) return;
-  cites = [...F.cites];
-  montrerSu(b, compte);
+  if (compte) ouvrirSu(b.nom, compte);
 }
 
 function sait() {
   const b = F && branchByName(F.nom);
-  if (b && b.tache) montrerSu(b, '');
-}
-
-function revenir(nom) {
-  openBranch(nom, 'conversation');
-  if (!F) return;
-  cites.forEach((id) => F.cites.add(id));
-  renderComposer(branchByName(nom));
+  if (b && b.tache) ouvrirSu(b.nom, '');
 }
 
 // ── Les tâches finies ──────────────────────────────────────────────────────────────────────────
@@ -153,19 +146,27 @@ export function finieButton(pr, commit) { // sur un commit de l'historique : ce 
   return nom ? `<button class="btn sec" data-contexte="finie" data-nom="${esc(nom)}">${ICON.chat}Échanges</button>` : '';
 }
 
-async function lister() {
+export function lister() { return aller(montrerFinies, lienDe('finies')); }
+
+async function montrerFinies() {
   openSheet('<h3 id="sheet-title">Tâches finies</h3>', '<div id="finies"><p class="note">Chargement…</p></div>');
   const r = await lire('finies'), el = $('#finies');
   if (!el) return;
   if (!r || !r.ok) { el.innerHTML = `<p class="note">Pas lisible : ${esc(ratee(r))}</p>`; return; }
   const liste = r.body.finies, reste = finies().nombre - liste.length;
   el.innerHTML = `<p class="note">Leur worktree est parti ; leurs échanges et leur fiche restent sur cette machine.</p>
-    ${liste.map((x) => `<button class="finie" data-contexte="finie" data-nom="${esc(x.nom)}"><b>${esc(cap(x.titre))}</b><small>${[x.discussion ? 'Discussion' : '', x.pr ? `PR #${num(x.pr)}` : '', rel(x.t)].filter(Boolean).join(' · ')}</small></button>`).join('')}
+    ${liste.map((x) => `<button class="finie" data-contexte="finie" data-nom="${esc(x.nom)}"><b>${esc(cap(x.titre))}</b><small>${[x.discussion ? 'Discussion' : '', x.pr ? `PR #${num(x.pr)}` : '', esc(devenir(x)), rel(x.t)].filter(Boolean).join(' · ')}</small></button>`).join('')}
     ${reste > 0 ? `<p class="note">Et ${plural(reste, 'autre')}, à ouvrir depuis l'historique.</p>` : ''}`;
 }
 
-async function relire(nom, dabord = 'echanges') {
-  finie = { nom, volet: dabord };
+// Le volet, le message commencé, puis ce qui s'en lit restent avec l'étape. `comment` : `remplacer`, si elle reprend la place de ce qui est à l'écran.
+export function relire(nom, mot = '', comment = aller) {
+  const x = { nom, volet: 'echanges', mot };
+  return comment(() => montrerFinie(x), lienDe('finie', nom));
+}
+
+async function montrerFinie(x) {
+  const { nom } = finie = x;
   openSheet('<h3 id="sheet-title">Chargement…</h3>', '');
   $('.sheet').classList.add('large');
   const la = finie, [f, e] = await Promise.all([lire('fiche/' + encodeURIComponent(nom)), lire('echanges/' + encodeURIComponent(nom))]);
@@ -173,9 +174,9 @@ async function relire(nom, dabord = 'echanges') {
   if (!f || !f.ok || !e || !e.ok) { $('#sheet-title').textContent = `Pas lisible : ${ratee(f && f.ok ? e : f)}`; return; }
   const fin = f.body.fin || {};
   lues[nom] = f.body;
-  Object.assign(finie, { messages: e.body.messages, tronque: e.body.tronque, titre: fin.titre, discussion: !!fin.discussion });
-  $('#sheet-head').innerHTML = `<div class="kicker">${[fin.discussion ? 'Discussion archivée' : 'Finie', fin.t ? rel(fin.t) : '', fin.pr ? `PR #${num(fin.pr)}` : ''].filter(Boolean).join(' · ')}</div><h3 id="sheet-title">${esc(cap(fin.titre || nom))}</h3>`;
-  volet(dabord);
+  Object.assign(finie, { messages: e.body.messages, tronque: e.body.tronque, titre: fin.titre, discussion: !!fin.discussion, compte: fin.compte, rouvrable: !!fin.rouvrable });
+  $('#sheet-head').innerHTML = `<div class="kicker">${[fin.discussion ? 'Discussion archivée' : 'Finie', fin.t ? rel(fin.t) : '', fin.pr ? `PR #${num(fin.pr)}` : '', esc(devenir(fin))].filter(Boolean).join(' · ')}</div><h3 id="sheet-title">${esc(cap(fin.titre || nom))}</h3>`;
+  volet(x.volet);
 }
 
 function volet(lequel) {
@@ -183,13 +184,24 @@ function volet(lequel) {
   $('#sheet-tabs').innerHTML = `<div class="seg" role="group" aria-label="Tâche finie">${[['echanges', 'Échanges'], ['fiche', 'Contexte']].map(([k, mot]) => `<button aria-pressed="${k === lequel}" data-contexte="volet" data-volet="${k}">${mot}</button>`).join('')}</div>`;
   const box = $('#sheet-body');
   box.innerHTML = lequel === 'fiche' ? `<section class="contexte">${pointsHtml(lues[finie.nom], false)}</section>${sesNotes(finie.nom)}` : echangesHtml();
-  if (lequel === 'fiche') { const { nom } = finie; notesDeTache(nom, () => relire(nom, 'fiche')); }
-  $('#sheet-foot').innerHTML = finie.discussion && finie.messages.length ? '<div class="actions"><button class="btn sec" data-discussion="transformer">Transformer en tâche</button></div>' : '';
+  if (lequel === 'fiche') notesDeTache(finie.nom);
+  const boutons = (finie.rouvrable ? '<button class="btn" data-contexte="rouvrir">Rouvrir</button>' : '') + (finie.discussion && finie.messages.length ? '<button class="btn sec" data-discussion="transformer">Transformer en tâche</button>' : '');
+  $('#sheet-foot').innerHTML = !boutons ? '' : `<div class="rouvrir recrire">${finie.rouvrable ? `<textarea id="r-mot" rows="2" maxlength="12000" aria-label="Ton message" placeholder="Un message la rouvre, là où elle en était">${esc(finie.mot)}</textarea>` : ''}<div class="actions">${boutons}</div></div>`;
   box.scrollTop = lequel === 'fiche' ? 0 : box.scrollHeight;
 }
 export const finieLue = () => finie;
+document.addEventListener('input', (e) => { if (finie && e.target.id === 'r-mot') finie.mot = e.target.value; }); // changer d'onglet le garde
 
-const echangesHtml = () => `<div class="conv">${avantHtml(finie.tronque)}${finie.messages.map((m, k) => messageHtml(m, finie.messages[k - 1], { apres: finie.discussion ? versTache(m) : '' })).join('') || '<div class="note">Ses échanges ne sont plus gardés</div>'}</div>`;
+async function rouvrir(btn) { // elle reprend sa place dans « En cours », avec ce message
+  const la = finie, mot = la.mot.trim();
+  if (!mot) { $('#r-mot').focus(); return fail('Écris-lui quoi faire : ce message la rouvre'); }
+  unfail();
+  const r = await busy(btn, 'En cours', () => post('contexte/rouvrir', { tache: la.nom, message: mot }).catch(() => null));
+  if (!r || !r.ok) return fail(`Pas rouverte : ${ratee(r)}`);
+  rouverte(la, mot, finie === la && !F && !!$('.open #r-mot'));
+}
+
+const echangesHtml = () => `<div class="conv">${avantHtml(finie.tronque)}${finie.messages.map((m, k) => messageHtml(m, finie.messages[k - 1], { apres: finie.discussion ? versTache(m) : '', tache: finie.rouvrable ? finie.nom : '' })).join('') || '<div class="note">Ses échanges ne sont plus gardés</div>'}</div>`;
 
 // Ce qui précède ce que montre la conversation, vive ou finie : la copie qu'en garde Atboard, tous agents confondus.
 export const avantHtml = (tronque) => (tronque ? '<button class="plus-ancien" data-contexte="avant">Plus ancien</button>' : '');
@@ -214,7 +226,7 @@ async function avant(btn) {
 const GESTES = {
   ouvrir: (el) => ouvrir(el.dataset.ref), neuf: () => ouvrir(''), fermer,
   garder: (el) => changer(el, ouvert && ouvert.ref ? 'corriger' : 'ajouter', 'Noté'), verifier: (el) => changer(el, 'verifier', 'Vérifié par toi'), retirer: (el) => changer(el, 'retirer', 'Retiré'),
-  transmis, sait, revenir: (el) => revenir(el.dataset.nom),
-  finies: lister, finie: (el) => relire(el.dataset.nom), volet: (el) => volet(el.dataset.volet), avant
+  transmis, sait,
+  finies: lister, finie: (el) => relire(el.dataset.nom), volet: (el) => volet(el.dataset.volet), avant, rouvrir
 };
 export const contexte = (el) => GESTES[el.dataset.contexte](el);

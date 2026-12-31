@@ -20,6 +20,8 @@ import { renderMiseAJour } from './miseajour.js';
 import { reelTexte } from './modele.js';
 import { renderOutil } from './outil.js';
 import { ouvertsHtml } from './ouverts.js';
+import { archiveDite, parcoursHtml } from './etapes.js';
+import { arriveeDePr, arriveeHtml } from './arrivee.js';
 import { renderPastille } from './parametres.js';
 import { APERCU, APP, BRANCHE, relecteur, RISK, RISQUE, TOUJOURS_PR } from './reglages.js';
 import { seuilBouton, seuilCarte, seuilChip } from './seuils.js';
@@ -27,6 +29,7 @@ import { age, descOf, fullDate, hhmm, jetons, parseSubj, plural, rel, short, tit
 import { renderAccueil } from './accueil.js'; // en dernier : les modules s'importent en rond, et l'ordre de ceux d'avant compte
 import { chantierDit, chantiersHtml } from './chantiers.js';
 import { discussionsHtml } from './discussions.js';
+import { renderVues } from './vues.js';
 
 export function render() {
   renderAvis();
@@ -39,6 +42,7 @@ export function render() {
   renderPastille();
   renderGraph();
   renderBranches();
+  renderVues(); // ce que chacune a à montrer est écrit
   refreshFiche();
 }
 
@@ -59,7 +63,7 @@ function renderMain() {
   $('#main-card').innerHTML = `<div class="card main-card lane" style="--lane:var(--accent)">
     <div class="grow"><div class="title">${BRANCHE}${late ? ' <span class="chip wait" style="vertical-align:2px">synchro en cours</span>' : ''}</div>
     <div class="meta">${head ? rel(head.t) : ''}<span class="reste"> · ${esc(s.text)}${here ? ' · ouvert ici' : ''}</span></div></div>
-    ${proprio() ? '<button class="btn sec" data-explorer="ouvrir">Explorer</button>' : ''}${APP ? `<a class="btn" href="${esc(APP)}/__vue/main">Ouvrir</a>` : ''}</div>`;
+    ${APP ? `<a class="btn" href="${esc(APP)}/__vue/main">Ouvrir</a>` : ''}</div>`;
 }
 
 // Où en est une tâche, de son lancement à sa fusion. D'abord le travail (agent, commits, PR), puis la validation de la PR.
@@ -137,7 +141,7 @@ export function branchChips(b) {
   if (sous) h += `<span class="chip ok live"><span class="dot"></span>${plural(sous, 'sous-agent')}</span>`;
   if (p && p.fork) h += '<span class="chip ko">Fork</span>';
   if (open) h += riskChip(p) + (!p.validee || !p.tete ? '' : p.validee === p.tete ? '<span class="chip ok">Validée</span>' : '<span class="chip wait">Validée à une autre version</span>');
-  else if (p) h += `<span class="chip">PR ${p.etat === 'MERGED' ? 'fusionnée' : 'fermée'}</span>`;
+  else if (p) h += `<span class="chip">PR ${p.etat === 'MERGED' ? 'fusionnée' : 'fermée'}</span>` + arriveeHtml(arriveeDePr(p.numero));
   if (b.non_poussee && open && !p.brouillon) h += `<span class="chip wait">${plural(num(b.a_pousser) || 1, 'commit')} à pousser</span>`; // avant, l'étape « Commits » le dit
   const autres = open ? contributeurs(p) : [], cible = b.tache && b.tache.rejointe && D.branches.find((x) => x.pr && x.pr.numero === b.tache.rejointe);
   if (autres.length) h += `<button class="chip" data-branch="${esc(autres[0].nom)}">${plural(autres.length + 1, 'conversation')}</button>`;
@@ -220,13 +224,13 @@ function renderBranches() {
       <div class="meta">${branchMeta(b)}${chantierDit(b)}</div>
       ${descOf(b) ? `<div class="desc">${esc(descOf(b))}</div>` : ''}
       ${branchChips(b) ? `<div class="chips">${branchChips(b)}</div>` : ''}
-      ${stepsHtml(b)}${refusHtml(b)}${bilanHtml(b)}${reservesHtml(b)}${voitHtml(b.pr)}${toucheHtml(b)}
+      ${parcoursHtml(b, true)}${stepsHtml(b)}${refusHtml(b)}${bilanHtml(b)}${reservesHtml(b)}${voitHtml(b.pr)}${toucheHtml(b)}
       ${seuilCarte(b)}${demandeHtml(b)}
       <div class="actions">${cardActions(b)}</div></div>`;
   }
   // Finies, mais encore là : en une ligne chacune, sous celles qui avancent.
   if (finies.length) h += `<h2>Finies <small>${finies.length}</small></h2><div class="card finies-ici">${finies.map((b) => `<div class="finie-ici"><button class="grow" data-onglet="conversation" data-nom="${esc(b.nom)}"><b>${esc(titleOf(b))}</b>
-    <small>${esc([livraisonFinie(b) || "Rien à livrer", rel(b.date)].join(' · '))}</small></button>${terminable(b) ? `<button class="btn sec sm" data-terminer="${esc(b.nom)}">Terminer</button>` : ''}</div>`).join('')}</div>`;
+    <small>${esc([livraisonFinie(b) || (b.parcours && b.parcours.nom) || 'Rien à livrer', archiveDite(b) || rel(b.date)].join(' · '))}</small></button>${terminable(b) ? `<button class="btn sec sm" data-terminer="${esc(b.nom)}">Terminer</button>` : ''}</div>`).join('')}</div>`;
   if (others.length) {
     const kind = { dormante: 'dormante', fermee: 'PR fermée' };
     h += `<details class="others" data-garde="branches"><summary>Autres branches (${others.length})</summary><div class="card" style="padding:0">` +

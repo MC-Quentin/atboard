@@ -6,7 +6,7 @@ import { PALETTE } from './reglages.js';
 import { dayMonth, short } from './textes.js';
 
 const LANE = 14, JOINT = 15;
-export const ROW = 52, DAY = 36, TRAIT = 24, PLI = 40, PAD = 12; // hauteurs : les mêmes que dans les styles
+export const ROW = 52, DAY = 36, TRAIT = 24, PLI = 44, PAD = 12; // hauteurs : les mêmes que dans les styles
 
 // `plie` : l'arbre par défaut, où une PR passée (fusionnée ou fermée) tient sur UNE ligne. Ses commits de travail n'y sont
 // pas ; ils reviennent quand on la met en avant (mettreEnAvant) et dans la recherche, qui calculent l'arbre entier.

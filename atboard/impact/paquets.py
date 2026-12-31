@@ -9,12 +9,15 @@ import re
 import tomllib
 from typing import NamedTuple
 
+from atboard.impact.lieux import au_dessus, dossier_de
+
 NPM, PIP, RUST, GO, PHP = "npm", "python", "rust", "go", "php"
 ESPACE = "espace"  # la racine d'un espace de travail Cargo qui n'est pas elle-même une caisse
 MARQUES = ("setup.py", "pom.xml", "build.gradle", "build.gradle.kts", "Package.swift", "pubspec.yaml", "mix.exs")  # un paquet est là, on n'en sait pas plus
 ECARTES = {"node_modules", "vendor", "third_party", "bower_components", ".yarn", ".venv", "venv", "site-packages"}  # le code des autres
 DE_TEST = {"test", "tests", "__tests__", "spec", "specs", "e2e", "testing", "testdata", "fixtures", "__fixtures__", "__mocks__"}
 ETAGES = 12  # d'un objet JSON imbriqué, au plus
+DOSSIERS = 40  # qu'un dossier sans paquet fait de composants, au plus
 _TEST = re.compile(r"(?:test_.*|.*_test|conftest)\.pyi?|.*[.-](?:test|spec|e2e|cy)\.[cm]?[jt]sx?|(?:tests|test_.*|.*_tests?)\.rs")
 
 
@@ -25,6 +28,27 @@ class Paquet(NamedTuple):
     manifeste: str
     veut: frozenset  # les noms dont il dit dépendre
     entrees: dict  # npm : « exports », « main », « imports »… tels qu'écrits ; Cargo : ce que dit `_cargo`
+
+
+def decouper(code, paquets):
+    """Les dossiers qui font chacun un composant là où aucun paquet ne découpe : dans un dossier de premier niveau, le premier étage où le code se
+    partage entre plusieurs (« src/app/ventes », « src/app/stock »). Il reste entier s'il porte des paquets, s'il est de test, ou si ce serait le
+    mettre en miettes. `code` : les fichiers de code ; `paquets` : les dossiers des manifestes."""
+    pleins, sous = {dossier_de(c) for c in code}, {}
+    for dossier in pleins:
+        for ici in au_dessus(dossier):
+            if ici:
+                sous.setdefault(dossier_de(ici), set()).add(ici)
+    portent, out = {p.partition("/")[0] for p in paquets}, set()
+    dedans = lambda ici: {d for d in sous.get(ici, ()) if d.rpartition("/")[2] not in DE_TEST}  # noqa: E731
+    for ici in sous.get("", set()) - portent - DE_TEST:
+        siens = dedans(ici)
+        while len(siens) == 1 and ici not in pleins:  # un étage qui ne fait que mener au suivant
+            (ici,) = siens
+            siens = dedans(ici)
+        if 2 <= len(siens) <= DOSSIERS:
+            out |= siens
+    return out
 
 
 def est_un_test(chemin):

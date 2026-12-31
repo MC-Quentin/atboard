@@ -31,14 +31,14 @@
   background:color-mix(in srgb,var(--ko) 13%,var(--surface));color:color-mix(in srgb,var(--ko) 75%,var(--text))}
 .sheet-err span{flex:1;min-width:0;overflow-wrap:anywhere}
 .sheet-err .btn{order:1;flex:1 0 calc(100% - 9px);margin:2px 9px 5px 0}
-.sheet-err button:not(.btn){flex:none;width:36px;height:36px;border:0;background:none;color:inherit;font-size:20px;line-height:1;cursor:pointer}
+.sheet-err button:not(.btn){flex:none;width:44px;height:44px;margin:-4px 0;border:0;background:none;color:inherit;font-size:20px;line-height:1;cursor:pointer}
 .tourne{display:inline-block;width:13px;height:13px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;animation:spin .8s linear infinite;flex:none}
 .sheet-body:has(+.sheet-foot:not(:empty)){padding-bottom:12px}
 .sheet-foot .actions{margin:0}
 .tabs{margin:10px 18px 2px;flex:none}
 .tabs:empty{display:none}
 .tabs .seg{margin-top:0}
-.tabs .seg button{flex-direction:row;gap:5px;min-height:36px}
+.tabs .seg button{flex-direction:row;gap:5px}
 @media (max-width:1023px){
   html.fige{overflow:hidden}
   .sheet.large{height:100%;max-height:calc(100% - env(safe-area-inset-top) - 6px)}

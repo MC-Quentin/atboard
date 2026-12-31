@@ -55,7 +55,7 @@ const repondre = (url, opts) => {
   if (route === 'mettre-a-jour') { outil.geste = { etat: 'en_cours', version: corps.version, vu: 0 }; return rendre({ etat: 'en_cours' }, 202); }
   if (route === 'compte') return corps.sigle === 'Pri' ? rendre({ erreur: '« Pri » est déjà le sigle de Principal' }, 400) : rendre({ compte: 'x' });
   if (route === 'projets') { const g = regles.geste; if (g && g.etat === 'en_cours' && ++g.vu > 2) g.etat = 'ok'; return rendre(regles); }
-  if (route === 'ajustes') return rendre({ ajustes: [ajuste('seuils.alerte', 'Alerte', 50), ajuste('pr.validation', 'Valider', true), ajuste('lab.actif', 'Allumé', false, 'fichier'), ajuste('lab.accord', 'Prêt', 60, 'defaut', 'min')] });
+  if (route === 'ajustes') return rendre({ ajustes: [ajuste('taches.menage', 'Archiver après', 2, 'defaut', 'jours'), ajuste('seuils.alerte', 'Alerte', 50), ajuste('pr.validation', 'Valider', true), ajuste('lab.actif', 'Allumé', false, 'fichier'), ajuste('lab.accord', 'Prêt', 60, 'defaut', 'min')] });
   if (route === 'ajuster') return rendre({ ajustes: [] });
   if (route === 'projet') { regles.geste = { etat: 'en_cours', projet: corps.github || corps.retirer, vu: 0 }; return rendre({ etat: 'en_cours' }, 202); }
   if (route === 'connecter') return rendre({ connexion: { etat: 'attente', lien: 'https://accounts.google.com/x', a_recoller: true } }, 202);
@@ -71,7 +71,7 @@ const plus = (I) => { // une installation aux quatre connecteurs
 };
 
 finir(async () => {
-  const { window, $, clic, ecrire, module } = await ouvrir(page, repondre, { installation: plus }), { document } = window;
+  const { window, $, clic, ecrire, module } = await ouvrir(page, repondre, { installation: plus, ...(parcours === 'version' ? { adresse: 'https://dev.example.org/#reglages=version' } : {}) }), { document } = window;
   const dit = (el) => (el ? el.textContent.replace(/[\s\u00a0\u202f]+/g, ' ').trim() : null), tous = (s, el = document) => [...el.querySelectorAll(s)];
   let relue = 0;
   window.location.reload = () => { relue += 1; };
@@ -91,7 +91,7 @@ finir(async () => {
     ecrire('[id="r-sigle-+claude"]', 'Cp4');
     await clic('[data-regler="compte-garder"]');
     vu.envois = envois.map((x) => x[1]);
-    vu.relue = [relue, window.sessionStorage.getItem('atboard-reglages')];
+    vu.relue = [relue, window.location.hash];
     await clic('[data-id="gem"]');
     await clic('[data-id="-gem"]');
     await clic('[data-regler="compte-retirer"]');
@@ -142,7 +142,8 @@ finir(async () => {
     return vu;
   }
   if (parcours === 'usage') {
-    await volet('usage');
+    await clic('#conso');
+    await souffle(20);
     const bloc = () => tous('.conso-jours').map((b) => [dit(b.querySelector('h4 span:not(.marque)')), dit(b.querySelector('.somme')), tous('.jour', b).length, tous('.jour span', b).length]);
     const vu = { pastille: $('#reglages').classList.contains('neuf'), trente: bloc(), haut: dit($('.graphe .haut')) };
     vu.table = tous('.conso-jours')[0].querySelectorAll('tbody tr').map(dit);
@@ -152,7 +153,8 @@ finir(async () => {
     await clic('[data-duree="90"]');
     vu.quatre = bloc()[0];
     jours.second = { '2026-01-11': { taches: [4e6, null], relectures: [1e6, null] } }; // un compte Claude dont aucun modèle n'a de prix ici
-    await volet('usage');
+    await clic('#conso');
+    await souffle(20);
     vu.sans = [bloc()[1], dit($('[data-graphe="second"] .haut')), tous('.conso-jours')[1].querySelectorAll('tbody tr').map(dit)];
     return vu;
   }
@@ -162,28 +164,25 @@ finir(async () => {
     vu.ajustes = tous('#ajustes [data-ajustes]').map((x) => [x.dataset.ajustes, tous('.ajuste', x).map((a) => [dit(a.querySelector('label')), (a.querySelector('select') || a.querySelector('input')).value, dit(a.querySelector('small'))])]);
     ecrire('[id="ajuste-pr.validation"]', '0', 'change');
     await clic('[data-ajustes="pr"] [data-regler="ajuste-garder"]');
-    vu.regle = [envois.at(-1), relue, window.sessionStorage.getItem('atboard-reglages')]; // la page l'a lu en s'ouvrant : elle se relit
+    vu.regle = [envois.at(-1), relue, window.location.hash]; // la page l'a lu en s'ouvrant : elle se relit
     relue = 0;
-    window.sessionStorage.removeItem('atboard-reglages');
     ecrire('#p-github', 'exemple/trois');
     await clic('[data-regler="projet-ajouter"]');
     vu.pendant = dit($('.suivi'));
     await souffle(80);
-    vu.apres = [envois.at(-1), relue, window.sessionStorage.getItem('atboard-reglages')];
+    vu.apres = [envois.at(-1), relue, window.location.hash];
     return vu;
   }
   if (parcours === 'version') {
-    window.sessionStorage.setItem('atboard-reglages', 'version');
-    (await module('parametres')).reprendreReglages(); // la page rechargée rouvre son volet
-    await souffle(20);
+    await souffle(20); // la page rechargée rouvre son volet : l'adresse le dit
     const publiees = () => tous('.publiee').map((d) => [d.open, dit(d.querySelector('b')), tous('small,.chip', d.querySelector('summary')).map(dit).filter(Boolean), tous('.md li,.md p', d).map(dit)]);
-    const vu = { publiees: publiees(), lien: $('#version .md a').href, boutons: tous('#version .btn').map(dit), services: tous('#version .raccord').map(dit), onglet: !!$('#sheet-tabs [data-volet="version"] .pastille'), reste: window.sessionStorage.getItem('atboard-reglages') };
+    const vu = { publiees: publiees(), lien: $('#version .md a').href, boutons: tous('#version .btn').map(dit), services: tous('#version .raccord').map(dit), onglet: !!$('#sheet-tabs [data-volet="version"] .pastille'), reste: [...tous('#sheet-tabs [aria-pressed="true"]')].map(dit) };
     tous('.publiee')[1].open = true; // déroulée à la main : elle le reste quand le volet se redessine
     await clic('[data-regler="version-installer"]');
     vu.envoi = envois.at(-1);
     vu.pendant = [dit($('#version .suivi')), relue, publiees().map((x) => x[0]), tous('#version .btn').length];
     await souffle(80);
-    vu.apres = [relue, window.sessionStorage.getItem('atboard-reglages')];
+    vu.apres = [relue, window.location.hash];
     return vu;
   }
   if (parcours === 'parpr') {

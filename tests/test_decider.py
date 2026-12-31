@@ -96,7 +96,7 @@ class Explicites(Etat):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.parole = 0
-        for objet, nom, valeur in ((reglages, "CONTEXTES", tmp.name), (reglages, "LIVRAISONS", f"{tmp.name}/livraisons.json"), (conversations, "derniere_parole", lambda _: self.parole)):
+        for objet, nom, valeur in ((reglages, "CONTEXTES", tmp.name), (reglages, "STATE", tmp.name), (reglages, "LIVRAISONS", f"{tmp.name}/atboard-etat/livraisons.json"), (conversations, "derniere_parole", lambda _: self.parole)):
             patch = mock.patch.object(objet, nom, valeur)
             patch.start()
             self.addCleanup(patch.stop)

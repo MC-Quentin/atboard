@@ -156,7 +156,7 @@ class Releve(GitHub):
     def test_un_mois_fini_ne_se_montre_plus(self):
         self.vu()
         garde = minutes.lire()
-        with open(f"{reglages.STATE}/minutes.json", "w", encoding="utf-8") as f:
+        with open(minutes._fichier(), "w", encoding="utf-8") as f:
             json.dump({**garde, "mois": "2020-01"}, f)
         self.assertEqual(minutes.montrer(), {})
 

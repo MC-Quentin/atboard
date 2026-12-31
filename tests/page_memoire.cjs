@@ -58,8 +58,8 @@ const NOTES = [note(MOTEUR, `Le moteur ${PIEGE}`, { statut: 'termine', statut_di
 const INDEX = { commit: COMMIT, dossiers: ['docs'], coupe: false, notes: NOTES, epingles: [], avis: [{ chemin: PLAN, genre: 'chemin', quoi: `outils/${PIEGE}.py` }],
   prs: [{ chemin: MOTEUR, numero: 42, dit: 'brouillon', sur: true, phrase: `La PR #42 ${PIEGE} est en brouillon.` }, { chemin: PLAN, numero: 999, dit: 'ouverte', phrase: 'La #999 est ouverte.' }] };
 const OUVERTES = {
-  [MOTEUR]: { texte: `# Moteur\n\n${PIEGE} <script>x</script>\nVoir [[carburant|le carburant]], [la pompe](../outils/pompe.py), [[absente]], [dehors](../../../etc/passwd), [non résolu](constructor) et [un site](https://example.org/x).`,
-    liens: { '[[carburant]]': { genre: 'note', chemin: CARBURANT }, '../outils/pompe.py': { genre: 'fichier', chemin: 'outils/pompe.py' }, '[[absente]]': { genre: 'absente', chemin: 'absente' }, '../../../etc/passwd': { genre: 'dehors', chemin: '' } },
+  [MOTEUR]: { texte: `# Moteur\n\n${PIEGE} <script>x</script>\nVoir [[carburant|le carburant]], [la pompe](../outils/pompe.py), [les outils](../outils/), [[absente]], [dehors](../../../etc/passwd), [non résolu](constructor) et [un site](https://example.org/x).`,
+    liens: { '[[carburant]]': { genre: 'note', chemin: CARBURANT }, '../outils/pompe.py': { genre: 'fichier', chemin: 'outils/pompe.py' }, '../outils/': { genre: 'dossier', chemin: 'outils' }, '[[absente]]': { genre: 'absente', chemin: 'absente' }, '../../../etc/passwd': { genre: 'dehors', chemin: '' } },
     citee_par: [PLAN], histoire: [{ sha: 'a'.repeat(40), date: 1797600000, auteur: PIEGE, sujet: `docs: ${PIEGE}` }] },
   [CARBURANT]: { texte: 'Du kérosène.', liens: {}, citee_par: [MOTEUR], histoire: [] }
 };
@@ -88,6 +88,7 @@ const repondre = (url, opts) => {
   if (route === 'projets') return rendre({ projets: [], geste: null });
   if (route === 'contexte/fiche/methane') return rendre({ tache: 'methane', points: [], constats: [], genres: [], fin: { t: 1797600000, titre: 'Passer au méthane', pr: 31 } });
   if (route === 'contexte/echanges/methane') return rendre({ messages: [], tronque: false });
+  if (route.startsWith('explorateur/')) { demandes.push(route); return rendre(route.startsWith('explorateur/fichier') ? { commit: COMMIT, chemin: 'outils/pompe.py', change: null, etat: 'texte', octets: 6, langue: 'Python', texte: 'x = 1\n', rognees: 0 } : { commit: COMMIT, chemin: 'outils', dossiers: [], fichiers: [{ nom: 'pompe.py' }], de_plus: 0, total: 9 }); }
   if (!route.startsWith('memoire/')) return rendre({});
   const [quoi, dit] = route.slice(8).split('?'), demande = new URLSearchParams(dit);
   if (opts && opts.body && quoi !== 'dossiers') return ecrit(quoi, JSON.parse(opts.body));
@@ -110,7 +111,7 @@ const repondre = (url, opts) => {
 };
 
 async function vue() {
-  const { window, $, clic, ecrire, module } = await ouvrir(page, repondre), { document } = window;
+  const { window, $, clic, ecrire, retour, module } = await ouvrir(page, repondre, parcours === 'lecteur' ? { adresse: 'https://dev.example.org/#memoire' } : {}), { document } = window;
   const dit = (el) => (el ? el.textContent.replace(/[\s\u00a0\u202f]+/g, ' ').trim() : null), tous = (s) => [...document.querySelectorAll(s)];
   const jusqua = async (vrai) => { for (let i = 0; i < 600 && !vrai(); i++) await souffle(); if (!vrai()) throw new Error(`jamais : ${vrai}\n${dit($('#sheet-body'))}`); };
   const images = () => document.querySelectorAll('#sheet-root img').length, titres = () => tous('.mem-notes b').map(dit);
@@ -129,8 +130,8 @@ async function vue() {
     await jusqua(() => envois.length === 2);
     return { cases, envois };
   }
+  if (parcours === 'lecteur') { await souffle(30); return { demandes, porte: !!$('#memoire'), dit: $('#toast').textContent, ouverte: $('#sheet-root').classList.contains('open') }; }
   await clic('#memoire');
-  if (parcours === 'lecteur') { await souffle(30); return { demandes, ouverte: $('#sheet-root').classList.contains('open') }; }
   if (parcours === 'panne') { await jusqua(() => $('#memoire-vue .empty')); return { erreur: dit($('#memoire-vue')) }; }
   await jusqua(() => tous('#sheet-tabs small').length === 2);
   if (parcours === 'liste') {
@@ -155,15 +156,28 @@ async function vue() {
     await clic('.mem-texte a');
     await jusqua(() => /kérosène/.test(dit($('.mem-texte'))));
     vu.suite.push(dit($('#sheet-title')));
-    await clic('[data-memoire="retour"]');
+    await retour();
     await jusqua(() => $('.mem-citee') && /Moteur/.test(dit($('.mem-texte'))));
     vu.suite.push(dit($('#sheet-title')));
-    await clic('[data-memoire="retour"]');
+    await retour();
     vu.suite.push(dit($('#sheet-title')));
+    await clic(`[data-chemin="${MOTEUR}"]`);
+    vu.explore = [];
+    for (const [genre, haut] of [['fichier', 310], ['dossier', 480]]) { // il s'ouvre dans l'explorateur ; « Retour » rend la note, où on la lisait
+      await jusqua(() => $('.mem-texte'));
+      $('#sheet-body').scrollTop = haut;
+      await clic(`[data-memoire="explorer"][data-genre="${genre}"]`);
+      await jusqua(() => $('.ex-code,.ex-liste'));
+      vu.explore.push([dit($('#sheet-title')), demandes.at(-1), window.location.hash]);
+      $('#sheet-body').scrollTop = 0;
+      await retour();
+      await jusqua(() => $('.mem-texte') && $('#sheet-body').scrollTop);
+      vu.explore.push([dit($('#sheet-title')), $('#sheet-body').scrollTop, window.location.hash]);
+    }
     return vu;
   }
   if (parcours === 'verifier') {
-    await clic('[data-onglet-memoire="verifier"]');
+    await clic('#sheet-tabs [data-onglet-memoire="verifier"]');
     return { avis: tous('.mem-avis li').map(dit), dit: dit($('#memoire-vue')) };
   }
   const pied = () => tous('#sheet-foot .btn').map(dit), derniers = () => posts.map(([quoi, x]) => [quoi, x]);
@@ -174,7 +188,7 @@ async function vue() {
     await jusqua(() => $('.mem-ecrire'));
     const depart = $('.mem-ecrire').value;
     ecrire('.mem-ecrire', `Du méthane ${PIEGE}\u202e`);
-    await clic('[data-memoire="retour"]'); // sans poser : le texte reste ici
+    await retour(); // sans poser : le texte reste ici
     await jusqua(() => $('[data-memoire="modifier"]'));
     const reprise = dit($('[data-memoire="modifier"]'));
     await clic('[data-memoire="modifier"]');
@@ -188,14 +202,14 @@ async function vue() {
     return { ...vu, envoye: posts.at(-1), apres: dit($('[data-memoire="modifier"]')) };
   }
   if (parcours === 'bouge' || parcours === 'decisions') {
-    await clic('[data-onglet-memoire="taches"]');
+    await clic('#sheet-tabs [data-onglet-memoire="taches"]');
     const vu = { offertes: tous('[data-finie] label span').map(dit), images: images() };
     if (parcours === 'decisions') {
       tous('[data-finie] input')[1].checked = false;
       await clic('[data-memoire="preparer"]');
       await jusqua(() => $('.mem-ecrire'));
       Object.assign(vu, { prepare: posts.at(-1), texte: $('.mem-ecrire').value, dit: dit($('#memoire-vue .note')) });
-      await clic('[data-memoire="retour"]');
+      await retour();
       await clic('[data-memoire="ecarter"]');
       await jusqua(() => !$('[data-finie]'));
       return { ...vu, ecartee: posts.at(-1) };
@@ -212,7 +226,7 @@ async function vue() {
     return { ...vu, tache: posts.at(-1)[1].tache, titre: posts.at(-1)[1].titre };
   }
   if (parcours === 'trancher') {
-    await clic('[data-onglet-memoire="taches"]');
+    await clic('#sheet-tabs [data-onglet-memoire="taches"]');
     await clic('[data-memoire="comparer"]');
     await jusqua(() => $('.mem-diff'));
     const vu = { pied: pied() };
@@ -222,7 +236,7 @@ async function vue() {
     await clic('[data-memoire="refuser"]');
     await jusqua(() => !/Tu as refusé/.test(dit($('#memoire-vue'))));
     await clic('[data-memoire="confirmer"]');
-    await jusqua(() => $('[data-onglet-memoire]'));
+    await jusqua(() => $('#sheet-tabs [data-onglet-memoire]'));
     const accepte = posts.at(-1);
     await clic('[data-memoire="comparer"]');
     await jusqua(() => $('.mem-diff'));
@@ -234,13 +248,13 @@ async function vue() {
     return { ...vu, accepte, saisie: $('#c-msg').value, partis: posts.length - n };
   }
   if (parcours === 'corriger') {
-    await clic('[data-onglet-memoire="verifier"]');
+    await clic('#sheet-tabs [data-onglet-memoire="verifier"]');
     const boutons = tous('[data-memoire="corriger"]').length;
     await clic('[data-memoire="corriger"]');
     await jusqua(() => $('[data-memoire="confirmer"]'));
     const avant = posts.length;
     await clic('[data-memoire="confirmer"]');
-    await jusqua(() => posts.length && $('[data-onglet-memoire]'));
+    await jusqua(() => posts.length && $('#sheet-tabs [data-onglet-memoire]'));
     return { boutons, avant, envoye: posts.at(-1) };
   }
   if (parcours === 'finies') { // une tâche finie, son worktree encore là : sa ligne, « Détails », une de ses notes, et retour
@@ -252,7 +266,7 @@ async function vue() {
     await clic('#mem-tache a');
     await jusqua(() => $('.mem-texte'));
     vu.note = dit($('#sheet-title'));
-    await clic('[data-memoire="retour"]');
+    await retour();
     await jusqua(() => $('#mem-tache li'));
     vu.revenu = [dit($('#sheet-title')), dit($('#sheet-tabs [aria-pressed="true"]'))];
     (await module('fiche')).openBranch(donnees.branches[1].nom, 'details'); // une tâche qui n'est pas finie n'en dit rien
@@ -274,7 +288,7 @@ async function vue() {
     vu.siennes = tous('#mem-tache li').map(dit);
     await clic('#mem-tache a');
     await jusqua(() => $('.mem-texte'));
-    await clic('[data-memoire="retour"]'); // à la tâche dont on lisait les notes
+    await retour(); // à la tâche dont on lisait les notes
     await jusqua(() => $('#mem-tache li'));
     vu.revenu = dit($('#sheet-title'));
     await clic('[data-memoire="accueil"]');
@@ -286,7 +300,7 @@ async function vue() {
     await jusqua(() => /Aucune note épinglée/.test(dit($('#memoire-vue'))));
     return vu;
   }
-  await clic('[data-onglet-memoire="taches"]');
+  await clic('#sheet-tabs [data-onglet-memoire="taches"]');
   const vu = { proposees: tous('.mem-notes li').map(dit) };
   await clic('[data-memoire="comparer"]');
   await jusqua(() => $('.mem-diff'));

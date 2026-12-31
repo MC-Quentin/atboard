@@ -72,7 +72,7 @@ finir(async () => {
   await module('lab');
   const styles = [...document.head.querySelectorAll('link')].at(-1);
   styles.dispatchEvent(new window.Event('load'));
-  const vu = { charge, apres: $('#lab').previousElementSibling.id, cache: $('#reglages').hidden };
+  const vu = { charge, apres: $('#lab').previousElementSibling.id, cache: $('#conso').hidden };
   const bande = () => [...$('#vues').children].map((x) => x.dataset.visu).filter(Boolean);
   if (parcours === 'retenue') { await jusqua(() => /surveiller/.test(dit($('[data-visu="lab"]')))); return { gardee: bande().filter((x) => ['lab', 'machine'].includes(x)), lus }; }
   if (['lecteur', 'bande'].includes(parcours)) {

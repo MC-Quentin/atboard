@@ -68,15 +68,18 @@ export const essayable = (b) => !!(proprio() && b.a_essayer);
 // Un conseil : « Voir » passe devant, « Valider » ou « Fusionner » reste à côté.
 export const CONSEIL = "Changements visibles : regarde l'aperçu";
 export const apercuConseille = (b) => !!(APERCU && b.pr && (b.pr.exige || {}).rendu && !b.pr.apercu_ouvert && b.avance && !b.perimee);
-// Ce qui passe devant et se compte « t'attend ». Un projet qui fait valider ses PR y met aussi ses deux gestes, valider et fusionner.
-export const aLui = (b) => attendMoi(b) || VALIDATION && (essayable(b) || decidable(b));
+// Le geste que son parcours attend du propriétaire (atboard/taches/parcours.py) : « À toi », sur sa carte.
+export const gesteDe = (b) => (proprio() && b.parcours && b.parcours.geste) || '';
+// Ce qui passe devant et se compte « t'attend » : tout ce qui dit « À toi ». Valider et fusionner n'y sont que dans un projet qui fait valider ses PR.
+export const aLui = (b) => attendMoi(b) || (essayable(b) || decidable(b) ? VALIDATION : !!gesteDe(b));
 // Les points bloquants d'une relecture de CETTE version, ou de ses corrections sur cette version : fusionner quand même se dit, et ils restent dans les points ouverts.
 export const bloquants = (b) => { const r = b.pr && b.pr.relecture; return r ? num(r.a_jour ? r.bloquantes : r.bloquantes_ici) : 0; };
 
 // Sans PR à elle : ce que sa tâche a rendu se pose sur main d'un geste (finir.js), ou n'a rien à livrer.
 const seule = (b) => !!(proprio() && D.github && b.tache && b.type === 'active' && !b.pr && !b.neuve && !auTravail(b));
 export const posable = (b) => !TOUJOURS_PR && seule(b) && !b.tache.rejointe && num(b.avance) > 0 && !!b.tete;
-export const terminable = (b) => seule(b) && !num(b.avance) && !!convOf(b) && !attendMoi(b);
+const inacheve = (b) => !!(b.parcours && b.parcours.genre && b.parcours.genre !== 'question'); // rien de commité, mais des fichiers changés (etapes.js)
+export const terminable = (b) => seule(b) && !num(b.avance) && !!convOf(b) && !attendMoi(b) && !inacheve(b);
 // Finie, et encore là : elle a rendu sa réponse sans rien à livrer, ou sa livraison est faite. Elle quitte « En cours » (cartes.js) ; un message
 // l'y ramène. Une livraison échouée ou revenue en arrière demande encore qu'on la regarde.
 export const finie = (b) => {

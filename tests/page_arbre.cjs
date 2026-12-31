@@ -24,6 +24,9 @@ finir(async () => {
     },
     deux: async () => ({ ...colonnes(), traits: tous('#graph .trait').length, jours: tous('#graph .day').length }),
     sept: async () => {
+      await clic('#barre [data-aller="versions"]'); // cachée, elle ne se mesure pas
+      window.dispatchEvent(new window.Event('resize')); // dans un navigateur, la case qui se montre suffit (ResizeObserver)
+      await souffle();
       const vu = { repos: colonnes(), cote: dit($('#cote')), dit: $('#cote').getAttribute('aria-label') };
       arbre.scrollLeft = 42;
       donnees.commits[0].m = 'feat: autre';

@@ -69,7 +69,7 @@ export async function continuer(btn) {
   schedule(1500);
 }
 
-// Leur réglage, en tête du volet « Utilisation ».
+// Leur réglage, en tête de « Consommation ».
 export async function montrerSeuils(el) {
   const r = await api('seuils').catch(() => null);
   if (!r || !r.ok || !r.body.ajustes || !el.isConnected) return;

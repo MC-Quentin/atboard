@@ -1,10 +1,12 @@
 // « Livraison » : ce qui part dans une mise à jour du projet, ce qui restera à livrer, et la préparer. Le service essaie chaque choix
 // pour de bon (atboard/livraison/) ; la page ne devine ni conflit, ni commit.
+import { lienDe } from './adresse.js';
 import { $, busy, esc, fail, num, toast, unfail } from './base.js';
-import { mergeable, posable, proprio } from './branches.js';
+import { mergeable, posable } from './branches.js';
 import { controlesHtml, reservesDe } from './controles.js';
 import { D } from './etat.js';
 import { openSheet } from './fiche.js';
+import { aller } from './parcours.js';
 import { BRANCHE, RISK, RISQUE } from './reglages.js';
 import { api, post, schedule } from './reseau.js';
 import { cap, dayMonth, parseSubj, plural, rel, short } from './textes.js';
@@ -19,16 +21,14 @@ const nomDe = (e) => (e.numero ? `#${num(e.numero)}` : 'les commits sans PR');
 const titreDe = (e) => (e.numero ? cap(parseSubj(e.titre).text) : `${plural(e.sujets.length, 'commit')} sans PR`);
 const liste = (noms) => (noms.length > 1 ? `${noms.slice(0, -1).join(', ')} et ${noms.at(-1)}` : noms[0] || '');
 
-// L'entrée, dans l'en-tête de l'historique : absente si ni le projet ni le registre d'Atboard ne disent de livraison. Une livraison en route
-// y passe avant le compte de ce qui attend.
-const EN_TETE = { accord: 'ton accord', en_cours: 'en cours', partielle: 'en partie', echouee: 'échouée' };
-export function renderLivraison() {
-  const b = $('#livrer'), x = D.livraison;
-  b.hidden = !(x && proprio());
-  if (b.hidden) return;
-  const route = EN_TETE[(x.operation || {}).etat];
-  b.innerHTML = `Livraison${route ? ` <b class="${x.operation.etat === 'en_cours' ? '' : 'wait'}">${route}</b>` : x.attente ? ` <b>${num(x.attente)}</b>` : ''}`;
-  b.setAttribute('aria-label', route ? `Livraison, ${etatDe(x.operation.etat)[1].toLowerCase()}` : x.attente == null ? 'Livraison, contenu de la production inconnu' : `Livraison, ${x.attente ? plural(num(x.attente), 'élément') + ' en attente' : 'rien en attente'}`);
+// L'entrée, dans le repère de l'historique (miseajour.js) : une livraison en route y passe avant le compte de ce qui attend. Vide quand
+// c'est ce compte qui se dit.
+const EN_TETE = { accord: ['wait', 'ton accord'], en_cours: ['acc', 'en cours'], partielle: ['wait', 'en partie'], echouee: ['ko', 'échouée'] };
+export function livraisonHtml(x) {
+  const etat = (x.operation || {}).etat, [cls, mot] = EN_TETE[etat] || (x.attente == null ? ['wait', 'contenu inconnu'] : x.attente ? [] : ['', 'à jour']);
+  if (!mot) return '';
+  const entier = `Livraison, ${EN_TETE[etat] ? etatDe(etat)[1].toLowerCase() : x.attente == null ? 'contenu de la production inconnu' : 'rien en attente'}`;
+  return `<button class="chip ${cls}" data-livrer="ouvrir" title="${entier}" aria-label="${entier}">Livraison · ${mot}</button>`;
 }
 
 // Une branche `release/…`, en une ligne : où elle en est, et ce qu'elle porte. Vide pour toute autre branche.
@@ -40,9 +40,17 @@ export function livraisonDite(b) {
   return porte.length ? `${etat} : ${liste(porte)}` : etat;
 }
 
-async function ouvrir() {
+export function ouvrirLivraison() {
   V = null;
-  openSheet('<div class="kicker">Production</div><h3 id="sheet-title">Livraison</h3>', '<div id="livraison"><p class="suivi"><span class="tourne"></span>Lecture de la production</p></div>');
+  return aller(montrerLivraison, lienDe('livraison'));
+}
+
+const fenetre = () => openSheet('<div class="kicker">Production</div><h3 id="sheet-title">Livraison</h3>', '<div id="livraison"><p class="suivi"><span class="tourne"></span>Lecture de la production</p></div>');
+
+async function montrerLivraison() {
+  fenetre();
+  if (V && !V.partie) { dessiner(); return essayer(); } // revenu du récapitulatif : le choix est resté ; l'heure de l'accord repart de ce qui se relit
+  V = null;
   const r = await api('livraison').catch(() => null);
   if (!$('#livraison')) return; // fermée entre-temps
   if (!r || !r.ok || !r.body.livraison) { $('#livraison').innerHTML = '<p class="note">La production ne se lit pas pour l\'instant.</p>'; return fail((r && r.body.erreur) || 'Service injoignable'); }
@@ -193,7 +201,11 @@ const surHtml = (tous) => `<h4>Sur quels composants</h4><div class="parts">${tou
 
 const noms = (elements) => `<ul class="noms">${[...elements].reverse().map((e) => `<li>${e.numero ? `<i>#${num(e.numero)}</i>` : ''}${esc(titreDe(e))}</li>`).join('')}</ul>`;
 
+// Une étape de plus dans la même fenêtre : « Retour » rend le choix tel qu'on l'avait laissé.
+const etape = (dessinerLa) => aller(() => { if (!V || V.partie) return false; fenetre(); return dessinerLa(); });
+
 function recapituler() {
+  if (!V.essai) return false; // il se refait : à la fenêtre du choix de le dire
   const { etat, essai } = V, part = choisis(), reste = ecartes(), haut = part.filter((e) => e.risque === 'eleve'), { suite } = etat, tous = viser();
   V.recap = true;
   unfail();
@@ -211,7 +223,7 @@ function recapituler() {
     <h4>Ce qui va se passer</h4><p class="apres">Atboard prépare ${quoi}. ${apres}</p>`;
   $('#sheet-body').scrollTop = 0;
   const geste = suite.bascule ? 'Mettre en production' : 'Préparer la mise à jour';
-  $('#sheet-foot').innerHTML = `<div class="actions"><button class="btn sec" data-livrer="retour">Modifier</button><button class="btn${haut.length || suite.bascule ? ' ko' : ''}" data-livrer="preparer"${V.sur.size ? '' : ' disabled'}>${haut.length ? `Donner mon accord et ${geste[0].toLowerCase()}${geste.slice(1)}` : geste}</button></div>`;
+  $('#sheet-foot').innerHTML = `<div class="actions"><button class="btn${haut.length || suite.bascule ? ' ko' : ''}" data-livrer="preparer"${V.sur.size ? '' : ' disabled'}>${haut.length ? `Donner mon accord et ${geste[0].toLowerCase()}${geste.slice(1)}` : geste}</button></div>`;
 }
 
 async function preparer(btn) {
@@ -221,6 +233,7 @@ async function preparer(btn) {
   if (r && r.status === 409 && r.body.livraison) return reprendre(r.body.livraison, r.body.erreur);
   if (!r || !r.ok) return fail(`Pas préparée : ${(r && r.body.erreur) || 'service injoignable'}`);
   const s = r.body.suite || {};
+  V.partie = !s.erreur;
   $('#sheet-title').textContent = 'Mise à jour préparée';
   $('#livraison').innerHTML = `<ul class="checks"><li>Commit<b>${esc(r.body.commit.slice(0, 7))}</b></li>${r.body.branche ? `<li>Branche<b>${esc(r.body.branche)}</b></li>` : ''}</ul>
     <p class="${s.erreur ? 'alerte ko' : 'apres'}">${s.erreur ? esc(cap(s.erreur)) : s.tache ? "Une tâche s'en occupe. Elle te demandera ton accord avant la bascule." : esc(s.dit || 'Le module du projet a pris la suite.')}${!s.erreur && etat.suite.accord ? ' La page te demandera ton accord avant la mise en production.' : ''}</p>`;
@@ -240,7 +253,7 @@ function relire(id) {
     ${rates.length ? `<p class="alerte ko">${plural(rates.length, 'contrôle')} en échec.</p>` : ''}
     <h4>Ce qui va se passer</h4><p class="apres">Le module du projet met ce commit en production, sans agent, puis dit ici si c'est réussi. C'est ton accord.</p>`;
   $('#sheet-body').scrollTop = 0;
-  $('#sheet-foot').innerHTML = `<div class="actions"><button class="btn sec" data-livrer="retour">Retour</button><button class="btn ko" data-livrer="accorder" data-op="${esc(o.id)}">Donner mon accord et mettre en production</button></div>`;
+  $('#sheet-foot').innerHTML = `<div class="actions"><button class="btn ko" data-livrer="accorder" data-op="${esc(o.id)}">Donner mon accord et mettre en production</button></div>`;
 }
 
 async function accorder(btn) {
@@ -254,17 +267,17 @@ async function accorder(btn) {
 
 export function livrer(el) {
   const geste = el.dataset.livrer;
-  if (geste === 'ouvrir') return ouvrir();
+  if (geste === 'ouvrir') return ouvrirLivraison();
   if (!ouverte()) return;
-  if (geste === 'recap') return recapituler();
+  if (geste === 'recap') return etape(recapituler);
   if (geste === 'preparer') return preparer(el);
-  if (geste === 'accord') return relire(el.dataset.op);
+  if (geste === 'accord') { const { op } = el.dataset; return etape(() => relire(op)); }
   if (geste === 'accorder') return accorder(el);
   if (geste === 'essayer') return essayer();
   if (geste === 'inclure') V.essai.conflit.inclure.forEach((c) => V.exclus.delete(c));
   if (geste === 'ecarter') V.exclus.add(V.essai.conflit.cle);
   dessiner();
-  essayer(); // « Modifier » aussi : l'heure de l'accord repart de ce qui se relit
+  essayer();
 }
 
 document.addEventListener('change', (e) => {
