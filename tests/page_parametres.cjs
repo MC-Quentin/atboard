@@ -55,7 +55,7 @@ const repondre = (url, opts) => {
   if (route === 'mettre-a-jour') { outil.geste = { etat: 'en_cours', version: corps.version, vu: 0 }; return rendre({ etat: 'en_cours' }, 202); }
   if (route === 'compte') return corps.sigle === 'Pri' ? rendre({ erreur: '« Pri » est déjà le sigle de Principal' }, 400) : rendre({ compte: 'x' });
   if (route === 'projets') { const g = regles.geste; if (g && g.etat === 'en_cours' && ++g.vu > 2) g.etat = 'ok'; return rendre(regles); }
-  if (route === 'ajustes') return rendre({ ajustes: [ajuste('seuils.alerte', 'Alerte', 50), ajuste('pr.validation', 'Valider', true), ajuste('lab.actif', 'Allumé', false, 'fichier'), ajuste('lab.accord', 'Prêt', 60, 'defaut', 'min')] });
+  if (route === 'ajustes') return rendre({ ajustes: [ajuste('taches.menage', 'Archiver après', 2, 'defaut', 'jours'), ajuste('seuils.alerte', 'Alerte', 50), ajuste('pr.validation', 'Valider', true), ajuste('lab.actif', 'Allumé', false, 'fichier'), ajuste('lab.accord', 'Prêt', 60, 'defaut', 'min')] });
   if (route === 'ajuster') return rendre({ ajustes: [] });
   if (route === 'projet') { regles.geste = { etat: 'en_cours', projet: corps.github || corps.retirer, vu: 0 }; return rendre({ etat: 'en_cours' }, 202); }
   if (route === 'connecter') return rendre({ connexion: { etat: 'attente', lien: 'https://accounts.google.com/x', a_recoller: true } }, 202);

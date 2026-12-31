@@ -5,18 +5,20 @@
                                                         suite, et les règles que le projet leur donne à lire
     GET  /__versions/contexte/echanges/<tâche>[/<id>]   ce qui s'est dit, tous agents confondus : la fin, ou ce qui précède ce message
     GET  /__versions/contexte/finies                    les tâches dont le worktree est parti
-    POST /__versions/contexte/fiche                     {"tache", "geste", "genre" ou "ref", "texte"} : il la corrige ; rend la fiche"""
+    POST /__versions/contexte/fiche                     {"tache", "geste", "genre" ou "ref", "texte"} : il la corrige ; rend la fiche
+    POST /__versions/contexte/rouvrir                   {"tache", "message"} : ce message rouvre une tâche archivée, dont la page suit le départ"""
 
 import json
 import subprocess
+import time
 import urllib.parse
 
 from atboard import conversations
 from atboard.contexte import archives, constats, fiche, passation, regles
 from atboard.pr import github
 from atboard.socle import commun, depot, modules, reglages
-from atboard.taches import lancement, trouver, worktrees
-from atboard.versions import echanges
+from atboard.taches import depart, lancement, rouvrir, trouver, worktrees
+from atboard.versions import echanges, gardees, lancer
 
 ICI = "/__versions/contexte/"
 RESERVE = (403, {"erreur": "réservé au compte du propriétaire"})
@@ -71,7 +73,7 @@ def _montrer(nom, wt):
     lue = fiche.lire(nom)
     fin, tete = None if wt else lue.get("fin"), passation.tete(wt["chemin"]) if wt else ""
     vus = constats.de(trouver.pr_de(nom, wt["branche"], _prs()) if wt["branche"] else None) if wt else (fin or {}).get("constats") or []
-    return {"tache": nom, **points(lue, tete), "constats": vus, "fin": fin and {k: fin.get(k) for k in ("titre", "t", "pr", "compte", "discussion")}}
+    return {"tache": nom, **points(lue, tete), "constats": vus, "fin": fin and {**{k: fin.get(k) for k in ("titre", "t", "pr", "commit", "compte", "discussion")}, "rouvrable": not rouvrir.refus(nom)}}
 
 
 def lire(handler, adresse):
@@ -100,6 +102,21 @@ def lire(handler, adresse):
     return handler.send(*INCONNU)
 
 
+def reveiller(nom, message):
+    """(la tâche, None), ou (None, pourquoi) : la réouverture part dans son unité, la page suit son départ comme celui d'une tâche neuve."""
+    message = conversations.propre(message).strip()
+    if not 0 < len(message) <= echanges.MAX_MESSAGE:
+        return None, "message vide" if not message else "message de 12 000 caractères au plus"
+    if err := depart.EN_ROUTE if depart.en_route(nom) else rouvrir.refus(nom):
+        return None, err
+    depart.ouvrir(nom)
+    if err := lancer.in_unit(f"{reglages.PREFIXE}-rouvre-{nom}-{int(time.time())}", "rouvrir", nom, f"--consigne={message}"):
+        depart.effacer(nom)
+        return None, err
+    gardees.expire_payload()
+    return {"tache": nom}, None
+
+
 def ecrire(handler, adresse):
     corps = handler.read_body()
     if corps is None:
@@ -109,6 +126,9 @@ def ecrire(handler, adresse):
         nom, geste = str(data.get("tache") or ""), GESTES.get(data.get("geste"))
     except (ValueError, AttributeError):
         return handler.send(400, {"erreur": "demande illisible"})
+    if adresse == ICI + "rouvrir":
+        fait, err = reveiller(nom, str(data.get("message") or ""))
+        return handler.send(400, {"erreur": err}) if err else handler.send(200, fait)
     wt = _tache(nom)
     if adresse != ICI + "fiche" or not geste or not wt:  # une tâche finie se relit, elle ne se récrit plus
         return handler.send(*INCONNU)

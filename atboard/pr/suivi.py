@@ -288,6 +288,15 @@ def mettre_en_veille():
         print(f"mise en veille : {exc}", file=sys.stderr)
 
 
+def archiver_les_reponses():
+    """Une question répondue s'archive seule, passé le délai réglé (taches/repondues.py)."""
+    try:
+        if dit := commun.sh(sys.executable, ATBOARD, "archiver", *([] if annonces.ESSAI else ["--oui"])):
+            print(dit)
+    except Exception as exc:  # noqa: BLE001  la suite du tour n'en dépend pas
+        print(f"questions à archiver : {exc}", file=sys.stderr)
+
+
 def main():
     if "--bilan" in sys.argv:  # il ne fait que lire : le tour en cours ne le retient pas
         if annonces.ESSAI or api.pret("taches"):  # il ne sert qu'à Discord : sans salon, on ne demande rien à GitHub
@@ -313,6 +322,7 @@ def main():
     clore_fusionnees(prs)
     ranger_les_livraisons()
     mettre_en_veille()
+    archiver_les_reponses()
     faire_relire(prs)
     relever_les_minutes()  # en dernier : GitHub peut y prendre son temps
 

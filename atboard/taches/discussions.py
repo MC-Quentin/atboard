@@ -14,8 +14,8 @@ import time
 from atboard import conversations
 from atboard.contexte import archives
 from atboard.moteurs import lecture, tour
-from atboard.socle import commun, comptes, depot, reglages, systeme
-from atboard.taches import depart, registre
+from atboard.socle import ajustes, commun, comptes, depot, reglages, systeme
+from atboard.taches import depart, gardes, registre
 
 MUETTE = 14 * 86400  # s ; au ménage de la nuit, une discussion où plus rien ne se dit s'archive
 
@@ -85,7 +85,7 @@ def archiver(discussion):
     if not fermer_le_dossier(nom):
         return f"« {nom} » reste : son dossier n'a pas pu être retiré ({chemin})."
     registre.reg_effacer(nom)
-    conversations.effacer_jointes(nom)
+    gardes.ranger(nom)
     depart.effacer(nom)
     return None
 
@@ -96,7 +96,7 @@ def menage(procs, vraiment):
     for d in depot.discussions():
         dernier = (conversations.resume(d["chemin"], False) or {}).get("dernier") or os.stat(d["chemin"]).st_mtime
         muette = time.time() - dernier
-        if not reglages.MENAGE_JOURS or muette < MUETTE or systeme.session_alive(d["chemin"], procs):
+        if not ajustes.valeur("taches.menage") or muette < MUETTE or systeme.session_alive(d["chemin"], procs):
             gardees.append(f"{d['nom']} (discussion)")
         elif vraiment and (pourquoi := archiver(d)):
             gardees.append(f"{d['nom']} (discussion : {pourquoi})")

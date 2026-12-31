@@ -18,6 +18,7 @@ from atboard.outil import nouveaute
 from atboard.pr import conflits, decider, github, regles, rendu
 from atboard.relecture import conseil, points
 from atboard.socle import commun, depot, modules, reglages, systeme
+from atboard.taches import parcours
 from atboard.versions import cartes, gardees, historique, publication, quotas
 
 SESSION_URL_RE = re.compile(r"^https://claude\.ai/code/session_[A-Za-z0-9]+$")
@@ -231,6 +232,7 @@ def build_data():
     dire_livraison(donnees, prs, main_sha)
     if "livraisons" not in donnees:  # ni module, ni registre ne disent de livraisons, le projet se compare à sa dernière version publiée
         donnees["publication"] = publication.constater()  # au propriétaire seul (service.py)
+    parcours.poser(donnees["branches"], "Livraison" if donnees.get("livraison") else "Publication" if donnees.get("publication") else "Archivage")
     noter_ce_qui_attend(donnees, wts, pretes if prs is not None else decider.GARDER)
     return donnees
 

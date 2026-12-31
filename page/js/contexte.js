@@ -13,10 +13,11 @@ import { renderComposer } from './saisie.js';
 import { cap, plural, rel, titleOf } from './textes.js';
 import { chantierHtml } from './chantiers.js'; // en dernier : les modules s'importent en rond
 import { versTache } from './discussions.js';
+import { rouverte } from './taches.js';
 
 const lues = {}; // { tâche: sa fiche, telle que le service vient de la dire }
 let ouvert = null; // le point qu'on récrit, ou « neuf » : { tache, ref, genre, texte }
-let finie = null; // la tâche finie qu'on relit : { nom, titre, volet, messages, tronque }
+let finie = null; // la tâche finie qu'on relit : { nom, titre, volet, messages, tronque, rouvrable, mot : ce qui s'écrit pour la rouvrir }
 
 const lire = (quoi) => api('contexte/' + quoi).catch(() => null);
 const ratee = (r) => (r && r.body.erreur) || 'service injoignable';
@@ -164,8 +165,8 @@ async function lister() {
     ${reste > 0 ? `<p class="note">Et ${plural(reste, 'autre')}, à ouvrir depuis l'historique.</p>` : ''}`;
 }
 
-async function relire(nom, dabord = 'echanges') {
-  finie = { nom, volet: dabord };
+export async function relire(nom, dabord = 'echanges', mot = '') {
+  finie = { nom, volet: dabord, mot };
   openSheet('<h3 id="sheet-title">Chargement…</h3>', '');
   $('.sheet').classList.add('large');
   const la = finie, [f, e] = await Promise.all([lire('fiche/' + encodeURIComponent(nom)), lire('echanges/' + encodeURIComponent(nom))]);
@@ -173,7 +174,7 @@ async function relire(nom, dabord = 'echanges') {
   if (!f || !f.ok || !e || !e.ok) { $('#sheet-title').textContent = `Pas lisible : ${ratee(f && f.ok ? e : f)}`; return; }
   const fin = f.body.fin || {};
   lues[nom] = f.body;
-  Object.assign(finie, { messages: e.body.messages, tronque: e.body.tronque, titre: fin.titre, discussion: !!fin.discussion });
+  Object.assign(finie, { messages: e.body.messages, tronque: e.body.tronque, titre: fin.titre, discussion: !!fin.discussion, compte: fin.compte, rouvrable: !!fin.rouvrable });
   $('#sheet-head').innerHTML = `<div class="kicker">${[fin.discussion ? 'Discussion archivée' : 'Finie', fin.t ? rel(fin.t) : '', fin.pr ? `PR #${num(fin.pr)}` : ''].filter(Boolean).join(' · ')}</div><h3 id="sheet-title">${esc(cap(fin.titre || nom))}</h3>`;
   volet(dabord);
 }
@@ -184,12 +185,23 @@ function volet(lequel) {
   const box = $('#sheet-body');
   box.innerHTML = lequel === 'fiche' ? `<section class="contexte">${pointsHtml(lues[finie.nom], false)}</section>${sesNotes(finie.nom)}` : echangesHtml();
   if (lequel === 'fiche') { const { nom } = finie; notesDeTache(nom, () => relire(nom, 'fiche')); }
-  $('#sheet-foot').innerHTML = finie.discussion && finie.messages.length ? '<div class="actions"><button class="btn sec" data-discussion="transformer">Transformer en tâche</button></div>' : '';
+  const boutons = (finie.rouvrable ? '<button class="btn" data-contexte="rouvrir">Rouvrir</button>' : '') + (finie.discussion && finie.messages.length ? '<button class="btn sec" data-discussion="transformer">Transformer en tâche</button>' : '');
+  $('#sheet-foot').innerHTML = !boutons ? '' : `<div class="rouvrir recrire">${finie.rouvrable ? `<textarea id="r-mot" rows="2" maxlength="12000" aria-label="Ton message" placeholder="Un message la rouvre, là où elle en était">${esc(finie.mot)}</textarea>` : ''}<div class="actions">${boutons}</div></div>`;
   box.scrollTop = lequel === 'fiche' ? 0 : box.scrollHeight;
 }
 export const finieLue = () => finie;
+document.addEventListener('input', (e) => { if (finie && e.target.id === 'r-mot') finie.mot = e.target.value; }); // changer d'onglet le garde
 
-const echangesHtml = () => `<div class="conv">${avantHtml(finie.tronque)}${finie.messages.map((m, k) => messageHtml(m, finie.messages[k - 1], { apres: finie.discussion ? versTache(m) : '' })).join('') || '<div class="note">Ses échanges ne sont plus gardés</div>'}</div>`;
+async function rouvrir(btn) { // elle reprend sa place dans « En cours », avec ce message
+  const la = finie, mot = la.mot.trim();
+  if (!mot) { $('#r-mot').focus(); return fail('Écris-lui quoi faire : ce message la rouvre'); }
+  unfail();
+  const r = await busy(btn, 'En cours', () => post('contexte/rouvrir', { tache: la.nom, message: mot }).catch(() => null));
+  if (!r || !r.ok) return fail(`Pas rouverte : ${ratee(r)}`);
+  rouverte(la, mot);
+}
+
+const echangesHtml = () => `<div class="conv">${avantHtml(finie.tronque)}${finie.messages.map((m, k) => messageHtml(m, finie.messages[k - 1], { apres: finie.discussion ? versTache(m) : '', tache: finie.rouvrable ? finie.nom : '' })).join('') || '<div class="note">Ses échanges ne sont plus gardés</div>'}</div>`;
 
 // Ce qui précède ce que montre la conversation, vive ou finie : la copie qu'en garde Atboard, tous agents confondus.
 export const avantHtml = (tronque) => (tronque ? '<button class="plus-ancien" data-contexte="avant">Plus ancien</button>' : '');
@@ -215,6 +227,6 @@ const GESTES = {
   ouvrir: (el) => ouvrir(el.dataset.ref), neuf: () => ouvrir(''), fermer,
   garder: (el) => changer(el, ouvert && ouvert.ref ? 'corriger' : 'ajouter', 'Noté'), verifier: (el) => changer(el, 'verifier', 'Vérifié par toi'), retirer: (el) => changer(el, 'retirer', 'Retiré'),
   transmis, sait, revenir: (el) => revenir(el.dataset.nom),
-  finies: lister, finie: (el) => relire(el.dataset.nom), volet: (el) => volet(el.dataset.volet), avant
+  finies: lister, finie: (el) => relire(el.dataset.nom), volet: (el) => volet(el.dataset.volet), avant, rouvrir
 };
 export const contexte = (el) => GESTES[el.dataset.contexte](el);

@@ -138,7 +138,8 @@ connecteur = "claude"
 # qu'il touche, la suite une fois). Écrit ici, ton texte le remplace : « Ouvre la PR en brouillon. Lance toute la suite avant de dire
 # que tu as fini. » Vide : les mots de l'outil. Les règles de ton dépôt (`[projet] regles`) passent toujours avant. Que des PR : `[pr] toujours`.
 #consignes = ""
-# Après combien de jours de silence la nuit retire une tâche qui n'a rien à livrer. 0 : jamais.
+# Après combien de jours de silence s'archive seule une question répondue, ou ce qui n'a rien à livrer ; un message la rouvre. 0 : jamais.
+# Se règle aussi dans la page.
 #menage = 2
 
 [horaires]

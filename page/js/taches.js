@@ -15,6 +15,7 @@ import { api, post, schedule } from './reseau.js';
 import { drafts, passerA } from './saisie.js';
 import { accountName, plural } from './textes.js';
 import { refusDe } from './discussions.js'; // en dernier : les modules s'importent en rond
+import { relire } from './contexte.js';
 
 export const openNewTask = () => (proprio() ? ouvrirNeuf() : toast('Réservé au compte du propriétaire'));
 
@@ -120,10 +121,22 @@ function suivre(d, tache, r, regle, ici) { // le service a retenu son nom
   veiller();
 }
 
+// Une tâche archivée, qu'un message vient de rouvrir : son départ se suit comme un autre. Manqué, elle est encore archivée, et le message l'attend.
+export function rouverte({ nom, titre, compte, discussion }, texte) {
+  const d = { id: '', nom: '', texte, fichiers: [], tache: nom, titre, dit: titre, compte, t: Date.now() / 1000, discuter: discussion, rouverte: true };
+  departs.push(d);
+  annoncer(d);
+  garderDeparts();
+  openBranch(brancheDe(d), 'conversation');
+  schedule(0); // elle n'est plus parmi les finies
+  veiller();
+}
+
 function manque(d, erreur, ici) { // pas partie : son brouillon revient, avec ce qui a pu s'écrire pendant l'envoi
   const suite = (drafts[d.tache ? brancheDe(d) : d.nom] || '').trim(), sur = !!(F && F.nom.startsWith('+') && !F.envoi);
   oublierDepart(d);
   if (d.tache) delete provisoires[brancheDe(d)]; else delete provisoires[d.nom];
+  if (d.rouverte) { if (ici) relire(d.tache, 'echanges', d.texte); return fail(`« ${d.dit} » pas rouverte : ${erreur}`); }
   delete drafts[brancheDe(d)];
   const nom = revenir({ ...d, texte: suite ? `${d.texte}\n\n${suite}` : d.texte, cle: suite ? '' : d.cle });
   if (ici) openBranch(nom, 'conversation'); else if (sur) renderFiche(); // sinon, il attend dans la liste

@@ -55,10 +55,15 @@
   atboard terminer <nom>          retire une tâche qui a rendu sa réponse : sa conversation se ferme, son worktree s'en va ;
                                   refusé tant qu'il y reste un commit non poussé, une modification ou une PR ouverte à elle ;
                                   une discussion s'archive
+  atboard rouvrir <nom> --consigne "…" [--compte …]
+                                  rouvre une tâche archivée, avec ce message : même nom, ses échanges, sa fiche et ses fichiers,
+                                  dans un worktree neuf ; pas celle qu'une PR a finie
   atboard rejoindre <N° de PR> [--tache N]
                                   (agents) contribue à cette PR ouverte au lieu d'en ouvrir une autre : le worktree passe sur
                                   sa tête ; avant d'avoir rien changé seulement
   atboard veille [--oui]          (minuteur) ferme de même les sessions où rien ne se passe depuis `[machine] veille` heures (à
+                                  blanc sans --oui) ; un message les rouvre
+  atboard archiver [--oui]        (minuteur) archive les questions répondues depuis `[taches] menage` jours, si rien ne s'y perd (à
                                   blanc sans --oui) ; un message les rouvre
   atboard pr-attendre [N° de PR]  (agents) attend la CI de la PR, puis la résume avec la dernière relecture
   atboard valider <N° de PR> [<commit>]
@@ -153,6 +158,8 @@ COMMANDES = {
     "clore": "taches.lancement:cmd_clore",
     "endormir": "taches.veille:cmd_endormir",
     "terminer": "taches.terminer:cmd_terminer",
+    "rouvrir": "taches.rouvrir:cmd_rouvrir",
+    "archiver": "taches.repondues:cmd_archiver",
     "rejoindre": "taches.rejoindre:cmd_rejoindre",
     "veille": "taches.veille:cmd_veille",
     "apercu": "apercu.commande:cmd_apercu",

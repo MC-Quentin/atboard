@@ -12,6 +12,7 @@ import { D } from './etat.js';
 import { ICON } from './icones.js';
 import { capturesOf, renderCaptures } from './images.js';
 import { modelChip } from './modele.js';
+import { parcoursHtml } from './parcours.js';
 import { renderPoints } from './points.js';
 import { BRANCHE } from './reglages.js';
 import { api } from './reseau.js';
@@ -186,7 +187,7 @@ export function renderFiche(refresh) {
 }
 
 // Les données se rafraîchissent toutes les 30 s : la fiche ouverte ne se redessine que si elle change.
-const ficheSig = (b) => JSON.stringify([b.tete, b.pr, b.a_essayer, sessionLive(b), canWrite(b), convOf(b) && [convOf(b).etat, convOf(b).detail, convOf(b).question, convOf(b).nb_sous_agents, attentesDe(b).map((x) => [x.id, x.genre])], F.onglet, tabsOf(b), capturesOf(b), F.onglet === 'details' && b.tache && b.tache.jetons, b.tache && b.tache.seuil, !!departDe(b), b.neuve && D.agents, etatApercu(b.tete || '-')]);
+const ficheSig = (b) => JSON.stringify([b.tete, b.pr, b.a_essayer, sessionLive(b), canWrite(b), convOf(b) && [convOf(b).etat, convOf(b).detail, convOf(b).question, convOf(b).nb_sous_agents, attentesDe(b).map((x) => [x.id, x.genre])], F.onglet, tabsOf(b), capturesOf(b), F.onglet === 'details' && [b.tache && b.tache.jetons, b.parcours], b.tache && b.tache.seuil, !!departDe(b), b.neuve && D.agents, etatApercu(b.tete || '-')]);
 
 export function refreshFiche() {
   for (const [nom, p] of Object.entries(provisoires)) if (!p.neuve && tacheNommee(p.tache.nom)) delete provisoires[nom];
@@ -220,7 +221,7 @@ function renderDetails(b) {
   else if (D.depot && b.avance) acts.push(extLink(`${D.depot}/compare/${encodeURIComponent(BRANCHE)}...${encodeURIComponent(b.nom)}`, 'Différences'));
   if (p && (p.echecs || []).some((c) => c.url)) acts.push(extLink(p.url + '/checks', 'CI'));
   if (endormable(b) && !departDe(b)) acts.push(veilleButton(b));
-  $('#sheet-body').innerHTML = (descOf(b) ? `<div class="msg" style="margin-top:10px">${esc(descOf(b))}</div>` : '') + `<div class="actions">${acts.join('')}</div>` +
+  $('#sheet-body').innerHTML = (descOf(b) ? `<div class="msg" style="margin-top:10px">${esc(descOf(b))}</div>` : '') + parcoursHtml(b) + `<div class="actions">${acts.join('')}</div>` +
     (p && (p.verifications || []).length ? `<ul class="checks" aria-label="Ce qui a été vérifié">${controlesHtml(p.verifications)}</ul>` : '') + lieuHtml(b) +
     consoHtml(b.tache && b.tache.jetons) + seuilFiche(b) +
     (p && p.relecture && p.relecture.resume ? `<div class="msg">${esc(unwrap(p.relecture.resume))}</div>` : '') +

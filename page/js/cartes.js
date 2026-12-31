@@ -20,6 +20,7 @@ import { renderMiseAJour } from './miseajour.js';
 import { reelTexte } from './modele.js';
 import { renderOutil } from './outil.js';
 import { ouvertsHtml } from './ouverts.js';
+import { archiveDite, parcoursHtml } from './parcours.js';
 import { renderPastille } from './parametres.js';
 import { APERCU, APP, BRANCHE, relecteur, RISK, RISQUE, TOUJOURS_PR } from './reglages.js';
 import { seuilBouton, seuilCarte, seuilChip } from './seuils.js';
@@ -220,13 +221,13 @@ function renderBranches() {
       <div class="meta">${branchMeta(b)}${chantierDit(b)}</div>
       ${descOf(b) ? `<div class="desc">${esc(descOf(b))}</div>` : ''}
       ${branchChips(b) ? `<div class="chips">${branchChips(b)}</div>` : ''}
-      ${stepsHtml(b)}${refusHtml(b)}${bilanHtml(b)}${reservesHtml(b)}${voitHtml(b.pr)}${toucheHtml(b)}
+      ${parcoursHtml(b)}${stepsHtml(b)}${refusHtml(b)}${bilanHtml(b)}${reservesHtml(b)}${voitHtml(b.pr)}${toucheHtml(b)}
       ${seuilCarte(b)}${demandeHtml(b)}
       <div class="actions">${cardActions(b)}</div></div>`;
   }
   // Finies, mais encore là : en une ligne chacune, sous celles qui avancent.
   if (finies.length) h += `<h2>Finies <small>${finies.length}</small></h2><div class="card finies-ici">${finies.map((b) => `<div class="finie-ici"><button class="grow" data-onglet="conversation" data-nom="${esc(b.nom)}"><b>${esc(titleOf(b))}</b>
-    <small>${esc([livraisonFinie(b) || "Rien à livrer", rel(b.date)].join(' · '))}</small></button>${terminable(b) ? `<button class="btn sec sm" data-terminer="${esc(b.nom)}">Terminer</button>` : ''}</div>`).join('')}</div>`;
+    <small>${esc([livraisonFinie(b) || (b.parcours && b.parcours.nom) || 'Rien à livrer', archiveDite(b) || rel(b.date)].join(' · '))}</small></button>${terminable(b) ? `<button class="btn sec sm" data-terminer="${esc(b.nom)}">Terminer</button>` : ''}</div>`).join('')}</div>`;
   if (others.length) {
     const kind = { dormante: 'dormante', fermee: 'PR fermée' };
     h += `<details class="others" data-garde="branches"><summary>Autres branches (${others.length})</summary><div class="card" style="padding:0">` +

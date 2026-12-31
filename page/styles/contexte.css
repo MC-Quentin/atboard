@@ -22,3 +22,5 @@
 .plus-ancien{align-self:center;min-height:44px;padding:0 14px;border:0;background:none;color:var(--accent-ink);font-size:13px;font-weight:600;cursor:pointer}
 .conv .passe{display:flex;align-items:center;gap:10px;align-self:stretch;margin:8px 0;font-weight:600}
 .conv .passe::before,.conv .passe::after{content:"";flex:1;height:1px;background:var(--line)}
+.rouvrir{display:grid;gap:8px}
+.rouvrir .actions{margin:0}

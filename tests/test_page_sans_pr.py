@@ -40,8 +40,15 @@ class SansPR(unittest.TestCase):
         vu = self.jouer("terminer")
         # Elle ne traîne pas parmi celles qui avancent : sa ligne est dessous, avec ses deux gestes, la relire et la terminer.
         self.assertEqual((vu["encours"], vu["accueil"], vu["titres"]), (False, 0, ["En cours 1 · 1 t'attend", "Finies 1"]))
-        self.assertEqual((len(vu["finie"]), "Rien à livrer" in vu["finie"][0], vu["finie"][0].endswith("Terminer")), (1, True, True))
+        self.assertEqual((len(vu["finie"]), "Rien à livrer" in vu["finie"][0], vu["finie"][0].endswith("Terminer")), (1, False, True))
+        self.assertIn("Question ou analyse · s'archive seule dans 2 jours", vu["finie"][0])
         self.assertEqual((vu["envois"], vu["restent"]), ([["terminer", {"tache": A}]], []))
+
+    def test_une_carte_dit_son_parcours_l_etape_la_suivante_et_le_geste(self):
+        vu = self.jouer("inacheve")
+        dit = ["Petit changement Travail à commiter · ensuite, poser sur main", "À toi demande-lui de commiter ce qu'il a changé, ou d'y renoncer"]
+        self.assertEqual((vu["carte"], vu["fiche"], vu["finies"]), (dit, dit, 0))
+        self.assertNotIn("Terminer", vu["boutons"])
 
     def test_ce_qui_attend_le_proprietaire_passe_devant(self):
         vu = self.jouer("attend")
