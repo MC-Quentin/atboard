@@ -17,7 +17,7 @@ ta machine, pour ton projet, avec tes comptes.
 
 L'outil est jeune, et publié tôt. Ce qui est vérifié, et ce qui ne l'est pas :
 
-- La suite de tests passe : plus de 1 100 tests, `python3 -m unittest discover -s tests -t .`, quelques minutes.
+- La suite de tests passe : plus de 2 100 tests, `python3 -m unittest discover -s tests -t .`, quelques minutes.
 - **L'installation se joue pour de vrai dans la CI** (`tests/installation_reelle.py`), sur une machine Ubuntu neuve, jetée après :
   `install.sh`, systemd, nginx et son certificat, le mot de passe, une tâche menée de la page jusqu'à la branche principale, les
   minuteurs, une mise à jour, une version cassée qui rend la place à l'ancienne, le retrait. L'installation, la tâche, les minuteurs et
@@ -49,7 +49,8 @@ en a été retiré, et ce que chacun fait à sa façon se règle. Ce dépôt a p
 - **Les chantiers** : un objectif plus grand qu'une tâche, avec sa fiche, que chacune de ses tâches reçoit, et leurs PR.
 - **Discuter** avec un agent sans créer de branche, en lecture seule, puis en faire une tâche dont la consigne est déjà écrite.
 - **Les livraisons** : ce qui est en production, composant par composant, ce qui attend, et ton accord avant chaque mise en production.
-- **Les PR et leur CI**, puis la **fusion, à ton geste** : la page revérifie tout sur GitHub avant de fusionner.
+- **Les PR et leurs tests**, chez GitHub, sur ta machine ou sur une autre, puis la **fusion, à ton geste** : la page revérifie tout sur GitHub
+  avant de fusionner.
 - **La relecture à la demande** : par n'importe lequel de tes comptes, en lecture seule ; ses points se confient à l'agent.
   Ceux qui restent ouverts, même après la fusion, se retrouvent dans une seule liste.
 - **La consommation**, par compte, par tâche et jour par jour : les jetons, quand le programme les dit, et pour Claude un coût « équivalent API » qui
@@ -61,7 +62,7 @@ en a été retiré, et ce que chacun fait à sa façon se règle. Ce dépôt a p
   les modifies, acceptes ou refuses depuis la page, et tu épingles celles que tes agents doivent connaître.
 - **Le Lab**, facultatif : de courtes mesures de ce que consomme ton logiciel, une page sur ton appareil ou un programme de la machine,
   et ce qui a changé d'une version à l'autre ([docs/lab.md](docs/lab.md)).
-- **Discord**, facultatif : ton téléphone sonne quand une PR ou un agent t'attend ; le reste tient dans deux points par jour.
+- **Discord**, facultatif : ton téléphone sonne quand une PR ou un agent t'attend, ou qu'une livraison échoue ; le reste tient dans deux points par jour.
 
 Le détail de chaque geste : [MODE_EMPLOI.md](MODE_EMPLOI.md).
 

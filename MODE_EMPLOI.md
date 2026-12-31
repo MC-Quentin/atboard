@@ -597,7 +597,9 @@ Si un module de ton projet dit ses livraisons, ou si l'une d'elles a été noté
    « Mettre en production » montre d'abord ce qui a été vérifié : les contrôles de la livraison, et ceux de chaque PR qui part, avec les
    états dits plus haut. Ce qu'un agent note de sa propre livraison est « Déclaré » ; ce qu'un module du projet note est constaté.
 5. **Suis-la.** Chaque livraison a sa carte : en préparation, attend ton accord, en cours, réussie, échouée ou revenue en arrière, composant par
-   composant. Une moitié livrée se dit « En partie livrée ».
+   composant. Une moitié livrée se dit « En partie livrée ». Un échec ou un retour en arrière fait sonner Discord, s'il est réglé.
+   La page n'a pas de bouton pour remettre la version d'avant : un module peut y revenir de lui-même quand la bascule échoue. Plus tard, annule le
+   changement sur `main` (`git revert`) et livre-le.
 
 Une fois la livraison réussie, sa tâche se range seule ; ses échanges se relisent dans « Tâches finies ». S'il y reste un travail qui serait perdu, ou qui n'est pas sur `main`, elle reste, et
 la carte dit pourquoi, avec le geste à faire : « Poser sur main », ou « Voir la tâche ».
