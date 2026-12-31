@@ -212,7 +212,7 @@ def demarrer(nom, voulu, profil=False):
     if cible.genre == PAGE:
         return {"mission": missions.publique(missions.demander(cible, [{"scenario": scenario.nom, "protocole": protocole}], profil=profil)), "ouvrir": missions.adresse(cible)}
     programme.annoncer(cible, scenario, protocole, profil)
-    if erreur := _lancer(f"{reglages.PREFIXE}-lab", "lab", "profil" if profil else "mesurer", cible.nom, "--scenario", scenario.nom):
+    if erreur := _lancer(f"{reglages.PREFIXE}-lab", "lab", *(("profil", "faire") if profil else ("mesurer",)), cible.nom, "--scenario", scenario.nom):
         programme.rater(erreur)
         raise RuntimeError(erreur)
     return {"machine": programme.constater()}

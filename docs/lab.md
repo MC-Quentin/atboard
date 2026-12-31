@@ -281,9 +281,9 @@ Rien ne s'installe : le Lab se sert de ce qui est là.
 | --- | --- |
 | `.cpuprofile` | Node, ou l'onglet Performances ([`Profiler.Profile`](https://chromedevtools.github.io/devtools-protocol/tot/Profiler/#type-Profile)) |
 | trace de Chrome, `.json` ou `.json.gz` | l'onglet Performances, « Save profile » ; sans échantillon de JavaScript, ses intervalles |
-| profil de Firefox | enregistré depuis [profiler.firefox.com](https://profiler.firefox.com), pas le fichier brut ; [formats](https://github.com/firefox-devtools/profiler/blob/main/docs-developer/CHANGELOG-formats.md) jusqu'à 79, sauf le binaire `.jslb` |
+| profil de Firefox | enregistré depuis [profiler.firefox.com](https://profiler.firefox.com), pas le fichier brut ; formats jusqu'à 79 (`docs-developer/CHANGELOG-formats.md`, dépôt `firefox-devtools/profiler`), sauf le binaire `.jslb` |
 | sortie de `perf script` | `perf record -e cpu-clock -g …`, puis `perf script -F comm,pid,tid,time,period,event,ip,sym,dso` |
-| piles repliées, `a;b;c 12` | [FlameGraph](https://github.com/brendangregg/FlameGraph), et la plupart des profileurs d'autres langages |
+| piles repliées, `a;b;c 12` | [FlameGraph](https://www.brendangregg.com/flamegraphs.html), et la plupart des profileurs d'autres langages |
 
 Un import se compare à un autre import du même outil, sans verdict : il n'a qu'un passage, donc pas de bruit connu.
 

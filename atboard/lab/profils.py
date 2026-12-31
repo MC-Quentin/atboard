@@ -68,11 +68,22 @@ def _chemin(ident):
     return f"{dossier()}/{ident}.json"
 
 
-def _piste(p, table, limite):
+def _table(arbres):
+    """{nom: son numéro} des `NOMS` noms qui pèsent le plus, tous arbres confondus. Les autres se confondent : leur temps reste compté."""
+    poids = {}
+    for dit in arbres:
+        sommes = arbre.totaux(dit["parents"], [sum(x) for x in zip(*dit["propre"], strict=True)])
+        for n, v in zip(dit["noms"][1:], sommes[1:], strict=True):
+            poids[n] = max(poids.get(n, 0), v / (sommes[0] or 1))
+    if len(poids) > NOMS:
+        gardes = set(sorted(poids, key=lambda n: (-poids[n], n))[:NOMS - 1]) | {arbre.PETIT}
+        poids = [n for n in poids if n in gardes] + [arbre.PETIT]
+    return {n: k for k, n in enumerate(dict.fromkeys(poids))}
+
+
+def _piste(p, dit, reunis, table):
     """Une piste telle qu'elle s'écrit. Les noms sont des numéros dans la table du profil."""
-    dit, reunis = arbre.borner(arbre.reunir([a for a, _, _ in p.passages]), limite)
-    # Passé `NOMS`, les noms de trop se confondent : leur temps reste compté.
-    numeros = [-1] + [table.setdefault(n, len(table)) if n in table or len(table) < NOMS else table.setdefault(arbre.PETIT, len(table)) for n in dit["noms"][1:]]
+    numeros = [-1] + [table[n] if n in table else table[arbre.PETIT] for n in dit["noms"][1:]]
     images = [i for _, _, i in p.passages]
     return {
         "id": p.id, "titre": p.titre, "ressource": p.ressource, "source": p.source, "unite": p.unite, "declare": p.declare, "pas": p.pas, "cumule": p.cumule,
@@ -83,8 +94,10 @@ def _piste(p, table, limite):
 
 def construire(cible, scenario, protocole, *, pistes, absents, conditions, quand, empreinte="", genre="", version=None, note="", avertissements=(), cout=None, origine="mesure"):
     """Le profil, prêt à ranger. `cible`, `scenario` : leurs noms. `absents` : [(ressource, titre, raison)] de ce que rien n'a donné."""
-    table, limite = {}, max(1000, NOEUDS if len(pistes) < 3 else 2 * NOEUDS // len(pistes))
-    faites = [_piste(p, table, limite) for p in pistes]
+    limite = max(1000, NOEUDS if len(pistes) < 3 else 2 * NOEUDS // len(pistes))
+    bornes = [arbre.borner(arbre.reunir([a for a, _, _ in p.passages]), limite) for p in pistes]
+    table = _table([dit for dit, _ in bornes])
+    faites = [_piste(p, *borne, table) for p, borne in zip(pistes, bornes, strict=True)]
     if reunis := sum(p["reunis"] for p in faites):
         avertissements = [*avertissements, f"{reunis} postes trop petits pour être gardés un par un sont réunis : leur temps reste compté"]
     return {

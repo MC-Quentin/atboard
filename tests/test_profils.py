@@ -7,6 +7,7 @@ import json
 import random
 import time
 import unittest
+from unittest import mock
 
 from atboard.lab import arbre, classer, noms, profils
 from atboard.lab.noms import Nom
@@ -195,6 +196,14 @@ class Comparer(AvecLab):
 
 
 class Ranger(AvecLab):
+    def test_trop_de_noms_les_plus_gros_restent(self):
+        with mock.patch.object(profils, "NOMS", 5):
+            p = faire([{**{f"f{k}": 10 for k in range(30)}, "racine/gros": 500_000, "racine/moyen": 300_000}])
+        [piste] = p["pistes"]
+        vus = {x["nom"]: x["propre"] for x in classer.postes(p, piste)}
+        self.assertEqual((len(p["noms"]), vus["gros"], vus["moyen"], vus["racine"]), (5, 500_000, 300_000, 0))
+        self.assertEqual(sum(vus.values()), 800_300)  # ce qui est réuni reste compté
+
     def test_un_profil_se_retrouve_et_ne_touche_pas_aux_releves(self):
         from atboard.lab import releves
 

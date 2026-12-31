@@ -11,7 +11,7 @@ import subprocess
 import unittest
 from unittest import mock
 
-from atboard.lab import classer, profils, recevoir_profil, releves, routes_profil
+from atboard.lab import classer, profils, recevoir_profil, releves, routes, routes_profil
 from atboard.lab.noms import Nom
 from atboard.socle import reglages
 from tests import NODE, OUTIL
@@ -104,6 +104,13 @@ class ParLeService(Service):
         self.assertEqual({self.ici(x)[0] for x in (f"profil-comparer/{premier}/{second}?par=couleur", "profil/..%2f..%2fcle", "profil/", "profil/a/b", "profil-comparer/a")}, {404})
         self.assertEqual(self.ici("profil-effacer", {"profil": premier})[0], 200)
         self.assertEqual([p["id"] for p in self.ici("etat")[1]["profils"]], [second])
+
+    def test_un_programme_se_profile_dans_son_unite(self):
+        lances = []
+        with mock.patch.object(routes, "_lancer", lambda *a: lances.append(a)):
+            self.assertEqual(self.ici("profiler", {"cible": "tri"})[0], 202)
+        self.assertEqual(lances, [("atboard-lab", "lab", "profil", "faire", "tri", "--scenario", "execution")])  # « faire » : une cible peut s'appeler « voir »
+        self.assertEqual((self.ici("suivi")[1]["machine"]["profil"], self.ici("suivi")[1]["machine"]["etat"]), (True, "lancee"))
 
     def test_un_profil_et_un_releve_ne_se_prennent_pas_l_un_pour_l_autre(self):
         jeton = self.app("POST", "prendre", {"id": self.demander_un_profil()["id"]})[1]["jeton"]
