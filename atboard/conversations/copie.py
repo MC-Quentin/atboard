@@ -1,8 +1,9 @@
 """La copie durable de ce qui s'est dit dans une tâche, tous agents confondus : `<reglages.CONTEXTES>/<tâche>/echanges.jsonl`.
 
 Les journaux d'où elle vient sont à chaque programme : un par conversation, rangés par compte, et Claude Code efface les siens au bout de
-quelques semaines. La copie ne garde que les paroles : les messages du propriétaire, ceux de l'agent, les réponses aux questions ; jamais une
-action ni ce qu'un outil a rendu. Un fait par ligne, tel que le journal le dit (transcription.py) : elle se relit donc par fil.py, comme lui.
+quelques semaines. La copie ne garde que les paroles : les messages du propriétaire, ceux de l'agent, les réponses aux questions, la mission
+et la conclusion de chaque sous-agent ; jamais le fil de celui-ci, une action ni ce qu'un outil a rendu. Un fait par ligne, tel que le journal
+le dit (transcription.py) : elle se relit donc par fil.py, comme lui.
 
 Elle s'allonge quand on en a besoin (la page, un changement d'agent), quand le worktree s'en va, et chaque nuit au ménage. Lisible de son
 seul propriétaire (0700, 0600) : une conversation peut porter ce que personne d'autre ne doit lire."""
@@ -10,10 +11,10 @@ seul propriétaire (0700, 0600) : une conversation peut porter ce que personne d
 import json
 import os
 
-from atboard.conversations import fil, transcription
-from atboard.socle import commun, reglages
+from atboard.conversations import fil, sous_agents, transcription
+from atboard.socle import cache, commun, reglages
 
-PAROLES = ("moi", "agent", "reponse", "note", "compaction")
+PAROLES = ("moi", "agent", "reponse", "note", "compaction", "delegue", "sous_agent")
 MESSAGE = 20_000  # caractères d'un message ; au-delà, son début et sa fin
 TACHE, RESTE = 2 << 20, 3 << 19  # octets d'une tâche ; ce qu'on en garde quand elle les dépasse : sa première demande et le plus récent
 RETIRES = "retires"  # l'identifiant de la note qui dit ce qui manque
@@ -48,9 +49,10 @@ def _neufs(fichier, lu):
 
 def _coupe(fait):
     genre, t, ident, *reste = fait
-    if reste and isinstance(reste[0], str) and len(reste[0]) > MESSAGE:
-        reste[0] = f"{reste[0][: MESSAGE // 2]}\n[…]\n{reste[0][-MESSAGE // 2 :]}"
-    return [genre, t, ident, *reste]
+    court = lambda x: f"{x[: MESSAGE // 2]}\n[…]\n{x[-MESSAGE // 2 :]}" if isinstance(x, str) and len(x) > MESSAGE else x  # noqa: E731
+    if genre == "sous_agent":  # ses actions sont de son fil
+        return [genre, t, ident, reste[0], {k: court(v) for k, v in reste[1].items() if k != "actions"}]
+    return [genre, t, ident, *map(court, reste)]
 
 
 def _lire(ici):
@@ -105,7 +107,7 @@ def garder(chemin, sauf=None):
         for cle, (compte, fichier, taille) in journaux.items():
             depuis = lus.get(cle) or 0
             paroles, lus[cle] = _neufs(fichier, depuis if depuis <= taille else 0)  # plus court qu'avant : réécrit, on relit tout
-            for fait in paroles:
+            for fait in [*paroles, *sous_agents.conclusions(fichier)]:
                 # Une conversation reprise peut recopier la précédente dans son journal : les mêmes identifiants. Ceux d'un même message
                 # en plusieurs blocs diffèrent.
                 if fait[2] not in connus:
@@ -118,11 +120,26 @@ def garder(chemin, sauf=None):
         commun.ecrire_json(f"{ici}/lus.json", lus, mode=0o600)  # après : coupé ici, le prochain passage relit, sans rien doubler
 
 
+_CONCLUSIONS = cache.Recents()  # {tâche: (date de sa copie, {identifiant de l'action: conclusion})}
+
+
+def conclusions(nom):
+    """Celles des sous-agents de cette tâche : Claude Code efface leurs fichiers bien avant la conversation qui les a lancés."""
+    try:
+        date = os.stat(f"{dossier(nom)}/echanges.jsonl").st_mtime_ns if dossier(nom) else None
+    except OSError:
+        date = None
+    if date and _CONCLUSIONS.get(nom, (None,))[0] != date:
+        _CONCLUSIONS[nom] = (date, {fait[3]: fait[4]["resultat"] for _, fait in _lire(dossier(nom)) if fait[0] == "sous_agent" and fait[4].get("resultat")})
+    return _CONCLUSIONS[nom][1] if date else {}
+
+
 def messages(nom):
     """Toute la copie, du plus ancien au plus récent, sous la forme de fil.messages ; `compte` : qui portait la conversation."""
     lus = _lire(dossier(nom)) if dossier(nom) else []
-    comptes = {fait[2]: compte for compte, fait in lus}
-    return [{**{k: v for k, v in m.items() if k != "faites"}, "actions": 0, "compte": comptes.get(m["id"])} for m in fil.messages([fait for _, fait in lus])[0]]
+    comptes, faits = {fait[2]: compte for compte, fait in lus}, [fait for _, fait in lus]
+    vus = sous_agents.poser(fil.messages(faits)[0], sous_agents.tels_quels(sous_agents.dits(faits)))
+    return [{**{k: v for k, v in m.items() if k != "faites"}, "actions": 0, "compte": comptes.get(m["id"])} for m in vus]
 
 
 def precedents(chemin, courant, montres, combien):

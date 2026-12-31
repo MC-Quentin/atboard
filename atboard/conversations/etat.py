@@ -5,7 +5,7 @@ import os
 import re
 import time
 
-from atboard.conversations import attentes, contenu, copie, fil, presentation, sous_agents, transcription
+from atboard.conversations import attentes, avancement, contenu, copie, fil, presentation, sous_agents, transcription
 from atboard.socle import cache, commun, comptes, reglages, systeme
 
 PLAFOND_RESUME = 16 << 20
@@ -81,7 +81,7 @@ def _etat(faits):
         question = commun.court(presentation.allege(demande[1]), 400) or None if demande else _question(texte or "")
     action = list(lancees.values())[-1] if tour == "travaille" and lancees else None
     return {"tour": tour, "delegue": delegue, "action": {"texte": action[1], "t": int(action[0])} if action else None, "fonds": list(fonds.values()), "texte": texte, "question": question, "choix": demande and demande[2], "url": url, "dernier": dernier,
-            "chaud": appel + duree if appel and duree and not coupe else None, "appel": bool(appel or coupe), "reponse": appel,
+            "chaud": appel + duree if appel and duree and not coupe else None, "appel": bool(appel or coupe), "reponse": appel, "confies": sous_agents.dits(faits),
             "modele": modele, "effort": effort if effort in reglages.EFFORTS else None, "contexte": contexte}  # fmt: skip
 
 
@@ -102,7 +102,8 @@ def _dit(chemin, compte, debut, mtime, s, vivante, fichier, entieres=False):
     # Claude Code tient l'état de sa session, à la seconde ; le journal, lui, ne sait pas qu'une autorisation est demandée.
     statut = systeme.statut_session(chemin) if vivante else None
     etat = "arretee" if not vivante else ("travaille" if statut == "travaille" else "attend") if statut else s["tour"] or "travaille"
-    chaud, sous = s["chaud"], len(sous_agents.en_cours(fichier, _depart(chemin, vivante))) if vivante else 0
+    depuis = _depart(chemin, vivante)
+    chaud, sous = s["chaud"], len(sous_agents.en_cours(fichier, depuis)) + sous_agents.nombre(s["confies"], depuis) if vivante else 0
     # Claude Code dit « au travail » tant qu'un sous-agent l'est, même quand l'agent les attend ou qu'on vient de l'arrêter, lui.
     delegue = etat == "travaille" and (s["delegue"] or sous > 0 and s["tour"] == "attend")
     return {
@@ -201,16 +202,18 @@ def situation(chemin, vivante, veille=None):
 
 
 def _lire(fichier, taille, vivante, limite, laterale=False):
-    """(les faits, ce que la page montre du fil) : les `limite` derniers messages, du plus ancien au plus récent."""
+    """(les faits, ce que la page montre du fil) : les `limite` derniers messages, du plus ancien au plus récent. `lot` : les sous-agents
+    lancés avant un message, ou depuis le dernier (sous_agents.poser)."""
     # Un de plus que demandé : sinon le premier message rendu pourrait avoir des actions comptées à moitié.
     faits, entier = transcription.remonter(fichier, taille, lambda x: len(fil.messages(x, vivante)[0]) > limite, PLAFOND_LIRE, laterale)
-    vus, reste = fil.messages(faits, vivante)
+    vus, reste, lot = fil.messages(faits, vivante)
     messages = [{**{k: v for k, v in m.items() if k != "faites"}, "actions": len(m["faites"])} for m in vus[-limite:]]
-    return faits, {"messages": messages, "actions_en_cours": len(reste), "tronque": not entier or len(vus) > limite}
+    return faits, {"messages": messages, "actions_en_cours": len(reste), "lot": lot, "tronque": not entier or len(vus) > limite}
 
 
 def lire(chemin, vivante, limite=80):
-    """resume(), les derniers messages, et ce qui travaille en ce moment : l'action en cours, les sous-agents, les commandes de fond.
+    """resume(), les derniers messages, et ce qui travaille en ce moment : l'étape et l'action en cours, les sous-agents, les commandes de
+    fond.
 
     Une conversation par agent, un seul fil pour la tâche : celle d'ici se lit dans son journal ; ce qui la précède, dit par un autre
     agent, vient de la copie (copie.py). `compte`, sur chaque message : qui la portait."""
@@ -223,29 +226,53 @@ def lire(chemin, vivante, limite=80):
         faits, vu = _lire(fichier, taille, vivante, limite)
     except OSError:
         return None
-    vu["messages"] = [{**m, "compte": compte} for m in vu["messages"]]
+    depuis = _depart(chemin, vivante)
+    confies, vifs = sous_agents.montrer(compte, fichier, faits, depuis)
+    if any(not x.get("ouvre") and not x.get("resultat") for x in confies.values()):
+        gardees = copie.conclusions(os.path.basename(chemin.rstrip("/")))
+        confies = {cle: {**x, "resultat": gardees[cle]} if cle in gardees and not x.get("resultat") else x for cle, x in confies.items()}
+    vu["messages"] = [{**m, "compte": compte} for m in sous_agents.poser(vu["messages"], confies)]
     if not vu["tronque"] and len(vu["messages"]) < limite:
         avant, vu["tronque"] = copie.precedents(chemin, fichier, vu["messages"], limite - len(vu["messages"]))
         vu["messages"] = avant + vu["messages"]
-    s, depuis = _etat(faits), _depart(chemin, vivante)
+    s = _etat(faits)
     dit = _dit(chemin, compte, debut, mtime, s, vivante, fichier, True)
     fonds = [{"nom": nom, "t": int(t)} for t, nom in s["fonds"] if depuis is not None and t >= depuis and systeme.statut_session(chemin) != "repos"]
-    return {**dit, **vu, "action": s["action"] if dit["etat"] == "travaille" else None, "fonds": fonds, "sous_agents": sous_agents.lister(fichier, depuis)}
+    actif = dit["etat"] == "travaille"
+    return {**dit, **vu, "lot": [confies[cle] for cle in vu["lot"]], "action": s["action"] if actif else None, "avancee": avancement.etape(faits) if actif else None,
+            "pourquoi": avancement.pourquoi(faits) if actif else None, "fonds": fonds, "sous_agents": vifs}  # fmt: skip
 
 
 def lire_sous_agent(chemin, ident, vivante, limite=80):
     """La conversation d'un sous-agent : la consigne qu'il a reçue de l'agent, ses messages, son rapport."""
-    trouve = transcription.journal(chemin)
-    vu = trouve and sous_agents.trouver(trouve[1], ident, _depart(chemin, vivante))
-    if not vu:
-        return None
+    trouve, depuis = transcription.journal(chemin), _depart(chemin, vivante)
+    vu = trouve and sous_agents.trouver(trouve[1], ident, depuis)
     try:
-        _, dit = _lire(vu["journal"], os.path.getsize(vu["journal"]), False, limite, True)
+        if vu:
+            faits, dit = _lire(vu["journal"], os.path.getsize(vu["journal"]), False, limite, True)
+        else:
+            vu, faits = _d_un_autre(trouve, ident, depuis)
+            vus, reste, lot = fil.messages(faits)
+            dit = {"messages": [{**{k: v for k, v in m.items() if k != "faites"}, "actions": len(m["faites"])} for m in vus[-limite:]], "actions_en_cours": len(reste), "lot": lot, "tronque": len(vus) > limite}
     except OSError:
         return None
+    if not vu:
+        return None
+    confies, _ = sous_agents.montrer(trouve[0], trouve[1], faits, depuis)  # il a pu en lancer, lui aussi
+    dit["messages"], dit["lot"] = sous_agents.poser(dit["messages"], confies), [confies[cle] for cle in dit["lot"]]
     for m in dit["messages"]:
         m["qui"] = "consigne" if m["qui"] == "moi" else m["qui"]  # personne d'autre que l'agent ne lui parle
-    return {**{k: v for k, v in vu.items() if k != "journal"}, **dit}
+    return {**{k: v for k, v in vu.items() if k not in ("journal", "resultat")}, **dit}
+
+
+def _d_un_autre(trouve, ident, depuis):
+    """(ce qu'on sait de lui, ses faits) : le sous-agent d'un autre programme que Claude Code ; (None, []) s'il n'est pas de cette conversation."""
+    if not trouve or not sous_agents.IDENT.match(ident or ""):
+        return None, []
+    compte, fichier, _, taille = trouve
+    faits, _ = transcription.remonter(fichier, taille, lambda x: any(f[0] == "delegue" and f[2] == ident for f in x), PLAFOND_LIRE)
+    vu = sous_agents.montrer(compte, fichier, faits, depuis, entiers=True)[0].get(ident)
+    return (vu, sous_agents.relire(compte, ident, vu)) if vu and vu.get("ouvre") else (None, [])
 
 
 def actions(chemin, uid, vivante, ident=None):
@@ -254,6 +281,9 @@ def actions(chemin, uid, vivante, ident=None):
     trouve, vif = transcription.journal(chemin), vivante and not ident  # personne n'écrit à un sous-agent
     if trouve and ident:
         vu = sous_agents.trouver(trouve[1], ident, _depart(chemin, vivante))
+        if not vu:
+            vu, faits = _d_un_autre(trouve, ident, _depart(chemin, vivante))
+            return vu and fil.avant(faits, uid, True)
         trouve = vu and (None, vu["journal"], None, os.path.getsize(vu["journal"]))
     if not trouve:
         return None
