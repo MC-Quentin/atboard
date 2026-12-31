@@ -86,21 +86,26 @@ def construire(commit):
 
 def mettre_en_service(commit):
     avant = actuelle()
-    pointer(commit)
-    if repond():
+    panne = servir(commit)
+    if not panne:
         registre.noter(commit, registre.REUSSIE, [COMPOSANT], version=version(commit), controles=[("santé", True, "")])
     elif avant:
-        pointer(avant)
-        etat, suite = (registre.RETOUR, "la version d'avant est revenue") if repond() else (registre.ECHOUEE, "et la version d'avant non plus")
-        registre.noter(commit, etat, [COMPOSANT], vers=avant if etat == registre.RETOUR else "", controles=[("santé", False, "pas de réponse")], message=f"la production ne répondait pas, {suite}")
+        encore = servir(avant)
+        etat, suite = (registre.ECHOUEE, f"et la version d'avant non plus ({encore})") if encore else (registre.RETOUR, "la version d'avant est revenue")
+        registre.noter(commit, etat, [COMPOSANT], vers="" if encore else avant, controles=[("santé", False, panne)], message=f"la production n'a pas suivi, {suite}")
     else:
-        raise RuntimeError("la production ne répond pas, et aucune version d'avant n'est connue")
+        raise RuntimeError(f"la production n'a pas suivi ({panne}), et aucune version d'avant n'est connue")
 
 
-def pointer(commit):
+def servir(commit):
+    """Met ce commit en service, et regarde si la production répond. Ce qui n'a pas marché ; vide : tout va bien."""
     os.symlink(f"versions/{commit}", f"{DOSSIER}/actuelle.neuf")
     os.replace(f"{DOSSIER}/actuelle.neuf", f"{DOSSIER}/actuelle")  # d'un seul coup : jamais un instant sans version
-    subprocess.run(RELANCER, check=True, timeout=60)
+    try:
+        subprocess.run(RELANCER, check=True, timeout=60)
+    except (OSError, subprocess.SubprocessError) as exc:  # une relance refusée se défait comme une panne
+        return f"relance : {type(exc).__name__}"
+    return "" if repond() else "pas de réponse"
 
 
 def repond():
