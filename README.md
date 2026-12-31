@@ -43,6 +43,9 @@ en a été retiré, et ce que chacun fait à sa façon se règle. Ce dépôt a p
 - **La conversation avec chaque agent** : ses messages, ce qu'il a fait entre deux, ses sous-agents. Tu lui écris,
   tu joins des fichiers, tu l'interromps. Ses **questions** et ses **demandes d'autorisation** se répondent depuis
   la page. « @ » y cite une PR, une tâche ou un commit.
+- **Le contexte de chaque tâche** : ses décisions, ce qui est vérifié, ce qui reste à faire, dans une fiche que l'agent tient et que tu corriges. Un
+  autre agent la reçoit en prenant la suite ; elle et les échanges restent lisibles une fois la tâche finie.
+- **Les livraisons** : ce qui est en production, composant par composant, ce qui attend, et ton accord avant chaque mise en production.
 - **Les PR et leur CI**, puis la **fusion, à ton geste** : la page revérifie tout sur GitHub avant de fusionner.
 - **La relecture à la demande** : par n'importe lequel de tes comptes, en lecture seule ; ses points se confient à l'agent.
   Ceux qui restent ouverts, même après la fusion, se retrouvent dans une seule liste.

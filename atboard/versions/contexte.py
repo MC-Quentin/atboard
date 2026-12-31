@@ -13,8 +13,8 @@ import urllib.parse
 from atboard import conversations
 from atboard.contexte import archives, constats, fiche, passation
 from atboard.pr import github
-from atboard.socle import commun, depot, modules, reglages
-from atboard.taches import lancement, trouver
+from atboard.socle import commun, modules, reglages
+from atboard.taches import lancement, trouver, worktrees
 from atboard.versions import echanges
 
 ICI = "/__versions/contexte/"
@@ -54,8 +54,7 @@ def _prs():
 def _tache(nom):
     """{chemin, nom, branche} de la tâche en cours de ce nom, comme depot.worktrees ; None : elle n'a plus de worktree."""
     chemin = echanges.task_path(nom)
-    branche = chemin and depot.git("rev-parse", "--abbrev-ref", "HEAD", cwd=chemin, check=False)
-    return {"chemin": chemin, "nom": nom, "branche": branche if branche != "HEAD" else None} if chemin else None
+    return {"chemin": chemin, "nom": nom, "branche": worktrees.tetes(chemin)[0]} if chemin else None  # la sienne, même HEAD détaché
 
 
 def _montrer(nom, wt):

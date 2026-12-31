@@ -25,10 +25,13 @@ def _git(chemin, branche):
         return ""
     commits = depot.git("log", "--format=%h %s", f"{reglages.ORIGINE}..HEAD", cwd=chemin, check=False).splitlines()
     pousses = depot.git("rev-parse", "--verify", "-q", f"refs/remotes/origin/{branche}", cwd=chemin, check=False) if branche else ""
-    ici = depot.git("rev-list", "--count", "HEAD", "--not", reglages.ORIGINE, *([pousses] if pousses else []), cwd=chemin, check=False)
+    ailleurs = depot.hors_de_sa_branche(os.path.basename(chemin), depot.git("rev-parse", "--abbrev-ref", "HEAD", cwd=chemin, check=False))  # une livraison essaie un commit exact
+    connus = ["--remotes=origin"] if ailleurs else [pousses] if pousses else []  # GitHub a ce commit sous un autre nom que sa branche
+    ici = depot.git("rev-list", "--count", "HEAD", "--not", reglages.ORIGINE, *connus, cwd=chemin, check=False)
     sales = [x.strip() for x in depot.dirty_files(chemin)]
     suite = lambda lignes, n: [x[:160] for x in lignes[:n]] + ([f"… et {len(lignes) - n} de plus"] if len(lignes) > n else [])  # noqa: E731
-    dit = [f"Branche {branche or 'détachée'} : {len(commits)} commit(s) de plus que {reglages.BRANCHE}, dont {ici or '?'} pas encore poussé(s)", *suite(commits, COMMITS)]
+    ou = f"HEAD au commit {tete(chemin)[:9]}, pas sur sa branche {branche or '(effacée)'}" if ailleurs else f"Branche {branche or 'détachée'}"
+    dit = [f"{ou} : {len(commits)} commit(s) de plus que {reglages.BRANCHE}, dont {ici or '?'} pas encore poussé(s)", *suite(commits, COMMITS)]
     return "\n".join([*dit, *([f"Pas commité, {len(sales)} fichier(s) :", *suite(sales, FICHIERS)] if sales else ["Rien à commiter"])])
 
 

@@ -486,7 +486,7 @@ son côté est croisé avec elle, et la règle est écrite dans [modules.md](mod
 - **Son rangement** : à chaque tour du suivi, `atboard livraison ranger --oui` retire la tâche d'une livraison réussie sur tous ses composants, dix
   minutes après le dernier échange. Elle reste s'il y a un fichier non commité, un commit jamais poussé, un commit poussé mais pas sur la
   branche principale, une PR ouverte ou une question sans réponse ; la fenêtre dit alors pourquoi, et propose le geste. La livraison, elle, ne
-  quitte pas le registre.
+  quitte pas le registre ; la fiche de contexte et les échanges de sa tâche restent dans `contextes/<tâche>/`, comme ceux de toute tâche finie.
 
 ## Défaire une installation
 

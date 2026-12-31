@@ -111,6 +111,7 @@ Et la session d'un agent autre que Claude, qu'`atboard` lance dans le même tmux
   atboard session-agent <nom> <compte>
                                   attend un message, lance un tour du programme de ce compte, range ce qu'il dit
 
+Sans commande, dans la page seulement : la mémoire du projet (ses notes), les tâches finies et leurs échanges.
 Les modules du projet ajoutent leurs commandes (réglages : `[modules]`) ; elles sont listées à la suite.
 Mode d'emploi : MODE_EMPLOI.md. Guide du code : README.md — ne pas éditer la copie installée.
 """

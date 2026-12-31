@@ -454,7 +454,7 @@ même fenêtre que « Mise à jour ».
 5. **Suis-la.** Chaque livraison a sa carte : en préparation, attend ton accord, en cours, réussie, échouée ou revenue en arrière, composant par
    composant. Une moitié livrée se dit « En partie livrée ».
 
-Une fois la livraison réussie, sa tâche se range seule. S'il y reste un travail qui serait perdu, ou qui n'est pas sur `main`, elle reste, et
+Une fois la livraison réussie, sa tâche se range seule ; ses échanges se relisent dans « Tâches finies ». S'il y reste un travail qui serait perdu, ou qui n'est pas sur `main`, elle reste, et
 la carte dit pourquoi, avec le geste à faire : « Poser sur main », ou « Voir la tâche ».
 
 Un accord vaut un quart d'heure, et pour ce que tu as vu : si `main` ou la production ont bougé, la fenêtre se met à jour et te le

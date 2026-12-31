@@ -7,14 +7,18 @@ import time
 import unittest
 from unittest import mock
 
+from atboard.contexte import archives, fiche
+from atboard.conversations import copie
 from atboard.livraison import ranger, registre
 from atboard.machine import rattachement
+from atboard.moteurs import ecriture, faits
 from atboard.pr import decider
 from atboard.socle import depot, modules, reglages
 from atboard.taches import registre as fiches
-from atboard.taches import trouver, worktrees
-from atboard.versions import cartes, donnees, poser, publication, quotas
+from atboard.taches import lancement, trouver, worktrees
+from atboard.versions import cartes, contexte, donnees, echanges, poser, publication, quotas
 from tests import test_sans_pr
+from tests.aides import pr
 
 
 class Tache(test_sans_pr.SansPR):
@@ -147,6 +151,35 @@ class Ranger(Tache):
         self.assertEqual(self.git("rev-parse", "HEAD", cwd=self.path), tete)
         self.assertIsNone(poser.poser("maj", tete)[1])
         self.assertEqual(self.reste(), (["Rangée : maj"], None))
+
+    def test_sa_fiche_et_ses_echanges_lui_survivent(self):
+        """Rangée seule, sur un commit détaché, elle passe par la copie durable comme les autres (contexte/archives.py)."""
+        for nom, valeur in (("CONTEXTES", f"{self.tmp}/etat/contextes"), ("AGENTS", f"{self.tmp}/agents"), ("AUTRES", {"gem": "gemini"}), ("PROFILS", {}), ("NOMS_COMPTES", {"gem": "Gemini"})):
+            self.remplacer(reglages, nom, valeur)
+        c = ecriture.Conversation("gem", self.path)
+        c.demande("Prépare la mise à jour")
+        c.ranger(faits.Texte("Livrée."))
+        c.fin(1)
+        fiche.ajouter("maj", "decision", "On livre sans la migration", "gem")
+        # Ni « HEAD » ni la branche livrée ne sont la sienne : une PR qui porte ce nom est à quelqu'un d'autre.
+        self.prs = [pr(number=98, headRefName="HEAD"), pr(number=99, headRefName="release/x")]
+        self.remplacer(echanges, "task_path", lambda nom: self.path if nom == "maj" else None)
+        self.assertEqual(contexte._tache("maj")["branche"], "tache/maj")
+        self.assertIn(f"<git>\nHEAD au commit {self.release[:9]}, pas sur sa branche tache/maj : 1 commit(s) de plus que main, dont 0 pas encore poussé(s)\n", lancement.passer(depot.worktrees()[0]))
+        self.livrer()
+        self.assertEqual(self.reste(), (["Rangée : maj"], None))
+        (finie,) = archives.lister()
+        self.assertEqual({k: finie[k] for k in ("nom", "titre", "compte", "pr")}, {"nom": "maj", "titre": "Préparer la mise à jour en production", "compte": "gem", "pr": None})
+        fin = fiche.lire("maj")
+        self.assertEqual((fin["fin"]["branche"], fin["fin"]["constats"], [p["texte"] for p in fin["points"]]), ("tache/maj", [], ["On livre sans la migration"]))
+        self.assertEqual([m["texte"] for m in copie.messages("maj")], ["Prépare la mise à jour", "Livrée."])
+        self.assertEqual(worktrees.unique_name("maj"), "maj-2")  # la livraison suivante n'écrit pas dans son histoire
+
+    def test_la_pr_de_sa_branche_se_retrouve_head_detache_ou_non(self):
+        self.remplacer(reglages, "CONTEXTES", f"{self.tmp}/etat/contextes")
+        self.prs = [pr(number=98, headRefName="HEAD"), pr(number=7, headRefName="tache/maj", state="MERGED")]
+        worktrees.remove_worktree(self.path)
+        self.assertEqual([x["pr"] for x in archives.lister()], [7])
 
     def test_une_autre_tache_du_meme_nom_n_est_pas_touchee(self):
         self.livrer()
