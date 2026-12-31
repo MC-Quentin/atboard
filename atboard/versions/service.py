@@ -101,6 +101,7 @@ Le propriétaire seulement :
   GET  /__versions/ajustes        tout ce que la page ajuste : la valeur de chacun, et d'où elle vient (socle/ajustes.py)
   POST /__versions/ajuster        {"valeurs": {"section.clé": valeur, ou null pour revenir au fichier de réglages}} (socle/ajustes.py)
   …    /__versions/memoire/…      les notes du projet, en lecture seule (memoire/routes.py)
+  GET  /__versions/impact/…       ce que touche une PR : composants, dépendances, tests (impact/routes.py)
   GET  /__versions/projets        les projets de la page, et où en est le dernier geste (outil/projets.py)
   POST /__versions/projet         {"github", "nom"} : ajoute ce dépôt aux projets de la page ; {"retirer": préfixe} : en retire un
   GET  /__versions/outil          la version de l'outil, toutes celles qui sont publiées avec leurs nouveautés, ses
@@ -145,6 +146,7 @@ import urllib.parse
 
 from atboard import conversations
 from atboard.captures import images
+from atboard.impact import routes as impact
 from atboard.memoire import routes as memoire
 from atboard.outil import miseajour, version
 from atboard.relecture import points as relectures
@@ -587,6 +589,7 @@ def main():
     lab.brancher()
     contexte.brancher()
     memoire.brancher()
+    impact.brancher()
     for manque in acces.avertissements():
         commun.dire(manque)
     automatique.demarrer()

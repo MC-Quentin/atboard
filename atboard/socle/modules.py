@@ -10,7 +10,9 @@ démarrage de chaque programme de l'outil, il a une fonction `brancher()` qui d�
     modules.brancher("worktree_cree", fonction)     fonction(chemin) après la création d'un worktree
     modules.brancher("worktree_retire", fonction)   fonction(nom) après son retrait
     modules.brancher("brief", fonction)         fonction(moment, depuis) rend les lignes que le projet met en tête du point du matin et du
-                                                bilan du soir (discord/point.py) : le seul point dont le retour compte
+                                                bilan du soir (discord/point.py) : son retour compte, comme celui du suivant
+    modules.brancher("impact", fonction)        fonction(commit, fichiers) rend les composants du projet, par leur nom, et les liens entre
+                                                fichiers qu'aucun import ne montre : ce que touche une PR (impact/projet.py)
     modules.route("POST", "/__vue/photo", fonction, origine="app")
                                                 fonction(handler, chemin) répond à cette adresse du service de la page ; une
                                                 adresse qui finit par « / » vaut pour tout ce qui commence ainsi. `origine` dit
@@ -56,7 +58,7 @@ import threading
 
 from atboard.socle import commun, reglages
 
-POINTS = ("donnees", "carte", "menage", "worktree_cree", "worktree_retire", "brief")
+POINTS = ("donnees", "carte", "menage", "worktree_cree", "worktree_retire", "brief", "impact")
 _branches = {point: [] for point in POINTS}
 _commandes = {}  # nom → (« module:fonction », aide)
 _routes = []  # (méthode, adresse, fonction, origine)

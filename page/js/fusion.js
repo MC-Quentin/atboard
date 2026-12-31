@@ -7,6 +7,7 @@ import { controlesHtml } from './controles.js';
 import { D } from './etat.js';
 import { closeSheet, openBranch, openSheet } from './fiche.js';
 import { ICON } from './icones.js';
+import { toucheHtml } from './impact.js';
 import { confier } from './points.js';
 import { APERCU, BRANCHE, OUTIL, RISK, RISQUE } from './reglages.js';
 import { post, schedule } from './reseau.js';
@@ -34,7 +35,7 @@ export function openMerge(name, tete) {
       ${APERCU && (need.hors || []).length ? `<li>Hors de l'aperçu<b style="color:var(--wait)">${esc(need.hors.join(', '))}</b></li>` : ''}
       ${OUTIL && need.installe ? '<li>Atboard<b>installé après la fusion</b></li>' : ''}
       ${RISQUE || p.fichiers != null ? `<li>${RISQUE ? `<span class="chip ${risk[0]}">${risk[1]}</span>` : 'Changement'}<b>${p.fichiers != null ? plural(num(p.fichiers), 'fichier') : ''}</b></li>` : ''}
-    </ul>
+    </ul>${toucheHtml(b, 'fusion')}
     ${bloquants(b) ? '<div class="msg">Ses points encore ouverts restent dans « Points ouverts », pour être confiés plus tard.</div>' : ''}
     ${conseil ? `<div class="msg">${CONSEIL}.</div>` : ''}
     <div class="actions">${conseil ? voirHtml(b.tete, '', 'Voir') : ''}<button class="btn ${need.accord ? 'ko' : conseil ? 'sec' : ''} ${geste.length > 14 ? 'long' : ''}" id="m-go" data-pr="${num(p.numero)}" data-tete="${esc(p.tete)}" data-accord="${need.accord ? 1 : ''}" data-installer="${OUTIL && need.installe ? 1 : ''}" data-malgre="${bloquants(b) || ''}">${ICON.merge}${geste}</button>
