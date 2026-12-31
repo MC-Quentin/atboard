@@ -5,6 +5,16 @@ l'étiquette `vX.Y.Z` que pose la publication d'une version ; le fichier `VERSIO
 
 ## À venir
 
+- **La page s'ouvre sur ce qui t'attend.** L'accueil répond à cinq questions : ta décision, ce qui est en cours, ce que tu peux essayer, ce qui est
+  prêt à livrer, ce qui tourne en production ; toucher une ligne mène au geste. Les comptes et la machine sont juste dessous, et une tâche finie
+  ne traîne plus dans « En cours ». Un rangement déjà choisi le reçoit en tête, et se change comme avant.
+- **Ce qui a été vérifié, et ce qui ne l'a pas été.** Chaque PR et chaque livraison a sa liste : CI, relecture, corrections, relecture de ces
+  corrections, ton essai. Chaque contrôle dit s'il est réussi, échoué, seulement déclaré par l'agent, pas fait, ou à refaire parce que le code a
+  changé. Une remarque que l'agent dit corrigée ne passe plus pour vérifiée. Rien ne bloque, tu décides en le sachant.
+- Un agent demande par une commande, `atboard demander "…"`, ou par son outil de question ; la dernière phrase de son message ne sert plus que de
+  repli. L'accord d'une livraison se lit dans son registre.
+- Discord dit qu'une livraison a réussi, échoué ou est revenue en arrière, et ajoute aux messages qui attendent ta décision ce que personne n'a
+  vérifié.
 - **Changer d'agent sans perdre les décisions.** Chaque tâche a une fiche de contexte, au bas de « Détails » : objectif, décisions, contraintes,
   problèmes, vérifications, reste à faire, questions, références. L'agent y note une phrase au passage (`atboard noter`), tu la corriges dans la
   page. Elle dit ce qui n'est que déclaré par un agent et ce qui est vérifié : un test lancé par l'outil, la CI, une relecture, toi. Qui prend

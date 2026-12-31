@@ -38,8 +38,10 @@ class SansPR(unittest.TestCase):
 
     def test_une_question_repondue_se_termine_sans_rien_livrer(self):
         vu = self.jouer("terminer")
-        self.assertEqual((vu["etapes"], vu["boutons"][0]), (["AgentDisponible", "CommitsAucun"], "Terminer"))  # ni PR ni fusion « pas encore »
-        self.assertEqual((vu["envois"], len(vu["restent"])), ([["terminer", {"tache": A}]], 1))
+        # Elle ne traîne pas parmi celles qui avancent : sa ligne est dessous, avec ses deux gestes, la relire et la terminer.
+        self.assertEqual((vu["encours"], vu["accueil"], vu["titres"]), (False, 0, ["En cours 1 · 1 t'attend", "Finies 1"]))
+        self.assertEqual((len(vu["finie"]), "Rien à livrer" in vu["finie"][0], vu["finie"][0].endswith("Terminer")), (1, True, True))
+        self.assertEqual((vu["envois"], vu["restent"]), ([["terminer", {"tache": A}]], []))
 
     def test_ce_qui_attend_le_proprietaire_passe_devant(self):
         vu = self.jouer("attend")

@@ -81,11 +81,13 @@ class Installation(unittest.TestCase):
         sans, avec = self.voir(), self.voir({"modules": {"apercu": True}})
         self.assertEqual(sans["cartes"][f"tache/{B}"], {"compte": "Sec", "teinte": "c2", "etapes": ["CIRéussie", "Relecture3 points", "FusionPrête"], "puces": ["Agent disponible", "Risque moyen"], "boutons": ["Fusionner", "Corriger · 3"]})
         # Rien de l'aperçu dans la fusion non plus.
-        self.assertEqual((sans["fusion"]["lignes"], sans["fusion"]["mots"][1:], sans["fusion"]["boutons"]), (["CI✓", "Relectureversion précédente", "Risque moyen6 fichiers"], [], ["Fusionner"]))
+        controles = ["CIréussie sur cette versionRéussi", "Relecturefaite sur une version d'avant, le code a changé depuisÀ refaire",
+                     "Corrections3 remarques à corriger ; 1 de plus : l'agent les dit corrigéesPas fait", "Corrections reluespersonne n'a relu ces correctionsPas fait", "Ton essaiaucun essai notéPas fait"]  # fmt: skip
+        self.assertEqual((sans["fusion"]["lignes"], sans["fusion"]["mots"][1:], sans["fusion"]["boutons"]), ([*controles, "Risque moyen6 fichiers"], [], ["Fusionner"]))
         # Branché, il se conseille : l'étape Fusion ne l'attend pas, et « Fusionner » reste à côté de « Voir », sans rien attester du rendu.
         self.assertEqual(avec["cartes"][f"tache/{B}"]["etapes"], ["CIRéussie", "Relecture3 points", "AperçuConseillé", "FusionPrête"])
         self.assertEqual(avec["cartes"][f"tache/{B}"]["boutons"], ["Voir", "Fusionner", "Corriger · 3"])
-        self.assertEqual((avec["fusion"]["lignes"][2], avec["fusion"]["mots"][1:], avec["fusion"]["boutons"]), ("Aperçu ouvertpas encore", ["Changements visibles : regarde l'aperçu."], ["Voir", "Fusionner"]))
+        self.assertEqual((avec["fusion"]["lignes"][5], avec["fusion"]["mots"][1:], avec["fusion"]["boutons"]), ("Aperçu ouvertpas encore", ["Changements visibles : regarde l'aperçu."], ["Voir", "Fusionner"]))
         self.assertNotIn("regarde", avec["fusion"]["envoi"])
 
     def test_les_images_ne_se_montrent_que_si_elles_sont_branchees(self):

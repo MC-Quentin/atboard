@@ -24,7 +24,7 @@ finir(async () => {
   if (parcours === 'verte' || parcours === 'casse') { brouillon({ ci: parcours === 'verte' ? 'ok' : 'echec', apercu_ouvert: true }); b.a_essayer = true; }
   if (parcours === 'sansci') { brouillon({ controles: [], apercu_ouvert: true }); b.a_essayer = true; }
   if (parcours === 'conflit') { brouillon({ conflit: true, apercu_ouvert: true }); b.a_essayer = true; }
-  if (parcours === 'validee') Object.assign(b.pr, { validee: 'e'.repeat(40), relecture: relecture(), exige: { ...b.pr.exige, rendu: false, essaye: true } });
+  if (parcours === 'validee') Object.assign(b.pr, { verifications: [projet.controle('ci', 'CI', 'reussi', 'réussie sur cette version'), projet.controle('essai', 'Ton essai', 'a_refaire', 'tu avais validé eeeeeee, le code a changé depuis', "essayée sur une version d'avant")], validee: 'e'.repeat(40), relecture: relecture(), exige: { ...b.pr.exige, rendu: false, essaye: true } });
   if (parcours === 'rouge') Object.assign(b.pr, { validee: b.pr.tete, ci: 'echec', fusionnable: false, echecs: [{ nom: 'Tests et construction', url: 'https://example.org/1' }] });
   if (parcours === 'validee' || parcours === 'rouge') projet.jugee(b);
   const { window, $, clic } = await ouvrir(page, repondre, { donnees, installation: (I) => { I.validation = parcours !== 'eteint'; I.modules.apercu = parcours !== 'conflit'; } });

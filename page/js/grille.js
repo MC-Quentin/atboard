@@ -12,6 +12,7 @@ const BLOC = 4;
 
 // Dans l'ordre d'origine : son nom, les tailles où il se lit, et celle qu'il prend d'abord sur chacun des trois écrans.
 const WIDGETS = {
+  accueil: ['Accueil', 'gxt', 'gxt'], // ce qui attend une décision, avant tout le reste : js/accueil.js
   bandeau: ['Visualisations', 'gxt', 'gxx'], // les comptes, la machine, leurs graphiques : js/bandeau.js
   main: ['main', 'mgx', OUTIL ? 'mgm' : 'gxg'], // l'outil partage sa ligne ; sans lui, main la prend
   outil: ['Atboard', 'mgx', 'mgm'],

@@ -1,0 +1,31 @@
+/* L'accueil : cinq réponses, l'une sous l'autre sur un téléphone, de front quand la case est large (js/accueil.js). */
+.reponses{display:grid;grid-template-columns:minmax(0,1fr);border-radius:var(--r);background:var(--surface);box-shadow:var(--shadow);overflow:hidden}
+.reponse{min-width:0;padding:12px 10px 10px}
+.reponse+.reponse{border-top:1px solid var(--line)}
+.reponse h2{margin:0 6px 4px}
+.reponse.appelle h2,.reponse.appelle h2 small{color:color-mix(in srgb,var(--wait) 80%,var(--text))}
+.reponse ul{margin:0;padding:0;list-style:none}
+.reponse .note{margin:0 6px 4px;font-size:14px;color:var(--muted)}
+.rep{display:flex;align-items:center;gap:10px;width:100%;min-height:48px;padding:6px;border:0;border-radius:12px;background:none;text-align:left}
+button.rep{cursor:pointer}
+button.rep:active{background:var(--surface-2)}
+.rep:focus-visible,.reponse summary:focus-visible{outline:2px solid var(--accent-ink);outline-offset:-2px}
+.rep .dot{width:8px;height:8px;background:var(--grey)}
+.rep .dot.ok{background:var(--ok)}.rep .dot.ko{background:var(--ko)}.rep .dot.wait{background:var(--wait)}
+.rep .dot.now{background:none;box-shadow:inset 0 0 0 2px var(--accent);animation:beat 1.4s ease-in-out infinite}
+.rep .grow{flex:1;min-width:0}
+.rep b{display:block;overflow:hidden;font-size:15px;font-weight:600;line-height:1.3;text-overflow:ellipsis;white-space:nowrap}
+.rep small{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;color:var(--muted);font-size:13px;line-height:1.35;overflow-wrap:anywhere}
+.rep .mot{flex:none;padding:6px 11px;border-radius:999px;background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--accent-ink);font-size:13px;font-weight:600}
+.rep svg{flex:none;width:12px;height:12px;color:var(--muted)}
+.reponse summary{min-height:40px;padding:10px 6px;color:var(--muted);font-size:13px;cursor:pointer}
+@container widget (min-width:600px){ /* sa décision d'abord, sur toute la largeur */
+  .reponses{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .reponse:first-child{grid-column:1/-1}
+  .reponse:nth-child(odd):not(:first-child){border-left:1px solid var(--line)}
+}
+@container widget (min-width:1100px){
+  .reponses{grid-template-columns:minmax(0,1.5fr);grid-auto-columns:minmax(0,1fr);grid-auto-flow:column}
+  .reponse:first-child{grid-column:auto}
+  .reponse+.reponse{border-top:0;border-left:1px solid var(--line)} /* quatre ou cinq : « À essayer » manque là où rien ne s'essaie */
+}

@@ -2,6 +2,7 @@
 // pour de bon (atboard/livraison/) ; la page ne devine ni conflit, ni commit.
 import { $, busy, esc, fail, num, toast, unfail } from './base.js';
 import { mergeable, posable, proprio } from './branches.js';
+import { controlesHtml, reservesDe } from './controles.js';
 import { D } from './etat.js';
 import { openSheet } from './fiche.js';
 import { BRANCHE, RISK, RISQUE } from './reglages.js';
@@ -85,8 +86,12 @@ const groupe = (titre, elements, coche, vide) => `<h4>${titre}<small>${elements.
 // Une livraison du registre : où elle en est, ce qui part, chaque composant à part, et ce que tu peux y faire.
 const ETATS = { preparation: ['acc', 'En préparation'], accord: ['wait', 'Attend ton accord'], en_cours: ['acc', 'En cours'], reussie: ['ok', 'Réussie'], partielle: ['wait', 'En partie livrée'], echouee: ['ko', 'Échouée'], retour: ['wait', 'Revenue en arrière'], abandonnee: ['', 'Abandonnée'] };
 const FINIES = ['reussie', 'echouee', 'retour', 'abandonnee'];
-const etatDe = (x) => ETATS[x] || ['', String(x)];
-const controleHtml = (c) => `<span class="${c.ok ? 'ok' : 'ko'}">${esc(c.nom)} ${c.ok ? '✓' : `✗${c.detail ? ` ${esc(c.detail)}` : ''}`}</span>`;
+export const etatDe = (x) => ETATS[x] || ['', String(x)];
+// Ce qui a été vérifié d'elle et de chaque PR qu'elle porte ; ouvert quand elle attend l'accord, replié ensuite.
+function verifieHtml(o) {
+  const liste = o.verifications || [], manque = reservesDe(liste);
+  return liste.length ? `<details class="verifie"${o.etat === 'accord' ? ' open' : ''}><summary>${manque.length ? `Réserves : ${esc(manque.join(', '))}` : 'Tout est vérifié'}</summary><ul class="checks">${controlesHtml(liste)}</ul></details>` : '';
+}
 
 function contenuDe(o) {
   const dits = o.part.map((e) => (e.numero ? `#${num(e.numero)}` : 'des commits sans PR'));
@@ -113,7 +118,7 @@ function operationHtml(o) {
   return `<div class="op"><div class="haut"><span class="chip ${cls}">${dit}</span><small>${rel(o.maj)}</small></div>
     <b>${esc(contenuDe(o))}</b><small>${[`<code>${esc(o.commit.slice(0, 7))}</code>`, accord].filter(Boolean).join(' · ')}</small>
     <ul class="composants">${o.composants.map(composantHtml).join('')}</ul>
-    ${o.controles.length ? `<small class="controles">${o.controles.map(controleHtml).join('')}</small>` : ''}
+    ${verifieHtml(o)}
     ${o.dit && !finie ? `<small${o.refus ? ' class="ko"' : ''}>${esc(cap(o.dit))}</small>` : ''}
     ${o.depassee ? `<small>${esc(cap(o.depassee))} depuis : elle est à refaire.</small>` : ''}
     ${o.reste ? `<small>Sa tâche reste ouverte : ${esc(o.reste.pourquoi)}.</small>` : ''}${gestesDe(o)}</div>`;
@@ -131,6 +136,12 @@ export function livraisonChip(b) {
   if (!x.etat) return '';
   const [cls, dit] = etatDe(x.etat);
   return `<button class="chip ${cls}" data-livrer="ouvrir">Livraison · ${dit.toLowerCase()}</button>${x.reste ? `<span class="chip wait">${esc(cap(x.reste.pourquoi))}</span>` : ''}`;
+}
+
+// La même, dite sur une ligne quand sa tâche est finie (cartes.js).
+export function livraisonFinie(b) {
+  const x = (b.tache && b.tache.livraison) || {};
+  return x.etat ? `Livraison ${etatDe(x.etat)[1].toLowerCase()}` : '';
 }
 
 const correctifsHtml = (perdus) => { const c = V.etat.correctifs; return c.length ? `<p class="alerte">${perdus ? 'Sera retiré de la production' : `En production, mais pas dans ${BRANCHE}`} : ${c.slice(0, 5).map((x) => esc(cap(parseSubj(x.sujet).text))).join(' · ')}${c.length > 5 ? ` et ${c.length - 5} de plus` : ''}.${perdus ? ` ${BRANCHE} ne le contient pas.` : ` Livrer tout ${BRANCHE} le retirerait.`}</p>` : ''; };
@@ -225,7 +236,7 @@ function relire(id) {
   unfail();
   $('#sheet-title').textContent = 'Mettre en production ?';
   $('#livraison').innerHTML = `<h4>Part</h4><p class="apres">${esc(contenuDe(o))} (<code>${esc(o.commit.slice(0, 7))}</code>)</p><h4>Sur</h4><p class="apres">${esc(liste(o.prets))}</p>
-    <h4>Contrôles<small>${o.controles.length || ''}</small></h4>${o.controles.length ? `<ul class="checks">${o.controles.map((c) => `<li>${esc(c.nom)}<b class="${c.ok ? 'ok' : 'ko'}">${c.ok ? 'Réussi' : `Échoué${c.detail ? `, ${esc(c.detail)}` : ''}`}</b></li>`).join('')}</ul>` : '<p class="note">Le module du projet n\'en a noté aucun.</p>'}
+    <h4>Ce qui a été vérifié</h4><ul class="checks">${controlesHtml(o.verifications, ['accord'])}</ul>
     ${rates.length ? `<p class="alerte ko">${plural(rates.length, 'contrôle')} en échec.</p>` : ''}
     <h4>Ce qui va se passer</h4><p class="apres">Le module du projet met ce commit en production, sans agent, puis dit ici si c'est réussi. C'est ton accord.</p>`;
   $('#sheet-body').scrollTop = 0;

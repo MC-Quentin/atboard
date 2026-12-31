@@ -26,7 +26,7 @@ class Validation(unittest.TestCase):
         self.assertEqual(vu["boutons"][:2], ["Voir", "Valider"])
         self.assertEqual((vu["tete"][0], vu["fiche"][:2]), ("À essayer", ["Valider", "Voir"]))
         titre, lignes, mots = vu["valider"]
-        self.assertEqual((titre, lignes), ("Valider #43", ["Aperçu ouvertpas encore", "Relecturenon demandée"]))
+        self.assertEqual((titre, lignes), ("Valider #43", ["Aperçu ouvertpas encore", "Relecturepersonne ne l'a reluePas fait"]))
         self.assertEqual(mots[1], "Cette version passe en prête : sa CI part. Il te restera à fusionner.")
         self.assertEqual((mots[2], vu["gestes"]), ("Changements visibles : regarde l'aperçu.", ["Voir", "Valider"]))  # un conseil : « Valider » reste à côté
         self.assertEqual((vu["manque"], vu["toast"], vu["ouverte"]), ("Pas validée : la PR a changé depuis", "#43 validée · sa CI part", False))
@@ -73,7 +73,8 @@ class Validation(unittest.TestCase):
         self.assertIn("Validée à une autre version", vu["puces"])
         self.assertIn("AperçuOuvert", vu["etapes"])
         self.assertEqual((vu["titre"], vu["geste"]), ("En cours 2 · 1 t'attend", "Fusionner"))  # le second geste, sans « Rendu vérifié »
-        self.assertIn("Validéerendu inchangé depuis", vu["lignes"])
+        self.assertIn("Ton essaitu avais validé eeeeeee, le code a changé depuisÀ refaire", vu["lignes"])
+        self.assertIn("Ce qui se voitinchangé depuis ton essai", vu["lignes"])
         self.assertIn("remets-la en brouillon (gh pr ready 43 --undo) AVANT de pousser", vu["envois"][0][1]["message"])
 
     def test_sa_ci_en_echec_se_corrige_sur_la_pr_prete(self):

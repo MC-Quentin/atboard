@@ -435,6 +435,9 @@ registre.noter(commit, registre.REUSSIE, ["site"], version="1.5.0", controles=[(
 
 - chaque composant a son état : `reussie` et `retour` les nomment dès qu'il y en a plusieurs. Une moitié livrée se montre « En partie livrée » ;
 - `--livre <commit>` : le commit réellement en production, si ce n'est pas celui qui était préparé ;
+- un contrôle noté par le module qui mène la livraison se montre « Réussi » ou « Échoué » ; noté par un agent, « Déclaré » : il juge son propre
+  travail. La fenêtre y joint d'elle-même la CI, la relecture et l'essai de chaque PR qui part ;
+- `reussie`, `echouee` et `retour` s'écrivent dans Discord au genre `livraison`, avec ce que personne n'a vérifié ;
 - `en-cours` est refusé sans accord noté ; après un échec, un nouvel essai demande un nouvel accord ;
 - `echouee` : avant `en-cours`, la production n'a pas bougé. Après, ce qui tourne n'est plus sûr et la page dit « contenu inconnu », sauf avec
   `--intacte` ;

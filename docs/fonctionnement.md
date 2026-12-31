@@ -194,7 +194,9 @@ Tout ce que la page montre hors des fiches tient dans des widgets, rangés par `
 - L'arbre est dans l'historique, sur tous les écrans : une colonne (`#arbre`) devant la marge gauche des lignes, aux mêmes hauteurs,
   seule à glisser de côté. Sa largeur est celle du dessin, bornée par `cadrer` (`page/js/arbre.js`) : sur un ordinateur, un bloc de
   quatre colonnes, tant que la liste garde 320 px.
-- La bande du haut est un seul widget, `bandeau` (`page/js/bandeau.js`, `page/styles/bandeau.css`) : ses tuiles défilent de côté, et la
+- L'accueil, `accueil` (`page/js/accueil.js`), est le premier : cinq réponses, une ligne chacune, au propriétaire seul. Il ne juge rien : ses règles sont
+  celles des cartes (`page/js/branches.js`) et du service. Un rangement déjà gardé le reçoit en tête.
+- La bande des visualisations est un seul widget, `bandeau` (`page/js/bandeau.js`, `page/styles/bandeau.css`) : ses tuiles défilent de côté, et la
   dernière case, « + », en ajoute. Elle prend toujours deux lignes de la grille. Ce qu'une tuile déroule s'ouvre sous sa rangée, sur
   toute la largeur, et pousse la suite vers le bas. Sans les données, elle ne montre que la machine.
 - Le rangement choisi reste dans le navigateur ; le service n'en sait rien. Une entrée qui n'existe plus est écartée à la lecture
@@ -251,12 +253,31 @@ secondes. Une liste vide veut dire « rien à faire », sauf si cette heure est 
 - `livraison` : une mise en production attend ton accord. Une tâche de livraison le demande, celle que lance la fenêtre « Livraison » ; ou, si
   `tache` est `null`, le module du projet a tout préparé et l'accord se donne dans cette fenêtre.
 
+`reserves` n'est là que s'il y a lieu : ce que personne n'a vérifié, en trois mots chacun (`["pas relue", "pas essayée"]`). Le nom d'un contrôle de
+livraison n'y est pas redit.
+
 `conseil` n'est là que s'il y a lieu : `"aperçu conseillé"`, sur une PR qui change ce qui se voit et dont l'aperçu n'a pas été ouvert. Elle est
 prête quand même.
 
 Une mise à jour simplement possible n'y est pas : elle n'attend personne. Cette adresse se lit **sans session** : jamais le texte d'une
 question, d'une consigne ni d'une conversation. Une seule règle décide de ce qui attend (`atboard/pr/decider.py`) : la page, Discord et ce
 relevé disent la même chose.
+
+Une question d'agent se lit dans cet ordre : celle que Claude Code tient ouverte (`atboard/conversations/attentes.py`) ; celle que l'agent a posée par `atboard
+demander`, gardée dans sa fiche de contexte jusqu'à la prochaine parole du propriétaire ; pour une livraison, l'état « attend l'accord » du
+registre ; à défaut seulement, la dernière phrase de son message, si c'est une question.
+
+### Ce qui a été vérifié
+
+`atboard/pr/controles.py` tient la règle : une ligne par contrôle, et un seul des six états, `reussi`, `echoue`, `declare`, `non_fait`, `a_refaire`,
+`en_cours`. Rien ne s'y garde. Chaque état se lit là où il est déjà : GitHub pour la CI, le dossier des relectures, la validation du
+propriétaire, le registre des livraisons.
+
+- `atboard/contexte/constats.py` y ajoute ce que la fiche de contexte a gardé : ses tests en nombres, jamais ses mots.
+- `atboard/livraison/controles.py` réunit les contrôles notés d'une livraison et ceux des PR qu'elle porte, une ligne par contrôle, à son pire
+  état. Une tâche finie garde la liste de sa PR (`contextes/<tâche>/`) : la livraison la relit telle qu'elle était à la fusion.
+- Un contrôle sans objet n'y est pas : aucune remarque, pas de ligne « Corrections ».
+- `reserve` est le manque en trois mots. Les cartes, l'accueil et Discord ne montrent que cela ; les fenêtres montrent la liste entière.
 
 ### D'un agent à l'autre
 

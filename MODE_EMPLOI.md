@@ -135,7 +135,20 @@ atboard rejoindre 12               # par l'agent, dans son worktree neuf
 
 ## La suivre
 
-La page montre une carte par tâche en cours : dans la colonne de gauche sur un ordinateur, au-dessus de l'historique ailleurs. Cet
+La page s'ouvre sur l'accueil, qui répond à cinq questions. Toucher une ligne mène au geste, ou à la tâche :
+
+| Réponse | Ce qui y est |
+| --- | --- |
+| « Ta décision » | une question ou une autorisation d'un agent, une PR à fusionner, un petit changement à poser, une livraison qui attend ton accord |
+| « En cours » | les tâches qui avancent sans toi |
+| « À essayer » | une PR en brouillon à essayer puis à valider ; une PR prête dont tu n'as pas ouvert l'aperçu |
+| « Prêt à livrer » | ce que `main` a de plus que la production, ou que la dernière version publiée ; la livraison en route |
+| « En production » | ce qui tourne, ou la dernière version publiée ; « contenu inconnu » quand rien ne le dit sûrement |
+
+La bande des comptes et de la machine est juste dessous. Une tâche finie quitte « En cours » : elle a sa ligne sous les cartes, « Finies »,
+avec « Terminer » et sa conversation. Lui écrire l'y ramène.
+
+La page montre ensuite une carte par tâche en cours : dans la colonne de gauche sur un ordinateur, au-dessus de l'historique ailleurs. Cet
 ordre se change ([organiser la page](#organiser-la-page)).
 Une carte dit qui la porte, son titre, où en est l'agent et où en est son travail. Celles qui t'attendent passent devant, cernées, et le
 titre de la colonne dit combien.
@@ -214,6 +227,10 @@ Ce qu'il faut savoir :
 - Une demande apparue depuis moins de 0,6 seconde ne réagit pas encore : un toucher parti trop tôt n'autorise rien.
 - La demande d'un sous-agent et la validation d'un plan ne se répondent pas depuis la page : réponds dans l'app Claude.
 - Aucune commande `atboard` ne répond à une demande : c'est un geste du propriétaire, sur la page.
+
+Un agent qui n'a pas d'outil de question en pose une par `atboard demander "Rouge ou bleu"`, dans son worktree : elle t'attend dans la
+page et dans Discord jusqu'à ta prochaine parole dans sa conversation. Une question à la fois. À défaut seulement, l'outil regarde si le dernier message finit
+par une question. Pour une livraison, la note `accord` du registre suffit à la demander.
 
 ## L'interrompre
 
@@ -362,8 +379,22 @@ Après ta validation :
 **Le risque.** Si ta CI pose une étiquette `risque:faible`, `risque:moyen` ou `risque:eleve` (`[pr] risque_etiquete`),
 la carte la montre et la fusion l'attend. Sinon toute PR vaut `[pr] risque_defaut`.
 
-**La fusion est ton geste.** Aucun agent, aucun minuteur ne fusionne. « Fusionner » ouvre une fiche qui redit la CI,
-la relecture et le risque, puis revérifie tout sur GitHub à l'instant. Elle refuse si :
+**Ce qui a été vérifié.** « Détails », « Valider » et « Fusionner » montrent la même liste : la CI, la relecture, la correction de ses remarques, la
+relecture de ces corrections, ton essai, et les tests que la fiche de contexte a gardés. Chacun a son état :
+
+| État | Ce que cela veut dire |
+| --- | --- |
+| Réussi | constaté sur cette version, par quelqu'un d'autre que l'agent |
+| Échoué | fait, et le résultat est mauvais |
+| Déclaré | l'agent le dit, personne ne l'a vérifié : ses remarques « dites corrigées », par exemple |
+| Pas fait | personne ne l'a fait |
+| À refaire | fait sur une version d'avant : le code a changé depuis |
+| En cours | la CI tourne, la relecture est demandée |
+
+La carte et Discord n'en gardent que les manques : « Réserves : pas relue, pas essayée ». Rien ne bloque : tu décides en le sachant.
+
+**La fusion est ton geste.** Aucun agent, aucun minuteur ne fusionne. « Fusionner » ouvre une fiche qui redit cette liste
+et le risque, puis revérifie tout sur GitHub à l'instant. Elle refuse si :
 
 - la PR est fermée, en brouillon, ou ne vise pas `main` ;
 - la PR a changé depuis que tu l'as regardée ;
@@ -450,7 +481,8 @@ même fenêtre que « Mise à jour ».
    ton projet, prépare le reste et te demande ton accord avant la bascule. Si le module bascule lui-même, le bouton dit « Mettre en
    production ». Un projet à plusieurs composants te laisse choisir lesquels mettre à jour.
 4. **Donne ton accord.** Un agent te le demande dans sa conversation. Un module qui livre sans agent te le demande dans cette fenêtre :
-   « Mettre en production » montre d'abord les contrôles qu'il a faits.
+   « Mettre en production » montre d'abord ce qui a été vérifié : les contrôles de la livraison, et ceux de chaque PR qui part, avec les
+   états dits plus haut. Ce qu'un agent note de sa propre livraison est « Déclaré » ; ce qu'un module du projet note est constaté.
 5. **Suis-la.** Chaque livraison a sa carte : en préparation, attend ton accord, en cours, réussie, échouée ou revenue en arrière, composant par
    composant. Une moitié livrée se dit « En partie livrée ».
 
@@ -503,7 +535,7 @@ remise à zéro. Ton projet ajoute ses propres consignes de relecture par `[rele
 ## Organiser la page
 
 La page est une grille, sur toute la largeur de l'écran : quatre colonnes sur un téléphone, huit sur une tablette, douze sur un
-ordinateur. La bande des visualisations, `main`, Atboard, l'aperçu, les tâches en cours et l'historique, avec son arbre, y ont leur
+ordinateur. L'accueil, la bande des visualisations, `main`, Atboard, l'aperçu, les tâches en cours et l'historique, avec son arbre, y ont leur
 case. Une petite (P) prend une colonne, une moyenne (M) deux, une grande (G) quatre, une très grande (XL)
 huit, et XXL toute la largeur ; sa hauteur suit ce qu'elle montre.
 

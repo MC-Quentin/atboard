@@ -43,3 +43,17 @@
 /* Une tâche qui attend le propriétaire se voit avant les autres : en tête, et cernée */
 .card.attend{box-shadow:var(--shadow),inset 0 0 0 2px color-mix(in srgb,var(--wait) 70%,transparent)}
 h2 .attend{color:color-mix(in srgb,var(--wait) 80%,var(--text));font-weight:600}
+/* Ce que personne n'a vérifié, au moment de valider ou de fusionner */
+.reserves{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;margin:4px 0 -8px;padding:0;border:0;background:none;text-align:left;font-size:13px;line-height:1.35;cursor:pointer}
+.reserves span{flex:1;min-width:0}
+.reserves b{font-weight:600;color:color-mix(in srgb,var(--wait) 80%,var(--text))}
+.reserves svg{flex:none;width:12px;height:12px;color:var(--muted)}
+.reserves:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
+/* Les tâches finies, mais encore là : une ligne chacune */
+.finie-ici{display:flex;align-items:center;gap:8px;padding:6px 6px 6px 16px}
+.finie-ici+.finie-ici{border-top:1px solid var(--line)}
+.finie-ici .grow{flex:1;min-width:0;min-height:44px;padding:4px 0;border:0;background:none;text-align:left;cursor:pointer}
+.finie-ici b{display:block;overflow:hidden;font-weight:600;text-overflow:ellipsis;white-space:nowrap}
+.finie-ici small{color:var(--muted);font-size:13px}
+#encours>.finies-ici{grid-column:1/-1;padding:0;overflow:hidden}
+[data-ecran]>.boite>#encours>h2~h2{margin:14px 4px 0}

@@ -1,0 +1,53 @@
+// L'accueil : cinq réponses en tête de la page, et où mène chaque ligne (page_faux.cjs). Lancé par test_page_accueil.py : parcours.
+const path = require('path'), { finir, ouvrir, rendre, souffle } = require('./page_faux.cjs'), projet = require('./page_donnees.cjs');
+const page = path.resolve(process.argv[2]), parcours = process.argv[3], donnees = projet.donnees(), [a, b] = donnees.branches, T = donnees.genere;
+const repos = (x, plus) => Object.assign(x.tache, { session: true, conversation: { etat: 'attend', joignable: true, question: null, extrait: null, ...plus } });
+const autre = (nom, plus, tache = {}) => { const x = { ...structuredClone(a), nom: `tache/${nom}`, ...plus }; Object.assign(x.tache, { nom, titre: nom, ...tache }); donnees.branches.push(x); return x; };
+const tourne = [{ composant: 'site', version: '1.4.2', date: T - 86400 }], livraison = (plus) => ({ attente: 2, prs: 2, titres: ['feat(liste): tri', 'Autre'], production: ['site 1.4.2'], tourne, ...plus });
+
+if (parcours === 'tout') { // une question, une PR à décider, un changement à poser, un brouillon à essayer, une tâche au travail, une finie
+  repos(autre('question', {}), { question: '<b>Rouge</b> ou bleu' });
+  repos(autre('poser', {}));
+  const essai = autre('essai', { a_essayer: true });
+  repos(essai);
+  essai.pr = { ...structuredClone(b.pr), numero: 45, titre: 'feat: essai', brouillon: true, fusionnable: false, ci: 'attente' };
+  repos(autre('finie', { avance: 0 }));
+  projet.jugee(b);
+  donnees.livraison = livraison();
+}
+if (parcours === 'rien') donnees.branches = [];
+if (parcours === 'beaucoup') { for (let i = 1; i < 5; i++) autre(`travail-${i}`, { date: i }); donnees.branches = donnees.branches.filter((x) => x !== b); }
+if (parcours === 'lecteur') donnees.moi.proprietaire = false;
+if (parcours === 'publie') donnees.publication = { derniere: '0.1.0', nombre: 3, branches: 3, titres: ['Neuf <i>'], commit: 'f'.repeat(40), tests: 'echec', choix: {} };
+if (parcours === 'accord') donnees.livraison = livraison({ operation: { id: 'x-1', etat: 'accord', reserves: ['pas essayée'] }, tourne: [{ composant: 'api', doute: 'deux dires' }] });
+if (parcours === 'demande') { // l'accord d'une livraison que mène une tâche : sa ligne, et pas deux
+  donnees.livraison = livraison({ operation: { id: 'x-1', etat: 'accord', reserves: ['pas essayée'] } });
+  repos(autre('maj', {}, { livraison: { id: 'x-1', etat: 'accord' } }), { question: 'Je bascule le site' });
+}
+if (parcours === 'route') donnees.livraison = livraison({ attente: null, operation: { id: 'x-1', etat: 'echouee' } });
+if (parcours === 'livrees') for (const [nom, etat, plus] of [['faite', 'reussie', {}], ['ratee', 'echouee', {}], ['retenue', 'reussie', { reste: { pourquoi: '1 commit', geste: 'voir' } }]]) repos(autre(nom, { avance: 0 }, { livraison: { id: nom, etat, ...plus } }));
+if (parcours === 'dites') Object.assign(b.pr, { relecture: { a_jour: false, sha: 'e'.repeat(40), relecteur: 'codex', tours: 1, relecteurs: {}, bloquantes: 1, importantes: 0, mineures: 0, resolues: [], remarques: [{ id: 'R1', gravite: 'bloquant', titre: "L'ordre saute", texte: '', ou: '', statut: 'nouveau', corrige: true, en_cours: null }] },
+  verifications: [projet.controle('ci', 'CI', 'reussi', 'réussie sur cette version'), projet.controle('corrections', 'Corrections', 'declare', "l'agent dit avoir corrigé 1 remarque", '1 correction seulement déclarée'), projet.controle('essai', 'Ton essai', 'non_fait', 'aucun essai noté', 'pas essayée')] });
+if (parcours === 'dites') projet.jugee(b);
+
+finir(async () => {
+  const repondre = (url) => (url.endsWith('/donnees') ? rendre(donnees) : url === '/traitements.json' ? rendre(projet.traitements()) : rendre({}));
+  const { window, $, clic } = await ouvrir(page, repondre, { installation: (I) => { I.validation = !['rien', 'sans'].includes(parcours); I.modules.apercu = !['rien', 'sans'].includes(parcours); } });
+  await souffle(20);
+  const dit = (el) => (el ? el.textContent.replace(/[\s\u00a0\u202f]+/g, ' ').trim() : null), tous = (s, el = window.document) => [...el.querySelectorAll(s)];
+  const vu = { reponses: Object.fromEntries(tous('[data-reponse]').map((s) => [s.dataset.reponse, { titre: dit(s.querySelector('h2')), lignes: tous('.rep', s).map((r) => [dit(r.querySelector('b')), dit(r.querySelector('small')), dit(r.querySelector('.mot'))]), vide: dit(s.querySelector('.note')), plus: dit(s.querySelector('summary')) }])),
+    injecte: tous('#accueil b b, #accueil i').length > 0, premier: tous('[data-widget]').find((w) => w.querySelector('.corps').firstChild)?.dataset.widget, titres: tous('#encours h2').map(dit), finies: tous('.finie-ici b').map(dit) };
+  const titre = () => dit($('#sheet-title')), toucher = async (cle, i = 0) => { tous(`[data-reponse="${cle}"] button.rep`)[i].click(); await souffle(20); return [titre(), $('.sheet').dataset.vue || null]; };
+  if (parcours === 'tout') {
+    vu.mene = {};
+    for (const [quoi, cle, i] of [['question', 'decision', vu.reponses.decision.lignes.findIndex((x) => x[0] === 'Question')], ['fusionner', 'decision', vu.reponses.decision.lignes.findIndex((x) => x[2] === 'Fusionner')],
+      ['poser', 'decision', vu.reponses.decision.lignes.findIndex((x) => x[2] === 'Poser')], ['essai', 'essai', 0], ['encours', 'encours', 0], ['livrer', 'livrer', 0]]) vu.mene[quoi] = (await toucher(cle, i))[0];
+  }
+  if (parcours === 'dites') {
+    const carte = $(`.card[data-branch="${b.nom}"]`);
+    Object.assign(vu, { etapes: tous('.avance li', carte).map(dit), bilan: tous('.bilan span', carte).map(dit), reserves: dit(carte.querySelector('.reserves')) });
+    await clic('.reserves');
+    vu.fiche = tous('#sheet-body .controle').map(dit);
+  }
+  return vu;
+});
