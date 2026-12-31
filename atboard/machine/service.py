@@ -143,7 +143,7 @@ class Handler(serveur.Reponses):
 
 
 def main():
-    for veille, args in (*((termines.veiller, place) for place in lourdes.places()), (courbe.veiller, ())):
+    for veille, args in (*((termines.veiller, place) for place in lourdes.toutes()), (courbe.veiller, ())):
         threading.Thread(target=veille, args=args, daemon=True).start()
     commun.dire(f"{NOM} : {reglages.SOCKET_MACHINE}")
     serveur.ServeurUnix(reglages.SOCKET_MACHINE, Handler).serve_forever()

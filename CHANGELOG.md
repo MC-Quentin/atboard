@@ -6,12 +6,13 @@ l'étiquette `vX.Y.Z` que pose la publication d'une version ; le fichier `VERSIO
 ## À venir
 
 **Avant de mettre à jour.** Il n'y a rien à changer : tes réglages, tes tâches, tes modules et tes notes restent tels quels, et revenir à la 0.7.1
-reste possible. Trois choses à savoir :
+reste possible. Quatre choses à savoir :
 
 - **Des boutons ont changé de place.** « Réglages », la consommation, le Lab, « Organiser la page » et « Se déconnecter » sont dans « Plus ».
   La livraison s'ouvre par « Mise à jour », dans « Versions ». Le rangement de l'ancienne page ne se reprend pas ; les anciens liens marchent.
 - **Rien de payant ne part sans toi.** Un aperçu se prépare d'avance seulement si le module du projet déclare qu'il est gratuit (`gratuit=True`).
   Une question répondue s'archive seule après deux jours ; un message la rouvre.
+- **Des tâches vont quitter ta liste.** Celle dont tout le travail est dans `main` se range en quelques minutes, sans attendre la nuit.
 - Un module qui se sert des nouveautés de cette version ne se charge plus sous la 0.7.1 ; tout le reste y marche.
 
 **La page**
@@ -25,6 +26,8 @@ reste possible. Trois choses à savoir :
 - **Changer d'agent sans perdre les décisions.** Chaque tâche a une fiche (décisions, contraintes, reste à faire) que l'agent tient et que tu corriges.
   Le suivant la reçoit, avec l'état de Git et les derniers échanges ; « Voir ce qu'il saura » montre ce texte avant l'envoi. Un seul fil par tâche,
   lisible même une fois la tâche finie.
+- **Une tâche finie se range seule**, où que sa PR ait été fusionnée, même si l'agent a changé de branche. Au moindre doute rien n'est retiré, et la
+  carte dit ce qui la retient. Une livraison faite dont les notes ne sont pas sur `main` le dit, et te propose de les poser.
 - **Discuter sans créer de branche**, en lecture seule, puis « Transformer en tâche ». **Un chantier** réunit les tâches d'un même objectif.
 - **Le bon compte** : un conseil quand un quota est presque pris ou qu'un autre compte coûte nettement moins cher. Tu choisis toujours.
 
@@ -33,6 +36,8 @@ reste possible. Trois choses à savoir :
 - **Ce qui est vérifié, et par qui** : CI, relecture, corrections, ton essai. Ce que l'agent déclare ne passe plus pour vérifié.
 - **Les tests d'une PR passent où tu veux** : chez GitHub, sur ta machine ou sur une autre, dans « Réglages », « Tests ». Tu y lis aussi les minutes de CI du compte
   GitHub. Des minutes épuisées ne passent plus pour un échec du code.
+- **Un agent ne demande plus d'aperçus sans fin** : dix minutes entre deux neufs, dix par jour et par tâche, réglables dans la page ; une version qui a échoué ne
+  repart pas pour lui, et il lit la fin du journal. Tu n'es jamais borné. Un module peut savoir de qui vient la demande, et refuser.
 - **Ce que touche une PR** : les composants changés, ceux qui en dépendent, les tests qui y passent. Un module du projet peut y ajouter ce qui se vérifie à la main ;
   tu le coches pour chaque version, et rien n'est bloqué.
 
@@ -53,7 +58,8 @@ reste possible. Trois choses à savoir :
 - **Sa mémoire** : ses notes Markdown se lisent, se cherchent et se modifient dans la page ; tu épingles celles que tes agents doivent connaître.
 - **Ses fichiers et leurs dépendances** : qui utilise quoi, et un fichier confié à un agent d'un geste.
 
-**Et aussi** : avec `[outil] automatique = true`, une version publiée s'installe en une minute environ ; « Publier » attend les tests qui n'ont pas encore
+**Et aussi** : quand `[charge] lourds` laisse passer plusieurs travaux à la fois, `atboard lourd` regarde la mémoire avant d'en lancer un second (1500 Mo
+libres, réglable ; `--memoire` dit ce qu'il lui faut), et une commande courte n'attend plus derrière une longue. Avec `[outil] automatique = true`, une version publiée s'installe en une minute environ ; « Publier » attend les tests qui n'ont pas encore
 commencé. Le détail de chaque geste est dans [MODE_EMPLOI.md](MODE_EMPLOI.md).
 
 ## 0.7.1 — 2026-12-27

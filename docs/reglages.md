@@ -221,10 +221,14 @@ mémoire et du processeur de la machine.
   (`[comptes.<nom>] capacite`), et les relectures passent toujours l'une après l'autre.
 - `lourds` (défaut `1`) : combien de traitements lourds (un build, des tests, un contrôle de types) passent à la fois ; les autres
   attendent, dans l'ordre. Tous les projets de la machine partagent la file (`[chemins] verrou`) : deux projets à `1` n'en font
-  jamais passer deux. S'ils n'en disent pas autant, le plus grand nombre l'emporte. Un projet y fait passer une commande en l'écrivant
+  jamais passer deux. S'ils n'en disent pas autant, le plus grand nombre l'emporte. Au-delà de `1`, une commande courte (moins de deux minutes
+  d'ordinaire, ou `--court`) a une place en plus, si la mémoire la porte : elle n'attend pas derrière les longues. Un projet y fait passer une commande en l'écrivant
   derrière `atboard lourd` : `atboard lourd npm test`, `atboard lourd --quoi "tests : api" pytest`. Dis-le aux agents dans les
   règles du dépôt (`AGENTS.md`, `CLAUDE.md`…) : l'outil, de lui-même, n'y met rien. Un script peut aussi suivre le protocole
   lui-même (en tête d'`atboard/machine/lourdes.py`).
+- `reserve` (défaut `1500`) : quand `lourds` en laisse passer plusieurs, les Mo qui doivent rester libres pour qu'un traitement en rejoigne un autre ; ce que la
+  commande dit qu'il lui faut (`atboard lourd --memoire 2G …`) s'y ajoute. Sinon elle attend, et le dit. La première place se prend toujours, quelle que
+  soit la mémoire. `0` : la mémoire ne se regarde que pour `--memoire`. Avec `lourds = 1`, ne sert pas. Se règle aussi dans la page.
 - `memoire` (défaut vide) : la mémoire de tous les agents ensemble, une taille (`"6G"`, `"6144M"`) ou une part de la machine
   (`"75%"`). Au-delà, le noyau les ralentit ; un dixième plus haut, il arrête ce qui dépasse. `install.sh` la pose sur leur
   tranche, et l'enlève si tu vides ce réglage. Vide : il ne pose rien, et un plafond posé à la main
@@ -246,7 +250,9 @@ mémoire et du processeur de la machine.
   `[pr] toujours` : la page le sait alors, et l'agent le lit à la suite de ton texte. Il y lit aussi que c'est toi qui valides le brouillon,
   tant que `[pr] validation` est vrai. Les règles de ton dépôt (`[projet] regles`) passent avant.
 - `menage` (défaut `2`) : après combien de jours sans un message s'archive seule une question à laquelle l'agent a répondu, et ce qui n'a rien
-  à livrer. `0` : jamais. Se règle aussi dans la page (« Réglages », « Projets »). Rien ne s'y perd, et un message la rouvre. Une tâche dont la PR est fusionnée ou fermée est retirée la nuit suivante ; un fichier modifié ou un commit jamais poussé garde toujours la sienne.
+  à livrer. `0` : jamais. Se règle aussi dans la page (« Réglages », « Projets »). Rien ne s'y perd, et un message la rouvre. Ce délai ne
+  concerne pas une tâche dont tout est dans la branche principale : elle se range quelques minutes après son dernier mot. Une tâche dont la PR est fermée sans
+  fusion est retirée la nuit suivante ; un fichier modifié ou un commit jamais poussé garde toujours la sienne.
 
 ## `[horaires]`
 
@@ -342,6 +348,10 @@ Le reste ne sert qu'au mode « delegue ». Ce que l'outil demande au serveur du 
 - `seul` (défaut `true`) : l'aperçu d'une PR se prépare d'avance, dès que son agent a fini, si la machine est calme (`[charge]`) et sans traitement
   lourd en route ; une fois par version, et seulement si la PR change ce qui se voit (`[pr] site`). Jamais pour la PR d'un fork, ni tant que
   le module du projet n'a pas déclaré qu'il ne passe par aucun service payant ou limité ([modules.md](modules.md)). Se règle aussi dans la page (« Réglages », « Projets »).
+- `agent_delai` (défaut `10`) : les minutes entre deux aperçus **neufs** demandés par une même tâche, et `agent_par_jour` (défaut `10`) : combien elle
+  peut en demander en 24 heures. `0` : pas de borne. Un aperçu déjà ouvert, ou une version déjà construite, ne compte pas ; après un échec, la
+  version suivante n'attend pas le délai. Jamais bornés : ton geste, dans la page ou au terminal, la branche principale, et l'aperçu que l'outil prépare
+  d'avance. Un refus dit pourquoi, à quelle heure redemander et quoi faire en attendant. Se règlent aussi dans la page.
 
 Avec une app servie et l'accès par mot de passe, nginx garde l'app par la session de la page : il lui faut son module
 `auth_request`, et l'installation le vérifie. L'aperçu d'un commit (« Voir ») demande en plus un module du projet :

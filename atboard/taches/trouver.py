@@ -25,6 +25,11 @@ def pr_de(nom, branche, prs=None):
     return prs.get(branche) or next((pr for pr in prs.values() if pr["number"] == rejointe.get("numero")), None)
 
 
+def pr_fusionnee(tete):
+    """La PR fusionnée dont ce commit est la tête : l'agent a fini son travail sur une autre branche que la sienne. None s'il n'y en a pas."""
+    return next((pr for pr in github.prs().values() if pr["state"] == "MERGED" and tete and pr.get("headRefOid") == tete), None)
+
+
 def find_conversation(arg):
     """Une discussion de ce nom, sinon une tâche (`find_task`) : ce à quoi l'on écrit, que l'on ferme ou que l'on termine."""
     return next((d for d in depot.discussions() if d["nom"] == arg), None) or find_task(arg)

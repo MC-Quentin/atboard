@@ -6,9 +6,9 @@ import time
 from atboard import conversations
 from atboard.captures import images
 from atboard.contexte import archives
-from atboard.pr import decider
+from atboard.pr import acquis, decider, github
 from atboard.socle import ajustes, depot, modules, reglages, systeme
-from atboard.taches import depart, discussions, gardes, registre, trouver, worktrees
+from atboard.taches import depart, discussions, finies, gardes, registre, trouver, worktrees
 
 
 def cmd_menage(argv):
@@ -33,11 +33,11 @@ def cmd_menage(argv):
             continue
         if state in ("MERGED", "CLOSED") and not dirty:
             why = f"PR {'fusionnée' if state == 'MERGED' else 'fermée'}"
-        elif state is None and not dirty and jours and muette_h > 24 * jours and worktrees.rien_a_elle(name, path):
+        elif state is None and not dirty and ((finie := finies.preuve(wt, acquis.connues(github.prs().values()))) or jours and muette_h > 24 * jours and worktrees.rien_a_elle(name, path)):
             if decider.explicite(name, conversations.situation(path, False, registre.reg_read(name).get("veille"))):  # demandée telle, pas devinée
                 kept.append(f"{name} (sa question attend une réponse)")
                 continue
-            why = f"rien à garder (ni commit à elle, ni modification), et muette depuis {int(muette_h // 24)} jour(s)"
+            why = finie["par"] if finie else f"rien à garder (ni commit à elle, ni modification), et muette depuis {int(muette_h // 24)} jour(s)"
         else:
             kept.append(f"{name} ({'PR ' + {'OPEN': 'ouverte', 'MERGED': 'fusionnée', 'CLOSED': 'fermée'}.get(state, state) if state else 'pas de PR'}{', modifications non commitées' if dirty else ''})")
             continue

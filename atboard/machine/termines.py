@@ -51,6 +51,11 @@ def habitudes(finis):
     return {k: statistics.median(d[:10]) for k, d in durees.items() if len(d) >= 3}
 
 
+def habitude(quoi):
+    """La durée habituelle de ce libellé d'après le journal, en secondes ; None s'il n'est pas encore connu."""
+    return habitudes(lire_finis()).get(rattachement.cle(*lourdes.lourde(quoi)))
+
+
 def juger(lignes, connues, now):
     """Pose `habitude_s`, et `long` quand un traitement dépasse le double de sa durée habituelle (et d'une minute). Pas la
     CI : elle dure selon ce que touche la PR."""

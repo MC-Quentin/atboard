@@ -25,7 +25,13 @@ if (parcours === 'demande') { // l'accord d'une livraison que mène une tâche :
   repos(autre('maj', {}, { livraison: { id: 'x-1', etat: 'accord' } }), { question: 'Je bascule le site' });
 }
 if (parcours === 'route') donnees.livraison = livraison({ attente: null, operation: { id: 'x-1', etat: 'echouee' } });
-if (parcours === 'livrees') for (const [nom, etat, plus] of [['faite', 'reussie', {}], ['ratee', 'echouee', {}], ['retenue', 'reussie', { reste: { pourquoi: '1 commit', geste: 'voir' } }]]) repos(autre(nom, { avance: 0 }, { livraison: { id: nom, etat, ...plus } }));
+if (parcours === 'livrees') for (const [nom, etat, avance, reste] of [['faite', 'reussie', 0], ['ratee', 'echouee', 0], ['retenue', 'reussie', 0, { pourquoi: '1 fichier modifié, pas commité', geste: 'voir' }], ['notes', 'reussie', 1, { pourquoi: '1 commit pas sur main', geste: 'poser' }]]) repos(autre(nom, { avance }, { livraison: { id: nom, etat, reste } }));
+if (parcours === 'rangees') { // tout leur travail est dans la branche principale (atboard/taches/finies.py) : l'une part seule, une autre est retenue, la dernière est à un autre que lui
+  const libre = { par: 'PR #7 fusionnée', numero: 7, pourquoi: null, quoi: null, geste: 'terminer' };
+  repos(autre('seule', { type: 'fusionnee' }, { finie: libre }));
+  repos(autre('gardee', { type: 'dans_main', avance: 0 }, { finie: { ...libre, par: 'tout est déjà sur main', pourquoi: '1 fichier modifié, pas commité', quoi: "demande-lui d'y renoncer, ou d'ouvrir une PR", geste: 'voir' } }));
+  autre('ancienne', { type: 'fusionnee' });
+}
 if (parcours === 'dites') Object.assign(b.pr, { relecture: { a_jour: false, sha: 'e'.repeat(40), relecteur: 'codex', tours: 1, relecteurs: {}, bloquantes: 1, importantes: 0, mineures: 0, resolues: [], remarques: [{ id: 'R1', gravite: 'bloquant', titre: "L'ordre saute", texte: '', ou: '', statut: 'nouveau', corrige: true, en_cours: null }] },
   verifications: [projet.controle('ci', 'CI', 'reussi', 'réussie sur cette version'), projet.controle('corrections', 'Corrections', 'declare', "l'agent dit avoir corrigé 1 remarque", '1 correction seulement déclarée'), projet.controle('essai', 'Ton essai', 'non_fait', 'aucun essai noté', 'pas essayée')] });
 if (parcours === 'dites') projet.jugee(b);
@@ -36,13 +42,15 @@ finir(async () => {
   await souffle(20);
   const dit = (el) => (el ? el.textContent.replace(/[\s\u00a0\u202f]+/g, ' ').trim() : null), tous = (s, el = window.document) => [...el.querySelectorAll(s)];
   const vu = { reponses: Object.fromEntries(tous('[data-reponse]').map((s) => [s.dataset.reponse, { titre: dit(s.querySelector('h2')), lignes: tous('.rep', s).map((r) => [dit(r.querySelector('b')), dit(r.querySelector('small')), dit(r.querySelector('.mot'))]), vide: dit(s.querySelector('.note')), plus: dit(s.querySelector('summary')) }])),
-    injecte: tous('#accueil b b, #accueil i').length > 0, premier: tous('[data-widget]').find((w) => w.querySelector('.corps').firstChild)?.dataset.widget, titres: tous('#encours h2').map(dit), finies: tous('.finie-ici b').map(dit) };
+    injecte: tous('#accueil b b, #accueil i').length > 0, premier: tous('[data-widget]').find((w) => w.querySelector('.corps').firstChild)?.dataset.widget, titres: tous('#encours h2').map(dit), finies: tous('.finie-ici b').map(dit), dites: tous('.finie-ici').map((x) => [dit(x.querySelector('small')), dit(x.querySelector('.btn'))]) };
   const titre = () => dit($('#sheet-title')), toucher = async (cle, i = 0) => { tous(`[data-reponse="${cle}"] button.rep`)[i].click(); await souffle(20); return [titre(), $('.sheet').dataset.vue || null]; };
   if (parcours === 'tout') {
     vu.mene = {};
     for (const [quoi, cle, i] of [['question', 'decision', vu.reponses.decision.lignes.findIndex((x) => x[0] === 'Question')], ['fusionner', 'decision', vu.reponses.decision.lignes.findIndex((x) => x[2] === 'Fusionner')],
       ['poser', 'decision', vu.reponses.decision.lignes.findIndex((x) => x[2] === 'Poser')], ['essai', 'essai', 0], ['encours', 'encours', 0], ['livrer', 'livrer', 0]]) vu.mene[quoi] = (await toucher(cle, i))[0];
   }
+  if (parcours === 'livrees') vu.mene = await toucher('decision', vu.reponses.decision.lignes.findIndex((x) => x[2] === 'Poser'));
+  if (parcours === 'rangees') { await clic('[data-terminer="tache/seule"]'); vu.fiche = [titre(), tous('.msg').map(dit).at(-1)]; }
   if (parcours === 'dites') {
     const carte = $(`.card[data-branch="${b.nom}"]`);
     Object.assign(vu, { etapes: tous('.avance li', carte).map(dit), bilan: tous('.bilan span', carte).map(dit), reserves: dit(carte.querySelector('.reserves')) });

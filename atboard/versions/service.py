@@ -343,7 +343,7 @@ class Handler(serveur.Reponses):
                         payload.pop(cle, None)
                     for branch in payload.get("branches") or []:
                         task = branch.get("tache") or {}
-                        for where, keys in ((task, ("titre", "description", "captures", "seuil", "livraison")), (branch.get("pr") or {}, ("tests", "verifications")),
+                        for where, keys in ((task, ("titre", "description", "captures", "seuil", "livraison", "finie")), (branch.get("pr") or {}, ("tests", "verifications")),
                                             (task.get("conversation") or {}, ("question", "extrait", "attentes", "nb_sous_agents"))):
                             for key in keys:
                                 where.pop(key, None)

@@ -48,6 +48,7 @@ export const APERCU = !!(APP && modules.apercu), APERCU_GRATUIT = !!modules.aper
 export const CAPTURES = !!modules.captures;
 export const OUTIL = !!modules.outil;
 export const LAB = !!modules.lab;
+export const LOURDS = I.lourds || 1; // les traitements lourds que la machine laisse passer à la fois
 export const RISQUE = !!I.risque_etiquete;
 export const TOUJOURS_PR = !!I.toujours_pr; // du code ne va sur main que par une PR : rien ne s'y pose d'un geste
 export const VALIDATION = !!I.validation; // une PR en brouillon s'essaie et se valide avant sa CI (valider.js)

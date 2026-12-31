@@ -4,9 +4,9 @@ import argparse
 import json
 
 from atboard.apercu import etat, ouverts
-from atboard.pr import github, regles, rendu
+from atboard.pr import acquis, github, regles, rendu
 from atboard.socle import commun, depot, reglages, systeme
-from atboard.taches import nommer, registre, trouver, worktrees
+from atboard.taches import finies, nommer, registre, trouver, worktrees
 
 
 def task_rows():
@@ -26,6 +26,8 @@ def task_rows():
             "session": systeme.session_alive(path, procs), "modifies": len(dirty),
             "commits": ahead, "apercu": bool(head) and head in servis,
         }  # fmt: skip
+        if finie := finies.preuve(wt, acquis.connues(github.prs().values())):
+            row["finie"] = finie["par"]
         if pr:
             row.update({"pr": pr["number"], "pr_etat": pr["state"], "brouillon": pr["isDraft"], "url": pr["url"],
                         "titre": reg.get("titre") or pr["title"], "ci": regles.ci_summary(pr), "relecture": regles.review_summary(pr),
@@ -52,7 +54,7 @@ def cmd_taches(argv):
             if r["pr_etat"] == "OPEN":
                 bits += [x for x in (r["ci"], r["relecture"], f"risque {r['risque']}" if r["risque"] else "") if x]
         else:
-            bits.append(f"{r['commits']} commit(s), pas de PR")
+            bits.append(r.get("finie") or f"{r['commits']} commit(s), pas de PR")
         if r["modifies"]:
             bits.append(f"{r['modifies']} fichier(s) non commité(s)")
         if r["apercu"]:

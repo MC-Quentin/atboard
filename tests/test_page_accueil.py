@@ -35,8 +35,19 @@ class Accueil(unittest.TestCase):
         vu, dit = self.jouer("tout")
         self.assertEqual((vu["finies"], vu["titres"][-1]), (["Finie"], "Finies 1"))
         self.assertNotIn("Finie", str(dit))
-        # Une livraison faite l'est aussi ; échouée, ou retenue par ce qui n'est pas sur main, elle se regarde encore.
-        self.assertEqual(self.jouer("livrees")[0]["finies"], ["Faite"])
+
+    def test_une_livraison_faite_n_est_plus_en_cours_et_ses_notes_se_posent_d_un_geste(self):
+        vu, dit = self.jouer("livrees")
+        self.assertEqual(vu["finies"], ["Faite", "Retenue", "Notes"])  # échouée, elle se regarde encore
+        self.assertEqual([[x[0].split(" · ")[0], x[1]] for x in vu["dites"]], [["Livraison réussie", "Terminer"], ["Livrée, 1 fichier modifié, pas commité", "Voir"], ["Livrée, notes à poser", "Poser"]])
+        self.assertEqual([x for x in dit["decision"]["lignes"] if "Livrée" in x[1]], [["Retenue", "Livrée, 1 fichier modifié, pas commité", "Voir"], ["Notes", "Livrée, notes à poser", "Poser"]])
+        self.assertEqual((vu["mene"][0], "Notes" in str(dit["encours"])), ("Poser sur main", False))
+
+    def test_ce_qui_est_dans_main_est_fini_et_dit_ce_qui_le_retient(self):
+        vu, dit = self.jouer("rangees")
+        self.assertEqual((vu["finies"], [x[0] for x in dit["encours"]["lignes"]]), (["Seule", "Gardee"], [EXPORT]))
+        self.assertEqual(vu["dites"], [["PR #7 fusionnée · se range seule", "Terminer"], ["tout est déjà sur main · gardée : 1 fichier modifié, pas commité · demande-lui d'y renoncer, ou d'ouvrir une PR", "Voir"]])
+        self.assertEqual((vu["fiche"][0], "Son travail est sur main (PR #7 fusionnée)" in vu["fiche"][1]), ("Terminer cette tâche", True))
 
     def test_rien_a_dire_se_dit(self):
         _, dit = self.jouer("rien")

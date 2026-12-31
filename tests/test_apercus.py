@@ -18,7 +18,7 @@ import unittest
 import urllib.request
 from unittest import mock
 
-from atboard.apercu import commande, etat, ouverts
+from atboard.apercu import bornes, commande, etat, ouverts
 from atboard.machine import autres, releve_github
 from atboard.pr import github, rendu
 from atboard.socle import commun, modules, reglages
@@ -47,10 +47,11 @@ class Machine(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.tmp, self.serveurs, self.arrets, self.prepares = tmp.name, {}, [], []
         for nom, valeur in {"CGROUPS": f"{self.tmp}/cg", "APERCU_STATE": f"{self.tmp}/run/apercu.json", "APERCU_ACTIF": f"{self.tmp}/actif", "APERCU_DUREES": f"{self.tmp}/durees.json", "APERCU_PORT": port_libre(),
-                            "APERCU_MAX": self.MAX, "APP_MAIN": "http://127.0.0.1:5173"}.items():  # fmt: skip
+                            "STATE": f"{self.tmp}/etat", "AJUSTES": "", "APERCU_MAX": self.MAX, "APP_MAIN": "http://127.0.0.1:5173"}.items():  # fmt: skip
             self.poser(reglages, nom, valeur)
         self.poser(modules, "plusieurs_apercus", lambda: ("tests.test_apercus:preparer", "tests.test_apercus:ranger"))
         self.poser(ouverts, "tetes_de_main", lambda: set())
+        self.poser(bornes, "qui", lambda: (bornes.PERSONNE, ""))  # ces tests peuvent être lancés par un agent, depuis son worktree
         self.poser(commun, "run", self.run_)
         Machine.ici = self
         self.addCleanup(lambda: [self.arreter(u) for u in list(self.serveurs)])  # en dernier, donc joué AVANT que CGROUPS redevienne le vrai

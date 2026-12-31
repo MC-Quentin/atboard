@@ -15,10 +15,10 @@ from concurrent.futures import ThreadPoolExecutor
 from atboard.jetons import releve
 from atboard.livraison import contenu, croiser, operations, registre
 from atboard.outil import nouveaute
-from atboard.pr import conflits, decider, github, regles, rendu
+from atboard.pr import acquis, conflits, decider, github, regles, rendu
 from atboard.relecture import conseil, points
 from atboard.socle import commun, depot, modules, reglages, systeme
-from atboard.taches import parcours
+from atboard.taches import finies, parcours
 from atboard.versions import cartes, gardees, historique, publication, quotas
 
 SESSION_URL_RE = re.compile(r"^https://claude\.ai/code/session_[A-Za-z0-9]+$")
@@ -68,6 +68,8 @@ def build_data():
     procs, codex_busy = systeme.processes()
     wts = cartes.worktree_info(procs)
     rejointes = prs_rejointes(prs, wts)
+    connues = acquis.connues(prs)
+    entrees, rangees = acquis.fusionnees(connues), finies.montrer(connues, {t["nom"]: (t.get("session"), t.get("conversation")) for t in wts.values()})
 
     raw = depot.brut("for-each-ref", f"--format=%(refname){historique.SEP}%(objectname){historique.SEP}%(committerdate:unix)", "refs/heads", "refs/remotes/origin")
     refs = {}
@@ -142,6 +144,8 @@ def build_data():
             kind = "livraison"  # à sa place même ancienne, et même ouverte dans un worktree : ce n'est jamais une tâche sans PR
         elif name in wts and local and local == wts[name].get("posee"):
             kind = "dans_main"  # posée sur main d'un geste (poser.py) : git, lui, ne relie pas les deux commits
+        elif name in wts and wts[name]["nom"] in rangees or name not in wts and head in entrees:  # sa PR portait un autre nom, ou main a déjà tout (taches/finies.py)
+            kind, ahead = "fusionnee" if name not in wts or rangees[wts[name]["nom"]]["numero"] else "dans_main", 0
         elif name in wts:
             kind = "active"  # tâche en cours, même sans commit
         elif ahead == 0:
@@ -150,7 +154,9 @@ def build_data():
             kind = "active"
         else:
             kind = "dormante"
-        a_pousser = 0 if kind == "dans_main" else reste_a_pousser(local, pushed, main_sha, summary)
+        a_pousser = 0 if kind in ("dans_main", "fusionnee") else reste_a_pousser(local, pushed, main_sha, summary)
+        if finie := rangees.get((wts.get(name) or {}).get("nom")):
+            wts[name]["finie"] = finie
         if name in rejointes and not summary:
             tete = github.fetch_pr_head(rejointes[name])
             a_pousser = ahead = decider.compter_non_pousses(local or head, main_sha, tete)

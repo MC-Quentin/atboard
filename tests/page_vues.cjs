@@ -42,7 +42,7 @@ const PASSE = [{ etat: { rang: 0, vue: 'accueil', fond: 0, fenetre: false }, url
   { etat: { rang: 2, vue: 'travaux', fond: 1, fenetre: true, hauts: [640] }, url: `${RACINE}#ouvrir=${B}` }];
 
 finir(async () => {
-  const { window, $, clic, retour, module } = await ouvrir(page, repondre, { donnees, adresse: RACINE + fragment, installation: (I) => { if (parcours.startsWith('reglages')) Object.assign(I.modules, { apercu: true, apercu_gratuit: parcours === 'reglages-gratuit' }); }, ...(parcours === 'recharge' ? { passe: PASSE } : {}) }), { document, history } = window;
+  const { window, $, clic, retour, module } = await ouvrir(page, repondre, { donnees, adresse: RACINE + fragment, installation: (I) => { if (parcours.startsWith('reglages')) { Object.assign(I.modules, { apercu: true, apercu_gratuit: parcours === 'reglages-gratuit' }); I.lourds = parcours === 'reglages-gratuit' ? 2 : 1; } }, ...(parcours === 'recharge' ? { passe: PASSE } : {}) }), { document, history } = window;
   const calme = async () => { for (let i = 0; i < 10; i++) await souffle(2); }; // des tours, pas une durée : une étape sautée en demande deux, la machine chargée ou non
   await calme();
   const dit = (el) => (el ? el.textContent.replace(/[\s\u00a0\u202f]+/g, ' ').trim() : null), tous = (s) => [...document.querySelectorAll(s)];

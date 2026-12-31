@@ -9,7 +9,7 @@ import importlib
 import json
 import re
 
-from atboard.apercu import etat, ouverts
+from atboard.apercu import bornes, etat, ouverts
 from atboard.pr import github
 from atboard.socle import commun, depot, modules, reglages
 
@@ -75,16 +75,33 @@ def _dire(x):
     adresse = x.get("adresse")
     servi = x.get("etat") == "pret" or x.get("servi")
     return {"etat": x.get("etat"), "adresse": (adresse if adresse.startswith("http") else ouverts.url(adresse)) if adresse and servi else None, "sha": x.get("sha"),
-            "etape": x.get("etape") if x.get("etat") == "preparation" else None, "libelle": x.get("libelle"), "message": x.get("message") if x.get("etat") == "echec" else None}  # fmt: skip
+            "etape": x.get("etape") if x.get("etat") == "preparation" else None, "libelle": x.get("libelle"), "message": x.get("message") if x.get("etat") == "echec" else None,
+            **({"journal": bornes.fin_utile(x["journal"])} if x.get("etat") == "echec" and x.get("journal") else {}), **({"refus": x["refus"]} if x.get("refus") else {})}  # fmt: skip
 
 
-def _de_l_ancien(voulu, commande):
+def _borner_l_ancien(voulu, tache):
+    """Pour un agent, devant un module qui ne sert qu'un commit : ce que `ouverts.demander` fait devant les autres. L'échec déjà connu, ou None."""
+    vu = etat.constater()
+    if voulu["sha"] in ouverts.tetes_de_main():
+        return None
+    if echec := bornes.echec_de(voulu["sha"]) or vu.get("sha") == voulu["sha"] and vu.get("etat") == "echec" and {"message": vu.get("message"), "refus": bornes.NE_REPART_PAS.dire()}:
+        return {**voulu, "etat": "echec", **echec}
+    bornes.verifier(tache, {vu["sha"]: ouverts.url(vu["adresse"])} if vu.get("etat") == "pret" and vu.get("adresse") else {})
+    return None
+
+
+def _de_l_ancien(voulu, commande, origine=bornes.PERSONNE, tache="", refaire=False):
     """Le même geste devant un module qui ne sert qu'un commit : sa commande, celle qu'appelle la page."""
     vu = etat.constater()
     if vu.get("sha") == voulu["sha"] and vu.get("etat") in ("pret", "preparation"):
         return vu
+    if origine == bornes.AGENT and (echec := _borner_l_ancien(voulu, tache)):
+        return echec
     module, _, fonction = commande.partition(":")
-    code = getattr(importlib.import_module(module), fonction)([voulu["sha"], "--detache"])
+    plus = ouverts.de_qui(commande, origine=origine, tache=tache, refaire=refaire, **{k: voulu.get(k) for k in ("libelle", "branche", "pr")})
+    code = getattr(importlib.import_module(module), fonction)([voulu["sha"], "--detache"], **plus)
+    if origine == bornes.AGENT:
+        bornes.compter(tache, voulu["sha"])
     if code:
         raise RuntimeError(f"le module du projet a refusé (code {code})")
     vu = etat.constater()
@@ -96,12 +113,36 @@ def ancienne():
     return None if modules.plusieurs_apercus() else modules.commandes().get("apercu", (None,))[0]
 
 
-def ouvrir(cible, ancienne=None, **options):
-    """`cible` : ce qu'on en a tapé, ou ce que `trouver` en a déjà rendu."""
+def ouvrir(cible, ancienne=None, origine=None, **options):
+    """`cible` : ce qu'on en a tapé, ou ce que `trouver` en a déjà rendu. `origine` : de qui vient la demande (bornes.py) ; sinon elle se lit à qui lance
+    cette commande."""
     voulu = cible if isinstance(cible, dict) else trouver(cible)
     if reglages.APP_MAIN and voulu["sha"] == _sha(f"refs/heads/{reglages.BRANCHE}"):  # l'app du projet le sert déjà
         return {**voulu, "etat": "pret", "adresse": reglages.APP_MAIN}
-    return _de_l_ancien(voulu, ancienne) if ancienne else ouverts.demander(**voulu, **options)
+    origine, tache = (origine, "") if origine else bornes.qui()
+    return _de_l_ancien(voulu, ancienne, origine, tache, bool(options.get("refaire"))) if ancienne else ouverts.demander(**voulu, origine=origine, tache=tache, **options)
+
+
+def _telle_quelle(ancienne, argv):
+    """La commande du module qui ne sert qu'un commit, avec ce qu'on lui a tapé. Celle d'un agent est bornée aussi, si l'on sait quelle version il veut."""
+    module, _, fonction = ancienne.partition(":")
+    lancer = getattr(importlib.import_module(module), fonction)
+    origine, tache = bornes.qui()
+    if origine != bornes.AGENT or not argv or argv[0] == "stop" or argv[0].startswith("-"):
+        return lancer(argv)
+    try:
+        voulu = trouver(argv[0])
+    except RuntimeError:  # un mot à lui
+        return lancer(argv)
+    vu = etat.constater()
+    neuf = vu.get("sha") != voulu["sha"] or vu.get("etat") not in ("pret", "preparation")
+    if neuf and (echec := _borner_l_ancien(voulu, tache)):
+        _montrer(echec)
+        return 1
+    code = lancer(argv)
+    if neuf:
+        bornes.compter(tache, voulu["sha"])
+    return code
 
 
 def _fermer(cible, tout):
@@ -124,6 +165,10 @@ def _fermer(cible, tout):
 def _montrer(x):
     dit = _dire(x)
     print(" · ".join(mot for mot in (MOTS.get(dit["etat"], dit["etat"]), (dit["sha"] or "")[:8], dit["libelle"], dit["etape"], dit["adresse"], dit["message"]) if mot))
+    if dit.get("journal"):
+        print("La fin de son journal :\n" + "\n".join(f"  {ligne}" for ligne in dit["journal"].split("\n")))
+    if dit.get("refus"):
+        print(f"{dit['refus']['pourquoi'][0].upper()}{dit['refus']['pourquoi'][1:]} : {dit['refus']['en_attendant']}. Une personne peut la retenter depuis la page.")
 
 
 def cmd_apercu(argv):
@@ -131,8 +176,7 @@ def cmd_apercu(argv):
     if not seul and not modules.plusieurs_apercus():
         raise RuntimeError(SANS)
     if seul and ("--json" not in argv or "stop" in argv):
-        module, _, fonction = seul.partition(":")
-        return getattr(importlib.import_module(module), fonction)(argv)
+        return _telle_quelle(seul, argv)
     p = argparse.ArgumentParser(prog=commun.nommer("atboard apercu"))
     p.add_argument("cible", nargs="?", help="une tâche, une PR, une branche ou un commit ; « stop » éteint la suivante")
     p.add_argument("a_fermer", nargs="?")
@@ -149,14 +193,14 @@ def cmd_apercu(argv):
             if a.cible == "stop":
                 fait = _fermer(a.a_fermer, a.tout)
             elif a.cible:
-                x = ouvrir(a.cible, seul, **({} if seul else {"personne": a.personne, "refaire": a.refaire}))
+                x = ouvrir(a.cible, seul, bornes.PERSONNE if a.personne else None, refaire=a.refaire, **({} if seul else {"personne": a.personne}))
             else:
                 vus = [etat.constater()] if seul else ouverts.constater()["apercus"]
                 vus = [v for v in vus if v.get("sha")]
     except RuntimeError as exc:
         if not a.json:
             raise
-        print(json.dumps({"etat": "echec", "adresse": None, "sha": None, "message": str(exc)}, ensure_ascii=False))
+        print(json.dumps({"etat": "echec", "adresse": None, "sha": None, "message": str(exc), **({"refus": exc.dire()} if isinstance(exc, bornes.Refus) else {})}, ensure_ascii=False))
         return 1
     if a.cible == "stop":
         print(json.dumps({"etat": "aucun"}) if a.json else fait)
@@ -174,6 +218,6 @@ def cmd_apercu(argv):
         print(json.dumps(_dire(x), ensure_ascii=False))
     else:
         _montrer(x)
-        if x["etat"] == "echec":
+        if x["etat"] == "echec" and not x.get("refus"):
             print(f"Pour le retenter : {commun.commande()} apercu {a.cible} --refaire")
     return 1 if x["etat"] == "echec" else 0
