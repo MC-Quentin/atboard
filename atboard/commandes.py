@@ -13,6 +13,10 @@
                                   (agents) garde dans la fiche de la tâche ce que devrait savoir l'agent qui prendrait la
                                   suite ; genres : objectif, decision, contrainte, probleme, verifie, reste, question, ref ;
                                   --regler retire un point ; --test lance ce test et note son issue ; seule, la montre
+  atboard demander "<question>" [--tache N]
+                                  (agents) pose cette question au propriétaire : la page et Discord la montrent jusqu'à sa
+                                  réponse, dans la conversation ; une nouvelle remplace la précédente. L'accord d'une livraison
+                                  se demande par `livraison noter <commit> accord`
   atboard se-voit non "<raison>" [--tache N]
                                   (agents) du code du site change, mais rien ne se voit : l'aperçu n'est plus conseillé
                                   au propriétaire, la page montre la raison. Vaut pour ce commit : à refaire si le code du site
@@ -137,6 +141,7 @@ COMMANDES = {
     "taches": "taches.liste:cmd_taches",
     "decrire": "taches.liste:cmd_decrire",
     "noter": "taches.noter:cmd_noter",
+    "demander": "taches.noter:cmd_demander",
     "se-voit": "taches.liste:cmd_se_voit",
     "jetons": "seuils.veiller:cmd_jetons",
     "lourd": "machine.passage:cmd_lourd",

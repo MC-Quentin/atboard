@@ -13,6 +13,7 @@ import unittest
 from unittest import mock
 
 from atboard import conversations
+from atboard.contexte import fiche
 from atboard.pr import decider, github, regles, rendu
 from atboard.socle import commun, depot, modules, reglages, systeme
 from atboard.versions import donnees
@@ -87,13 +88,78 @@ class Questions(Etat):
         self.assertEqual(json.loads(ecrit)["elements"], [{"genre": "question", "tache": "tri", "titre": "tri", "pr": None, "depuis": 500, "lien": f"{reglages.ADRESSE_PAGE}#ouvrir=tri"}])
 
 
+class Explicites(Etat):
+    """Ce que l'agent demande en le disant passe avant ce qui se devine à sa dernière phrase."""
+
+    def setUp(self):
+        super().setUp()
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.parole = 0
+        for objet, nom, valeur in ((reglages, "CONTEXTES", tmp.name), (reglages, "LIVRAISONS", f"{tmp.name}/livraisons.json"), (conversations, "derniere_parole", lambda _: self.parole)):
+            patch = mock.patch.object(objet, nom, valeur)
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def vues(self, **plus):
+        return [(q["texte"], q["clair"], q["livraison"]) for q in decider.questions_de("tri", {**self.vue, **plus})]
+
+    def livraison(self, etat="accord", tache="tri", **plus):
+        commun.ecrire_json(reglages.LIVRAISONS, {"livraisons": [{"id": "x", "maj": 600, "suite": {"tache": tache}, "composants": {"site": {"etat": etat, "t": 600, **plus}}, "reserves": ["« SECRET » en échec", "pas essayée"]}]})
+
+    def test_une_question_posee_n_a_pas_besoin_de_point_d_interrogation(self):
+        point = fiche.demander("tri", "Dis-moi quelle couleur garder.", "principal")
+        self.assertEqual(self.vues(question="On continue ?"), [("Dis-moi quelle couleur garder.", False, False)])
+        self.assertEqual(decider.avec_sa_demande("tri", self.vue)["question"], "Dis-moi quelle couleur garder.")
+        fiche.demander("tri", "Rouge ou bleu", "principal")  # une à la fois
+        self.assertEqual(self.vues(), [("Rouge ou bleu", False, False)])
+        self.tenues = [demande()]  # ce que Claude Code tient ouvert passe devant
+        self.assertEqual([q["ident"] for q in decider.questions_de("tri", self.vue)], ["a" * 16])
+        self.assertEqual([p["id"] for p in fiche.ouverts(fiche.lire("tri"))], [f"Q{int(point['id'][1:]) + 1}"])
+
+    def test_elle_attend_jusqu_a_ce_qu_il_parle(self):
+        point = fiche.demander("tri", "Rouge ou bleu", "principal")
+        self.assertEqual(self.vues(etat="arretee"), [])  # fermée à la main : plus rien à attendre
+        self.assertEqual(len(self.vues(etat="arretee", veille=True)), 1)
+        self.parole = point["t"] + 1
+        self.assertEqual(self.vues(), [])
+        self.assertEqual(self.vues(question="Et la taille ?"), [("Et la taille ?", True, False)])  # le repli reprend la main
+        fiche.repondues("tri", self.parole)
+        self.assertEqual(fiche.ouverts(fiche.lire("tri")), [])
+        fiche.ajouter("tri", "question", "Notée pour la suite", "principal")  # sans être posée à personne
+        self.parole = 0
+        self.assertEqual(self.vues(), [])
+
+    def test_l_accord_d_une_livraison_se_lit_au_registre(self):
+        commun.ecrire_json(f"{reglages.REGISTRE}/tri.json", {"livraison": True})
+        fiche.demander("tri", "Quel numéro de version", "principal")
+        self.assertEqual(self.vues(question="On y va ?"), [("Quel numéro de version", False, False)])  # une question posée n'est pas l'accord
+        self.livraison(message="je bascule le site")
+        self.assertEqual(self.vues(), [("je bascule le site", False, True)])
+        (element,) = decider.retenir(decider.questions_de("tri", self.vue))
+        self.assertEqual((element["genre"], element["reserves"]), ("livraison", ["un contrôle en échec", "pas essayée"]))  # lu sans session : ni la question, ni un nom noté
+        self.livraison(tache="autre")
+        self.assertEqual(self.vues(), [("Quel numéro de version", False, False)])
+        self.livraison("en_cours")
+        self.assertEqual(len(self.vues()), 1)
+
+    def test_une_livraison_que_le_registre_a_annoncee_ne_se_redit_pas(self):
+        dits = []
+        with mock.patch.object(decider.niveaux, "signaler", lambda genre, texte: dits.append(texte)):
+            decider.retenir([], [], ["site 1.0"])
+            self.livraison("reussie", version="1.1")
+            decider.retenir([], [], ["site 1.1"])
+            decider.retenir([], [], ["site 1.1", "api 2.0"])
+        self.assertEqual(dits, ["🚀 En production : api 2.0"])
+
+
 class Releve(Etat):
     def pretes(self, *prs):
         return decider.pretes(prs, decider.taches())
 
     def test_les_pr_pretes_avec_leur_tache_et_leur_titre(self):
         self.assertEqual(self.pretes(pr(**VERTE), pr(**{**VERTE, "isDraft": True, "isCrossRepository": True}), pr(**{**VERTE, "state": "CLOSED"})),
-                         [{"numero": 7, "tache": "tri", "titre": "Trier la liste", "url": VERTE["url"], "sha": TETE, "finie": 1_767_600_000, "a_faire": [rendu.CONSEIL]}])  # fmt: skip
+                         [{"numero": 7, "tache": "tri", "titre": "Trier la liste", "url": VERTE["url"], "sha": TETE, "finie": 1_767_600_000, "a_faire": [rendu.CONSEIL], "reserves": ["pas relue", "pas essayée"]}])  # fmt: skip
         commun.ecrire_json(f"{reglages.REGISTRE}/tri.json", {"titre": "Le tri"})
         self.assertEqual(self.pretes(pr(**VERTE))[0]["titre"], "Le tri")
         self.assertIsNone(self.pretes(pr(**VERTE, isCrossRepository=True))[0]["tache"])  # la branche d'un fork porte parfois le nom d'une des nôtres

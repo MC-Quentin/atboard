@@ -227,7 +227,8 @@ ESSAIS = ("Pendant le travail, ne lance que les tests de ce que tu touches ; la 
 def _noter():
     """La fiche de la tâche (contexte/) : la seule façon que ses décisions passent à un autre agent, sans payer personne pour les résumer."""
     return (f"Au fil du travail, note en une phrase ce qu'il faudrait savoir pour prendre ta suite : {commande()} noter <genre> \"<phrase>\" "
-            f"(decision, contrainte, probleme, verifie, reste, question, ref) ; un test qui compte : {commande()} noter --test <commande>. ")  # fmt: skip
+            f"(decision, contrainte, probleme, verifie, reste, question, ref) ; un test qui compte : {commande()} noter --test <commande>. "
+            f"Une question qui t'arrête : pose-la avec ton outil de question si tu en as un, sinon {commande()} demander \"<question>\", puis finis ton tour. ")  # fmt: skip
 
 
 def _lab():

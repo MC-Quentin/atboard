@@ -1,7 +1,7 @@
 """Les livraisons telles que la page les montre : une carte par opération, avec ce qui part, ses contrôles, son accord, et ce qui l'arrête."""
 
-from atboard.livraison import registre
-from atboard.pr import decider
+from atboard.livraison import controles, registre
+from atboard.pr import decider, github
 from atboard.socle import depot, modules
 
 PASSEES = 4  # finies : les dernières seulement, le registre garde les autres (`atboard livraison liste`)
@@ -50,20 +50,21 @@ def depassee(op, etat):
     return None
 
 
-def _montrer(op, etat, demandent):
+def _montrer(op, etat, demandent, prs):
     op = {**op, "composants": effectifs(op, etat)}
     vu, suite = etat_vu(op, demandent), op.get("suite") or {}
     composants = [{"nom": nom, **{k: c.get(k) for k in ("etat", "version", "message", "livre", "retour", "intacte", "t")}} for nom, c in op["composants"].items()]
-    prets = registre.attendent_l_accord(op)
+    prets, perdue = registre.attendent_l_accord(op), depassee(op, etat) if vu in (*registre.ATTENDENT, registre.PARTIELLE) else None
     return {"id": op["id"], "commit": op["commit"], "etat": vu, "composants": composants, "part": op["part"], "tout": op["tout"], "controles": op["controles"], "accord": op["accord"],
+            "verifications": controles.de(op, prs, vu, perdue),
             "cree": op["cree"], "maj": op["maj"], "tache": None if op.get("rangee") else suite.get("tache"), "dit": suite.get("erreur") or suite.get("dit") or "", "refus": bool(suite.get("erreur")),
             "reste": op.get("reste"), "prets": prets, "a_basculer": bool(prets and suite.get("module") and modules.basculeur()),
-            "depassee": depassee(op, etat) if vu in (*registre.ATTENDENT, registre.PARTIELLE) else None}  # fmt: skip
+            "depassee": perdue}  # fmt: skip
 
 
 def montrer(etat):
     """Les opérations, la plus récente d'abord : celles qui attendent quelque chose, puis les dernières finies."""
-    ops, demandent = registre.toutes(), demandees()
+    ops, demandent, prs = registre.toutes(), demandees(), github.github_prs()
     ouvertes = [op for op in ops if registre.etat_de(op) in (*registre.ATTENDENT, registre.PARTIELLE) or op.get("reste")]
     finies = [op for op in ops if op not in ouvertes and registre.etat_de(op) != registre.ABANDONNEE]
-    return [_montrer(op, etat, demandent) for op in (*ouvertes, *finies[:PASSEES])]
+    return [_montrer(op, etat, demandent, prs) for op in (*ouvertes, *finies[:PASSEES])]

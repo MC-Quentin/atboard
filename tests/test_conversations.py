@@ -154,6 +154,7 @@ class PointsConfies(Faux):
         self.agent("Je m'y mets.", il_y_a=500)
         self.entree("attachment", il_y_a=400, attachment={"type": "queued_command", "origin": HUMAIN, "prompt": "Et pense au README."})  # pendant le tour
         self.assertEqual(self.autre(), 900)
+        self.assertEqual(round(time.time() - demandes.derniere_parole(CHEMIN)), 400)  # mais il a parlé, lui
         self.moi("Autre chose : change la couleur.", il_y_a=60, origin=HUMAIN)
         self.assertEqual(self.autre(), 60)
 

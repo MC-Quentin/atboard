@@ -221,7 +221,7 @@ CE QUE TU FAIS
 1. Lis comment ce projet se met en production (sa documentation, ses scripts). Si ce n'est écrit nulle part, demande-le : n'invente pas.
 2. Prends ce commit dans ton worktree (`git fetch origin`, puis `git checkout --detach {commit}`), lance les vérifications du projet sur lui, prépare tout ce qui ne touche pas à la production : construction, notes, retour en arrière.
 3. Juste avant la bascule, lance `{nom} livraison verifier {commit}`. S'il refuse, arrête-toi et dis pourquoi : la mise à jour est à préparer de nouveau depuis la page.
-4. DEMANDE l'accord du propriétaire : ce qui part, ce qui reste, les risques élevés, ce que la bascule va faire. Avoir lancé cette tâche n'est PAS cet accord.
+4. DEMANDE l'accord du propriétaire : `{noter} accord --message "<ce que la bascule va faire>" --controle "<nom>=ok"` (un par vérification du point 2, « =echec: … » si elle échoue) ; c'est ce qui affiche la demande, pas une phrase de ta réponse. Puis dis-lui ce qui part, ce qui reste, les risques élevés, et finis ton tour. Avoir lancé cette tâche n'est PAS cet accord.
 5. L'accord reçu, relance la vérification du point 3 avant d'agir : si elle refuse, l'accord ne vaut plus. Sinon note le départ : `{noter} en-cours --accord "propriétaire"`.
 6. Après la bascule, vérifie que la production répond, puis note le résultat de CHAQUE composant, tel qu'il est ; c'est ce que la page montre :
    - livré : `{noter} reussie --composant {siens[0]} --version <version> --controle "<nom>=ok"` (`--livre <commit>` si un autre commit est parti)

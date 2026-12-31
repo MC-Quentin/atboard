@@ -68,6 +68,13 @@ def with_checks(prs, checks):
     return [{**pr, **known.get((pr["number"], pr["headRefOid"]), {})} if pr["state"] == "OPEN" else pr for pr in prs]
 
 
+def avec_leur_ci(prs):
+    """Ces PR closes, avec les contrôles de leur dernière version : une seule demande pour les soixante dernières fusionnées, de temps en temps."""
+    closes = cache.cached("ci-closes", 600, lambda: gh_prs("merged", 60, "number,headRefOid,statusCheckRollup")) or []
+    known = {(c["number"], c["headRefOid"]): c for c in closes}
+    return [{**pr, **known.get((pr["number"], pr["headRefOid"]), {})} for pr in prs]
+
+
 def pr_files(oid):
     """Les fichiers que la PR change par rapport à main, ou None si on ne peut pas le dire."""
 

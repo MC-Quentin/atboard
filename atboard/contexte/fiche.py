@@ -5,7 +5,10 @@ l'a constaté : un test que l'outil a lancé lui-même (`atboard noter --test`),
 page. Le reste de ce qui est vérifié, l'outil le constate au moment de le dire (constats.py). C'est un repère honnête, pas une barrière :
 un agent qui travaille en root peut toujours écrire dans un fichier.
 
-    {"points": [{id, genre, texte, t, par, maj?, regle?: {t, par}, verifie?: {par, t, commit?, code?, modifie?}}], "vu": t, "fin"?: …}"""
+Une question marquée `demande` est posée au propriétaire (`atboard demander`) : la page et Discord la montrent jusqu'à sa réponse
+(pr/decider.py, qui la lit ici) ; les autres sont pour qui prendrait la suite.
+
+    {"points": [{id, genre, texte, t, par, maj?, demande?, regle?: {t, par}, verifie?: {par, t, commit?, code?, modifie?}}], "vu": t, "fin"?: …}"""
 
 import re
 import time
@@ -108,6 +111,25 @@ def regler(nom, ident, par):
         return point
 
     return changer(nom, geste)
+
+
+def _clore_les_demandes(fiche, avant, par):
+    for p in ouverts(fiche, "question"):
+        if p.get("demande") and p["t"] < avant:
+            p["regle"] = {"t": time.time(), "par": par}
+
+
+def demander(nom, texte, par):
+    """La question que l'agent pose au propriétaire, une à la fois : la nouvelle remplace la précédente."""
+    texte = _texte(texte)
+    changer(nom, lambda fiche: _clore_les_demandes(fiche, float("inf"), par))
+    return ajouter(nom, "question", texte, par, demande=True)
+
+
+def repondues(nom, parole):
+    """Le propriétaire a parlé à cette heure-là : ce qui lui était demandé avant a sa réponse, dans la conversation."""
+    if any(p.get("demande") and p["t"] < parole for p in ouverts(lire(nom), "question")):
+        changer(nom, lambda fiche: _clore_les_demandes(fiche, parole, "reponse"))
 
 
 def corriger(nom, ident, texte):

@@ -22,7 +22,7 @@ def clore(nom, chemin, branche, pr=None):
         declare = commun.lire_json(f"{reglages.REGISTRE}/{nom}.json")
         titre = declare.get("titre") or conversations.titrer(declare.get("consigne"))[0] or nom.replace("-", " ")
         fin = {"t": time.time(), "titre": titre, "branche": branche, "compte": (conversations.journal(chemin) or [declare.get("compte")])[0], "pr": pr and pr["number"],
-               "commit": (declare.get("posee") or {}).get("commit"), "constats": constats.de(pr)}  # fmt: skip
+               "commit": (declare.get("posee") or {}).get("commit"), "constats": constats.de(pr), "controles": constats.controles(pr, nom), "tete": pr and pr.get("headRefOid")}  # fmt: skip
         fiche.changer(nom, lambda f: f.update(fin=fin))
     except Exception as exc:  # noqa: BLE001  le motif peut citer la conversation : son type suffit
         commun.dire(f"contexte de {nom} pas gardé : {type(exc).__name__}")
@@ -55,6 +55,13 @@ def lister():
     """[{nom, titre, t, compte, pr, commit}] des tâches finies, la dernière d'abord."""
     vues = [(nom, _fin(nom)) for nom in depot.sans_worktree(reglages.CONTEXTES, reglages.WT_RACINES)] if reglages.CONTEXTES else []
     return sorted(({"nom": nom, **{k: fin.get(k) for k in ("titre", "t", "compte", "pr", "commit")}} for nom, fin in vues if fin), key=lambda x: -x["t"])
+
+
+def controles(pr):
+    """Les contrôles de cette PR, tels qu'ils étaient quand sa tâche s'est finie, si elle n'a pas changé depuis ; None : pas gardés. GitHub ne redit
+    pas la CI d'une PR close."""
+    fins = [_fin(x["nom"]) or {} for x in lister() if x["pr"] == pr["number"]]
+    return next((fin["controles"] for fin in fins if fin.get("controles") and fin.get("tete") == pr.get("headRefOid")), None)
 
 
 def menage():

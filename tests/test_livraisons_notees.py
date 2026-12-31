@@ -13,6 +13,7 @@ import time
 import unittest
 from unittest import mock
 
+from atboard.discord import niveaux
 from atboard.livraison import croiser, registre
 from atboard.pr import decider, questions
 from atboard.socle import commun, modules, reglages
@@ -28,7 +29,7 @@ class Registre(test_livraison.Projet):
     def setUp(self):
         super().setUp()
         self.dits = []
-        for objet, nom, valeur in ((commun, "dire", self.dits.append), (registre.niveaux, "signaler", lambda *a, **k: self.dits.append(a[1]))):
+        for objet, nom, valeur in ((commun, "dire", self.dits.append), (niveaux, "signaler", lambda *a, **k: self.dits.append(a[1]))):
             p = mock.patch.object(objet, nom, valeur)
             p.start()
             self.addCleanup(p.stop)
@@ -62,7 +63,7 @@ class Registre(test_livraison.Projet):
         self.assertEqual(self.etats(), ("partielle", {"api": ECHOUEE, "site": REUSSIE}))
         self.assertEqual((op["accord"]["par"], op["accord"]["temoin"], [(c["nom"], c["ok"]) for c in op["controles"]]), ("propriétaire", "declare", [("tests", True), ("santé", False)]))
         self.assertEqual(self.dernieres(), {"site": (self.direct, "1.1.0", False), "api": (None, "", True)})  # échouée en route : ce qui tourne n'est pas sûr
-        self.assertEqual(self.dits, ["⚠ Livraison échouée : api, port occupé"])
+        self.assertEqual(self.dits, ["✅ Livraison réussie : site 1.1.0 (#1) ; réserves : pas relue, pas essayée, production seulement déclarée", "⚠ Livraison échouée : api, port occupé"])
         self.refuse("aucun accord", self.direct, EN_COURS, ["api"])  # un nouvel essai demande un nouvel accord
         registre.noter(self.direct, EN_COURS, ["api"], accord="propriétaire")
         registre.noter(self.direct, REUSSIE, ["api"], version="1.1.0", livre=self.trois)

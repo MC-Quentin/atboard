@@ -112,7 +112,7 @@ class AEssayer(Fini):
         with mock.patch.object(decider.time, "time", lambda: 1000):
             (element,) = decider.retenir(prs=[essai])
         self.assertEqual((element["genre"], element["pr"], element["depuis"]), ("essai", 7, 1000))
-        self.assertEqual(set(element), {"genre", "tache", "titre", "pr", "depuis", "lien", "conseil"})
+        self.assertEqual(set(element), {"genre", "tache", "titre", "pr", "depuis", "lien", "conseil", "reserves"})
         self.assertEqual([(p["essai"], p["a_faire"]) for p in decider.attentes()["prs"]], [(True, [])])
         with mock.patch.object(decider.time, "time", lambda: 2000):
             self.assertEqual([e["depuis"] for e in decider.retenir(prs=[essai])], [1000])  # le même : depuis la première fois
@@ -137,8 +137,8 @@ class SurDiscord(AvecFaux):
         self.tour(vue(), attend=False)
         self.assertEqual((self.textes(), self.sonnent()), (["**#7 · Trier**\nBrouillon"], []))
         self.tour(vue())
-        self.assertEqual(self.textes()[0], "**#7 · Trier**\nÀ essayer\n**À toi** : l'essayer, puis la valider, ou dire ce qui manque")
-        self.assertEqual(self.sonnent(), ["À toi : #7 « Trier » est à essayer"])
+        self.assertEqual(self.textes()[0], "**#7 · Trier**\nÀ essayer\n**À toi** : l'essayer, puis la valider, ou dire ce qui manque\nRéserves : pas relue")
+        self.assertEqual(self.sonnent(), ["À toi : #7 « Trier » est à essayer ; réserves : pas relue"])
         messages = list(self.faux.messages)
         self.tour(vue())
         self.assertEqual(list(self.faux.messages), messages)
@@ -148,12 +148,12 @@ class SurDiscord(AvecFaux):
         self.tour(vue(headRefOid=SUITE), attend=False)  # il repousse : sans bruit tant qu'il n'a pas fini
         self.assertEqual(self.sonnent(), [])
         self.tour(vue(headRefOid=SUITE))
-        self.assertEqual(self.sonnent(), ["À toi : #7 « Trier » est à essayer"])
+        self.assertEqual(self.sonnent(), ["À toi : #7 « Trier » est à essayer ; réserves : pas relue"])
         prete = vue(headRefOid=SUITE, isDraft=False, statusCheckRollup=VERTE["statusCheckRollup"])
         self.tour(prete, attend=False)  # validée : sa CI passe
         self.assertEqual(self.sonnent(), [])
         self.tour(prete)
-        self.assertEqual(self.sonnent(), ["À toi : #7 « Trier » est prête à décider"])
+        self.assertEqual(self.sonnent(), ["À toi : #7 « Trier » est prête à décider ; réserves : pas relue, pas essayée"])
 
     def test_sans_controle_sa_ligne_ne_dit_pas_que_la_ci_a_reussi(self):
         """Un projet sans CI, une PR prête où l'agent travaille encore (relecture, R10)."""
@@ -172,7 +172,7 @@ class SurDiscord(AvecFaux):
         self.tour(vue)  # au tour suivant, il n'est plus d'avant : la même version ne sonne pas pour autant
         self.assertEqual(self.sonnent(), [])
         self.tour({**vue, "headRefOid": SUITE})
-        self.assertEqual(self.sonnent(), ["À toi : #7 « Trier » est à essayer"])
+        self.assertEqual(self.sonnent(), ["À toi : #7 « Trier » est à essayer ; réserves : pas relue"])
 
 
 class Geste(Fini):

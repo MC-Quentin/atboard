@@ -83,9 +83,13 @@ mention, dans un titre de PR ou une question, ne notifie personne.
 
 | Niveau | Ce que ça fait | Au départ |
 |---|---|---|
-| `maintenant` | un message qui te mentionne : le téléphone sonne | PR à essayer, ou prête à décider ; question ou autorisation demandée par un agent ; tâche qui passe un seuil de dépense |
-| `point` | rien sur le moment, une ligne dans le prochain point, regroupée par sorte | PR fusionnée ou fermée, relecture rendue, livraison |
+| `maintenant` | un message qui te mentionne : le téléphone sonne | PR à essayer, ou prête à décider ; question ou autorisation demandée par un agent ; livraison prête, qui attend ton accord ; tâche qui passe un seuil de dépense |
+| `point` | rien sur le moment, une ligne dans le prochain point, regroupée par sorte | PR fusionnée ou fermée, relecture rendue, livraison réussie, échouée ou revenue en arrière |
 | `jamais` | rien : cela se lit dans la page et sur la ligne de la PR | tâche lancée ou reprise, PR ouverte, CI |
+
+Ce qui attend ta décision dit ce que personne n'a vérifié : « réserves : pas relue, pas essayée » (`../pr/controles.py`). « Relecture ✓ » ne s'écrit que
+si la relecture porte sur cette version, sans rien de grave encore ouvert ; d'une relecture faite hors de l'outil, seule l'étiquette de la PR
+le dit. L'accord d'une livraison se donne toujours dans la page.
 
 Chaque genre se règle : [docs/reglages.md](../../docs/reglages.md). Les alertes de l'outil (salon `alertes`) partent toujours.
 
@@ -104,10 +108,11 @@ t'attend, et deux boutons, la page et la PR. Fusionnée ou fermée, il tient sur
 ## La question d'un agent (`questions.py`)
 
 Le message porte la question entière, ses réponses possibles et le lien vers la conversation. Il part dix secondes après une question à
-choix ou une autorisation, cinq minutes après une question en clair au bout d'un message. Si elle attend encore une heure après, un
+choix, une autorisation ou une question posée par `atboard demander`, cinq minutes après une question en clair au bout d'un message. Si elle attend encore une heure après, un
 rappel, un seul ; puis elle est en tête des deux points, avec depuis combien de temps. Répondue, où que ce soit, ses messages s'effacent.
 
-- Une question à choix ou une autorisation ne vient que de Claude Code. Un autre agent pose la sienne en clair, au bout de son message.
+- Une question à choix ou une autorisation ne vient que de Claude Code. Un autre agent pose la sienne par `atboard demander`, à défaut en clair
+  au bout de son message.
 - Le silence n'est jamais une réponse. Quand la question parle de production, le message le dit.
 - D'une autorisation, il ne dit que l'outil demandé : une commande peut porter un secret, elle se lit dans la page.
 - **Le texte d'une question part donc chez Discord.** Si tes agents peuvent y écrire ce qui ne doit pas sortir de ta machine, règle

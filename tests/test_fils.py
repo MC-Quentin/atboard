@@ -41,8 +41,8 @@ class Lignes(AvecFaux):
         self.assertEqual((self.verbes(), self.textes()), (["PATCH"], ["**#7 · Trier la liste**\nCI en cours"]))
         self.tour(self.vue(), pretes=[7])  # à lui : la ligne le dit, et un message à part sonne
         self.assertEqual(self.verbes(), ["PATCH", "POST"])
-        self.assertEqual(self.textes()[0], "**#7 · Trier la liste**\nPrête à décider\n**À toi** : la fusionner, ou dire ce qui manque ; aperçu conseillé")
-        self.assertEqual(self.sonnent(), ["À toi : #7 « Trier la liste » est prête à décider, aperçu conseillé"])
+        self.assertEqual(self.textes()[0], "**#7 · Trier la liste**\nPrête à décider\n**À toi** : la fusionner, ou dire ce qui manque ; aperçu conseillé\nRéserves : pas relue, pas essayée")
+        self.assertEqual(self.sonnent(), ["À toi : #7 « Trier la liste » est prête à décider, aperçu conseillé ; réserves : pas relue, pas essayée"])
         self.tour(self.vue(), pretes=[7])
         self.assertEqual(self.verbes(), [])
         self.tour(self.vue(state="MERGED"))  # décidée : une ligne, et plus rien qui sonne
@@ -211,7 +211,7 @@ class PremierTour(AvecFaux):
         self.assertEqual(self.faux.appels, [])
         neuve = pr(number=31, title="t", headRefName="b", url="https://example.org/pull/31")
         annoncer.accorder([neuve, {**vues[1], "headRefOid": SUITE}], [{**fiches[1], "sha": SUITE}], [])  # une PR neuve ; une version neuve d'une ancienne
-        self.assertEqual((len(self.faux.messages), self.sonnent()), (2, ["À toi : #2 « T » est prête à décider"]))
+        self.assertEqual((len(self.faux.messages), self.sonnent()), (2, ["À toi : #2 « T » est prête à décider ; réserves : pas relue, pas essayée"]))
         self.assertNotEqual(SUITE, TETE)
 
 

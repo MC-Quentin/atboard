@@ -7,6 +7,7 @@ La page montre exactement ce texte avant de changer d'agent (versions/contexte.p
 import os
 import subprocess
 
+from atboard import conversations
 from atboard.contexte import fiche
 from atboard.socle import commun, depot, reglages
 
@@ -37,6 +38,7 @@ def _git(chemin, branche):
 
 def preparer(nom, chemin, branche, echanges, constats=()):
     """Les blocs de la passation, prêts à suivre la ligne qui dit la tâche ; `echanges` : conversations.recit, déjà dans le sien."""
+    fiche.repondues(nom, conversations.derniere_parole(chemin))  # une question qui a sa réponse n'attend plus
     dite = fiche.en_texte(nom, constats, tete(chemin))
     try:
         git = fiche.net(_git(chemin, branche))

@@ -4,6 +4,7 @@
     situation(chemin, vivante, veille)   la même chose, pour une tâche que l'outil a pu mettre en veille
     lire(chemin, vivante, limite)    la même chose que resume, et les messages
     autre_demande(chemin)            quand le propriétaire a demandé autre chose que des points à corriger
+    derniere_parole(chemin)          quand il a parlé pour la dernière fois, message ou réponse
     envoyer(nom, message)            écrit dans la session vivante (tmux caché) ; None, ou l'erreur
     regler(nom, modele, effort)      change le modèle et la réflexion de la session vivante ; None, ou l'erreur
     commandes(chemin), commande_de(chemin, texte), commander(nom, commande)   ce qui se lance par « /nom », et le lancer
@@ -29,7 +30,7 @@ dedans, chaque fichier lit seul.
 
 from atboard.conversations import attentes, brouillons, contenu, copie, restes
 from atboard.conversations.arret import interrompre
-from atboard.conversations.demandes import autre_demande
+from atboard.conversations.demandes import autre_demande, derniere_parole
 from atboard.conversations.etat import actions, lire, lire_sous_agent, resume, situation
 from atboard.conversations.fermeture import endormir, fermer, mettre_en_veille
 from atboard.conversations.jointes import (
@@ -43,7 +44,7 @@ from atboard.conversations.session import commander, envoyer, joignable, libre, 
 from atboard.conversations.skills import commande_de, commandes
 
 __all__ = [
-    "BROUILLON", "OCTETS_FICHIER", "actions", "attentes", "autre_demande", "avec_jointes", "brouillons", "chemins_joints", "commande_de", "commander", "commandes", "contenu", "copie", "effacer_jointes", "endormir", "envoyer",
+    "BROUILLON", "OCTETS_FICHIER", "actions", "attentes", "autre_demande", "avec_jointes", "brouillons", "chemins_joints", "commande_de", "commander", "commandes", "contenu", "copie", "derniere_parole", "effacer_jointes", "endormir", "envoyer",
     "extrait_pr", "fermer", "interrompre", "joignable", "joindre", "joindre_fichier", "journal", "libre", "lire", "lire_sous_agent", "menage_jointes", "mettre_en_veille", "oublier_brouillon",
     "ouvrir_jointe", "presenter", "propre", "rapatrier", "recit", "regler", "restes", "resume", "situation", "titrer",
 ]  # fmt: skip
