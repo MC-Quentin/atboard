@@ -99,7 +99,8 @@ exports.donnees = () => ({
 
 // Ce qu'un module du projet peut ajouter aux données : les versions annoncées, et ce qui est parti en production.
 exports.ajouts = () => ({ jalons: { [sha('m8')]: ['v1.4.1'], [sha('m3')]: ['v1.4.0'] },
-  livraisons: [{ composant: 'site', version: '1.4.1', sha: sha('m10'), date: T - 86400 }, { composant: 'site', version: '1.4.0', sha: sha('m4'), date: T - 3 * 86400 }, { composant: 'api', version: '2.0.3', sha: sha('m10'), date: T - 86400 }] });
+  // La 1.4.0 y est deux fois : revenue en arrière, elle est repartie en production. L'historique ne la dit qu'une.
+  livraisons: [{ composant: 'site', version: '1.4.0', sha: sha('m4'), date: T - 4 * 86400 }, { composant: 'site', version: '1.4.1', sha: sha('m10'), date: T - 86400 }, { composant: 'site', version: '1.4.0', sha: sha('m4'), date: T - 3 * 86400 }, { composant: 'api', version: '2.0.3', sha: sha('m10'), date: T - 86400 }] });
 
 // Avec ce que chaque compte a dépensé, ses limites, et une branche de Codex : ce que montrent les cartes et les carrés du bandeau.
 exports.comptes = () => {

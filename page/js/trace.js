@@ -120,7 +120,8 @@ function computeTraits() {
   const traits = new Map(), seen = new Set();
   const at = (sha) => { if (!traits.has(sha)) traits.set(sha, { prod: [], versions: [] }); return traits.get(sha); };
   for (const x of [...(D.livraisons || [])].sort((a, b) => !!b.retenue - !!a.retenue || b.date - a.date)) { // `retenue` : le projet et le registre d'Atboard, croisés
-    at(x.sha).prod.push({ texte: `${x.composant} ${x.version}`, date: x.date, service: !seen.has(x.composant) });
+    const { prod } = at(x.sha), texte = `${x.composant} ${x.version}`;
+    if (!prod.some((y) => y.texte === texte)) prod.push({ texte, date: x.date, service: !seen.has(x.composant) }); // revenue en arrière : la même version, livrée deux fois
     seen.add(x.composant);
   }
   for (const [sha, list] of Object.entries(D.jalons || {})) {
