@@ -11,6 +11,7 @@ import { D } from './etat.js';
 import { refreshFiche } from './fiche.js';
 import { merging } from './fusion.js';
 import { ICON } from './icones.js';
+import { toucheHtml } from './impact.js';
 import { livraisonChip, livraisonDite } from './livraison.js';
 import { renderMiseAJour } from './miseajour.js';
 import { reelTexte } from './modele.js';
@@ -202,7 +203,7 @@ function renderBranches() {
       <div class="meta">${branchMeta(b)}</div>
       ${descOf(b) ? `<div class="desc">${esc(descOf(b))}</div>` : ''}
       ${branchChips(b) ? `<div class="chips">${branchChips(b)}</div>` : ''}
-      ${stepsHtml(b)}${bilanHtml(b)}${voitHtml(b.pr)}
+      ${stepsHtml(b)}${bilanHtml(b)}${voitHtml(b.pr)}${toucheHtml(b)}
       ${seuilCarte(b)}${demandeHtml(b)}
       <div class="actions">${cardActions(b)}</div></div>`;
   }

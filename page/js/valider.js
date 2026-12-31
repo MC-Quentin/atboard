@@ -5,6 +5,7 @@ import { apercuConseille, blockingOf, branchByName, CONSEIL, essayable, openOf }
 import { branchMeta } from './cartes.js';
 import { closeSheet, openBranch, openSheet } from './fiche.js';
 import { ICON } from './icones.js';
+import { toucheHtml } from './impact.js';
 import { APERCU, BRANCHE } from './reglages.js';
 import { post, schedule } from './reseau.js';
 import { parseSubj, plural } from './textes.js';
@@ -32,7 +33,7 @@ export function ouvrirValider(nom, tete) {
       ${APERCU && (need.hors || []).length ? ligne("Hors de l'aperçu", need.hors.join(', '), 'wait') : ''}
       ${ligne('Relecture', left ? `${plural(left, 'bloquant')} à corriger` : !r ? 'non demandée' : r.a_jour ? '✓' : 'version précédente', left ? 'wait' : r && r.a_jour ? 'ok' : 'muted')}
       ${p.conflit ? ligne(`Conflit avec ${BRANCHE}`, "à régler par l'agent, avant sa CI", 'wait') : ''}
-    </ul>
+    </ul>${toucheHtml(b, 'validation')}
     <div class="msg">Cette version passe en prête : ${suiteCi(p)}. Il te restera à fusionner.</div>
     ${conseil ? `<div class="msg">${CONSEIL}.</div>` : ''}
     <div class="actions">${conseil ? voirHtml(b.tete, '', 'Voir') : ''}<button class="btn ${conseil ? 'sec' : ''}" id="v-go" data-pr="${num(p.numero)}" data-tete="${esc(tete)}" data-ensuite="${esc(suiteCi(p))}">${ICON.check}Valider</button></div>`);
