@@ -1,12 +1,13 @@
 """Ce que montre la carte d'une branche : sa PR, sa tâche, sa conversation ; et l'occupation des comptes."""
 
+import time
 
 from atboard import conversations
 from atboard.captures import images
 from atboard.contexte import constats
 from atboard.jetons import releve
 from atboard.pr import decider, regles, validation
-from atboard.relecture import points
+from atboard.relecture import conseil, points
 from atboard.seuils import regle
 from atboard.socle import commun, connecteurs, depot, reglages, systeme
 from atboard.socle import comptes as socle_comptes
@@ -56,10 +57,10 @@ def agents_info(procs, codex_busy):
                      "serveur": systeme.peuple(reglages.RC_UNITE.format(acc))} for acc, cap in reglages.RC_CAPACITY.items()}  # fmt: skip
     for acc in socle_comptes.autres():
         comptes[acc] = {"sessions": sum(1 for _, a in in_tasks if a == acc), "occupe": codex_busy and acc == connecteurs.CODEX}
-    consommes = releve.lire().get("comptes", {})
+    resume, lus = releve.lire(), quotas.quotas()
     for acc, compte in comptes.items():
-        compte["conso"] = consommes.get(acc)
-    return {"comptes": comptes, "quotas": quotas.quotas()}
+        compte["conso"] = resume.get("comptes", {}).get(acc)
+    return {"comptes": comptes, "quotas": lus, "propositions": quotas.propositions(lus, resume)}
 
 
 def _taches():
@@ -101,21 +102,27 @@ def compte_de(name, pr, task):
     return "codex" if reglages.CODEX_ACTIF and (name.startswith("codex/") or "codex" in author.lower()) else None
 
 
+def relecteur_conseille(name, pr, task, compte):
+    """À qui confier de préférence la relecture de cette PR : ceux qui y ont travaillé sont ceux de sa tâche, finie ou non (relecture/conseil.py)."""
+    vues = task["jetons"] if task else releve.de_pr(releve.lire(), name, time.time())
+    return conseil.conseiller([compte, *(x["compte"] for x in (vues or {}).get("lignes") or [])], quotas.quotas())
+
+
 def worktree_info(procs):
-    """{branche: {nom, compte, session, conversation, jetons}} des worktrees de tâche. `detachee` : le commit d'un HEAD détaché, et `seuls`,
+    """{branche: {nom, compte, session, conversation, jetons, quota}} des worktrees de tâche. `detachee` : le commit d'un HEAD détaché, et `seuls`,
     combien de ses commits ne sont ni sur sa branche, ni sur GitHub."""
-    out, resume = {}, releve.lire()
+    out, resume, lus = {}, releve.lire(), quotas.quotas()
     for wt in _taches():
         name, path, branch = wt["nom"], wt["chemin"], wt["branche"]
         reg = registre.reg_read(name)
         alive = systeme.session_alive(path, procs)
         titre, description = named(name, path, reg)
-        jetons = releve.de_tache(resume, name)
+        jetons, conversation = releve.de_tache(resume, name), conversation_of(name, path, alive, reg.get("veille"))
         out[branch] = {"nom": name, "titre": titre, "nommee": bool(reg.get("titre")), "description": description, "jetons": jetons, "seuil": regle.situation(name, jetons),
                        "cree": commun.epoch(reg.get("cree")) or (jetons or {}).get("debut"),
                        "compte": reg.get("compte"), "session": alive, "rejointe": (reg.get("rejointe") or {}).get("numero"),
                        "posee": (reg.get("posee") or {}).get("tete"),
-                       "conversation": conversation_of(name, path, alive, reg.get("veille")),
+                       "conversation": conversation, "quota": quotas.d_une_tache(lus, conversation, reg.get("compte")),
                        "captures": images.presenter(name), **({"detachee": wt["detachee"], "seuls": worktrees.hors_branche(wt)} if wt["detachee"] else {}),
                        **({"livraison": {}} if reg.get("livraison") else {})}  # fmt: skip
     return out

@@ -172,6 +172,8 @@ def build_data():
             "non_poussee": bool(a_pousser and pushed), "a_pousser": a_pousser, "a_decider": a_decider, "a_essayer": essai,
             "pr": summary, "tache": wts.get(name), "compte": cartes.compte_de(name, pr, wts.get(name)),
         }  # fmt: skip
+        if summary and summary["etat"] == "OPEN":
+            summary["relecteur_conseille"] = cartes.relecteur_conseille(name, pr, wts.get(name), item["compte"])
         modules.appeler("carte", item, name, wts.get(name))
         branches.append(item)
         if ahead > 0 and kind in ("active", "dormante", "livraison", "fermee"):
