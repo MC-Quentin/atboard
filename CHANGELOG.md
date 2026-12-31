@@ -27,6 +27,10 @@ l'étiquette `vX.Y.Z` que pose la publication d'une version ; le fichier `VERSIO
   portent un nom habituel (`docs`, `memory`, `notes`…) sont pris d'eux-mêmes, et se changent dans « Réglages », « Projets ».
 - Avec `[outil] automatique = true`, une version publiée s'installe en une minute environ, au lieu d'un quart d'heure, et tout de suite là où
   elle est publiée. Plusieurs installations d'une même machine se mettent à jour l'une après l'autre.
+- « Publier » attend aussi des tests qui n'ont pas encore commencé : juste après une fusion, avant que GitHub ait créé le moindre contrôle, `main`
+  passait pour vérifiée. Un contrôle sauté compte toujours pour vert.
+- La CI du dépôt joue sa suite une fois, sous Python 3.11, en trois parts à la fois ; et `main` ne rejoue plus ce qu'une PR vient de faire passer à
+  l'identique. Un correctif se livre en un commit, sans PR ([CONTRIBUTING.md](CONTRIBUTING.md)).
 
 ## 0.7.0 — 2026-12-27
 

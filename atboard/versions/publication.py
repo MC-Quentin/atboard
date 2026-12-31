@@ -13,13 +13,16 @@ import time
 
 from atboard.livraison import contenu
 from atboard.outil import nouveaute
+from atboard.pr import regles
 from atboard.relecture import passe
 from atboard.socle import depot, reglages
 from atboard.versions import automatique, gardees
 
 NIVEAUX = ("corrective", "classique", "principale")
 GARDE, TESTS = 300, 30  # s entre deux demandes à GitHub ; tant que les tests de main tournent
+NAITRE = 120  # s laissées à GitHub pour créer le contrôle attendu sur un commit neuf ; au-delà, la CI du projet ne passe pas sur main
 _vu = {"a": None, "dit": None}
+_neuf = {"commit": None, "a": 0.0}  # le dernier commit vu sans ce contrôle, et depuis quand
 
 
 def suivante(numero, niveau):
@@ -28,12 +31,26 @@ def suivante(numero, niveau):
 
 
 def _tests(ou, commit):
-    """Les contrôles GitHub de ce commit : « verts » (ou aucun), « en_cours », « echec » ; None si GitHub ne répond pas."""
-    lus = depot.gh("api", f"repos/{ou}/commits/{commit}/check-runs?per_page=100", "--jq", "[.check_runs[] | {status, conclusion}]")
+    """Les contrôles GitHub de ce commit : « verts » (ou aucun), « en_cours », « echec » ; None si GitHub ne répond pas.
+
+    Un contrôle sauté est vert : la CI n'a pas rejoué ce qu'elle venait de vérifier. Un contrôle pas encore né ne se voit pas : c'est le passage
+    de son workflow qui le dit, ou, avant lui, le contrôle que le projet attend (`[pr] ci_requise`), laissé absent un court moment."""
+    lus = depot.gh("api", f"repos/{ou}/commits/{commit}/check-runs?per_page=100", "--jq", "[.check_runs[] | {name, status, conclusion}]")
     if not isinstance(lus, list):
         return None
     finis = [x.get("conclusion") for x in lus if x.get("status") == "completed"]
-    return "echec" if set(finis) - {"success", "neutral", "skipped"} else "en_cours" if len(finis) < len(lus) else "verts"
+    if set(finis) - {"success", "neutral", "skipped"}:
+        return "echec"
+    if len(finis) < len(lus):
+        return "en_cours"
+    passages = depot.gh("api", f"repos/{ou}/actions/runs?head_sha={commit}&per_page=100", "--jq", "[.workflow_runs[] | {status}]")
+    if any(x.get("status") != "completed" for x in passages or ()):  # None : ce compte ne lit pas les passages, les contrôles suffisent
+        return "en_cours"
+    if set(regles.attendus()) <= {x.get("name") for x in lus}:
+        return "verts"
+    if _neuf["commit"] != commit:
+        _neuf.update(commit=commit, a=time.monotonic())
+    return "en_cours" if time.monotonic() < _neuf["a"] + NAITRE else "verts"
 
 
 def _attend():

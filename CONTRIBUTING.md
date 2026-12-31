@@ -16,9 +16,16 @@ Node pour les jouer. Aucun test ne touche à la machine : ni systemd, ni nginx, 
 python3 -m unittest tests.test_exemple
 ```
 
-Pendant le travail, lance le fichier de ce que tu touches ; la suite entière, une fois, avant de rendre la PR prête. La CI du dépôt joue
-la même suite sous Python 3.11 et 3.13, avec Node 22 : une fois par version d'une PR prête, puis une fois sur `main`. Un brouillon ne la
-lance pas, et une poussée ne la lance pas deux fois.
+Pendant le travail, lance le fichier de ce que tu touches ; la suite entière, une fois, avant de rendre la PR prête ou de pousser un commit
+sans PR.
+
+La CI du dépôt joue la même suite sous Python 3.11, le minimum annoncé, avec Node 22. Les fichiers de tests y sont partagés en trois parts jouées
+en même temps ; « Python 3.11 » est leur verdict, et échoue si une part échoue, est annulée ou manque. Un fichier neuf trouve sa part tout seul ;
+s'il dure plus de quelques secondes, écris sa durée dans `tests/parts.py`.
+
+Elle passe une fois par version d'une PR prête, jamais sur un brouillon, puis sur `main`, sauf si le contenu qui y arrive est, à l'octet près,
+celui que la PR vient de faire passer en entier (`tests/preuve.py`). `main` a avancé entre-temps, la PR vient d'un fork, un passage est incomplet :
+tout se rejoue.
 
 ## Vérifier une vraie machine
 
@@ -58,14 +65,20 @@ vraies. `./essai.sh --a-blanc` dit ce qui serait lancé, sans rien changer.
   (un test compare les deux) et [docs/reglages.md](docs/reglages.md). Une commande neuve : `atboard/commandes.py`,
   son aide comprise.
 
-## Ouvrir une PR
+## Livrer un changement
 
-- Une PR, un sujet. Petite, elle se relit.
+- **Un correctif = un commit**, poussé sur sa branche, sans PR : le propriétaire du dépôt le pose sur `main`.
+- **Une PR = un changement long**, en plusieurs commits, ou à essayer avant.
+- **Tu n'as pas le droit d'écrire dans ce dépôt ?** Une PR est la seule voie, même pour une ligne.
+
+Dans les deux cas :
+
+- Un commit ou une PR, un sujet. Petit, il se relit.
 - Les tests passent, et ce que tu changes a son test.
 - Dis ce que tu as vérifié, et comment : la suite de tests, une installation à blanc, une vraie machine. Dis aussi
   ce que tu n'as pas pu vérifier.
-- Si le changement se voit ou se règle, mets à jour la documentation dans la même PR.
-- Un changement qui se remarque a sa ligne dans [CHANGELOG.md](CHANGELOG.md), sous « À venir ». La première PR qui suit une
+- Si le changement se voit ou se règle, mets à jour la documentation avec lui.
+- Un changement qui se remarque a sa ligne dans [CHANGELOG.md](CHANGELOG.md), sous « À venir ». Le premier changement qui suit une
   publication donne à cette section le numéro et la date de la version, et en ouvre une neuve.
 - Ce qui touche à l'accès, à nginx ou aux unités systemd demande une explication de ce qui change pour la sécurité.
 
