@@ -494,6 +494,9 @@ et le risque, puis revérifie tout sur GitHub à l'instant. Elle refuse si :
 - ton accord explicite manque : risque élevé, ou risque moyen pour ce que l'aperçu ne montre pas
   (`[pr] hors_apercu`). Le bouton devient alors « Donner mon accord et fusionner ».
 
+**Fusionné n'est pas livré.** L'historique, le commit et « Tâches finies » disent de chaque PR si elle est en production, sur quels composants, ou si elle
+reste à livrer ; dans un projet qui publie des versions, si elle est publiée.
+
 **L'aperçu se conseille, il ne s'exige pas.** Quand le code du site change (`[pr] site`) et que tu n'as pas ouvert l'aperçu de cette
 version, la carte dit « Aperçu : Conseillé » et la fiche « Changements visibles : regarde l'aperçu », avec « Voir ». « Valider » et
 « Fusionner » restent à côté, en un toucher. L'agent peut déclarer que rien ne se voit (`atboard se-voit non "<raison>"`) : rien n'est alors

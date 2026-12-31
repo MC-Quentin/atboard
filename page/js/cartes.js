@@ -20,7 +20,8 @@ import { renderMiseAJour } from './miseajour.js';
 import { reelTexte } from './modele.js';
 import { renderOutil } from './outil.js';
 import { ouvertsHtml } from './ouverts.js';
-import { archiveDite, parcoursHtml } from './parcours.js';
+import { archiveDite, parcoursHtml } from './etapes.js';
+import { arriveeDePr, arriveeHtml } from './arrivee.js';
 import { renderPastille } from './parametres.js';
 import { APERCU, APP, BRANCHE, relecteur, RISK, RISQUE, TOUJOURS_PR } from './reglages.js';
 import { seuilBouton, seuilCarte, seuilChip } from './seuils.js';
@@ -138,7 +139,7 @@ export function branchChips(b) {
   if (sous) h += `<span class="chip ok live"><span class="dot"></span>${plural(sous, 'sous-agent')}</span>`;
   if (p && p.fork) h += '<span class="chip ko">Fork</span>';
   if (open) h += riskChip(p) + (!p.validee || !p.tete ? '' : p.validee === p.tete ? '<span class="chip ok">Validée</span>' : '<span class="chip wait">Validée à une autre version</span>');
-  else if (p) h += `<span class="chip">PR ${p.etat === 'MERGED' ? 'fusionnée' : 'fermée'}</span>`;
+  else if (p) h += `<span class="chip">PR ${p.etat === 'MERGED' ? 'fusionnée' : 'fermée'}</span>` + arriveeHtml(arriveeDePr(p.numero));
   if (b.non_poussee && open && !p.brouillon) h += `<span class="chip wait">${plural(num(b.a_pousser) || 1, 'commit')} à pousser</span>`; // avant, l'étape « Commits » le dit
   const autres = open ? contributeurs(p) : [], cible = b.tache && b.tache.rejointe && D.branches.find((x) => x.pr && x.pr.numero === b.tache.rejointe);
   if (autres.length) h += `<button class="chip" data-branch="${esc(autres[0].nom)}">${plural(autres.length + 1, 'conversation')}</button>`;

@@ -592,6 +592,7 @@ Si les deux ne disent pas pareil, composant par composant, dans cet ordre (`atbo
 
 Une livraison attendue que ton module dit en production est tenue pour réussie, même si personne ne l'a notée.
 
+- `livre` sert aussi à dire, de chaque PR et de chaque tâche finie, si elle est en production, composant par composant ;
 - sans `livre`, ou s'il est introuvable dans le dépôt et sur `origin`, la page dit « contenu inconnu » et ne propose que tout `main` ;
 - une PR est livrée si son commit de `main` est dans `livre`, ou s'il y a été recopié : l'origine que note `git cherry-pick -x`, le
   « (#12) » qui finit le titre, les commits d'origine de sa branche, ou le même changement ;

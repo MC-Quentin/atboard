@@ -644,6 +644,12 @@ son côté est croisé avec elle, et la règle est écrite dans [modules.md](mod
   branche principale, une PR ouverte ou une question sans réponse ; la fenêtre dit alors pourquoi, et propose le geste. La livraison, elle, ne
   quitte pas le registre ; la fiche de contexte et les échanges de sa tâche restent dans `contextes/<tâche>/`, comme ceux de toute tâche finie.
 
+**Fusionné n'est pas livré.** La page compare chaque commit de la branche principale à ce qui tourne (`atboard/livraison/contenu.py`) et le dit là où
+se lit une PR finie : sa ligne d'historique (« #12 à livrer », « #12 livrée »), son commit, sa carte, et la liste des tâches finies. Avec plusieurs
+composants, chacun est nommé : « En production sur api ; pas encore sur site ». Un composant dont le commit livré n'est pas connu se dit inconnu,
+sans taire les autres. Un projet qui publie des versions au lieu de livrer lit « publié » ou « pas encore publié », d'après l'étiquette de la
+dernière. Une PR que le dépôt d'ici n'a pas encore reçue ne dit rien.
+
 ## Défaire une installation
 
 Un projet ajouté depuis la page se retire d'où il vient (`atboard projet retirer`). Pour un autre,

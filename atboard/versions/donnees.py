@@ -231,7 +231,7 @@ def build_data():
             del donnees[cle]
     dire_livraison(donnees, prs, main_sha)
     if "livraisons" not in donnees:  # ni module, ni registre ne disent de livraisons, le projet se compare à sa dernière version publiée
-        donnees["publication"] = publication.constater()  # au propriétaire seul (service.py)
+        donnees["publication"] = dire_publication(prs, main_sha)  # au propriétaire seul (service.py)
     parcours.poser(donnees["branches"], "Livraison" if donnees.get("livraison") else "Publication" if donnees.get("publication") else "Archivage")
     noter_ce_qui_attend(donnees, wts, pretes if prs is not None else decider.GARDER)
     return donnees
@@ -268,12 +268,16 @@ def dire_livraison(donnees, prs, main_sha):
             t = b.get("tache") or {}
             if t.get("livraison") is not None and (op := next((op for op in ops if registre.tache_de(op) == t["nom"]), None)):
                 t["livraison"] = {"id": op["id"], "etat": operations.etat_vu(op, demandent), "reste": op.get("reste")}
+        for n, commit in contenu.fusionnees(prs, main_sha).items():
+            if n in donnees.get("fusions", ()):
+                donnees["fusions"][n]["commit"] = commit
         vu = contenu.etat(donnees.get("livraisons"), prs, main_sha)
         if vu:
             elements = vu["elements"][::-1]  # le plus récent d'abord
             donnees["livraison"] = {"attente": len(elements) if vu["connu"] else None, "prs": sum(bool(e["numero"]) for e in elements), "titres": nouveaute.titres([e["titre"] or e["sujets"][-1] for e in elements]),
                                     "production": [f"{x['composant']} {x['version']}".strip() for x in vu["production"]],
                                     "tourne": [{k: x[k] for k in ("composant", "version", "date", "doute") if x.get(k)} for x in vu["production"]]}  # fmt: skip
+            donnees["livraison"]["contenu"] = contenu.par_composant(donnees["livraisons"], prs, main_sha)
             if op := operations.courante(ops):
                 donnees["livraison"]["operation"] = {"id": op["id"], "etat": operations.etat_vu(op, demandent), "reserves": op.get("reserves") or []}
         for b in donnees["branches"]:
@@ -281,6 +285,17 @@ def dire_livraison(donnees, prs, main_sha):
                 b["livraison"] = contenu.de_branche(b["tete"], main_sha, vu, donnees.get("livraisons"))
     except (RuntimeError, OSError, ValueError, subprocess.SubprocessError) as exc:  # la page se passe de ce compte
         commun.dire(f"livraison : {type(exc).__name__} : {str(exc)[:200]}")
+
+
+def dire_publication(prs, main_sha):
+    """Ce qui attend une version (publication.py), et les commits que la dernière publiée n'a pas."""
+    if not (vu := publication.constater()):
+        return vu
+    try:
+        return {**vu, "contenu": contenu.de_la_version(vu["derniere"], prs, main_sha)}
+    except (RuntimeError, OSError, ValueError, subprocess.SubprocessError) as exc:  # la page se passe de ce compte
+        commun.dire(f"publication : {type(exc).__name__} : {str(exc)[:200]}")
+        return vu
 
 
 def _recompute():

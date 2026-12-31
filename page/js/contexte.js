@@ -13,6 +13,7 @@ import { renderComposer } from './saisie.js';
 import { cap, plural, rel, titleOf } from './textes.js';
 import { chantierHtml } from './chantiers.js'; // en dernier : les modules s'importent en rond
 import { versTache } from './discussions.js';
+import { devenir } from './arrivee.js';
 import { rouverte } from './taches.js';
 
 const lues = {}; // { tâche: sa fiche, telle que le service vient de la dire }
@@ -161,7 +162,7 @@ async function lister() {
   if (!r || !r.ok) { el.innerHTML = `<p class="note">Pas lisible : ${esc(ratee(r))}</p>`; return; }
   const liste = r.body.finies, reste = finies().nombre - liste.length;
   el.innerHTML = `<p class="note">Leur worktree est parti ; leurs échanges et leur fiche restent sur cette machine.</p>
-    ${liste.map((x) => `<button class="finie" data-contexte="finie" data-nom="${esc(x.nom)}"><b>${esc(cap(x.titre))}</b><small>${[x.discussion ? 'Discussion' : '', x.pr ? `PR #${num(x.pr)}` : '', rel(x.t)].filter(Boolean).join(' · ')}</small></button>`).join('')}
+    ${liste.map((x) => `<button class="finie" data-contexte="finie" data-nom="${esc(x.nom)}"><b>${esc(cap(x.titre))}</b><small>${[x.discussion ? 'Discussion' : '', x.pr ? `PR #${num(x.pr)}` : '', esc(devenir(x)), rel(x.t)].filter(Boolean).join(' · ')}</small></button>`).join('')}
     ${reste > 0 ? `<p class="note">Et ${plural(reste, 'autre')}, à ouvrir depuis l'historique.</p>` : ''}`;
 }
 
@@ -175,7 +176,7 @@ export async function relire(nom, dabord = 'echanges', mot = '') {
   const fin = f.body.fin || {};
   lues[nom] = f.body;
   Object.assign(finie, { messages: e.body.messages, tronque: e.body.tronque, titre: fin.titre, discussion: !!fin.discussion, compte: fin.compte, rouvrable: !!fin.rouvrable });
-  $('#sheet-head').innerHTML = `<div class="kicker">${[fin.discussion ? 'Discussion archivée' : 'Finie', fin.t ? rel(fin.t) : '', fin.pr ? `PR #${num(fin.pr)}` : ''].filter(Boolean).join(' · ')}</div><h3 id="sheet-title">${esc(cap(fin.titre || nom))}</h3>`;
+  $('#sheet-head').innerHTML = `<div class="kicker">${[fin.discussion ? 'Discussion archivée' : 'Finie', fin.t ? rel(fin.t) : '', fin.pr ? `PR #${num(fin.pr)}` : '', esc(devenir(fin))].filter(Boolean).join(' · ')}</div><h3 id="sheet-title">${esc(cap(fin.titre || nom))}</h3>`;
   volet(dabord);
 }
 

@@ -1,6 +1,7 @@
 // La fiche qui monte du bas : celle d'un commit, celle d'une branche et ses onglets.
 import { voirButton } from './apercu.js';
 import { L, mise, quitterMise } from './arbre.js';
+import { arriveeDePr, arriveeDuCommit, arriveeHtml } from './arrivee.js';
 import { $, esc, num, unfail } from './base.js';
 import { aFaire, apercuConseille, attentesDe, branchByName, canWrite, convOf, endormable, essayable, etatApercu, mergeable, openOf, pointsOf, posable, proprio, provisoires, sessionLive, tacheNommee, terminable, urlOf, warmChip } from './branches.js';
 import { agentChip, branchChips, ficheMeta } from './cartes.js';
@@ -12,7 +13,7 @@ import { D } from './etat.js';
 import { ICON } from './icones.js';
 import { capturesOf, renderCaptures } from './images.js';
 import { modelChip } from './modele.js';
-import { parcoursHtml } from './parcours.js';
+import { parcoursHtml } from './etapes.js';
 import { renderPoints } from './points.js';
 import { BRANCHE } from './reglages.js';
 import { api } from './reseau.js';
@@ -122,6 +123,8 @@ export async function openCommit(i) {
   if (t) tags.push(...t.prod.map((x) => `<span class="chip ${x.service ? 'ok' : ''}">${esc(x.texte)} · en production ${esc(dayMonth(x.date))}</span>`), ...t.versions.map((v) => `<span class="chip acc">${esc(v)}</span>`));
   const merged = c.pr && D.fusions && D.fusions[c.pr];
   if (merged) tags.push(`<span class="chip">PR #${num(merged.numero)} · +${num(merged.ajouts)} −${num(merged.retraits)} · ${plural(num(merged.fichiers), 'fichier')}</span>`);
+  const sienne = q || merged || old, a = sienne ? arriveeDePr(num(sienne.numero)) : arriveeDuCommit(c.s);
+  if (a && !(a.etat === 'oui' && t && t.prod.length)) tags.unshift(arriveeHtml(a)); // livré à ce commit même : c'est déjà dit, avec sa date
   const acts = [voirButton(c.s)];
   if (c.c) acts.push(extLink(c.c, 'Conversation', ICON.chat));
   acts.push(finieButton(num((q || merged || {}).numero), c.s));

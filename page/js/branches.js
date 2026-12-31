@@ -76,7 +76,7 @@ export const bloquants = (b) => { const r = b.pr && b.pr.relecture; return r ? n
 // Sans PR à elle : ce que sa tâche a rendu se pose sur main d'un geste (finir.js), ou n'a rien à livrer.
 const seule = (b) => !!(proprio() && D.github && b.tache && b.type === 'active' && !b.pr && !b.neuve && !auTravail(b));
 export const posable = (b) => !TOUJOURS_PR && seule(b) && !b.tache.rejointe && num(b.avance) > 0 && !!b.tete;
-const inacheve = (b) => !!(b.parcours && b.parcours.genre && b.parcours.genre !== 'question'); // rien de commité, mais des fichiers changés (parcours.js)
+const inacheve = (b) => !!(b.parcours && b.parcours.genre && b.parcours.genre !== 'question'); // rien de commité, mais des fichiers changés (etapes.js)
 export const terminable = (b) => seule(b) && !num(b.avance) && !!convOf(b) && !attendMoi(b) && !inacheve(b);
 // Finie, et encore là : elle a rendu sa réponse sans rien à livrer, ou sa livraison est faite. Elle quitte « En cours » (cartes.js) ; un message
 // l'y ramène. Une livraison échouée ou revenue en arrière demande encore qu'on la regarde.
