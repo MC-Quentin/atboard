@@ -66,7 +66,7 @@ def preparer(path):
 def unique_name(base, pris=()):
     name, n = base, 1
     existing = set(commun.run(["git", "branch", "--list", "--format=%(refname:short)"]).splitlines())
-    while name in pris or os.path.lexists(f"{reglages.WT_ROOT}/{name}") or f"tache/{name}" in existing or archives.existe(name):
+    while name in pris or any(os.path.lexists(f"{r}/{name}") for r in (reglages.WT_ROOT, reglages.DISCUSSIONS)) or f"tache/{name}" in existing or archives.existe(name):
         n += 1
         name = f"{base}-{n}"
     return name

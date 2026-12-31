@@ -15,21 +15,31 @@ import { hhmm, plural, rel } from './textes.js';
 function reviewersHtml(b) { // en haut : qui a relu cette version, qui relit, à qui le demander (les relecteurs de l'installation)
   const p = b.pr, seen = (p.relecture && p.relecture.relecteurs) || {}, q = p.relecture_demande, quotas = (D.agents || {}).quotas || {};
   if (!proprio() || p.etat !== 'OPEN' || p.brouillon && !b.a_essayer || !RELECTEURS.length) return '';
-  const waiting = q && ['en_cours', 'demandee'].includes(q.etat);
+  const waiting = q && ['en_cours', 'demandee'].includes(q.etat), c = p.relecteur_conseille;
+  const conseil = c && !waiting && RELECTEURS.includes(c.relecteur) && !(seen[c.relecteur] || {}).a_jour ? c : null; // déjà relue par lui : plus rien à conseiller
   const say = (k) => {
     const x = seen[k], mine = q && q.relecteur === k;
-    if (mine && q.etat === 'en_cours') return `<small>relit${q.quand ? ` · ${rel(q.quand).replace('il y a ', '')}` : ''}</small>`;
+    if (mine && q.etat === 'en_cours') return `<small>${q.corriges ? 'vérifie' : 'relit'}${q.quand ? ` · ${rel(q.quand).replace('il y a ', '')}` : ''}</small>`;
     if (mine && q.etat === 'demandee') return '<small>demandée</small>';
     if (mine && q.etat === 'attente') return `<small>${q.jusqu_a ? `reprise ${hhmm(q.jusqu_a)}` : 'en attente'}</small>`;
     if (mine && q.etat === 'echec') return '<small style="color:var(--ko)">ratée</small>';
     if (x && x.a_jour) return `<small>relue ${rel(Date.parse(x.date) / 1000)}</small>`;
+    if (conseil && conseil.relecteur === k) return '<small>conseillé</small>';
     if (x) return '<small>version d’avant</small>';
     return quotas[k] && quotas[k].semaine != null ? `<small>${Math.round(num(quotas[k].semaine))} % utilisés</small>` : '<small>—</small>';
   };
   const mark = (k) => q && q.relecteur === k && waiting ? '<span class="tourne"></span>' : seen[k] && seen[k].a_jour ? '<span class="ok" aria-label="Relue">✓</span>' : '';
   return `<div class="kicker" style="margin-top:10px">Relire avec</div><div class="seg${RELECTEURS.length > 3 ? ' rangees' : ''}" style="margin-top:6px" role="group" aria-label="Relire avec">${RELECTEURS.map((k) =>
-    `<button data-relire="${esc(k)}" data-pr="${num(p.numero)}" ${waiting ? 'disabled' : ''}><span class="qui">${RELECTEURS.length > 3 ? marque(k) : esc(relecteur(k))}${mark(k)}</span>${say(k)}</button>`).join('')}</div>` +
-    (q && q.etat === 'echec' && q.erreur ? `<pre class="log">${esc(q.erreur)}</pre>` : '');
+    `<button data-relire="${esc(k)}" data-pr="${num(p.numero)}" ${conseil && conseil.relecteur === k ? 'class="conseille" ' : ''}${waiting ? 'disabled' : ''}><span class="qui">${RELECTEURS.length > 3 ? marque(k) : esc(relecteur(k))}${mark(k)}</span>${say(k)}</button>`).join('')}</div>` +
+    (conseil ? `<p class="note">${esc(conseil.raison)}.</p>` : '') + (q && q.etat === 'echec' && q.erreur ? `<pre class="log">${esc(q.erreur)}</pre>` : '') + (waiting ? '' : verifierHtml(b));
+}
+
+function verifierHtml(b) { // après des corrections : ne faire relire qu'elles, par celui qui est conseillé, sinon par qui les avait demandées
+  const r = b.pr.relecture, n = pointsOf(b).filter((x) => x.ref && x.fait).length;
+  if (!r || !n) return '';
+  const k = [(b.pr.relecteur_conseille || {}).relecteur, r.relecteur, RELECTEURS[0]].find((x) => RELECTEURS.includes(x));
+  return `<div class="actions"><button class="btn sec" data-relire="${esc(k)}" data-pr="${num(b.pr.numero)}" data-corriges>${ICON.check}Vérifier ${n > 1 ? `les ${n} corrections` : 'la correction'}</button></div>
+    <p class="note">Avec ${esc(relecteur(k))}. Seuls les points corrigés seront relus, pas toute la PR : bien moins de quota, et « déclaré » devient « vérifié », ou le point se rouvre.</p>`;
 }
 const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>';
 
@@ -43,7 +53,7 @@ export function renderPoints(b) {
       ${write || x.url ? `<div class="mini">${pick ? `<button class="btn sec sm" data-corriger="${id}">${ICON.fix}Corriger</button>` : ''}${write ? `<button class="btn sec sm" data-citer="${id}">${ICON.reply}Citer</button>` : ''}${x.url ? `<a class="btn sec sm" href="${esc(x.url)}" target="_blank" rel="noopener">Journal ${ICON.ext}</a>` : ''}</div>` : ''}</div></li>`;
   };
   const old = (r && r.resolues) || [], opened = F.vieux || $('#sheet-body details.others')?.open;
-  const from = r ? `${esc(relecteur(r.relecteur))}${r.date ? `, ${rel(Date.parse(r.date) / 1000)}` : ''}${r.a_jour ? '' : ', sur une version précédente'}` : '';
+  const from = r ? `${esc(relecteur(r.relecteur))}${r.date ? `, ${rel(Date.parse(r.date) / 1000)}` : ''}${r.a_jour ? '' : ', sur une version précédente'}${r.verifiee ? ` ; corrections vérifiées par ${esc(relecteur(r.verifiee.relecteur))}, ${rel(Date.parse(r.verifiee.date) / 1000)}` : ''}` : '';
   $('#sheet-body').innerHTML = reviewersHtml(b) +
     (pts.length && done ? `<div class="progres" role="progressbar" aria-valuemin="0" aria-valuemax="${pts.length}" aria-valuenow="${done}"><i style="width:${Math.round((100 * done) / pts.length)}%"></i></div>` : '') +
     (r || pts.length ? `<div class="kicker" style="margin-top:${done ? 0 : 14}px">${[done ? `${done} corrigé${done > 1 ? 's' : ''} sur ${pts.length}` : pts.length ? plural(pts.length, 'point') : 'Aucun point ouvert', from].filter(Boolean).join(' · ')}</div>` : '<div class="empty" style="padding:18px 0">Aucun point relevé</div>') +
@@ -90,9 +100,9 @@ export function citer(which) {
 }
 
 export async function doRelire(btn) {
-  const k = btn.dataset.relire, b = F && branchByName(F.nom);
-  const r = await busy(btn, esc(relecteur(k)), () => post('relire', { pr: Number(btn.dataset.pr), relecteur: k }).catch(() => null));
-  if (!r || !r.ok) return fail(`Relecture pas demandée : ${(r && r.body.erreur) || 'service injoignable'}`);
-  if (b && b.pr) { b.pr.relecture_demande = { etat: 'demandee', relecteur: k, quand: Date.now() / 1000 }; if (F && F.onglet === 'points') renderFiche(true); }
+  const k = btn.dataset.relire, b = F && branchByName(F.nom), corriges = 'corriges' in btn.dataset;
+  const r = await busy(btn, corriges ? 'Demande' : esc(relecteur(k)), () => post('relire', { pr: Number(btn.dataset.pr), relecteur: k, ...(corriges ? { corriges } : {}) }).catch(() => null));
+  if (!r || !r.ok) return fail(`${corriges ? 'Vérification' : 'Relecture'} pas demandée : ${(r && r.body.erreur) || 'service injoignable'}`);
+  if (b && b.pr) { b.pr.relecture_demande = { etat: 'demandee', relecteur: k, quand: Date.now() / 1000, corriges }; if (F && F.onglet === 'points') renderFiche(true); }
   schedule(6000);
 }

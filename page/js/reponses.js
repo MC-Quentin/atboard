@@ -1,7 +1,7 @@
 // Les réponses rapides, et les messages qu'elles écrivent.
 import { esc, num } from './base.js';
 import { aFaire, attentesDe, blockingOf, branchByName, canWrite, convOf, sessionLive } from './branches.js';
-import { noter } from './brouillons.js';
+import { fiches, noter } from './brouillons.js';
 import { confier } from './points.js';
 import { D } from './etat.js';
 import { F, openBranch } from './fiche.js';
@@ -9,6 +9,7 @@ import { cotes, drafts, ecrireDans } from './saisie.js';
 import { BRANCHE, COMMANDE, TOUJOURS_PR, VALIDATION } from './reglages.js';
 import { departDe } from './taches.js';
 import { plural } from './textes.js';
+import { neufHtml } from './discussions.js'; // en dernier : les modules s'importent en rond
 
 // Pour l'agent : le nom du point, où, quoi, et la référence dont `atboard corrige` a besoin.
 export const pointLine = (x) => `${x.titre} (${x.g})${x.ou ? ` — ${x.ou}` : ''}${x.texte && x.texte !== x.titre ? ` : ${x.texte}` : ''}${x.url ? ` — ${x.url}` : ''}${x.ref ? ` [réf. ${x.ref}]` : ''}`;
@@ -36,8 +37,15 @@ export const quoteMessage = (pts, text) => (pts.length ? pts.map((x) => '> ' + p
 const BILAN = "Termine par trois choses, en clair : ce que tu as changé, ce que je dois regarder (où, quels gestes) et ce que tu n'as pas pu vérifier.";
 const RESTE = "Laisse la PR en brouillon et arrête-toi : je l'essaie, je la valide, et sa CI passera à ce moment-là.";
 
+const DISCUTER = [ // en lecture seule, rien n'est à corriger ni à pousser : on tire l'idée au clair
+  { label: 'Écris la consigne', text: "Écris la consigne complète de la tâche à lancer : le but, ce qui est décidé, ce qu'il ne faut pas toucher, où regarder, comment vérifier. La consigne seule, sans rien autour." },
+  { label: 'Résume', text: "Résume où on en est : ce qui est décidé, ce qui reste ouvert, ce que tu me conseilles. Dix lignes au plus." },
+  { label: 'Contredis-moi', text: "Cherche ce qui cloche dans cette idée : ce qu'elle casserait, ce qu'elle oublie, une façon plus simple. Vérifie dans le code avant de l'avancer." }
+];
+
 function repliesFor(b) {
   const p = b.pr, c = convOf(b) || {}, out = [], live = c.etat === 'travaille', open = p && p.etat === 'OPEN';
+  if (b.discussion) return live ? [] : DISCUTER;
   const pts = aFaire(b), ko = blockingOf(pts), add = (label, text, fix) => out.push({ label, text, fix });
   if (c.question) {
     add('Oui, vas-y', 'Oui, vas-y.');
@@ -77,6 +85,9 @@ const DEPARTS = [
 const SANS_PR = 2; // « Simple commit », que ne propose pas un projet qui passe toujours par une PR
 export const sansDepart = (texte) => DEPARTS.reduce((t, [, phrase]) => t.replace(phrase, ''), texte || '').replace(/\n{3,}/g, '\n\n').trim(); // les mots du propriétaire
 
+const GENRES = ['', 'reponse', 'commit', 'pr']; // ce que rend une tâche partie ainsi (atboard/versions/quotas.py) ; un plan ne le dit pas encore
+export const genreDe = (texte) => GENRES[DEPARTS.findIndex(([, p]) => (texte || '').includes(p))] || '';
+
 export function avecDepart(texte) { // la phrase toujours à la fin : le titre et le nom de la tâche se tirent du début
   const [, phrase] = DEPARTS.find(([, p]) => (texte || '').includes(p)) || [];
   return phrase ? `${sansDepart(texte)}\n\n${phrase}` : (texte || '').trim();
@@ -90,8 +101,8 @@ export function basculerDepart(k) {
 
 export function quickHtml(b) { // au-dessus de la saisie ; après elles, ce qui se lance par « / »
   if (!canWrite(b) || departDe(b) || attentesDe(b).length) return ''; // pas encore parlé ; ou une demande ouverte, qui prendrait le message
-  if (b.neuve) return `<div class="quick">${DEPARTS.map(([nom, texte], k) => (k === SANS_PR && TOUJOURS_PR ? '' : `<button data-depart="${k}" aria-pressed="${(drafts[b.nom] || '').includes(texte)}">${nom}</button>`)).join('')}</div>`;
-  return `<div class="quick">${repliesFor(b).map((r, k) => `<button data-quick="${k}" data-nom="${esc(b.nom)}">${esc(r.label)}</button>`).join('')}${F && (F.cmds || []).length ? '<button class="autre" data-slash>Commandes</button>' : ''}</div>`;
+  if (b.neuve) return `<div class="quick">${fiches[b.nom] ? neufHtml(b.nom) : ''}${fiches[b.nom] && fiches[b.nom].discuter ? '' : DEPARTS.map(([nom, texte], k) => (k === SANS_PR && TOUJOURS_PR ? '' : `<button data-depart="${k}" aria-pressed="${(drafts[b.nom] || '').includes(texte)}">${nom}</button>`)).join('')}</div>`;
+  return `<div class="quick">${b.discussion ? `<button data-discussion="transformer" data-nom="${esc(b.nom)}">Transformer en tâche</button>` : ''}${repliesFor(b).map((r, k) => `<button data-quick="${k}" data-nom="${esc(b.nom)}">${esc(r.label)}</button>`).join('')}${F && (F.cmds || []).length ? '<button class="autre" data-slash>Commandes</button>' : ''}</div>`;
 }
 
 // Une réponse rapide remplit la saisie (elle se relit avant de partir) ; « Corriger … » joint les points et part.

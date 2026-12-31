@@ -80,7 +80,7 @@ Le propriétaire seulement :
   POST /__versions/veille         {"tache", "malgre"} : l'arrête s'il travaille, puis ferme sa session, qu'un message rouvre (conversations/fermeture.py) ;
                                   « reste » et ses programmes s'ils s'arrêtaient avec elle : rien n'est fermé sans `malgre`
   POST /__versions/corriger       {"pr", "points": ["R1", …]} : ces points de la relecture sont en cours de correction
-  POST /__versions/relire         {"pr", "relecteur": l'un de `reglages.RELECTEURS`} : demande une relecture (`atboard relire`)
+  POST /__versions/relire         {"pr", "relecteur": l'un de `reglages.RELECTEURS`, "corriges"?} : demande une relecture (`atboard relire`)
   POST /__versions/classer        {"pr", "points", "annuler"} : écarte ces points, ni à corriger ni à compter, ou les rouvre
   POST /__versions/poser          {"tache", "tete"} : pose sur main, en un commit, le petit changement d'une tâche sans PR (poser.py) ; refusé si `[pr] toujours`
   POST /__versions/terminer       {"tache"} : retire une tâche qui n'a plus rien à elle (`atboard terminer`)
@@ -101,7 +101,7 @@ Le propriétaire seulement :
   GET  /__versions/ajustes        tout ce que la page ajuste : la valeur de chacun, et d'où elle vient (socle/ajustes.py)
   POST /__versions/ajuster        {"valeurs": {"section.clé": valeur, ou null pour revenir au fichier de réglages}} (socle/ajustes.py)
   …    /__versions/memoire/…      les notes du projet : les lire, et y poser ce qu'il confirme (memoire/routes.py)
-  GET  /__versions/impact/…       ce que touche une PR : composants, dépendances, tests (impact/routes.py)
+  GET  /__versions/impact/…       ce que touche une PR : composants, dépendances, tests ; et /__versions/explorateur/… (impact/routes.py)
   GET  /__versions/projets        les projets de la page, et où en est le dernier geste (outil/projets.py)
   POST /__versions/projet         {"github", "nom"} : ajoute ce dépôt aux projets de la page ; {"retirer": préfixe} : en retire un
   GET  /__versions/outil          la version de l'outil, toutes celles qui sont publiées avec leurs nouveautés, ses
@@ -151,7 +151,7 @@ from atboard.memoire import routes as memoire
 from atboard.outil import miseajour, version
 from atboard.relecture import points as relectures
 from atboard.socle import commun, comptes, modules, reglages, serveur, voisins
-from atboard.versions import acces, apercus, automatique, connexions, contexte, donnees, echanges, fusion, gardees, historique, installation, lab, lancer, livrer, maj_par_pr, page, parametres, poser, publication, tranche, valider
+from atboard.versions import acces, apercus, automatique, chantiers, connexions, contexte, donnees, echanges, fusion, gardees, historique, installation, lab, lancer, livrer, maj_par_pr, page, parametres, poser, publication, tranche, valider
 
 SOCKET = reglages.SOCKET_PAGE
 PARAMETRES = {"usage": parametres.usage, "seuils": parametres.seuils, "ajustes": parametres.ajustables, "projets": parametres.les_projets, "outil": parametres.outil}  # ce que lisent les réglages de la page
@@ -338,8 +338,8 @@ class Handler(serveur.Reponses):
                 # Une mise à jour en route : la page va se taire un instant, ce n'est pas une panne. Le numéro dit ensuite à celle qui est ouverte de se recharger.
                 payload["mise_a_jour"], payload["version"] = miseajour.GESTE.en_cours(), reglages.VERSION
                 if not proprietaire:  # ce que le propriétaire et l'agent se disent n'est qu'à lui, comme ce qui reste à corriger
-                    payload.pop("points", None)
-                    payload.pop("publication", None)
+                    for cle in ("points", "publication", "chantiers", "discussions"):
+                        payload.pop(cle, None)
                     for branch in payload.get("branches") or []:
                         task = branch.get("tache") or {}
                         for where, keys in ((task, ("titre", "description", "captures", "seuil", "livraison")), (task.get("conversation") or {}, ("question", "extrait", "attentes", "nb_sous_agents"))):
@@ -488,7 +488,7 @@ class Handler(serveur.Reponses):
                 noms = [x for x in noms if isinstance(x, str)] if isinstance(noms, list) else []
             if route == "tache":
                 partie, err = echanges.launch_task(*(str(data.get(key) or vide) for key, vide in (("consigne", ""), ("compte", reglages.COMPTE_DEFAUT), ("titre", ""), ("modele", ""), ("effort", ""))),
-                                                   fichiers=noms, cle=str(data.get("cle") or "")[:40], brouillon=str(data.get("brouillon") or ""))  # fmt: skip
+                                                   fichiers=noms, cle=str(data.get("cle") or "")[:40], brouillon=str(data.get("brouillon") or ""), **echanges.en_plus(data))  # fmt: skip
                 return self.send(400, {"erreur": err}) if err else self.send(202, {"etat": "lancee", **partie, "t": round(time.time(), 3)})
             if route == "brouillon":
                 garde, err = echanges.save_draft(data)
@@ -536,7 +536,7 @@ class Handler(serveur.Reponses):
                 number, reviewer = data.get("pr"), str(data.get("relecteur") or next(iter(reglages.RELECTEURS), ""))
                 if not isinstance(number, int) or isinstance(number, bool) or number <= 0 or reviewer not in reglages.RELECTEURS:
                     return self.send(400, {"erreur": "demande invalide"})
-                code, out, err = lancer.run_atboard("relire", str(number), "--avec", reviewer, timeout=60)
+                code, out, err = lancer.run_atboard("relire", str(number), "--avec", reviewer, *(["--corriges"] if data.get("corriges") is True else []), timeout=60)
                 return self.send(202, {"etat": "demandee", "message": out[-300:]}) if code == 0 else self.send(400, {"erreur": (err or out)[-300:]})
             if route == "valider":
                 err = valider.valider(data.get("pr"), data.get("tete"))
@@ -588,6 +588,7 @@ def main():
     modules.charger()  # au démarrage : un module qui ne se charge pas le dit ici, pas à la première demande
     lab.brancher()
     contexte.brancher()
+    chantiers.brancher()
     memoire.brancher(poser.pousser)
     impact.brancher()
     for manque in acces.avertissements():

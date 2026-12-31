@@ -17,7 +17,7 @@ def cmd_veille(argv):
     if reglages.VEILLE <= 0:
         print("La veille est coupée (`[machine] veille = 0`).")
         return 0
-    avant, chemins = time.time() - reglages.VEILLE * 3600, {w["nom"]: w["chemin"] for w in depot.worktrees()}
+    avant, chemins = time.time() - reglages.VEILLE * 3600, depot.dossiers()
     a_blanc, muettes = "--oui" not in argv, 0
     for nom, ouverte in suivi.sessions_tmux().items():
         # Rouverte sans rien dire, sa dernière parole est vieille : c'est son ouverture qui compte.
@@ -46,11 +46,11 @@ def endormir(nom, chemin, malgre=False):
 
 
 def cmd_endormir(argv):
-    p = argparse.ArgumentParser(prog=commun.nommer("\1"))
+    p = argparse.ArgumentParser(prog=commun.nommer("atboard endormir"))
     p.add_argument("nom")
     p.add_argument("--oui", action="store_true")
     a = p.parse_args(argv)
-    wt = trouver.find_task(a.nom)
+    wt = trouver.find_conversation(a.nom)
     if "chemin" not in wt:
         commun.die(f"la PR #{wt['pr']['number']} n'a pas de worktree ici.")
     nom = wt["nom"]

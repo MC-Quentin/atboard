@@ -51,7 +51,7 @@ class Conversation:
         self.ici, self.debut = dossier(compte, chemin), time.time()
         os.makedirs(self.ici, mode=0o700, exist_ok=True)
         self.fiche = f"{reglages.AGENTS}/{compte}/sessions/{os.getpid()}.json"
-        self.reponse = 0
+        self.reponse, self.confies = 0, {}  # {identifiant: le dernier SousAgent dit}
 
     # ── La session ────────────────────────────────────────────────────────────────────────────
 
@@ -106,7 +106,19 @@ class Conversation:
         """Écrite par l'outil, pas par l'agent : la page la montre à part."""
         self._ecrire("assistant", isApiErrorMessage=True, message={"model": "<synthetic>", "role": "assistant", "content": [{"type": "text", "text": texte}]})
 
+    def confier(self, fait):
+        """Un sous-agent : d'abord l'action qui le lance, écrite comme celle de Claude Code ; ensuite, ce qui a changé."""
+        avant = self.confies.get(fait.ident)
+        fait = avant._replace(**fait.dit()) if avant else fait
+        if avant is None:
+            self._repondre([{"type": "tool_use", "id": fait.ident, "name": "Agent", "input": {"description": fait.mission, "subagent_type": fait.type}}])
+        if fait != avant:
+            self._ecrire("sous-agent", sous_agent=fait.dit())
+        self.confies[fait.ident] = fait
+
     def fin(self, duree):
+        for fait in [x for x in self.confies.values() if x.etat == faits.TRAVAILLE]:  # le programme s'est fermé : ils se sont arrêtés avec lui
+            self.confier(fait._replace(etat=faits.ARRETE))
         self._ecrire("system", subtype="turn_duration", durationMs=int(duree * 1000))
 
     def ranger(self, fait):
@@ -123,5 +135,9 @@ class Conversation:
             self._ecrire("user", message={"role": "user", "content": [{"type": "tool_result", "tool_use_id": fait.ident, "is_error": fait.rate, "content": fait.texte[-RENDU_MAX:]}]})
         elif isinstance(fait, faits.Usage):  # jetons/journaux.py la lit comme celle d'une réponse de Claude
             self._repondre([], usage={"input_tokens": fait.lus, "cache_read_input_tokens": fait.relus, "output_tokens": fait.ecrits})
+        elif isinstance(fait, faits.SousAgent):
+            self.confier(fait)
+        elif isinstance(fait, faits.Etapes):
+            self._ecrire("etapes", etapes=fait.liste)
         elif isinstance(fait, faits.Erreur):
             self.erreur(fait.texte)

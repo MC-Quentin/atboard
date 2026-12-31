@@ -147,7 +147,10 @@ MAIN = _lu("projet", "depot", "/srv/projet").rstrip("/")
 WT_ROOT = _lu("projet", "worktrees", MAIN + "-worktrees").rstrip("/")
 # Emplacement par défaut de Claude Code, si une session crée son worktree sans passer par le crochet.
 WT_FALLBACK = MAIN + "/.claude/worktrees"
-WT_RACINES = (WT_ROOT, WT_FALLBACK)
+# Une discussion n'a ni branche ni worktree (taches/discuter.py) : juste un dossier vide, à elle, qui range sa conversation à part. Dans le
+# dépôt principal : Claude Code y a déjà sa confiance, et git ne voit pas un dossier vide.
+DISCUSSIONS = MAIN + "/.claude/discussions"
+WT_RACINES = (WT_ROOT, WT_FALLBACK, DISCUSSIONS)  # là où travaille un agent lancé par l'outil : un dossier par conversation
 WT_PREFIXES = tuple(racine + "/" for racine in WT_RACINES)
 DEPOT_GITHUB = _lu("projet", "github", "")  # « compte/depot » : install.sh le lit dans l'adresse d'`origin` s'il manque
 BRANCHE = _lu("projet", "branche", "main") or "main"  # la branche principale du dépôt : les tâches en partent, et y reviennent
@@ -198,6 +201,7 @@ REGISTRE = STATE + "/taches"  # une fiche JSON par tâche
 LIVRAISONS = os.environ.get("ATBOARD_LIVRAISONS", STATE + "/livraisons.json")  # le registre des livraisons (livraison/registre.py) ; vide : aucun (les tests)
 AJUSTES = os.environ.get("ATBOARD_AJUSTES", STATE + "/ajustes.json")  # ce que la page a réglé de cette installation (socle/ajustes.py) ; vide : rien (les tests)
 SEUILS = STATE + "/seuils.json"  # par tâche : l'alerte déjà donnée, l'arrêt en cours, ce que le propriétaire a accordé (seuils/etat.py)
+QUOTAS = os.environ.get("ATBOARD_QUOTAS", STATE + "/quotas.json")  # ce qu'il reste à chaque compte, au dernier relevé (moteurs/quotas.py) ; vide : rien (les tests)
 RELECTURE = STATE + "/relecture"  # <n° de PR>.json, .etat.json, .corriges.json
 DEMANDES = RELECTURE + "/demandes"
 PAUSES = RELECTURE + "/pauses.json"

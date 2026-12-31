@@ -391,11 +391,28 @@ class Activite(unittest.TestCase):
         self.assertEqual(len(vu["vifs"]), 3)
         self.assertRegex(vu["vifs"][0], "^Chercher où l'ordre est gardé ?Lire un fichier · tri.ts · ")
         self.assertRegex(vu["vifs"][2], "^Attendre la CI de la PR ?En arrière-plan · ")
-        self.assertEqual(vu["finis"], ["Lister les écrans qui montrent l'ordrefini"])
+        self.assertEqual(vu["lots"][0], "2 sous-agents · 1 fini · 1 en échec · 3 min")
+        self.assertRegex(vu["lots"][1], r"^2 sous-agents · au travail · \d")
         self.assertRegex(vu["reponse"], "^Quand la liste se trie-t-elle.*Seulement au second clic.*Téléphone, Tablette$")
         self.assertEqual((vu["actions"][0], len(vu["actions"]), vu["ouverte"]), ("Écrire la correction du rechargement", 6, True))
         self.assertGreater(len(vu["appels"]), 1)  # ouverte, elle se relit
         self.assertEqual({a[1] for a in vu["appels"]}, {f"{B}/fin"})
+
+    def test_un_lot_se_deroule_la_ou_l_agent_l_a_lance(self):
+        vu = self.jouer("lot")
+        self.assertEqual((vu["plies"], vu["ouverts"]), (0, ["2 sous-agents · 1 fini · 1 en échec · 3 min"]))
+        self.assertEqual(vu["confies"], ["Lister les écrans qui montrent l'ordreExplore · fini · 1 min · 41 k jetons", "Mesurer le rechargementen échec · 2 min"])
+        self.assertIn("<strong>la liste</strong>", vu["conclusion"])
+        self.assertEqual(vu["ouvrent"], ["a10"])
+
+    def test_son_avancement_en_une_phrase(self):
+        vu, action = self.jouer("avancement"), "Vérifier le tri sur les trois jeux"
+        self.assertRegex(vu["redit"], f"^{action} ?6 actions")
+        self.assertEqual(vu["pourquoi"], [action, "Je lance deux recherches et je corrige pendant ce temps."])
+        self.assertEqual((vu["etape"][0], vu["etape"][2]), ("Corriger l'ordre du tri", None))
+        self.assertRegex(vu["etape"][1], "^étape 2 sur 5 · 6 actions · depuis")
+        self.assertRegex(vu["sans_rang"], "^6 actions · depuis")
+        self.assertEqual(vu["muet"], [None, None, 0, 0])
 
     def test_lire_un_sous_agent_puis_revenir(self):
         vu = self.jouer("sous_agent")

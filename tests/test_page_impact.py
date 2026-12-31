@@ -38,7 +38,7 @@ class Adresses(AvecService):
         return self.ask("GET", f"impact/{quoi}{'?' + urllib.parse.urlencode(demande) if demande else ''}", token)
 
     def test_au_proprietaire_seul(self):
-        for quoi in (f"resumes?tetes={self.tete}", f"detail?tete={self.tete}", f"fichier?tete={self.tete}&chemin=api/base.py", "rien"):
+        for quoi in (f"resumes?tetes={self.tete}", f"detail?tete={self.tete}", "rien"):
             with self.subTest(quoi=quoi):
                 self.assertEqual([self.lire(quoi, token)[0] for token in (AUTRE, MEMBRE, INCONNU)], [403, 403, 401])
         self.assertEqual((len(graphe._gardes), len(calcul._faits)), (0, 0))  # rien n'a été lu pour eux
@@ -52,8 +52,6 @@ class Adresses(AvecService):
         while (vu := self.lire("resumes", tetes=f"{self.tete},{'a' * 40}")[1])["attend"] and time.monotonic() < fin:
             time.sleep(.02)
         self.assertEqual(vu, {"resumes": {self.tete: {"directs": 1, "indirects": 1, "supposes": 0, "tests": 1}, "a" * 40: None}, "attend": []})
-        code, vu = self.lire("fichier", tete=self.tete, chemin="api/base.py")
-        self.assertEqual((code, [x["chemin"] for x in vu["utilise_par"]]), (200, ["api/routes.py"]))
 
     def test_pas_encore_pret_se_dit(self):
         with mock.patch.object(routes, "PATIENCE", 0), mock.patch.object(calcul, "_mesurer", lambda *_: time.sleep(.2)):
@@ -62,11 +60,8 @@ class Adresses(AvecService):
     def test_une_adresse_fabriquee_ne_lit_rien(self):
         for tete in ("", "HEAD", "tache/une", "--help", self.tete[:12], self.tete.upper(), self.tete + "\n", "b" * 40 + "^", "../" * 13 + "a"):
             with self.subTest(tete=tete):
-                self.assertEqual([self.lire("detail", tete=tete)[0], self.lire("fichier", tete=tete, chemin="api/base.py")[0]], [404, 404])
-        for chemin in ("../../../etc/passwd", "/etc/passwd", "api", "api/", "api/./base.py", "HEAD:api/base.py", "api/base.py\0", ""):
-            with self.subTest(chemin=chemin):
-                self.assertEqual(self.lire("fichier", tete=self.tete, chemin=chemin)[0], 404)
-        self.assertEqual([self.lire(quoi)[0] for quoi in ("", "x", "detail/x", "detail", "fichier")], [404] * 5)
+                self.assertEqual(self.lire("detail", tete=tete)[0], 404)
+        self.assertEqual([self.lire(quoi)[0] for quoi in ("", "x", "detail/x", "detail")], [404] * 4)
         self.assertEqual(self.lire("resumes"), (200, {"resumes": {}, "attend": []}))
 
     def test_git_muet_se_dit_sans_rien_reveler(self):
@@ -76,7 +71,7 @@ class Adresses(AvecService):
         with mock.patch.object(arbre, "tete", muet):
             self.assertEqual(self.lire("resumes", tetes=self.tete), (500, {"erreur": "le dépôt ne se lit pas pour l'instant"}))
         with mock.patch.object(arbre, "fichiers", muet):
-            self.assertEqual([self.lire("detail", tete=self.tete), self.lire("fichier", tete=self.tete, chemin="api/base.py")], [(500, {"erreur": "le dépôt ne se lit pas pour l'instant"})] * 2)
+            self.assertEqual(self.lire("detail", tete=self.tete), (500, {"erreur": "le dépôt ne se lit pas pour l'instant"}))
 
 
 @unittest.skipUnless(NODE, "node absent")
@@ -117,15 +112,10 @@ class Vue(unittest.TestCase):
         for bout in ("Pas lu dans cette PR : Go (1).", "Pas lu dans le dépôt : Rust (2).", "nom calculé, impossible à suivre, dans api/charge.py", "2 commits de retard", "« Supposé »"):
             self.assertIn(bout, vu["savoir"])
 
-    def test_un_fichier_et_le_retour(self):
+    def test_un_fichier_s_ouvre_dans_l_explorateur_et_le_retour(self):
         vu = self.voir("fichier")
-        self.assertEqual(vu["blocs"], ["Utilisé par303<img src=x>.pyapi/a.pyseul/supposé trouvé par son nom seulementfile.shdit par le projet : lit <img src=x>Et 300 fichiers de plus.", "Utilise0Aucun autre fichier du dépôt"])
-        self.assertEqual((vu["puces"], vu["dossier"], vu["images"]), (["Python", "test"], "ui/paquets/supposé importe ce paquet, sans qu'on sache quel fichier", 0))
-        self.assertRegex(vu["github"], r"^https://github\.com/exemple/depot/blob/\w+/api/base\.py$")
-        self.assertIn("Go ne se lit pas ici", vu["go"])
-        self.assertNotIn("Utilise0", vu["go"])  # inconnu ne se dit pas « rien »
-        self.assertEqual(vu["suite"], ["base.py", "<img src=x>.py", "base.py", "Ce que touche cette PR", "main.go", "Un clic sur l'en-tête trie la colonne"])
-        self.assertTrue(vu["ouvert"])  # le retour rend le détail comme on l'a laissé
+        self.assertEqual(vu["suite"], ["<img src=x>.py", "Ce que touche cette PR", "Un clic sur l'en-tête trie la colonne"])
+        self.assertEqual((vu["demande"], vu["images"], vu["ouvert"]), ([vu["tete"], "api/<img src=x>.py"], 0, True))  # à la version de la PR ; le retour rend le détail comme on l'a laissé
 
 
 if __name__ == "__main__":

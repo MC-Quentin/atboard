@@ -10,6 +10,7 @@ import os
 import re
 
 from atboard.conversations import attentes, contenu
+from atboard.moteurs.faits import A_FAIRE, ARRETE, EN_COURS, FAITE, FINI, RATE, entier
 from atboard.socle import cache, comptes
 
 BLOC = 1 << 20  # ce qui se lit d'un coup, depuis la fin du fichier : la mémoire d'une lecture tient à lui, pas à la taille du journal
@@ -20,17 +21,19 @@ EN_COURS_DE_TOUR = re.compile(
     r"^(?:<system-reminder>\s*)?The user sent a new message while you were working:\n(.*?)"
     r"(?:\n\n(?:This is how Claude Code|IMPORTANT:).*)?(?:\s*</system-reminder>)?$", re.S)  # fmt: skip
 COMMANDE = re.compile(r"<command-name>(.*?)</command-name>(?:.*?<command-args>(.*?)</command-args>)?", re.S)
-FOND_FINI = re.compile(r"<task-id>([\w-]+)</task-id>.*?<status>\w+</status>", re.S)  # une commande ou un sous-agent d'arrière-plan
+FOND_FINI = re.compile(r"<task-id>([\w-]+)</task-id>.*?<status>(\w+)</status>", re.S)  # une commande ou un sous-agent d'arrière-plan
+FINS = {"completed": FINI, "failed": RATE, "killed": ARRETE, "stopped": ARRETE}  # celles d'un sous-agent, comme l'annonce les nomme
 RAPPORT = "SubagentHandback"  # l'outil par lequel un sous-agent rend son dernier message
+ETAPES = {"pending": A_FAIRE, "in_progress": EN_COURS, "completed": FAITE}  # comme Claude Code les nomme
 REGLAGE_CLI = ("/model", "/effort")  # tapées par `regler` : un réglage, pas un message
 
 # Ce qu'ajoutent `atboard tache`, `atboard reprendre` et `en_message` autour des mots du propriétaire (taches/lancement.py) :
 # devant, UN paragraphe qui commence par « Tu reprends la tâche « », quelle qu'en soit la suite, puis les notes épinglées
 # (memoire/epingles.py), la fiche de la tâche, l'état de Git (contexte/passation.py) et ce qui s'est dit avant (passation.py), chacun dans
 # son bloc ; derrière, une parenthèse, et les notes épinglées après elle.
-BLOCS = ("notes", "fiche", "git", "echanges")
-ATBOARD_AVANT = re.compile(rf"^(?:Tu reprends la tâche « [^\n]*\n(?:<({'|'.join(BLOCS)})>\n(?s:.*?)\n</\1>\n)*\n)?(?:Consigne :\n)?")
-ATBOARD_APRES = re.compile(r"\n\n\(Tâche « [^»]+ », lancée par `[\w.-]+ tache`\..*$", re.S)
+BLOCS = ("notes", "chantier", "fiche", "git", "echanges")
+ATBOARD_AVANT = re.compile(rf"^(?:Tu reprends la (?:tâche|discussion) « [^\n]*\n(?:<({'|'.join(BLOCS)})>\n(?s:.*?)\n</\1>\n)*\n)?(?:Consigne :\n)?")
+ATBOARD_APRES = re.compile(r"\n\n\((?:Tâche « [^»]+ », lancée par `[\w.-]+ tache`|Discussion « [^»]+ », ouverte par `[\w.-]+ discuter`)\..*$", re.S)
 
 # Durée de vie du cache de prompt, remise à zéro à chaque appel au modèle.
 CACHE_LONG, CACHE_COURT = 3600, 300
@@ -120,6 +123,31 @@ def _reponse(b, fait):
     return [["Refusé", mot]] if mot or dit == attentes.REFUS + attentes.SUITE[False] else []
 
 
+def _fond_fini(texte, t):
+    """L'annonce qu'une commande ou un sous-agent d'arrière-plan a fini. Pour le second, elle dit comment, en combien de temps et avec combien
+    de jetons, et elle reste quand Claude Code a effacé ses fichiers ; son rapport, lui, n'y est pas (sous_agents.py)."""
+    if fini := FOND_FINI.search(texte):
+        yield "fond_fini", fini[1]
+        action = re.search(r"<tool-use-id>([\w-]+)</tool-use-id>.*?<summary>Agent ", texte, re.S)
+        if action and fini[2] in FINS:
+            lu = {cle: re.search(rf"<{cle}>(\d+)</{cle}>", texte) for cle in ("duration_ms", "subagent_tokens")}
+            duree, jetons = (int(x[1]) if x else 0 for x in lu.values())
+            yield "sous_agent", t, f"{action[1]}-fin", action[1], {"etat": FINS[fini[2]], "duree": duree // 1000, "jetons": jetons}
+
+
+def _etapes(ident, nom, entree):
+    """Les étapes que pose ou avance un appel d'outil : la liste entière (TodoWrite), ou une seule (TaskCreate, TaskUpdate). D'après la
+    documentation de Claude Code (agent-sdk/todo-tracking, relevée le 31/12/2026) : ses modèles récents n'en tiennent plus d'eux-mêmes."""
+    if nom == "TodoWrite":
+        actif = lambda x: x["activeForm"] if x.get("status") == "in_progress" and x.get("activeForm") else x.get("content")  # noqa: E731
+        yield "etapes", [[str(actif(x)), ETAPES.get(x.get("status"))] for x in entree.get("todos") or []]
+    elif nom == "TaskCreate":  # son numéro n'est que dans le résultat
+        yield "etape", ident, None, {"texte": entree.get("subject"), "actif": entree.get("activeForm"), "etat": A_FAIRE}
+    elif nom == "TaskUpdate":  # `task_id`, `active_form` : l'outil les accepte aussi
+        numero, actif, etat = entree.get("taskId") or entree.get("task_id") or entree.get("id"), entree.get("activeForm") or entree.get("active_form"), entree.get("status")
+        yield "etape", None, str(numero), {"texte": entree.get("subject"), "actif": actif, "etat": ETAPES.get(etat, etat)}
+
+
 def _reduire(e, laterale=False):
     """Une entrée du journal → les quelques faits utiles, en petits tuples (le journal entier pèse trop en mémoire). `laterale` : le
     journal d'un sous-agent, dont toutes les entrées sont marquées ainsi."""
@@ -157,6 +185,9 @@ def _reduire(e, laterale=False):
                     yield "agent", t, uid, str(entree.get("message") or "").strip(), None
                     continue
                 yield "outil", t, b.get("id"), contenu.libelle(b.get("name"), entree)
+                yield from _etapes(b.get("id"), b.get("name"), entree)
+                if b.get("name") == "Agent":  # lancé ici ; la suite est dans ses fichiers (sous_agents.py) ou, pour un autre programme, plus bas
+                    yield "delegue", t, b.get("id"), contenu.mission(entree), str(entree.get("subagent_type") or "")
                 if b.get("name") == "TaskStop":
                     yield "fond_arret", b.get("id"), entree.get("task_id")
                 if b.get("name") == "AskUserQuestion":
@@ -170,14 +201,18 @@ def _reduire(e, laterale=False):
         rendus = [b for b in dit if b.get("type") == "tool_result"] if isinstance(dit, list) else []
         if rendus:
             fait = e.get("toolUseResult") if isinstance(e.get("toolUseResult"), dict) else {}
+            if isinstance(fait.get("task"), dict) and fait["task"].get("id"):
+                yield "etape", rendus[0].get("tool_use_id"), str(fait["task"]["id"]), {}
+            if fait.get("agentId") and fait.get("status") == "completed":  # attendu sur place : son rapport est le résultat de l'action
+                yield "sous_agent", t, uid, rendus[0].get("tool_use_id"), {"etat": FINI, "resultat": textes(fait.get("content")).strip(), "duree": entier(fait.get("totalDurationMs")) // 1000, "jetons": entier(fait.get("totalTokens"))}
             yield ("rendu", [b.get("tool_use_id") for b in rendus], [b.get("tool_use_id") for b in rendus if b.get("is_error")],
                    fait.get("backgroundTaskId"), fait.get("agentId"))  # fmt: skip
             if reponses := [x for b in rendus for x in _reponse(b, fait)]:
                 yield "reponse", t, uid, reponses
             return
         texte = textes(dit).strip()
-        if fini := FOND_FINI.search(texte) if texte.startswith("<task-notification>") else None:
-            yield "fond_fini", fini[1]
+        if texte.startswith("<task-notification>"):
+            yield from _fond_fini(texte, t)
         if texte.startswith("[Request interrupted"):
             yield "note", t, uid, "Interrompu"
             yield "tour", "attend"
@@ -203,8 +238,12 @@ def _reduire(e, laterale=False):
 
     elif genre == "queue-operation":
         yield "file", e.get("operation"), t, e.get("content")
-        if fini := FOND_FINI.search(e.get("content") or ""):
-            yield "fond_fini", fini[1]
+        yield from _fond_fini(e.get("content") or "", t)
+
+    elif genre == "sous-agent":  # un autre programme que Claude Code (moteurs/ecriture.py), comme les étapes
+        yield "sous_agent", t, uid, e["sous_agent"]["ident"], e["sous_agent"]
+    elif genre == "etapes":
+        yield "etapes", e["etapes"]
 
     elif genre == "system":
         sorte = e.get("subtype")

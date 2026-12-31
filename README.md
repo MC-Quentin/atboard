@@ -45,6 +45,8 @@ en a été retiré, et ce que chacun fait à sa façon se règle. Ce dépôt a p
   la page. « @ » y cite une PR, une tâche ou un commit.
 - **Le contexte de chaque tâche** : ses décisions, ce qui est vérifié, ce qui reste à faire, dans une fiche que l'agent tient et que tu corriges. Un
   autre agent la reçoit en prenant la suite ; elle et les échanges restent lisibles une fois la tâche finie.
+- **Les chantiers** : un objectif plus grand qu'une tâche, avec sa fiche, que chacune de ses tâches reçoit, et leurs PR.
+- **Discuter** avec un agent sans créer de branche, en lecture seule, puis en faire une tâche dont la consigne est déjà écrite.
 - **Les livraisons** : ce qui est en production, composant par composant, ce qui attend, et ton accord avant chaque mise en production.
 - **Les PR et leur CI**, puis la **fusion, à ton geste** : la page revérifie tout sur GitHub avant de fusionner.
 - **La relecture à la demande** : par n'importe lequel de tes comptes, en lecture seule ; ses points se confient à l'agent.
@@ -53,6 +55,7 @@ en a été retiré, et ce que chacun fait à sa façon se règle. Ce dépôt a p
   n'est pas une facture (les jetons seuls pour un modèle dont l'outil n'a pas le prix).
 - **Les réglages** : tes comptes, les projets que montre la page, la version de l'outil et l'état de ses services.
 - **Ce que touche une PR**, avant de la fusionner : les composants qu'elle change, ceux qui en dépendent et par quel chemin, les tests qui y passent.
+- **Explorer le projet** depuis un téléphone : ses fichiers, ce qu'une tâche y change, qui utilise quoi, et un fichier confié à un agent d'un geste.
 - **La mémoire du projet** : ses notes Markdown, reliées entre elles, ce qui a peut-être vieilli, et ce que chaque tâche propose d'y changer. Tu
   les modifies, acceptes ou refuses depuis la page, et tu épingles celles que tes agents doivent connaître.
 - **Le Lab**, facultatif : de courtes mesures de ce que consomme ton logiciel, une page sur ton appareil ou un programme de la machine,
@@ -308,6 +311,7 @@ qui fait foi est dans `tests/test_architecture.py`.
 | `atboard/taches/` | les tâches : une tâche = un worktree = une session = une branche |
 | `atboard/conversations/` | la conversation d'une tâche : la lire dans son journal, écrire à l'agent, garder une copie de ce qui s'est dit |
 | `atboard/contexte/` | la fiche de contexte d'une tâche : ce qu'un autre agent doit savoir pour prendre la suite, et ce qui en reste après |
+| `atboard/chantiers/` | un objectif plus grand qu'une tâche : sa fiche, ses tâches, ce qui passe de l'un aux autres |
 | `atboard/moteurs/` | les agents autres que Claude Code : lancer Codex, Vibe, Antigravity ou un agent déclaré, et tenir leur conversation |
 | `atboard/pr/` | les PR : GitHub, leurs règles, leur suivi |
 | `atboard/relecture/` | les relectures de PR, à la demande du propriétaire |
@@ -315,7 +319,7 @@ qui fait foi est dans `tests/test_architecture.py`.
 | `atboard/machine/` | ce qui tourne sur la machine (`/traitements.json`) |
 | `atboard/lab/` | le Lab, facultatif : mesurer ce que consomme le logiciel du projet, comparer deux versions |
 | `atboard/memoire/` | la mémoire du projet : ses notes Markdown, lues dans git, et changées par un commit que le propriétaire confirme |
-| `atboard/impact/` | ce que touche une PR : composants, dépendances et tests, lus dans git, en lecture seule |
+| `atboard/impact/` | ce que touche une PR, et l'explorateur : fichiers, composants, dépendances et tests, lus dans git, en lecture seule |
 | `atboard/jetons/` | ce que consomment les comptes : le prix des modèles, la lecture des journaux, le relevé |
 | `atboard/seuils/` | ce qu'une tâche dépense : l'alerte, l'arrêt de l'agent, la suite que le propriétaire accorde |
 | `atboard/outil/` | l'outil lui-même : sa version, sa mise à jour, ses services, les projets de la page, l'installation que décrit le dépôt du projet |

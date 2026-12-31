@@ -24,6 +24,11 @@ def pr_de(nom, branche, prs=None):
     return prs.get(branche) or next((pr for pr in prs.values() if pr["number"] == rejointe.get("numero")), None)
 
 
+def find_conversation(arg):
+    """Une discussion de ce nom, sinon une tâche (`find_task`) : ce à quoi l'on écrit, que l'on ferme ou que l'on termine."""
+    return next((d for d in depot.discussions() if d["nom"] == arg), None) or find_task(arg)
+
+
 def find_task(arg):
     """Un worktree de tâche par nom, nom partiel, branche ou numéro de PR."""
     arg = arg.lstrip("#")

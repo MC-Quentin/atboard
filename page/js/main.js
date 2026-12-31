@@ -1,5 +1,5 @@
 // Le départ : un seul écouteur pour tous les boutons de la page, puis la première demande.
-import { deroulerFaites, deroulerFinis, ouvrirSousAgent } from './activite.js';
+import { deroulerFaites, ouvrirSousAgent } from './activite.js';
 import { reprendreAdresse } from './adresse.js';
 import { arreter, montrerApercu, oublierVoir, ouvrirApercu, refaire, voir } from './apercu.js';
 import { L, mettreEnAvant, quitterMise, unfold } from './arbre.js';
@@ -13,6 +13,7 @@ import { abandonner, confirmer, copierCode, recoller, seConnecter } from './conn
 import { contexte } from './contexte.js';
 import { renderConv } from './conversation.js';
 import { AP } from './etat.js';
+import { gererExplorateur } from './explorateur.js';
 import { closeSheet, F, openBranch, openCommit, renderFiche } from './fiche.js';
 import { doPoser, doTerminer, ouvrirPoser, ouvrirTerminer } from './finir.js';
 import { doMerge, openMerge, reglerConflit } from './fusion.js';
@@ -36,6 +37,8 @@ import { citerElement, ecrireDans, envoyerSansChanger, renderComposer, reprendre
 import { continuer } from './seuils.js';
 import { choisirCompte, openNewTask, reprendreDeparts } from './taches.js';
 import { mettreEnVeille } from './veille.js';
+import { gererChantier } from './chantiers.js';
+import { gererDiscussion } from './discussions.js';
 
 document.addEventListener('click', (e) => {
   const t = e.target;
@@ -54,6 +57,7 @@ document.addEventListener('click', (e) => {
   if ((el = pick('[data-maj]'))) return majProjet(el);
   if ((el = pick('[data-memoire]'))) { e.preventDefault(); return gererMemoire(el); }
   if ((el = pick('[data-impact]'))) return gererImpact(el);
+  if ((el = pick('[data-explorer]'))) return gererExplorateur(el);
   if ((el = pick('[data-capture]'))) return ouvrirCapture(el.dataset.nom, el.dataset.capture, el.dataset.mode, el.dataset.etat);
   if ((el = pick('[data-continuer]'))) return continuer(el);
   if ((el = pick('[data-quick]'))) return quick(el.dataset.nom, +el.dataset.quick);
@@ -63,6 +67,8 @@ document.addEventListener('click', (e) => {
     return;
   }
   if ((el = pick('[data-contexte]'))) return contexte(el);
+  if ((el = pick('[data-chantier]'))) return gererChantier(el);
+  if ((el = pick('[data-discussion]'))) return gererDiscussion(el);
   if ((el = pick('[data-corriger]'))) return corriger(el.dataset.corriger);
   if ((el = pick('[data-citer]'))) return citer(el.dataset.citer);
   if ((el = pick('[data-decite]'))) { F.cites.delete(el.dataset.decite); return renderComposer(branchByName(F.nom)); }
@@ -83,7 +89,6 @@ document.addEventListener('click', (e) => {
   if ((el = pick('#c-send'))) return toucherEnvoi(el);
   if ((el = pick('[data-faites]'))) return deroulerFaites(el.dataset.faites);
   if ((el = pick('[data-sous-agent]'))) return ouvrirSousAgent(el.dataset.sousAgent);
-  if (pick('[data-finis]')) return deroulerFinis();
   if ((el = pick('#c-ctx'))) return toast(el.dataset.dit);
   if ((el = pick('[data-cite]'))) return citerElement(+el.dataset.cite);
   if ((el = pick('[data-cmd]'))) return ecrireDans(`/${el.dataset.cmd} `);

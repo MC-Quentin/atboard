@@ -18,6 +18,7 @@ from atboard.socle import commun, comptes, reglages, systeme
 
 ID_RE = re.compile(r"^[0-9a-f]{16}$")
 MARQUE_RE = re.compile(r"^([0-9a-f]{16}):(\d{1,15})$")
+POINT = 60, 400  # points d'une fiche, caractères de chacun : ceux de contexte/fiche.py
 NOMBRE, CARACTERES = 50, 20000  # au-delà de ce qui s'envoie (12 000) : un brouillon trop long se garde, pour être coupé
 
 
@@ -45,7 +46,15 @@ def _contenu(data):
         return None, "brouillon trop long"
     noms = [n for n in dict.fromkeys(n for n in noms if isinstance(n, str)) if jointes.JOINTE_RE.match(n)]
     return {"texte": texte, "titre": titre[:90], "compte": data["compte"], "reglages": _reglages(data.get("reglages")), "fichiers": noms[: 2 * jointes.JOINTES_MESSAGE],
-            "cle": str(data.get("cle") or "")[:40]}, None  # fmt: skip
+            "cle": str(data.get("cle") or "")[:40], **_en_plus(data)}, None  # fmt: skip
+
+
+def _en_plus(data):
+    """Ce que peu de brouillons portent : le chantier de la tâche, une discussion plutôt qu'une tâche, les points de sa fiche. Rien de tout cela :
+    aucune clé, comme dans ceux d'avant. Ce qu'ils valent se vérifie à l'envoi (versions/echanges.py)."""
+    points = [{"genre": str(p.get("genre"))[:20], "texte": str(p.get("texte"))[:POINT[1]]} for p in data.get("points") or [] if isinstance(p, dict)] if isinstance(data.get("points"), list) else []
+    chantier = data.get("chantier")
+    return {k: x for k, x in (("chantier", chantier[:60] if isinstance(chantier, str) else ""), ("discuter", data.get("discuter") is True), ("points", points[:POINT[0]])) if x}
 
 
 def _montrer(ident, fiche):
@@ -88,7 +97,7 @@ def enregistrer(data):
     with commun.verrou(jointes.fiches()):
         ici = _lire(ident)
         if ici and ici["version"] != version:
-            if any(ici.get(k) != x for k, x in contenu.items() if k != "cle"):
+            if any(ici.get(k) != contenu.get(k) for k in (*contenu, "chantier", "discuter", "points") if k != "cle"):
                 return _montrer(ident, ici), "modifié ailleurs"
             if ici.get("cle") == contenu["cle"]:
                 return {"id": ident, "version": ici["version"], "maj": ici["maj"]}, None  # le même, dont la réponse s'était perdue

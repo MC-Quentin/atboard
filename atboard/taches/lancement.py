@@ -4,6 +4,8 @@ Claude Code crée le worktree lui-même (par le crochet de l'outil) et tient sa 
 worktree, et la session est la sienne (atboard/moteurs/)."""
 
 import argparse
+import contextlib
+import json
 import os
 import re
 import shlex
@@ -12,14 +14,16 @@ import subprocess
 import time
 
 from atboard import conversations
-from atboard.contexte import constats, passation
+from atboard.chantiers import registre as chantiers
+from atboard.chantiers import transmettre
+from atboard.contexte import archives, constats, fiche, passation
 from atboard.discord import annonces, niveaux
 from atboard.memoire import epingles
-from atboard.moteurs import ecriture, tour
+from atboard.moteurs import ecriture, lecture, tour
 from atboard.pr import github, validation
 from atboard.seuils import accord
-from atboard.socle import ajustes, commun, comptes, connecteurs, modules, reglages, systeme
-from atboard.taches import attente, depart, nommer, place, registre, trouver, worktrees
+from atboard.socle import ajustes, commun, comptes, connecteurs, depot, modules, reglages, systeme
+from atboard.taches import attente, depart, discussions, nommer, place, registre, trouver, worktrees
 
 
 def tmux(*args, check=True):
@@ -158,6 +162,27 @@ def lancer_tache(name, prompt, account, modele, effort):
     return path
 
 
+def lancer_discussion(name, prompt, account, modele, effort):
+    """La session d'une discussion neuve ; rend son dossier. Rien ne s'ouvre avec un compte qu'on ne sait pas tenir en lecture seule."""
+    exiger_programme(account)
+    if refus := lecture.refus(account):
+        raise Echec(refus)
+    exiger_place(name)
+    path = discussions.ouvrir(name)
+    registre.reg_write(name, {"nom": name, "chemin": path, "cree": commun.now_iso(), "compte": account})
+    if comptes.est_claude(account):
+        launch_hidden(name, path, session_claude(name, path) + reglage(account, modele, effort) + [prompt], account)
+        attendre_session(name, path)
+    else:
+        lancer_agent(name, path, account, prompt, modele, effort)
+    return path
+
+
+def session_claude(name, path, suite=False):
+    """`claude` ouvert dans ce dossier : la conversation d'avant (`suite`), ou une neuve ; en lecture seule si c'est celui d'une discussion."""
+    return [reglages.CLAUDE, *(["--continue"] if suite else []), *discussions.options(path), "--remote-control", name, "-n", name, *attente.reglage_session(name)]
+
+
 def suivre_ou(name, account):
     """Où se lit la conversation de cette tâche."""
     return f"app Claude › Code › session « {name} »" if comptes.est_claude(account) else reglages.ADRESSE_PAGE
@@ -170,23 +195,44 @@ def attendre_worktree(name, delai=120):
     while not os.path.isdir(path):  # « 0 » : elle vit ; « 1 » : arrêtée sur une erreur ; rien : partie
         morte = tmux("display-message", "-p", "-t", cible, "#{pane_dead}", check=False)
         if morte != "0" or time.monotonic() > fin:
-            # -S : en annonçant la mort du panneau, tmux pousse la première ligne, souvent la seule, dans l'historique.
-            ecran = tmux("capture-pane", "-p", "-S", "-50", "-t", cible, check=False).splitlines()
-            lignes = [x.strip() for x in ecran if x.strip() and not x.startswith("Pane is dead")]
-            dit = "la session s'est arrêtée" if morte != "0" else f"son worktree n'est pas apparu en {delai // 60} min"
-            tmux("kill-session", "-t", f"={name}", check=False)  # elle partirait plus tard, en double
-            raise Echec(f"{dit} ({' / '.join(lignes)[-300:]})" if lignes else dit)
+            raise _manquee(name, "la session s'est arrêtée" if morte != "0" else f"son worktree n'est pas apparu en {delai // 60} min")
         time.sleep(1)
     tmux("set-option", "-w", "-t", cible, "remain-on-exit", "off", check=False)
     return path
 
 
+def _manquee(name, dit):
+    """L'échec de cette session, avec ce qu'elle a écrit en dernier ; elle est fermée : elle partirait plus tard, en double."""
+    # -S : en annonçant la mort du panneau, tmux pousse la première ligne, souvent la seule, dans l'historique.
+    ecran = tmux("capture-pane", "-p", "-S", "-50", "-t", f"={name}:", check=False).splitlines()
+    lignes = [x.strip() for x in ecran if x.strip() and not x.startswith("Pane is dead")]
+    tmux("kill-session", "-t", f"={name}", check=False)
+    return Echec(f"{dit} ({' / '.join(lignes)[-300:]})" if lignes else dit)
+
+
+def attendre_session(name, path, essais=20):
+    """Une discussion n'a pas de worktree à attendre : ses premières secondes disent si elle tient. Echec si elle s'arrête avant de parler."""
+    cible = f"={name}:"
+    tmux("set-option", "-w", "-t", cible, "remain-on-exit", "failed", check=False)
+    for _ in range(essais):
+        if conversations.journal(path):
+            break
+        if tmux("display-message", "-p", "-t", cible, "#{pane_dead}", check=False) != "0":
+            raise _manquee(name, "la session s'est arrêtée")
+        time.sleep(1)
+    tmux("set-option", "-w", "-t", cible, "remain-on-exit", "off", check=False)
+
+
 def renoncer(name, raison):
     """Rien ne reste d'un départ manqué, que sa raison : le même envoi doit pouvoir repartir."""
     place.rendre(name)
-    if not os.path.isdir(f"{reglages.WT_ROOT}/{name}"):
+    if discussions.fermer_le_dossier(name) and not os.path.isdir(f"{reglages.WT_ROOT}/{name}"):
         conversations.effacer_jointes(name)
         registre.reg_effacer(name)
+        archives.oublier(name)
+        with contextlib.suppress(OSError, ValueError):
+            if chantiers.de(name):
+                chantiers.rattacher(name, "")
     depart.noter(name, "echec", erreur=raison)
 
 
@@ -258,10 +304,11 @@ def accueil(name, account=reglages.COMPTE_DEFAUT, titre=""):
     )
 
 
-def contexte(name, branch, pr, path, titre="", rejointe=None):
+def contexte(name, branch, pr, path, titre="", rejointe=None, account=""):
     """Ce que l'outil dit, avant la consigne, à une session neuve qui reprend une tâche déjà commencée. Un seul paragraphe, qui
     commence par `Tu reprends la tâche «` : la conversation le retire de même, avec les échanges d'avant qui le suivent.
-    `rejointe` : {numero, branche} de la PR d'une autre tâche, à laquelle celle-ci contribue (taches/rejoindre.py)."""
+    `rejointe` : {numero, branche} de la PR d'une autre tâche, à laquelle celle-ci contribue (taches/rejoindre.py). `account` : qui le
+    reçoit ; Claude Code lit les règles du projet de lui-même, on le demande aux autres."""
     numero = pr["number"] if pr else rejointe["numero"] if rejointe else None
     where = f"branche {branch}" + (f", PR #{numero}" if numero else "") + (f", nommée « {titre} »" if titre else "")
     look = f"gh pr view {numero} --comments, puis {commande()} pr-attendre {numero}" if numero else f"git log {reglages.ORIGINE}..HEAD et git status"
@@ -273,29 +320,49 @@ def contexte(name, branch, pr, path, titre="", rejointe=None):
         suite = f"{_niveaux()} Rien ne va sur {reglages.BRANCHE} par toi"
     if numero and ajustes.valeur("pr.validation"):
         suite = f"{BROUILLON} {suite}"
-    return (f"Tu reprends la tâche « {name} » ({where}), dans son worktree {path}. Commence par voir où elle en est : {look}. {_lab()}{_noter()}"
+    lire = tour.regles() if account and not comptes.est_claude(account) else ""
+    return (f"Tu reprends la tâche « {name} » ({where}), dans son worktree {path}. {lire}Commence par voir où elle en est : {look}. {_lab()}{_noter()}"
             f"{suite} ; le propriétaire fusionne, et les règles que le projet se donne passent avant celles-ci.")  # fmt: skip
 
 
-def passer(wt, prs=None):
-    """Tout ce que reçoit une session neuve qui prend la suite, avant le message du propriétaire ; la page montre ce même texte avant de
-    changer d'agent, avec les PR qu'elle connaît déjà (`prs`, par branche)."""
-    path, name, branch = wt["chemin"], wt["nom"], wt.get("branche") or ""
-    prs, fiche = github.prs() if prs is None else prs, registre.reg_read(name)
+def passer(wt, prs=None, account=""):
+    """Tout ce que reçoit une session neuve de ce compte qui prend la suite, avant le message du propriétaire ; la page montre ce même texte
+    avant de changer d'agent, avec les PR qu'elle connaît déjà (`prs`, par branche)."""
+    path, name, branch, declare = wt["chemin"], wt["nom"], wt.get("branche") or "", registre.reg_read(wt["nom"])
+    if depot.en_lecture(path):
+        dite, constates = discussions.contexte(name, declare.get("titre"), account), ()
+    else:
+        prs = github.prs() if prs is None else prs
+        dite, constates = contexte(name, branch, prs.get(branch) if branch else None, path, declare.get("titre"), declare.get("rejointe"), account), constats.de(trouver.pr_de(name, branch, prs))
     notes = epingles.texte()
-    blocs = passation.preparer(name, path, branch, conversations.recit(path, fiche.get("consigne")), constats.de(trouver.pr_de(name, branch, prs)))
-    dite = contexte(name, branch, prs.get(branch) if branch else None, path, fiche.get("titre"), fiche.get("rejointe"))
-    return "\n".join(x for x in (dite, notes, blocs) if x)
+    blocs = passation.preparer(name, path, branch, conversations.recit(path, declare.get("consigne")), constates)
+    return "\n".join(x for x in (dite, notes, transmettre.bloc(name), blocs) if x)
+
+
+def _noter_au_depart(name, points):
+    """La fiche que la page a montrée dans la saisie (une discussion devenue tâche) : ses points sont au propriétaire, qui les a envoyés."""
+    points = json.loads(points or "[]")
+    if points:
+        fiche.changer(name, lambda f: f.update(depart=time.time()))  # son worktree n'est pas là : le ménage la croirait finie
+    for p in points:
+        fiche.ajouter(name, p["genre"], p["texte"], fiche.LUI)
+
+
+def cmd_discuter(argv):
+    return cmd_tache(["--discussion", *argv])
 
 
 def cmd_tache(argv):
-    p = argparse.ArgumentParser(prog=commun.nommer("\1"))
+    p = argparse.ArgumentParser(prog=commun.nommer("atboard discuter" if argv[:1] == ["--discussion"] else "atboard tache"))
     p.add_argument("consigne", nargs="+")
     p.add_argument("--titre")
     p.add_argument("--description")
     p.add_argument("--nom")
     p.add_argument("--reserve", action="store_true", help=argparse.SUPPRESS)  # la page a déjà retenu ce --nom (reserver)
     p.add_argument("--brouillon", help=argparse.SUPPRESS)  # <id>:<version>, celui de la page dont elle part : retiré une fois la tâche là
+    p.add_argument("--chantier", help="celui auquel la rattacher, par son nom ; créé s'il n'existe pas")
+    p.add_argument("--fiche", help=argparse.SUPPRESS)  # [{genre, texte}] en JSON : ce que sa fiche dit déjà (versions/echanges.py)
+    p.add_argument("--discussion", action="store_true", help=argparse.SUPPRESS)  # `atboard discuter`
     p.add_argument("--livraison", action="store_true", help=argparse.SUPPRESS)  # elle prépare une mise en production (versions/livrer.py)
     p.add_argument("--compte", default=reglages.COMPTE_DEFAUT, help=f"un de : {', '.join(comptes.tous())}")
     reglage_args(p, fichiers=True)
@@ -307,22 +374,30 @@ def cmd_tache(argv):
     # La page a déjà cherché le nom de celles qu'elle a réservées.
     titre = " ".join((a.titre or "").split()) or ("" if a.reserve else nommer.nommer(consigne, a.compte))
     name = a.nom if a.reserve and a.nom else reserver(commun.slug(a.nom) if a.nom else nommer.base(consigne, titre))
-    declare = {k: x for k, x in (("titre", titre), ("description", (a.description or "").strip()), ("livraison", a.livraison)) if x}
+    declare = {k: x for k, x in (("titre", titre), ("description", (a.description or "").strip()), ("livraison", a.livraison), ("discussion", a.discussion)) if x}
+    quoi = "Discussion" if a.discussion else "Tâche"
     try:
         registre.reg_effacer(name)  # celle d'une tâche partie sans la reprendre : son titre ne serait pas le bon
         if declare:
             registre.reg_write(name, {"nom": name, **declare})  # avant son worktree : sa carte naît avec son nom
-        prompt = "\n".join(x for x in (f"{as_prompt(avec_fichiers(name, consigne, a.joindre))}\n\n{accueil(name, a.compte, titre)}", epingles.texte()) if x)
-        path = lancer_tache(name, prompt, a.compte, a.modele, a.effort)
-    except (Echec, RuntimeError, OSError, subprocess.SubprocessError) as exc:
+        if a.chantier:
+            chantiers.rattacher(name, chantiers.ouvrir(a.chantier)["id"])
+        _noter_au_depart(name, a.fiche)
+        dite = discussions.accueil(name, a.compte) if a.discussion else accueil(name, a.compte, titre)
+        prompt = "\n".join(x for x in (f"{as_prompt(avec_fichiers(name, consigne, a.joindre))}\n\n{dite}", epingles.texte(), transmettre.bloc(name), passation.au_depart(name)) if x)
+        path = (lancer_discussion if a.discussion else lancer_tache)(name, prompt, a.compte, a.modele, a.effort)
+    except (Echec, RuntimeError, OSError, ValueError, KeyError, subprocess.SubprocessError) as exc:
         renoncer(name, str(exc))
-        annonces.publish("taches", f"✗ Tâche « {name} » non lancée ({reglages.NOMS_COMPTES[a.compte]}) : {commun.court(str(exc), 200)}")
+        annonces.publish("taches", f"✗ {quoi} « {name} » non lancée ({reglages.NOMS_COMPTES[a.compte]}) : {commun.court(str(exc), 200)}")
         commun.die(str(exc), 1)
     depart.noter(name, "lancee")
     conversations.brouillons.retirer(a.brouillon)
     conversations.brouillons.envoyes(depart.lire(name).get("cle"))  # réenregistré depuis, la réponse du lancement s'étant perdue
     conversations.oublier_brouillon(a.joindre)
     registre.reg_write(name, {"nom": name, "consigne": consigne[:500], "compte": a.compte, "lancee_par": "atboard tache"})
+    if a.discussion:  # ni worktree ni branche à dire, et rien à annoncer ailleurs : elle ne livrera rien
+        print(f"▶ Discussion « {name} » ouverte, en lecture seule ({reglages.NOMS_COMPTES[a.compte]}) : {lecture.de(a.compte)['dit']}.\nSuivre : {suivre_ou(name, a.compte)}.")
+        return 0
     resume = titre or conversations.titrer(consigne)[0] or (consigne if len(consigne) <= 160 else consigne[:157] + "…")
     msg = f"▶ Tâche « {name} » lancée ({reglages.NOMS_COMPTES[a.compte]}) : {resume}\nSuivre : {suivre_ou(name, a.compte)}."
     niveaux.signaler("tache", msg, detache=True)
@@ -332,7 +407,7 @@ def cmd_tache(argv):
 
 
 def cmd_reprendre(argv):
-    p = argparse.ArgumentParser(prog=commun.nommer("\1"))
+    p = argparse.ArgumentParser(prog=commun.nommer("atboard reprendre"))
     p.add_argument("nom")
     p.add_argument("--compte", help=f"un de : {', '.join(comptes.tous())} ; sinon celui de sa dernière conversation")
     p.add_argument("--consigne")
@@ -340,7 +415,7 @@ def cmd_reprendre(argv):
     a = p.parse_args(argv)
     if a.compte:
         systeme.exiger_compte(a.compte)
-    wt = trouver.find_task(a.nom)
+    wt = trouver.find_conversation(a.nom)
     if "chemin" not in wt:
         commun.die(f"la PR #{wt['pr']['number']} n'a pas de worktree ici.")
     path, name = wt["chemin"], wt["nom"]
@@ -354,6 +429,8 @@ def cmd_reprendre(argv):
     # celui de sa fiche ; s'il n'est plus de l'installation, celui par défaut.
     found = conversations.journal(path)
     account = a.compte or (found[0] if found else None) or systeme.compte_connu(registre.reg_read(name).get("compte"))
+    if refus := lecture.refus(account) if depot.en_lecture(path) else "":
+        commun.die(refus, 1)
     # Claude Code garde de lui-même le modèle d'une conversation reprise, pas sa réflexion : elle retomberait au réglage du
     # compte (mesuré). On lui repasse celle de la dernière réponse.
     effort = a.effort
@@ -378,10 +455,10 @@ def cmd_reprendre(argv):
         commun.die(complet, 1)
     tmux("kill-session", "-t", f"={name}", check=False)
     if has_conversation:
-        command = [reglages.CLAUDE, "--continue", "--remote-control", name, "-n", name, *attente.reglage_session(name), *options] + ([as_prompt(consigne)] if consigne else [])
+        command = session_claude(name, path, suite=True) + options + ([as_prompt(consigne)] if consigne else [])
     else:
-        prompt = passer(wt) + "\n\n" + (consigne or "Fais le point en quelques lignes, ne modifie rien et ne pousse rien, puis attends ma consigne.")
-        command = [reglages.CLAUDE, "--remote-control", name, "-n", name, *attente.reglage_session(name), *options, prompt]
+        prompt = passer(wt, account=account) + "\n\n" + (consigne or "Fais le point en quelques lignes, ne modifie rien et ne pousse rien, puis attends ma consigne.")
+        command = [*session_claude(name, path), *options, prompt]
     if manque and consigne:
         depart.rouvrir(name)
     if comptes.est_claude(account):
@@ -394,20 +471,20 @@ def cmd_reprendre(argv):
             commun.die(str(exc), 1)
     if consigne:
         resume = consigne if len(consigne) <= 160 else consigne[:157] + "…"
-        niveaux.signaler("tache", f"↻ Tâche « {name} » reprise ({reglages.NOMS_COMPTES[account]}) : {resume}", detache=True)
+        niveaux.signaler("tache", f"↻ {'Discussion' if depot.en_lecture(path) else 'Tâche'} « {name} » reprise ({reglages.NOMS_COMPTES[account]}) : {resume}", detache=True)
     print(f"« {name} » reprise ({account}) : {suivre_ou(name, account)}.")
     return 0
 
 
 def cmd_ecrire(argv):
-    p = argparse.ArgumentParser(prog=commun.nommer("\1"))
+    p = argparse.ArgumentParser(prog=commun.nommer("atboard ecrire"))
     p.add_argument("nom")
     p.add_argument("--consigne", default="")
     reglage_args(p, fichiers=True)
     a = p.parse_args(argv)
     if not (a.consigne.strip() or a.joindre or a.modele or a.effort):
         commun.die("message vide.")
-    wt = trouver.find_task(a.nom)
+    wt = trouver.find_conversation(a.nom)
     if "chemin" not in wt:
         commun.die(f"la PR #{wt['pr']['number']} n'a pas de worktree ici.")
     name = wt["nom"]
@@ -448,9 +525,9 @@ def cmd_avertir_ci(argv):
 
 
 def cmd_interrompre(argv):
-    p = argparse.ArgumentParser(prog=commun.nommer("\1"))
+    p = argparse.ArgumentParser(prog=commun.nommer("atboard interrompre"))
     p.add_argument("nom")
-    wt = trouver.find_task(p.parse_args(argv).nom)
+    wt = trouver.find_conversation(p.parse_args(argv).nom)
     if "chemin" not in wt:
         commun.die(f"la PR #{wt['pr']['number']} n'a pas de worktree ici.")
     fait, erreur = conversations.interrompre(wt["nom"], wt["chemin"])
@@ -462,13 +539,13 @@ def cmd_interrompre(argv):
 
 
 def cmd_clore(argv):
-    p = argparse.ArgumentParser(prog=commun.nommer("\1"))
+    p = argparse.ArgumentParser(prog=commun.nommer("atboard clore"))
     p.add_argument("nom")
     p.add_argument("--attendre", type=int, default=0)
     a = p.parse_args(argv)
     name = a.nom
     if not conversations.joignable(name):  # nom partiel, branche ou n° de PR ; un worktree déjà retiré ne gêne pas
-        name = trouver.find_task(a.nom).get("nom") or commun.die(f"« {a.nom} » n'a pas de worktree ici.")
+        name = trouver.find_conversation(a.nom).get("nom") or commun.die(f"« {a.nom} » n'a pas de worktree ici.")
     done = conversations.fermer(name, max(0, a.attendre))
     print({"close": f"Conversation de « {name} » fermée ; `{reglages.NOM} reprendre {name}` la rouvre.",
            "occupee": f"« {name} » travaille encore : sa conversation reste ouverte.",

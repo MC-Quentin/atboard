@@ -8,7 +8,7 @@ import os
 import time
 
 from atboard import conversations
-from atboard.socle import commun, reglages
+from atboard.socle import commun, depot, reglages
 from atboard.taches import registre
 
 EN_ROUTE = "la tâche démarre encore : dans un instant"
@@ -78,7 +78,7 @@ def constater(name):
     d = commun.lire_json(_fiche(name))
     if not d.get("t") or d.get("etat") == "parle":
         return None
-    chemin = f"{reglages.WT_ROOT}/{name}"
+    chemin = depot.place(name)
     journal = conversations.journal(chemin)
     if journal and journal[2] / 1e9 >= d["t"]:  # un journal plus ancien est celui d'une tâche retirée, du même nom
         # Claude Code y écrit d'abord ses propres notes : seul un message dit que la consigne est arrivée.
@@ -106,7 +106,7 @@ def en_route(name):
 
 def menage():
     for name, d in _tous().items():
-        attend = d.get("etat") != "parle" and os.path.isdir(f"{reglages.WT_ROOT}/{name}")  # sa consigne peut encore être renvoyée
+        attend = d.get("etat") != "parle" and os.path.isdir(depot.place(name))  # sa consigne peut encore être renvoyée
         if time.time() - d.get("t", 0) > OUBLI and not attend:
             if d.get("etat") in ("lancee", "parle"):
                 conversations.brouillons.envoyes(d.get("cle"))  # sa clé s'oublie avec lui : plus rien ne les reconnaîtrait

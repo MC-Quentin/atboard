@@ -14,3 +14,6 @@
 .accord{margin:0 0 8px;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--wait) 14%,var(--surface));font-size:14px;line-height:1.4}
 .accord p{margin:0}
 .accord .btn{width:100%;margin-top:8px}
+/* Un autre compte vaudrait mieux (js/conseil.js) : le même encart, moins pressant ; clavier ouvert, il laisse la place à ce qu'on écrit. */
+.conseil{background:color-mix(in srgb,var(--accent) 10%,var(--surface))}
+.clavier .conseil{display:none}

@@ -37,8 +37,14 @@ def review_of(pr):
     relecteurs = {}
     for x in passages:  # le dernier passage de chacun
         relecteurs[x.get("relecteur") or "codex"] = {"date": x.get("date"), "a_jour": x.get("sha") == pr.get("headRefOid")}
+    a_jour, resolues = data.get("sha") == pr.get("headRefOid"), [r for r in remarques if r.get("statut") == "résolu"]
+    # Depuis, ses seules corrections ont pu être vérifiées (verification.py) : ce qui en a été dit sur CETTE version.
+    verif = (data.get("verifications") or [{}])[-1]
+    ici = set(verif.get("points") or []) if verif.get("sha") == pr.get("headRefOid") and not a_jour else set()
     return {
-        "a_jour": data.get("sha") == pr.get("headRefOid"),
+        "a_jour": a_jour,
+        "verifiee": {k: verif[k] for k in ("relecteur", "date")} if ici and all(str(r["id"]) in ici for r in resolues) else None,
+        "bloquantes_ici": sum(1 for r in ouvertes if r.get("gravite") == "bloquant" and (a_jour or str(r["id"]) in ici)),
         "sha": data.get("sha"), "date": data.get("date"),
         "relecteur": data.get("relecteur") or "codex", "tours": data.get("tours") or 1, "relecteurs": relecteurs,
         "resume": data.get("resume"),
@@ -46,7 +52,7 @@ def review_of(pr):
         "importantes": sum(1 for r in ouvertes if r.get("gravite") == "important"),
         "mineures": sum(1 for r in ouvertes if r.get("gravite") == "mineur"),
         "remarques": [{**r, "corrige": str(r["id"]) in corriges, "en_cours": None if str(r["id"]) in corriges else en_cours.get(str(r["id"]))} for r in shown(ouvertes)],
-        "resolues": shown([r for r in remarques if r.get("statut") == "résolu"]),
+        "resolues": shown(resolues),
     }  # fmt: skip
 
 
@@ -79,12 +85,13 @@ def classer(number, refs, annuler=False):
 
 
 def review_request(number):
-    """La relecture demandée, si elle n'est pas finie : {etat: demandee|en_cours|attente|echec, relecteur, quand…}."""
+    """La relecture demandée, si elle n'est pas finie : {etat: demandee|en_cours|attente|echec, relecteur, quand…}. `corriges` : la vérification
+    des seules corrections."""
     asked, step = commun.lire_json(f"{reglages.RELECTURE}/demandes/{number}.json"), commun.lire_json(f"{reglages.RELECTURE}/{number}.etat.json")
     when = commun.epoch(step.get("quand")) or 0
     if step.get("etat") == "en_cours" and time.time() - when > reglages.RELECTURE_FIN:  # un relecteur arrêté net n'a rien dit de sa fin
         step = {}
     if step and not (asked and (commun.epoch(asked.get("quand")) or 0) > when):
         return {"etat": step.get("etat"), "relecteur": step.get("relecteur"), "quand": when,
-                "jusqu_a": step.get("jusqu_a"), "erreur": step.get("erreur")}  # fmt: skip
-    return {"etat": "demandee", "relecteur": asked.get("relecteur"), "quand": commun.epoch(asked.get("quand"))} if asked else None
+                "jusqu_a": step.get("jusqu_a"), "erreur": step.get("erreur"), "corriges": bool(step.get("corriges"))}  # fmt: skip
+    return {"etat": "demandee", "relecteur": asked.get("relecteur"), "quand": commun.epoch(asked.get("quand")), "corriges": bool(asked.get("corriges"))} if asked else None

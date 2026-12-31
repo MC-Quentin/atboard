@@ -1,8 +1,8 @@
-// Ce que touche une PR dans la vraie page (page_faux.cjs) : la ligne d'une carte et des deux fenêtres, le détail, un fichier et le retour. Lancé par
+// Ce que touche une PR dans la vraie page (page_faux.cjs) : la ligne d'une carte et des deux fenêtres, le détail, un fichier dans l'explorateur et le retour. Lancé par
 // test_page_impact.py : parcours.
 const path = require('path'), { finir, ouvrir, rendre, souffle } = require('./page_faux.cjs'), projet = require('./page_donnees.cjs');
 const page = path.resolve(process.argv[2]), parcours = process.argv[3], PIEGE = '<img src=x>', NOM = `tache/${projet.B}`;
-const donnees = projet.donnees(), pr = donnees.branches[1].pr, demandes = [];
+const donnees = projet.donnees(), pr = donnees.branches[1].pr, demandes = [], vus = [];
 if (parcours === 'lecteur') donnees.moi.proprietaire = false;
 if (parcours === 'valider') { pr.brouillon = true; donnees.branches[1].a_essayer = true; }
 donnees.branches[1].retard = 2;
@@ -23,24 +23,19 @@ const DETAIL = {
   tests: [{ chemin: 'tests/test_base.py', composants: ['api', ''] }], encore: [{ chemin: 'api/vieux.py', par: [FILE], total: 3 }],
   non_lus: [{ langue: 'Go', ici: 1, depot: 4 }, { langue: 'Rust', ici: 0, depot: 2 }]
 };
-const FICHIERS = {
-  [BASE]: { langue: 'Python', lue: true, calcule: false, test: false, utilise: [], utilise_total: 0, utilise_par: [maillon(FILE, 'import'), maillon('seul/a.py', 'nom'), maillon('file.sh', 'projet', `lit ${PIEGE}`)], utilise_par_total: 303 },
-  [FILE]: { langue: 'Python', lue: true, calcule: true, test: true, utilise: [maillon(BASE, 'import'), maillon('paquets/ui/', 'paquet')], utilise_total: 2, utilise_par: [], utilise_par_total: 0 },
-  'main.go': { langue: 'Go', lue: false, calcule: false, test: false, utilise: [], utilise_total: 0, utilise_par: [], utilise_par_total: 0 }
-};
 let attentes = parcours === 'attente' ? 1 : 0;
 const repondre = (url) => {
   const route = url.split('/__versions/')[1] || url;
   if (url === '/traitements.json') return rendre(projet.traitements());
   if (route === 'donnees') return rendre(donnees);
+  if (route.startsWith('explorateur/fichier?')) { const dit = new URLSearchParams(route.split('?')[1]); vus.push(dit.get('tete'), dit.get('chemin')); return rendre({ chemin: dit.get('chemin'), commit: pr.tete, etat: 'texte', octets: 3, texte: PIEGE, change: null }); }
   if (!route.startsWith('impact/')) return rendre({});
   const [quoi, dit] = route.slice(7).split('?'), demande = new URLSearchParams(dit);
   demandes.push(quoi);
   if (parcours === 'panne') return quoi === 'resumes' ? rendre({ resumes: { [pr.tete]: null }, attend: [] }) : rendre({ erreur: "le dépôt ne se lit pas pour l'instant" }, 500);
   if (quoi === 'resumes') return rendre(attentes-- > 0 ? { resumes: {}, attend: demande.get('tetes').split(',') } : { resumes: { [pr.tete]: RESUME }, attend: [] });
   if (quoi === 'detail') return demande.get('tete') === pr.tete ? rendre(DETAIL) : rendre({ erreur: 'inconnu' }, 404);
-  const chemin = demande.get('chemin');
-  return FICHIERS[chemin] ? rendre({ chemin, commit: pr.tete, composant: 'api', ...FICHIERS[chemin] }) : rendre({ erreur: 'inconnu' }, 404);
+  return rendre({ erreur: 'inconnu' }, 404);
 };
 
 finir(async () => {
@@ -74,22 +69,16 @@ finir(async () => {
     return { titre: titre(), dit: dit($('.tou-dit')), composants: tous('.tou-pli summary').map(dit), fichiers: [...$('.tou-pli').querySelectorAll('.tou-ligne')].map((x) => [dit(x), x.disabled]), chemin: [...tous('.tou-pli')[2].querySelectorAll('li')].map(dit),
       doute: [...tous('.tou-pli')[3].querySelectorAll('li')].map(dit), encore: dit($('.tou-doute')), notes: tous('.bloc').pop().querySelectorAll('.note').length, savoir: dit(tous('.bloc').pop()), sans: dit([...tous('.bloc')[2].children].pop()), images: images() };
   }
-  const suite = [], voir = async (chemin) => { tous('button.tou-ligne').find((x) => x.dataset.chemin === chemin).click(); await jusqua(() => $('.fullsha') && dit($('.fullsha')) === chemin); suite.push(titre()); };
+  const suite = [];
   tous('.tou-pli')[0].open = true;
-  await voir(BASE);
-  const vu = { blocs: tous('.bloc').map(dit), github: $('#sheet-foot a').getAttribute('href') };
-  await voir(FILE);
-  Object.assign(vu, { hostile: tous('.bloc').map(dit), puces: tous('#impact-vue .chips .chip').map(dit), dossier: $('div.tou-ligne') && dit($('div.tou-ligne')), images: images() });
-  await clic('[data-impact="retour"]');
-  await jusqua(() => $('.fullsha'));
+  tous('button.tou-ligne').find((x) => x.dataset.chemin === FILE).click();
+  await jusqua(() => $('.ex-texte'));
   suite.push(titre());
-  await clic('[data-impact="retour"]');
+  const pieges = images();
+  await clic('[data-explorer="retour"]');
   suite.push(titre());
-  vu.ouvert = tous('.tou-pli')[0].open;
-  await voir('main.go');
-  vu.go = dit($('#impact-vue'));
-  await clic('[data-impact="retour"]');
+  const { open } = tous('.tou-pli')[0];
   await clic('[data-impact="retour"]');
   suite.push(titre());
-  return { ...vu, suite, demandes };
+  return { suite, demande: vus, tete: pr.tete, images: pieges, ouvert: open };
 });

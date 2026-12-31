@@ -7,7 +7,7 @@ from atboard import conversations
 from atboard.captures import images
 from atboard.contexte import archives
 from atboard.socle import depot, modules, reglages, systeme
-from atboard.taches import depart, trouver, worktrees
+from atboard.taches import depart, discussions, trouver, worktrees
 
 
 def cmd_menage(argv):
@@ -41,6 +41,8 @@ def cmd_menage(argv):
             conversations.restes.balayer(path)
             worktrees.remove_worktree(path, force_branch=True)  # rien n'arrive ici sans être sur GitHub
         removed.append(f"{name} — {why}")
+    for faites, vues in zip((removed, kept), discussions.menage(procs, really), strict=True):
+        faites += vues
     depot.git("worktree", "prune", check=False)
     if really:
         images.menage(reglages.WT_RACINES)

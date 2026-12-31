@@ -18,5 +18,5 @@ la différence et l'ait confirmée.
     etat.py          ce que le propriétaire a réglé et tranché, hors du dépôt
     routes.py        les adresses que lit la page
 
-Un explorateur de fichiers et de dépendances se brancherait à côté d'index.py, sans y toucher : `arbre.fichiers` lui donne l'arbre, et
-`Index.liens` a déjà la forme d'un graphe, {de: {ce qui est écrit: (genre, vers)}}, où un autre genre de lien trouverait sa place."""
+L'explorateur (atboard/impact/explorer.py) se branche à côté, sans index à lui : `arbre` lui donne les fichiers, leur texte et leur histoire, et
+`Index.citent` les notes qui parlent d'un fichier."""

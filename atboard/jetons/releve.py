@@ -294,6 +294,22 @@ def recentes(resume, jours=30):
     return {"jours": jours, "combien": len(couts), "mediane": statistics.median(couts), "max": max(couts)} if couts else None
 
 
+def habitudes(resume, genres, assez=4):
+    """{genre: {compte: {combien, cout, traites}}} : la médiane de ce qu'a pris une tâche finie, par genre (`genres` : {tâche: son genre}) et
+    pour toutes (« »). Une tâche passée d'un compte à l'autre ne dit rien d'aucun des deux ; moins de `assez` tâches, rien ne se dit.
+    `cout` : None dès qu'une part n'a pas de prix connu."""
+    vues = {}
+    for nom, genre in genres.items():
+        b = _somme((resume.get("taches") or {}).get(nom))
+        siens = {x["compte"] for x in b["lignes"]} if b else ()
+        if len(siens) == 1:
+            for g in {"", genre}:
+                vues.setdefault(g, {}).setdefault(*siens, []).append(b)
+    mediane = lambda siens, cle: statistics.median(b[cle] for b in siens)  # noqa: E731
+    return {g: {c: {"combien": len(x), "cout": None if any(b["sans_prix"] or b["cout"] is None for b in x) else mediane(x, "cout"), "traites": mediane(x, "traites")}
+                for c, x in par_compte.items() if len(x) >= assez} for g, par_compte in vues.items()}  # fmt: skip
+
+
 def de_pr(resume, branche, close, avant=0):
     """Ce qu'a coûté une PR terminée : les conversations de sa tâche commencées avant sa clôture, et après celle de la PR
     précédente de la même branche (`avant`)."""

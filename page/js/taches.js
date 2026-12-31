@@ -1,7 +1,7 @@
 // Une nouvelle tâche : préparée dans la même fiche et la même saisie qu'une conversation (brouillons.js), lancée, suivie
 // jusqu'à son premier message.
 import { $, esc, fail, num, toast, unfail } from './base.js';
-import { changerCompte, fiches, lu, ouvrirNeuf, partir, revenir } from './brouillons.js';
+import { changerCompte, enPlus, fiches, lu, ouvrirNeuf, partir, revenir } from './brouillons.js';
 import { proprio, provisoires } from './branches.js';
 import { niveau, VIEUX } from './comptes.js';
 import { marque } from './conso.js';
@@ -12,8 +12,9 @@ import { modelesDe, poser, reglageDe } from './modele.js';
 import { cle, estClaude, PRETS } from './reglages.js';
 import { avecDepart, sansDepart } from './reponses.js';
 import { api, post, schedule } from './reseau.js';
-import { drafts } from './saisie.js';
+import { drafts, passerA } from './saisie.js';
 import { accountName, plural } from './textes.js';
+import { refusDe } from './discussions.js'; // en dernier : les modules s'importent en rond
 
 export const openNewTask = () => (proprio() ? ouvrirNeuf() : toast('Réservé au compte du propriétaire'));
 
@@ -30,13 +31,15 @@ function resteHtml(q) {
 // onglets. Un seul compte : aucun choix à montrer.
 export function teteNeuve(b) {
   if (!$('#t-titre')) $('#sheet-head').innerHTML = `<h3 id="sheet-title" aria-label="Nouvelle tâche"><input id="t-titre" maxlength="90" placeholder="Nouvelle tâche" aria-label="Titre" autocomplete="off" enterkeyhint="next" value="${esc(fiches[b.nom] ? fiches[b.nom].titre : '')}"></h3>`;
+  $('#t-titre').placeholder = fiches[b.nom] && fiches[b.nom].discuter ? 'Nouvelle discussion' : 'Nouvelle tâche';
   const quotas = (D.agents && D.agents.quotas) || {};
   $('#sheet-tabs').innerHTML = PRETS.length < 2 ? '' : `<div class="seg comptes${PRETS.length > 3 ? ' rangees' : ''}" role="group" aria-label="Compte">${PRETS.map((c) =>
     `<button aria-pressed="${c === b.tache.compte}" data-account="${esc(c)}">${PRETS.length > 3 ? marque(c) : esc(accountName(c))}${resteHtml(quotas[c])}</button>`).join('')}</div>`;
 }
 
 export function choisirCompte(c) {
-  if (!F || !fiches[F.nom] || !PRETS.includes(c)) return;
+  if (!F || !PRETS.includes(c)) return;
+  if (!fiches[F.nom]) return passerA(c); // une tâche en cours : il prendra la suite
   changerCompte(F.nom, c);
   teteNeuve(provisoires[F.nom]);
 }
@@ -57,7 +60,7 @@ const departs = []; // [{ …le brouillon, nom, tache, dit, t, envoi, arretee }]
 const garderDeparts = () => localStorage.setItem(DEPARTS, JSON.stringify(departs.map((d) => ({ ...d, envoi: undefined, route: undefined }))));
 const oublierDepart = (d) => { departs.splice(departs.indexOf(d), 1); garderDeparts(); };
 export const enDepart = (id) => departs.some((d) => d.id === id && !d.arretee);
-const brancheDe = (d) => `tache/${d.tache}`;
+const brancheDe = (d) => `${d.discuter ? 'discussion' : 'tache'}/${d.tache}`;
 export const departDe = (b) => (b && b.tache ? departs.find((d) => !d.arretee && (b.neuve ? !d.tache && d.nom === b.nom : d.tache && d.tache === b.tache.nom)) : undefined);
 export const envoiDe = (b) => { // le message en route, tel que la conversation le montre
   const d = departDe(b);
@@ -65,7 +68,7 @@ export const envoiDe = (b) => { // le message en route, tel que la conversation 
 };
 
 function annoncer(d) { // sa branche, tant que le projet ne la montre pas
-  provisoires[brancheDe(d)] = { nom: brancheDe(d), type: 'active', compte: d.compte, tete: '', date: d.t, pr: null,
+  provisoires[brancheDe(d)] = { nom: brancheDe(d), ...(d.discuter ? { discussion: true } : {}), type: 'active', compte: d.compte, tete: '', date: d.t, pr: null,
     tache: { nom: d.tache, titre: d.dit, compte: d.compte, session: false, cree: d.t } };
 }
 
@@ -74,6 +77,7 @@ export async function lancerTache(b) {
   if (!fiches[b.nom]) return;
   if (liste.some((x) => !x.nom)) return toast('Fichier en cours d’envoi');
   if (sansDepart(texte).length < 10) return fail(sansDepart(texte) ? 'Consigne trop courte' : 'Consigne vide');
+  if (fiches[b.nom].discuter && refusDe(b.tache.compte)) return fail(refusDe(b.tache.compte));
   if (texte.length > 12000) return fail('Consigne trop longue : 12 000 caractères au plus');
   unfail();
   const { modele, effort } = reglageDe(b), regle = estClaude(b.tache.compte) ? (modelesDe(b.tache.compte).length ? { modele, effort } : {})
@@ -88,7 +92,7 @@ export async function lancerTache(b) {
   // Seule la version que CE lancement emporte sort de la liste : retouché entre-temps sur un autre appareil, le brouillon y reste.
   const garde = await d.route;
   if (garde && garde.ok) d.version = num(garde.body.version) || d.version;
-  const r = await post('tache', { consigne: texte, compte: d.compte, titre: d.titre, ...regle, fichiers: d.fichiers.map((x) => x.nom), cle: d.cle, brouillon: `${d.id}:${d.version}` }).catch(() => null);
+  const r = await post('tache', { consigne: texte, compte: d.compte, titre: d.titre, ...regle, fichiers: d.fichiers.map((x) => x.nom), cle: d.cle, brouillon: `${d.id}:${d.version}`, ...enPlus(d) }).catch(() => null);
   const ici = F && F.envoi === envoi;
   if (!r || !r.ok || !r.body.tache) return manque(d, (r && r.body.erreur) || 'service injoignable', ici);
   suivre(d, r.body.tache, r, regle, ici);
@@ -111,7 +115,7 @@ function suivre(d, tache, r, regle, ici) { // le service a retenu son nom
   if (ici) { // la même fiche, sans la quitter : elle devient la conversation de la tâche
     Object.assign(F, { nom: brancheDe(d), tache: d.tache, conv: { messages: [], etat: 'demarre', etape: 'worktree', t: d.t, tache: d.tache } });
     renderFiche();
-  } else toast('Tâche lancée');
+  } else toast(d.discuter ? 'Discussion ouverte' : 'Tâche lancée');
   delete provisoires[d.nom];
   veiller();
 }
@@ -123,7 +127,7 @@ function manque(d, erreur, ici) { // pas partie : son brouillon revient, avec ce
   delete drafts[brancheDe(d)];
   const nom = revenir({ ...d, texte: suite ? `${d.texte}\n\n${suite}` : d.texte, cle: suite ? '' : d.cle });
   if (ici) openBranch(nom, 'conversation'); else if (sur) renderFiche(); // sinon, il attend dans la liste
-  fail(`${ici ? 'Tâche' : `« ${d.dit || 'Tâche'} »`} pas lancée : ${erreur}`);
+  fail(`${ici ? (d.discuter ? 'Discussion' : 'Tâche') : `« ${d.dit || 'Tâche'} »`} pas lancée : ${erreur}`);
 }
 
 function remettre(d) { // la consigne et ses fichiers, devant ce qui a pu s'écrire depuis
