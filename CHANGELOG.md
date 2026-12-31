@@ -37,6 +37,12 @@ l'étiquette `vX.Y.Z` que pose la publication d'une version ; le fichier `VERSIO
   garder, la page dit lequel et propose le geste. Un module du projet peut maintenant livrer sans aucun agent, de bout en bout : contrôles, accord
   donné sur la page, échec, retour en arrière (`modules.livraison(…, basculer=…)`, `atboard livraison noter`). Rien à régler ; ce qui
   marchait marche encore.
+- **Ce qu'un agent confie à d'autres se lit d'un coup d'œil, quel que soit le fournisseur.** Là où il les a lancés, une ligne pliée :
+  « 3 sous-agents · 2 finis · 4 min ». Elle déroule la mission et la conclusion de chacun ; toucher l'un d'eux ouvre sa conversation. Ceux de Codex
+  se suivent dans leur journal, comme ceux de Claude Code ; Vibe dit leur conclusion ; Antigravity, leur lancement seulement. Leur conclusion
+  entre dans la copie de la tâche : elle reste lisible quand Claude Code a effacé leurs fichiers. Et l'agent dit où il en est en une phrase :
+  son étape (« étape 2 sur 5 ») si son programme la donne, sinon ce qu'il fait, et pourquoi quand il l'a écrit. Un agent que tu déclares
+  peut dire tout cela aussi, par un module (`modules.lecture`). Rien à régler.
 - La page ne reste plus bloquée sur « Chargement… » quand un de ses fichiers est refusé à l'ouverture : elle le redemande d'elle-même, trois fois
   au plus, puis le dit et propose « Réessayer ». Et le refus ne devrait plus arriver : les deux services gardent 512 connexions en attente, au
   lieu de 64 et de 5. L'écran de secours de nginx ne se garde plus dans le navigateur ; `./install.sh --nginx` pose cette ligne-là.

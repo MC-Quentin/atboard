@@ -1,5 +1,5 @@
 // Le départ : un seul écouteur pour tous les boutons de la page, puis la première demande.
-import { deroulerFaites, deroulerFinis, ouvrirSousAgent } from './activite.js';
+import { deroulerFaites, ouvrirSousAgent } from './activite.js';
 import { reprendreAdresse } from './adresse.js';
 import { arreter, montrerApercu, oublierVoir, ouvrirApercu, refaire, voir } from './apercu.js';
 import { L, mettreEnAvant, quitterMise, unfold } from './arbre.js';
@@ -87,7 +87,6 @@ document.addEventListener('click', (e) => {
   if ((el = pick('#c-send'))) return toucherEnvoi(el);
   if ((el = pick('[data-faites]'))) return deroulerFaites(el.dataset.faites);
   if ((el = pick('[data-sous-agent]'))) return ouvrirSousAgent(el.dataset.sousAgent);
-  if (pick('[data-finis]')) return deroulerFinis();
   if ((el = pick('#c-ctx'))) return toast(el.dataset.dit);
   if ((el = pick('[data-cite]'))) return citerElement(+el.dataset.cite);
   if ((el = pick('[data-cmd]'))) return ecrireDans(`/${el.dataset.cmd} `);
