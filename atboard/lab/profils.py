@@ -8,7 +8,7 @@ import os
 import typing
 
 from atboard.lab import arbre, cibles, releves
-from atboard.lab.noms import Nom
+from atboard.lab.noms import REPOS, Nom
 from atboard.socle import commun
 
 VERSION = 1
@@ -16,7 +16,8 @@ GARDES = 40  # les derniers gardés : un profil pèse cent fois un relevé
 NOEUDS, NOMS = 20_000, 6_000  # par piste ; par profil
 PROCESSEUR, CARTE, MEMOIRE, PROJET = RESSOURCES = ("processeur", "carte_graphique", "memoire", "projet")
 TITRES = {PROCESSEUR: "Processeur", CARTE: "Carte graphique", MEMOIRE: "Mémoire", PROJET: "Ce que le projet déclare"}
-TEMPS, OCTETS = "µs", "octets"
+TEMPS, OCTETS, ECHANTILLONS = "µs", "octets", "échantillons"  # le dernier : des piles comptées, dont l'outil n'a pas dit la durée
+RESUME = ".resume"  # à côté de chaque profil, ce qu'en dit une liste
 IMPORT = "import"  # la cible et le scénario d'un profil enregistré ailleurs sans qu'on dise de quoi
 
 
@@ -34,6 +35,29 @@ class Piste(typing.NamedTuple):
     cumule: bool = False  # plusieurs fils réunis : leur somme n'est pas du temps écoulé
 
 
+FILS = 12  # au plus, une piste chacun ; les autres se réunissent
+
+
+def des_fils(fils):
+    """Les pistes de ces fils, le plus occupé en tête : [Piste]. Au-delà de `FILS`, les autres n'en font qu'une, qui ne se lit pas comme du temps écoulé."""
+    occupe = lambda p: sum(sum(a.propre[1:]) - sum(v for v, n in zip(a.propre[1:], a.noms[1:], strict=True) if n.nom == REPOS) for a, _, _ in p.passages)  # noqa: E731
+    fils = sorted((p for p in fils if any(len(a.parents) > 1 for a, _, _ in p.passages)), key=lambda p: (-occupe(p), p.id))
+    if len(fils) <= FILS:
+        return fils
+    autres, reunis = fils[FILS - 1:], []
+    for k in range(len(autres[0].passages)):
+        tous = arbre.Arbre()
+        for p in autres:
+            a, vers = p.passages[k][0], [0]
+            for x in range(1, len(a.parents)):
+                vers.append(tous.enfant(vers[a.parents[x]], a.noms[x]))
+                if a.noms[x].nom != REPOS:
+                    tous.propre[vers[x]] += a.propre[x]
+                    tous.appels[vers[x]] += a.appels[x]
+        reunis.append((tous, autres[0].passages[k][1], None))
+    return [*fils[:FILS - 1], autres[0]._replace(id="fils:autres", titre=f"Les {len(autres)} autres fils, réunis", passages=reunis, cumule=True)]
+
+
 def dossier():
     ici = releves.dossier() + "/profils"
     os.makedirs(ici, exist_ok=True)
@@ -48,7 +72,7 @@ def _piste(p, table, limite):
     """Une piste telle qu'elle s'écrit. Les noms sont des numéros dans la table du profil."""
     dit, reunis = arbre.borner(arbre.reunir([a for a, _, _ in p.passages]), limite)
     # Passé `NOMS`, les noms de trop se confondent : leur temps reste compté.
-    numeros = [-1] + [table.setdefault(n, len(table)) if n in table or len(table) < NOMS else table.setdefault(arbre._PETITS, len(table)) for n in dit["noms"][1:]]
+    numeros = [-1] + [table.setdefault(n, len(table)) if n in table or len(table) < NOMS else table.setdefault(arbre.PETIT, len(table)) for n in dit["noms"][1:]]
     images = [i for _, _, i in p.passages]
     return {
         "id": p.id, "titre": p.titre, "ressource": p.ressource, "source": p.source, "unite": p.unite, "declare": p.declare, "pas": p.pas, "cumule": p.cumule,
@@ -74,6 +98,7 @@ def construire(cible, scenario, protocole, *, pistes, absents, conditions, quand
 
 def ranger(profil):
     commun.ecrire_json(_chemin(profil["id"]), profil, indent=None, mode=0o600)
+    commun.ecrire_json(_chemin(profil["id"] + RESUME), resume(profil), mode=0o600)
     for ancien in _identifiants()[GARDES:]:
         effacer(ancien)
     return profil
@@ -81,8 +106,9 @@ def ranger(profil):
 
 def effacer(ident):
     if releves.ID_RE.match(ident):
-        with contextlib.suppress(FileNotFoundError):
-            os.unlink(_chemin(ident))
+        for nom in (ident, ident + RESUME):
+            with contextlib.suppress(FileNotFoundError):
+                os.unlink(_chemin(nom))
 
 
 def _identifiants():
@@ -97,13 +123,13 @@ def lire(ident):
 
 def resume(profil):
     """Un profil dans une liste : ce qu'il est, sans ses arbres."""
-    return {**{k: profil[k] for k in ("id", "t", "origine", "cible", "genre", "scenario", "etiquette", "version", "protocole")}, "nom": profil["conditions"].get("nom"),
+    return {**{k: profil[k] for k in ("v", "id", "t", "origine", "cible", "genre", "scenario", "etiquette", "version", "protocole")}, "nom": profil["conditions"].get("nom"), "cle": releves.cle(profil),
             "pistes": [p["titre"] for p in profil["pistes"]]}  # fmt: skip
 
 
 def liste(cible="", scenario="", combien=GARDES):
-    """Les profils, le plus récent en tête, sans leurs arbres."""
-    vus = (resume(p) for ident in _identifiants() if (p := lire(ident)))
+    """Les profils, le plus récent en tête, sans leurs arbres : la page redemande cette liste, elle ne relit pas chaque arbre."""
+    vus = (p for ident in _identifiants() if (p := commun.lire_json(_chemin(ident + RESUME))).get("v") == VERSION)
     return [p for p in vus if (not cible or p["cible"] == cible) and (not scenario or p["scenario"] == scenario)][:combien]
 
 
@@ -114,8 +140,7 @@ def trouver(dit, contre=None):
     if dit == "dernier":
         idents = idents[:1]
     elif dit == "precedent":
-        meme = lambda p: p and contre and releves.cle(p) == releves.cle(contre)  # noqa: E731
-        idents = [next((x for x in idents if contre and x < contre["id"] and meme(lire(x))), "")]
+        idents = [next((p["id"] for p in liste() if contre and p["id"] < contre["id"] and p["cle"] == releves.cle(contre)), "")]
     else:
         idents = [x for x in idents if dit and x.startswith(dit)]
     if len(idents) != 1 or not (p := lire(idents[0])):

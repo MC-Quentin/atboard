@@ -57,13 +57,13 @@ def constater():
     return dit
 
 
-def annoncer(cible, scenario, protocole):
+def annoncer(cible, scenario, protocole, profil=False):
     """La page l'a demandée, son programme démarre. Occupee si une autre est en cours."""
     dit = constater()
     if dit.get("etat") in ("lancee", "en_cours"):
         raise Occupee(f"une autre mesure est en cours sur cette machine ({dit['cible']})")
     _oublier_l_arret()
-    commun.ecrire_json(_etat(), {"cible": cible.nom, "scenario": scenario.nom, "protocole": protocole, "etat": "lancee", "passage": 0, "debut": time.time(), "releve": None, "erreur": None})
+    commun.ecrire_json(_etat(), {"cible": cible.nom, "scenario": scenario.nom, "protocole": protocole, "etat": "lancee", "passage": 0, "debut": time.time(), "releve": None, "erreur": None, "profil": profil, "profil_rendu": None})
 
 
 def rater(erreur):
@@ -301,11 +301,12 @@ def _arbre():
     return reglages.MAIN
 
 
-def mesurer(cible, scenario, protocole, note="", suivre=lambda etat: None):
-    """Le relevé de cette cible, rangé. `suivre(etat)` : appelée à chaque étape. Occupee, Arretee, ou RuntimeError avec la raison."""
+def mesurer(cible, scenario, protocole, note="", suivre=lambda etat: None, faire=None):
+    """Le relevé de cette cible, rangé. `suivre(etat)` : appelée à chaque étape. Occupee, Arretee, ou RuntimeError avec la raison. `faire` : autre
+    chose qu'un relevé, avec la même place, la même file et le même arrêt (lab/profiler.py)."""
     with _seule():
         etat = {"cible": cible.nom, "scenario": scenario.nom, "protocole": protocole, "pid": os.getpid(), "depart": systeme.depart(os.getpid()), "etat": "en_cours",
-                "etape": "chauffe", "passage": 0, "debut": time.time(), "releve": None, "erreur": None}  # fmt: skip
+                "etape": "chauffe", "passage": 0, "debut": time.time(), "releve": None, "erreur": None, "profil": faire is not None, "profil_rendu": None}  # fmt: skip
 
         def dire(**change):
             etat.update(change, maj=time.time())
@@ -314,11 +315,11 @@ def mesurer(cible, scenario, protocole, note="", suivre=lambda etat: None):
 
         dire()
         try:
-            releve = _mesurer(cible, scenario, protocole, note, dire)
+            releve = (faire or _mesurer)(cible, scenario, protocole, note, dire)
         except BaseException as exc:
             dire(etat="arretee" if isinstance(exc, (Arretee, KeyboardInterrupt)) else "echec", erreur=str(exc)[:300] or type(exc).__name__)
             raise
-        dire(etat="finie", releve=releve["id"])
+        dire(etat="finie", **{"profil_rendu" if faire else "releve": releve["id"]})
         return releve
 
 

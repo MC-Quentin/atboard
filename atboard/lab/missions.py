@@ -11,7 +11,7 @@ import hmac
 import secrets
 import time
 
-from atboard.lab import cibles, recevoir, releves, visee
+from atboard.lab import cibles, profils, recevoir, recevoir_profil, releves, visee
 from atboard.socle import commun, reglages
 
 VIE, VIE_TACHE = 1800, 86400  # une demande que personne ne prend s'oublie ; celle d'une tâche part avant, avec elle ou avec son commit
@@ -21,7 +21,7 @@ ATTEND, EN_COURS, FINIE, ECHEC, ARRETEE, EXPIREE = "attend", "en_cours", "finie"
 ACTIFS = (ATTEND, EN_COURS)
 RAISONS = {"refus": (ARRETEE, "refusée sur l'appareil"), "arret": (ARRETEE, "arrêtée sur l'appareil"), "arriere_plan": (ECHEC, "l'app est passée en arrière-plan à chaque essai"),
            "geste": (ECHEC, "l'écran a été touché à chaque essai : « au repos » demande de ne toucher à rien"), "partie": (ARRETEE, "l'app a été fermée, rechargée ou quittée pendant la mesure"), "scenario": (ECHEC, "le scénario que joue l'app a échoué"),
-           "sans_joueur": (ECHEC, "cette version de l'app ne joue pas ce scénario"), "erreur": (ECHEC, "la sonde a rencontré une erreur")}  # fmt: skip
+           "sans_joueur": (ECHEC, "cette version de l'app ne joue pas ce scénario"), "profileur": (ECHEC, "la sonde n'a pas pu charger de quoi profiler"), "erreur": (ECHEC, "la sonde a rencontré une erreur")}  # fmt: skip
 
 
 class Refus(RuntimeError):
@@ -92,7 +92,7 @@ def publique(d):
     if not d:
         return {}
     vise = d["vise"] and {"vue": d["vise"]["vue"], "commit": d["vise"]["commit"], "taches": [t["nom"] for t in d["vise"]["taches"]]}
-    return {**{k: x for k, x in d.items() if k not in ("jeton", "vue")}, **d["etapes"][d["etape"]], "vise": vise, "releve": (d["releves"] or [None])[-1]}
+    return {**{k: x for k, x in d.items() if k not in ("jeton", "vue")}, **d["etapes"][d["etape"]], "vise": vise, "releve": (d["releves"] or [None])[-1], "profil": bool(d.get("profil")), "profil_rendu": (d.get("profils") or [None])[-1]}
 
 
 def adresse(cible):
@@ -106,14 +106,14 @@ def page_du_lab(suite=False):
 
 
 def _cle(d):
-    return d["cible"], d["etapes"], d["suite"], d["note"], d["vise"] and (d["vise"]["vue"], d["vise"]["commit"])
+    return d["cible"], d["etapes"], d["suite"], d["note"], bool(d.get("profil")), d["vise"] and (d["vise"]["vue"], d["vise"]["commit"])
 
 
-def demander(cible, etapes, vise=None, note="", suite=False, avec=""):
+def demander(cible, etapes, vise=None, note="", suite=False, avec="", profil=False):
     """La demande, neuve ou celle qui attend déjà la même chose. `etapes` : [{"scenario", "protocole"}] ; `vise` : lab/visee.py ; `avec` : l'appareil
-    qui a mesuré l'autre version, quand les deux se compareront."""
+    qui a mesuré l'autre version, quand les deux se compareront ; `profil` : dire où part le temps (lab/profils.py), au lieu de mesurer."""
     neuve = {"id": secrets.token_hex(8), "cible": cible.nom, "etapes": etapes, "suite": suite, "note": releves.etiquette(note), "vise": vise, "avec": avec, "etat": ATTEND, "etape": 0, "passage": 0,
-             "demande": time.time(), "expire": time.time() + (VIE_TACHE if vise else VIE), "jeton": None, "vue": "", "version": None, "releves": [], "manques": [], "erreur": None}  # fmt: skip
+             "demande": time.time(), "expire": time.time() + (VIE_TACHE if vise else VIE), "jeton": None, "vue": "", "version": None, "releves": [], "manques": [], "erreur": None, "profil": profil, "profils": []}  # fmt: skip
     neuve["secondes"] = sum(cibles.secondes(cibles.choisir(cible.nom, e["scenario"])[1], e["protocole"]) for e in etapes)
     with _tenir() as file:
         for d in actives(file):
@@ -129,36 +129,36 @@ def demander(cible, etapes, vise=None, note="", suite=False, avec=""):
 # ── Avec l'appareil ────────────────────────────────────────────────────────────────────────────
 
 
-def _etape(cible, e):
+def _etape(cible, e, profil=False):
     """Une étape, telle que la sonde la joue ; None si son scénario n'est plus déclaré."""
     try:
         s = cibles.choisir(cible, e["scenario"])[1]
     except RuntimeError:
         return None
-    return {"scenario": s.nom, "titre": s.titre, "consigne": s.consigne, "sans_gestes": s.sans_gestes, "recharge": s.recharge, "protocole": e["protocole"]}
+    return {"scenario": s.nom, "titre": f"Où part le temps, {s.titre.lower()}" if profil else s.titre, "consigne": s.consigne, "sans_gestes": s.sans_gestes, "recharge": s.recharge, "protocole": e["protocole"]}
 
 
 def _jouable(d):
     """(cible, étapes) d'une demande, ou None si les réglages ne les déclarent plus."""
-    cible, etapes = cibles.toutes().get(d["cible"]), [_etape(d["cible"], e) for e in d["etapes"]]
+    cible, etapes = cibles.toutes().get(d["cible"]), [_etape(d["cible"], e, d.get("profil")) for e in d["etapes"]]
     return (cible, etapes) if cible and all(etapes) else None
 
 
-def proposer(page, vue, neuve=False):
-    """Ce que la sonde peut commencer sur cette page, ou None. `neuve` : elle sait enchaîner des étapes ; celle d'une page restée ouverte
-    depuis une version d'avant ne reçoit que ce qu'elle sait jouer."""
+def proposer(page, vue, neuve=False, profile=False):
+    """Ce que la sonde peut commencer sur cette page, ou None. `neuve` : elle sait enchaîner des étapes ; `profile` : elle sait profiler. Celle
+    d'une page restée ouverte depuis une version d'avant ne reçoit que ce qu'elle sait jouer."""
     file = actives()
     if any(d["etat"] == EN_COURS for d in file):
         return None
     for d in file:
-        if not (jouable := _jouable(d)):
+        if d.get("profil") and not profile or not (jouable := _jouable(d)):
             continue
         cible, etapes = jouable
         if d["vise"]:
             if neuve and visee.ici(d["vise"], vue):
-                return {"id": d["id"], "cible": cible.titre, **etapes[0], "etapes": etapes, "suite": d["suite"], "chemin": cible.chemin or "/", "pour": visee.en_clair(d["vise"]), "secondes": d["secondes"]}
+                return {"id": d["id"], "cible": cible.titre, **etapes[0], "etapes": etapes, "suite": d["suite"], "chemin": cible.chemin or "/", "pour": visee.en_clair(d["vise"]), "secondes": d["secondes"], "profil": bool(d.get("profil"))}
         elif not cible.chemin or cible.chemin.rstrip("/") == page.rstrip("/"):
-            return {"id": d["id"], "cible": cible.titre, **etapes[0]}
+            return {"id": d["id"], "cible": cible.titre, **etapes[0], "profil": bool(d.get("profil"))}
     return None
 
 
@@ -228,25 +228,30 @@ def _continuer(d, vue, manque=""):
         d["manques"].append({"scenario": d["etapes"][d["etape"]]["scenario"], "raison": manque})
     if d["etape"] + 1 < len(d["etapes"]):
         return _ouvrir_etape(d, d["etape"] + 1, vue)
-    _changer(d, jeton=None, **({"etat": FINIE} if d["releves"] else {"etat": ECHEC, "erreur": " ; ".join(dict.fromkeys(m["raison"] for m in d["manques"]))}))
+    _changer(d, jeton=None, **({"etat": FINIE} if d["releves"] or d.get("profils") else {"etat": ECHEC, "erreur": " ; ".join(dict.fromkeys(m["raison"] for m in d["manques"]))}))
     return None
 
 
-def rendre(jeton, vue, envoi):
-    """(relevé, jeton de l'étape suivante) : le relevé refait clé par clé et rangé. Le jeton est usé quoi qu'il en sorte. Refus si la demande
+def rendre(jeton, vue, envoi, profil=False):
+    """(relevé ou profil, jeton de l'étape suivante) : il est refait clé par clé et rangé. Le jeton est usé quoi qu'il en sorte. Refus si la demande
     s'arrête là sans relevé."""
     with _tenir() as file:
         d = _sienne(file, jeton, vue)
+        if bool(d.get("profil")) != profil:
+            raise Refus("ce n'est pas ce que cette mesure demande")
         e, releve, manque = d["etapes"][d["etape"]], None, ""
         try:
             cible, scenario = cibles.choisir(d["cible"], e["scenario"])
-            refait = recevoir.refaire(envoi, scenario, e["protocole"])
+            refait = recevoir_profil.refaire(envoi, e["protocole"]) if profil else recevoir.refaire(envoi, scenario, e["protocole"])
         except (ValueError, RuntimeError) as exc:
             manque = f"relevé refusé : {exc}"
         if not manque and visee.version(vue)["commit"] != d["version"]["commit"]:  # main a avancé pendant qu'on la mesurait
             manque = "la version servie a changé pendant la mesure" if d["vise"] else ""
             refait["avertissements"].append("la version servie a changé pendant la mesure")
-        if not manque:
+        if not manque and profil:
+            releve = profils.ranger(profils.construire(cible.nom, scenario.nom, e["protocole"], genre=cible.genre, empreinte=cible.empreinte, quand=d["debut"], version=d["version"], note=d["note"], **refait))
+            d["profils"].append(releve["id"])
+        elif not manque:
             releve = releves.ranger(releves.construire(cible, scenario, e["protocole"], quand=d["debut"], version=d["version"], note=d["note"], **refait))
             d["releves"].append(releve["id"])
         suivant = _continuer(d, vue, manque)

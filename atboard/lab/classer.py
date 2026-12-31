@@ -20,7 +20,9 @@ def _propres(piste):
 
 
 def base(piste):
-    """Ce que vaut « 100 % » : pour un fil, le temps écoulé de tous les passages ; pour une mémoire, tout ce qui est compté."""
+    """Ce que vaut « 100 % » : pour un fil, le temps écoulé de tous les passages ; pour une mémoire ou des fils réunis, tout ce qui est compté."""
+    if piste["cumule"]:
+        return sum(_propres(piste)) or 1
     return max(sum(piste["durees"]), sum(_propres(piste))) or 1
 
 
@@ -81,6 +83,8 @@ def dire(valeur, unite):
         return "absent"
     if unite == profils.OCTETS:
         return metriques.dire(valeur / 1000, "Ko", 0)
+    if unite == profils.ECHANTILLONS:
+        return metriques.dire(valeur, "éch.", 0)
     if valeur < 1000:
         return metriques.dire(valeur, "µs", 0 if valeur >= 10 else 1)
     return metriques.dire(valeur / 1000, "ms", 0 if valeur >= 100_000 else 1)
@@ -111,7 +115,7 @@ def _cle(piste):
 
 def _taux(piste, valeurs):
     """Ces valeurs de chaque passage, ramenées au temps écoulé : deux passages n'ont jamais tout à fait la même durée. La mémoire reste en octets."""
-    return [v / d if piste["unite"] == profils.TEMPS and d else v for v, d in zip(valeurs, piste["durees"], strict=True)]
+    return [v / d if piste["unite"] != profils.OCTETS and d else v for v, d in zip(valeurs, piste["durees"], strict=True)]
 
 
 def _par_passage(profil, piste, par):
@@ -129,7 +133,7 @@ def _verdict(a, b, piste):
     """(écart, verdict, raison) entre ces deux listes de taux, une valeur par passage."""
     avant, apres = metriques.mediane(a), metriques.mediane(b)
     ecart, bruit = apres - avant, max(max(a) - min(a), max(b) - min(b))
-    temps = piste["unite"] == profils.TEMPS
+    temps = piste["unite"] != profils.OCTETS
     plancher = max(PLANCHER_TEMPS if temps else PLANCHER_OCTETS, (RELATIF_TEMPS if temps else RELATIF_OCTETS) * avant)
     if piste["pas"] and temps:  # n échantillons ne sont connus qu'à √n près
         duree = sum(piste["durees"]) / len(piste["durees"])
@@ -170,7 +174,7 @@ def _chemins(profil, piste):
 
 
 def _taux_du_total(piste, k):
-    diviseur = piste["durees"][k] if piste["unite"] == profils.TEMPS and piste["durees"][k] else 1
+    diviseur = piste["durees"][k] if piste["unite"] != profils.OCTETS and piste["durees"][k] else 1
     return [v / diviseur for v in totaux(piste["parents"], piste["propre"][k])]
 
 

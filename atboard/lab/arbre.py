@@ -8,7 +8,7 @@ from atboard.lab.noms import PETITS, Nom
 
 PROFONDEUR = 120  # au-delà, ce qui suit se compte dans « (petits postes) », sous le dernier nœud permis
 EN_COURS = 256  # intervalles d'un même fil ouverts à la fois : au-delà, un de plus se compte sans se chronométrer
-_PETITS = Nom(PETITS)
+PETIT = Nom(PETITS)
 
 
 class Arbre:
@@ -18,7 +18,7 @@ class Arbre:
     def enfant(self, parent, nom):
         """Le nœud de ce nom sous ce parent ; le même à chaque fois."""
         if self._rang[parent] >= PROFONDEUR:
-            nom = _PETITS
+            nom = PETIT
             if self.noms[parent] == nom:
                 return parent
         cle = (parent, nom)
@@ -131,7 +131,7 @@ def borner(dit, limite):
     for k in range(n):
         if k:
             parent = vers[parents[k]]
-            vers[k] = neuf.enfant(parent, dit["noms"][k]) if k in gardes else parent if neuf.noms[parent] == _PETITS else neuf.enfant(parent, _PETITS)
+            vers[k] = neuf.enfant(parent, dit["noms"][k]) if k in gardes else parent if neuf.noms[parent] == PETIT else neuf.enfant(parent, PETIT)
         for colonne, propre in zip(colonnes, dit["propre"], strict=True):
             colonne[vers[k]] = colonne.get(vers[k], 0) + propre[k]
         appels[vers[k]] = appels.get(vers[k], 0) + dit["appels"][k]

@@ -6,6 +6,8 @@
                                     mesurer ; où aller si une demande attend une autre version
     POST /__vue/lab/prendre         {"id"} : cet appareil la commence ; rend son jeton
     POST /__vue/lab/etape           {"jeton", "passage"} : où il en est ; 409 si elle a été arrêtée
+    GET  /__vue/lab/profileur.js, ouvrier.js    ce qu'il faut en plus pour dire où part le temps ; le second se charge dans un worker de l'app
+    POST /__vue/lab/profil          {"jeton", …} : comme `releve`, pour un profil (lab/recevoir_profil.py)
     POST /__vue/lab/releve          {"jeton", …} : le relevé, une fois ; rend le jeton de l'étape suivante d'une suite, ou null
     POST /__vue/lab/renoncer        {"id" ou "jeton", "raison"} : de même
     POST /__vue/lab/fini            {} : cet appareil n'est plus prêt à mesurer. Il ne peut pas le devenir d'ici
@@ -21,18 +23,20 @@
     POST /__versions/lab/ouvrir     {"id"} : ce navigateur regarde la version de cette demande (sans `id`, de la première) ; 202 tant qu'elle se prépare
     POST /__versions/lab/reference  {"releve", "retirer"}
     POST /__versions/lab/effacer    {"releve"}
+  Les profils ont les leurs : lab/routes_profil.py.
 """
 
 import json
 import os
 import urllib.parse
 
-from atboard.lab import accord, cibles, comparer, metriques, missions, programme, recevoir, releves, visee
+from atboard.lab import accord, cibles, comparer, metriques, missions, profils, programme, recevoir, recevoir_profil, releves, routes_profil, visee
 from atboard.lab.metriques import PAGE
 from atboard.socle import modules, reglages
 
 APP, ICI = "/__vue/lab/", "/__versions/lab/"
-SONDE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "sonde.js")
+ICI_MEME = os.path.dirname(os.path.abspath(__file__))
+SCRIPTS = ("sonde.js", "profileur.js", "ouvrier.js")
 RESERVE = (403, {"erreur": "réservé au compte du propriétaire"})
 INCONNU = (404, {"erreur": "inconnu"})
 MONTRES, SERIE = 60, 20  # les relevés de la liste ; ceux d'une courbe
@@ -47,6 +51,7 @@ def brancher(lancer, choisir=None, preparer=None):
     for methode, app, ici in (("GET", app_lire, lire), ("POST", app_ecrire, ecrire)):
         modules.route(methode, APP, app, origine="app")
         modules.route(methode, ICI, ici)
+    modules.route("POST", routes_profil.ENVOI, routes_profil.recevoir)
 
 
 # ── Depuis l'app ───────────────────────────────────────────────────────────────────────────────
@@ -54,10 +59,10 @@ def brancher(lancer, choisir=None, preparer=None):
 
 def app_lire(handler, adresse):
     quoi = adresse[len(APP):]
-    if quoi == "sonde.js":
+    if quoi in SCRIPTS:
         texte = ""
         if handler.proprietaire:
-            with open(SONDE, encoding="utf-8") as f:
+            with open(f"{ICI_MEME}/{quoi}", encoding="utf-8") as f:
                 texte = f.read()
         return handler.send(200, texte, "text/javascript; charset=utf-8")
     if quoi == "mission":
@@ -65,7 +70,7 @@ def app_lire(handler, adresse):
         page, neuve = (dit.get("page") or ["/"])[0][:400], "suite" in dit
         if not handler.proprietaire:
             return handler.send(200, {"mission": None})
-        mission = missions.proposer(page, handler.vue, neuve)
+        mission = missions.proposer(page, handler.vue, neuve, "profil" in dit)
         if not neuve:  # la sonde d'une version d'avant, dans une page restée ouverte
             return handler.send(200, {"mission": mission})
         ailleurs = missions.page_du_lab(suite=True) if not mission and missions.ailleurs(handler.vue) else None
@@ -92,7 +97,7 @@ def app_ecrire(handler, adresse):
     if not handler.proprietaire:
         return handler.send(*RESERVE)
     quoi = adresse[len(APP):]
-    data = _corps(handler, recevoir.OCTETS_ENVOI)
+    data = _corps(handler, recevoir_profil.OCTETS_ENVOI if quoi == "profil" else recevoir.OCTETS_ENVOI)
     if data is None:
         return None
     mot = lambda cle: str(data.get(cle) or "")[:80]  # noqa: E731
@@ -102,8 +107,8 @@ def app_ecrire(handler, adresse):
         if quoi == "etape":
             missions.avancer(mot("jeton"), handler.vue, data.get("passage"))
             return handler.send(200, {"continuer": True})
-        if quoi == "releve":
-            releve, suivant = missions.rendre(mot("jeton"), handler.vue, data)
+        if quoi in ("releve", "profil"):
+            releve, suivant = missions.rendre(mot("jeton"), handler.vue, data, profil=quoi == "profil")
             return handler.send(200, {"releve": releve and releve["id"], "suivant": suivant})
         if quoi == "renoncer":
             suivant = missions.renoncer(handler.vue, mot("raison"), mot("id"), mot("jeton"))
@@ -149,7 +154,7 @@ def etat():
     return {
         "cibles": [{"nom": c.nom, "titre": c.titre, "genre": c.genre, "scenarios": list(cibles.scenarios(c.genre)), "ouvrir": missions.adresse(c) if c.genre == PAGE else ""} for c in connues.values()],
         "scenarios": {s.nom: {"titre": s.titre, "consigne": s.consigne, "protocole": cibles.protocole(s)} for s in connus.values()},
-        "releves": [resume(r) for r in releves.liste(combien=MONTRES)], "references": releves.references(), **suivi(),
+        "releves": [resume(r) for r in releves.liste(combien=MONTRES)], "references": releves.references(), "profils": profils.liste(), **suivi(),
     }  # fmt: skip
 
 
@@ -184,6 +189,8 @@ def lire(handler, adresse):
     quoi = adresse[len(ICI):]
     if quoi == "demandes":
         return handler.send(200, demandes(handler))
+    if quoi.startswith("profil"):
+        return routes_profil.lire(handler, quoi)
     if quoi in ("etat", "suivi"):
         return handler.send(200, {**(etat() if quoi == "etat" else suivi()), **demandes(handler)})
     genre, *noms = quoi.split("/")
@@ -198,14 +205,14 @@ def lire(handler, adresse):
     return handler.send(*INCONNU)
 
 
-def demarrer(nom, voulu):
+def demarrer(nom, voulu, profil=False):
     """Une page : la demande attend son appareil. Un programme : la mesure part dans son unité, et la page suit."""
     cible, scenario = cibles.choisir(nom, voulu)
     protocole = cibles.protocole(scenario)
     if cible.genre == PAGE:
-        return {"mission": missions.publique(missions.demander(cible, [{"scenario": scenario.nom, "protocole": protocole}])), "ouvrir": missions.adresse(cible)}
-    programme.annoncer(cible, scenario, protocole)
-    if erreur := _lancer(f"{reglages.PREFIXE}-lab", "lab", "mesurer", cible.nom, "--scenario", scenario.nom):
+        return {"mission": missions.publique(missions.demander(cible, [{"scenario": scenario.nom, "protocole": protocole}], profil=profil)), "ouvrir": missions.adresse(cible)}
+    programme.annoncer(cible, scenario, protocole, profil)
+    if erreur := _lancer(f"{reglages.PREFIXE}-lab", "lab", "profil" if profil else "mesurer", cible.nom, "--scenario", scenario.nom):
         programme.rater(erreur)
         raise RuntimeError(erreur)
     return {"machine": programme.constater()}
@@ -241,6 +248,11 @@ def ecrire(handler, adresse):
     try:
         if quoi == "mesurer":
             return handler.send(202, demarrer(mot("cible"), mot("scenario")))
+        if quoi == "profiler":
+            return handler.send(202, demarrer(mot("cible"), mot("scenario"), profil=True))
+        if quoi == "profil-effacer":
+            profils.effacer(profils.trouver(mot("profil"))["id"])
+            return handler.send(200, {"etat": "efface"})
         if quoi == "arreter":
             faits = [missions.arreter(mot("id"))] if mot("id") else [missions.arreter(), programme.arreter()]
             return handler.send(200, suivi()) if any(faits) else handler.send(409, {"erreur": "aucune mesure en cours"})

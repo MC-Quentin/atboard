@@ -16,14 +16,14 @@
   "classement": {
     "profil": {
       "noms": [["image", "", "", 0, ""], ["physique", "moteur", "src/moteur/physique.js", 12, ""], ["trier", "", "src/outils.js", 3, ""], ["matrice", "", "node_modules/calcul/index.js", 5, "calcul"], ["(au repos)", "", "", 0, ""]],
-      "piste": {"id": "fil", "unite": "µs", "pas": 0, "durees": [1000, 1000], "images": [10, 10],
+      "piste": {"id": "fil", "unite": "µs", "pas": 0, "cumule": false, "durees": [1000, 1000], "images": [10, 10],
         "parents": [-1, 0, 1, 2, 2, 1, 3, 0], "noms": [-1, 0, 1, 2, 3, 2, 2, 4],
         "propre": [[100, 50, 200, 100, 150, 60, 40, 300], [140, 50, 180, 100, 150, 40, 40, 300]], "appels": [0, 20, 20, 40, 20, 20, 40, 0]}
     },
     "reste": {"(au repos)": 300, "(non attribué)": 120},
     "nom": [["physique", 190, 480, 10, 19], ["trier", 190, 190, 50, 19], ["matrice", 150, 150, 10, 15], ["image", 50, 580, 10, 5]],
     "famille": [["(sans famille)", 390, 580], ["moteur", 190, 480]],
-    "module": [["src", 190, 190], ["src/moteur", 190, 480], ["node_modules/calcul", 150, 150], ["(sans fichier)", 50, 580]],
+    "module": [["src/moteur", 190, 480], ["src", 190, 190], ["node_modules/calcul", 150, 150], ["(sans fichier)", 50, 580]],
     "bibliotheque": [["(le projet)", 430, 580], ["calcul", 150, 150]]
   }
 }

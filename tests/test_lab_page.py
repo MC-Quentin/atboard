@@ -69,7 +69,7 @@ class Eteint(Service):
             vus = [self.ici("etat")[0]]
             for voulu in (True, True, False, False, True):
                 vus += [(regler(voulu), self.ici("etat")[0], self.app("GET", "mission?page=/")[0], len(modules._routes), '"lab": true' in declaration.module_js())]
-        self.assertEqual(vus, [404, *[(200, 200, 200, 4, True)] * 2, *[(200, 404, 404, 0, False)] * 2, (200, 200, 200, 4, True)])
+        self.assertEqual(vus, [404, *[(200, 200, 200, 5, True)] * 2, *[(200, 404, 404, 0, False)] * 2, (200, 200, 200, 5, True)])
 
 
 class Gardes(Service):
