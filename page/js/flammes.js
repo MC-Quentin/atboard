@@ -5,6 +5,7 @@ import { ancetres, blocs, dire, mesure, nomDe, part, voisins } from './labarbre.
 import { plural } from './textes.js';
 
 const TEINTES = 6; // styles/lab.css : --f1 à --f6 ; au-delà, gris
+const ECRIT = 44; // en points : son bord, ses marges et trois lettres. Plus étroit, un bloc ne montre que sa couleur
 let G = null; // { el, profil, piste, z, avant, vide, teintes, ecarts, pire, vus }
 
 // La couleur suit la famille, pas son rang du moment : la même dans toutes les pistes d'un profil. Sans famille : la bibliothèque, puis le fichier.
@@ -19,13 +20,13 @@ export function teintesDe(profil) {
 }
 
 function bloc(b) {
-  const { profil, piste: p } = G, place = `left:${(100 * b.x).toFixed(3)}%;width:${(100 * b.l).toFixed(3)}%;--r:${b.rang}`;
+  const { profil, piste: p } = G, muet = b.l * G.largeur < ECRIT, place = `left:${(100 * b.x).toFixed(3)}%;width:${(100 * b.l).toFixed(3)}%;--r:${b.rang}`;
   if (b.k === -1) return `<span class="fl fin" style="${place}" title="${plural(b.combien, 'poste')} trop fin${b.combien > 1 ? 's' : ''}"></span>`;
-  if (b.k === -2) return `<span class="fl rien" style="${place}">(non attribué)</span>`;
+  if (b.k === -2) return `<span class="fl rien${muet ? ' muet' : ''}" style="${place}" title="Non attribué">${muet ? '' : '(non attribué)'}</span>`;
   const n = nomDe(profil, p, b.k), m = mesure(p, b.k), e = G.ecarts && G.ecarts[b.k];
   // L'écart se dit aussi en texte : la couleur n'est jamais seule.
   const force = e ? Math.round(100 * Math.min(1, Math.abs(e[0]) / G.pire)) : 0, cls = e ? (force < 5 ? 'egal' : e[0] > 0 ? 'grossi' : 'maigri') : `f${G.teintes.de(n)}`;
-  return `<button class="fl ${cls}" style="${place}${e ? `;--e:${force}%` : ''}" data-k="${b.k}" tabindex="-1" aria-label="${esc(`${n[0]}, ${part(m.partTotal)}${e ? `, ${ecartDe(e, p)}` : ''}`)}">${esc(n[0])}</button>`;
+  return `<button class="fl ${cls}${muet ? ' muet' : ''}" style="${place}${e ? `;--e:${force}%` : ''}" data-k="${b.k}" tabindex="-1" aria-label="${esc(`${n[0]}, ${part(m.partTotal)}${e ? `, ${ecartDe(e, p)}` : ''}`)}">${muet ? '' : esc(n[0])}</button>`;
 }
 
 const ecartDe = ([ecart, avant], p) => {
@@ -43,6 +44,7 @@ function detail(k) {
 
 function dessiner(viser) {
   const { el, piste: p, profil, z } = G, scene = $('.fl-scene', el), largeur = scene.clientWidth || 328, d = blocs(profil, p, z, largeur, G.vide), haut = z ? ancetres(p, z) : [];
+  G.largeur = largeur;
   $('.fl-detail', el).innerHTML = detail(z);
   $('.fl-tetes', el).innerHTML = haut.map((k) => `<button class="fl-tete" data-k="${k}">${k ? esc(nomDe(profil, p, k)[0]) : 'Tout'}</button>`).join('') + `<button class="fl-tete ici" data-k="${z}" aria-current="true">${z ? esc(nomDe(profil, p, z)[0]) : 'Tout'}</button>`;
   scene.style.setProperty('--n', d.rangs);
@@ -52,7 +54,6 @@ function dessiner(viser) {
   const premier = scene.querySelector('button');
   if (premier) premier.setAttribute('tabindex', 0);
   if (viser) $('.fl-tete.ici', el).focus({ preventScroll: true });
-  G.largeur = largeur;
 }
 
 export function agrandir(k, viser = false) {

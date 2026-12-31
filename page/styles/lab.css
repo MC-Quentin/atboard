@@ -69,18 +69,27 @@
 /* Où part le temps : le classement, puis le graphe. Six teintes, dans le même ordre partout ; au-delà, gris */
 #lab-profil{--f1:#257de0;--f2:#f47230;--f3:#00b894;--f4:#f2a600;--f5:#ee7fac;--f6:#008a17;--plus:#d33f34;--moins:#257de0}
 @media (prefers-color-scheme:dark){#lab-profil{--f1:#338ced;--f2:#e76624;--f3:#00a888;--f4:#d28e05;--f5:#e24d8b;--f6:#0aac23;--plus:#e8604f;--moins:#338ced}}
-#lab-profil select,#lab-cherche{display:block;width:100%;min-height:44px;margin-top:4px;padding:0 10px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2);color:var(--text);font-size:16px;font-weight:400}
-#lab-cherche{margin-top:10px}
-.ressources{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}
-@media (min-width:640px){.ressources{grid-template-columns:repeat(4,minmax(0,1fr))}}
-.ressources button{min-height:44px;padding:0 8px;border:0;border-radius:12px;background:var(--surface-2);font-size:14px;font-weight:600;cursor:pointer}
+#lab-profil select,#lab-cherche{display:block;width:100%;min-height:44px;margin:4px 0 0;padding:0 10px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2);color:var(--text);font-size:16px;font-weight:400}
+#lab-profil #lab-piste{margin:0;font-weight:600}
+#lab-profil #lab-cherche{margin-top:8px}
+.ressources{display:flex;gap:6px;margin:8px 0 10px} /* sur une ligne, même à 360 points : « Carte graphique » en prend deux */
+.ressources button{flex:1 1 auto;min-width:min-content;min-height:44px;padding:0 4px;line-height:1.15;border:0;border-radius:12px;background:var(--surface-2);font-size:13px;font-weight:600;cursor:pointer}
 .ressources button.vide{color:var(--muted);font-weight:500}
 .ressources button[aria-pressed="true"]{background:var(--accent);color:var(--on-accent)}
-.lequel{display:block;margin:14px 0 0;font-size:15px;font-weight:600}
-.trier{margin-top:12px}
+.lequel{margin:0;font-size:15px;font-weight:600}
+#lab-tete .note{margin-top:4px}
+#lab-vues{margin-top:10px;scroll-margin:12px}
+.trier{flex-wrap:nowrap;gap:8px;margin-top:8px}
+.trier label{flex:1 1 0;min-width:0}
+#lab-profil .trier select{margin-top:2px;padding:0 6px;text-overflow:ellipsis}
+#lab-plus{margin:0}
+#lab-plus summary span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#lab-plus[open]{padding-bottom:8px}
+#lab-classement>.ecarts{margin-top:10px}
+.voir-suite{display:block;min-height:44px;margin:4px 0 0;padding:0;border:0;background:none;color:var(--accent-ink);font-size:14px;font-weight:600;cursor:pointer} /* le rouge reste à ce qui efface */
 .absente{margin:14px 0 0;font-size:15px}
 .absente small{display:block;margin-top:2px;font-size:14px;line-height:1.4;color:var(--muted)}
-.postes{margin:10px 0 0;padding:0;list-style:none}
+.postes{margin:0;padding:0;list-style:none}
 .postes li+li{border-top:1px solid var(--line)}
 .postes button{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:2px 8px;align-items:start;width:100%;padding:10px 0;border:0;background:none;text-align:left;cursor:pointer}
 .postes .po-n{font-size:13px;line-height:21px;color:var(--muted);font-variant-numeric:tabular-nums}
@@ -94,8 +103,6 @@
 .sans-nom{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 10px;margin:0;padding:10px 0 10px 30px;border-top:1px solid var(--line);font-size:14px;color:var(--muted)}
 .sans-nom b{color:var(--text)}
 .sans-nom small{grid-column:1/-1;font-size:13px}
-.titre-graphe{margin:22px 0 0;font-size:15px;font-weight:600}
-#lab-flammes{scroll-margin-top:12px}
 .fl-gestes{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
 .fl-gestes [aria-pressed="true"]{background:var(--surface-2)}
 .fl-detail{min-height:104px;padding:10px 12px;border-radius:12px;background:var(--surface-2);font-size:14px} /* sa place est gardée : le graphe ne saute pas sous le doigt */
@@ -115,7 +122,8 @@
 .fl.grossi,.fl.maigri{background:color-mix(in srgb,var(--c) calc(12% + var(--e)*.4),var(--surface))} /* plus l'écart est grand, plus c'est plein */
 .fl.fin{padding:0;border:0;background:repeating-linear-gradient(135deg,var(--line) 0 3px,transparent 3px 6px);cursor:default}
 .fl.rien{border-left-style:dashed;background:none;color:var(--muted);cursor:default}
-.fl:focus-visible,.fl-tete:focus-visible,.postes button:focus-visible,.ressources button:focus-visible{outline:2px solid var(--text);outline-offset:-2px}
+.fl.muet{padding:0} /* des marges plus larges que lui le feraient déborder sur le suivant */
+.voir-suite:focus-visible,.fl:focus-visible,.fl-tete:focus-visible,.postes button:focus-visible,.ressources button:focus-visible{outline:2px solid var(--text);outline-offset:-2px}
 .fl-coupe:empty{display:none}
 .fl-legende{display:flex;flex-wrap:wrap;gap:4px 14px;margin:8px 0 0;font-size:13px;color:var(--muted)}
 .fl-legende span{--c:var(--grey);display:inline-flex;align-items:center;gap:6px;overflow-wrap:anywhere}

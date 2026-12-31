@@ -41,6 +41,10 @@ class Calculs(unittest.TestCase):
         self.assertEqual([x for x in vu["nomme"] if x[1] == 0], [[1, 0, 0, 1]])
         self.assertEqual(vu["dedans"][0], [2, 0, 0.8276])  # agrandi, tout se rapporte à lui
 
+    def test_un_bloc_etroit_ne_montre_aucune_lettre(self):
+        # Sur 328 points : 197, 66, 33, 20 et 13. Son nom reste dit à qui ne voit pas l'écran.
+        self.assertEqual(node("page_profil.cjs", PAGE, "etroit"), [["image", "image", False], ["physique", "physique", False], ["contacts", "", True], ["ombres", "", True], ["peau", "", True]])
+
     def test_un_gros_profil_ne_dessine_pas_plus_de_blocs(self):
         for x in node("page_profil.cjs", PAGE, "gros"):
             self.assertLessEqual(max(x["blocs"], x["large"]), 1300, x)
@@ -67,16 +71,23 @@ class Fenetre(AvecLab):
         self.assertEqual(vu["postes"][0], "1contactsmoteur40 % propre 4 s · total 4 s · 1 200 × · 6,7 ms par image")
         self.assertIn(PIEGE, vu["postes"][1])  # ce que dit une page reste du texte
         self.assertEqual(vu["sansNom"], ["Non attribué : du temps écoulé que rien ne nomme30 %3 s"])
+        # À l'ouverture : la ressource, le fil, le choix de la vue, puis le classement seul. Le reste est replié.
+        self.assertTrue(vu["ordre"])
+        self.assertEqual((vu["ouverte"], vu["avant"], vu["plus"]), (["#lab-trier", "#lab-classement", "#lab-cherche"], 0, ["Comparer, chercher", False]))
+        self.assertEqual(vu["graphe"], ["#lab-flammes"])
         self.assertEqual(vu["flammes"], [["image", "f2"], ["(non attribué)", "rien"], [f"physique {PIEGE}", "f1"], ["contacts", "f1"]])  # la couleur suit la famille
         self.assertEqual((vu["agrandi"], vu["tetes"]), ([[f"physique {PIEGE}", "f1"], ["contacts", "f1"]], ["Tout", "image"]))
         self.assertEqual(vu["detail"], "imageboucleTemps total7 s 70 % Temps propre1 s 10 %Appels600")
         self.assertTrue(vu["revenu"])
-        self.assertEqual((vu["depuisLeClassement"], vu["parTotal"][0], vu["cherche"], set(vu["familles"])), ("contacts", "image", ["contacts"], {"moteur", "boucle"}))
+        self.assertEqual((vu["depuisLeClassement"], vu["retrouve"]), (["contacts", ["#lab-flammes"]], 240))
+        self.assertIn("contacts", vu["replie"])  # replié, il dit ce qui est cherché
+        self.assertEqual((vu["parTotal"][0], vu["cherche"], set(vu["familles"])), ("image", ["contacts"], {"moteur", "boucle"}))
         self.assertIn("absentaucun navigateur", vu["ressources"]["carte_graphique"])
         self.assertIn("Déclaré par l'app, pas mesuré ici", vu["ressources"]["memoire"])
         self.assertIn("contactsa grossi30 % → 40 %", vu["ecarts"])
         self.assertEqual({nom: cls for nom, cls in vu["couleurs"]}["contacts"], "grossi")
         self.assertIn("À garder en tête", vu["reserves"])
+        self.assertTrue(vu["compare"].startswith("Comparé avec "), vu["compare"])
         self.assertFalse(vu["efface"])  # une première fois, il demande
         self.assertEqual([x[0] for x in vu["envois"]][0::3], ["lab/profiler", "joindre/~lab-profil"])
 

@@ -44,6 +44,17 @@ async function grosProfil() {
   return dits;
 }
 
+// Le même graphe, à la largeur d'un téléphone : ce qui est trop étroit pour trois lettres n'en montre aucune, et se touche quand même.
+async function etroit() {
+  const { window, $ } = await ouvrir(page, () => rendre({}), { installation: (I) => { I.modules.lab = true; } }), { poser, teintesDe } = await import(pathToFileURL(path.join(page, 'js/flammes.js')));
+  const parts = [600, 200, 100, 60, 40], noms = ['image', 'physique', 'contacts', 'ombres', 'peau'];
+  const profil = { noms: noms.map((n) => [n, '', '', 0, '']) }, piste = { unite: 'µs', durees: [1000], images: null, appels: null, parents: [-1, 0, 0, 0, 0, 0], noms: [-1, 0, 1, 2, 3, 4], propre: [[0, ...parts]] };
+  const el = window.document.createElement('div');
+  $('#content').append(el);
+  poser(el, { profil, piste, teintes: teintesDe({ ...profil, pistes: [piste] }) });
+  return [...el.querySelectorAll('.fl-scene button')].map((x) => [x.getAttribute('aria-label').split(',')[0], x.textContent, x.classList.contains('muet')]);
+}
+
 async function fenetre() {
   const { profils, comparaison } = JSON.parse(fs.readFileSync(0, 'utf8')), [avant, apres] = profils, envois = [], donnees = projet.comptes();
   const vite = globalThis.setTimeout;
@@ -78,28 +89,40 @@ async function fenetre() {
   await jusqua(() => $('.mesurant'));
   vu.attend = dit($('.mesurant .title'));
   await jusqua(() => $('#lab-profil .postes')); // fini, il s'ouvre seul
+  const montre = () => ['#lab-trier', '#lab-classement', '#lab-flammes', '#lab-cherche'].filter((s) => !$(s).hidden);
   const flammes = () => [...document.querySelectorAll('.fl-scene .fl')].map((x) => [dit(x), x.getAttribute('class').replace('fl ', '')]);
-  Object.assign(vu, { kicker: dit($('.kicker')), postes: tous('.postes li'), sansNom: tous('.sans-nom'), flammes: flammes(), legende: dit($('.fl-legende')), images: document.querySelectorAll('#sheet-root img').length });
+  Object.assign(vu, { kicker: dit($('.kicker')), postes: tous('.postes li'), sansNom: tous('.sans-nom'), plus: [dit($('#lab-plus summary')), $('#lab-plus').open], ouverte: montre(), avant: flammes().length });
+  const profil = $('#lab-profil').innerHTML, places = ['id="lab-ressources"', 'id="lab-tete"', 'id="lab-vues"', 'id="lab-trier"', 'id="lab-plus"', 'id="lab-classement"', 'id="lab-flammes"', 'Effacer ce profil'].map((x) => profil.indexOf(x));
+  vu.ordre = places.every((x, k) => x > (k ? places[k - 1] : -1));
+  await clic('[data-lab="vue"][data-id="graphe"]');
+  Object.assign(vu, { graphe: montre(), flammes: flammes(), legende: dit($('.fl-legende')), images: document.querySelectorAll('#sheet-root img').length });
   await clic('.fl-scene [data-k]');
   Object.assign(vu, { agrandi: flammes(), detail: dit($('.fl-detail')), tetes: tous('.fl-tete') });
   await clic('[data-fl="retour"]');
   vu.revenu = JSON.stringify(flammes()) === JSON.stringify(vu.flammes) && $('[data-fl="retour"]').disabled;
+  await clic('[data-lab="vue"][data-id="classement"]');
+  $('.sheet-body').scrollTop = 240;
   await clic('.postes li button');
-  vu.depuisLeClassement = dit($('.fl-tete.ici'));
+  Object.assign(vu, { depuisLeClassement: [dit($('.fl-tete.ici')), montre()] });
+  $('.sheet-body').scrollTop = 0;
+  await clic('[data-lab="vue"][data-id="classement"]');
+  vu.retrouve = $('.sheet-body').scrollTop;
   ecrire('#lab-tri', 'total', 'change');
   vu.parTotal = tous('.postes b');
   ecrire('#lab-cherche', 'contacts', 'input');
-  vu.cherche = tous('.postes b');
+  Object.assign(vu, { cherche: tous('.postes b'), replie: dit($('#lab-plus summary')) });
   ecrire('#lab-cherche', '', 'input');
   ecrire('#lab-par', 'famille', 'change');
   vu.familles = tous('.postes b');
   ecrire('#lab-par', 'nom', 'change');
   vu.ressources = {};
-  for (const r of ['carte_graphique', 'memoire', 'projet']) { await clic(`#lab-ressources [data-id="${r}"]`); vu.ressources[r] = dit($('#lab-piste-corps')); }
+  for (const r of ['carte_graphique', 'memoire', 'projet']) { await clic(`#lab-ressources [data-id="${r}"]`); vu.ressources[r] = `${dit($('#lab-tete'))} ${$('#lab-lecture').hidden ? '' : dit($('#lab-source'))}`; }
   await clic('#lab-ressources [data-id="processeur"]');
   ecrire('#lab-autre', avant.id, 'change');
   await jusqua(() => $('#lab-classement .ecarts'));
-  Object.assign(vu, { ecarts: tous('#lab-classement .ecart'), couleurs: flammes(), reserves: dit($('#lab-reserves')) });
+  vu.ecarts = tous('#lab-classement .ecart');
+  await clic('[data-lab="vue"][data-id="graphe"]');
+  Object.assign(vu, { couleurs: flammes(), reserves: dit($('#lab-reserves')), compare: dit($('#lab-plus summary')) });
   await clic('[data-lab="effacerProfil"]');
   vu.efface = envois.some(([r]) => r === 'lab/profil-effacer');
   await clic('[data-lab="effacerProfil"]');
@@ -110,4 +133,4 @@ async function fenetre() {
   return { ...vu, envois };
 }
 
-finir({ connus, gros: grosProfil, fenetre }[parcours]);
+finir({ connus, gros: grosProfil, etroit, fenetre }[parcours]);

@@ -812,9 +812,9 @@ Pour garder le dernier relevé sous les yeux : le « + » de la bande du haut, �
 « Mieux » et « moins bien » ne se disent que si l'écart dépasse le bruit de la mesure. Une mesure que ton navigateur ne donne pas est
 « absente », avec la raison.
 
-**« Où part le temps »**, à côté de « Mesurer », montre ce qui prend le plus : les dix plus gros postes, puis un graphe en flammes. Touche un bloc pour
+**« Où part le temps »**, à côté de « Mesurer », montre ce qui prend le plus : les dix plus gros postes, ou « Graphe », le graphe en flammes. Touche un bloc pour
 l'agrandir, « Revenir » pour remonter, un poste du classement pour le voir dans le graphe. « Processeur », « Carte graphique », « Mémoire » et « Le projet »
-passent d'une ressource à l'autre ; « Comparer avec » dit ce qui a grossi depuis un autre profil. Un profil enregistré ailleurs (Chrome, Firefox, `perf`)
+passent d'une ressource à l'autre ; « Comparer, chercher » dit ce qui a grossi depuis un autre profil. Un profil enregistré ailleurs (Chrome, Firefox, `perf`)
 s'importe au bas de la même fenêtre. Pour que l'app paraisse en détail, surtout sur iPhone, elle nomme ce qu'elle fait :
 [docs/modules.md](docs/modules.md), « Nommer ce qui prend du temps ».
 

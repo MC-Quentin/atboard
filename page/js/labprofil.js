@@ -1,4 +1,5 @@
-// « Où part le temps » : un profil dans la fenêtre du Lab. Le classement d'abord, le graphe en flammes ensuite, et l'écart avec un autre profil.
+// « Où part le temps » : un profil dans la fenêtre du Lab. Le classement d'abord, le graphe en flammes d'un toucher, et l'écart avec
+// un autre profil. Rien ne passe devant le classement que ce qui dit de quoi il parle : au téléphone, c'est la réponse cherchée.
 // Chargé par lab.js, donc seulement si le Lab est allumé.
 import { $, busy, esc, fail } from './base.js';
 import { openSheet } from './fiche.js';
@@ -13,7 +14,8 @@ import { plural } from './textes.js';
 const DIX = 10, PLUS = 100;
 const RESSOURCES = { processeur: 'Processeur', carte_graphique: 'Carte graphique', memoire: 'Mémoire', projet: 'Le projet' };
 const VERDICTS = { mieux: ['ok', 'a maigri'], moins_bien: ['ko', 'a grossi'], pas_net: ['', 'pas net'], sans_avis: ['', 'sans avis'] };
-let P = null; // { profil, autres, teintes, ressource, piste, par, tri, cherche, combien, contre, ecart, titre }
+const VUES = { classement: 'Classement', graphe: 'Graphe' };
+let P = null; // { profil, autres, teintes, ressource, piste, par, tri, cherche, combien, contre, ecart, vue, pose, haut }
 
 const pistesDe = (r) => P.profil.pistes.filter((p) => p.ressource === r);
 const pisteIci = () => P.profil.pistes.find((p) => p.id === P.piste);
@@ -34,10 +36,12 @@ function posteHtml(x, k, p, plus) {
     <span class="po-part"><i style="width:${(100 * Math.min(1, (x[tri] || 0) / (plus || 1))).toFixed(1)}%"></i></span><small class="dits">${details.filter(Boolean).join(' · ')}</small></button></li>`;
 }
 
+const suiteHtml = (reste) => (reste > 0 ? `<button class="voir-suite" data-lab="postes">Voir plus (${reste} de plus)</button>` : '');
+
 function classementHtml(p) {
   const l = postes(P.profil, p, P), vus = l.slice(0, P.combien), plus = l.length ? l[0][P.tri] : 0;
   return `${vus.length ? `<ol class="postes">${vus.map((x, k) => posteHtml(x, k, p, plus)).join('')}</ol>` : `<p class="note">${P.cherche ? 'Aucun poste de ce nom.' : 'Rien n\'y est nommé.'}</p>`}
-    ${l.length > vus.length ? `<button class="retirer" data-lab="postes">Voir plus (${l.length - vus.length} de plus)</button>` : ''}
+    ${suiteHtml(l.length - vus.length)}
     ${reste(P.profil, p).map((x) => `<p class="sans-nom"><span>${x.nom === '(au repos)' ? 'Au repos : ce fil n\'avait rien à faire' : 'Non attribué : du temps écoulé que rien ne nomme'}</span><b>${part(x.part)}</b><small>${dire(x.propre, p.unite)}</small></p>`).join('')}`;
 }
 
@@ -50,7 +54,7 @@ function ecartsHtml(p, e) {
   return `<ul class="ecarts">${vus.map((x) => {
     const [avant, apres, verdict] = de(x), [cls, dit] = VERDICTS[verdict], quoi = x.neuf ? 'nouveau' : x.disparu ? 'disparu' : '';
     return `<li class="ecart"><span>${esc(x.nom)}</span><span class="chip ${cls}">${dit}</span><small>${lire(avant)} → ${lire(apres)}${quoi ? ` · ${quoi}` : ''}${x.fichier ? ` · ${esc(x.fichier)}` : ''}</small></li>`;
-  }).join('') || '<li class="note">Aucun poste de ce nom.</li>'}</ul>${l.length > vus.length ? `<button class="retirer" data-lab="postes">Voir plus (${l.length - vus.length} de plus)</button>` : ''}
+  }).join('') || '<li class="note">Aucun poste de ce nom.</li>'}</ul>${suiteHtml(l.length - vus.length)}
     <p class="note">${memoire ? 'En octets.' : 'En part du temps écoulé.'} « Pas net » : l'écart ne dépasse pas le bruit des passages, ou il est trop petit.</p>`;
 }
 
@@ -63,45 +67,95 @@ const reservesHtml = () => {
 
 // ── La fenêtre ────────────────────────────────────────────────────────────────
 
-function pisteHtml() {
-  const p = pisteIci(), absents = P.profil.absents.filter((x) => x.ressource === P.ressource).map((x) => `<p class="absente"><b>${esc(x.titre)} : absent</b><small>${texte(x.raison)}.</small></p>`).join('');
-  if (!p) return absents || '<p class="absente"><b>Absent</b><small>Rien dans ce profil n\'en parle.</small></p>';
-  const l = pistesDe(P.ressource), memoire = p.unite === 'octets', tris = Object.entries(TRIS).filter(([t]) => (t !== 'appels' || p.appels) && (t !== 'image' || p.images)), e = ecartIci();
-  const duree = p.unite === 'µs' ? `${dire(p.durees.reduce((s, x) => s + x, 0) / p.durees.length, p.unite)} par passage` : '';
-  return `${l.length > 1 ? `<label class="lequel">Lequel<select id="lab-piste">${options(l.map((x) => [x.id, x.titre]), p.id)}</select></label>` : `<h4 class="lequel">${esc(p.titre)}</h4>`}
-    <p class="note">${p.declare ? '<b>Déclaré par l\'app, pas mesuré ici.</b> ' : ''}${esc([p.declare ? '' : p.source, duree].filter(Boolean).join(' · '))}${p.declare && !duree ? '' : '.'}${p.cumule ? ' Plusieurs fils à la fois : leur somme n\'est pas du temps écoulé, les parts sont celles de ce qu\'ils ont pris.' : ''}</p>
-    <div class="champs trier">${memoire ? '' : `<label>Classer par<select id="lab-tri">${options(e ? tris.slice(0, 2) : tris, P.tri)}</select></label>`}<label>Regrouper<select id="lab-par">${options(Object.entries(GROUPES), P.par)}</select></label></div>
-    <input id="lab-cherche" type="search" placeholder="Chercher un nom" aria-label="Chercher un nom" value="${esc(P.cherche)}" autocomplete="off">
-    <div id="lab-classement"></div><h4 class="titre-graphe">${e ? 'Ce qui a changé, en flammes' : 'Le graphe en flammes'}</h4><div id="lab-flammes"></div>${absents}`;
+const nomDuProfil = (a) => [quand(a.t), a.nom, versionDe(a), a.etiquette].filter(Boolean).join(' · ');
+
+// Le fil, et ce qu'il faut savoir avant de lire ses chiffres.
+function teteHtml(p) {
+  const l = pistesDe(P.ressource), avis = [p.declare ? '<b>Déclaré par l\'app, pas mesuré ici.</b>' : '', p.cumule ? 'Plusieurs fils à la fois : leur somme n\'est pas du temps écoulé, les parts sont celles de ce qu\'ils ont pris.' : ''].filter(Boolean);
+  return `${l.length > 1 ? `<select id="lab-piste" aria-label="Lequel">${options(l.map((x) => [x.id, x.titre]), p.id)}</select>` : `<h4 class="lequel">${esc(p.titre)}</h4>`}${avis.length ? `<p class="note">${avis.join(' ')}</p>` : ''}`;
+}
+
+function trierHtml(p) {
+  const tris = Object.entries(TRIS).filter(([t]) => (t !== 'appels' || p.appels) && (t !== 'image' || p.images));
+  return `${p.unite === 'octets' ? '' : `<label>Classer par<select id="lab-tri">${options(ecartIci() ? tris.slice(0, 2) : tris, P.tri)}</select></label>`}<label>Regrouper<select id="lab-par">${options(Object.entries(GROUPES), P.par)}</select></label>`;
+}
+
+const absentsHtml = () => P.profil.absents.filter((x) => x.ressource === P.ressource).map((x) => `<p class="absente"><b>${esc(x.titre)} : absent</b><small>${texte(x.raison)}.</small></p>`).join('');
+
+function sourceHtml(p) {
+  const duree = p.unite === 'µs' ? `${dire(p.durees.reduce((s, x) => s + x, 0) / p.durees.length, p.unite)} par passage` : '', dits = [p.declare ? '' : p.source, duree].filter(Boolean);
+  return dits.length ? `<p class="note">${esc(dits.join(' · '))}.</p>` : '';
+}
+
+// Replié, il dit encore ce qui change la lecture : une comparaison ou une recherche en cours ne s'oublie pas.
+function direPlus() {
+  const { contre, cherche, autres, vue } = P, autre = autres.find((a) => a.id === contre), graphe = vue === 'graphe', cherchant = cherche.trim() && !graphe;
+  const faits = [autre ? `Comparé avec ${nomDuProfil(autre)}` : '', cherchant ? `« ${cherche.trim()} »` : ''].filter(Boolean);
+  $('#lab-plus summary span').textContent = faits.join(' · ') || (!autres.length ? 'Chercher un nom' : graphe ? 'Comparer' : 'Comparer, chercher');
+  $('#lab-plus').hidden = graphe && !autres.length;
+  $('#lab-cherche').hidden = graphe; // elle ne trie que le classement
 }
 
 function dessinerClassement() {
   const p = pisteIci(), e = ecartIci();
   if (p) $('#lab-classement').innerHTML = e ? ecartsHtml(p, e) : classementHtml(p);
+  direPlus();
+}
+
+// Une vue à la fois. Le graphe ne se calcule qu'en s'ouvrant, et garde son bloc agrandi tant que le fil et la comparaison restent les mêmes.
+function dessinerVue() {
+  const p = pisteIci(), graphe = P.vue === 'graphe', e = ecartIci();
+  for (const b of $('#lab-vues').children) b.setAttribute('aria-pressed', b.dataset.id === P.vue);
+  $('#lab-trier').hidden = graphe;
+  $('#lab-classement').hidden = graphe;
+  $('#lab-flammes').hidden = !graphe;
+  direPlus();
+  if (!p || !graphe || P.pose) return;
+  P.pose = true;
+  poser($('#lab-flammes'), { profil: P.profil, piste: p, teintes: P.teintes, ecarts: e ? e.noeuds : null, oisif: reste(P.profil, p).reduce((s, x) => s + x.part, 0) });
+}
+
+// Du graphe, on retrouve le classement où on l'avait laissé.
+function voir(vue) {
+  if (vue === P.vue) return;
+  const corps = $('.sheet-body');
+  if (vue === 'graphe') P.haut = corps.scrollTop;
+  P.vue = vue;
+  dessinerVue();
+  if (vue === 'classement') corps.scrollTop = P.haut;
+  else $('#lab-vues').scrollIntoView({ block: 'nearest' });
 }
 
 function dessiner() {
-  const corps = $('#lab-piste-corps'), p = pisteIci();
+  const p = pisteIci();
   if (p && ((P.tri === 'appels' && !p.appels) || (P.tri === 'image' && !p.images) || (ecartIci() && !['propre', 'total'].includes(P.tri)))) P.tri = 'propre';
-  corps.innerHTML = pisteHtml();
-  $('#lab-reserves').innerHTML = reservesHtml();
   for (const b of $('#lab-ressources').children) b.setAttribute('aria-pressed', b.dataset.id === P.ressource);
+  $('#lab-tete').innerHTML = p ? teteHtml(p) : absentsHtml() || '<p class="absente"><b>Absent</b><small>Rien dans ce profil n\'en parle.</small></p>';
+  $('#lab-lecture').hidden = !p;
   if (!p) return;
+  $('#lab-trier').innerHTML = trierHtml(p);
+  $('#lab-reserves').innerHTML = reservesHtml();
+  $('#lab-source').innerHTML = `${sourceHtml(p)}${absentsHtml()}`;
+  P.pose = false;
   dessinerClassement();
-  const e = ecartIci();
-  poser($('#lab-flammes'), { profil: P.profil, piste: p, teintes: P.teintes, ecarts: e ? e.noeuds : null, oisif: reste(P.profil, p).reduce((s, x) => s + x.part, 0) });
+  dessinerVue();
 }
 
 function montrer(lu, titre) {
   const { profil: x, autres } = lu, [premiere] = x.pistes;
   // Ce qui dit le plus d'abord : ce que l'app nomme, sinon ce que le navigateur a vu.
-  P = { profil: x, autres, teintes: teintesDe(x), ressource: premiere.ressource, piste: premiere.id, par: 'nom', tri: 'propre', cherche: '', combien: DIX, contre: '', ecart: null };
+  P = { profil: x, autres, teintes: teintesDe(x), ressource: premiere.ressource, piste: premiere.id, par: 'nom', tri: 'propre', cherche: '', combien: DIX, contre: '', ecart: null, vue: 'classement', pose: false, haut: 0 };
   openSheet(`<div class="kicker">${esc([titre(x), x.etiquette].filter(Boolean).join(' · '))}</div><h3 id="sheet-title">Où part le temps</h3>`, `<div id="lab-profil">
-    <p class="note">${esc([quand(x.t), x.conditions.nom, versionDe(x), x.protocole.duree ? `${x.protocole.passages} × ${x.protocole.duree} s` : ''].filter(Boolean).join(' · '))}</p>
     <div class="ressources" id="lab-ressources" role="group" aria-label="Ressource">${Object.entries(RESSOURCES).map(([r, dit]) => `<button data-lab="ressource" data-id="${r}" aria-pressed="false"${pistesDe(r).length ? '' : ' class="vide"'}>${dit}</button>`).join('')}</div>
-    ${autres.length ? `<label class="lequel">Comparer avec<select id="lab-autre">${options([['', 'Rien : ce profil seul'], ...autres.map((a) => [a.id, [quand(a.t), a.nom, versionDe(a), a.etiquette].filter(Boolean).join(' · ')])], '')}</select></label>` : ''}
-    <div id="lab-reserves"></div><div id="lab-piste-corps"></div>
+    <div id="lab-tete"></div>
+    <div id="lab-lecture"><div class="seg" id="lab-vues" role="group" aria-label="Montrer">${Object.entries(VUES).map(([v, dit]) => `<button data-lab="vue" data-id="${v}" aria-pressed="false">${dit}</button>`).join('')}</div>
+      <div class="champs trier" id="lab-trier"></div>
+      <details class="repli" id="lab-plus"><summary><span></span></summary>
+        ${autres.length ? `<select id="lab-autre" aria-label="Comparer avec">${options([['', 'Comparer avec un autre profil'], ...autres.map((a) => [a.id, nomDuProfil(a)])], '')}</select>` : ''}
+        <input id="lab-cherche" type="search" placeholder="Chercher un nom" aria-label="Chercher un nom" autocomplete="off"></details>
+      <div id="lab-reserves"></div><div id="lab-classement"></div><div id="lab-flammes"></div><div id="lab-source"></div></div>
     ${x.avertissements.map((a) => `<p class="prudence"><b>Attention</b> : ${esc(a)}.</p>`).join('')}
+    <p class="note">${esc([quand(x.t), x.conditions.nom, versionDe(x), x.protocole.duree ? `${x.protocole.passages} × ${x.protocole.duree} s` : ''].filter(Boolean).join(' · '))}</p>
     <p class="note">${x.cout ? `Profiler a coûté ${esc(String(x.cout.valeur).replace('.', ','))} ${esc(x.cout.unite)}. ` : ''}Un profil ralentit ce qu'il regarde : il dit où part le temps, pas à quelle vitesse va le logiciel.</p>
     <button class="retirer" data-lab="effacerProfil">Effacer ce profil</button></div>`);
   $('.sheet').classList.add('large');
@@ -132,7 +186,8 @@ async function comparer() {
 export const GESTES_PROFIL = {
   ressource: (b) => { P.ressource = b.dataset.id; const [p] = pistesDe(P.ressource); P.piste = p ? p.id : ''; P.combien = DIX; dessiner(); },
   postes: () => { P.combien += PLUS; dessinerClassement(); },
-  poste: (b) => { agrandir(Number(b.dataset.id)); $('#lab-flammes').scrollIntoView({ block: 'start', behavior: 'smooth' }); },
+  vue: (b) => voir(b.dataset.id),
+  poste: (b) => { voir('graphe'); agrandir(Number(b.dataset.id), true); },
   effacerProfil: async (b, fin) => {
     if (!b.dataset.sur) { b.dataset.sur = '1'; b.textContent = 'Effacer pour de bon'; return undefined; }
     const r = await busy(b, 'Un instant', () => post('lab/profil-effacer', { profil: P.profil.id }).catch(() => null));

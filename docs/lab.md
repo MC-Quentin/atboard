@@ -211,17 +211,20 @@ gagne. C'est un maximum, ou un minimum pour ce qui est mieux quand c'est haut (l
 Un relevé dit **combien** ; un **profil** dit **où** : le classement des plus gros postes, puis leur graphe en flammes. « Plus », « Lab », une cible,
 un scénario, « Où part le temps ». Fini, le profil s'ouvre seul ; les 40 derniers sont gardés.
 
+- **« Classement » ou « Graphe »** : un choix en haut de la fenêtre. Le profil s'ouvre sur le classement ; toucher un poste le montre dans le graphe,
+  et « Classement » ramène où tu en étais. « Comparer, chercher » se déplie dessous, et dit, replié, ce qui est comparé ou cherché.
 - **Le classement** : dix postes, puis les autres. Par temps propre (ce qu'un poste prend lui-même), temps total (avec ce qu'il appelle), nombre
   d'appels ou coût par image ; regroupé par famille (ce que ton projet nomme), fichier, module (son dossier) ou bibliothèque ; avec une recherche.
 - **Le graphe** : la racine en haut, ce qu'elle appelle dessous, chaque bloc large comme son temps total. Un toucher agrandit un bloc et dit tout de
-  lui ; ceux d'où il vient restent au-dessus. Les flèches du clavier y vont aussi. Les postes trop fins pour le doigt sont réunis en un bloc hachuré.
+  lui ; ceux d'où il vient restent au-dessus. Les flèches du clavier y vont aussi. Un bloc trop étroit pour trois lettres ne montre que sa
+  couleur ; ceux trop fins pour le doigt sont réunis en un bloc hachuré.
 - **« Non attribué »** est toujours montré : le temps écoulé que rien ne nomme. Le temps propre de tous les postes, le repos et le non attribué font
   cent pour cent, à la microseconde près.
 - **Une piste est un seul fil** : le fil principal, un worker, une carte graphique, une mémoire. Deux fils qui travaillent en même temps ne
   s'additionnent pas. Passé douze fils, les autres se réunissent en une piste, qui dit que sa somme n'est pas du temps écoulé.
 - **Ce que l'appareil ne donne pas est « absent »**, avec la raison, jamais zéro. **Ce que l'app déclare** (sa carte graphique, sa mémoire, ses pistes à
   elle) est montré comme déclaré, pas comme mesuré.
-- **Comparer** : choisis un autre profil sous « Comparer avec ». Le classement dit ce qui a grossi et maigri, le graphe le montre en couleur. Les
+- **Comparer** : choisis un autre profil dans « Comparer, chercher ». Le classement dit ce qui a grossi et maigri, le graphe le montre en couleur. Les
   règles sont celles de « Comparer » : même cible, scénario, durée, appareil. Les valeurs sont en part du temps écoulé ; un écart compte s'il dépasse
   le bruit des passages, un cinquième de pour cent du temps et un dixième de ce que le poste prenait (pour la mémoire : 1 Mio et un vingtième).
   Pour des échantillons, il doit dépasser aussi deux fois la racine de leur nombre, le hasard du comptage.
