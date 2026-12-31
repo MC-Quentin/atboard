@@ -1,6 +1,6 @@
 // Mettre une tâche en veille d'un geste : son agent s'arrête, sa session se ferme et rend sa mémoire ; un message la rouvre là où elle en était.
 import { busy, fail, toast } from './base.js';
-import { auTravail, branchByName } from './branches.js';
+import { auTravail, branchByName, suivies } from './branches.js';
 import { render } from './cartes.js';
 import { D } from './etat.js';
 import { F, renderFiche } from './fiche.js';
@@ -12,7 +12,7 @@ export const veilleButton = (b) => `<button class="btn sec" data-act="veille">${
 
 const mises = {}; // tâche → quand (l'heure du service) : des données calculées avant ce geste la disent encore ouverte
 export function tenirVeille() {
-  for (const { tache } of D.branches) {
+  for (const { tache } of suivies()) {
     if (!tache || !(mises[tache.nom] >= D.genere)) continue;
     tache.session = false;
     if (tache.conversation) Object.assign(tache.conversation, { veille: true, etat: 'attend', detail: null });

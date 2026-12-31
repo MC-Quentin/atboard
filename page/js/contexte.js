@@ -11,6 +11,8 @@ import { NOMS } from './reglages.js';
 import { api, post } from './reseau.js';
 import { renderComposer } from './saisie.js';
 import { cap, plural, rel, titleOf } from './textes.js';
+import { chantierHtml } from './chantiers.js'; // en dernier : les modules s'importent en rond
+import { versTache } from './discussions.js';
 
 const lues = {}; // { tâche: sa fiche, telle que le service vient de la dire }
 let ouvert = null; // le point qu'on récrit, ou « neuf » : { tache, ref, genre, texte }
@@ -23,7 +25,7 @@ const qui = (c) => (c === 'proprietaire' ? 'toi' : NOMS[c] || 'un agent');
 // ── La fiche, au bas de « Détails » ────────────────────────────────────────────────────────────
 
 const sesNotes = (nom) => `<section class="bloc" id="mem-tache" data-nom="${esc(nom)}"></section>`; // ce qu'une tâche finie a changé dans la mémoire (notes.js)
-export const contexteHtml = (b) => (proprio() && b.tache && !b.neuve ? `<section class="bloc contexte" data-tache="${esc(b.tache.nom)}"></section>${estFinie(b) ? sesNotes(b.tache.nom) : ''}` : '');
+export const contexteHtml = (b) => (proprio() && b.tache && !b.neuve ? `<section class="bloc contexte" data-tache="${esc(b.tache.nom)}"></section>${estFinie(b) ? sesNotes(b.tache.nom) : ''}${chantierHtml(b)}` : '');
 
 export async function montrerContexte() {
   const el = $('#sheet-body .contexte');
@@ -37,7 +39,13 @@ export async function montrerContexte() {
 
 function dessiner(nom) {
   const el = $('#sheet-body .contexte');
-  if (el && el.dataset.tache === nom && lues[nom]) el.innerHTML = `<h4>Contexte<small>ce qu'un autre agent saura</small></h4>${pointsHtml(lues[nom], true)}`;
+  if (el && el.dataset.tache === nom && lues[nom]) el.innerHTML = `<h4>${duChantier(nom) ? 'Fiche<small>donnée à chacune de ses tâches</small>' : "Contexte<small>ce qu'un autre agent saura</small>"}</h4>${pointsHtml(lues[nom], true)}`;
+}
+
+const duChantier = (nom) => (nom.startsWith('chantier:') ? nom.slice(9) : ''); // la même fiche, à une autre adresse (chantiers.js)
+export function montrerFiche(nom, fiche) {
+  lues[nom] = { constats: [], ...fiche, tache: nom };
+  dessiner(nom);
 }
 
 const champs = (x, genres) => `<div class="recrire">${x.ref ? '' : `<select data-champ="genre" aria-label="Genre">${genres.map(([k, titre]) => `<option value="${esc(k)}"${k === x.genre ? ' selected' : ''}>${esc(titre)}</option>`).join('')}</select>`}
@@ -55,7 +63,7 @@ function pointsHtml(fiche, corrigeable) {
     const dits = (k === 'verifie' ? constats : '') + vifs.filter((p) => p.genre === k).map(un).join('');
     return dits ? `<h5>${esc(titre)}</h5><ul>${dits}</ul>` : '';
   }).join('');
-  return (blocs || `<p class="note">${corrigeable ? 'Rien encore. L\'agent y note ses décisions au fil du travail ; tu peux en ajouter.' : 'Rien n\'y a été noté.'}</p>`) +
+  return (blocs || `<p class="note">${!corrigeable ? 'Rien n\'y a été noté.' : duChantier(fiche.tache) ? 'Rien encore. Écris l\'objectif, ce qui est décidé, ce qu\'il ne faut pas toucher.' : 'Rien encore. L\'agent y note ses décisions au fil du travail ; tu peux en ajouter.'}</p>`) +
     (regles.length ? `<details class="others"><summary>Plus d'actualité (${regles.length})</summary><ul>${regles.map(un).join('')}</ul></details>` : '') +
     (!corrigeable ? '' : mien && !mien.ref ? champs(mien, fiche.genres) : '<div class="actions"><button class="btn sec" data-contexte="neuf">Ajouter</button></div>');
 }
@@ -67,7 +75,7 @@ document.addEventListener('input', (e) => { // un rafraîchissement redessine «
 
 function ouvrir(ref) {
   const nom = $('#sheet-body .contexte').dataset.tache, p = ref && lues[nom].points.find((x) => x.id === ref);
-  ouvert = { tache: nom, ref: ref || '', genre: p ? p.genre : 'decision', texte: p ? p.texte : '' };
+  ouvert = { tache: nom, ref: ref || '', genre: p ? p.genre : duChantier(nom) && !lues[nom].points.some((x) => x.genre === 'objectif' && !x.regle) ? 'objectif' : 'decision', texte: p ? p.texte : '' };
   dessiner(nom);
   $('.recrire textarea').focus();
 }
@@ -82,9 +90,10 @@ function fermer() {
 async function changer(btn, geste, mot) {
   const x = ouvert;
   if (!x) return;
-  const r = await busy(btn, '', () => post('contexte/fiche', { tache: x.tache, geste, ref: x.ref, genre: x.genre, texte: x.texte }).catch(() => null));
+  const id = duChantier(x.tache), dit = { ref: x.ref, genre: x.genre, texte: x.texte };
+  const r = await busy(btn, '', () => (id ? post('chantiers/' + geste, { id, ...dit }) : post('contexte/fiche', { tache: x.tache, geste, ...dit })).catch(() => null));
   if (!r || !r.ok) return fail(`Pas enregistré : ${ratee(r)}`);
-  lues[x.tache] = r.body;
+  lues[x.tache] = { constats: [], ...r.body, tache: x.tache };
   fermer();
   dessiner(x.tache);
   toast(mot);
@@ -129,7 +138,7 @@ async function lister() {
   if (!r || !r.ok) { el.innerHTML = `<p class="note">Pas lisible : ${esc(ratee(r))}</p>`; return; }
   const liste = r.body.finies, reste = finies().nombre - liste.length;
   el.innerHTML = `<p class="note">Leur worktree est parti ; leurs échanges et leur fiche restent sur cette machine.</p>
-    ${liste.map((x) => `<button class="finie" data-contexte="finie" data-nom="${esc(x.nom)}"><b>${esc(cap(x.titre))}</b><small>${[x.pr ? `PR #${num(x.pr)}` : '', rel(x.t)].filter(Boolean).join(' · ')}</small></button>`).join('')}
+    ${liste.map((x) => `<button class="finie" data-contexte="finie" data-nom="${esc(x.nom)}"><b>${esc(cap(x.titre))}</b><small>${[x.discussion ? 'Discussion' : '', x.pr ? `PR #${num(x.pr)}` : '', rel(x.t)].filter(Boolean).join(' · ')}</small></button>`).join('')}
     ${reste > 0 ? `<p class="note">Et ${plural(reste, 'autre')}, à ouvrir depuis l'historique.</p>` : ''}`;
 }
 
@@ -142,8 +151,8 @@ async function relire(nom, dabord = 'echanges') {
   if (!f || !f.ok || !e || !e.ok) { $('#sheet-title').textContent = `Pas lisible : ${ratee(f && f.ok ? e : f)}`; return; }
   const fin = f.body.fin || {};
   lues[nom] = f.body;
-  Object.assign(finie, { messages: e.body.messages, tronque: e.body.tronque });
-  $('#sheet-head').innerHTML = `<div class="kicker">${['Finie', fin.t ? rel(fin.t) : '', fin.pr ? `PR #${num(fin.pr)}` : ''].filter(Boolean).join(' · ')}</div><h3 id="sheet-title">${esc(cap(fin.titre || nom))}</h3>`;
+  Object.assign(finie, { messages: e.body.messages, tronque: e.body.tronque, titre: fin.titre, discussion: !!fin.discussion });
+  $('#sheet-head').innerHTML = `<div class="kicker">${[fin.discussion ? 'Discussion archivée' : 'Finie', fin.t ? rel(fin.t) : '', fin.pr ? `PR #${num(fin.pr)}` : ''].filter(Boolean).join(' · ')}</div><h3 id="sheet-title">${esc(cap(fin.titre || nom))}</h3>`;
   volet(dabord);
 }
 
@@ -153,10 +162,12 @@ function volet(lequel) {
   const box = $('#sheet-body');
   box.innerHTML = lequel === 'fiche' ? `<section class="contexte">${pointsHtml(lues[finie.nom], false)}</section>${sesNotes(finie.nom)}` : echangesHtml();
   if (lequel === 'fiche') { const { nom } = finie; notesDeTache(nom, () => relire(nom, 'fiche')); }
+  $('#sheet-foot').innerHTML = finie.discussion && finie.messages.length ? '<div class="actions"><button class="btn sec" data-discussion="transformer">Transformer en tâche</button></div>' : '';
   box.scrollTop = lequel === 'fiche' ? 0 : box.scrollHeight;
 }
+export const finieLue = () => finie;
 
-const echangesHtml = () => `<div class="conv">${avantHtml(finie.tronque)}${finie.messages.map((m, k) => messageHtml(m, finie.messages[k - 1])).join('') || '<div class="note">Ses échanges ne sont plus gardés</div>'}</div>`;
+const echangesHtml = () => `<div class="conv">${avantHtml(finie.tronque)}${finie.messages.map((m, k) => messageHtml(m, finie.messages[k - 1], { apres: finie.discussion ? versTache(m) : '' })).join('') || '<div class="note">Ses échanges ne sont plus gardés</div>'}</div>`;
 
 // Ce qui précède ce que montre la conversation, vive ou finie : la copie qu'en garde Atboard, tous agents confondus.
 export const avantHtml = (tronque) => (tronque ? '<button class="plus-ancien" data-contexte="avant">Plus ancien</button>' : '');

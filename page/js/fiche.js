@@ -2,7 +2,7 @@
 import { voirButton } from './apercu.js';
 import { L, mise, quitterMise } from './arbre.js';
 import { $, esc, num, unfail } from './base.js';
-import { aFaire, apercuConseille, attentesDe, branchByName, canWrite, convOf, endormable, essayable, etatApercu, mergeable, openOf, pointsOf, posable, proprio, provisoires, sessionLive, terminable, urlOf, warmChip } from './branches.js';
+import { aFaire, apercuConseille, attentesDe, branchByName, canWrite, convOf, endormable, essayable, etatApercu, mergeable, openOf, pointsOf, posable, proprio, provisoires, sessionLive, tacheNommee, terminable, urlOf, warmChip } from './branches.js';
 import { agentChip, branchChips, ficheMeta } from './cartes.js';
 import { consoHtml } from './conso.js';
 import { contexteHtml, finieButton, montrerContexte } from './contexte.js';
@@ -20,6 +20,7 @@ import { seuilFiche } from './seuils.js';
 import { departDe, envoiDe, teteNeuve } from './taches.js';
 import { dayMonth, descOf, fullDate, parseSubj, plural, short, titleOf, unwrap } from './textes.js';
 import { veilleButton } from './veille.js';
+import { detailsDiscussion } from './discussions.js'; // en dernier : les modules s'importent en rond
 
 export let F = null; // la fiche de branche ouverte : { nom, tache, onglet, sel, cites, conv, envoi }
 let backTo = null, closing = null, figee = 0; // figee : où en était la page, que le clavier de l'iPhone fait parfois défiler
@@ -187,13 +188,13 @@ export function renderFiche(refresh) {
 const ficheSig = (b) => JSON.stringify([b.tete, b.pr, b.a_essayer, sessionLive(b), canWrite(b), convOf(b) && [convOf(b).etat, convOf(b).detail, convOf(b).question, convOf(b).nb_sous_agents, attentesDe(b).map((x) => [x.id, x.genre])], F.onglet, tabsOf(b), capturesOf(b), F.onglet === 'details' && b.tache && b.tache.jetons, b.tache && b.tache.seuil, !!departDe(b), b.neuve && D.agents, etatApercu(b.tete || '-')]);
 
 export function refreshFiche() {
-  for (const [nom, p] of Object.entries(provisoires)) if (!p.neuve && D.branches.some((x) => x.tache && x.tache.nom === p.tache.nom)) delete provisoires[nom];
+  for (const [nom, p] of Object.entries(provisoires)) if (!p.neuve && tacheNommee(p.tache.nom)) delete provisoires[nom];
   if (!F) return;
-  const la = F.tache && D.branches.find((x) => x.tache && x.tache.nom === F.tache); // l'agent a pu renommer sa branche
+  const la = F.tache && tacheNommee(F.tache); // l'agent a pu renommer sa branche
   if (la && la.nom !== F.nom) { renommer(F.nom, la.nom); F.nom = la.nom; }
   const b = branchByName(F.nom);
   if (!b) return closeSheet();
-  if (F.sig === ficheSig(b) || $('.recrire')?.contains(document.activeElement)) return; // il écrit dans la fiche de contexte : plus tard
+  if (F.sig === ficheSig(b) || document.activeElement?.closest('.recrire,.choisir')) return; // il écrit dans la fiche de contexte, ou choisit un chantier : plus tard
   const top = $('#sheet-body').scrollTop, typing = document.activeElement === $('#c-msg'), caret = typing && $('#c-msg').selectionStart;
   const pts = pointsOf(b), garde = (set, ids) => { for (const id of set) if (!ids.has(id)) set.delete(id); };
   garde(F.cites, new Set(pts.map((x) => x.id)));
@@ -205,6 +206,7 @@ export function refreshFiche() {
 }
 
 function renderDetails(b) {
+  if (b.discussion) return detailsDiscussion(b);
   const p = b.pr, url = urlOf(b), acts = [], dabord = apercuConseille(b) ? 'sec' : '';
   if (mergeable(b)) acts.push(`<button class="btn ${dabord}" data-merge="${esc(b.nom)}" data-tete="${esc(p.tete)}">${ICON.merge}Fusionner</button>`);
   if (essayable(b)) acts.push(`<button class="btn ${dabord}" data-valider="${esc(b.nom)}" data-tete="${esc(p.tete)}">${ICON.check}Valider</button>`);

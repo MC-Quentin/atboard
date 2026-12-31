@@ -1,0 +1,24 @@
+/* Les chantiers et les discussions : ce qu'ils ajoutent à la saisie, à la conversation et à leur fiche. */
+.quick select{flex:none;max-width:210px;min-height:36px;padding:0 10px;border:0;border-radius:999px;background:var(--surface-2);color:var(--muted);font-size:13px;font-weight:600;text-overflow:ellipsis;cursor:pointer}
+.quick select.mis{background:var(--accent);color:var(--on-accent)}
+.quick select:focus-visible,.nommer input:focus-visible,.recrire input:focus-visible,.choisir select:focus-visible,.vers-tache:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.nommer{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.nommer input,.recrire input{flex:1;width:100%;min-width:0;min-height:46px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--text);font-size:16px}
+.choisir{margin-top:8px}
+.choisir .nommer{margin:0}
+.choisir select{width:100%;min-height:46px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--text);font-size:16px}
+.lecture{margin:0 0 8px;padding-left:9px;border-left:3px solid var(--ok);color:var(--muted);font-size:13px;line-height:1.4}
+.lecture.wait{border-color:var(--wait)}
+.lecture.ko{border-color:var(--ko);color:var(--text)}
+#sheet-body .lecture{margin:12px 0 0}
+.du-chantier{color:var(--accent-ink);font-weight:600}
+.vers-tache{align-self:flex-start;min-height:36px;margin:-4px 0 2px;padding:0 6px;border:0;background:none;color:var(--muted);font-size:12px;font-weight:600;cursor:pointer}
+.bulle.moi+.vers-tache,.bulle.consigne+.vers-tache{align-self:flex-end}
+.finie[disabled]{cursor:default}
+.remontent h5{margin:14px 0 0;font-size:12px;font-weight:600;color:var(--muted)}
+.remontent ul{list-style:none;margin:0;padding:0}
+.remontent li{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:14px;line-height:1.4;overflow-wrap:anywhere}
+.remontent li:first-child{border-top:0}
+.remontent li>div{flex:1;min-width:0}
+.remontent .btn{flex:none}
+@container fiche (max-height:560px){.clavier .lecture{display:none}}

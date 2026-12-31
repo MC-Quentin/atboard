@@ -44,7 +44,7 @@ export function parseSubj(m) {
   const text = (r ? r[3] : m || '').replace(/\s*\(#\d+\)$/, '');
   return { type: r ? r[1] : null, scope: r ? r[2] || null : null, text };
 }
-export const short = (name) => (name || '').replace(/^tache\//, '');
+export const short = (name) => (name || '').replace(/^(?:tache|discussion)\//, '');
 export const cap = (t) => (t && !/^\S+\.\w/.test(t) ? t[0].toUpperCase() + t.slice(1) : t || ''); // un nom de fichier ou d'hôte en tête (« main.js … ») reste tel quel
 
 // Le nom d'une branche : celui donné à sa tâche, qui ne change plus ; sans lui, le titre de sa PR, sinon les mots de sa consigne.

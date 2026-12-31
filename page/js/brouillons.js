@@ -27,8 +27,9 @@ export const lu = (cle) => { try { return JSON.parse(localStorage.getItem(cle));
 const hasard = () => [...crypto.getRandomValues(new Uint8Array(8))].map((x) => x.toString(16).padStart(2, '0')).join('');
 const compteDuBrouillon = (nom) => provisoires[nom].tache.compte;
 const rangees = (nom) => jointesDe(nom).filter((x) => x.nom).map(({ nom: n, origine, taille }) => ({ nom: n, origine, taille }));
-const contenu = (nom) => ({ texte: drafts[nom] || '', titre: fiches[nom].titre, compte: compteDuBrouillon(nom), reglages: fiches[nom].reglages, fichiers: rangees(nom) });
-const vide = (nom) => !sansDepart(drafts[nom]) && !jointesDe(nom).length && !fiches[nom].titre.trim();
+const contenu = (nom) => ({ texte: drafts[nom] || '', titre: fiches[nom].titre, compte: compteDuBrouillon(nom), reglages: fiches[nom].reglages, fichiers: rangees(nom), ...enPlus(fiches[nom]) });
+export const enPlus = ({ discuter, chantier, points }) => ({ ...(discuter ? { discuter } : {}), ...(chantier ? { chantier } : {}), ...(points && points.length ? { points } : {}) }); // ce que peu de tâches portent
+const vide = (nom) => !sansDepart(drafts[nom]) && !jointesDe(nom).length && !fiches[nom].titre.trim() && !fiches[nom].points.length;
 const nomDe = (id) => Object.keys(fiches).find((n) => fiches[n].id === id);
 
 function regler(nom) { // le réglage choisi pour ce compte dans ce brouillon, sinon son habitude (DEFAUTS)
@@ -37,10 +38,10 @@ function regler(nom) { // le réglage choisi pour ce compte dans ce brouillon, s
   if (x && (!D || libre && !x.modele || modelesDe(c).includes(x.modele)) && (EFFORTS[x.effort] || libre && !x.effort)) choix[nom] = x; else delete choix[nom];
 }
 
-function creer(x) { // depuis le service, ce navigateur, un envoi manqué, ou rien : { id, version, maj, texte, titre, compte, reglages, fichiers, cle }
+function creer(x) { // depuis le service, ce navigateur, un envoi manqué, ou rien : { id, version, maj, texte, titre, compte, reglages, fichiers, cle, discuter, chantier, points }
   const nom = `+${++dernier}`, c = x.compte || localStorage.getItem(COMPTE);
   provisoires[nom] = { nom, neuve: true, type: 'active', tete: '', date: Date.now() / 1000, pr: null, tache: { nom: '', compte: PRETS.includes(c) ? c : COMPTE_DEFAUT, session: false } }; // un compte que l'installation n'a plus : celui par défaut
-  fiches[nom] = { id: x.id || hasard(), version: num(x.version), maj: x.maj || Date.now() / 1000, titre: x.titre || '', reglages: x.reglages || {}, cle: x.cle || '', sale: false, ecartes: [] };
+  fiches[nom] = { id: x.id || hasard(), version: num(x.version), maj: x.maj || Date.now() / 1000, titre: x.titre || '', reglages: x.reglages || {}, cle: x.cle || '', sale: false, ecartes: [], discuter: !!x.discuter, chantier: x.chantier || '', points: [...(x.points || [])] };
   drafts[nom] = x.texte || '';
   jointesDe(nom).push(...(x.fichiers || []).map((i) => dejaRange('~', i)));
   regler(nom);
@@ -160,10 +161,10 @@ function aller(nom) {
   }, 320);
 }
 
-export function ouvrirNeuf(texte = '') { // sur l'habitude du compte. Ce qui était commencé est dans la liste, et la réponse le dit
+export function ouvrirNeuf(texte = '', plus = {}) { // sur l'habitude du compte. Ce qui était commencé est dans la liste, et la réponse le dit
   for (const nom of Object.keys(fiches)) if (vide(nom) && !fiches[nom].sale) oublier(nom);
   const commences = Object.keys(fiches).length > 0;
-  aller(creer({ texte })); // `texte` : celui d'une adresse (adresse.js). Montré, il ne s'enregistre qu'une fois touché
+  aller(creer({ texte, ...plus })); // `texte` : celui d'une adresse (adresse.js). Montré, il ne s'enregistre qu'une fois touché
   relireBrouillons();
   return commences;
 }
@@ -204,7 +205,7 @@ export function brouillonsHtml() { // les autres, le dernier touché d'abord
   if (!noms.length) return '';
   return `<section class="brouillons"><h4>Brouillons</h4>${noms.map((nom) => {
     const f = fiches[nom], n = jointesDe(nom).length, titre = f.titre.trim() || premiereLigne(drafts[nom]) || jointesDe(nom)[0].origine || 'Image';
-    return `<div class="brouillon"><button data-brouillon="${nom}"><b>${esc(titre)}</b><span>${esc([rel(f.maj), PRETS.length > 1 && accountName(compteDuBrouillon(nom)), n ? plural(n, 'fichier') : ''].filter(Boolean).join(' · '))}</span></button><button data-jeter="${nom}" aria-label="Supprimer le brouillon">×</button></div>`;
+    return `<div class="brouillon"><button data-brouillon="${nom}"><b>${esc(titre)}</b><span>${esc([f.discuter && 'Discussion', rel(f.maj), PRETS.length > 1 && accountName(compteDuBrouillon(nom)), n ? plural(n, 'fichier') : ''].filter(Boolean).join(' · '))}</span></button><button data-jeter="${nom}" aria-label="Supprimer le brouillon">×</button></div>`;
   }).join('')}</section>`;
 }
 

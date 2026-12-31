@@ -23,6 +23,8 @@ import { APERCU, APP, BRANCHE, relecteur, RISK, RISQUE, TOUJOURS_PR } from './re
 import { seuilBouton, seuilCarte, seuilChip } from './seuils.js';
 import { age, descOf, fullDate, hhmm, jetons, parseSubj, plural, rel, short, titleOf } from './textes.js';
 import { renderAccueil } from './accueil.js'; // en dernier : les modules s'importent en rond, et l'ordre de ceux d'avant compte
+import { chantierDit, chantiersHtml } from './chantiers.js';
+import { discussionsHtml } from './discussions.js';
 
 export function render() {
   renderAvis();
@@ -141,7 +143,7 @@ export function branchChips(b) {
   return h;
 }
 const auteurDe = (b) => (b.pr && b.pr.auteur && b.compte !== 'codex' && b.pr.auteur !== (D.depot || '').split('/')[3] ? b.pr.auteur : ''); // le propriétaire du dépôt : ne dit rien
-export const ficheMeta = (b) => marque(b.compte) + [b.pr && '#' + num(b.pr.numero), rel(b.date), short(b.nom), livraisonDite(b), auteurDe(b)].filter(Boolean).map(esc).join(' · ');
+export const ficheMeta = (b) => marque(b.compte) + [b.pr && '#' + num(b.pr.numero), rel(b.date), b.discussion ? 'Discussion' : short(b.nom), livraisonDite(b), auteurDe(b)].filter(Boolean).map(esc).join(' · ');
 
 // Qui la porte, depuis quand et sur quel modèle ; ce qu'elle a consommé (le toucher : la répartition).
 function porteHtml(b) {
@@ -211,7 +213,7 @@ function renderBranches() {
   for (const b of active) {
     h += `<div class="card tap lane${aLui(b) ? ' attend' : ''}" style="--lane:${L ? L.color[b.nom] || 'var(--grey)' : 'var(--grey)'}" data-branch="${esc(b.nom)}">
       ${porteHtml(b)}<div class="title">${esc(titleOf(b))}</div>
-      <div class="meta">${branchMeta(b)}</div>
+      <div class="meta">${branchMeta(b)}${chantierDit(b)}</div>
       ${descOf(b) ? `<div class="desc">${esc(descOf(b))}</div>` : ''}
       ${branchChips(b) ? `<div class="chips">${branchChips(b)}</div>` : ''}
       ${stepsHtml(b)}${bilanHtml(b)}${reservesHtml(b)}${voitHtml(b.pr)}${toucheHtml(b)}
@@ -228,7 +230,7 @@ function renderBranches() {
         <div class="m">${b.tache && b.tache.titre || b.pr ? esc(short(b.nom)) + ' · ' : ''}${esc(livraisonDite(b) || kind[b.type])} · ${rel(b.date)}${b.type === 'livraison' ? '' : ` · ${plural(num(b.avance), 'commit')} hors de ${BRANCHE}`}</div></div>
         ${APERCU ? voirHtml(b.tete, 'sec sm', 'Voir', false) : ''}</div>`).join('') + '</div></details>';
   }
-  h += ouvertsHtml() + finiesHtml();
+  h += discussionsHtml() + chantiersHtml() + ouvertsHtml() + finiesHtml();
   const el = $('#encours');
   if (h === renderBranches.html) return; // rien de neuf : ce qu'on touche ou lit ne saute pas
   renderBranches.html = h;

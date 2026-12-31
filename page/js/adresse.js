@@ -5,7 +5,7 @@
 // pas écrit ou envoyé lui-même. N'importe quel lien peut pourtant l'avoir écrit : ce texte se dit venu d'ailleurs, sans caractère caché.
 import { CACHES } from './attente.js';
 import { toast } from './base.js';
-import { proprio } from './branches.js';
+import { proprio, tacheNommee } from './branches.js';
 import { ouvrirNeuf } from './brouillons.js';
 import { D } from './etat.js';
 import { openBranch } from './fiche.js';
@@ -36,7 +36,7 @@ export function suivreAdresse() { // à chaque réponse du service : il sait alo
   if (!quoi || !D) return;
   garder(VIDE);
   if (quoi === 'ouvrir') {
-    const b = D.branches.find((x) => x.tache && x.tache.nom === texte);
+    const b = tacheNommee(texte);
     return b ? openBranch(b.nom, 'conversation') : toast('Cette tâche n\'est plus là');
   }
   if (!proprio()) return toast('Réservé au compte du propriétaire');

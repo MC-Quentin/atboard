@@ -10,7 +10,10 @@ import { short } from './textes.js';
 // { nom: branche } que le projet ne montre pas : un brouillon de nouvelle tâche (`neuve`, brouillons.js), une tâche qui démarre
 // (taches.js). Des branches comme les autres pour la fiche et la saisie.
 export const provisoires = {};
-export const branchByName = (n) => D.branches.find((b) => b.nom === n) || provisoires[n];
+export const discussions = () => (D && D.discussions && D.discussions.ouvertes) || []; // au propriétaire seul : une tâche sans branche (discussions.js)
+export const suivies = () => [...D.branches, ...discussions()];
+export const branchByName = (n) => suivies().find((b) => b.nom === n) || provisoires[n];
+export const tacheNommee = (nom) => suivies().find((b) => b.tache && b.tache.nom === nom);
 export const sessionLive = (b) => !!(b.tache && b.tache.session);
 export const proprio = () => !!(D && D.moi && D.moi.proprietaire);
 export const convOf = (b) => (b && b.tache && b.tache.conversation) || null;

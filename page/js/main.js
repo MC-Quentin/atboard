@@ -36,6 +36,8 @@ import { citerElement, ecrireDans, envoyerSansChanger, renderComposer, reprendre
 import { continuer } from './seuils.js';
 import { choisirCompte, openNewTask, reprendreDeparts } from './taches.js';
 import { mettreEnVeille } from './veille.js';
+import { gererChantier } from './chantiers.js';
+import { gererDiscussion } from './discussions.js';
 
 document.addEventListener('click', (e) => {
   const t = e.target;
@@ -63,6 +65,8 @@ document.addEventListener('click', (e) => {
     return;
   }
   if ((el = pick('[data-contexte]'))) return contexte(el);
+  if ((el = pick('[data-chantier]'))) return gererChantier(el);
+  if ((el = pick('[data-discussion]'))) return gererDiscussion(el);
   if ((el = pick('[data-corriger]'))) return corriger(el.dataset.corriger);
   if ((el = pick('[data-citer]'))) return citer(el.dataset.citer);
   if ((el = pick('[data-decite]'))) { F.cites.delete(el.dataset.decite); return renderComposer(branchByName(F.nom)); }
