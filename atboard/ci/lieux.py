@@ -10,13 +10,13 @@ import os
 
 from atboard.socle import commun, reglages
 
-GITHUB, ICI = "github", "ici"
+GITHUB, ICI, MACHINE = "github", "ici", "ssh:"  # une machine associée : « ssh:<son nom> » (ci/machines.py)
 PAGE, FICHIER, DEFAUT = "page", "fichier", "defaut"  # d'où vient le lieu du projet, comme pour les autres réglages (socle/ajustes.py)
 GARDES = 200  # PR qui ont leur propre lieu, au plus
 
 
 def lire():
-    """{lieu, prs: {n°: lieu}} tel que la page l'a gardé."""
+    """{lieu, prs: {n°: lieu}, machines: {nom: ce qu'on en a vu}} tel que la page l'a gardé."""
     return commun.lire_json(reglages.TESTS) if reglages.TESTS else {}
 
 
@@ -34,14 +34,28 @@ def changer(faire):
         commun.ecrire_json(reglages.TESTS, garde)
 
 
+def machines():
+    """{nom: ce que la dernière vérification en a vu} des machines associées, dans l'ordre où elles ont été ajoutées."""
+    return lire().get("machines") or {}
+
+
+def de_machine(nom):
+    return f"{MACHINE}{nom}"
+
+
+def manques(lieu):
+    """Ce qui manque à cette machine associée, selon sa dernière vérification ; vide : rien, ou ce n'en est pas une."""
+    return (machines().get(lieu.removeprefix(MACHINE)) or {}).get("manque") or [] if lieu.startswith(MACHINE) else []
+
+
 def connus():
     """{lieu: son nom} de ceux qu'on peut choisir, dans l'ordre où la page les montre."""
-    return {GITHUB: "GitHub", ICI: "Cette machine"}
+    return {GITHUB: "GitHub", ICI: "Cette machine", **{de_machine(n): n for n in machines()}}
 
 
 def nom(lieu):
     """Comme il se dit dans une phrase : « sur … »."""
-    return {GITHUB: "GitHub", ICI: "cette machine"}.get(lieu, lieu)
+    return {GITHUB: "GitHub", ICI: "cette machine"}.get(lieu, lieu.removeprefix(MACHINE))
 
 
 def du_projet():
@@ -68,6 +82,8 @@ def propre(numero):
 def _verifier(lieu):
     if lieu is not None and lieu not in connus():
         raise ValueError("ce lieu n'existe pas")
+    if manque := manques(lieu or ""):
+        raise ValueError(f"{nom(lieu)} n'est pas prête : {manque[0]}")
 
 
 def choisir(lieu):

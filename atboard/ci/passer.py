@@ -89,8 +89,8 @@ def _lire(sortie, journal, jeton, dire):
                 journal.write("\n[la suite n'est pas gardée : journal trop long]\n".encode())
 
 
-def passer(sha, voulue, ligne):
-    """Fait ce passage et rend {etat, dit, code, risque, risque_par, fin}. `ligne` : la commande qui ouvre l'enveloppe, ici ou ailleurs."""
+def passer(sha, voulue, ligne, env=None):
+    """Fait ce passage et rend {etat, dit, code, risque, risque_par, fin}. `ligne` : la commande qui ouvre l'enveloppe, ici ou ailleurs ; `env` : le sien."""
     jeton, vu, erreurs = secrets.token_hex(16), {"phase": "", "fin": None, "risque": ""}, collections.deque(maxlen=30)
 
     def dire(mot="", valeur=""):
@@ -106,7 +106,7 @@ def passer(sha, voulue, ligne):
             vu["fin"] = int(valeur)
 
     with copie.de(sha) as projet, open(os.open(passages.journal(sha), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "wb") as journal:
-        enfant = subprocess.Popen(ligne, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env={**os.environ, "LC_ALL": "C"}, cwd="/")
+        enfant = subprocess.Popen(ligne, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env or {**os.environ, "LC_ALL": "C"}, cwd="/")
         fils = [threading.Thread(target=_envoyer, args=(projet, enveloppe.entree(jeton, voulue.commande, voulue.preparer), enfant.stdin), daemon=True),
                 threading.Thread(target=lambda: erreurs.extend(x.decode(errors="replace").strip() for x in enfant.stderr), daemon=True)]  # fmt: skip
         for fil in fils:
@@ -118,6 +118,8 @@ def passer(sha, voulue, ligne):
             enfant.terminate()
             raise
         fils[1].join(5)
+        enfant.stdout.close()
+        enfant.stderr.close()
     etat, dit = _juger(code, vu["fin"], vu["phase"], list(erreurs))
     return {"etat": etat, "dit": dit, "code": vu["fin"] if vu["fin"] is not None else code, "risque": voulue.risque or vu["risque"], "risque_par": "module" if voulue.risque else "commande", "fin": time.time()}
 

@@ -18,7 +18,7 @@ import sys
 import time
 import zoneinfo
 
-from atboard.ci import commande, lieux, passages, passer
+from atboard.ci import commande, lieux, machines, passages, passer
 from atboard.pr import github
 from atboard.socle import commun, depot, reglages, systeme
 
@@ -119,7 +119,7 @@ def relire(numero):
     return pr
 
 
-def _faire(numero, sha):
+def _faire(numero, sha, lieu):
     """Ce que rend le passage de cette version ; ValueError : pourquoi rien n'a tourné."""
     pr = relire(numero)
     if non := refus(pr):
@@ -130,6 +130,8 @@ def _faire(numero, sha):
     if not voulue.commande:
         raise ValueError(SANS_COMMANDE)
     passages.noter(sha, commande=commande.en_mots(voulue.commande), preparer=commande.en_mots(voulue.preparer))
+    if lieu.startswith(lieux.MACHINE):
+        return machines.passer_sur(lieu.removeprefix(lieux.MACHINE), sha, voulue)
     return passer.ici(sha, voulue, f"tests : PR #{int(numero)}")
 
 
@@ -144,7 +146,7 @@ def cmd_tests_passer(argv):
     passages.noter(sha, pid=os.getpid(), depart=systeme.depart(os.getpid()))
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
     try:
-        rendu = _faire(numero, sha)
+        rendu = _faire(numero, sha, vu["lieu"])
     except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as exc:
         rendu = {"etat": passages.IMPOSSIBLE, "dit": (str(exc) or type(exc).__name__)[-300:], "fin": time.time()}
     except SystemExit:

@@ -29,7 +29,8 @@ Ce qui se passe, dans l'ordre :
 1. L'unité `atboard-tests-<commit>` redemande la PR à GitHub. Elle s'arrête là si la PR vient d'un fork, ou si une version plus récente est arrivée.
 2. Elle fait une copie du **commit exact** dans un dépôt neuf, sans remote ni crochet : jamais le worktree d'une tâche, jamais un fichier pas commité.
    Ni sous-modules, ni contenu de Git LFS.
-3. Elle attend son tour derrière les autres traitements lourds (`atboard lourd`, `[charge] lourds`).
+3. Elle attend son tour derrière les autres traitements lourds (`atboard lourd`, `[charge] lourds`) ; sur une machine associée, derrière ses autres
+   passages.
 4. La copie entre dans l'enveloppe ; `[worktree] preparer` y tourne, puis la commande. Variables : `PATH` (avec `[worktree] path` devant), `HOME`,
    `LANG`, `CI=true`, `ATBOARD_RISQUE`.
 5. L'issue est le code de sortie de la commande, constaté par l'outil. Aucune commande ne permet de la déclarer.
@@ -42,12 +43,33 @@ Ce qui se passe, dans l'ordre :
 | Arrêtés | par toi, ou parce qu'une version plus récente est arrivée |
 | Ils n'ont pas tourné | le code n'y est pour rien : pas de commande, systemd a refusé, une coupure. « Relancer » recommence |
 
+## Sur une machine associée
+
+Une autre machine que celle d'Atboard, qui a plus de mémoire ou rien à cacher. « Réglages », « Tests », « Machines associées » : écris le nom que
+`ssh` connaît déjà ici (`Host atelier` dans la configuration ssh du compte de l'outil). Pas d'adresse avec un compte ni d'option : tout cela est
+dans ta configuration.
+
+Atboard appelle `ssh atelier`, et rien d'autre. Il ne lit ni ne garde la clé, n'accepte pas l'empreinte à ta place, et ne transmet ni ton agent ssh ni
+ses propres variables. Il vérifie, et dit ce qui manque :
+
+- la connexion sans rien taper ; une première fois à la main pour accepter l'empreinte ;
+- root, ou `sudo` sans mot de passe : il faut l'un des deux pour ouvrir l'enveloppe ;
+- `git`, `python3`, systemd 247 au moins, et le premier mot de ta commande et de ta préparation ;
+- 1 Go libre dans `/var/tmp`, et la mémoire de `[tests] memoire` ;
+- qu'une unité d'essai, vide, y tourne dans l'enveloppe.
+
+**Rien n'y est installé** : ce qui manque, tu l'y mets. Un passage y laisse une unité le temps de tourner, sous le même isolement qu'ici, puis plus rien.
+Un seul à la fois par machine. « Arrêter » l'arrête là-bas aussi ; si elle ne répond plus, sa durée au plus (`[tests] delai`) s'en charge. Retirée de
+la liste, elle rend au réglage du projet les PR qui y passaient.
+
+Une clé qui ouvre root ailleurs a de la valeur : une machine faite pour cela, sans rien d'autre dessus, est le meilleur choix.
+
 ## Ce que ce résultat vaut pour la fusion
 
 - Il vaut pour **un commit**, celui qui a tourné. Une nouvelle version de la PR n'a rien : ses tests repassent.
 - Il tient lieu des contrôles attendus (`[pr] ci_requise`, `ci_controles`) **seulement là où tu l'as choisi**. Reviens à GitHub, et seule sa CI compte.
-- Il garde son nom, « Tests, cette machine » : la liste de contrôles et la fenêtre « Fusionner » disent où, quand et avec quelle commande. Rien n'est
-  écrit chez GitHub. Si tu y as rendu des contrôles obligatoires pour `main`, GitHub refusera donc la fusion : à toi de l'y changer.
+- Il garde son nom, « Tests, cette machine » ou « Tests, atelier » : la liste de contrôles et la fenêtre « Fusionner » disent où, quand et
+  avec quelle commande. Rien n'est écrit chez GitHub. Si tu y as rendu des contrôles obligatoires pour `main`, GitHub refusera donc la fusion : à toi de l'y changer.
 - Un contrôle de GitHub qui a vraiment échoué sur ce commit empêche toujours la fusion. S'il n'a pas démarré, ou tourne encore, il n'est pas attendu.
 - Ce sont les tests de la version de la PR, pas de sa fusion avec `main`, que GitHub, lui, essaie. La fenêtre le rappelle quand `main` a avancé.
 

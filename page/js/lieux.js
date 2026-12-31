@@ -8,7 +8,7 @@ import { openSheet } from './fiche.js';
 import { attendre } from './parametres.js';
 import { PROJET } from './reglages.js';
 import { api, post, schedule } from './reseau.js';
-import { hhmm } from './textes.js';
+import { hhmm, plural, rel } from './textes.js';
 
 let lu = null; // les réglages, tels que le service vient de les dire
 const nomDe = (id) => (((D && D.tests) || {}).lieux || []).find((x) => x.id === id)?.nom || id;
@@ -21,7 +21,7 @@ export function refusHtml(b) {
   const p = b.pr;
   if (!p || p.etat !== 'OPEN' || p.ci !== 'refusee') return '';
   if (ailleurs(p)) return `<div class="ask"><b>Les tests n'ont pas tourné sur ${esc(ouDit(p))}</b>${esc(p.tests.dit || '')}</div>${reglable(p) ? `<div class="actions">${bouton('lancer', p, 'Relancer les tests', 'sec')}</div>` : ''}`;
-  const autres = reglable(p) ? D.tests.lieux.filter((x) => x.id !== 'github') : [];
+  const autres = reglable(p) ? D.tests.lieux.filter((x) => x.id !== 'github' && !x.pas_prete) : [];
   return `<div class="ask"><b>GitHub n'a pas lancé les tests</b>${esc(p.refus.raison)}. Le code n'y est pour rien.</div>${autres.length ? `<div class="actions">${
     autres.map((x) => bouton('lancer', p, x.id === 'ici' ? 'Les lancer sur cette machine' : `Les lancer sur ${x.nom}`, 'sec', ` data-lieu="${esc(x.id)}"`)).join('')}</div>` : ''}`;
 }
@@ -64,8 +64,24 @@ function rendre() {
     ${choixHtml(lu.lieux, lu.lieu)}
     <p class="note">Vaut pour toutes ses PR ; la fiche d'une PR peut en choisir un autre, pour elle seule. Celle d'un fork reste toujours chez GitHub.</p></section>
     <section class="bloc"><h4>Ailleurs que chez GitHub</h4>${commandeHtml()}<div data-ajustes="tests"></div>
-    <p class="note">Ils tournent sur une copie propre du commit, à leur tour derrière les traitements lourds, avec ${esc(lu.memoire)} de mémoire au plus${lu.reseau ? '' : ', sans réseau'}. Leur code ne voit ni les jetons ni les fichiers d'Atboard.</p></section>`;
+    <p class="note">Ils tournent sur une copie propre du commit, à leur tour derrière les traitements lourds, avec ${esc(lu.memoire)} de mémoire au plus${lu.reseau ? '' : ', sans réseau'}. Leur code ne voit ni les jetons ni les fichiers d'Atboard.</p></section>
+    ${machinesHtml()}`;
   if (lu) poserAjustes(corps.querySelector('[data-ajustes]'), lu.ajustes);
+}
+
+// Les machines associées : ce que la dernière vérification en a vu, et ce qui leur manque. Rien ne s'y installe d'ici.
+function machinesHtml() {
+  const go = (n) => `${Math.round(num(n) / 2 ** 30)} Go`;
+  const une = (m) => {
+    const pret = !m.manque.length, vu = [m.coeurs && plural(num(m.coeurs), 'cœur'), m.memoire && `${go(m.memoire)} de mémoire`, m.place && `${go(m.place)} libres`, m.verifiee && `vérifiée ${rel(m.verifiee)}`].filter(Boolean).join(' · ');
+    return `<div class="pas" data-machine="${esc(m.nom)}"><p><b>${esc(m.nom)}</b> <span class="chip ${pret ? 'ok' : 'wait'}">${pret ? 'Prête' : 'Pas prête'}</span></p><p class="note">${esc(vu)}</p>
+      ${pret ? '' : `<p>Il lui manque, à toi de l'y mettre :</p><ul>${m.manque.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`}
+      <div class="actions"><button class="btn sec sm" data-tests="machine" data-nom="${esc(m.nom)}">Vérifier</button><button class="btn sec sm" data-tests="machine" data-nom="${esc(m.nom)}" data-retirer="1">Retirer</button></div></div>`;
+  };
+  return `<section class="bloc"><h4>Machines associées</h4>${lu.machines.map(une).join('')}
+    <div class="pas"><div class="champs"><label>Nom ssh<input id="machine-nom" maxlength="61" placeholder="celui de ta configuration ssh" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done"></label></div>
+    <div class="actions"><button class="btn sec" id="machine-ajouter" data-tests="machine">Ajouter</button></div></div>
+    <p class="note">Cette machine doit déjà savoir s'y connecter seule, par <code>ssh &lt;nom&gt;</code>. Atboard ne lit pas ta clé, vérifie ce qu'il y faut et n'y installe rien.</p></section>`;
 }
 
 const ligneHtml = (code) => `<div class="court"><code>${esc(code)}</code><button class="btn sec sm" data-copier="${esc(code)}">Copier</button></div>`;
@@ -144,5 +160,18 @@ async function lireJournal(tete) {
   if (enRoute(r.body.passage)) relecture = setTimeout(lireJournal, SUIVI, tete);
 }
 
-const GESTES = { lieu: choisir, lancer, arreter, journal: ouvrirJournal };
+async function machine(btn) {
+  const { retirer } = btn.dataset, nom = btn.dataset.nom || $('#machine-nom').value.trim();
+  if (!nom) return $('#machine-nom').focus();
+  const r = await busy(btn, retirer ? 'Retrait' : 'Vérification', () => post('tests/machine', { nom, ...(retirer ? { retirer: true } : {}) }).catch(() => null));
+  if (!r || !r.ok) return fail(`${nom} : ${(r && r.body.erreur) || 'service injoignable'}`);
+  lu = r.body;
+  D.tests = { lieu: lu.lieu, lieux: lu.lieux };
+  rendre();
+  const elle = lu.machines.find((m) => m.nom === nom);
+  toast(retirer ? `${nom} retirée` : elle && elle.manque.length ? `${nom} n'est pas encore prête` : `${nom} est prête`);
+  schedule(2500);
+}
+
+const GESTES = { machine, lieu: choisir, lancer, arreter, journal: ouvrirJournal };
 export const gererTests = (el) => GESTES[el.dataset.tests](el);

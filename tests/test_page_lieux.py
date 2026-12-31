@@ -72,6 +72,15 @@ class Lieux(unittest.TestCase):
         self.assertEqual((vu["etapes"][0], vu["dit"], vu["boutons"][0]), ("TestsPas lancés", ["Les tests n'ont pas tourné sur cette machinecoupés <net>"], "Relancer les tests"))
         self.assertEqual([route for route, _ in vu["envois"]], ["tests/lancer"])
 
+    def test_une_machine_s_ajoute_dit_ce_qui_lui_manque_et_se_retire(self):
+        vu = self.jouer("machines")
+        self.assertEqual(vu["vide"], 0)
+        for attendu in ("grange Pas prête", "4 cœurs · 8 Go de mémoire · 40 Go libres · vérifiée", "git n'y est pas <installé>", "Vérifier", "Retirer"):
+            self.assertIn(attendu, vu["ligne"])
+        self.assertEqual((vu["choix"], vu["dit"]), (["[GitHub]", "Cette machine", "grange"], "grange n'est pas encore prête"))
+        self.assertEqual(vu["apres"], [False, ["[GitHub]", "Cette machine"]])
+        self.assertEqual(vu["envois"], [["tests/machine", {"nom": "grange"}], ["tests/machine", {"nom": "grange", "retirer": True}]])
+
     def test_la_pr_d_un_fork_n_a_pas_le_choix(self):
         self.assertFalse(self.jouer("fork")["la"])
 

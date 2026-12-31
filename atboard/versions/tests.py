@@ -4,13 +4,14 @@
     GET  /__versions/tests/journal?tete=<sha>  ce qu'a écrit le passage de ce commit, et où il en est
     POST /__versions/tests/lieu                {"lieu"} : celui du projet, null : le réglage du fichier ; avec {"pr"} : celui de cette PR seulement
     POST /__versions/tests/lancer              {"pr", "tete"} : lance les tests de cette version ; {"lieu"} : là, et ce sera celui de la PR
-    POST /__versions/tests/arreter             {"tete"} : arrête ceux qui tournent"""
+    POST /__versions/tests/arreter             {"tete"} : arrête ceux qui tournent
+    POST /__versions/tests/machine             {"nom"} : ajoute cette machine associée, ou la vérifie de nouveau ; {"retirer": true} : l'oublie"""
 
 import json
 import subprocess
 import urllib.parse
 
-from atboard.ci import commande, lieux, passages
+from atboard.ci import commande, lieux, machines, passages
 from atboard.pr import tests
 from atboard.socle import ajustes, modules, reglages
 from atboard.versions import gardees
@@ -27,7 +28,7 @@ def brancher():
 
 
 def _possibles():
-    return [{"id": lieu, "nom": nom} for lieu, nom in lieux.connus().items()]
+    return [{"id": lieu, "nom": nom, **({"pas_prete": True} if lieux.manques(lieu) else {})} for lieu, nom in lieux.connus().items()]
 
 
 def _donnees(donnees):
@@ -39,6 +40,7 @@ def _reglages():
     lieu, source = lieux.du_projet()
     return {"lieu": lieu, "source": source, "lieux": _possibles(), "commande": commande.en_mots(reglages.TESTS_COMMANDE), "module": modules.branches("tests"),
             "a_ecrire": None if commande.connue() else commande.a_ecrire(), "fichier": reglages.CONFIG, "memoire": reglages.TESTS_MEMOIRE, "reseau": bool(reglages.TESTS_RESEAU),
+            "machines": [{"nom": nom, "lieu": lieux.de_machine(nom), **{k: vu.get(k) for k in ("verifiee", "manque", "memoire", "place", "coeurs")}} for nom, vu in lieux.machines().items()],
             "preparer": commande.en_mots(reglages.WT_PREPARER), "ajustes": ajustes.dire("tests")}  # fmt: skip
 
 
@@ -69,7 +71,12 @@ def _arreter(data):
     return {"etat": "arretes"}
 
 
-GESTES = {"lieu": _lieu, "lancer": _lancer, "arreter": _arreter}
+def _machine(data):
+    (machines.retirer if data.get("retirer") is True else machines.ajouter)(data.get("nom"))
+    return _reglages()
+
+
+GESTES = {"lieu": _lieu, "machine": _machine, "lancer": _lancer, "arreter": _arreter}
 
 
 def _journal(handler):
