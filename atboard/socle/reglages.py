@@ -197,6 +197,7 @@ STATE = _lu("chemins", "etat", A_LUI[1].format(PREFIXE))
 REGISTRE = STATE + "/taches"  # une fiche JSON par tâche
 LIVRAISONS = os.environ.get("ATBOARD_LIVRAISONS", STATE + "/livraisons.json")  # le registre des livraisons (livraison/registre.py) ; vide : aucun (les tests)
 AJUSTES = os.environ.get("ATBOARD_AJUSTES", STATE + "/ajustes.json")  # ce que la page a réglé de cette installation (socle/ajustes.py) ; vide : rien (les tests)
+TESTS = os.environ.get("ATBOARD_TESTS", STATE + "/tests.json")  # où passent les tests, choisi dans la page (ci/lieux.py) ; vide : rien (les tests)
 SEUILS = STATE + "/seuils.json"  # par tâche : l'alerte déjà donnée, l'arrêt en cours, ce que le propriétaire a accordé (seuils/etat.py)
 RELECTURE = STATE + "/relecture"  # <n° de PR>.json, .etat.json, .corriges.json
 DEMANDES = RELECTURE + "/demandes"
@@ -353,6 +354,10 @@ SANS_RENDU = re.compile(_lu("pr", "sans_rendu", r"(\.md$|\.(test|spec)\.[cm]?[jt
 # que 0, ou pas de commande du tout, et rien n'est publié. Vide : aucun contrôle.
 CONTROLE = tuple(x for x in _lu("pr", "controle", []) if isinstance(x, str))
 HORS_APERCU = {str(k): str(v) for k, v in _lu("pr", "hors_apercu", {}).items()}
+
+# ── Où passent les tests d'une PR (ci/) ────────────────────────────────────────────────────────
+
+TESTS_LIEU = _lu("tests", "lieu", "github")  # « github » ou « ici », cette machine ; la page passe devant (ci/lieux.py)
 
 # ── Les worktrees des tâches ───────────────────────────────────────────────────────────────────
 

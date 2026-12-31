@@ -28,6 +28,7 @@ import { ouvrirReglages, regler, reprendreReglages } from './parametres.js';
 import { citer, corriger, doRelire, renderPointsFoot } from './points.js';
 import { installer } from './outil.js';
 import { retirer } from './jointes.js';
+import { gererTests } from './lieux.js';
 import { basculerDepart, quick } from './reponses.js';
 import { doValider, ouvrirValider } from './valider.js';
 import { ACCES, LAB, PROJET } from './reglages.js';
@@ -54,6 +55,7 @@ document.addEventListener('click', (e) => {
   if ((el = pick('[data-maj]'))) return majProjet(el);
   if ((el = pick('[data-memoire]'))) { e.preventDefault(); return gererMemoire(el); }
   if ((el = pick('[data-impact]'))) return gererImpact(el);
+  if ((el = pick('[data-tests]'))) return gererTests(el);
   if ((el = pick('[data-capture]'))) return ouvrirCapture(el.dataset.nom, el.dataset.capture, el.dataset.mode, el.dataset.etat);
   if ((el = pick('[data-continuer]'))) return continuer(el);
   if ((el = pick('[data-quick]'))) return quick(el.dataset.nom, +el.dataset.quick);

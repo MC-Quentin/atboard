@@ -380,6 +380,13 @@ voir [modules.md](modules.md).
   relecture, les notes d'une version, le texte d'une PR de mise à jour. Elle reçoit le texte sur son entrée. Si elle rend un autre code que 0, ou si elle ne se lance pas, rien
   n'est publié et le geste échoue en le disant. Utile à un dépôt public tenu à côté d'un projet privé.
 
+## `[tests]`
+
+Où passent les tests d'une PR, et comment ils tournent ailleurs que chez GitHub : [docs/tests.md](tests.md).
+
+- `lieu` (défaut `"github"`) : `"github"`, la CI du projet, ou `"ici"`, cette machine. La page le change aussi, pour le projet (« Réglages »,
+  « Tests ») ou pour une seule PR (sa fiche), et passe devant ce fichier.
+
 ## `[worktree]`
 
 - `liens` (défaut `[]`) : les fichiers locaux du dépôt principal, jamais versionnés, reliés dans chaque worktree

@@ -20,6 +20,7 @@ import { seuilFiche } from './seuils.js';
 import { departDe, envoiDe, teteNeuve } from './taches.js';
 import { dayMonth, descOf, fullDate, parseSubj, plural, short, titleOf, unwrap } from './textes.js';
 import { veilleButton } from './veille.js';
+import { lieuHtml } from './lieux.js';
 
 export let F = null; // la fiche de branche ouverte : { nom, tache, onglet, sel, cites, conv, envoi }
 let backTo = null, closing = null, figee = 0; // figee : où en était la page, que le clavier de l'iPhone fait parfois défiler
@@ -218,7 +219,7 @@ function renderDetails(b) {
   if (p && p.ci === 'echec') acts.push(extLink(p.url + '/checks', 'CI'));
   if (endormable(b) && !departDe(b)) acts.push(veilleButton(b));
   $('#sheet-body').innerHTML = (descOf(b) ? `<div class="msg" style="margin-top:10px">${esc(descOf(b))}</div>` : '') + `<div class="actions">${acts.join('')}</div>` +
-    (p && (p.verifications || []).length ? `<ul class="checks" aria-label="Ce qui a été vérifié">${controlesHtml(p.verifications)}</ul>` : '') +
+    (p && (p.verifications || []).length ? `<ul class="checks" aria-label="Ce qui a été vérifié">${controlesHtml(p.verifications)}</ul>` : '') + lieuHtml(b) +
     consoHtml(b.tache && b.tache.jetons) + seuilFiche(b) +
     (p && p.relecture && p.relecture.resume ? `<div class="msg">${esc(unwrap(p.relecture.resume))}</div>` : '') +
     `<div class="fullsha">${p && p.ajouts != null ? `+${num(p.ajouts)} −${num(p.retraits)} · ${plural(num(p.fichiers), 'fichier')} · ` : ''}${num(b.retard) ? `${plural(num(b.retard), 'commit')} de retard sur ${BRANCHE} · ` : ''}${esc(b.nom)} · ${esc(b.tete)}</div>` + contexteHtml(b);
