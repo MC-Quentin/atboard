@@ -263,6 +263,45 @@ Deux capacités existent. Les déclarer ne suffit pas : chacune a son protocole,
 
 Atboard ne fournit ni l'un ni l'autre : sans module qui les apporte, la page n'en montre rien.
 
+### Lire ce qu'écrit un agent déclaré : `modules.lecture(connecteur, chemin)`
+
+```python
+modules.lecture("interne", "mon_module.agent:lire")
+```
+
+Un agent que le projet déclare (`[connecteurs.interne]`, [reglages.md](reglages.md)) écrit sa réponse, et l'outil la montre telle quelle. Si
+son programme dit aussi ce qu'il fait, une fonction peut le lire : `chemin` est « paquet.module:fonction », importé quand la session d'une
+tâche s'ouvre. Elle reçoit chaque ligne (texte, sans couleurs), et rend :
+
+- `None` : la ligne est sa réponse, comme sans module ;
+- une liste, vide si la ligne ne se montre pas, sinon d'un ou plusieurs de ces dictionnaires :
+
+| Dictionnaire | Ce que la page en fait |
+| --- | --- |
+| `{"texte": "…"}` | un message de l'agent |
+| `{"action": "…"}` | ce qu'il fait maintenant, en une ligne ; la suivante, ou `""`, finit celle d'avant |
+| `{"etapes": [["Lire le code", "faite"], ["Corriger", "en_cours"], ["Relire", "a_faire"]]}` | son avancement ; toute la liste, à chaque fois |
+| `{"sous_agent": {"ident": "a1", …}}` | un travail confié à un autre, à son lancement puis à chaque nouveauté |
+
+D'un sous-agent, seul `ident` est obligatoire (80 caractères au plus : lettres, chiffres, `-`, `_`). Le reste s'ajoute quand le programme le
+dit, et complète ce qui l'a déjà été : `mission`, `type`, `etat` (`travaille`, `fini`, `arrete` ou `rate`), `actions` (ses dernières, trois au
+plus), `resultat` (sa conclusion), `duree` (secondes), `jetons`. Ce qui manque ne s'affiche pas : ne remplis que ce que tu sais.
+
+```python
+import json
+
+
+def lire(ligne):
+    if not ligne.startswith("{"):
+        return None
+    dit = json.loads(ligne)
+    if dit["type"] == "delegation":
+        return [{"sous_agent": {"ident": dit["id"], "mission": dit["but"], "etat": "fini" if dit["fini"] else "travaille", "resultat": dit.get("rapport", "")}}]
+    return []
+```
+
+Une exception de cette fonction n'arrête pas l'agent : elle est dite au journal, et la ligne se lit comme sans module.
+
 ### Plusieurs aperçus : `modules.apercus(preparer, ranger)`
 
 Déclare la capacité `"apercu"` et dit, par leur chemin `"module:fonction"`, comment servir **un** commit. L'outil tient le

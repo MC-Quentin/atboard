@@ -173,6 +173,8 @@ s'en va, avec l'option écrite juste devant lui.
   son programme.
 - `dossier` (défaut : le nom de la table, précédé d'un point), `variable` (défaut `"HOME"`) : le dossier que prend le programme, dans
   le dossier personnel, et la variable d'environnement qui lui en donne un autre, pour un second compte.
+- Ce qu'il fait, ses sous-agents et ses étapes ne se devinent pas dans ce qu'il écrit : un module du projet peut le lire
+  ([modules.md](modules.md), `modules.lecture`).
 - `connexion` (défaut vide) : la commande à taper dans un terminal de la machine pour s'y connecter. La page la montre, et
   dit seulement si le programme est là : elle ne sait pas s'il est connecté.
 - `installer` (défaut vide) : la page qui dit comment l'installer.

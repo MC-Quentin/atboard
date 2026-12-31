@@ -106,7 +106,7 @@ class Session:
         self.arret, dite = None, False
         try:
             with tempfile.TemporaryDirectory(prefix=f"{reglages.PREFIXE}-tour-") as sortie, tempfile.TemporaryFile() as plaintes:
-                lecture = self.traducteur.Lecture(sortie) if self.traducteur is vibe else self.traducteur.Lecture()
+                lecture = self.traducteur.Lecture(*{vibe: (sortie,), codex: (self.compte,)}.get(self.traducteur, ()))
                 self.lancer(texte, sortie, plaintes)
                 for ligne in self.lignes():
                     dite = self.ranger(lecture.lire(ligne)) or dite
