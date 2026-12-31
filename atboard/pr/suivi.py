@@ -93,8 +93,10 @@ def evenements(prs, suivi):
                 relire = f" ; relecture sur demande (`{reglages.NOM} relire {n}`, ou l'étiquette relire:{'|'.join(reglages.RELECTEURS)})" if reglages.RELECTEURS else ""
                 niveaux.signaler("pr", f"📝 PR {lien} prête{relire} — {pr['url']}")
             change = pr["headRefOid"] != avant.get("sha") or avant.get("juge") == JUGE and ci != avant.get("ci")
-            if change and ci in ("ok", "echec") and pr.get("statusCheckRollup"):  # sans contrôle, elle est verte et rien n'a réussi
-                if ci == "ok":
+            if change and ci in ("ok", "echec", "refusee") and pr.get("statusCheckRollup"):  # sans contrôle, elle est verte et rien n'a réussi
+                if ci == "refusee":
+                    niveaux.signaler("ci", f"🟡 PR {lien} : {regles.dire_refus(pr)}. Le code n'y est pour rien — {pr['url']}/checks")
+                elif ci == "ok":
                     niveaux.signaler("ci", f"🟢 PR {lien} : CI réussie.")
                 else:
                     niveaux.signaler("ci", f"🔴 PR {lien} : CI en échec ({', '.join(c['nom'] or '?' for c in regles.failed_checks(pr))}) — {pr['url']}/checks")

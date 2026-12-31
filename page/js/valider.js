@@ -17,6 +17,7 @@ function suiteCi(p) {
   if (p.ci === 'ok') return 'sa CI a déjà réussi';
   if (p.ci === 'en_cours') return 'sa CI tourne déjà';
   if (p.ci === 'echec') return "sa CI a échoué, l'agent en sera averti";
+  if (p.ci === 'refusee') return "GitHub n'a pas voulu lancer ses tests";
   return (p.controles || []).length ? 'sa CI part' : 'sa CI part, si le projet en a une';
 }
 

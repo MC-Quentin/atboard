@@ -371,6 +371,7 @@ Après ta validation :
 
 | Ce qui arrive | Ce que devient la PR |
 | --- | --- |
+| GitHub ne lance pas la CI (plus de minutes, paiement refusé) | la carte dit « CI : Pas lancée » et pourquoi ; ce n'est pas un échec du code, et l'agent n'est pas averti |
 | la CI échoue | l'agent en est averti une fois et corrige sur la PR prête ; elle ne revient à toi que si le code du site change |
 | tu demandes un changement | elle revient en brouillon juste avant que l'agent le pousse : aucune CI ne part, et tu l'essaies de nouveau. Si le dépôt garde son propre crochet `pre-push`, elle y revient quelques minutes après |
 | tu poses une question | rien : l'agent répond, la PR reste prête |
@@ -436,7 +437,7 @@ atboard apercu stop tri       # en éteint un ; `stop --tout` : tous
 ```
 
 Pour les agents, `atboard pr-attendre [N°]` attend la CI (25 minutes au plus), puis la résume avec la dernière
-relecture. Il rend 0 si la CI est verte et sans point bloquant, 1 sinon, 2 sans PR prête, 3 si le délai est dépassé.
+relecture. Il rend 0 si la CI est verte et sans point bloquant, 1 sinon, 2 sans PR prête, 3 si le délai est dépassé ou si GitHub ne l'a pas lancée.
 
 ## Mettre à jour ton projet
 

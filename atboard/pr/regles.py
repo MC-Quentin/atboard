@@ -9,10 +9,12 @@ L'aperçu ne s'exige jamais : il se conseille quand la PR change ce qui se voit,
 
 import re
 
+from atboard.pr import refus
 from atboard.relecture import points
 from atboard.socle import modules, reglages
 
 CI_RUNNING = ("", "PENDING", "QUEUED", "IN_PROGRESS", "EXPECTED", "WAITING", "REQUESTED")
+PAS_LANCE = "PAS_LANCE"  # à nous : GitHub le dit en échec, mais il ne l'a jamais lancé (pr/refus.py)
 
 
 RUN_RE = re.compile(r"/actions/runs/(\d+)")
@@ -37,17 +39,23 @@ def latest_checks(pr):
     for c in sorted(checks, key=lambda c: (running(c), c.get("startedAt") or "")):  # relancé, encore en file : sans date
         if passage(c) == retenus[c.get("workflowName")][1]:
             last[c.get("workflowName"), c.get("name") or c.get("context")] = c
-    return [((c.get("conclusion") or c.get("state") or c.get("status") or "").upper(), name,
+    return [(PAS_LANCE if refus.raison(c) else (c.get("conclusion") or c.get("state") or c.get("status") or "").upper(), name,
              c.get("detailsUrl") or c.get("targetUrl") or "") for (_, name), c in last.items()]  # fmt: skip
 
 
 def rate(etat):
     """Ce contrôle a-t-il échoué ? D'après son état, jamais son nom : deux workflows peuvent avoir chacun leur « Tests »."""
-    return etat not in (*CI_RUNNING, "SUCCESS", "SKIPPED", "NEUTRAL")
+    return etat not in (*CI_RUNNING, "SUCCESS", "SKIPPED", "NEUTRAL", PAS_LANCE)
 
 
 def failed_checks(pr):
     return [{"nom": name, "url": url if url.startswith("https://") else None} for state, name, url in latest_checks(pr) if rate(state)]
+
+
+def refus_de_github(pr):
+    """{raison, url} si GitHub a refusé de lancer des contrôles de cette version, sinon None. Le code n'y est pour rien : rien n'a tourné."""
+    return next(({"raison": dit, "url": c["detailsUrl"]} for c in pr.get("statusCheckRollup") or [] if (dit := refus.raison(c))
+                 and (PAS_LANCE, c.get("name"), c["detailsUrl"]) in latest_checks(pr)), None)  # fmt: skip
 
 
 def echecs_notes(pr, avant):
@@ -71,7 +79,8 @@ def attendus():
 
 def ci_state(pr):
     """'ok' seulement si chaque contrôle a réussi (ou n'avait pas lieu d'être), que ceux qu'on attend sont tous là ET que le
-    contrôle requis a réussi : des contrôles tous ignorés, ou un état inconnu, ne valent jamais une réussite.
+    contrôle requis a réussi : des contrôles tous ignorés, ou un état inconnu, ne valent jamais une réussite. 'refusee' : GitHub n'a pas
+    lancé l'un d'eux (pr/refus.py), et aucun autre n'a échoué : ce n'est ni un échec du code, ni une réussite.
 
     Sans contrôle requis (`[pr] ci_requise` vide), il suffit qu'un contrôle au moins ait vraiment tourné : un passage sauté en
     entier n'a rien vérifié. Et un projet qui n'attend AUCUN contrôle n'attend rien : sa PR prête sans le moindre contrôle
@@ -82,6 +91,8 @@ def ci_state(pr):
         return "aucune" if pr.get("isDraft") else "attente" if attendus() else "ok"
     if failed_checks(pr):
         return "echec"
+    if any(s == PAS_LANCE for s, _, _ in states):
+        return "refusee"
     if any(s in CI_RUNNING for s, _, _ in states):
         return "en_cours"
     done = {name: s for s, name, _ in states}
@@ -92,7 +103,7 @@ def ci_state(pr):
 def ci_steps(pr):
     """[{nom, etat}] : chaque contrôle, dans l'ordre où la CI les passe (en attente s'il n'est pas encore né)."""
     seen = {name: s for s, name, _ in latest_checks(pr)}
-    said = lambda s: "ok" if s in ("SUCCESS", "SKIPPED", "NEUTRAL") else "en_cours" if s == "IN_PROGRESS" else "attente" if s in CI_RUNNING else "echec"  # noqa: E731
+    said = lambda s: "ok" if s in ("SUCCESS", "SKIPPED", "NEUTRAL") else "en_cours" if s == "IN_PROGRESS" else "attente" if s in (*CI_RUNNING, PAS_LANCE) else "echec"  # noqa: E731
     return [{"nom": name, "etat": said(seen[name]) if name in seen else "attente"} for name in dict.fromkeys([*reglages.CI_CONTROLES, *seen])]
 
 
@@ -163,8 +174,9 @@ def merge_refusal(pr, tete, accord, files, malgre=False):
         return f"cette PR ne vise pas {reglages.BRANCHE}"
     if not tete or pr["headRefOid"] != tete:
         return "la PR a changé depuis : relis sa carte"
-    if ci_state(pr) != "ok":
-        return "CI pas verte"
+    ci = ci_state(pr)
+    if ci != "ok":
+        return dire_refus(pr) if ci == "refusee" else "CI pas verte"
     review = points.review_of(pr)  # à la demande : seule une relecture de CETTE version demande cette confirmation
     if review and review["a_jour"] and review["bloquantes"] and malgre is not True:
         return "relecture avec des points bloquants : confirme que tu fusionnes quand même"
@@ -176,9 +188,15 @@ def merge_refusal(pr, tete, accord, files, malgre=False):
     return None
 
 
+def dire_refus(pr):
+    """« GitHub n'a pas lancé les tests : … », la même phrase partout ; vide s'il les a lancés."""
+    vu = refus_de_github(pr)
+    return f"GitHub n'a pas lancé les tests : {vu['raison']}" if vu else ""
+
+
 def ci_summary(pr):
     """ci_state, en mots de terminal."""
-    return {"aucune": "pas de CI", "attente": "CI en attente", "echec": "CI ✗", "en_cours": "CI en cours", "ok": "CI ✓"}[ci_state(pr)]
+    return {"aucune": "pas de CI", "attente": "CI en attente", "echec": "CI ✗", "refusee": "CI pas lancée", "en_cours": "CI en cours", "ok": "CI ✓"}[ci_state(pr)]
 
 
 def review_summary(pr):

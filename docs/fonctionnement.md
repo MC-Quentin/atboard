@@ -394,6 +394,7 @@ Presque tout est dans le dossier d'état, `/var/lib/atboard-taches/` :
 | `captures/<tâche>/` | les images d'une tâche, si un module du projet en prend |
 | `relecture/` | les relectures de chaque PR, leurs demandes, les points écartés, les relecteurs en pause |
 | `suivi.json` | où en était chaque PR au dernier tour du suivi |
+| `ci-refus.json` | pour chaque contrôle en échec, si GitHub l'a vraiment lancé, et sinon pourquoi (plus de minutes, paiement refusé) ; les 1000 derniers |
 | `validees.json` | le commit validé de chaque PR et ceux qui n'y ont rien changé, si son aperçu avait été ouvert, si l'agent a été averti d'un échec de sa CI |
 | `a_decider.json` | ce qui attend le propriétaire, tel que le sert `/traitements.json` ; jamais le texte d'une question |
 | `jetons/` | le relevé de la consommation (`journaux.json`, `resume.json`) |

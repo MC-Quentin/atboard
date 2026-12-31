@@ -13,6 +13,7 @@ import { refreshFiche } from './fiche.js';
 import { merging } from './fusion.js';
 import { ICON } from './icones.js';
 import { toucheHtml } from './impact.js';
+import { refusDit, refusHtml } from './lieux.js';
 import { livraisonChip, livraisonDite, livraisonFinie } from './livraison.js';
 import { renderMiseAJour } from './miseajour.js';
 import { reelTexte } from './modele.js';
@@ -78,6 +79,7 @@ function stepsOf(b) {
   const etapeCi = (sinon) => { // elle a pu tourner sur un brouillon aussi : c'est au projet de le dire
     if (p.ci === 'ok') add('CI', 'ok', 'Réussie');
     else if (p.ci === 'echec') add('CI', travaille ? 'wait' : 'ko', travaille ? 'En correction' : 'En échec', bad);
+    else if (p.ci === 'refusee') add('CI', 'wait', 'Pas lancée', refusDit(p));
     else if (p.ci === 'en_cours') add('CI', 'now', `En cours ${done}/${ctl.length || 2}`, (ctl.find((c) => c.etat === 'en_cours') || {}).nom);
     else add('CI', ...sinon);
   };
@@ -214,7 +216,7 @@ function renderBranches() {
       <div class="meta">${branchMeta(b)}</div>
       ${descOf(b) ? `<div class="desc">${esc(descOf(b))}</div>` : ''}
       ${branchChips(b) ? `<div class="chips">${branchChips(b)}</div>` : ''}
-      ${stepsHtml(b)}${bilanHtml(b)}${reservesHtml(b)}${voitHtml(b.pr)}${toucheHtml(b)}
+      ${stepsHtml(b)}${refusHtml(b)}${bilanHtml(b)}${reservesHtml(b)}${voitHtml(b.pr)}${toucheHtml(b)}
       ${seuilCarte(b)}${demandeHtml(b)}
       <div class="actions">${cardActions(b)}</div></div>`;
   }

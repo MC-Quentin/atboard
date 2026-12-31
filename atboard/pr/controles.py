@@ -40,6 +40,8 @@ def _ci(pr):
     etat, vus = regles.ci_state(pr), regles.latest_checks(pr)
     if etat == "echec":
         return [controle(CI, ECHOUE, ", ".join(c["nom"] or "?" for c in regles.failed_checks(pr)), "CI en échec")]
+    if etat == "refusee":
+        return [controle(CI, NON_FAIT, f"{regles.dire_refus(pr)}. Le code n'y est pour rien", "tests pas lancés par GitHub")]
     if etat == "ok" and any(x == "SUCCESS" for x, _, _ in vus):
         return [controle(CI, REUSSI, "réussie sur cette version")]
     if etat == "en_cours":

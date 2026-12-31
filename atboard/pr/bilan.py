@@ -12,7 +12,7 @@ from atboard.pr import decider, regles
 from atboard.socle import commun, reglages
 
 
-MOTS_CI = {"ok": " (CI réussie)", "en_cours": " (CI en cours)", "attente": " (CI en attente)"}
+MOTS_CI = {"ok": " (CI réussie)", "en_cours": " (CI en cours)", "attente": " (CI en attente)", "refusee": " (tests pas lancés par GitHub)"}
 
 
 def _agents(prs, attendent):

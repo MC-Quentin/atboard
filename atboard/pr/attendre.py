@@ -46,6 +46,10 @@ def cmd_pr_attendre(argv):
         if pr["isDraft"]:
             commun.die(f"PR #{pr['number']} en brouillon : pas de CI. `gh pr ready {pr['number']}` quand elle est FINIE (une fois).", 2)
         ci = regles.ci_summary(pr)
+        if ci == "CI pas lancée":
+            print(f"PR #{pr['number']} ({pr['url']}) — {regles.dire_refus(pr)}.")
+            print("Ton code n'y est pour rien : n'y change rien, ne pousse pas pour relancer la CI. Dis-le au propriétaire et arrête-toi.")
+            return 3
         if ci in ("CI ✓", "CI ✗"):
             break
         if time.monotonic() >= deadline:

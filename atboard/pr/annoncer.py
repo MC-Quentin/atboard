@@ -11,6 +11,8 @@ def _etape(pr, prete):
     ci = regles.ci_state(pr)
     if ci == "echec":
         return f"CI en échec : {', '.join(c['nom'] or '?' for c in regles.failed_checks(pr))}"
+    if ci == "refusee":
+        return regles.dire_refus(pr)
     if ci != "ok":
         return "CI en cours" if ci == "en_cours" else "CI attendue"
     if pr.get("mergeable") == "CONFLICTING":
