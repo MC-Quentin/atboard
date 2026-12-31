@@ -48,11 +48,14 @@ réglages de sécurité de ton compte ChatGPT.
 
 - le titre est facultatif. Sans lui, la tâche reçoit [son nom](#le-nom-dune-tâche) : d'un petit modèle (Haiku) qui lit la consigne, en
   deux ou trois secondes et pour une fraction de centime, si le compte choisi est chez Claude ; sinon, de la consigne elle-même ;
-- avec plusieurs comptes, tu choisis celui qui travaille, quel que soit son connecteur ; la fiche dit ce qu'il lui reste de quota ;
+- avec plusieurs comptes, tu choisis celui qui travaille, quel que soit son connecteur ; la fiche dit ce qu'il lui reste de quota, et
+  t'en [propose un autre](#quel-compte-prendre) quand il y a une raison ;
 - le message est la consigne (de 10 à 12 000 caractères) ; tu peux y joindre des fichiers ;
 - le modèle et l'effort de réflexion se choisissent sous le message ; sans choix, ceux du compte, ou ceux que
   son programme prend de lui-même ;
-- trois départs rapides ajoutent une phrase à la consigne : « Plan d'abord », « Enquête », « Retouches ».
+- trois départs rapides ajoutent une phrase à la consigne : « Plan d'abord », « Enquête », « Retouches » ;
+- devant eux, « Discuter » ouvre [une discussion](#discuter-sans-créer-de-branche) au lieu d'une tâche, et une liste choisit son
+  [chantier](#mener-un-objectif-plus-grand-quune-tâche), si elle en a un.
 
 Si ce que tu écris ressemble à une tâche ou à une PR déjà ouverte, la fiche propose de lui écrire plutôt. Une fiche
 commencée est gardée en brouillon sur la machine : tu la retrouves depuis un autre appareil.
@@ -63,7 +66,7 @@ commencée est gardée en brouillon sur la machine : tu la retrouves depuis un a
 atboard tache "Corrige le tri de la liste des clients" --titre "Tri de la liste des clients"
 ```
 
-Les options : `--titre`, `--description`, `--nom`, `--compte`, `--modele`, `--effort`, et `--joindre <fichier>`, qui se
+Les options : `--titre`, `--description`, `--nom`, `--chantier`, `--compte`, `--modele`, `--effort`, et `--joindre <fichier>`, qui se
 répète.
 
 ### Préparer une tâche depuis un lien
@@ -169,6 +172,16 @@ titre de la colonne dit combien.
 Toucher une carte ouvre sa fiche, avec jusqu'à quatre onglets : « Conversation » (les messages, ce que l'agent a fait
 entre deux, ses sous-agents), « Points » (ce qu'une relecture ou la CI ont relevé), « Images » (si un module du projet
 en prend) et « Détails ». L'historique montre les commits, les branches et les fusions ; un champ y cherche.
+
+Dans la conversation :
+
+- **Où en est l'agent**, au bas du fil pendant qu'il travaille : l'étape qu'il s'est donnée (« étape 2 sur 5 ») si son programme la dit,
+  sinon ce qu'il fait, et pourquoi quand il l'a écrit.
+- **Ce qu'il a confié à d'autres**, là où il l'a fait : « 3 sous-agents · 2 finis · 4 min ». Toucher la ligne déroule la mission et la
+  conclusion de chacun ; toucher l'un d'eux ouvre sa conversation, tant que son programme la garde. Ceux qui travaillent se voient aussi en
+  bas, avec leur action du moment.
+- Un programme qui ne dit rien de ses sous-agents ou de ses étapes n'en montre rien : la page ne devine pas. Ce que chacun
+  dit : [docs/fonctionnement.md](docs/fonctionnement.md#ce-que-loutil-fait-des-autres-agents).
 
 L'historique a deux colonnes : l'arbre des branches à gauche, la liste des PR et des commits à droite.
 
@@ -279,10 +292,27 @@ atboard endormir tri-de-la-liste --oui   # même si un programme qu'il a lancé 
 Sous la saisie d'une tâche, la première liste est son compte. En choisir un autre, puis écrire : il prend la suite, dans le
 même worktree et sur la même branche. C'est une conversation neuve : l'outil lui donne la fiche de contexte de la tâche, l'état de Git, la
 consigne de départ, ce que tu as répondu aux questions, les derniers échanges, puis ton message. « Voir ce qu'il saura », au-dessus de la
-saisie, te montre ce texte mot pour mot avant l'envoi. Revenir au premier compte en commence une neuve aussi : son ancien fil ignore ce qui
+saisie, te montre ce texte mot pour mot avant l'envoi, avec les règles du projet. La même vue s'ouvre à tout moment par « Ce que cet agent
+sait », au bas de « Détails » : elle commence alors par ce que l'agent en place a déjà reçu. Revenir au premier compte en commence une neuve aussi : son ancien fil ignore ce qui
 s'est fait depuis. L'agent d'avant doit avoir fini son tour, ou être arrêté.
 
 Pour toi, la conversation reste un seul fil : un trait dit quel agent prend la suite, et « Plus ancien » remonte jusqu'au début.
+
+### Quel compte prendre
+
+Au lancement d'une tâche, et quand tu changes d'agent, une phrase au-dessus de la saisie peut te proposer un autre compte que celui que tu
+as choisi. Elle donne sa raison, et un bouton pour le prendre :
+
+- **son quota** : le compte choisi a utilisé 80 % ou plus d'une de ses limites, un autre en est à 60 % ou moins ;
+- **son coût** : ce genre de tâche (une réponse, un commit, une PR, d'après le départ que tu as choisi) coûte d'habitude nettement moins
+  ailleurs. Il faut quatre tâches finies de ce genre avec chacun des deux comptes.
+
+Elle dit aussi ce que l'autre compte sait faire. Sans raison ou sans assez de données, rien ne s'affiche. Ton compte par défaut ne change
+pas, et rien ne change sans toi. Un compte dont le quota ne se lit pas (Mistral, Gemini, un agent déclaré) n'est jamais proposé.
+
+**Quand un quota arrive au bout**, à 90 %, tu le sais avant l'arrêt. Discord te prévient une fois par limite, si un agent travaille avec ce
+compte. La carte de la tâche le dit, et sa saisie propose « Passer la main à… » : ce bouton choisit l'autre compte et prépare un message, tu
+relis et tu envoies. Un agent qui travaille encore doit d'abord finir son tour, ou être arrêté.
 
 ### La fiche de contexte
 
@@ -306,6 +336,57 @@ atboard noter --test npm test                          # lance le test, et note 
 ```
 
 Une fiche vide ne gêne rien : la passation donne alors l'état de Git et les échanges.
+
+## Mener un objectif plus grand qu'une tâche
+
+Un **chantier** réunit des tâches qui vont au même but. C'est un nom, une fiche (la même que celle d'une tâche) et la liste de ses tâches, en
+cours et finies, avec leurs PR. Rien d'autre : ni étapes, ni dates, ni pourcentage. Une tâche sans chantier reste le cas normal, et la page
+ne montre rien des chantiers tant que tu n'en as pas.
+
+- **Le choisir** : dans la liste sous la saisie d'une nouvelle tâche, ou plus tard, dans « Détails », « Chantier ». « Nouveau chantier… » en
+  nomme un ; depuis la saisie, il n'est créé qu'à l'envoi.
+- **Sa fiche** : touche-le, sous les tâches en cours. Tu y écris l'objectif, ce qui est décidé, ce qu'il ne faut pas toucher. Chaque tâche la
+  reçoit avec sa première consigne, et de nouveau quand un autre agent prend la suite, avec le nom des autres tâches du chantier. Une
+  conversation déjà ouverte n'apprend pas un changement d'elle-même : écris-lui, ou l'agent lance `atboard chantier`.
+- **Ce qu'une tâche finie laisse** : ses décisions et ce qui reste à vérifier se proposent dans le chantier. « Garder » en ajoute un à la
+  fiche ; rien n'y monte tout seul.
+- **Le ranger** : il ne se propose plus et passe dans « Chantiers rangés » ; « Ressortir » le ramène. Ranger un chantier qui n'a ni tâche ni
+  rien dans sa fiche le retire pour de bon.
+
+```bash
+atboard tache "Écris la page de recherche" --chantier "Refonte de la recherche"
+atboard chantier                                       # dans une tâche : son chantier ; ailleurs, la liste
+atboard chantier "Refonte de la recherche" --tache tri-de-la-liste
+atboard chantier --tache tri-de-la-liste --sortir
+```
+
+## Discuter sans créer de branche
+
+Pour réfléchir, comprendre le code, préparer une tâche : « Tâche », puis « Discuter ». L'agent lit la branche principale telle qu'elle est sur
+la machine et te répond ; il n'a ni branche, ni worktree, et ne peut rien écrire. Tu lui écris, l'interromps, le mets en veille et changes d'agent
+comme pour une tâche. Les discussions ouvertes sont sous les tâches en cours. En ligne de commande : `atboard discuter "<question>"`.
+
+**La lecture seule tient au programme, pas à la consigne.** La page dit ce qu'elle vaut pour le compte choisi :
+
+| Agent | Ce qui l'empêche d'écrire | Vérifié |
+| --- | --- | --- |
+| Claude Code | seuls ses outils de lecture existent, sans commande ni connecteur | oui, conversation reprise comprise |
+| Codex | son bac à sable en lecture seule, sans connecteur | oui, conversation reprise comprise |
+| Vibe | seuls ses deux outils de lecture sont donnés | non : d'après sa documentation |
+| Antigravity | seule la lecture d'un fichier est permise | non : d'après sa documentation |
+| un agent déclaré | rien que l'outil connaisse | il ne peut pas ouvrir de discussion |
+
+Les sous-agents qu'elle lance n'en peuvent pas plus. « Passer la main à… » et le conseil de compte n'y montrent qu'un compte de ce tableau.
+
+Lire, c'est tout lire : l'agent voit ce que voit le compte qui fait tourner Atboard, comme dans une tâche.
+
+**« Transformer en tâche »**, sous un message ou pour toute la discussion : la saisie d'une nouvelle tâche s'ouvre remplie, avec la consigne, ce que
+la fiche de la discussion a retenu et son chantier. Relis, retire ce qui ne sert pas, puis envoie : rien ne part avant. Une longue discussion
+est coupée, tes dernières demandes gardées d'abord ; « Écris la consigne », avant, demande à l'agent un texte complet. Les fichiers joints ne
+suivent pas.
+
+**« Archiver »** la ferme. Ses échanges et sa fiche se relisent dans « Tâches finies », d'où elle peut encore devenir une tâche. Une
+discussion où rien ne s'est dit depuis quatorze jours s'archive au ménage de la nuit.
 
 ## Avec un autre agent que Claude Code
 
@@ -514,7 +595,8 @@ atboard livraison liste                # les livraisons notées
 
 Une relecture ne part jamais seule : elle se demande. Trois façons :
 
-- sur la page, onglet « Points » : « Relire avec », puis le relecteur ;
+- sur la page, onglet « Points » : « Relire avec », puis le relecteur. Celui qui est marqué « conseillé » n'est pas du fournisseur qui a écrit
+  le code, et il lui reste du quota ; tu peux en prendre un autre ;
 - `atboard relire <N° de PR> [--avec codex|<compte>]` ;
 - sur GitHub, l'étiquette `relire:<relecteur>` (à créer une fois à la main dans le dépôt).
 
@@ -528,6 +610,11 @@ important, mineur. Une relecture qui en suit une autre ne lit que ce qui a chang
 
 Dans l'onglet « Points », « Corriger » envoie les points choisis à l'agent ; « Citer » les joint à ton message. L'agent
 marque ce qu'il corrige (`atboard corrige <N°> R1 R2`) ; la page le montre en attendant la relecture suivante.
+
+**Ne faire vérifier que les corrections.** Quand des points sont dits corrigés, « Vérifier les corrections » les fait relire seuls, pas toute la
+PR : c'est plus court et prend moins de quota. Dans la liste de ce qui a été vérifié, ils passent de « Déclaré » à « Réussi » ; un point mal
+corrigé se rouvre, avec ce qui manque. Le reste de la PR n'est pas relu : la ligne « Relecture » reste « À refaire » si le code a changé.
+Depuis un terminal : `atboard relire <N°> --avec <relecteur> --corriges`.
 
 ### Les points ouverts
 
@@ -614,8 +701,27 @@ Sur la carte d'une PR, et dans les fenêtres « Valider » et « Fusionner », u
 - **« Tests »** : ceux qui passent par ce qui change, les plus proches d'abord, et les composants qu'aucun test n'atteint par un import.
 - **« À savoir »** : les langages qui n'ont pas été lus, et ce qui manque donc à ce tableau.
 
-Toucher un fichier montre qui l'utilise et ce qu'il utilise ; de là, tu passes de l'un à l'autre, et « Retour » ramène d'où tu viens. « Supposé »
+Toucher un fichier l'ouvre dans l'explorateur, à la version de la PR, et « Retour » ramène d'où tu viens. « Supposé »
 veut dire qu'aucun import lu ne le montre en entier. « Touché » ne veut pas dire « cassé » : cela dit où regarder.
+
+Il n'y a rien à régler. Toi seul le vois.
+
+## Explorer le projet
+
+« Explorer », sur la carte de la branche principale, ouvre les fichiers de ton projet sans éditeur. En haut, choisis la branche principale ou celle
+d'une tâche : la page réunit alors ce qu'elle change et le marque dans les dossiers. La recherche regarde les noms.
+
+- **« Texte »** montre le fichier, en lecture seule. S'il est binaire ou très gros, la page le dit sans l'ouvrir. S'il a l'air de porter un secret, elle
+  demande avant : « Afficher quand même », à chaque fois.
+- **« Changé »** : ce que la branche y change, ligne à ligne.
+- **« Liens »** : qui l'utilise, ce qu'il utilise et les notes de la mémoire qui le citent, avec un petit dessin. Touche un voisin pour y aller.
+- **« Commits »** : les derniers qui l'ont touché.
+- **« Ajouter à la conversation »** écrit son nom à la suite de ce que tu prépares, dans la conversation de cette tâche ou celle que tu choisis ;
+  une discussion aussi. **« Créer une tâche »** ouvre une nouvelle tâche qui commence par ce nom, dans le chantier que tu venais de choisir, sinon dans
+  celui de la tâche dont tu regardes la branche. Rien ne part tant que tu n'envoies pas.
+
+**« Composants »** dessine les plus reliés du projet : en haut, ce qui utilise ; en bas, ce qui est utilisé. Touche un composant pour voir ses voisins,
+puis un voisin dans la liste pour voir par quels fichiers ils se tiennent.
 
 Il n'y a rien à régler. Toi seul le vois.
 

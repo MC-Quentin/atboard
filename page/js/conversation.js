@@ -1,5 +1,5 @@
 // La conversation d'une tâche : la relire, la montrer. Un seul fil, quel que soit l'agent qui la portait.
-import { enCoursHtml, faitesHtml, lireSousAgent, signature, suivreFaites, teteSousHtml } from './activite.js';
+import { enCoursHtml, faitesHtml, lireSousAgent, lotHtml, retenirLots, signature, suivreFaites, teteSousHtml } from './activite.js';
 import { $, esc } from './base.js';
 import { branchByName, convOf } from './branches.js';
 import { brouillonsHtml } from './brouillons.js';
@@ -13,6 +13,7 @@ import { api, showState } from './reseau.js';
 import { renderComposer } from './saisie.js';
 import { constater, departDe, occupation } from './taches.js';
 import { dayKey, dayMonth, hhmm, rel } from './textes.js';
+import { versTache } from './discussions.js'; // en dernier : les modules s'importent en rond
 
 export let convTimer = null;
 const ETAPES = { worktree: 'worktree', dependances: 'dépendances', session: 'session' }; // celles d'un départ (taches/depart.py)
@@ -76,17 +77,17 @@ const norm = (t) => String(t || '').replace(/\s+/g, ' ').trim().slice(0, 200);
 const vuesHtml = (cle, adresses, grandes) => (adresses.length ? `<div class="vues">${adresses.map((a, k) => `<button class="vue${grandes.has(`${cle}:${k}`) ? ' grande' : ''}" data-agrandir="${esc(cle)}:${k}" aria-label="Agrandir l'image"><img src="${esc(a)}" alt="" loading="lazy"></button>`).join('')}</div>` : '');
 
 // Un message, après son heure et, si un autre agent a pris la suite depuis celui d'`avant`, le repère qui le dit. `faites` : ce que l'agent a
-// fait juste avant ; `tache` : elle garde encore ses fichiers joints ; `replie` : trop long, il ne montre que son début.
-export function messageHtml(m, avant, { faites = '', tache = '', replie = false, grandes = new Set() } = {}) {
+// fait juste avant ; `apres` : ce qui se propose sous lui ; `tache` : elle garde encore ses fichiers joints ; `replie` : trop long, il ne montre que son début.
+export function messageHtml(m, avant, { faites = '', tache = '', replie = false, grandes = new Set(), apres = '' } = {}) {
   let h = '';
   if (m.t - (avant ? avant.t : 0) > 1800) h += `<div class="when">${dayKey(m.t) === dayKey(Date.now() / 1000) ? hhmm(m.t) : `${esc(dayMonth(m.t))} ${hhmm(m.t)}`}</div>`;
   if (avant && avant.compte && m.compte && m.compte !== avant.compte) h += `<div class="note passe">${esc(NOMS[m.compte] || 'Un autre agent')} prend la suite</div>`;
-  h += faites;
+  h += faites + lotHtml(m.lot);
   if (m.reponses) return h + `<div class="bulle moi reponse">${m.reponses.map(([q, r]) => `<div><small>${esc(q)}</small>${r ? `<p>${esc(r)}</p>` : ''}</div>`).join('')}</div>`;
   if (m.qui === 'note') return h + `<div class="note">${esc(m.texte)}</div>`;
   const images = tache ? m.images || [] : [], fichiers = m.fichiers || [];
   if (!m.texte && !images.length && !fichiers.length) return h;
-  return h + `<div class="bulle ${['moi', 'consigne'].includes(m.qui) ? m.qui : 'agent'}${replie ? ' repli' : ''}">${vuesHtml(m.id, images.map((n) => adresse(tache, n)), grandes)}${piecesHtml(fichiers, tache)}${m.texte ? `<div class="md">${md(m.texte)}</div>` : ''}${replie ? `<button class="suite" data-suite="${esc(m.id)}">Tout afficher</button>` : ''}</div>`;
+  return h + `<div class="bulle ${['moi', 'consigne'].includes(m.qui) ? m.qui : 'agent'}${replie ? ' repli' : ''}">${vuesHtml(m.id, images.map((n) => adresse(tache, n)), grandes)}${piecesHtml(fichiers, tache)}${m.texte ? `<div class="md">${md(m.texte)}</div>` : ''}${replie ? `<button class="suite" data-suite="${esc(m.id)}">Tout afficher</button>` : ''}</div>${apres}`;
 }
 
 export function renderConv() {
@@ -100,19 +101,20 @@ export function renderConv() {
   if (vu === F.vu) return;
   const first = !F.vu, bottom = first || box.scrollHeight - box.scrollTop - box.clientHeight < 90, top = box.scrollTop;
   F.vu = vu;
+  retenirLots(box);
   F.deplie = F.deplie || new Set();
   let h = F.sous || !msgs.length ? '' : avantHtml(c.tronque);
   const captures = (avant) => { while (lots.length && lots[0].t < avant) { const x = lots.shift(); h += `<div class="vignettes ${x.moi ? 'moi' : ''}">${x.html}</div>`; } };
   msgs.forEach((m, k) => {
     captures(m.t);
     const replie = k < msgs.length - 1 && m.texte.length > 700 && !F.deplie.has(m.id); // le dernier message reste entier
-    h += messageHtml(m, msgs[k - 1], { faites: faitesHtml(m.actions, m.id), tache: c.tache, replie, grandes: F.grandes });
+    h += messageHtml(m, msgs[k - 1], { faites: faitesHtml(m.actions, m.id), tache: c.tache, replie, grandes: F.grandes, apres: b && b.discussion && !F.sous ? versTache(m) : '' });
   });
   if (!msgs.length && (F.sous || !F.envoi)) h += c.etat === 'neuve' ? neuve : `<div class="note">${esc(c.erreur || 'Aucun message')}</div>`;
   captures(Infinity);
   if (F.envoi && !F.sous) h += `<div class="bulle moi${c.etat === 'demarre' ? '' : ' envoi'}">${vuesHtml('envoi', F.envoi.images, F.grandes)}${piecesHtml(F.envoi.fichiers)}${F.envoi.texte ? `<div class="md">${md(F.envoi.texte)}</div>` : ''}</div>`;
   if (c.etat === 'demarre') {
-    h += `<div class="travail" role="status"><i></i><i></i><i></i><span class="kicker">Démarrage · ${ETAPES[c.etape]}${Date.now() / 1000 - c.t < 60 ? '' : ` · ${rel(c.t).replace('il y a ', 'depuis ')}`}</span></div>`;
+    h += `<div class="travail" role="status"><i></i><i></i><i></i><span class="kicker">${b && b.discussion ? 'Ouverture' : `Démarrage · ${ETAPES[c.etape]}`}${Date.now() / 1000 - c.t < 60 ? '' : ` · ${rel(c.t).replace('il y a ', 'depuis ')}`}</span></div>`;
   }
   const mien = msgs.filter((m) => m.qui !== 'agent' && m.qui !== 'note').pop();
   if (c.etat !== 'demarre' && !(F.envoi && !F.sous && c.etat !== 'travaille')) h += enCoursHtml(c, mien && mien.t);

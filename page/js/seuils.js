@@ -2,11 +2,10 @@
 // ici, `tache.seuil` : { alerte, limite, tranche, atteint, part, arret: { etat, raison, rendu } }, ou rien tant que rien n'est franchi.
 import { poserAjustes } from './ajustes.js';
 import { $, busy, esc, fail, num, toast } from './base.js';
-import { canWrite, convOf, sessionLive } from './branches.js';
+import { canWrite, convOf, sessionLive, tacheNommee } from './branches.js';
 import { render } from './cartes.js';
 import { coutTexte } from './conso.js';
 import { loadConv } from './conversation.js';
-import { D } from './etat.js';
 import { F } from './fiche.js';
 import { api, post, schedule } from './reseau.js';
 import { dollars, plural } from './textes.js';
@@ -59,7 +58,7 @@ export function accordHtml(b) { // au-dessus de la saisie : ce qu'un message acc
 }
 
 export async function continuer(btn) {
-  const b = D.branches.find((x) => x.tache && x.tache.nom === btn.dataset.continuer);
+  const b = tacheNommee(btn.dataset.continuer);
   if (!b) return;
   const r = await busy(btn, 'Envoi', () => post('continuer', { tache: b.tache.nom }).catch(() => null));
   if (!r || !r.ok) return fail(`Pas relancé : ${(r && r.body.erreur) || 'service injoignable'}`);

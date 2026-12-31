@@ -24,6 +24,9 @@ _signal = threading.Condition()
 def _mesurer(principale, tete):
     if not depot.has_commit(tete):
         raise RuntimeError("commit inconnu")
+    if not principale:  # l'index seul (`index`)
+        graphe.de(tete)
+        return
     base = _departs[principale, tete] = portee.depart(principale, tete)
     if (base, tete) not in _faits:
         _faits[base, tete] = portee.mesurer(graphe.de(tete), base, portee.changes(base, tete))
@@ -55,6 +58,8 @@ def _travailler():
 
 def _su(cle):
     """(fini, ce qu'on sait) : (True, None) quand le calcul a échoué il y a peu."""
+    if not cle[0] and graphe.pret(cle[1]):
+        return True, None
     base = _departs.get(cle)
     fait = base and _faits.get((base, cle[1]))
     if fait:
@@ -65,9 +70,24 @@ def _su(cle):
 def demander(tetes, patience=0.0, devant=False):
     """{tête: (fini, ce qu'elle touche)}, en attendant au plus `patience` secondes ce qui manque. `devant` : quelqu'un regarde, elle passe d'abord."""
     principale = arbre.tete()
-    cles, fin = {tete: (principale, tete) for tete in tetes}, time.monotonic() + patience
+    return {tete: su for (_, tete), su in _attendre([(principale, tete) for tete in tetes], patience, devant).items()}
+
+
+def index(tete, patience=0.0):
+    """L'index de ce commit, pour qui explore ; None : il se bâtit encore. Lève `RuntimeError` s'il ne peut pas l'être."""
+    cle = "", tete
+    if not graphe.pret(tete) and not _attendre([cle], patience, True)[cle][0]:
+        return None
+    if not graphe.pret(tete) and cle in _rates:
+        raise RuntimeError("index : un essai vient d'échouer")
+    return graphe.de(tete)
+
+
+def _attendre(cles, patience, devant):
+    """{clé: (fini, ce qu'on en sait)} : met en file ce qui manque."""
+    fin = time.monotonic() + patience
     with _signal:
-        manquent = [cle for cle in cles.values() if not _su(cle)[0]]
+        manquent = [cle for cle in cles if not _su(cle)[0]]
         for cle in manquent:
             if devant and cle in _file[1:]:
                 _file.remove(cle)
@@ -78,4 +98,4 @@ def demander(tetes, patience=0.0, devant=False):
             threading.Thread(target=_travailler, daemon=True).start()
         while any(cle in _file for cle in manquent) and (reste := fin - time.monotonic()) > 0:
             _signal.wait(reste)
-        return {tete: _su(cle) for tete, cle in cles.items()}
+        return {cle: _su(cle) for cle in cles}

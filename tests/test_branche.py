@@ -91,7 +91,7 @@ class Depot(test_installation.Banc):
     def test_un_projet_de_plus_garde_la_sienne(self):
         ecrit = projets.reglages_de("jeu", "Jeu", "/srv/jeu", "exemple/jeu", "trunk")
         self.assertIn('github = "exemple/jeu"\nbranche = "trunk"\n', ecrit)
-        self.assertNotIn("branche", projets.reglages_de("jeu", "Jeu", "/srv/jeu", "exemple/jeu"))
+        self.assertNotIn("\nbranche = ", projets.reglages_de("jeu", "Jeu", "/srv/jeu", "exemple/jeu"))
 
 
 class Branche(unittest.TestCase):

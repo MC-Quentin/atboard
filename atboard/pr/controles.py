@@ -75,6 +75,7 @@ def _ailleurs(pr):
 def _relecture(pr, vue, demande):
     """La relecture, les corrections de ses remarques, et la relecture de ces corrections."""
     en_route = bool(demande and demande["etat"] in ("demandee", "en_cours", "attente"))
+    entiere = en_route and not demande.get("corriges")  # sinon, seules ses corrections sont en cours de vérification
     if not vue:
         if en_route:
             return [controle(RELECTURE, EN_COURS, "demandée", "relecture en cours")]
@@ -84,10 +85,13 @@ def _relecture(pr, vue, demande):
     ouvertes, resolues = vue["remarques"], vue["resolues"]
     dites, restent = [r for r in ouvertes if r["corrige"]], [r for r in ouvertes if not r["corrige"]]
     graves = [r for r in ouvertes if r["gravite"] != "mineur"]
+    verifiee = vue.get("verifiee")  # les corrections, elles, l'ont été sur cette version (relecture/verification.py)
     if vue["a_jour"]:
         faite = controle(RELECTURE, ECHOUE if graves else REUSSI, f"{nombre(len(ouvertes), 'remarque')} sur cette version" if ouvertes else "rien à redire sur cette version")
-    elif en_route:
+    elif entiere:
         faite = controle(RELECTURE, EN_COURS, "redemandée : la précédente porte sur une version d'avant", "relecture en cours")
+    elif verifiee:
+        faite = controle(RELECTURE, A_REFAIRE, "faite sur une version d'avant ; depuis, seules ses corrections ont été relues", "seules les corrections relues")
     else:
         faite = controle(RELECTURE, A_REFAIRE, "faite sur une version d'avant, le code a changé depuis", "relue sur une version d'avant")
     out = [faite]
@@ -103,9 +107,9 @@ def _relecture(pr, vue, demande):
     if dites:
         out.append(controle(VERIFICATION, EN_COURS if en_route else NON_FAIT, "demandée" if en_route else "personne n'a relu ces corrections", "" if en_route else "corrections pas relues"))
     elif any(r["statut"] == "toujours ouvert" for r in ouvertes):
-        out.append(controle(VERIFICATION, ECHOUE if vue["a_jour"] else A_REFAIRE, "la dernière relecture en trouve encore d'ouvertes"))
+        out.append(controle(VERIFICATION, ECHOUE if vue["a_jour"] or verifiee else A_REFAIRE, "la dernière relecture en trouve encore d'ouvertes"))
     elif resolues:
-        out.append(controle(VERIFICATION, REUSSI, "le relecteur les a vérifiées") if vue["a_jour"] else controle(VERIFICATION, A_REFAIRE, "vérifiées sur une version d'avant"))
+        out.append(controle(VERIFICATION, REUSSI, "le relecteur les a vérifiées sur cette version") if vue["a_jour"] or verifiee else controle(VERIFICATION, A_REFAIRE, "vérifiées sur une version d'avant"))
     return out
 
 

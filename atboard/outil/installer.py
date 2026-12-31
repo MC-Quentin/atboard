@@ -103,7 +103,7 @@ def installer(pr=None):
 
 
 def cmd_installer(argv):
-    p = argparse.ArgumentParser(prog=commun.nommer("\1"))
+    p = argparse.ArgumentParser(prog=commun.nommer("atboard installer"))
     p.add_argument("--pr", type=int)
     a = p.parse_args(argv)
     if not version.suivie():

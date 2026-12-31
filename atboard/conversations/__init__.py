@@ -21,6 +21,7 @@
     restes.balayer(chemin), restes.menage(dossiers)   ce qu'une session laisse : ses programmes détachés, ses fichiers
     libre(nom)                       la session prendrait-elle un message maintenant (ni dialogue ouvert, ni brouillon) ?
     recit(chemin, consigne)          ce qui s'est dit avant, pour l'agent d'un autre compte qui prend la suite
+    recu.premier(chemin)             ce qu'a reçu l'agent en place au départ, mot pour mot, ajouts de l'outil compris
     copie.garder(chemin), copie.page(nom, avant)   les paroles d'une tâche, tous agents confondus, gardées après son worktree
     presenter(registre, chemin), titrer(texte), extrait_pr(corps)   les mots d'une carte, avant même sa PR
 
@@ -28,7 +29,7 @@
 dedans, chaque fichier lit seul.
 """
 
-from atboard.conversations import attentes, brouillons, contenu, copie, restes
+from atboard.conversations import attentes, brouillons, contenu, copie, recu, restes
 from atboard.conversations.arret import interrompre
 from atboard.conversations.demandes import autre_demande, derniere_parole
 from atboard.conversations.etat import actions, lire, lire_sous_agent, resume, situation
@@ -46,5 +47,5 @@ from atboard.conversations.skills import commande_de, commandes
 __all__ = [
     "BROUILLON", "OCTETS_FICHIER", "actions", "attentes", "autre_demande", "avec_jointes", "brouillons", "chemins_joints", "commande_de", "commander", "commandes", "contenu", "copie", "derniere_parole", "effacer_jointes", "endormir", "envoyer",
     "extrait_pr", "fermer", "interrompre", "joignable", "joindre", "joindre_fichier", "journal", "libre", "lire", "lire_sous_agent", "menage_jointes", "mettre_en_veille", "oublier_brouillon",
-    "ouvrir_jointe", "presenter", "propre", "rapatrier", "recit", "regler", "restes", "resume", "situation", "titrer",
+    "ouvrir_jointe", "presenter", "propre", "rapatrier", "recit", "recu", "regler", "restes", "resume", "situation", "titrer",
 ]  # fmt: skip

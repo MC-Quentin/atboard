@@ -20,6 +20,24 @@ l'étiquette `vX.Y.Z` que pose la publication d'une version ; le fichier `VERSIO
 - **Leur résultat suffit pour fusionner**, là où tu as choisi de les faire passer : pour ce commit seulement, sous leur propre nom, avec le lieu, l'heure et
   la commande dans la liste de contrôles et dans « Fusionner ». Un contrôle de GitHub en échec compte toujours. Un niveau de risque que ces tests ne
   disent pas demande ton accord.
+- **Mener un objectif plus grand qu'une tâche.** Un chantier a un nom, une fiche et ses tâches, en cours et finies, avec leurs PR ; ni étapes, ni
+  dates. Il se choisit au lancement ou après, dans « Détails ». Chaque tâche reçoit sa fiche, dans une taille bornée, au départ et quand un autre
+  agent prend la suite. Ce qu'une tâche finie a décidé ou laissé à vérifier y monte si tu le gardes. Sans chantier, rien ne change.
+- **Discuter sans créer de branche.** « Discuter », dans la saisie d'une nouvelle tâche, ou `atboard discuter` : l'agent lit la branche principale et
+  ne peut rien écrire. C'est son programme qui l'en empêche, pas la consigne ; la page dit si c'est vérifié (Claude Code, Codex) ou seulement
+  promis par sa documentation (Vibe, Antigravity). Un agent déclaré ne peut pas discuter. Ses sous-agents n'en
+  peuvent pas plus, et « Passer la main à… » n'y propose qu'un compte tenu en lecture seule. Une discussion finie s'archive, et se relit.
+- **« Transformer en tâche »**, depuis un message ou toute la discussion : la saisie s'ouvre remplie, consigne, fiche et chantier. Rien ne part
+  avant ton envoi.
+- **Le bon compte pour chaque travail, et plus d'arrêt surprise.** Au lancement et au changement d'agent, une phrase propose un autre compte quand
+  il y a une raison : quota presque pris, ou ce genre de tâche nettement moins cher ailleurs, d'après ce que l'outil a déjà compté. Sans assez
+  de données, rien ne s'affiche. À 90 % d'une limite, la tâche et Discord le disent avant l'arrêt, même page fermée, et « Passer la main à… »
+  prépare la suite. Tu choisis toujours ; rien ne change tout seul, rien à régler.
+- **La relecture conseille un autre fournisseur que celui qui a écrit**, quand il lui reste du quota. Après des corrections, « Vérifier les
+  corrections » ne fait relire qu'elles (`atboard relire <N°> --avec <relecteur> --corriges`) : « déclaré » devient « réussi », ou le point se
+  rouvre. Elle ne part toujours qu'à ta demande.
+- **« Ce que cet agent sait »**, au bas de « Détails » : le texte exact qu'il a reçu, les règles du projet, et ce que recevrait un autre. C'est la
+  vue de « Voir ce qu'il saura », ouverte à tout moment. Un agent autre que Claude qui prend la suite est maintenant prié de lire ces règles.
 - **La page s'ouvre sur ce qui t'attend.** L'accueil répond à cinq questions : ta décision, ce qui est en cours, ce que tu peux essayer, ce qui est
   prêt à livrer, ce qui tourne en production ; toucher une ligne mène au geste. Les comptes et la machine sont juste dessous, et une tâche finie
   ne traîne plus dans « En cours ». Un rangement déjà choisi le reçoit en tête, et se change comme avant.
@@ -44,6 +62,12 @@ l'étiquette `vX.Y.Z` que pose la publication d'une version ; le fichier `VERSIO
   garder, la page dit lequel et propose le geste. Un module du projet peut maintenant livrer sans aucun agent, de bout en bout : contrôles, accord
   donné sur la page, échec, retour en arrière (`modules.livraison(…, basculer=…)`, `atboard livraison noter`). Rien à régler ; ce qui
   marchait marche encore.
+- **Ce qu'un agent confie à d'autres se lit d'un coup d'œil, quel que soit le fournisseur.** Là où il les a lancés, une ligne pliée :
+  « 3 sous-agents · 2 finis · 4 min ». Elle déroule la mission et la conclusion de chacun ; toucher l'un d'eux ouvre sa conversation. Ceux de Codex
+  se suivent dans leur journal, comme ceux de Claude Code ; Vibe dit leur conclusion ; Antigravity, leur lancement seulement. Leur conclusion
+  entre dans la copie de la tâche : elle reste lisible quand Claude Code a effacé leurs fichiers. Et l'agent dit où il en est en une phrase :
+  son étape (« étape 2 sur 5 ») si son programme la donne, sinon ce qu'il fait, et pourquoi quand il l'a écrit. Un agent que tu déclares
+  peut dire tout cela aussi, par un module (`modules.lecture`). Rien à régler.
 - La page ne reste plus bloquée sur « Chargement… » quand un de ses fichiers est refusé à l'ouverture : elle le redemande d'elle-même, trois fois
   au plus, puis le dit et propose « Réessayer ». Et le refus ne devrait plus arriver : les deux services gardent 512 connexions en attente, au
   lieu de 64 et de 5. L'écran de secours de nginx ne se garde plus dans le navigateur ; `./install.sh --nginx` pose cette ligne-là.
@@ -53,6 +77,12 @@ l'étiquette `vX.Y.Z` que pose la publication d'une version ; le fichier `VERSIO
 - **La mémoire du projet se lit dans la page** : ses notes Markdown telles qu'elles sont sur la branche principale, leur
   recherche, leurs liens, leur historique, ce qui est à vérifier, et ce que chaque tâche propose d'y changer. Rien à régler : les dossiers qui
   portent un nom habituel (`docs`, `memory`, `notes`…) sont pris d'eux-mêmes, et se changent dans « Réglages », « Projets ».
+- **Explorer le projet et ses dépendances**, sans éditeur : « Explorer », sur la carte de la branche principale. Les fichiers de cette branche ou de celle
+  d'une tâche, ce qu'elle y change, leurs derniers commits, qui utilise quoi, et les notes qui les citent. D'un fichier, « Ajouter à la conversation » ou
+  « Créer une tâche » préparent la saisie sans rien envoyer. Un dessin montre les composants les plus reliés, puis les voisins d'un fichier. Un secret
+  probable ne s'affiche qu'avec ton accord. Rien à régler.
+- Les liens se lisent aussi en Rust : modules, `use`, caisses d'un espace de travail Cargo. Un module de projet peut donner son propre graphe, déjà
+  calculé (docs/modules.md).
 - **Voir ce que touche une PR avant de la valider ou de la fusionner** : une ligne sur sa carte et dans les deux fenêtres, puis le détail. Les
   composants changés, ceux qui en dépendent et par quel chemin, les tests qui y passent, et d'un fichier, qui l'utilise. Les imports de Python,
   JavaScript et TypeScript sont lus ; ce qui n'est que supposé, ou pas lu, se dit. Rien à régler.

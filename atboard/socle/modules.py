@@ -12,7 +12,7 @@ démarrage de chaque programme de l'outil, il a une fonction `brancher()` qui d�
     modules.brancher("brief", fonction)         fonction(moment, depuis) rend les lignes que le projet met en tête du point du matin et du
                                                 bilan du soir (discord/point.py) : son retour compte, comme celui du suivant
     modules.brancher("impact", fonction)        fonction(commit, fichiers) rend les composants du projet, par leur nom, et les liens entre
-                                                fichiers qu'aucun import ne montre : ce que touche une PR (impact/projet.py)
+                                                fichiers qu'aucun import ne montre, ou un graphe déjà calculé (impact/projet.py)
     modules.route("POST", "/__vue/photo", fonction, origine="app")
                                                 fonction(handler, chemin) répond à cette adresse du service de la page ; une
                                                 adresse qui finit par « / » vaut pour tout ce qui commence ainsi. `origine` dit
@@ -42,6 +42,9 @@ démarrage de chaque programme de l'outil, il a une fonction `brancher()` qui d�
                                                 est prêt, et l'appelle, avec l'accord du propriétaire. `bascule` : `preparer` met elle-même en
                                                 production, et le bouton de la page le dit. Le module rend compte par
                                                 livraison.registre.noter : prêt, en cours, réussie, échouée, revenue en arrière
+    modules.lecture("interne", "mon_module.agent:lire")
+                                                lit ce qu'écrit un agent que le projet a déclaré (`[connecteurs.interne]`) : lire(ligne) rend
+                                                ses sous-agents, ses étapes, son action, ou None si la ligne est sa réponse (moteurs/declare.py)
     modules.lab("cible", "atelier", genre="processus", motif="atelier")
                                                 ce que le Lab mesure en plus, s'il est allumé : une « cible », un « scenario », un « budget »,
                                                 une « mesure » (docs/lab.md, lab/cibles.py). Éteint, rien n'en est lu
@@ -67,6 +70,7 @@ _capacites = set()
 CAPACITES = ("apercu", "captures")
 _apercus = []  # (préparer, ranger), des chemins « module:fonction » ; vide : aucun module n'en sert plusieurs
 _livraison = []  # (« module:fonction », bascule) ; vide : la page lance une tâche d'agent
+_lectures = {}  # connecteur déclaré → « module:fonction »
 _lab = []  # (sorte, nom, ce que le module en dit)
 LAB = ("cible", "scenario", "budget", "mesure")
 _charges = False
@@ -113,6 +117,23 @@ def basculeur():
     """« module:fonction » de celle qui met en production, une fois l'accord donné sur la page ; vide : aucune."""
     charger()
     return _livraison[0][2] if _livraison else ""
+
+
+def lecture(connecteur, chemin):
+    _lectures[connecteur] = chemin
+
+
+def lecteur(connecteur):
+    """La fonction qui lit ce qu'écrit l'agent de ce connecteur, ou None ; celle qui ne s'importe pas se dit, et l'agent se lit sans elle."""
+    charger()
+    if connecteur not in _lectures:
+        return None
+    module, _, fonction = _lectures[connecteur].partition(":")
+    try:
+        return getattr(importlib.import_module(module), fonction)
+    except Exception as exc:  # noqa: BLE001
+        commun.dire(f"module (lecture) : {type(exc).__name__} : {exc}")
+        return None
 
 
 def lab(sorte, nom, valeur=None, /, **dit):

@@ -8,8 +8,8 @@ cherche de nouveau que si un fichier arrivé ou parti peut changer sa réponse. 
 import sys
 import threading
 
-from atboard.impact import imports, paquets, projet, resoudre
-from atboard.impact.resoudre import au_dessus, dossier_de
+from atboard.impact import imports, lieux, paquets, projet, resoudre
+from atboard.impact.lieux import au_dessus, dossier_de
 from atboard.memoire import arbre
 from atboard.socle import cache
 
@@ -35,16 +35,28 @@ class Index:
         self.carte = self._carte(self.fichiers)
         if avant:
             self.carte.reprendre(avant.carte)
-        self._noms, self.raisons = projet.demander(commit, self.fichiers, presents)
-        self._composants = {}
-        self.liens = {chemin: liens for chemin, lu in self.lus.items() if lu.cites and (liens := self.carte.liens(chemin, lu))}
+        dit = projet.demander(commit, self.fichiers, presents)
+        self._noms, self.raisons, self._calcules, self._source = dit.noms, dit.raisons, dit.calcules, dit.source
+        self._composants, self._ensemble = {}, None
+        self.liens = {chemin: liens for chemin, lu in self.lus.items() if lu.cites and chemin not in self._calcules and (liens := self.carte.liens(chemin, lu))}
+        self._du_projet(dit)
         self.carte.repris = {}
-        for (de, vers), genre in [*self._declares().items(), *dict.fromkeys(self.raisons, resoudre.PROJET).items()]:
+        for (de, vers), genre in [*self._declares().items(), *dict.fromkeys(self.raisons, lieux.PROJET).items()]:
             self.liens[de] = (*(x for x in self.liens.get(de, ()) if x[1] != vers), (genre, vers))
         self._surs, self._supposes = {}, {}  # {ce qui est utilisé: [par qui]}
         for de, liens in self.liens.items():
             for genre, vers in liens:
-                (self._surs if genre in resoudre.SURS else self._supposes).setdefault(vers, []).append(de)
+                (self._surs if genre in lieux.SURS else self._supposes).setdefault(vers, []).append(de)
+
+    def _du_projet(self, dit):
+        """Son graphe, à la place de ce que l'outil lirait ; d'un fichier changé depuis, seulement si l'outil ne sait pas le lire."""
+        self.liens.update((chemin, liens) for chemin, liens in dit.calcules.items() if liens)
+        self.liens.update((chemin, liens) for chemin, liens in dit.doutes.items() if liens and chemin not in dit.calcules and not self.lisible(chemin))
+        for chemin in dit.calcules:
+            self.lus[chemin] = (self.lus.get(chemin) or imports.Lu(imports.langue(chemin)[0], True))._replace(lue=True, calcule=False)
+
+    def _raison(self, de, vers, genre):
+        return self.raisons.get((de, vers), "") or (self._source if genre == lieux.GRAPHE or genre == lieux.PROJET and de in self._calcules else "")
 
     def _carte(self, fichiers):
         carte = resoudre.Carte(fichiers, self._siens, {})
@@ -116,16 +128,15 @@ class Index:
         """Les paquets qui disent dépendre d'un autre du dépôt sans qu'un import lu le montre : le lien va du manifeste au dossier entier."""
         voulus = {}
         for p in self._siens:
-            for nom in p.veut if p.dossier else ():
-                autre = self.carte.nommes.get((p.genre, nom))
-                if autre and autre.dossier and autre.dossier != p.dossier:
+            for autre in self.carte.voulus(p) if p.dossier else ():
+                if autre.dossier and autre.dossier != p.dossier:
                     voulus[p.dossier, autre.dossier] = p.manifeste
         if voulus:
             de_qui = {d: self.carte.paquet_de(d) for d in {dossier_de(c) for c in self.fichiers}}
             for de, liens in self.liens.items():
                 for _, vers in liens:
                     voulus.pop((de_qui[dossier_de(de)], vers[:-1] if vers.endswith("/") else de_qui[dossier_de(vers)]), None)
-        return {(manifeste, f"{autre}/"): resoudre.MANIFESTE for (_, autre), manifeste in voulus.items()}
+        return {(manifeste, f"{autre}/"): lieux.MANIFESTE for (_, autre), manifeste in voulus.items()}
 
     # ── Ce qu'on lui demande ───────────────────────────────────────────────────────────────────
 
@@ -143,10 +154,14 @@ class Index:
         """Le nom que donne son manifeste à ce composant ; vide : il n'en a pas."""
         return next((p.nom for p in self.carte.paquets.get(composant, ()) if p.nom), "") if composant else ""
 
+    def ou(self, composant):
+        """Son dossier, pour l'ouvrir ; vide : la racine, ou un nom que le projet donne à des fichiers épars."""
+        return composant if composant in self.carte.paquets or composant not in self._noms.values() else next((c[:-1] for c, nom in self._noms.items() if nom == composant and c.endswith("/")), "")
+
     def lisible(self, chemin):
         """Ses imports ont-ils été lus ? D'un fichier retiré, son nom dit seulement s'ils pouvaient l'être."""
         lu = self.lus.get(chemin) or imports.Lu(*imports.langue(chemin))
-        return bool(lu.lue and lu.langue)
+        return bool(lu.lue and lu.langue) or chemin in self._calcules
 
     def usagers(self, noeud, surs):
         """Qui utilise ce fichier, ou un dossier qui le contient, par un lien lu (`surs`) ou supposé."""
@@ -160,7 +175,7 @@ class Index:
         """(le genre du lien de l'un à l'autre, ou au dossier qui le contient, ce qu'en dit le projet)."""
         for genre, x in self.liens.get(de, ()):
             if x == vers or x.endswith("/") and vers.startswith(x):
-                return genre, self.raisons.get((de, x), "")
+                return genre, self._raison(de, x, genre)
         return "", ""
 
     def encore(self, retires):
@@ -171,7 +186,7 @@ class Index:
             carte.reprendre(self.carte)
             for de, lu in self.lus.items():
                 for genre, vers in carte.liens(de, lu) if lu.cites else ():
-                    if vers in retires and genre in resoudre.SURS:
+                    if vers in retires and genre in lieux.SURS:
                         out.setdefault(vers, []).append(de)
         return out
 
@@ -180,7 +195,7 @@ class Index:
         if chemin not in self.fichiers:
             return None
         lu = self.lus.get(chemin) or imports.Lu(imports.langue(chemin)[0], False)
-        utilise = [{"chemin": vers, "genre": genre, "raison": self.raisons.get((chemin, vers), "")} for genre, vers in self.liens.get(chemin, ())]
+        utilise = [{"chemin": vers, "genre": genre, "raison": self._raison(chemin, vers, genre)} for genre, vers in self.liens.get(chemin, ())]
         par = []
         for de in dict.fromkeys(x for surs in (True, False) for x in self.usagers(chemin, surs) if x != chemin):
             genre, raison = self.genre(de, chemin)
@@ -189,6 +204,24 @@ class Index:
             "chemin": chemin, "commit": self.commit, "composant": self.composant(chemin), "langue": lu.langue, "lue": lu.lue, "calcule": lu.calcule, "test": paquets.est_un_test(chemin),
             "utilise": utilise[:MONTRES], "utilise_total": len(utilise), "utilise_par": par[:MONTRES], "utilise_par_total": len(par),
         }  # fmt: skip
+
+
+    def composants(self):
+        """({composant: [ses fichiers, {langage: combien}]}, {(composant, composant): [liens lus, liens supposés]}). Se calcule une fois."""
+        if self._ensemble is None:
+            siens, entre = {}, {}
+            for chemin in self.fichiers:
+                x = siens.setdefault(self.composant(chemin), [0, {}])
+                x[0] += 1
+                if chemin in self.lus and (langue := self.lus[chemin].langue):
+                    x[1][langue] = x[1].get(langue, 0) + 1
+            for de, liens in self.liens.items():
+                ici = self.composant(de)
+                for genre, vers in liens:
+                    if (la := self.composant(vers)) != ici:
+                        entre.setdefault((ici, la), [0, 0])[genre not in lieux.SURS] += 1
+            self._ensemble = siens, entre
+        return self._ensemble
 
 
 _gardes, _verrou = {}, threading.Lock()  # {commit: Index}, le plus récemment demandé à la fin
@@ -204,6 +237,10 @@ def de(commit):
         _gardes[commit] = vu
         _alleger(GARDES)
         return vu
+
+
+def pret(commit):
+    return commit in _gardes
 
 
 def _alleger(combien):

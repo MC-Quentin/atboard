@@ -17,7 +17,7 @@ from atboard.contexte import archives, constats, fiche
 from atboard.conversations import copie, etat, transcription
 from atboard.moteurs import ecriture, faits
 from atboard.pr import decider, github, validation
-from atboard.socle import modules, reglages
+from atboard.socle import depot, modules, reglages
 from atboard.taches import lancement, menage, noter, registre, terminer, worktrees
 from atboard.versions import contexte, echanges
 from tests import test_page, test_sans_pr
@@ -364,10 +364,28 @@ class Routes(AvecTache, test_page.AvecService):
                                     (lancement.comptes, "est_claude", lambda compte: False), (lancement, "avec_defaut", lambda *a: ("", "")), (lancement.niveaux, "signaler", mock.Mock())):  # fmt: skip
             self.remplacer(module, nom, valeur)
         self.remplacer(lancement, "lancer_agent", partie := mock.Mock())
-        montre = self.ask("GET", "contexte/transmis/t")[1]["texte"]
+        montre = self.ask("GET", "contexte/transmis/t/mis")[1]["texte"]
         self.dire(lancement.cmd_reprendre, "t", "--compte", "mis", "--consigne", "applique la deuxième")
         self.assertEqual(partie.call_args.args[3], f"{montre}\n\napplique la deuxième")
         self.assertIn("D1 On garde SQLite", montre)
+        self.assertIn("Lis d'abord AGENTS.md, CLAUDE.md et GEMINI.md", montre)  # ce programme ne les lit pas toutes de lui-même
+
+    def test_elle_montre_ce_que_l_agent_en_place_a_recu_et_les_regles_du_projet(self):
+        recu = "Tu reprends la tâche « t » (branche tache/t), dans son worktree. Voilà.\n<fiche>\nD1 On garde SQLite\n</fiche>\n\nApplique la deuxième"
+        self.assertIsNone(self.ask("GET", "contexte/transmis/t")[1]["recu"])  # il n'a encore rien reçu
+        self.parler("gem", ("Corrige le tri", "Deux pistes."))
+        self.parler("mis", (recu, "Fait."), ("Et le reste ?", "Aussi."))
+        for nom, texte in (("AGENTS.md", "Teste avant de pousser."), ("secret", "hors du dépôt")):
+            with open(f"{self.chemin}/{nom}" if nom != "secret" else f"{self.tmp}/secret", "w", encoding="utf-8") as f:
+                f.write(texte)
+        os.symlink(f"{self.tmp}/secret", f"{self.chemin}/CLAUDE.md")
+        self.assertEqual(self.ask("GET", "contexte/transmis/t")[1]["regles"], [])  # pas commitées : ce n'est pas la règle du projet
+        for args in (("add", "-A"), ("commit", "-qm", "règles")):
+            depot.git(*args, cwd=self.chemin)
+        vu = self.ask("GET", "contexte/transmis/t")[1]
+        self.assertEqual((vu["recu"]["compte"], vu["recu"]["texte"]), ("mis", recu))  # le dernier agent, son premier message, ajouts compris
+        self.assertEqual(vu["regles"], [{"fichier": "AGENTS.md", "texte": "Teste avant de pousser.", "lien": ""}, {"fichier": "CLAUDE.md", "texte": "", "lien": f"{self.tmp}/secret"}])
+        self.assertNotIn("Lis d'abord", self.ask("GET", "contexte/transmis/t")[1]["texte"])
 
     def test_une_tache_finie_se_relit_et_ne_se_recrit_plus(self):
         self.parler("gem", ("Corrige le tri", "Fait."))

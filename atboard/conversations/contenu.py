@@ -11,16 +11,21 @@ from atboard.socle import commun
 NOMS = {"Bash": "Commande", "Edit": "Modifier un fichier", "Write": "Écrire un fichier", "NotebookEdit": "Modifier un carnet", "Read": "Lire un fichier", "WebFetch": "Lire une page web",
         "WebSearch": "Chercher sur le web", "Agent": "Lancer un sous-agent", "Monitor": "Surveiller une commande", "Skill": "Skill", attentes.PLAN: "Plan",
         attentes.QUESTION: "Question", "Grep": "Chercher", "Glob": "Chercher des fichiers", "ToolSearch": "Chercher un outil", "TaskStop": "Arrêter une tâche de fond",
-        "SendMessage": "Écrire à un sous-agent"}  # fmt: skip
+        "SendMessage": "Écrire à un sous-agent", "Wait": "Attendre ses sous-agents", **dict.fromkeys(ETAPES := ("TodoWrite", "TaskCreate", "TaskUpdate"), "Mettre à jour ses étapes")}  # fmt: skip
 PRINCIPAL = {"Bash": "command", "Grep": "pattern", "Glob": "pattern", "WebSearch": "query", "Skill": "skill", "Monitor": "command", "WebFetch": "url", attentes.PLAN: "plan"}  # ce qui se lit d'abord
 ACTUEL = 1 << 20  # au-delà, le fichier en place ne se compare pas : tout le nouveau se montre
 
 
+def mission(entree):
+    """Les mots qu'un agent met sur ce qu'il lance ; « » s'il n'en met pas."""
+    dit = entree.get("description")
+    return " ".join(dit.split()) if isinstance(dit, str) else ""
+
+
 def libelle(outil, entree):
     """Une action en une ligne : les mots de l'agent s'il en a mis, sinon l'outil et ce qu'il vise."""
-    dit, outil = entree.get("description"), str(outil)
-    dit = " ".join(dit.split()) if isinstance(dit, str) else ""
-    if dit:
+    dit, outil = mission(entree), str(outil)
+    if dit and outil not in ETAPES:  # la description d'une étape dit ce qu'elle sera, pas ce qui se fait
         return commun.court(f"Sous-agent : {dit}" if outil == "Agent" else dit, 140)
     vise = os.path.basename(entree.get("file_path") or entree.get("notebook_path") or "") if outil not in PRINCIPAL else entree.get(PRINCIPAL[outil])
     vise = next((x.strip() for x in str(vise or "").split("\n") if x.strip()), "")

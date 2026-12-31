@@ -1,7 +1,8 @@
 """La fiche d'une tâche et ses échanges gardés, dans le service de la page ; au propriétaire seul, lecture comprise :
 
     GET  /__versions/contexte/fiche/<tâche>             ses points, et ce que l'outil a constaté
-    GET  /__versions/contexte/transmis/<tâche>          mot pour mot, ce que recevrait un autre agent qui prendrait la suite
+    GET  /__versions/contexte/transmis/<tâche>[/<compte>]   mot pour mot, ce qu'a reçu l'agent en place, ce que recevrait celui qui prendrait la
+                                                        suite, et les règles que le projet leur donne à lire
     GET  /__versions/contexte/echanges/<tâche>[/<id>]   ce qui s'est dit, tous agents confondus : la fin, ou ce qui précède ce message
     GET  /__versions/contexte/finies                    les tâches dont le worktree est parti
     POST /__versions/contexte/fiche                     {"tache", "geste", "genre" ou "ref", "texte"} : il la corrige ; rend la fiche"""
@@ -11,9 +12,9 @@ import subprocess
 import urllib.parse
 
 from atboard import conversations
-from atboard.contexte import archives, constats, fiche, passation
+from atboard.contexte import archives, constats, fiche, passation, regles
 from atboard.pr import github
-from atboard.socle import commun, modules, reglages
+from atboard.socle import commun, depot, modules, reglages
 from atboard.taches import lancement, trouver, worktrees
 from atboard.versions import echanges
 
@@ -54,16 +55,23 @@ def _prs():
 def _tache(nom):
     """{chemin, nom, branche} de la tâche en cours de ce nom, comme depot.worktrees ; None : elle n'a plus de worktree."""
     chemin = echanges.task_path(nom)
+    if chemin and depot.en_lecture(chemin):  # git y répondrait la branche principale
+        return {"chemin": chemin, "nom": nom, "branche": None}
     return {"chemin": chemin, "nom": nom, "branche": worktrees.tetes(chemin)[0]} if chemin else None  # la sienne, même HEAD détaché
+
+
+def points(lue, tete=""):
+    """{genres, points} d'une fiche, tels que la page les montre ; celle d'un chantier aussi (chantiers.py)."""
+    return {"genres": [[k, titre] for k, (_, titre) in fiche.GENRES.items()],
+            "points": [{**{k: p.get(k) for k in ("id", "genre", "texte", "t", "par")}, "preuve": fiche.preuve(p, tete), "rate": (p.get("verifie") or {}).get("code", 0) != 0, "regle": bool(p.get("regle"))}
+                       for p in lue["points"]]}  # fmt: skip
 
 
 def _montrer(nom, wt):
     lue = fiche.lire(nom)
     fin, tete = None if wt else lue.get("fin"), passation.tete(wt["chemin"]) if wt else ""
-    vus = constats.de(trouver.pr_de(nom, wt["branche"], _prs())) if wt else (fin or {}).get("constats") or []
-    points = [{**{k: p.get(k) for k in ("id", "genre", "texte", "t", "par")}, "preuve": fiche.preuve(p, tete), "rate": (p.get("verifie") or {}).get("code", 0) != 0, "regle": bool(p.get("regle"))}
-              for p in lue["points"]]  # fmt: skip
-    return {"tache": nom, "genres": [[k, titre] for k, (_, titre) in fiche.GENRES.items()], "points": points, "constats": vus, "fin": fin and {k: fin.get(k) for k in ("titre", "t", "pr", "compte")}}
+    vus = constats.de(trouver.pr_de(nom, wt["branche"], _prs()) if wt["branche"] else None) if wt else (fin or {}).get("constats") or []
+    return {"tache": nom, **points(lue, tete), "constats": vus, "fin": fin and {k: fin.get(k) for k in ("titre", "t", "pr", "compte", "discussion")}}
 
 
 def lire(handler, adresse):
@@ -79,7 +87,8 @@ def lire(handler, adresse):
         if quoi == "fiche":
             return handler.send(200, _montrer(nom, wt))
         if quoi == "transmis" and wt:
-            return handler.send(200, {"texte": lancement.passer(wt, _prs())})
+            projet = reglages.MAIN if depot.en_lecture(wt["chemin"]) else wt["chemin"]  # le dossier d'une discussion est vide : elle lit la branche principale
+            return handler.send(200, {"texte": lancement.passer(wt, _prs(), avant), "recu": conversations.recu.premier(wt["chemin"]), "regles": regles.du_projet(projet)})
         if quoi == "echanges":
             if wt:
                 conversations.copie.garder(wt["chemin"])

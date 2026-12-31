@@ -28,7 +28,7 @@ def de(pr):
     if relue:
         reste = relue["bloquantes"] + relue["importantes"] + relue["mineures"]
         quoi = f"{reste} point{'s' if reste > 1 else ''} encore ouvert{'s' if reste > 1 else ''}" if reste else "aucun point ouvert"
-        out.append({"par": RELECTURE, "ok": not reste and relue["a_jour"], "dit": f"relecture de la PR #{numero} : {quoi}" + ("" if relue["a_jour"] else ", sur une version d'avant")})
+        out.append({"par": RELECTURE, "ok": not reste and relue["a_jour"], "dit": f"relecture de la PR #{numero} : {quoi}" + ("" if relue["a_jour"] else ", sur une version d'avant") + (" ; ses corrections ont été vérifiées sur celle-ci" if relue["verifiee"] else "")})
     if validee := validation.de(numero):
         couverte = tete in validation.couvertes(validee)
         out.append({"par": LUI, "ok": couverte or pr.get("state") == "MERGED", "dit": f"PR #{numero} essayée et validée par le propriétaire au commit {validee['sha'][:8]}" + ("" if couverte or not tete else ", elle a changé depuis")})

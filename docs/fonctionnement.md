@@ -64,7 +64,7 @@ tournent en root.
 | --- | --- | --- |
 | `atboard-sync-main.timer` | 2 min | `atboard sync-main` : l'arbre principal du projet suit `origin/main` |
 | `atboard-suivi-pr.timer` | 3 min | le suivi des PR : leurs événements, une relecture demandée, les fermetures, la mise en veille, le rangement d'une livraison réussie |
-| `atboard-jetons.timer` | 2 min | `atboard jetons` : ce que chaque compte et chaque tâche ont consommé ; puis les seuils de dépense d'une tâche |
+| `atboard-jetons.timer` | 2 min | `atboard jetons` : ce que chaque compte et chaque tâche ont consommé ; puis les seuils de dépense d'une tâche, et le quota des comptes au travail |
 | `atboard-menage.timer` | 04:30, ou `[horaires] menage` | `atboard menage --oui` : retire les worktrees devenus inutiles |
 
 Deux précisions, parce qu'elles touchent à ton dépôt :
@@ -111,7 +111,9 @@ Ces unités naissent d'un geste et disparaissent quand elles ont fini.
   `atboard-reprise-…`, `atboard-clore-…`, `atboard-installation`. Un projet qui s'ajoute ou se retire : `atboard-projet-…`, et
   une mise à jour de l'outil : `atboard-mise-a-jour-…`, hors de la tranche des agents, car ils posent des services.
 - Les quotas sont demandés au programme de chaque compte, dans une unité `atboard-quota-<compte>`, au plus toutes les
-  dix minutes et sans dépenser de jeton.
+  dix minutes et sans dépenser de jeton. La page les demande quand elle est ouverte ; le minuteur des jetons, page fermée, pour les seuls
+  comptes dont un agent travaille, et toutes les quatre minutes dès 75 % d'une limite. À 90 %, le propriétaire est prévenu une fois, jusqu'à la
+  remise à zéro ; le compte proposé à la place vient de `atboard/moteurs/choix.py`, et rien n'en change tout seul.
 - Une relecture pose un worktree détaché dans `/var/tmp`, le temps de relire (trente minutes au plus).
 - Une mesure du Lab, si `[lab] actif` : celle d'un programme, lancée depuis la page, tourne dans l'unité `atboard-lab`, quelques minutes au
   plus. Celle d'une page se fait dans le navigateur : ici, rien ne tourne, sauf l'aperçu de la version d'une tâche, préparé comme par « Voir »
@@ -257,10 +259,13 @@ lire, et seulement git, comme la mémoire du projet : ni le disque, ni le résea
 
 - **Un composant** est un paquet (le dossier d'un `package.json`, `pyproject.toml`, `Cargo.toml`, `go.mod`…), sinon un dossier de premier niveau.
   Un manifeste à la racine ne découpe rien. Un module du projet peut les nommer autrement ([modules.md](modules.md)).
-- **Lu** : un import de Python, JavaScript, TypeScript, Vue ou Svelte qui mène à un fichier du dépôt, `paths` d'un `tsconfig.json` et entrées
+- **Lu** : un import de Python, JavaScript, TypeScript, Vue, Svelte ou Rust qui mène à un fichier du dépôt, `paths` d'un `tsconfig.json` et entrées
   d'un `package.json` compris. **Supposé** : un paquet dont l'entrée se construit, un nom trouvé à un seul endroit, un manifeste qui dit
   dépendre d'un autre paquet sans import lu. Un composant est « supposé » quand aucun chemin de liens lus n'y mène, et le détail dit pourquoi.
-- **Un langage non lu se dit** (Go, Rust, Java…), avec le nombre de fichiers : aucun lien ne se devine. Un import dont le nom se calcule aussi.
+- **En Rust**, un composant est une caisse, jamais l'espace de travail qui les réunit. Se lisent : `mod`, `#[path]`, `use`, les chemins écrits dans
+  le code (`crate::a::b()`) et `include!`. Une autre caisse est lue quand son dossier est dit (`path`, ou l'espace de travail), supposée quand
+  seul son nom l'est : elle peut venir d'ailleurs. Ce qu'une macro fabrique, et les conditions `cfg`, ne se suivent pas.
+- **Un langage non lu se dit** (Go, Java, PHP…), avec le nombre de fichiers : aucun lien ne se devine. Un import dont le nom se calcule aussi.
 - **Les tests** sont ceux qu'un import relie au changement, à travers autant de fichiers qu'il faut. Un test qui lance un programme ou une
   adresse sans l'importer ne se voit pas : « aucun test relié par un import » ne veut pas dire « aucun test ».
 - **Un index par commit**, trois en mémoire au plus, un seul pour un très gros dépôt. D'une version à l'autre, un fichier inchangé ne se relit pas, et un import ne se cherche de nouveau
@@ -268,7 +273,26 @@ lire, et seulement git, comme la mémoire du projet : ni le disque, ni le résea
 - **Le calcul se fait à côté**, une PR à la fois. La page reçoit tout de suite ce qui est su et redemande le reste. Ce que touche une PR se garde
   tant que ni sa tête ni son point de départ ne changent.
 
-Ajouter un langage : ce qu'il écrit dans `imports.py`, où cela mène dans `resoudre.py`, ses manifestes dans `paquets.py`.
+Ajouter un langage : ce qu'il écrit dans `imports.py`, où cela mène dans `resoudre.py`, ses manifestes dans `paquets.py`. Rust a ses deux
+fichiers, `rust.py` et `caisses.py`.
+
+### L'explorateur
+
+`atboard/impact/explorer.py` sert les fichiers d'une branche et ce qu'il y a autour de chacun. Il n'a pas d'index à lui : les fichiers, leur texte et
+leur histoire viennent de git par la mémoire du projet, les liens du même index que ce que touche une PR, les notes de celui de la mémoire.
+
+- **Un dossier à la fois** : la page ne reçoit jamais la liste entière. Au plus 500 entrées par dossier, 80 résultats par recherche ; au-delà, elle
+  dit combien il en reste. Tout l'écran parle du même commit, celui de la première réponse, même si la branche avance.
+- **Ce qu'une branche change** se compte depuis l'endroit où elle a quitté la branche principale. Seul ce qui est enregistré dans un commit compte.
+- **Rien n'est exécuté.** Un chemin sert à retrouver un nom dans la liste du commit, et n'est jamais ouvert ; un lien symbolique ne se suit pas. Le
+  texte part tel quel et la page l'échappe ; un caractère qui ne se voit pas s'y montre par son code.
+- **Un fichier binaire, ou de plus de 512 Ko**, se dit sans s'ouvrir. Une ligne de plus de 2 000 caractères est coupée.
+- **Un secret probable attend une confirmation** : d'après le nom (`.env`, `*.pem`, `credentials.json`…), ou le texte (une clé privée, un jeton
+  connu, un mot de passe écrit en clair). Le service ne l'envoie pas avant, ni dans le fichier ni dans ce qu'une branche y change. C'est une
+  précaution : un secret d'une autre forme peut passer, et un exemple peut poser la question pour rien.
+- **Le dessin** ne montre jamais tout le projet : au plus douze composants et leurs vingt-quatre liens les plus forts, puis six voisins de chaque
+  côté. Au-delà, les voisins d'un fichier se réunissent par composant, et la liste les donne.
+- **Au propriétaire seul**, comme le reste de `impact/`.
 
 ### Ce qui attend le propriétaire, pour un autre outil
 
@@ -319,20 +343,45 @@ Un agent d'un autre compte ne lit pas la conversation du précédent : la sienne
 (`atboard/contexte/passation.py`), et que la page montre mot pour mot avant l'envoi. Dans l'ordre :
 
 1. la tâche, sa branche, sa PR, et les règles de l'outil ;
-2. `<notes>` : les notes que le propriétaire a épinglées dans « Mémoire », telles qu'elles sont sur la branche principale : 4 000 caractères au plus
+2. `<chantier>`, si elle en a un : la fiche de son chantier, 4 000 caractères au plus, et le nom de douze autres de ses tâches ;
+3. `<notes>` : les notes que le propriétaire a épinglées dans « Mémoire », telles qu'elles sont sur la branche principale : 4 000 caractères au plus
    par note, 8 000 en tout. Ce qui ne tient pas est coupé, avec le chemin où lire la suite ;
-3. `<fiche>` : sa fiche de contexte, 6 000 caractères au plus ; les décisions et les contraintes cèdent leur place en dernier ;
-4. `<git>` : les commits de la branche, ce qui n'est pas poussé, ce qui n'est pas commité ;
-5. `<echanges>` : la consigne de départ, les réponses du propriétaire aux questions à choix, les douze derniers échanges.
+4. `<fiche>` : sa fiche de contexte, 6 000 caractères au plus ; les décisions et les contraintes cèdent leur place en dernier ;
+5. `<git>` : les commits de la branche, ce qui n'est pas poussé, ce qui n'est pas commité (rien pour une discussion) ;
+6. `<echanges>` : la consigne de départ, les réponses du propriétaire aux questions à choix, les douze derniers échanges.
 
-Un agent qui commence une tâche reçoit aussi `<notes>`, après sa consigne. Une conversation qui continue ne les reçoit pas de nouveau, ni une
+Les fichiers de règles du projet (`[projet] regles`) n'y sont pas recopiés : Claude Code lit les siens de lui-même, et l'outil dit aux autres
+agents de les lire tous, au départ d'une tâche comme à une reprise. La page les montre à côté, tels qu'ils sont au commit de la tâche,
+ou sur la branche principale pour une discussion (`atboard/contexte/regles.py`), avec le premier message qu'a reçu l'agent en place (`atboard/conversations/recu.py`).
+
+Un agent qui commence une tâche reçoit aussi `<chantier>` et `<notes>`, après sa consigne. Une conversation qui continue ne les reçoit pas de nouveau, ni une
 session ouverte depuis l'app Claude.
 
 Un bloc vide n'y est pas. La fiche ne coûte que les phrases qu'un agent y note : rien n'est résumé par un autre modèle.
 
 Ce qui s'est dit se copie, à mesure, des journaux de tous les comptes vers `contextes/<tâche>/echanges.jsonl` : quand un autre agent prend la
 suite, quand la page remonte plus haut, quand le worktree s'en va, et chaque nuit. Claude Code efface ses propres journaux après quelque
-temps ; la copie, elle, n'a que les bornes dites plus bas. Un nom de tâche déjà pris par une copie n'est pas redonné.
+temps ; la copie, elle, n'a que les bornes dites plus bas. D'un sous-agent, elle garde la mission et la conclusion, jamais le fil. Un nom de tâche déjà pris par une copie n'est pas redonné.
+
+### Une discussion, en lecture seule
+
+`atboard discuter`, ou « Discuter » dans la page, ouvre une session d'agent sans branche ni worktree. Elle a un dossier vide,
+`.claude/discussions/<nom>/`, dans la copie principale du projet : c'est lui qui la distingue. Toute session qui s'y lance, la première comme une
+reprise ou un changement d'agent, reçoit les options de lecture seule de son programme (`atboard/moteurs/lecture.py`) :
+
+- **Claude Code** : `--tools Read,Grep,Glob,AskUserQuestion`, `--disallowedTools "mcp__*"`, `--strict-mcp-config`. Aucun outil n'écrit ni ne lance
+  de commande ; il n'y a donc rien à autoriser par erreur ;
+- **Codex** : `--sandbox read-only`, et ses connecteurs retirés, car ils tournent hors de ce bac à sable ;
+- **Vibe** : `--enabled-tools read_file` et `grep` ; **Antigravity** : la seule permission `read_file(*)`, l'écriture, les commandes et les
+  connecteurs refusés. D'après leur documentation ;
+- **un agent déclaré** : refusé avant de commencer.
+
+Un sous-agent ne peut rien de plus. Claude Code et Vibe n'ont plus l'outil qui en lance, et une compétence de Claude Code qui s'exécute à part n'a
+que les mêmes outils. Ceux de Codex restent dans le bac à sable, même quand leur rôle demande un accès complet : les deux ont été essayés. Ceux
+d'Antigravity ont les droits de l'agent qui les lance, d'après sa documentation. « Passer la main à… », le conseil de compte et le message sur un
+quota qui s'épuise n'y proposent qu'un compte que l'outil sait tenir en lecture seule.
+
+Son nom, son compte, sa copie et sa fiche sont ceux d'une tâche, au même endroit. L'archiver ferme sa session, marque sa fiche et retire le dossier vide.
 
 ### nginx
 
@@ -392,6 +441,7 @@ Presque tout est dans le dossier d'état, `/var/lib/atboard-taches/` :
 | `livraisons.json` | le registre des livraisons : pour chacune, ses composants, version, commit réellement livré, dates, accord, contrôles, résultat, retour en arrière ; les 300 dernières, les autres dans `livraisons-anciennes.jsonl` |
 | `jointes/<tâche>/` | les fichiers joints aux messages |
 | `contextes/<tâche>/` (0700) | gardés après le worktree : sa fiche de contexte (`fiche.json`), la copie de ses échanges (`echanges.jsonl`), où en est cette copie (`lus.json`) ; fichiers en 0600. 2 Mo d'échanges par tâche, 200 Mo en tout : la première demande et les plus récents restent, puis les plus vieilles tâches finies perdent les leurs |
+| `contextes/.chantiers/<id>/fiche.json` (0700) | un chantier : son nom, ses tâches, et sa fiche, sous la même forme que celle d'une tâche |
 | `captures/<tâche>/` | les images d'une tâche, si un module du projet en prend |
 | `relecture/` | les relectures de chaque PR, leurs demandes, les points écartés, les relecteurs en pause |
 | `suivi.json` | où en était chaque PR au dernier tour du suivi |
@@ -404,6 +454,7 @@ Presque tout est dans le dossier d'état, `/var/lib/atboard-taches/` :
 | `jetons/` | le relevé de la consommation (`journaux.json`, `resume.json`) |
 | `ajustes.json` | ce que le propriétaire a réglé dans la page plutôt que dans le fichier de réglages |
 | `memoire.json` | les dossiers de notes choisis dans la page (sans eux, ceux qui portent un nom habituel), les épingles, les versions refusées, les tâches dont les décisions sont tranchées, la tâche de chaque commit posé depuis « Mémoire » |
+| `quotas.json` | ce qu'il reste à chaque compte au dernier relevé, et les limites dont le propriétaire a déjà été prévenu |
 | `seuils.json` | par tâche : l'alerte déjà donnée, l'arrêt en cours, ce que le propriétaire a accordé |
 | `lab/` | si le Lab est allumé : ses relevés (`releves/`), les références choisies, la file des demandes, l'accord d'un appareil prêt (son empreinte) |
 | `traitements.jsonl` | les traitements lourds finis, une ligne chacun |
@@ -460,7 +511,7 @@ machine diffèrent.
 | Ce qu'il lit | Où | Pour quoi faire |
 | --- | --- | --- |
 | le journal d'une conversation | `<dossier du compte>/projects/<worktree>/*.jsonl` | messages, état, jetons |
-| les journaux des sous-agents | à côté du journal, sous `subagents/` | ce qu'ils font, s'ils ont fini |
+| les journaux des sous-agents | à côté du journal, sous `subagents/` ; effacés au bout de deux jours environ | ce qu'ils font, leur conclusion, leur durée, leurs jetons. Ensuite, le journal dit encore comment ils ont fini, et la copie leur conclusion |
 | la fiche d'une session | `<dossier du compte>/sessions/<pid>.json` | quelle session tourne, sur quel compte |
 | deux réglages, et eux seuls | `<dossier du compte>/settings.json` | la fenêtre de contexte, par modèle |
 | le quota gardé en cache | le fichier `.claude.json` du compte | en secours, si la demande échoue |
@@ -497,6 +548,17 @@ tout ce qu'il avait lancé.
 | Vibe | `vibe -p … --output streaming`, puis `--resume` | `VIBE_HOME` | ce qu'il écrit et son bilan ; si `.env` existe, jamais ce qu'il contient |
 | Antigravity | `agy -p … --output-format stream-json`, puis `--conversation` | `HOME` | ce qu'il écrit |
 | un agent déclaré | `commencer`, puis `reprendre`, tels que tu les écris | `variable` (défaut `HOME`) | ce qu'il écrit, pris pour sa réponse |
+
+De leurs **sous-agents** et de leurs **étapes**, chaque connecteur remplit la même description (`atboard/moteurs/faits.py`) avec ce que son
+programme dit, et rien d'autre : la page n'affiche pas ce qui manque.
+
+| Programme | Ses sous-agents | Ses étapes |
+| --- | --- | --- |
+| Claude Code | mission, état, dernières actions, conclusion, durée, jetons, conversation entière | sa liste de tâches, quand il en tient une (ses modèles récents n'en tiennent plus d'eux-mêmes) |
+| Codex | les mêmes, lus dans le journal qu'il tient de chacun (`<compte>/sessions`). Leur consigne y est chiffrée : la mission est le nom que l'agent leur a donné | son plan ; il ne dit que « fait » ou « pas fait », la première pas faite passe pour en cours |
+| Vibe | mission, état, conclusion (son outil `task`) | sa liste (son outil `todo`) |
+| Antigravity | mission et sorte, à leur lancement ; ni leur fin ni leur conclusion | non |
+| un agent déclaré | ce qu'un module en lit (`modules.lecture`, [modules.md](modules.md)) ; rien sans lui | de même |
 
 Personne n'est là pour répondre à une autorisation : `autonomie = "prudente"` (le défaut) prend le mode de chaque programme qui
 juge lui-même et refuse ce qui est risqué ; `"totale"` lève ses gardes. Ce qu'un agent déclaré a le droit de faire est dans ses

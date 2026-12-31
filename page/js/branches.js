@@ -10,7 +10,10 @@ import { short } from './textes.js';
 // { nom: branche } que le projet ne montre pas : un brouillon de nouvelle tâche (`neuve`, brouillons.js), une tâche qui démarre
 // (taches.js). Des branches comme les autres pour la fiche et la saisie.
 export const provisoires = {};
-export const branchByName = (n) => D.branches.find((b) => b.nom === n) || provisoires[n];
+export const discussions = () => (D && D.discussions && D.discussions.ouvertes) || []; // au propriétaire seul : une tâche sans branche (discussions.js)
+export const suivies = () => [...D.branches, ...discussions()];
+export const branchByName = (n) => suivies().find((b) => b.nom === n) || provisoires[n];
+export const tacheNommee = (nom) => suivies().find((b) => b.tache && b.tache.nom === nom);
 export const sessionLive = (b) => !!(b.tache && b.tache.session);
 export const proprio = () => !!(D && D.moi && D.moi.proprietaire);
 export const convOf = (b) => (b && b.tache && b.tache.conversation) || null;
@@ -67,8 +70,8 @@ export const CONSEIL = "Changements visibles : regarde l'aperçu";
 export const apercuConseille = (b) => !!(APERCU && b.pr && (b.pr.exige || {}).rendu && !b.pr.apercu_ouvert && b.avance && !b.perimee);
 // Ce qui passe devant et se compte « t'attend ». Un projet qui fait valider ses PR y met aussi ses deux gestes, valider et fusionner.
 export const aLui = (b) => attendMoi(b) || VALIDATION && (essayable(b) || decidable(b));
-// Les points bloquants d'une relecture de CETTE version : fusionner quand même se dit, et ils restent dans les points ouverts.
-export const bloquants = (b) => { const r = b.pr && b.pr.relecture; return r && r.a_jour ? num(r.bloquantes) : 0; };
+// Les points bloquants d'une relecture de CETTE version, ou de ses corrections sur cette version : fusionner quand même se dit, et ils restent dans les points ouverts.
+export const bloquants = (b) => { const r = b.pr && b.pr.relecture; return r ? num(r.a_jour ? r.bloquantes : r.bloquantes_ici) : 0; };
 
 // Sans PR à elle : ce que sa tâche a rendu se pose sur main d'un geste (finir.js), ou n'a rien à livrer.
 const seule = (b) => !!(proprio() && D.github && b.tache && b.type === 'active' && !b.pr && !b.neuve && !auTravail(b));

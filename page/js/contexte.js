@@ -1,4 +1,4 @@
-// La fiche de contexte d'une tâche : la lire, la corriger ; ce que recevrait un autre agent ; ce qui reste d'une tâche finie.
+// La fiche de contexte d'une tâche : la lire, la corriger ; ce que son agent a reçu, ce que recevrait un autre ; ce qui reste d'une tâche finie.
 import { $, busy, esc, fail, num, toast, unfail } from './base.js';
 import { branchByName, finie as estFinie, proprio } from './branches.js';
 import { messageHtml, plusAncien } from './conversation.js';
@@ -11,6 +11,8 @@ import { NOMS } from './reglages.js';
 import { api, post } from './reseau.js';
 import { renderComposer } from './saisie.js';
 import { cap, plural, rel, titleOf } from './textes.js';
+import { chantierHtml } from './chantiers.js'; // en dernier : les modules s'importent en rond
+import { versTache } from './discussions.js';
 
 const lues = {}; // { tâche: sa fiche, telle que le service vient de la dire }
 let ouvert = null; // le point qu'on récrit, ou « neuf » : { tache, ref, genre, texte }
@@ -23,7 +25,7 @@ const qui = (c) => (c === 'proprietaire' ? 'toi' : NOMS[c] || 'un agent');
 // ── La fiche, au bas de « Détails » ────────────────────────────────────────────────────────────
 
 const sesNotes = (nom) => `<section class="bloc" id="mem-tache" data-nom="${esc(nom)}"></section>`; // ce qu'une tâche finie a changé dans la mémoire (notes.js)
-export const contexteHtml = (b) => (proprio() && b.tache && !b.neuve ? `<section class="bloc contexte" data-tache="${esc(b.tache.nom)}"></section>${estFinie(b) ? sesNotes(b.tache.nom) : ''}` : '');
+export const contexteHtml = (b) => (proprio() && b.tache && !b.neuve ? `<section class="bloc contexte" data-tache="${esc(b.tache.nom)}"></section>${estFinie(b) ? sesNotes(b.tache.nom) : ''}${chantierHtml(b)}` : '');
 
 export async function montrerContexte() {
   const el = $('#sheet-body .contexte');
@@ -37,7 +39,13 @@ export async function montrerContexte() {
 
 function dessiner(nom) {
   const el = $('#sheet-body .contexte');
-  if (el && el.dataset.tache === nom && lues[nom]) el.innerHTML = `<h4>Contexte<small>ce qu'un autre agent saura</small></h4>${pointsHtml(lues[nom], true)}`;
+  if (el && el.dataset.tache === nom && lues[nom]) el.innerHTML = `<h4>${duChantier(nom) ? 'Fiche<small>donnée à chacune de ses tâches</small>' : "Contexte<small>ce qu'un autre agent saura</small>"}</h4>${pointsHtml(lues[nom], true)}`;
+}
+
+const duChantier = (nom) => (nom.startsWith('chantier:') ? nom.slice(9) : ''); // la même fiche, à une autre adresse (chantiers.js)
+export function montrerFiche(nom, fiche) {
+  lues[nom] = { constats: [], ...fiche, tache: nom };
+  dessiner(nom);
 }
 
 const champs = (x, genres) => `<div class="recrire">${x.ref ? '' : `<select data-champ="genre" aria-label="Genre">${genres.map(([k, titre]) => `<option value="${esc(k)}"${k === x.genre ? ' selected' : ''}>${esc(titre)}</option>`).join('')}</select>`}
@@ -55,9 +63,9 @@ function pointsHtml(fiche, corrigeable) {
     const dits = (k === 'verifie' ? constats : '') + vifs.filter((p) => p.genre === k).map(un).join('');
     return dits ? `<h5>${esc(titre)}</h5><ul>${dits}</ul>` : '';
   }).join('');
-  return (blocs || `<p class="note">${corrigeable ? 'Rien encore. L\'agent y note ses décisions au fil du travail ; tu peux en ajouter.' : 'Rien n\'y a été noté.'}</p>`) +
+  return (blocs || `<p class="note">${!corrigeable ? 'Rien n\'y a été noté.' : duChantier(fiche.tache) ? 'Rien encore. Écris l\'objectif, ce qui est décidé, ce qu\'il ne faut pas toucher.' : 'Rien encore. L\'agent y note ses décisions au fil du travail ; tu peux en ajouter.'}</p>`) +
     (regles.length ? `<details class="others"><summary>Plus d'actualité (${regles.length})</summary><ul>${regles.map(un).join('')}</ul></details>` : '') +
-    (!corrigeable ? '' : mien && !mien.ref ? champs(mien, fiche.genres) : '<div class="actions"><button class="btn sec" data-contexte="neuf">Ajouter</button></div>');
+    (!corrigeable ? '' : mien && !mien.ref ? champs(mien, fiche.genres) : '<div class="actions"><button class="btn sec" data-contexte="neuf">Ajouter</button>' + (duChantier(fiche.tache) ? '' : '<button class="btn sec" data-contexte="sait">Ce que cet agent sait</button>') + '</div>');
 }
 
 document.addEventListener('input', (e) => { // un rafraîchissement redessine « Détails » : ce qui s'écrit y reste
@@ -67,7 +75,7 @@ document.addEventListener('input', (e) => { // un rafraîchissement redessine «
 
 function ouvrir(ref) {
   const nom = $('#sheet-body .contexte').dataset.tache, p = ref && lues[nom].points.find((x) => x.id === ref);
-  ouvert = { tache: nom, ref: ref || '', genre: p ? p.genre : 'decision', texte: p ? p.texte : '' };
+  ouvert = { tache: nom, ref: ref || '', genre: p ? p.genre : duChantier(nom) && !lues[nom].points.some((x) => x.genre === 'objectif' && !x.regle) ? 'objectif' : 'decision', texte: p ? p.texte : '' };
   dessiner(nom);
   $('.recrire textarea').focus();
 }
@@ -82,28 +90,51 @@ function fermer() {
 async function changer(btn, geste, mot) {
   const x = ouvert;
   if (!x) return;
-  const r = await busy(btn, '', () => post('contexte/fiche', { tache: x.tache, geste, ref: x.ref, genre: x.genre, texte: x.texte }).catch(() => null));
+  const id = duChantier(x.tache), dit = { ref: x.ref, genre: x.genre, texte: x.texte };
+  const r = await busy(btn, '', () => (id ? post('chantiers/' + geste, { id, ...dit }) : post('contexte/fiche', { tache: x.tache, geste, ...dit })).catch(() => null));
   if (!r || !r.ok) return fail(`Pas enregistré : ${ratee(r)}`);
-  lues[x.tache] = r.body;
+  lues[x.tache] = { constats: [], ...r.body, tache: x.tache };
   fermer();
   dessiner(x.tache);
   toast(mot);
 }
 
-// ── Avant de changer d'agent ───────────────────────────────────────────────────────────────────
+// ── Ce que sait un agent ───────────────────────────────────────────────────────────────────────
+// Une seule vue, deux entrées : depuis « Détails », ce que l'agent en place a reçu d'abord ; avant de changer d'agent, ce que recevra l'autre.
 
 let cites = []; // les points qu'il citait dans son message : la fiche rouverte les a oubliés
 
-async function transmis() {
+const volets = { // chacun mot pour mot, replié : { titre, note, corps }
+  transmis: (r, compte) => ({ titre: compte ? `Ce que recevra ${NOMS[compte]}` : 'Ce que recevrait un autre agent',
+    note: 'Avant ton message, dans une conversation neuve. Pour y changer quelque chose, corrige la fiche.', corps: `<div class="msg transmis">${esc(r.texte)}</div>` }),
+  recu: (r) => (r.recu ? { titre: `Déjà transmis à ${NOMS[r.recu.compte] || 'l\'agent en place'}`, note: `Le premier message de sa conversation${r.recu.t ? `, ${rel(r.recu.t)}` : ''}, avec ce qu'Atboard y a ajouté. La suite se lit dans la conversation.`,
+    corps: `<div class="msg transmis">${esc(r.recu.texte)}</div>` } : { titre: 'Déjà transmis', note: 'Rien : sa conversation n\'a pas commencé, ou son journal n\'est plus là.', corps: '' }),
+  regles: (r) => ({ titre: 'Règles du projet', note: r.regles.length ? 'Telles que cet agent les a sous les yeux. Claude Code lit les siennes de lui-même ; aux autres agents, Atboard demande de les lire toutes.' : 'Ce dépôt n\'en a pas à sa racine.',
+    corps: r.regles.map((x) => `<h5>${esc(x.fichier)}</h5>${x.lien ? `<p class="note">Un lien vers ${esc(x.lien)}</p>` : `<div class="msg transmis">${esc(x.texte)}</div>`}`).join('') })
+};
+
+async function montrerSu(b, compte) {
+  openSheet(`<div class="kicker">${esc(titleOf(b))}</div><h3 id="sheet-title">${compte ? `Ce que recevra ${esc(NOMS[compte])}` : 'Ce que cet agent sait'}</h3>`, `<div id="transmis" class="contexte" data-nom="${esc(b.nom)}"><p class="note">Chargement…</p></div>`);
+  const r = await lire(`transmis/${encodeURIComponent(b.tache.nom)}${compte ? `/${encodeURIComponent(compte)}` : ''}`), el = $('#transmis');
+  if (!el || el.dataset.nom !== b.nom) return; // une autre fiche a été ouverte entre-temps
+  const details = `<button class="btn sec" data-onglet="details" data-nom="${esc(b.nom)}">${compte ? 'Corriger la fiche' : `${ICON.retour}Retour`}</button>`;
+  el.innerHTML = `<div class="actions">${compte ? `<button class="btn" data-contexte="revenir" data-nom="${esc(b.nom)}">${ICON.retour}Mon message</button>` : ''}${details}</div>` +
+    (!r || !r.ok ? `<p class="note">Pas lisible : ${esc(ratee(r))}</p>` : (compte ? ['transmis', 'regles', 'recu'] : ['recu', 'regles', 'transmis']).map((k, rang) => {
+      const v = volets[k](r.body, compte);
+      return `<details class="others"${rang ? '' : ' open'}><summary>${esc(v.titre)}</summary><p class="note">${esc(v.note)}</p>${v.corps}</details>`;
+    }).join(''));
+}
+
+function transmis() { // avant de changer d'agent
   const b = F && branchByName(F.nom), compte = b && (choix[b.nom] || {}).compte;
   if (!compte) return;
   cites = [...F.cites];
-  openSheet(`<div class="kicker">${esc(titleOf(b))}</div><h3 id="sheet-title">Ce que recevra ${esc(NOMS[compte])}</h3>`, `<div id="transmis" data-nom="${esc(b.nom)}"><p class="note">Chargement…</p></div>`);
-  const r = await lire('transmis/' + encodeURIComponent(b.tache.nom)), el = $('#transmis');
-  if (!el || el.dataset.nom !== b.nom) return; // une autre fiche a été ouverte entre-temps
-  el.innerHTML = `<p class="note">${r && r.ok ? 'Mot pour mot, avant ton message. Pour y changer quelque chose, corrige la fiche.' : `Pas lisible : ${esc(ratee(r))}`}</p>
-    <div class="actions"><button class="btn" data-contexte="revenir" data-nom="${esc(b.nom)}">${ICON.retour}Mon message</button><button class="btn sec" data-onglet="details" data-nom="${esc(b.nom)}">Corriger la fiche</button></div>
-    ${r && r.ok ? `<div class="msg transmis">${esc(r.body.texte)}</div>` : ''}`;
+  montrerSu(b, compte);
+}
+
+function sait() {
+  const b = F && branchByName(F.nom);
+  if (b && b.tache) montrerSu(b, '');
 }
 
 function revenir(nom) {
@@ -129,7 +160,7 @@ async function lister() {
   if (!r || !r.ok) { el.innerHTML = `<p class="note">Pas lisible : ${esc(ratee(r))}</p>`; return; }
   const liste = r.body.finies, reste = finies().nombre - liste.length;
   el.innerHTML = `<p class="note">Leur worktree est parti ; leurs échanges et leur fiche restent sur cette machine.</p>
-    ${liste.map((x) => `<button class="finie" data-contexte="finie" data-nom="${esc(x.nom)}"><b>${esc(cap(x.titre))}</b><small>${[x.pr ? `PR #${num(x.pr)}` : '', rel(x.t)].filter(Boolean).join(' · ')}</small></button>`).join('')}
+    ${liste.map((x) => `<button class="finie" data-contexte="finie" data-nom="${esc(x.nom)}"><b>${esc(cap(x.titre))}</b><small>${[x.discussion ? 'Discussion' : '', x.pr ? `PR #${num(x.pr)}` : '', rel(x.t)].filter(Boolean).join(' · ')}</small></button>`).join('')}
     ${reste > 0 ? `<p class="note">Et ${plural(reste, 'autre')}, à ouvrir depuis l'historique.</p>` : ''}`;
 }
 
@@ -142,8 +173,8 @@ async function relire(nom, dabord = 'echanges') {
   if (!f || !f.ok || !e || !e.ok) { $('#sheet-title').textContent = `Pas lisible : ${ratee(f && f.ok ? e : f)}`; return; }
   const fin = f.body.fin || {};
   lues[nom] = f.body;
-  Object.assign(finie, { messages: e.body.messages, tronque: e.body.tronque });
-  $('#sheet-head').innerHTML = `<div class="kicker">${['Finie', fin.t ? rel(fin.t) : '', fin.pr ? `PR #${num(fin.pr)}` : ''].filter(Boolean).join(' · ')}</div><h3 id="sheet-title">${esc(cap(fin.titre || nom))}</h3>`;
+  Object.assign(finie, { messages: e.body.messages, tronque: e.body.tronque, titre: fin.titre, discussion: !!fin.discussion });
+  $('#sheet-head').innerHTML = `<div class="kicker">${[fin.discussion ? 'Discussion archivée' : 'Finie', fin.t ? rel(fin.t) : '', fin.pr ? `PR #${num(fin.pr)}` : ''].filter(Boolean).join(' · ')}</div><h3 id="sheet-title">${esc(cap(fin.titre || nom))}</h3>`;
   volet(dabord);
 }
 
@@ -153,10 +184,12 @@ function volet(lequel) {
   const box = $('#sheet-body');
   box.innerHTML = lequel === 'fiche' ? `<section class="contexte">${pointsHtml(lues[finie.nom], false)}</section>${sesNotes(finie.nom)}` : echangesHtml();
   if (lequel === 'fiche') { const { nom } = finie; notesDeTache(nom, () => relire(nom, 'fiche')); }
+  $('#sheet-foot').innerHTML = finie.discussion && finie.messages.length ? '<div class="actions"><button class="btn sec" data-discussion="transformer">Transformer en tâche</button></div>' : '';
   box.scrollTop = lequel === 'fiche' ? 0 : box.scrollHeight;
 }
+export const finieLue = () => finie;
 
-const echangesHtml = () => `<div class="conv">${avantHtml(finie.tronque)}${finie.messages.map((m, k) => messageHtml(m, finie.messages[k - 1])).join('') || '<div class="note">Ses échanges ne sont plus gardés</div>'}</div>`;
+const echangesHtml = () => `<div class="conv">${avantHtml(finie.tronque)}${finie.messages.map((m, k) => messageHtml(m, finie.messages[k - 1], { apres: finie.discussion ? versTache(m) : '' })).join('') || '<div class="note">Ses échanges ne sont plus gardés</div>'}</div>`;
 
 // Ce qui précède ce que montre la conversation, vive ou finie : la copie qu'en garde Atboard, tous agents confondus.
 export const avantHtml = (tronque) => (tronque ? '<button class="plus-ancien" data-contexte="avant">Plus ancien</button>' : '');
@@ -181,7 +214,7 @@ async function avant(btn) {
 const GESTES = {
   ouvrir: (el) => ouvrir(el.dataset.ref), neuf: () => ouvrir(''), fermer,
   garder: (el) => changer(el, ouvert && ouvert.ref ? 'corriger' : 'ajouter', 'Noté'), verifier: (el) => changer(el, 'verifier', 'Vérifié par toi'), retirer: (el) => changer(el, 'retirer', 'Retiré'),
-  transmis, revenir: (el) => revenir(el.dataset.nom),
+  transmis, sait, revenir: (el) => revenir(el.dataset.nom),
   finies: lister, finie: (el) => relire(el.dataset.nom), volet: (el) => volet(el.dataset.volet), avant
 };
 export const contexte = (el) => GESTES[el.dataset.contexte](el);

@@ -11,6 +11,7 @@ const point = (id, genre, texte, plus = {}) => ({ id, genre, texte, t: T - 500, 
 const fiche = { tache: A, genres: GENRES, fin: null, constats: [{ par: 'ci', ok: true, dit: 'CI de la PR #7 réussie' }],
   points: [point('D1', 'decision', 'On garde <b>SQLite</b>'), point('V1', 'verifie', 'Le tri marche'), point('V2', 'verifie', 'npm test', { preuve: 'test en échec, code 1', rate: true }), point('R1', 'reste', 'Un vrai téléphone'), point('D2', 'decision', 'Un cache', { regle: true })] };
 const finie = { ...fiche, tache: 'panneau-filtres', fin: { titre: 'le panneau des filtres', t: T, pr: 42 } };
+const su = { texte: 'Tu reprends la tâche\n<fiche>\nD1 <b>', recu: { compte: 'principal', t: T - 7200, texte: 'Trie la liste\n\n(Tâche <b>)' }, regles: [{ fichier: 'AGENTS.md', texte: 'Teste <avant>', lien: '' }, { fichier: 'CLAUDE.md', texte: '', lien: 'AGENTS.md' }] };
 let refus = null;
 const repondre = (url, opts) => {
   const route = url.replace('/__versions/', '');
@@ -19,7 +20,7 @@ const repondre = (url, opts) => {
   if (!route.startsWith('contexte/')) return null;
   if (opts && opts.method === 'POST') { envois.push(JSON.parse(opts.body)); return refus ? rendre(...refus) : rendre({ ...fiche, points: [...fiche.points, point('D3', 'decision', 'Un index', { par: 'proprietaire' })] }); }
   recus.push(route.slice(9));
-  return rendre({ [`fiche/${A}`]: fiche, [`transmis/${A}`]: { texte: 'Tu reprends la tâche\n<fiche>\nD1 <b>' }, [`echanges/${A}/m3`]: { messages: [dit('m1', 'moi', T - 9000, 'Trie la liste', 'second'), dit('m2', 'agent', T - 8900, 'Deux pistes.', 'second'), dit('m3', 'moi', T - 900, 'Et sur mobile ?', 'second')], tronque: false },
+  return rendre({ [`fiche/${A}`]: fiche, [`transmis/${A}/second`]: su, [`transmis/${A}`]: su, [`echanges/${A}/m3`]: { messages: [dit('m1', 'moi', T - 9000, 'Trie la liste', 'second'), dit('m2', 'agent', T - 8900, 'Deux pistes.', 'second'), dit('m3', 'moi', T - 900, 'Et sur mobile ?', 'second')], tronque: false },
     finies: { finies: [{ nom: 'panneau-filtres', titre: 'le panneau des filtres', t: T, pr: 42 }] }, 'fiche/panneau-filtres': finie, 'echanges/panneau-filtres': { messages: [{ ...dit('x1', 'moi', T - 50, 'Range le panneau', 'second'), images: ['a.png'] }, dit('x2', 'agent', T - 40, 'Rangé.', 'parti')], tronque: true },
     'echanges/panneau-filtres/x1': { messages: [dit('x0', 'moi', T - 60, 'Bonjour', 'second')], tronque: false } }[route.slice(9)] || { erreur: 'inconnu' });
 };
@@ -48,10 +49,21 @@ finir(async () => {
       sorties.cout = nu($('.cout'));
       await clic('[data-contexte="transmis"]');
       await souffle(20);
-      Object.assign(sorties, { titre: nu($('#sheet-title')), texte: $('.transmis').textContent, gras: !!$('.transmis b') });
+      Object.assign(sorties, { titre: nu($('#sheet-title')), texte: $('.transmis').textContent, gras: !!$('.transmis b'), volets: tous('#transmis summary') });
       await clic('[data-contexte="revenir"]');
       await souffle(20);
       sorties.retour = [$('#c-msg').value, $('[data-choix="compte"]').value, nu($('.cout'))];
+    },
+    sait: async () => {
+      openBranch(a, 'details');
+      await souffle(20);
+      const voir = async () => { await clic('[data-contexte="sait"]'); await souffle(20); return { titre: nu($('#sheet-title')), volets: tous('#transmis summary'), ouverts: tous('#transmis details[open] summary'), textes: [...window.document.querySelectorAll('.transmis')].map((x) => x.textContent), notes: tous('#transmis .note'), boutons: tous('#transmis .btn'), gras: !!$('.transmis b') }; };
+      sorties.su = await voir();
+      await clic('#transmis [data-onglet="details"]');
+      await souffle(20);
+      sorties.retour = !!$('[data-contexte="sait"]');
+      Object.assign(su, { recu: null, regles: [] });
+      sorties.rien = await voir();
     },
     fiche: async () => {
       openBranch(a, 'details');

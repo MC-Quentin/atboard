@@ -8,14 +8,18 @@ un agent qui travaille en root peut toujours écrire dans un fichier.
 Une question marquée `demande` est posée au propriétaire (`atboard demander`) : la page et Discord la montrent jusqu'à sa réponse
 (pr/decider.py, qui la lit ici) ; les autres sont pour qui prendrait la suite.
 
-    {"points": [{id, genre, texte, t, par, maj?, demande?, regle?: {t, par}, verifie?: {par, t, commit?, code?, modifie?}}], "vu": t, "fin"?: …}"""
+    {"points": [{id, genre, texte, t, par, maj?, demande?, regle?: {t, par}, verifie?: {par, t, commit?, code?, modifie?}}], "vu": t, "fin"?: …}
 
+Un chantier (atboard/chantiers/) a la même, sous le nom « chantier:<id> » : rangée dans `.chantiers`, elle ne se prend pas pour celle d'une
+tâche dont le worktree est parti (archives.py)."""
+
+import os
 import re
 import time
 
 from atboard.conversations import copie
 from atboard.conversations.transcription import BLOCS
-from atboard.socle import commun
+from atboard.socle import commun, reglages
 
 GENRES = {  # dans l'ordre où la fiche les montre : (la lettre de leurs références, leur titre)
     "objectif": ("O", "Objectif"),
@@ -30,24 +34,42 @@ GENRES = {  # dans l'ordre où la fiche les montre : (la lettre de leurs référ
 LUI = "proprietaire"  # « par » : ni un compte ni un agent
 TEXTE, OUVERTS, REGLES = 400, 60, 40  # caractères d'un point ; points ouverts d'une fiche ; points réglés gardés
 PLACE = 6000  # caractères de la fiche dans une passation ; le reste se lit par `atboard noter`
+CHANTIER, CHANTIERS = "chantier:", ".chantiers"
+
+
+def dossier(nom):
+    """Où est la fiche de cette tâche, ou de ce chantier ; None : rien ne se garde ici, ou le nom n'en est pas un."""
+    if not nom or not nom.startswith(CHANTIER):
+        return copie.dossier(nom)
+    ident = nom.removeprefix(CHANTIER)
+    return f"{reglages.CONTEXTES}/{CHANTIERS}/{ident}" if reglages.CONTEXTES and reglages.NAME_RE.match(ident) else None
+
+
+def _ouvrir(nom):
+    """Le même, créé pour son seul propriétaire."""
+    if not nom.startswith(CHANTIER):
+        return copie.ouvrir(nom)
+    for chemin in (reglages.CONTEXTES, f"{reglages.CONTEXTES}/{CHANTIERS}", dossier(nom)):
+        os.makedirs(chemin, mode=0o700, exist_ok=True)
+    return dossier(nom)
 
 
 def _chemin(nom):
-    return f"{copie.dossier(nom)}/fiche.json"
+    return f"{dossier(nom)}/fiche.json"
 
 
 def lire(nom):
     """{"points": […], …} ; sans fiche : aucun point."""
-    fiche = commun.lire_json(_chemin(nom)) if copie.dossier(nom) else {}
+    fiche = commun.lire_json(_chemin(nom)) if dossier(nom) else {}
     points = [p for p in fiche.get("points") or [] if isinstance(p, dict) and p.get("genre") in GENRES and p.get("id") and p.get("texte")]
     return {**fiche, "points": points}
 
 
 def changer(nom, geste):
     """Relit, change (`geste(fiche)`), réécrit d'un seul tenant ; rend ce que rend le geste."""
-    if not copie.dossier(nom):
+    if not dossier(nom):
         raise ValueError("tâche inconnue")
-    with commun.verrou(copie.ouvrir(nom), ".fiche"):
+    with commun.verrou(_ouvrir(nom), ".fiche"):
         fiche = lire(nom)
         rendu = geste(fiche)
         regles = [p for p in fiche["points"] if p.get("regle")]
@@ -61,7 +83,8 @@ def ouverts(fiche, genre=None):
     return [p for p in fiche["points"] if not p.get("regle") and genre in (None, p["genre"])]
 
 
-def _texte(dit):
+def propre(dit):
+    """Le texte d'un point, tel qu'il se garde ; ValueError s'il est trop court ou trop long."""
     texte = " ".join(str(dit or "").split())
     if not 3 <= len(texte) <= TEXTE:
         raise ValueError(f"une phrase de 3 à {TEXTE} caractères")
@@ -77,7 +100,7 @@ def _point(fiche, ident):
 
 def ajouter(nom, genre, texte, par, **plus):
     """Le point noté. L'objectif est unique : un nouveau remplace l'ancien, sauf celui du propriétaire, qu'un agent ne change pas."""
-    texte = _texte(texte)
+    texte = propre(texte)
     if genre not in GENRES:
         raise ValueError(f"genre inconnu ; un de : {', '.join(GENRES)}")
 
@@ -121,7 +144,7 @@ def _clore_les_demandes(fiche, avant, par):
 
 def demander(nom, texte, par):
     """La question que l'agent pose au propriétaire, une à la fois : la nouvelle remplace la précédente."""
-    texte = _texte(texte)
+    texte = propre(texte)
     changer(nom, lambda fiche: _clore_les_demandes(fiche, float("inf"), par))
     return ajouter(nom, "question", texte, par, demande=True)
 
@@ -134,7 +157,7 @@ def repondues(nom, parole):
 
 def corriger(nom, ident, texte):
     """Le propriétaire récrit un point : il est à lui, et ce qui l'avait vérifié ne vaut plus."""
-    texte = _texte(texte)
+    texte = propre(texte)
 
     def geste(fiche):
         point = _point(fiche, ident)
@@ -203,8 +226,9 @@ def preuve(point, tete=""):
     return issue + ou + (", le code a changé depuis" if tete and vu.get("commit") and vu["commit"] != tete else "")
 
 
-def en_texte(nom, constats=(), tete="", place=PLACE):
-    """La fiche telle qu'un agent la lit ; « » si personne n'y a rien mis et que rien n'est constaté."""
+def en_texte(nom, constats=(), tete="", place=PLACE, suite="noter"):
+    """La fiche telle qu'un agent la lit ; « » si personne n'y a rien mis et que rien n'est constaté. `suite` : la commande qui la montre en
+    entier, quand elle ne tient pas dans `place`."""
     fiche = lire(nom)
     ligne = lambda p: f"- {p['id']} {p['texte']}" + (" (du propriétaire)" if p["par"] == LUI else "")  # noqa: E731
     faites = ouverts(fiche, "verifie")
@@ -220,5 +244,5 @@ def en_texte(nom, constats=(), tete="", place=PLACE):
             retires += 1
     dits = [f"{titre} :\n" + "\n".join(lignes) for _, titre, lignes in blocs if lignes]
     if retires:
-        dits.append(f"({retires} de plus : {commun.commande()} noter)")
+        dits.append(f"({retires} de plus : {commun.commande()} {suite})")
     return net("\n".join(dits))

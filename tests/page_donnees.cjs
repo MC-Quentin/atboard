@@ -186,13 +186,14 @@ exports.activite = () => {
   const d = exports.donnees(), [a, b] = d.branches, V = '/__versions';
   d.genere = T + 400;
   for (const x of [a, b]) Object.assign(x, { date: T + 20 }, { tache: { ...x.tache, session: true, captures: [], conversation: suivie('principal', { attentes: [], etat: x === a ? 'attend' : 'travaille', nb_sous_agents: x === a ? 0 : 2 }) } });
-  const sous = (id, nom, type, etat, t, action) => ({ id, nom, type, etat, t, action }), debut = [{ id: 'm1', qui: 'moi', t: T - 1480, texte: "L'ordre saute quand la liste se recharge.", actions: 0 }, { id: 'm2', qui: 'agent', t: T - 1180, texte: "Le saut vient du rechargement, qui oublie la colonne triée. J'ai un choix à te laisser.", actions: 12 }];
-  const chercher = sous('a11', "Chercher où l'ordre est gardé", 'Explore', 'travaille', T - 220, 'Lire un fichier · tri.ts');
+  const sous = (id, nom, type, etat, t, action, plus) => ({ id, nom, type, etat, t, actions: action ? [action] : [], ouvre: true, ...plus }), debut = [{ id: 'm1', qui: 'moi', t: T - 1480, texte: "L'ordre saute quand la liste se recharge.", actions: 0 }, { id: 'm2', qui: 'agent', t: T - 1180, texte: "Le saut vient du rechargement, qui oublie la colonne triée. J'ai un choix à te laisser.", actions: 12 }];
+  const chercher = sous('a11', "Chercher où l'ordre est gardé", 'Explore', 'travaille', T - 220, 'Lire un fichier · tri.ts'), relire = sous('a12', "Relire les essais de l'an dernier", 'general-purpose', 'travaille', T - 100, 'Comparer les deux séries de mesures');
+  const finis = [sous('a10', "Lister les écrans qui montrent l'ordre", 'Explore', 'fini', T - 1160, null, { duree: 65, jetons: 41200, resultat: 'Trois écrans : **la liste**, l\'export et le panneau.' }), sous('a9', 'Mesurer le rechargement', '', 'rate', T - 1150, null, { duree: 175, ouvre: false })];
   const action = (texte, etat = '', sous_agent = null) => ({ texte, t: T - 40, etat, sous_agent });
   return { donnees: d, reponses: {
     [`${V}/conversation/${B}`]: { ...suivie('principal', { etat: 'travaille', attentes: [], nb_sous_agents: 2 }), tache: B, actions_en_cours: 6, action: { texte: 'Vérifier le tri sur les trois jeux', t: T }, tronque: false, fonds: [{ nom: 'Attendre la CI de la PR', t: T - 340 }],
-      sous_agents: [chercher, sous('a12', "Relire les essais de l'an dernier", 'general-purpose', 'travaille', T - 100, 'Comparer les deux séries de mesures'), sous('a10', "Lister les écrans qui montrent l'ordre", 'Explore', 'fini', T - 880, null)],
-      messages: [...debut, { id: 'm3', qui: 'reponse', t: T - 1080, texte: '', actions: 1, reponses: [['Quand la liste se trie-t-elle ?', 'Seulement au second clic'], ['Sur quels écrans ?', 'Téléphone, Tablette']] },
+      sous_agents: [chercher, relire], lot: [chercher, relire], avancee: null, pourquoi: 'Je lance deux recherches et je corrige pendant ce temps.',
+      messages: [...debut, { id: 'm3', qui: 'reponse', t: T - 1080, texte: '', actions: 1, lot: finis, reponses: [['Quand la liste se trie-t-elle ?', 'Seulement au second clic'], ['Sur quels écrans ?', 'Téléphone, Tablette']] },
         { id: 'm4', qui: 'agent', t: T - 980, texte: 'Noté : au second clic, sur téléphone et tablette. Je lance deux recherches et je corrige pendant ce temps.', actions: 0 }] },
     [`${V}/conversation/${B}/a11`]: { ...chercher, actions_en_cours: 3, tronque: false, messages: [
       { id: 's1', qui: 'consigne', t: T - 220, texte: "Trouve chaque endroit où l'ordre du tri est gardé. Rends les fichiers, les lignes et la clé employée. Ne modifie rien.", actions: 0 },

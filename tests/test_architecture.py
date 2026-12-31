@@ -2,7 +2,9 @@
 fait foi), et des commandes qui mènent toutes à une fonction et à leur aide."""
 
 import ast
+import contextlib
 import glob
+import io
 import os
 import re
 import unittest
@@ -21,20 +23,21 @@ DEPEND = {
     "moteurs": set(),
     "conversations": {"moteurs"},
     "contexte": {"conversations", "pr", "relecture"},
+    "chantiers": {"contexte"},
     "apercu": {"pr"},
     "captures": set(),
     "discord": {"jetons", "moteurs"},
     "relecture": {"discord", "moteurs"},
-    "seuils": {"conversations", "discord", "jetons"},
+    "seuils": {"conversations", "discord", "jetons", "moteurs"},
     "pr": {"captures", "ci", "conversations", "discord", "relecture", "seuils"},
-    "taches": {"apercu", "captures", "contexte", "conversations", "discord", "memoire", "moteurs", "pr", "seuils"},
+    "taches": {"apercu", "captures", "chantiers", "contexte", "conversations", "discord", "memoire", "moteurs", "pr", "seuils"},
     "livraison": {"contexte", "discord", "pr", "taches"},
     "machine": {"apercu", "jetons"},
     "lab": {"apercu", "machine"},
     "memoire": {"contexte", "pr"},
     "impact": {"memoire"},
     "outil": {"taches"},
-    "versions": {"apercu", "captures", "ci", "contexte", "conversations", "impact", "jetons", "lab", "livraison", "memoire", "outil", "pr", "relecture", "seuils", "taches"},
+    "versions": {"apercu", "captures", "chantiers", "ci", "contexte", "conversations", "impact", "jetons", "lab", "livraison", "memoire", "moteurs", "outil", "pr", "relecture", "seuils", "taches"},
 }
 # Ce qui se lit : le code de l'outil, la page, l'installation, les lanceurs et les tests.
 SOURCES = ("atboard/**/*.py", "atboard/**/*.js", "page/**/*.js", "page/**/*.css", "page/*.html", "installation/**/*.py", "installation/*.conf", "installation/*.toml", "bin/*", "*.sh", "tests/*.py", "tests/*.cjs")
@@ -123,6 +126,37 @@ class Commandes(unittest.TestCase):
         promises = set(re.findall(r"(?m)^  atboard ([a-z][a-z-]*)", commandes.__doc__))
         self.assertEqual(promises, set(commandes.COMMANDES))
         self.assertEqual({accent: nom for accent, nom in commandes.ACCENTS.items() if nom in commandes.COMMANDES and commandes.trouver(accent) is not commandes.trouver(nom)}, {})
+
+    def test_l_aide_d_une_commande_la_nomme(self):
+        """`atboard <commande> --help`, et l'erreur d'un argument oublié, commencent par le nom de cette commande : un caractère invisible l'a remplacé."""
+        noms = {}
+        for nom, chemin in commandes.COMMANDES.items():
+            noms.setdefault(chemin, set()).add(f"atboard {nom}")
+        noms["taches.lancement:cmd_tache"].add("atboard discuter")  # la même, qui dit laquelle on a demandée
+        vues = 0
+        for fichier, _ in modules():
+            arbre, module = ast.parse(lire(fichier)), fichier.removeprefix("atboard/").removesuffix(".py").replace("/", ".")
+            for f in (x for x in arbre.body if isinstance(x, ast.FunctionDef) and f"{module}:{x.name}" in noms):
+                for appel in (x for x in ast.walk(f) if isinstance(x, ast.Call) and getattr(x.func, "attr", "") == "ArgumentParser"):
+                    prog = next((k.value for k in appel.keywords if k.arg == "prog"), None)
+                    dits = {x.value for x in ast.walk(prog) if isinstance(x, ast.Constant) and str(x.value).startswith("atboard")} if prog else set()
+                    self.assertEqual(dits, noms[f"{module}:{f.name}"], f"{fichier}:{appel.lineno}")
+                    vues += 1
+        self.assertGreater(vues, 14)
+        for nom in ("tache", "discuter"):
+            with contextlib.redirect_stdout(io.StringIO()) as dit, self.assertRaises(SystemExit):
+                commandes.trouver(nom)(["--help"])
+            self.assertTrue(dit.getvalue().startswith(f"usage: atboard {nom} "), dit.getvalue()[:60])
+
+    def test_aucun_caractere_invisible(self):
+        """Ni dans un fichier, ni écrit « \\1 » dans un texte du code. Les seuls permis : retour chariot, séparateurs de champs (NUL, RS, US), ESC et DEL."""
+        for chemin in sorted({c for motif in (*SOURCES, "*.md", "docs/*.md") for c in glob.glob(f"{OUTIL}/{motif}", recursive=True) if os.path.isfile(c)}):
+            fichier = os.path.relpath(chemin, OUTIL)
+            self.assertIsNone(re.search(r"[\x00-\x08\x0b-\x1f\x7f]", lire(fichier)), fichier)
+        for fichier, _ in modules():
+            for x in ast.walk(ast.parse(lire(fichier))):
+                if isinstance(x, ast.Constant) and isinstance(x.value, str):
+                    self.assertIsNone(re.search(r"[\x01-\x08\x0b\x0c\x0e-\x1a\x1c\x1d]", x.value), f"{fichier}:{x.lineno}")
 
     def test_chaque_lanceur_mene_au_code_de_son_dossier(self):
         lanceurs = sorted(os.listdir(f"{OUTIL}/bin"))

@@ -68,7 +68,7 @@ def cmd_taches(argv):
 
 def cmd_decrire(argv):
     """Le titre se pose une fois : une carte qui change de nom en route ne se retrouve plus. La description, elle, suit le travail."""
-    p = argparse.ArgumentParser(prog=commun.nommer("\1"))
+    p = argparse.ArgumentParser(prog=commun.nommer("atboard decrire"))
     p.add_argument("mots", nargs="*", metavar="titre, description")
     p.add_argument("--titre", help="renommer : seulement si le propriétaire le demande")
     p.add_argument("--tache")
@@ -88,7 +88,7 @@ def cmd_decrire(argv):
 
 def cmd_se_voit(argv):
     """`atboard se-voit non "<raison>"` : l'aperçu n'est plus conseillé au propriétaire. `oui` reprend cette déclaration."""
-    p = argparse.ArgumentParser(prog=commun.nommer("\1"))
+    p = argparse.ArgumentParser(prog=commun.nommer("atboard se-voit"))
     p.add_argument("reponse", choices=("oui", "non"))
     p.add_argument("raison", nargs="?")
     p.add_argument("--tache")

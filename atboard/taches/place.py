@@ -44,7 +44,7 @@ def rendre(nom):
 
 def _muettes(noms):
     """[(depuis quand, tâche)] de celles dont l'agent a fini son tour : celle qui se tait depuis le plus longtemps d'abord."""
-    chemins, out = {w["nom"]: w["chemin"] for w in depot.worktrees()}, []
+    chemins, out = depot.dossiers(), []
     for nom in noms:
         dit = conversations.resume(chemins[nom], True) if nom in chemins else None
         if dit and dit.get("etat") == "attend" and dit.get("dernier"):

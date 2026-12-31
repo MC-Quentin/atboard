@@ -11,7 +11,7 @@ from atboard.taches import registre, trouver, worktrees
 
 
 def cmd_rejoindre(argv):
-    p = argparse.ArgumentParser(prog=commun.nommer("\1"))
+    p = argparse.ArgumentParser(prog=commun.nommer("atboard rejoindre"))
     p.add_argument("pr", metavar="N° de PR")
     p.add_argument("--tache")
     a = p.parse_args(argv)
