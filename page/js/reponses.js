@@ -53,7 +53,7 @@ function repliesFor(b) {
     add('Choisis pour moi', "Prends l'option que tu recommandes et continue. Dis-moi en une ligne laquelle, et pourquoi.");
     add('Explique-moi', "Avant que je décide : explique-moi simplement ce que ça change pour moi, ce que ça risque et ce que tu me conseilles. Cinq lignes au plus, sans rien modifier.");
   }
-  if (open && ko.length) add(ko.length > 1 ? `Corriger les ${ko.length} bloquants` : `Corriger ${ko[0].id.startsWith('ci:') ? 'la CI' : ko[0].id === 'conflit' ? 'le conflit' : 'le bloquant'}`, '', ko);
+  if (open && ko.length) add(ko.length > 1 ? `Corriger les ${ko.length} bloquants` : `Corriger ${ko[0].id.startsWith('ci:') ? (ko[0].texte ? 'les tests' : 'la CI') : ko[0].id === 'conflit' ? 'le conflit' : 'le bloquant'}`, '', ko);
   else if (open && pts.length) add(`Corriger ${plural(pts.length, 'point')}`, '', pts);
   if (b.avance && !p && !b.tache.rejointe && D.github) add('Ouvrir la PR', `Pousse ta branche et ouvre la PR en brouillon. Si le travail est fini, vérifie-le${VALIDATION ? `. ${RESTE}` : ', passe-la en prête et attends la CI.'} ${BILAN}`);
   if (open && p.brouillon && !b.a_essayer) add('Terminer', `Finis la tâche : termine ce qui reste, vérifie-le (les vérifications du projet, les tests des fichiers touchés), reprends ${BRANCHE} si ta branche a du retard, pousse${VALIDATION ? `. ${RESTE}` : `, passe la PR en prête et attends la CI (${COMMANDE} pr-attendre), que tu corriges si elle échoue.`} ${BILAN}`);

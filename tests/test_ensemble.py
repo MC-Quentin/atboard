@@ -97,6 +97,7 @@ class CeQueSaitUnAgent(test_discussions.AvecDiscussion, test_page.AvecService):
         test_page.AvecService.setUp(self)
         self.tmp = gardes
         self.addCleanup(modules.oublier_routes, contexte.ICI)
+        self.addCleanup(modules._branches["donnees"].clear)
         contexte.brancher()
         self.remplacer(lancement.epingles, "texte", lambda: NOTES)
         c = chantiers.ouvrir("Refonte de la recherche")

@@ -117,7 +117,7 @@ def build_data():
                 head = pushed = oid
                 files = github.pr_files(oid)
                 summary["risque"] = regles.risk_of(pr, files)
-                summary["exige"] = regles.merge_requirements(summary["risque"], files, rendu.examiner(pr, oid))
+                summary["exige"] = regles.merge_requirements(summary["risque"], files, rendu.examiner(pr, oid), regles.hors_de_github(pr))
                 siens = conflits.fichiers(main_sha, oid) if summary["base"] == reglages.BRANCHE else None
                 if siens:  # su ici dès que main a bougé, avant que GitHub ne le dise
                     pr = {**pr, "mergeable": "CONFLICTING"}

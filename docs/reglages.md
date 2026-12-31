@@ -369,7 +369,8 @@ voir [modules.md](modules.md).
     quelques minutes après, et une CI a pu partir pour rien ;
   - `site`, plus bas, dit ce que tu regardes. Sans lui, corriger une CI en échec ne redemande jamais ta validation.
 - `risque_etiquete` (défaut `false`) : `true` si la CI du projet pose sur chaque PR une étiquette `risque:faible`,
-  `risque:moyen` ou `risque:eleve` ; la fusion l'attend alors. `false` : toute PR vaut `risque_defaut`.
+  `risque:moyen` ou `risque:eleve` ; la fusion l'attend alors. `false` : toute PR vaut `risque_defaut`. Des tests passés hors de
+  GitHub le disent eux-mêmes ([tests.md](tests.md)).
 - `risque_defaut` (défaut `"moyen"`) : `faible`, `moyen` ou `eleve`.
 - `site` (défaut vide) : ce qui se **voit** dans l'aperçu. Une expression régulière sur les chemins des fichiers, lue
   depuis le début du chemin : `"(app/|packages/)"`. Quand une PR y touche, la page conseille de regarder son aperçu, sans
@@ -381,6 +382,25 @@ voir [modules.md](modules.md).
 - `controle` (défaut `[]`) : la commande qui contrôle ce que l'outil **publie** sur GitHub : le commentaire d'une
   relecture, les notes d'une version, le texte d'une PR de mise à jour. Elle reçoit le texte sur son entrée. Si elle rend un autre code que 0, ou si elle ne se lance pas, rien
   n'est publié et le geste échoue en le disant. Utile à un dépôt public tenu à côté d'un projet privé.
+
+## `[tests]`
+
+Où passent les tests d'une PR, et comment ils tournent ailleurs que chez GitHub : [docs/tests.md](tests.md).
+
+- `lieu` (défaut `"github"`) : `"github"`, la CI du projet, ou `"ici"`, cette machine. La page le change aussi, pour le projet (« Réglages »,
+  « Tests ») ou pour une seule PR (sa fiche), et passe devant ce fichier.
+- `commande` (défaut `[]`) : ailleurs que chez GitHub, la commande qui les lance, en liste (`["npm", "test"]`), sans shell, sur une copie propre du
+  commit, après `[worktree] preparer`. Vide : la page dit laquelle écrire. Elle se lit dans la page : jamais un secret.
+- `memoire` (défaut `"2G"`) : leur mémoire au plus, une taille de systemd. Au-delà, ils sont arrêtés.
+- `delai` (défaut `30`) : leur durée au plus, préparation comprise, en minutes. S'ajuste aussi dans la page.
+- `reseau` (défaut `true`) : `false` les coupe d'Internet et des services de la machine ; la préparation n'y télécharge alors plus rien.
+
+## `[minutes]`
+
+Les minutes de CI du compte GitHub qui porte le projet ([tests.md](tests.md)).
+
+- `alerte` (défaut `80`) : prévenir une fois par mois, dans la page et sur Discord, à ce pourcentage du forfait. `0` : jamais.
+- `incluses` (défaut `2000`) : le forfait du mois, en minutes de Linux, si GitHub ne dit pas la formule du compte.
 
 ## `[worktree]`
 
@@ -510,7 +530,8 @@ fiche de la tâche le dit.
 Quelques réglages se changent dans la page, par son propriétaire, sans toucher à ce fichier ni relancer l'installation :
 
 - `[seuils] alerte` et `arret` : « Réglages », « Utilisation » ;
-- `[pr] validation`, `[lab] actif` et `[lab] accord` : « Réglages », « Projets ».
+- `[pr] validation`, `[lab] actif` et `[lab] accord` : « Réglages », « Projets » ;
+- `[tests] lieu` et `delai`, `[minutes] alerte` et `incluses` : « Réglages », « Tests ».
 
 Les dossiers de la mémoire du projet se choisissent au même endroit, et là seulement : ils n'ont pas de clé dans ce fichier.
 

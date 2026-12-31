@@ -87,7 +87,7 @@ def _etat(ouverte):
     ci = regles.ci_state(pr)
     if ci == "echec":
         return "echec", "la CI échoue : " + ", ".join(str(x["nom"]) for x in regles.failed_checks(pr))[:200]
-    return "brouillon" if pr.get("isDraft") else "prete" if ci == "ok" else "tests", None
+    return "brouillon" if pr.get("isDraft") else "prete" if ci == "ok" else "tests", regles.dire_refus(pr) or None
 
 
 def _cle(ouverte):

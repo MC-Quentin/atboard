@@ -3,7 +3,7 @@ import { renderApercu, voirHtml } from './apercu.js';
 import { L, renderGraph } from './arbre.js';
 import { renderAgents } from './bandeau.js';
 import { $, esc, num } from './base.js';
-import { aFaire, agentDe, aLui, attentesDe, apercuConseille, auTravail, blockingOf, bloquants, canWrite, CONSEIL, contributeurs, convOf, decidable, essayable, finie, isPreviewed, mergeable, neeLe, openOf, plusieurs, pointsOf, posable, proprio, sessionLive, terminable, urlOf, voitDe, warmChip } from './branches.js';
+import { aFaire, agentDe, ailleurs, aLui, attentesDe, apercuConseille, auTravail, blockingOf, bloquants, canWrite, CONSEIL, contributeurs, convOf, decidable, essayable, finie, isPreviewed, mergeable, neeLe, openOf, plusieurs, pointsOf, posable, proprio, sessionLive, terminable, urlOf, voitDe, warmChip } from './branches.js';
 import { franc, GENRES } from './attente.js';
 import { coutTexte, marque, neufs, sansCout } from './conso.js';
 import { finiesHtml } from './contexte.js';
@@ -14,6 +14,7 @@ import { refreshFiche } from './fiche.js';
 import { merging } from './fusion.js';
 import { ICON } from './icones.js';
 import { toucheHtml } from './impact.js';
+import { refusDit, refusHtml } from './lieux.js';
 import { livraisonChip, livraisonDite, livraisonFinie } from './livraison.js';
 import { renderMiseAJour } from './miseajour.js';
 import { reelTexte } from './modele.js';
@@ -79,10 +80,12 @@ function stepsOf(b) {
   const p = b.pr, r = p.relecture, q = p.relecture_demande, need = p.exige || {}, travaille = auTravail(b), out = [], add = (nom, cls, texte, title) => out.push({ nom, cls, texte, title });
   const ctl = p.controles || [], done = ctl.filter((c) => c.etat === 'ok').length, bad = (p.echecs || []).map((c) => c.nom).join(', ');
   const etapeCi = (sinon) => { // elle a pu tourner sur un brouillon aussi : c'est au projet de le dire
-    if (p.ci === 'ok') add('CI', 'ok', 'Réussie');
-    else if (p.ci === 'echec') add('CI', travaille ? 'wait' : 'ko', travaille ? 'En correction' : 'En échec', bad);
-    else if (p.ci === 'en_cours') add('CI', 'now', `En cours ${done}/${ctl.length || 2}`, (ctl.find((c) => c.etat === 'en_cours') || {}).nom);
-    else add('CI', ...sinon);
+    const nom = ailleurs(p) ? 'Tests' : 'CI', accord = (mot) => (ailleurs(p) ? mot.replace(/e$/, 's') : mot);
+    if (p.ci === 'ok') add(nom, 'ok', accord('Réussie'));
+    else if (p.ci === 'echec') add(nom, travaille ? 'wait' : 'ko', travaille ? 'En correction' : 'En échec', bad);
+    else if (p.ci === 'refusee') add(nom, 'wait', accord('Pas lancée'), refusDit(p));
+    else if (p.ci === 'en_cours') add(nom, 'now', ailleurs(p) ? 'En cours' : `En cours ${done}/${ctl.length || 2}`, (ctl.find((c) => c.etat === 'en_cours') || {}).nom);
+    else add(nom, ...sinon);
   };
   if (b.a_essayer) add('Essai', 'wait', 'À essayer', 'Essaie cette version, puis valide-la');
   else etapeCi(['now', 'En attente']);
@@ -217,7 +220,7 @@ function renderBranches() {
       <div class="meta">${branchMeta(b)}${chantierDit(b)}</div>
       ${descOf(b) ? `<div class="desc">${esc(descOf(b))}</div>` : ''}
       ${branchChips(b) ? `<div class="chips">${branchChips(b)}</div>` : ''}
-      ${stepsHtml(b)}${bilanHtml(b)}${reservesHtml(b)}${voitHtml(b.pr)}${toucheHtml(b)}
+      ${stepsHtml(b)}${refusHtml(b)}${bilanHtml(b)}${reservesHtml(b)}${voitHtml(b.pr)}${toucheHtml(b)}
       ${seuilCarte(b)}${demandeHtml(b)}
       <div class="actions">${cardActions(b)}</div></div>`;
   }

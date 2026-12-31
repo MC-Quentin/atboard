@@ -4,7 +4,8 @@ import json
 import os
 import time
 
-from atboard.pr import regles, rendu
+from atboard.ci import lieux
+from atboard.pr import regles, rendu, tests
 from atboard.socle import ajustes, commun, depot, reglages
 
 
@@ -45,20 +46,25 @@ def cmd_pr_attendre(argv):
                        "dis-lui quoi essayer et arrête-toi. Ne lance pas `gh pr ready`.", 2)  # fmt: skip
         if pr["isDraft"]:
             commun.die(f"PR #{pr['number']} en brouillon : pas de CI. `gh pr ready {pr['number']}` quand elle est FINIE (une fois).", 2)
-        ci = regles.ci_summary(pr)
-        if ci in ("CI ✓", "CI ✗"):
+        tests.tenir([pr])  # s'ils passent ailleurs que chez GitHub, ils n'attendent pas le prochain tour du suivi
+        etat, ci, ailleurs = regles.ci_state(pr), regles.ci_summary(pr), regles.hors_de_github(pr)
+        if etat == "refusee":
+            print(f"PR #{pr['number']} ({pr['url']}) — {regles.dire_refus(pr)}.")
+            print("Ton code n'y est pour rien : n'y change rien, ne pousse pas pour relancer la CI. Dis-le au propriétaire et arrête-toi.")
+            return 3
+        if etat in ("ok", "echec"):
             break
         if time.monotonic() >= deadline:
             print(f"⚠ Délai dépassé ({limit} s) : {ci}.")
             return 3
         if not told:
-            commun.dire(f"atboard : PR #{pr['number']} — attente de la CI ({limit} s au plus)…")
+            commun.dire(f"atboard : PR #{pr['number']} — attente {'de ses tests, ' + lieux.nom(lieux.de(pr)) if ailleurs else 'de la CI'} ({limit} s au plus)…")
             told = True
         time.sleep(30)
     print(f"PR #{pr['number']} ({pr['url']}) — {ci}")
-    for etat, nom, url in regles.latest_checks(pr):
-        if regles.rate(etat):
-            print(f"  ✗ {nom} : {etat} — {url}")
+    for vu, nom, url in regles.latest_checks(pr):
+        if regles.rate(vu):
+            print(f"  ✗ {nom} : {vu} — {url or tests.a_corriger(pr)}")
     if a_regarder := dire_rendu(pr):
         print(a_regarder)
     review = {}
@@ -88,4 +94,4 @@ def cmd_pr_attendre(argv):
     if ajustes.valeur("pr.validation"):
         print(f"La CI se corrige sur la PR prête. Si ta correction change ce que le propriétaire a essayé, remets d'abord la PR en brouillon (`gh pr ready {pr['number']} --undo`), "
               "pousse, dis-lui quoi essayer et arrête-toi.")  # fmt: skip
-    return 0 if ci == "CI ✓" and not blocking else 1
+    return 0 if etat == "ok" and not blocking else 1

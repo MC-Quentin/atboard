@@ -5,6 +5,21 @@ l'étiquette `vX.Y.Z` que pose la publication d'une version ; le fichier `VERSIO
 
 ## À venir
 
+- **Plus de minutes de CI n'est plus un échec du code.** Quand GitHub refuse de lancer les tests (minutes épuisées, paiement refusé), la carte, la
+  fusion, Discord et `atboard pr-attendre` le disent pour ce que c'est, et personne n'est envoyé corriger un code qui n'a rien.
+- **Où passent les tests d'une PR** se choisit dans « Réglages », « Tests » : GitHub, comme avant, ou cette machine. La fiche d'une PR permet un autre
+  choix, pour elle seule.
+- **Les tests d'une PR passent aussi sur ta machine** : la commande de ton projet (`[tests] commande`, ou un module), sur une copie propre du commit exact,
+  à son tour derrière les traitements lourds, dans une enveloppe sans aucun droit ni secret. La fiche de la PR montre où ils en sont, leur journal, et les
+  arrête. Jamais pour la PR d'un fork.
+- **Ou sur une autre machine**, que tu associes dans la page par son nom ssh. Atboard ne lit pas ta clé, vérifie ce qu'il y faut, dit ce qui manque et n'y
+  installe rien.
+- **Les minutes de CI du compte GitHub** se lisent dans « Réglages », « Tests » : utilisées, restantes, remise à zéro. C'est le compteur de GitHub si `gh` a le
+  droit de le lire, sinon une estimation dite comme telle, avec la commande qui ajoute ce droit. À 80 %, la page et Discord préviennent
+  (`[minutes] alerte`).
+- **Leur résultat suffit pour fusionner**, là où tu as choisi de les faire passer : pour ce commit seulement, sous leur propre nom, avec le lieu, l'heure et
+  la commande dans la liste de contrôles et dans « Fusionner ». Un contrôle de GitHub en échec compte toujours. Un niveau de risque que ces tests ne
+  disent pas demande ton accord.
 - **Mener un objectif plus grand qu'une tâche.** Un chantier a un nom, une fiche et ses tâches, en cours et finies, avec leurs PR ; ni étapes, ni
   dates. Il se choisit au lancement ou après, dans « Détails ». Chaque tâche reçoit sa fiche, dans une taille bornée, au départ et quand un autre
   agent prend la suite. Ce qu'une tâche finie a décidé ou laissé à vérifier y monte si tu le gardes. Sans chantier, rien ne change.

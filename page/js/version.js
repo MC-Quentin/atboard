@@ -47,7 +47,7 @@ function parPrHtml(p, v) {
   const voir = b ? `<button class="btn sec" data-branch="${esc(b.nom)}">Voir la ${nom}</button>` : `<a class="btn sec" href="${esc(pr.url)}" target="_blank" rel="noopener">Voir la ${nom} ${ICON.ext}</a>`;
   const agent = p.tache && branchByName(p.tache.branche) ? `<button class="btn sec" data-onglet="conversation" data-nom="${esc(p.tache.branche)}">${ICON.chat}Conversation</button>` : '';
   const vers = retard && pr.version ? `, vers la ${pr.version}` : '';
-  const etat = p.etat === 'tests' ? chip('acc', `${nom}${vers} : tests en cours`) : p.etat === 'prete' ? chip('ok', `${nom}${vers} : prête à fusionner`)
+  const etat = p.etat === 'tests' && p.raison && !retard ? refus(`${nom} : ${p.raison}`) : p.etat === 'tests' ? chip('acc', `${nom}${vers} : tests en cours`) : p.etat === 'prete' ? chip('ok', `${nom}${vers} : prête à fusionner`)
     : p.etat === 'brouillon' ? chip('wait', `${nom}${vers} : encore en brouillon`) : refus(`${nom}${vers} : ${p.raison || 'échec'}`);
   const geste = retard && pr.notre ? preparer(`Passer la PR à la ${esc(p.version)}`)
     : p.etat === 'prete' && b && mergeable(b) ? `<button class="btn" data-merge="${esc(b.nom)}" data-tete="${esc(b.pr.tete)}">${ICON.merge}Fusionner</button>`

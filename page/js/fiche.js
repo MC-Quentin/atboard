@@ -20,6 +20,7 @@ import { seuilFiche } from './seuils.js';
 import { departDe, envoiDe, teteNeuve } from './taches.js';
 import { dayMonth, descOf, fullDate, parseSubj, plural, short, titleOf, unwrap } from './textes.js';
 import { veilleButton } from './veille.js';
+import { lieuHtml } from './lieux.js';
 import { detailsDiscussion } from './discussions.js'; // en dernier : les modules s'importent en rond
 
 export let F = null; // la fiche de branche ouverte : { nom, tache, onglet, sel, cites, conv, envoi }
@@ -217,10 +218,10 @@ function renderDetails(b) {
   if (b.avance) acts.push(`<button class="btn sec" data-mise="${esc(p && p.etat === 'OPEN' ? 'pr:' + num(p.numero) : 'branche:' + b.nom)}">${ICON.graphe}Commits</button>`);
   if (p) acts.push(extLink(p.url, 'PR'), extLink(p.url + '/files', 'Différences'));
   else if (D.depot && b.avance) acts.push(extLink(`${D.depot}/compare/${encodeURIComponent(BRANCHE)}...${encodeURIComponent(b.nom)}`, 'Différences'));
-  if (p && p.ci === 'echec') acts.push(extLink(p.url + '/checks', 'CI'));
+  if (p && (p.echecs || []).some((c) => c.url)) acts.push(extLink(p.url + '/checks', 'CI'));
   if (endormable(b) && !departDe(b)) acts.push(veilleButton(b));
   $('#sheet-body').innerHTML = (descOf(b) ? `<div class="msg" style="margin-top:10px">${esc(descOf(b))}</div>` : '') + `<div class="actions">${acts.join('')}</div>` +
-    (p && (p.verifications || []).length ? `<ul class="checks" aria-label="Ce qui a été vérifié">${controlesHtml(p.verifications)}</ul>` : '') +
+    (p && (p.verifications || []).length ? `<ul class="checks" aria-label="Ce qui a été vérifié">${controlesHtml(p.verifications)}</ul>` : '') + lieuHtml(b) +
     consoHtml(b.tache && b.tache.jetons) + seuilFiche(b) +
     (p && p.relecture && p.relecture.resume ? `<div class="msg">${esc(unwrap(p.relecture.resume))}</div>` : '') +
     `<div class="fullsha">${p && p.ajouts != null ? `+${num(p.ajouts)} −${num(p.retraits)} · ${plural(num(p.fichiers), 'fichier')} · ` : ''}${num(b.retard) ? `${plural(num(b.retard), 'commit')} de retard sur ${BRANCHE} · ` : ''}${esc(b.nom)} · ${esc(b.tete)}</div>` + contexteHtml(b);

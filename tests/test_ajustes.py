@@ -135,7 +135,7 @@ class Routes(AvecAjustes, test_page.AvecService):
     def test_regler_depuis_la_page(self):
         corps = lambda valeurs: json.dumps({"valeurs": valeurs})  # noqa: E731
         code, rendu = self.ask("POST", "ajuster", body=corps({ARRET: 70}), Origin=reglages.ORIGIN)
-        self.assertEqual((code, [(x["cle"], x["valeur"], x["source"]) for x in rendu["ajustes"]]), (200, [(ALERTE, 50, "defaut"), (ARRET, 70, "page"), ("pr.validation", True, "defaut"), ("lab.actif", False, "defaut"), ("lab.accord", 60, "defaut")]))
+        self.assertEqual((code, [(x["cle"], x["valeur"], x["source"]) for x in rendu["ajustes"]]), (200, [(ALERTE, 50, "defaut"), (ARRET, 70, "page"), ("pr.validation", True, "defaut"), ("tests.delai", 30, "defaut"), ("minutes.alerte", 80, "defaut"), ("minutes.incluses", 2000, "defaut"), ("lab.actif", False, "defaut"), ("lab.accord", 60, "defaut")]))
         self.assertEqual((self.ask("GET", "ajustes")[1], self.ask("GET", "seuils")[1]["ajustes"]), (rendu, rendu["ajustes"][:2]))
         code, rendu = self.ask("POST", "ajuster", body=corps({ARRET: 20}), Origin=reglages.ORIGIN)
         self.assertEqual((code, rendu), (400, {"erreur": "« Arrêt » (20 $) ne peut pas être sous « Alerte » (50 $)"}))

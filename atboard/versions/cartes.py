@@ -4,7 +4,7 @@ from atboard import conversations
 from atboard.captures import images
 from atboard.contexte import constats
 from atboard.jetons import releve
-from atboard.pr import decider, regles, validation
+from atboard.pr import decider, regles, tests, validation
 from atboard.relecture import points
 from atboard.seuils import regle
 from atboard.socle import commun, connecteurs, depot, reglages, systeme
@@ -31,7 +31,8 @@ def pr_summary(pr, tache=None):
         "fork": bool(pr.get("isCrossRepository")), "tete": pr.get("headRefOid"), "base": pr.get("baseRefName"), "apercu_ouvert": pr.get("headRefOid") in apercus.previews_opened(),
         "auteur": (pr.get("author") or {}).get("login"), "maj": pr.get("updatedAt"), "fusion": pr.get("mergedAt"),
         "ajouts": pr.get("additions"), "retraits": pr.get("deletions"), "fichiers": pr.get("changedFiles"),
-        "echecs": regles.failed_checks(pr) if ouverte else [], "echecs_passes": regles.echecs_passes(pr, notes), "conflit": ouverte and pr.get("mergeable") == "CONFLICTING",
+        "echecs": regles.failed_checks(pr) if ouverte else [], "refus": regles.refus_de_github(pr) if ouverte else None, "echecs_passes": regles.echecs_passes(pr, notes), "conflit": ouverte and pr.get("mergeable") == "CONFLICTING",
+        "tests": tests.montrer(pr) if ouverte else None,
         "validee": _validee(pr) if ouverte and not pr["isDraft"] else None, "verifications": constats.controles(pr, tache) if ouverte else [],
     }  # fmt: skip
 
