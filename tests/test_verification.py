@@ -154,6 +154,7 @@ class Demander(AvecRelecture):
         self.remplacer(conseil.depot, "gh", lambda *a, **_: {"headRefName": "tache/route", "author": {"login": "quelqu-un"}})
         self.remplacer(conseil.depot, "worktrees", lambda: [{"nom": "route", "branche": "tache/route"}])
         self.remplacer(conseil.releve, "lire", dict)
+        self.remplacer(reglages, "REGISTRE", f"{reglages.RELECTURE}/taches")
         commun.ecrire_json(f"{reglages.REGISTRE}/route.json", {"compte": DEFAUT})
         code, dit = self.relire("7")
         self.assertEqual((code, commun.lire_json(f"{reglages.DEMANDES}/7.json")["relecteur"]), (0, "codex"))
