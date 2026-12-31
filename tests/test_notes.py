@@ -256,8 +256,9 @@ class Propositions(Depot):
                          {("docs/carburant.md", "change", "Le carburant", True), ("docs/neuve.md", "ajoute", "Neuve", False), ("docs/vieux.md", "retire", "Vieux", False)})  # fmt: skip
         change = propositions.comparer(i, "methane", "docs/carburant.md")
         self.assertEqual([x for x in change["lignes"] if x[0]], [("-", "Cité par la fusée. Kérosène."), ("+", "Cité par la fusée. Méthane.")])  # depuis le départ de la branche
+        self.assertIn("a changé les mêmes lignes", change["empeche"])
         neuve = propositions.comparer(i, "methane", "docs/neuve.md")
-        self.assertEqual((neuve["geste"], neuve["lignes"], neuve["liens"]["[[carburant]]"]["chemin"], neuve["liens"]["[[aussi neuve]]"]), ("ajoute", [], "docs/carburant.md", {"genre": "fichier", "chemin": ""}))
+        self.assertEqual((neuve["geste"], neuve["lignes"][0], neuve["liens"]["[[carburant]]"]["chemin"], neuve["liens"]["[[aussi neuve]]"]), ("ajoute", ("+", "# Neuve"), "docs/carburant.md", {"genre": "fichier", "chemin": ""}))
         self.assertIn("Vieux", propositions.comparer(i, "methane", "docs/vieux.md")["texte"])
 
     def test_une_note_arrivee_telle_quelle_n_est_plus_proposee(self):

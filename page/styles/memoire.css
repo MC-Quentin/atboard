@@ -1,4 +1,4 @@
-/* La mémoire du projet : la liste des notes, une note, ce qu'une tâche y change (js/memoire.js). */
+/* La mémoire du projet : la liste des notes, une note (js/memoire.js) ; ce qui y change, les épingles, l'origine (js/notes.js). */
 #reglages[hidden]~#memoire{display:none} /* au propriétaire seul */
 .top:has(#memoire) .brand>span{min-width:0;margin:-6px;padding:6px;overflow:hidden;text-overflow:ellipsis} /* sur un téléphone, le nom du projet cède */
 @media (max-width:420px){.top:has(#lab) #new-task span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}} /* un bouton de plus encore : « + » suffit à l'œil, un lecteur d'écran garde le mot */
@@ -44,7 +44,26 @@
 .mem-diff>del{background:color-mix(in srgb,var(--ko) 13%,transparent)}
 .mem-diff>ins::before{content:"+ "}.mem-diff>del::before{content:"− "}.mem-diff>span::before{content:"\00a0\00a0"}
 .mem-diff hr{margin:0;border:0;border-top:1px dashed var(--line)}
-/* Dans les réglages */
+.mem-diff .cache,.mem-entete .cache,.transmis .cache{padding:0 3px;border-radius:4px;background:var(--ko);color:#fff;font-style:normal;font-size:11px}
+.mem-entete{margin:12px 0 0;padding:10px 12px;border-radius:12px;background:var(--surface-2);font:13px/1.5 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere}
+/* Écrire une note ; ce qui l'entoure */
+.mem-ecrire{display:block;width:100%;min-height:52dvh;margin-top:12px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--text);font:16px/1.5 var(--mono);resize:vertical} /* 16 px : en dessous, un iPhone agrandit la page */
+.mem-ecrire:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.mem-gestes{margin:10px 0 0}
+.mem-gestes .btn,.mem-avis .btn{padding-block:6px;white-space:normal}
+.mem-avis .btn{margin-top:8px}
+.mem-avis li>a,.mem-avis b>a{color:var(--accent-ink);font-weight:600;text-decoration:none}
+.mem-titre{margin:26px 0 0}
+[data-finie] .mem-choix{max-height:none}
+.mem-passages{margin:12px 0 0;padding:0;list-style:none}
+.mem-passages>li{padding:12px 0}
+.mem-passages>li+li{border-top:1px solid var(--line)}
+.mem-passages>li>div:first-child{white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;line-height:1.5}
+.mem-passages small{display:block;margin-top:6px;color:var(--muted);font-size:12px;overflow-wrap:anywhere}
+.mem-origine{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px;font-size:13px}
+.mem-origine .btn{white-space:normal;text-align:left}
+.mem-histoire li:has(.mem-origine){padding-bottom:12px}
+/* Dans les réglages, et les décisions d'une tâche finie */
 .mem-choix{margin:8px 0 12px;max-height:290px;overflow:auto}
 .mem-choix label{display:flex;align-items:center;gap:10px;min-height:44px;font-size:15px;cursor:pointer}
 .mem-choix input{flex:none;width:20px;height:20px;margin:0;accent-color:var(--accent-ink)}

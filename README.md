@@ -52,7 +52,8 @@ en a été retiré, et ce que chacun fait à sa façon se règle. Ce dépôt a p
 - **La consommation**, par compte, par tâche et jour par jour : les jetons, quand le programme les dit, et pour Claude un coût « équivalent API » qui
   n'est pas une facture (les jetons seuls pour un modèle dont l'outil n'a pas le prix).
 - **Les réglages** : tes comptes, les projets que montre la page, la version de l'outil et l'état de ses services.
-- **La mémoire du projet** : ses notes Markdown, reliées entre elles, ce qui a peut-être vieilli, et ce que chaque tâche propose d'y changer.
+- **La mémoire du projet** : ses notes Markdown, reliées entre elles, ce qui a peut-être vieilli, et ce que chaque tâche propose d'y changer. Tu
+  les modifies, acceptes ou refuses depuis la page, et tu épingles celles que tes agents doivent connaître.
 - **Le Lab**, facultatif : de courtes mesures de ce que consomme ton logiciel, une page sur ton appareil ou un programme de la machine,
   et ce qui a changé d'une version à l'autre ([docs/lab.md](docs/lab.md)).
 - **Discord**, facultatif : ton téléphone sonne quand une PR ou un agent t'attend ; le reste tient dans deux points par jour.
@@ -312,7 +313,7 @@ qui fait foi est dans `tests/test_architecture.py`.
 | `atboard/versions/` | le service de la page : ce qu'elle lit, ce qu'elle fait faire |
 | `atboard/machine/` | ce qui tourne sur la machine (`/traitements.json`) |
 | `atboard/lab/` | le Lab, facultatif : mesurer ce que consomme le logiciel du projet, comparer deux versions |
-| `atboard/memoire/` | la mémoire du projet : ses notes Markdown, lues dans git, en lecture seule |
+| `atboard/memoire/` | la mémoire du projet : ses notes Markdown, lues dans git, et changées par un commit que le propriétaire confirme |
 | `atboard/jetons/` | ce que consomment les comptes : le prix des modèles, la lecture des journaux, le relevé |
 | `atboard/seuils/` | ce qu'une tâche dépense : l'alerte, l'arrêt de l'agent, la suite que le propriétaire accorde |
 | `atboard/outil/` | l'outil lui-même : sa version, sa mise à jour, ses services, les projets de la page, l'installation que décrit le dépôt du projet |

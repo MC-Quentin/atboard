@@ -14,6 +14,7 @@ import time
 from atboard import conversations
 from atboard.contexte import constats, passation
 from atboard.discord import annonces, niveaux
+from atboard.memoire import epingles
 from atboard.moteurs import ecriture, tour
 from atboard.pr import github, validation
 from atboard.seuils import accord
@@ -280,9 +281,10 @@ def passer(wt, prs=None):
     changer d'agent, avec les PR qu'elle connaît déjà (`prs`, par branche)."""
     path, name, branch = wt["chemin"], wt["nom"], wt.get("branche") or ""
     prs, fiche = github.prs() if prs is None else prs, registre.reg_read(name)
+    notes = epingles.texte()
     blocs = passation.preparer(name, path, branch, conversations.recit(path, fiche.get("consigne")), constats.de(trouver.pr_de(name, branch, prs)))
     dite = contexte(name, branch, prs.get(branch) if branch else None, path, fiche.get("titre"), fiche.get("rejointe"))
-    return "\n".join(x for x in (dite, blocs) if x)
+    return "\n".join(x for x in (dite, notes, blocs) if x)
 
 
 def cmd_tache(argv):
@@ -309,7 +311,7 @@ def cmd_tache(argv):
         registre.reg_effacer(name)  # celle d'une tâche partie sans la reprendre : son titre ne serait pas le bon
         if declare:
             registre.reg_write(name, {"nom": name, **declare})  # avant son worktree : sa carte naît avec son nom
-        prompt = f"{as_prompt(avec_fichiers(name, consigne, a.joindre))}\n\n{accueil(name, a.compte, titre)}"
+        prompt = "\n".join(x for x in (f"{as_prompt(avec_fichiers(name, consigne, a.joindre))}\n\n{accueil(name, a.compte, titre)}", epingles.texte()) if x)
         path = lancer_tache(name, prompt, a.compte, a.modele, a.effort)
     except (Echec, RuntimeError, OSError, subprocess.SubprocessError) as exc:
         renoncer(name, str(exc))

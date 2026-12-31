@@ -219,17 +219,30 @@ La charge vient du service de la machine, qui note le processeur et la mémoire 
 
 ### La mémoire du projet
 
-La vue « Mémoire » lit les notes Markdown de la branche principale, telle que GitHub l'a (`atboard/memoire/`). Elle n'écrit rien dans le dépôt.
+La vue « Mémoire » lit les notes Markdown de la branche principale, telle que GitHub l'a (`atboard/memoire/`), et y pose ce que le propriétaire
+confirme.
 
 - **Tout vient de git, rien du disque.** Le service demande la liste des fichiers du commit, puis leur contenu par numéro d'objet. Un chemin reçu
   de la page ne sert qu'à retrouver un nom dans cette liste : `..`, un chemin absolu ou un lien symbolique ne mènent nulle part.
 - **Un index par commit**, bâti à la première ouverture et gardé en mémoire. Quand la branche avance, seules les notes changées se relisent. Au
   plus 3000 notes ; une note de plus de 256 Ko se montre dans la liste sans s'ouvrir.
 - **Le texte d'une note n'est pas cru** : tout est échappé avant d'être mis en forme, aucune balise n'est interprétée, aucune image n'est chargée.
-- **« À vérifier »** relève trois choses, sans rien corriger : un chemin cité qu'un commit a retiré (un chemin qui n'a jamais existé est pris
+- **« À vérifier »** relève trois choses, sans rien changer : un chemin cité qu'un commit a retiré (un chemin qui n'a jamais existé est pris
   pour un exemple), un lien dont la cible est absente, une PR dite en brouillon ou ouverte alors que GitHub la donne fusionnée. Une note
   caduque n'est pas vérifiée.
-- **Ce que propose une tâche** se compare depuis le commit d'où part sa branche, et seulement ce qu'elle a enregistré dans un commit.
+- **Changer une note**, c'est toujours un commit d'un seul fichier, fait dans les objets de git : aucun dossier de travail n'est touché, ni celui
+  d'une tâche. Il part par la poussée de « Poser sur main », jamais forcée. Le service redemande la branche à GitHub juste avant : si elle n'est
+  plus au commit que la page a montré, rien ne part, la page le dit et compare de nouveau. Avec `[pr] toujours`, rien ne se pose d'ici. Une note
+  de plus de 40 Ko, ou qui n'est pas en UTF-8, se change dans le dépôt.
+- **Ce que propose une tâche** : seulement ce qu'elle a enregistré dans un commit. Accepter une note la pose seule ; si la branche principale l'a
+  changée aussi, les deux changements sont réunis, et s'ils touchent les mêmes lignes elle ne s'accepte pas. Refuser vaut pour cette
+  version-là, et ne change rien à la branche de la tâche : la fusionner amènerait la note quand même, et « À vérifier » le dirait.
+- **Les décisions d'une tâche finie** viennent de sa fiche de contexte, mot pour mot, pendant trente jours. Aucun agent n'est appelé.
+- **Une correction toute prête** ne se propose que si GitHub donne la PR fusionnée et si la phrase ne laisse aucun doute (« la PR #12 est encore en
+  brouillon. »). La note corrigée se relit : elle doit dire la même chose de tout le reste.
+- **L'origine d'un passage** : son commit (`git blame`), la PR dont la fusion l'a amené, la tâche dont la branche portait cette PR. Ce qui ne se
+  retrouve pas ne se dit pas.
+- **Les notes épinglées**, dix au plus, vont aux agents : voir « D'un agent à l'autre ».
 
 L'en-tête d'une note est facultatif : `name`, `description`, `type`, `status`, `modified`, entre deux lignes `---`. L'état se lit dans `status` :
 terminé (« done », « terminé », « livré »…), caduc (« caduc », « obsolete », « superseded »…), actif sinon.
@@ -264,9 +277,14 @@ Un agent d'un autre compte ne lit pas la conversation du précédent : la sienne
 (`atboard/contexte/passation.py`), et que la page montre mot pour mot avant l'envoi. Dans l'ordre :
 
 1. la tâche, sa branche, sa PR, et les règles de l'outil ;
-2. `<fiche>` : sa fiche de contexte, 6 000 caractères au plus ; les décisions et les contraintes cèdent leur place en dernier ;
-3. `<git>` : les commits de la branche, ce qui n'est pas poussé, ce qui n'est pas commité ;
-4. `<echanges>` : la consigne de départ, les réponses du propriétaire aux questions à choix, les douze derniers échanges.
+2. `<notes>` : les notes que le propriétaire a épinglées dans « Mémoire », telles qu'elles sont sur la branche principale : 4 000 caractères au plus
+   par note, 8 000 en tout. Ce qui ne tient pas est coupé, avec le chemin où lire la suite ;
+3. `<fiche>` : sa fiche de contexte, 6 000 caractères au plus ; les décisions et les contraintes cèdent leur place en dernier ;
+4. `<git>` : les commits de la branche, ce qui n'est pas poussé, ce qui n'est pas commité ;
+5. `<echanges>` : la consigne de départ, les réponses du propriétaire aux questions à choix, les douze derniers échanges.
+
+Un agent qui commence une tâche reçoit aussi `<notes>`, après sa consigne. Une conversation qui continue ne les reçoit pas de nouveau, ni une
+session ouverte depuis l'app Claude.
 
 Un bloc vide n'y est pas. La fiche ne coûte que les phrases qu'un agent y note : rien n'est résumé par un autre modèle.
 
@@ -339,7 +357,7 @@ Presque tout est dans le dossier d'état, `/var/lib/atboard-taches/` :
 | `a_decider.json` | ce qui attend le propriétaire, tel que le sert `/traitements.json` ; jamais le texte d'une question |
 | `jetons/` | le relevé de la consommation (`journaux.json`, `resume.json`) |
 | `ajustes.json` | ce que le propriétaire a réglé dans la page plutôt que dans le fichier de réglages |
-| `memoire.json` | les dossiers de notes choisis dans la page ; sans lui, ceux qui portent un nom habituel |
+| `memoire.json` | les dossiers de notes choisis dans la page (sans eux, ceux qui portent un nom habituel), les épingles, les versions refusées, les tâches dont les décisions sont tranchées, la tâche de chaque commit posé depuis « Mémoire » |
 | `seuils.json` | par tâche : l'alerte déjà donnée, l'arrêt en cours, ce que le propriétaire a accordé |
 | `lab/` | si le Lab est allumé : ses relevés (`releves/`), les références choisies, la file des demandes, l'accord d'un appareil prêt (son empreinte) |
 | `traitements.jsonl` | les traitements lourds finis, une ligne chacun |
@@ -381,9 +399,9 @@ Ce qui est sous `/run` disparaît au redémarrage de la machine.
   touches « Mettre à jour ». Un seul commit, un seul fichier, fait dans les objets de git : aucun dossier de travail ne bouge. Avant de
   pousser, l'outil redemande à GitHub quel commit porte l'étiquette de la version, et refuse si ce n'est pas celui que la page montrait. Une
   version plus récente ajoute un commit à la même PR, sans forcer la poussée. La fusion et l'installation restent tes gestes.
-- Sur `main`, l'outil n'écrit qu'à ton geste : la fusion d'une PR, et « Poser sur main », qui y pousse en un commit le travail d'une tâche
+- Sur `main`, l'outil n'écrit qu'à ton geste : la fusion d'une PR, une note que tu confirmes dans « Mémoire », et « Poser sur main », qui y pousse en un commit le travail d'une tâche
   sans PR (`git merge-tree` encore, une poussée jamais forcée) et supprime la branche de cette tâche sur GitHub du même geste.
-  Avec `[pr] toujours`, la fusion d'une PR est la seule voie : le service refuse « Poser sur main ».
+  Avec `[pr] toujours`, la fusion d'une PR est la seule voie : le service refuse « Poser sur main », pour une note aussi.
 - Les autres commits et poussées, et l'ouverture des autres PR, sont faits par l'agent, dans sa session.
 
 ## Ce que l'outil lit de Claude Code
