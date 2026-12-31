@@ -395,8 +395,8 @@ class Page(unittest.TestCase):
     def test_les_erreurs_a_corriger_en_correction_corrigees(self):
         """Le projet inventé : R1 et R2 confiés à l'agent, R3 marqué corrigé, R4 à personne ; la CI a échoué, puis repassé."""
         bilan = {k: x["bilan"] for k, x in self.vu["etats"].items()}
-        self.assertEqual(bilan["travaille"], ["1 à corriger", "2 en correction", "1 corrigé"])
-        self.assertEqual(bilan["repos"], ["3 à corriger", "1 corrigé"])  # il s'est arrêté sans les marquer : elles ne sont à personne
+        self.assertEqual(bilan["travaille"], ["1 à corriger", "2 en correction", "1 dit corrigé"])
+        self.assertEqual(bilan["repos"], ["3 à corriger", "1 dit corrigé"])  # il s'est arrêté sans les marquer : elles ne sont à personne
         self.assertEqual((bilan["ci_en_correction"][1], bilan["ci_en_echec"][0], bilan["ci_repasse"][1]), ("3 en correction", "4 à corriger", "1 en correction"))
         etape = {k: x["etapes"][0].removeprefix("CI") for k, x in self.vu["etats"].items()}
         self.assertEqual((etape["ci_en_correction"], etape["ci_en_echec"], etape["repos"]), ("En correction", "En échec", "Réussie"))

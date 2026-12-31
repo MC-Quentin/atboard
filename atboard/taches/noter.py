@@ -4,6 +4,7 @@
     atboard noter decision "<phrase>" [<genre> "<phrase>"]…
     atboard noter --regler R1 Q2                    ces points n'ont plus cours
     atboard noter --test <commande…>                lance ce test, et note son issue comme vérifiée
+    atboard demander "<question>"                   pose cette question au propriétaire, et la note
 
 La commande répond en une ligne : elle est relue à chaque tour de la conversation, comme tout ce qu'un agent lance."""
 
@@ -37,6 +38,26 @@ def _tester(commande, chemin, nom, par):
     return code
 
 
+def _qui(wt):
+    return (conversations.journal(wt["chemin"]) or [None])[0] or systeme.compte_connu(registre.reg_read(wt["nom"]).get("compte"))
+
+
+def cmd_demander(argv):
+    """Une demande dite telle, plutôt que devinée à la dernière phrase d'un message (pr/decider.py, `questions_de`). Rien ne s'y répond d'office :
+    l'agent finit son tour, la réponse vient dans la conversation."""
+    p = argparse.ArgumentParser(prog=commun.nommer("atboard demander"))
+    p.add_argument("question", help=f"une phrase, {fiche.TEXTE} caractères au plus")
+    p.add_argument("--tache")
+    a = p.parse_args(argv)
+    wt = trouver.task_here(a.tache)
+    try:
+        point = fiche.demander(wt["nom"], a.question, _qui(wt))
+    except ValueError as exc:
+        commun.die(str(exc))
+    print(f"{point['id']} demandé : la page le montre jusqu'à sa réponse, Discord aussi s'il est réglé. Finis ton tour : elle viendra dans la conversation ; le silence n'est pas un oui.")
+    return 0
+
+
 def cmd_noter(argv):
     p = argparse.ArgumentParser(prog=commun.nommer("\1"))
     p.add_argument("mots", nargs="*", metavar="genre phrase", help=f"genres : {', '.join(fiche.GENRES)}")
@@ -47,9 +68,9 @@ def cmd_noter(argv):
     if len(a.mots) % 2 or a.test == []:
         p.error('un genre puis sa phrase : noter decision "…" ; un test : noter --test <commande>')
     wt = trouver.task_here(a.tache)
-    nom, chemin = wt["nom"], wt["chemin"]
-    par = (conversations.journal(chemin) or [None])[0] or systeme.compte_connu(registre.reg_read(nom).get("compte"))
+    nom, chemin, par = wt["nom"], wt["chemin"], _qui(wt)
     faits = []
+    fiche.repondues(nom, conversations.derniere_parole(chemin))
     try:
         for genre, phrase in zip(a.mots[::2], a.mots[1::2], strict=True):
             faits.append(f"{fiche.ajouter(nom, ACCENTS.get(genre, genre), phrase, par)['id']} noté")

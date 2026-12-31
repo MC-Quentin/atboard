@@ -155,10 +155,9 @@ def _chemins(texte):
     return tuple(dict.fromkeys(c.rstrip(".") for c in trouves))[:CITES]
 
 
-def _prs(blocs):
-    """Les PR qu'une phrase dit en brouillon ou pas encore fusionnées. Un état va à la PR nommée juste avant lui, sinon à la suivante ; une PR
-    qu'une phrase dit aussi fusionnée n'en est pas : elle raconte."""
-    out = {}
+def etats_dits(blocs):
+    """(numéro, ses états, la phrase), pour chaque phrase qui dit où en est une PR. Un état va à la PR nommée juste avant lui, sinon à la
+    suivante."""
     for bloc in blocs:
         for phrase in re.split(r"(?<=[.;!?])\s+", bloc) if "#" in bloc else ():
             phrase = phrase[:PHRASE_MAX]
@@ -166,9 +165,15 @@ def _prs(blocs):
             for m in ETAT_PR.finditer(plier(phrase)) if nommees else ():
                 avant = [n for ou, n in nommees if ou < m.start()]
                 dits.setdefault(avant[-1] if avant else nommees[0][1], []).append(m.lastgroup)
-            for numero, etats in dits.items():
-                if "faite" not in etats:
-                    out.setdefault(numero, (numero, etats[0], commun.court(_affichee(phrase), 160)))
+            yield from ((numero, etats, phrase) for numero, etats in dits.items())
+
+
+def _prs(blocs):
+    """Les PR qu'une phrase dit en brouillon ou pas encore fusionnées. Une PR qu'elle dit aussi fusionnée n'en est pas : elle raconte."""
+    out = {}
+    for numero, etats, phrase in etats_dits(blocs):
+        if "faite" not in etats:
+            out.setdefault(numero, (numero, etats[0], commun.court(_affichee(phrase), 160)))
     return tuple(out.values())
 
 

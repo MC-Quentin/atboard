@@ -1,13 +1,15 @@
-// La mémoire du projet : ses notes, telles qu'elles sont sur la branche principale (atboard/memoire/). En lecture seule. Le texte d'une note
-// ne vaut rien de plus que du texte : tout passe par `esc` ou par `md`, et un lien ne mène qu'où le service l'a résolu.
+// La mémoire du projet : ses notes, telles qu'elles sont sur la branche principale (atboard/memoire/). Ici, les lire ; ce qui les change est
+// dans notes.js. Le texte d'une note ne vaut rien de plus que du texte : tout passe par `esc` ou par `md`, et un lien ne mène qu'où le
+// service l'a résolu.
 import { $, busy, esc, fail, num, toast } from './base.js';
 import { branchByName, proprio } from './branches.js';
 import { D } from './etat.js';
 import { openSheet } from './fiche.js';
 import { ICON } from './icones.js';
 import { md } from './markdown.js';
+import { ECRITS, bouton, commence, decisionsHtml, epingleHtml, epingleesHtml } from './notes.js';
 import { attendre, ouvrirReglages } from './parametres.js';
-import { BRANCHE, PROJET } from './reglages.js';
+import { BRANCHE, PROJET, TOUJOURS_PR } from './reglages.js';
 import { api, post } from './reseau.js';
 import { dayMonth, fullDate, parseSubj, plural, rel, titleOf } from './textes.js';
 
@@ -15,29 +17,32 @@ const ETATS = { actif: ['Actives', 'active'], termine: ['Terminées', 'terminée
 const GESTE = { ajoute: ['ok', 'nouvelle'], change: ['acc', 'changée'], retire: ['wait', 'retirée'] };
 const DEPLIEES = 40; // au-delà, les dossiers s'ouvrent au toucher
 const PAUSE = 250; // ms après la dernière lettre avant de chercher
-let I = null, P = null, C = null; // les notes ; ce que proposent les tâches ; la proposition ouverte
-let onglet = 'notes', filtre = '', demande = '', trouve = null, frappe = null, enDiff = true;
+export let I = null, P = null; // les notes ; ce que proposent les tâches
+let onglet = 'notes', filtre = '', demande = '', trouve = null, frappe = null;
 let ici = null, pile = [], haut = 0, tour = 0; // la vue ouverte, celles d'avant ; où en était la liste ; la dernière chose demandée
 const plis = new Map(); // les dossiers ouverts ou fermés à la main
 
-const vue = () => ($('#sheet-root').hidden ? null : $('#memoire-vue'));
-const lire = async (route) => (await api(`memoire/${route}`).catch(() => null)) || { ok: false, body: {} };
-const raison = (r) => r.body.erreur || 'service injoignable';
-const noteDe = (chemin) => (I && I.notes.find((n) => n.chemin === chemin)) || { chemin, titre: chemin };
+export const vue = () => ($('#sheet-root').hidden ? null : $('#memoire-vue'));
+export const tourner = () => ++tour; // ce qui a été demandé avant n'a plus à s'afficher
+export const encore = (n) => n === tour && !!vue();
+export const lire = async (route) => (await api(`memoire/${route}`).catch(() => null)) || { ok: false, body: {} };
+export const raison = (r) => r.body.erreur || 'service injoignable';
+export const noteDe = (chemin) => (I && I.notes.find((n) => n.chemin === chemin)) || { chemin, titre: chemin };
 const dossierDe = (chemin) => chemin.split('/').slice(0, -1).join(' / ');
 const github = (chemin, commit) => (D && D.depot ? `${D.depot}/blob/${commit}/${chemin.split('/').map(encodeURIComponent).join('/')}` : '');
-const dehors = (href, libelle, classe = '') => `<a${classe ? ` class="${classe}"` : ''} href="${esc(href)}" target="_blank" rel="noopener">${libelle}</a>`;
-const versNote = (chemin, libelle, classe = '') => `<a${classe ? ` class="${classe}"` : ''} href="#" data-memoire="ouvrir" data-chemin="${esc(chemin)}">${libelle}</a>`;
+export const dehors = (href, libelle, classe = '') => `<a${classe ? ` class="${classe}"` : ''} href="${esc(href)}" target="_blank" rel="noopener">${libelle}</a>`;
+export const versNote = (chemin, libelle, classe = '', geste = 'ouvrir') => `<a${classe ? ` class="${classe}"` : ''} href="#" data-memoire="${geste}" data-chemin="${esc(chemin)}">${libelle}</a>`;
 
 // ── À vérifier ────────────────────────────────────────────────────────────────
 
 // Le service relève ce que les notes disent des PR ; la page sait lesquelles sont fusionnées.
-const aVerifier = () => [...I.avis, ...I.prs.filter((x) => D && D.fusions && D.fusions[x.numero]).map((x) => ({ ...x, genre: 'pr' }))];
+const aVerifier = () => (I ? [...I.avis, ...I.prs.filter((x) => D && D.fusions && D.fusions[x.numero]).map((x) => ({ ...x, genre: 'pr' }))] : []);
 const DITS = {
   chemin: (x) => `<code>${esc(x.quoi)}</code> est cité, et n'est plus dans ${esc(BRANCHE)}`,
   note: (x) => `<code>${esc(x.quoi)}</code> mène à une note absente`,
   fichier: (x) => `<code>${esc(x.quoi)}</code> mène à un fichier absent`,
-  pr: (x) => `La PR #${num(x.numero)} y est dite ${x.dit === 'brouillon' ? 'en brouillon' : 'ouverte'} ; GitHub la donne fusionnée<small>« ${esc(x.phrase)} »</small>`
+  pr: (x) => `La PR #${num(x.numero)} y est dite ${x.dit === 'brouillon' ? 'en brouillon' : 'ouverte'} ; GitHub la donne fusionnée<small>« ${esc(x.phrase)} »</small>${x.sur && !TOUJOURS_PR ? bouton('corriger', 'Voir la correction', { chemin: x.chemin }) : ''}`,
+  refus: (x) => `La version que tu avais refusée, proposée par « ${esc(x.quoi)} », est arrivée dans ${esc(BRANCHE)}${bouton('garderQuandMeme', 'La garder', { chemin: x.chemin, apres: x.apres })}`
 };
 const avisHtml = (liste) => `<ul class="mem-avis">${liste.map((x) => `<li>${DITS[x.genre](x)}</li>`).join('')}</ul>`;
 
@@ -102,7 +107,7 @@ function notesHtml() {
   if (!I.notes.length) return `<p class="note">Aucune note Markdown ${I.dossiers.length ? `dans ${esc(I.dossiers.join(', '))}` : 'dans un dossier habituel (memory, docs, notes…)'}, sur ${esc(BRANCHE)}.</p>
     <div class="actions"><button class="btn" data-memoire="regler">Choisir les dossiers</button></div>`;
   const n = (etat) => I.notes.filter((x) => x.statut === etat).length;
-  return `<div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+  return `${epingleesHtml()}<div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
       <input id="mem-q" type="search" placeholder="Titre, description, contenu" autocomplete="off" enterkeyhint="search" aria-label="Rechercher dans les notes" value="${esc(demande)}"></div>
     <div class="seg" role="group" aria-label="État des notes"><button aria-pressed="${!filtre}" data-memoire="filtre" data-etat="">Toutes</button>${Object.entries(ETATS).map(([etat, [nom]]) =>
     `<button aria-pressed="${filtre === etat}" data-memoire="filtre" data-etat="${etat}"${n(etat) ? '' : ' disabled'}>${nom}<small>${n(etat)}</small></button>`).join('')}</div>
@@ -111,14 +116,14 @@ function notesHtml() {
 
 // ── Ce que proposent les tâches ───────────────────────────────────────────────
 
-const nomDeTache = (x) => { const b = branchByName(x.branche); return b ? titleOf(b) : x.tache; };
+export const nomDeTache = (x) => { const b = branchByName(x.branche); return b ? titleOf(b) : x.tache; };
 const proposition = (tache, n, titre) => `<li><button data-memoire="comparer" data-tache="${esc(tache)}" data-chemin="${esc(n.chemin)}"><b>${esc(titre)}</b><small>${esc(n.chemin)}</small>
-  <span class="chips"><span class="chip ${GESTE[n.geste][0]}">${GESTE[n.geste][1]}</span>${n.main_aussi ? `<span class="chip wait">changée aussi sur ${esc(BRANCHE)}</span>` : ''}</span></button></li>`;
+  <span class="chips"><span class="chip ${GESTE[n.geste][0]}">${GESTE[n.geste][1]}</span>${n.refusee ? '<span class="chip">refusée</span>' : ''}${n.main_aussi ? `<span class="chip wait">changée aussi sur ${esc(BRANCHE)}</span>` : ''}</span></button></li>`;
 
 function tachesHtml() {
   if (!P) return attendre('Lecture des branches');
-  return `<p class="note">Ce que la branche de chaque tâche ajoute ou change, une fois enregistré dans un commit.</p>${P.taches.map((x) =>
-    `<section class="bloc"><h4>${esc(nomDeTache(x))}</h4><ul class="mem-notes">${x.notes.map((n) => proposition(x.tache, n, n.titre)).join('')}</ul></section>`).join('') || '<p class="empty">Aucune tâche ne change la mémoire</p>'}`;
+  return `<p class="note">Ce que la branche de chaque tâche ajoute ou change, une fois enregistré dans un commit. ${TOUJOURS_PR ? 'Ce projet passe toujours par une PR : c\'est elle qui l\'amène.' : 'Accepte ou refuse, note par note.'}</p>${P.taches.map((x) =>
+    `<section class="bloc"><h4>${esc(nomDeTache(x))}</h4><ul class="mem-notes">${x.notes.map((n) => proposition(x.tache, n, n.titre)).join('')}</ul></section>`).join('') || '<p class="empty">Aucune tâche ne change la mémoire</p>'}${decisionsHtml()}`;
 }
 
 // ── L'accueil ─────────────────────────────────────────────────────────────────
@@ -127,7 +132,7 @@ const ONGLETS = { notes: ['Notes', notesHtml], verifier: ['À vérifier', verifi
 
 function dessinerOnglets() {
   if (!vue() || ici !== accueil) return;
-  const n = { verifier: I && aVerifier().length, taches: P && P.taches.length };
+  const n = { verifier: I && aVerifier().length, taches: P && P.taches.filter((x) => x.notes.some((y) => !y.refusee)).length + P.finies.length };
   $('#sheet-tabs').innerHTML = I ? `<div class="seg" role="group" aria-label="Mémoire">${Object.entries(ONGLETS).map(([k, [nom]]) =>
     `<button aria-pressed="${k === onglet}" data-memoire="onglet" data-onglet-memoire="${k}">${nom}${n[k] ? `<small>${n[k]}</small>` : ''}</button>`).join('')}</div>` : '';
 }
@@ -158,7 +163,7 @@ async function chercher() {
   return dessinerListe();
 }
 
-async function charger() { // à chaque ouverture : la branche principale a pu avancer. Ce qu'on savait reste montré en attendant
+export async function charger() { // à chaque ouverture : la branche principale a pu avancer. Ce qu'on savait reste montré en attendant
   const avant = I, r = await lire('index');
   if (r.ok) I = r.body;
   else if (vue() && ici === accueil) {
@@ -166,14 +171,14 @@ async function charger() { // à chaque ouverture : la branche principale a pu a
     vue().innerHTML = `<p class="empty">La mémoire ne se lit pas : ${esc(raison(r))}</p><div class="actions"><button class="btn sec" data-memoire="accueil">Réessayer</button></div>`;
   }
   if (!r.ok) return undefined;
-  if (avant && avant.commit === I.commit && String(avant.dossiers) === String(I.dossiers)) dessinerOnglets(); else redessiner();
+  if (avant && JSON.stringify(avant) === JSON.stringify(I)) dessinerOnglets(); else redessiner();
   const p = await lire('propositions');
   if (p.ok) P = p.body;
-  else P ||= { taches: [] };
+  else P ||= { taches: [], finies: [], lieux: [] };
   return onglet === 'taches' ? redessiner() : dessinerOnglets();
 }
 
-function ouvrirVue(tete, corps) {
+export function ouvrirVue(tete, corps) {
   openSheet(tete, `<div id="memoire-vue">${corps}</div>`);
   $('.sheet').classList.add('large'); // la même hauteur d'une note à l'autre
 }
@@ -187,7 +192,7 @@ function accueil() {
 // ── Une note ──────────────────────────────────────────────────────────────────
 
 // Un lien d'une note : vers une autre note, un fichier du dépôt (sur GitHub), un site. Ce qui n'a pas été résolu reste du texte.
-const relierPar = (liens, commit) => (cible, libelle) => {
+export const relierPar = (liens, commit) => (cible, libelle) => {
   if (/^https?:\/\//i.test(cible)) return dehors(cible, libelle);
   const x = Object.hasOwn(liens, cible) ? liens[cible] : null;
   if (!x) return '';
@@ -196,12 +201,12 @@ const relierPar = (liens, commit) => (cible, libelle) => {
   if (x.genre === 'fichier') return lien ? dehors(lien, libelle) : `<span>${libelle}</span>`;
   return x.genre === 'dehors' ? '' : `<span class="mem-absent" title="À vérifier : absent de ${esc(BRANCHE)}">${libelle}</span>`;
 };
-const TROP = '<p class="note">Cette note est trop longue pour s\'ouvrir ici.</p>';
-const pied = (lien) => { $('#sheet-foot').innerHTML = `<div class="actions"><button class="btn sec" data-memoire="retour">${ICON.retour}Retour</button>${lien ? dehors(lien, `GitHub ${ICON.ext}`, 'btn sec') : ''}</div>`; };
+export const TROP = '<p class="note">Cette note est trop longue pour s\'ouvrir ici.</p>';
+export const pied = (...boutons) => { $('#sheet-foot').innerHTML = `<div class="actions"><button class="btn sec" data-memoire="retour">${ICON.retour}Retour</button>${boutons.join('')}</div>`; };
 
-function commitHtml(c) {
+export function commitHtml(c, suite = '') {
   const texte = `<b>${esc(parseSubj(c.sujet).text)}</b><small>${esc([dayMonth(c.date), c.auteur, c.sha.slice(0, 7)].join(' · '))}</small>`;
-  return `<li>${D && D.depot ? dehors(`${D.depot}/commit/${encodeURIComponent(c.sha)}`, texte) : texte}</li>`;
+  return `<li>${D && D.depot ? dehors(`${D.depot}/commit/${encodeURIComponent(c.sha)}`, texte) : texte}${suite}</li>`;
 }
 
 function noteOuverte(n) {
@@ -209,51 +214,25 @@ function noteOuverte(n) {
   const quand = [n.modifiee ? `Datée du ${dayMonth(n.modifiee)}` : '', n.date ? `dernier commit : ${fullDate(n.date)}` : ''].filter(Boolean).join(' · ');
   const chips = [n.genre ? `<span class="chip">${esc(n.genre)}</span>` : '', n.statut_dit ? `<span class="chip${n.statut === 'actif' ? ' ok' : ''}">${esc(n.statut_dit)}</span>` : ''].join('');
   return `${chips ? `<div class="chips">${chips}</div>` : ''}<p class="note">${esc(quand)}</p>
+    <div class="actions mem-gestes">${epingleHtml(n.chemin)}${n.lue ? bouton('origine', 'Origine', { chemin: n.chemin }) : ''}</div>
     ${avis.length ? `<section class="mem-doute"><b>À vérifier</b>${avisHtml(avis)}</section>` : ''}
     ${n.lue ? `<div class="md mem-texte">${md(n.texte, relierPar(n.liens, n.commit)) || '<p class="empty">Note vide</p>'}</div>` : TROP}
     ${taches.length ? `<section class="bloc"><h4>Des tâches la changent</h4><ul class="mem-notes">${taches.join('')}</ul></section>` : ''}
     ${n.citee_par.length ? `<section class="bloc"><h4>Citée par<small>${n.citee_par.length}</small></h4><ul class="mem-citee">${n.citee_par.map((c) => `<li>${versNote(c, esc(noteDe(c).titre))}</li>`).join('')}</ul></section>` : ''}
-    ${n.histoire.length ? `<section class="bloc"><h4>Historique</h4><ul class="mem-histoire">${n.histoire.map(commitHtml).join('')}</ul></section>` : ''}<div class="fullsha">${esc(n.chemin)}</div>`;
+    ${n.histoire.length ? `<section class="bloc"><h4>Historique</h4><ul class="mem-histoire">${n.histoire.map((c) => commitHtml(c)).join('')}</ul></section>` : ''}<div class="fullsha">${esc(n.chemin)}</div>`;
 }
 
-async function montrerNote(chemin) {
-  const n = ++tour, tete = (titre) => `<div class="kicker">${esc(dossierDe(chemin))}</div><h3 id="sheet-title">${esc(titre)}</h3>`;
+export async function montrerNote(chemin) {
+  const n = tourner(), tete = (titre) => `<div class="kicker">${esc(dossierDe(chemin))}</div><h3 id="sheet-title">${esc(titre)}</h3>`;
   ouvrirVue(tete(noteDe(chemin).titre), attendre('Lecture de la note'));
-  pied('');
-  const r = await lire(`note?chemin=${encodeURIComponent(chemin)}`);
-  if (n !== tour || !vue()) return;
+  pied();
+  const [r] = await Promise.all([lire(`note?chemin=${encodeURIComponent(chemin)}`), I ? null : charger()]); // sans la liste : ouverte depuis une tâche finie
+  if (!encore(n)) return;
   if (!r.ok) { vue().innerHTML = '<p class="empty">Cette note ne se lit pas</p>'; fail(r.status === 404 ? `Cette note n'est plus dans ${BRANCHE}` : raison(r)); return; }
   $('#sheet-head').innerHTML = tete(r.body.titre);
   vue().innerHTML = noteOuverte(r.body);
-  pied(github(chemin, r.body.commit));
-}
-
-// ── Une proposition, à côté de la note d'aujourd'hui ──────────────────────────
-
-function ligneHtml([signe, texte]) {
-  if (signe === '@') return '<hr>';
-  const balise = { '+': 'ins', '-': 'del' }[signe] || 'span';
-  return `<${balise}>${esc(texte) || ' '}</${balise}>`;
-}
-
-function dessinerProposition() {
-  const diff = C.geste === 'change' && C.lue && C.lignes.length > 0, dit = { ajoute: `Cette note n'est pas encore dans ${BRANCHE}.`, change: 'En vert, ce que la tâche ajoute ; en rouge, ce qu\'elle retire.', retire: 'La tâche retire cette note. La voici telle qu\'elle est aujourd\'hui.' }[C.geste];
-  $('#sheet-tabs').innerHTML = diff ? `<div class="seg" role="group" aria-label="Affichage"><button aria-pressed="${enDiff}" data-memoire="affichage" data-diff="1">Changements</button><button aria-pressed="${!enDiff}" data-memoire="affichage" data-diff="">Note entière</button></div>` : '';
-  vue().innerHTML = `${diff && !enDiff ? '' : `<p class="note">${esc(dit)}</p>`}${C.main_aussi ? `<p class="mem-doute">${esc(BRANCHE)} a changé cette note depuis : à vérifier avant de fusionner.</p>` : ''}
-    ${!C.lue ? TROP : diff && enDiff ? `<div class="mem-diff">${C.lignes.map(ligneHtml).join('')}</div>` : `<div class="md mem-texte">${md(C.texte, relierPar(C.liens, C.commit))}</div>`}<div class="fullsha">${esc(C.chemin)}</div>`;
-}
-
-async function montrerProposition(tache, chemin) {
-  const n = ++tour, x = P && P.taches.find((t) => t.tache === tache), tete = (titre) => `<div class="kicker">${esc(x ? nomDeTache(x) : tache)}</div><h3 id="sheet-title">${esc(titre)}</h3>`;
-  ouvrirVue(tete(noteDe(chemin).titre), attendre('Comparaison'));
-  pied('');
-  const r = await lire(`proposition?tache=${encodeURIComponent(tache)}&chemin=${encodeURIComponent(chemin)}`);
-  if (n !== tour || !vue()) return;
-  if (!r.ok) { vue().innerHTML = '<p class="empty">Rien à comparer</p>'; fail(r.status === 404 ? 'Cette tâche ne change plus cette note' : raison(r)); return; }
-  C = r.body;
-  enDiff = true;
-  $('#sheet-head').innerHTML = tete(C.titre);
-  dessinerProposition();
+  const lien = github(chemin, r.body.commit);
+  pied(lien ? dehors(lien, `GitHub ${ICON.ext}`, 'btn sec') : '', r.body.lue && !TOUJOURS_PR ? `<button class="btn" data-memoire="modifier" data-chemin="${esc(chemin)}">${ICON.crayon}${commence(chemin) ? 'Reprendre ton texte' : 'Modifier'}</button>` : '');
 }
 
 // ── Les dossiers, dans « Réglages », « Projets » ──────────────────────────────
@@ -290,12 +269,16 @@ function garderDossiers(btn) {
 
 // ── Les gestes ────────────────────────────────────────────────────────────────
 
-function aller(suivante) { // « Retour » ramène d'où l'on vient, la liste là où elle était
+export function aller(suivante, avant = accueil) { // « Retour » ramène d'où l'on vient, la liste là où elle était ; `avant` : quand on ne vient pas d'ici
   if (ici === accueil && vue()) haut = $('#sheet-body').scrollTop;
-  if (ici && vue()) pile.push(ici); else pile = [accueil];
+  if (ici && vue()) pile.push(ici); else pile = [avant];
   ici = suivante;
   return ici();
 }
+
+export const retour = () => { ici = pile.pop() || accueil; tour++; return ici(); };
+export const refaire = () => (ici === accueil ? redessiner() : ici()); // la même vue, avec ce qui est vrai maintenant
+export const arriver = (suivante) => { pile = []; ici = null; return aller(suivante); }; // « Retour » y mène à l'accueil
 
 const GESTES = {
   accueil: () => {
@@ -305,16 +288,14 @@ const GESTES = {
     accueil();
     return charger();
   },
-  retour: () => { ici = pile.pop() || accueil; tour++; return ici(); },
+  retour,
   onglet: (el) => { onglet = el.dataset.ongletMemoire; dessiner(); $('#sheet-body').scrollTop = 0; $('#sheet-tabs [aria-pressed="true"]')?.focus(); },
   filtre: (el) => { filtre = el.dataset.etat; dessiner(); $(`[data-memoire="filtre"][data-etat="${filtre}"]`)?.focus({ preventScroll: true }); },
   ouvrir: (el) => { const { chemin } = el.dataset; return aller(() => montrerNote(chemin)); },
-  comparer: (el) => { const { tache, chemin } = el.dataset; return aller(() => montrerProposition(tache, chemin)); },
-  affichage: (el) => { enDiff = !!el.dataset.diff; dessinerProposition(); $('#sheet-tabs [aria-pressed="true"]')?.focus(); },
   garder: garderDossiers, rendre: (btn) => envoyerDossiers(btn, null),
   regler: () => ouvrirReglages('projets')
 };
-export const gererMemoire = (el) => GESTES[el.dataset.memoire](el);
+export const gererMemoire = (el) => (GESTES[el.dataset.memoire] || ECRITS[el.dataset.memoire])(el);
 
 document.addEventListener('input', (e) => {
   if (e.target.id !== 'mem-q') return;

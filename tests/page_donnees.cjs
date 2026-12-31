@@ -52,9 +52,12 @@ const CAPTURES = () => [
   { nom: 'Fichier prêt', appareil: 'telephone', theme: 'sombre', serie: 3, avant: null, etats: [vue('c', 1797698700, 3, 'Liste plus aérée')] },
   { nom: 'Liste, ordinateur', appareil: 'ordinateur', theme: 'clair', serie: 3, avant: vue('d', 1797690600, 0, '', 1280, 800), etats: [vue('e', 1797698700, 3, 'Liste plus aérée', 1280, 800)] }
 ];
+// Ce que le service dit d'une PR à la CI verte, que personne n'a relue ni essayée (atboard/pr/controles.py).
+const controle = exports.controle = (cle, nom, etat, dit, reserve) => ({ cle, nom, etat, dit, ...(reserve && { reserve }) });
+const VERIFICATIONS = () => [controle('ci', 'CI', 'reussi', 'réussie sur cette version'), controle('relecture', 'Relecture', 'non_fait', "personne ne l'a relue", 'pas relue'), controle('essai', 'Ton essai', 'non_fait', 'aucun essai noté', 'pas essayée')];
 const pr = (numero, titre, description, tete, plus = {}) => ({ numero, titre, description, url: `${GITHUB}/pull/${numero}`, etat: 'OPEN', brouillon: false, base: 'main', tete, auteur: 'exemple', fork: false, ci: 'ok',
   controles: [{ nom: 'Vérifications', etat: 'ok' }, { nom: 'Tests et construction', etat: 'ok' }], echecs: [], conflit: false, risque: 'moyen', exige: { rendu: true, accord: false, hors: [], installe: false, site: true, invisible: null, ecartee: null }, apercu_ouvert: false,
-  relecture: null, relecture_demande: null, ajouts: 120, retraits: 34, fichiers: 6, ...plus });
+  relecture: null, relecture_demande: null, verifications: VERIFICATIONS(), ajouts: 120, retraits: 34, fichiers: 6, ...plus });
 // Ce que le service juge d'une branche (atboard/pr/regles.py, atboard/pr/decider.py) : à refaire quand un scénario en change l'état.
 const jugee = exports.jugee = (b) => {
   const c = b.tache && b.tache.conversation, travaille = !!(b.tache && b.tache.session && c && (c.etat === 'travaille' || c.detail));
@@ -110,6 +113,8 @@ exports.comptes = () => {
     resume: 'Trois points à reprendre.', bloquantes: 0, importantes: 3, mineures: 1, resolues: [], remarques: [
       remarque('R1', 'important', 21, "L'ordre saute si la liste se recharge", false, true), remarque('R2', 'important', 22, 'Le second clic ignore les lignes épinglées', false, true),
       remarque('R3', 'important', 23, 'Le tri reste actif sur une liste vide', true, false), remarque('R4', 'mineur', 24, 'Un libellé dit encore « ordre »', false, false)] } });
+  b.pr.verifications = [controle('ci', 'CI', 'reussi', 'réussie sur cette version'), controle('relecture', 'Relecture', 'a_refaire', "faite sur une version d'avant, le code a changé depuis", "relue sur une version d'avant"),
+    controle('corrections', 'Corrections', 'non_fait', "3 remarques à corriger ; 1 de plus : l'agent les dit corrigées", '3 remarques à corriger'), controle('verification', 'Corrections relues', 'non_fait', "personne n'a relu ces corrections", 'corrections pas relues'), controle('essai', 'Ton essai', 'non_fait', 'aucun essai noté', 'pas essayée')];
   Object.assign(b.tache, { cree: 1797688780, session: true, conversation: { etat: 'travaille', joignable: true, question: null, extrait: null, compte: 'second', modele: OPUS, effort: 'medium', detail: null },
     jetons: conso(6270000, 5900000, 310000, 60000, [25, 50, 25], 4.736, { debut: 1797688780, conversations: 1, lignes: [ligne('second', OPUS, 6270000, 4.736)] }) });
   delete b.tache.activite;

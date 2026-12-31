@@ -3,8 +3,9 @@
 
 from atboard import conversations
 from atboard.captures import images
+from atboard.contexte import constats
 from atboard.jetons import releve
-from atboard.pr import regles, validation
+from atboard.pr import decider, regles, validation
 from atboard.relecture import points
 from atboard.seuils import regle
 from atboard.socle import commun, connecteurs, depot, reglages, systeme
@@ -19,7 +20,9 @@ def _validee(pr):
     return None if not validee else pr["headRefOid"] if pr["headRefOid"] in validation.couvertes(validee) else validee["sha"]
 
 
-def pr_summary(pr):
+def pr_summary(pr, tache=None):
+    """Sa PR, telle que la montre la carte. `verifications` : la liste des contrôles, chacun avec son état (pr/controles.py), ceux de la fiche de sa
+    `tache` compris ; `controles` : les étapes de sa CI."""
     ouverte = pr["state"] == "OPEN"  # close, elle n'attend plus aucun contrôle
     notes = (commun.lire_json(reglages.SUIVI).get(str(pr["number"])) or {}).get("echecs") or [] if ouverte else []
     return {
@@ -30,7 +33,7 @@ def pr_summary(pr):
         "auteur": (pr.get("author") or {}).get("login"), "maj": pr.get("updatedAt"), "fusion": pr.get("mergedAt"),
         "ajouts": pr.get("additions"), "retraits": pr.get("deletions"), "fichiers": pr.get("changedFiles"),
         "echecs": regles.failed_checks(pr) if ouverte else [], "echecs_passes": regles.echecs_passes(pr, notes), "conflit": ouverte and pr.get("mergeable") == "CONFLICTING",
-        "validee": _validee(pr) if ouverte and not pr["isDraft"] else None,
+        "validee": _validee(pr) if ouverte and not pr["isDraft"] else None, "verifications": constats.controles(pr, tache) if ouverte else [],
     }  # fmt: skip
 
 
@@ -39,7 +42,7 @@ def conversation_of(name, path, session, veille=None):
     contenu ne va pas au journal du service. `veille` : quand l'outil a fermé sa session de lui-même."""
     try:
         found = conversations.situation(path, session, veille)
-        return found and {**found, "joignable": bool(conversations.joignable(name))}
+        return found and {**decider.avec_sa_demande(name, found), "joignable": bool(conversations.joignable(name))}
     except Exception as exc:  # noqa: BLE001
         commun.dire(f"conversation de {name} : {type(exc).__name__}")
         return None

@@ -104,7 +104,7 @@ def build_data():
     for name, entry in refs.items():
         local, distant = entry.get("local"), entry.get("distant")
         pr = by_branch.get(name)
-        summary = cartes.pr_summary(pr) if pr else None
+        summary = cartes.pr_summary(pr, (wts.get(name) or {}).get("nom")) if pr else None
         head = distant or local
         pushed = distant
         local_ahead = stale = False
@@ -124,7 +124,7 @@ def build_data():
                     summary.update(conflit=True, conflits=siens[:20])
             else:  # introuvable pour l'instant : jamais l'ancien commit sous la CI et la relecture du nouveau
                 stale = True
-                summary.update(ci="attente", relecture=None, apercu_ouvert=False, tete=None)
+                summary.update(ci="attente", relecture=None, verifications=[], apercu_ouvert=False, tete=None)
             summary["fusionnable"] = bool(oid) and regles.fusionnable(pr, summary["risque"])
             cartes.tenir_corrections(summary, wts.get(name))
         elif local_ahead and prs is not None:  # GitHub muet : il y a peut-être une PR, on garde ce qui est poussé
@@ -268,9 +268,10 @@ def dire_livraison(donnees, prs, main_sha):
         if vu:
             elements = vu["elements"][::-1]  # le plus récent d'abord
             donnees["livraison"] = {"attente": len(elements) if vu["connu"] else None, "prs": sum(bool(e["numero"]) for e in elements), "titres": nouveaute.titres([e["titre"] or e["sujets"][-1] for e in elements]),
-                                    "production": [f"{x['composant']} {x['version']}".strip() for x in vu["production"]]}  # fmt: skip
+                                    "production": [f"{x['composant']} {x['version']}".strip() for x in vu["production"]],
+                                    "tourne": [{k: x[k] for k in ("composant", "version", "date", "doute") if x.get(k)} for x in vu["production"]]}  # fmt: skip
             if op := operations.courante(ops):
-                donnees["livraison"]["operation"] = {"id": op["id"], "etat": operations.etat_vu(op, demandent)}
+                donnees["livraison"]["operation"] = {"id": op["id"], "etat": operations.etat_vu(op, demandent), "reserves": op.get("reserves") or []}
         for b in donnees["branches"]:
             if b["type"] == "livraison":
                 b["livraison"] = contenu.de_branche(b["tete"], main_sha, vu, donnees.get("livraisons"))

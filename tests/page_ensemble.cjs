@@ -10,8 +10,8 @@ const AUTRES = {
   'contexte/finies': { finies: [{ nom: 'vieille', titre: 'une livraison rangée', t: T, pr: null }] },
   'contexte/fiche/vieille': { ...fiche, tache: 'vieille', fin: { titre: 'une livraison rangée', t: T, pr: null } },
   'contexte/echanges/vieille': { messages: [{ id: 'm1', qui: 'agent', t: T, texte: 'Livrée.', compte: 'principal', actions: 0 }], tronque: false },
-  'memoire/index': { commit: 'f'.repeat(40), dossiers: ['docs'], coupe: false, notes: [NOTE], avis: [], prs: [] },
-  'memoire/propositions': { taches: [] }
+  'memoire/index': { commit: 'f'.repeat(40), dossiers: ['docs'], coupe: false, notes: [NOTE], epingles: [], avis: [], prs: [] },
+  'memoire/propositions': { taches: [], finies: [], lieux: [] }
 };
 const repondre = (url, opts) => {
   const route = (url.split('/__versions/')[1] || url).split('?')[0];

@@ -5,6 +5,16 @@ l'étiquette `vX.Y.Z` que pose la publication d'une version ; le fichier `VERSIO
 
 ## À venir
 
+- **La page s'ouvre sur ce qui t'attend.** L'accueil répond à cinq questions : ta décision, ce qui est en cours, ce que tu peux essayer, ce qui est
+  prêt à livrer, ce qui tourne en production ; toucher une ligne mène au geste. Les comptes et la machine sont juste dessous, et une tâche finie
+  ne traîne plus dans « En cours ». Un rangement déjà choisi le reçoit en tête, et se change comme avant.
+- **Ce qui a été vérifié, et ce qui ne l'a pas été.** Chaque PR et chaque livraison a sa liste : CI, relecture, corrections, relecture de ces
+  corrections, ton essai. Chaque contrôle dit s'il est réussi, échoué, seulement déclaré par l'agent, pas fait, ou à refaire parce que le code a
+  changé. Une remarque que l'agent dit corrigée ne passe plus pour vérifiée. Rien ne bloque, tu décides en le sachant.
+- Un agent demande par une commande, `atboard demander "…"`, ou par son outil de question ; la dernière phrase de son message ne sert plus que de
+  repli. L'accord d'une livraison se lit dans son registre.
+- Discord dit qu'une livraison a réussi, échoué ou est revenue en arrière, et ajoute aux messages qui attendent ta décision ce que personne n'a
+  vérifié.
 - **Changer d'agent sans perdre les décisions.** Chaque tâche a une fiche de contexte, au bas de « Détails » : objectif, décisions, contraintes,
   problèmes, vérifications, reste à faire, questions, références. L'agent y note une phrase au passage (`atboard noter`), tu la corriges dans la
   page. Elle dit ce qui n'est que déclaré par un agent et ce qui est vérifié : un test lancé par l'outil, la CI, une relecture, toi. Qui prend
@@ -22,9 +32,15 @@ l'étiquette `vX.Y.Z` que pose la publication d'une version ; le fichier `VERSIO
 - La page ne reste plus bloquée sur « Chargement… » quand un de ses fichiers est refusé à l'ouverture : elle le redemande d'elle-même, trois fois
   au plus, puis le dit et propose « Réessayer ». Et le refus ne devrait plus arriver : les deux services gardent 512 connexions en attente, au
   lieu de 64 et de 5. L'écran de secours de nginx ne se garde plus dans le navigateur ; `./install.sh --nginx` pose cette ligne-là.
-- **La mémoire du projet se lit dans la page**, en lecture seule : ses notes Markdown telles qu'elles sont sur la branche principale, leur
+- **La mémoire du projet se tient à jour depuis la page**, avec ton accord : modifier une note, accepter ou refuser celles d'une tâche, garder les
+  décisions d'une tâche finie, corriger une PR dite ouverte et fusionnée depuis. La différence se montre toujours avant le commit. « Origine » dit
+  d'où vient un passage, et une note épinglée part avec le premier message des prochains agents. Rien à régler.
+- **La mémoire du projet se lit dans la page** : ses notes Markdown telles qu'elles sont sur la branche principale, leur
   recherche, leurs liens, leur historique, ce qui est à vérifier, et ce que chaque tâche propose d'y changer. Rien à régler : les dossiers qui
   portent un nom habituel (`docs`, `memory`, `notes`…) sont pris d'eux-mêmes, et se changent dans « Réglages », « Projets ».
+- **Voir ce que touche une PR avant de la valider ou de la fusionner** : une ligne sur sa carte et dans les deux fenêtres, puis le détail. Les
+  composants changés, ceux qui en dépendent et par quel chemin, les tests qui y passent, et d'un fichier, qui l'utilise. Les imports de Python,
+  JavaScript et TypeScript sont lus ; ce qui n'est que supposé, ou pas lu, se dit. Rien à régler.
 - Avec `[outil] automatique = true`, une version publiée s'installe en une minute environ, au lieu d'un quart d'heure, et tout de suite là où
   elle est publiée. Plusieurs installations d'une même machine se mettent à jour l'une après l'autre.
 - « Publier » attend aussi des tests qui n'ont pas encore commencé : juste après une fusion, avant que GitHub ait créé le moindre contrôle, `main`

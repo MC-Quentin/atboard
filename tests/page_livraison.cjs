@@ -9,7 +9,7 @@ exports.etat = (plus = {}) => ({ main: MAIN, marque: 'm1', connu: true, base: PR
     element(15, 'fix(notes): <b>le brouillon</b> ne se perd plus', 2, 'faible'), element(17, 'feat(compte): connexion par clé de sécurité', 1, 'eleve')], ...plus });
 
 exports.operation = (plus = {}) => ({ id: 'x-1', commit: 'd'.repeat(40), etat: 'accord', part: [{ numero: 12, titre: 'x' }, { numero: null, titre: '' }], tout: false, accord: null, cree: T, maj: 900, tache: null, dit: '', refus: false, reste: null,
-  prets: [], a_basculer: false, depassee: null, controles: [], composants: [{ nom: 'site', etat: 'accord', version: '', message: '', livre: null, retour: null, intacte: null, t: T }], ...plus });
+  prets: [], a_basculer: false, depassee: null, controles: [], verifications: [], composants: [{ nom: 'site', etat: 'accord', version: '', message: '', livre: null, retour: null, intacte: null, t: T }], ...plus });
 
 exports.BRANCHES = [['release/1.4.2', { etat: 'production', composants: ['site'], prs: [11, 13], autres: 0 }], ['release/1.5.0', { etat: 'preparee', composants: [], prs: [15], autres: 2 }], ['release/1.4.1', { etat: 'passee', composants: [], prs: [9], autres: 0 }]];
 
@@ -42,7 +42,8 @@ const etat = exports.etat(parcours === 'inconnu' ? { connu: false, partiel: fals
   : parcours === 'bascule' ? { suite: { module: true, bascule: true }, correctifs: [{ sha: 'e'.repeat(12), sujet: 'fix: urgence' }] }
     : parcours === 'branches' ? { branches: exports.BRANCHES }
     : parcours === 'divers' ? { partiel: false, pourquoi: 'diverge', operations: [exports.operation({ etat: 'preparation', depassee: 'la branche principale a avancé', dit: 'En route' })] }
-    : parcours === 'accord' ? { suite: { module: true, bascule: false, accord: true }, operation: { id: 'x-1', etat: 'accord' }, operations: [exports.operation({ prets: ['site'], a_basculer: true, controles: [{ nom: 'tests', ok: true, detail: '' }, { nom: 'taille', ok: false, detail: '+12 %' }] })] }
+    : parcours === 'accord' ? { suite: { module: true, bascule: false, accord: true }, operation: { id: 'x-1', etat: 'accord' }, operations: [exports.operation({ prets: ['site'], a_basculer: true, controles: [{ nom: 'tests', ok: true, detail: '' }, { nom: 'taille', ok: false, detail: '+12 %' }],
+      verifications: [projet.controle('note-0', 'tests', 'reussi', 'constaté par le projet'), projet.controle('note-1', 'taille', 'echoue', '+12 %', '« taille » en échec'), projet.controle('essai', 'Ton essai', 'non_fait', 'pas fait : #12', '1 PR sur 1 sans essai de ta part'), projet.controle('accord', 'Ton accord', 'non_fait', "elle l'attend")] })] }
     : parcours === 'suivi' ? { tache: { id: 'x-1', etat: 'partielle', reste: null }, operations: SUIVIES }
     : parcours === 'doute' ? { connu: false, partiel: false, pourquoi: 'contenu', elements: [], illisible: 'le registre des livraisons ne se lit pas (x.json)', production: [{ composant: 'site', version: '1.4', date: T, livre: null, doute: 'le projet dit 1.4 aaaaaaa, le registre d\'Atboard dit 1.5 <b>bbbbbbb</b>' }] }
     : parcours === 'composants' ? { production: [{ composant: 'site', version: '1.4.2', date: T, livre: PROD }, { composant: 'api', version: '1.4.2', date: T, livre: PROD }] } : {});

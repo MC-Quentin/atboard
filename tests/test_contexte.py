@@ -16,7 +16,7 @@ from atboard import conversations
 from atboard.contexte import archives, constats, fiche
 from atboard.conversations import copie, etat, transcription
 from atboard.moteurs import ecriture, faits
-from atboard.pr import github, validation
+from atboard.pr import decider, github, validation
 from atboard.socle import modules, reglages
 from atboard.taches import lancement, menage, noter, registre, terminer, worktrees
 from atboard.versions import contexte, echanges
@@ -214,6 +214,19 @@ class Noter(AvecTache):
         fiche.corriger("t", "D1", "On passe à PostgreSQL")
         self.assertIn("Le propriétaire a changé la fiche depuis ton dernier passage :\n- D1 : On passe à PostgreSQL", self.noter("reste", "La migration")[1])
         self.assertEqual(self.noter("reste", "Les sauvegardes")[1], "R2 noté.\n")
+
+    def test_demander_au_proprietaire_jusqu_a_sa_reponse(self):
+        self.parler("mis", ("un", "deux"))
+        code, dit = self.dire(noter.cmd_demander, "Rouge ou bleu", cwd=self.chemin)
+        self.assertEqual((code, dit.split(" : ")[0]), (0, "Q1 demandé"))
+        (question,) = decider.questions_de("t", {"etat": "attend", "question": None, "attentes": [], "dernier": 0})
+        self.assertEqual((question["texte"], question["clair"], question["livraison"]), ("Rouge ou bleu", False, False))
+        self.assertIn("Questions en attente :\n- Q1 Rouge ou bleu", self.noter()[1])
+        time.sleep(0.01)
+        self.parler("mis", ("un", "deux"), ("Rouge", "Merci"))
+        self.assertEqual(decider.questions_de("t", None), [])
+        self.assertNotIn("Q1", self.noter()[1])  # elle a sa réponse : personne n'a à la régler
+        self.assertEqual(self.dire(noter.cmd_demander, "?", cwd=self.chemin)[0], 2)
 
     def test_un_test_lance_par_la_commande_est_verifie(self):
         for code in (3, 0):

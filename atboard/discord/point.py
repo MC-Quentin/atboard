@@ -86,12 +86,12 @@ def ce_qui_attend(attend, maintenant):
     voulu = lambda genre: reglages.DISCORD["niveaux"][genre] != "jamais"  # noqa: E731
     if attend is None:
         return ["Ce qui t'attend n'a pas pu être relevé : ouvre la page."]
-    out = []
+    out, manque = [], lambda x: f" ; réserves : {', '.join(x['reserves'])}" if x.get("reserves") else ""
     for q in attend["questions"] if voulu("question") else ():
         quoi = {"question": "demande", "seuil": "arrêtée à son seuil de dépense", "livraison": "attend ton accord"}.get(q["genre"], "attend ton autorisation")
-        out.append(_avec_lien(f"**{q['titre']}** {quoi}, depuis {duree(maintenant - q['depuis'])} : {commun.court(' '.join(q['texte'].split()), 200) or 'à lire dans la conversation'}", q["lien"]))
+        out.append(_avec_lien(f"**{q['titre']}** {quoi}, depuis {duree(maintenant - q['depuis'])} : {commun.court(' '.join(q['texte'].split()), 200) or 'à lire dans la conversation'}{manque(q)}", q["lien"]))
     for p in attend["prs"] if voulu("decision") else ():
-        out.append(_avec_lien(f"#{p['numero']} **{p['titre']}** {'à essayer' if p.get('essai') else 'prête à décider'}, depuis {duree(maintenant - p['depuis'])}" + "".join(f", {x}" for x in p["a_faire"]), p["lien"]))
+        out.append(_avec_lien(f"#{p['numero']} **{p['titre']}** {'à essayer' if p.get('essai') else 'prête à décider'}, depuis {duree(maintenant - p['depuis'])}" + "".join(f", {x}" for x in p["a_faire"]) + manque(p), p["lien"]))
     return out
 
 

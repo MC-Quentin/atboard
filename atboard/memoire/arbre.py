@@ -5,6 +5,7 @@ d'objet. « .. », un chemin absolu ou un lien symbolique ne mènent donc nulle 
 
 import re
 import subprocess
+import tempfile
 from typing import NamedTuple
 
 from atboard.socle import depot, reglages
@@ -12,6 +13,7 @@ from atboard.socle import depot, reglages
 ORDINAIRES = ("100644", "100755")
 HISTOIRE = 30  # les derniers commits d'un fichier
 DIFFERENCE = 3000  # les lignes d'une comparaison, au plus
+PASSAGES = 400  # les morceaux d'une note dont on dit l'origine
 PATIENCE = 20  # secondes : l'histoire est un plus, la page n'attend pas une minute après elle
 LOT = 300  # les chemins demandés à git d'un coup
 RIEN = "0" * 40
@@ -147,8 +149,47 @@ def changements(commit, branche, dossiers):
 
 
 def comparer(avant, apres):
-    """[(signe, texte)] de l'un à l'autre : « + », « - », « » (inchangé) ; « @ » : des lignes inchangées ont été sautées."""
-    lignes = _git("diff", "--no-color", "--no-ext-diff", "--no-textconv", "-U3", avant, apres).split("\n")
+    """([(signe, texte)], coupé ?) de ces octets à ceux-là : « + », « - », « » (inchangé) ; « @ » : des lignes inchangées ont été sautées.
+    Hors du dépôt, dans un dossier passager : comparer n'y écrit rien. En octets jusqu'au bout : un retour chariot au milieu d'une ligne ne
+    la coupe pas en deux, dont une moitié ne se verrait pas."""
+    with tempfile.TemporaryDirectory() as ici:
+        for nom, octets in (("avant", avant), ("apres", apres)):
+            with open(f"{ici}/{nom}", "wb") as f:
+                f.write(octets)
+        fait = subprocess.run(["git", "diff", "--no-index", "--text", "--no-color", "--no-ext-diff", "--no-textconv", "-U3", "--", "avant", "apres"], cwd=ici, capture_output=True, timeout=PATIENCE)
+    if fait.returncode not in (0, 1):
+        raise RuntimeError(f"git diff → {fait.returncode} : {fait.stderr.decode(errors='replace').strip()[-300:]}")
+    lignes = fait.stdout.decode(errors="replace").split("\n")
     debut = next((i for i, ligne in enumerate(lignes) if ligne.startswith("@@")), len(lignes))
-    out = [("@", "") if ligne.startswith("@@") else (ligne[0].strip(), ligne[1:]) for ligne in lignes[debut:] if ligne[:1] in ("@", "+", "-", " ")]
-    return out[1:DIFFERENCE]
+    out = [("@", "") if ligne.startswith("@@") else (ligne[0].strip(), ligne[1:].removesuffix("\r")) for ligne in lignes[debut:] if ligne[:1] in ("@", "+", "-", " ")]
+    return out[1:DIFFERENCE], len(out) > DIFFERENCE
+
+
+def passages(commit, chemin):
+    """[{sha, date, sujet, texte}] : cette note en morceaux, chacun avec le commit qui l'a écrit ; un déplacement ou un retrait n'écrit rien."""
+    fait = subprocess.run(["git", "blame", "--porcelain", "-w", "-M", commit, "--", chemin], cwd=reglages.MAIN, capture_output=True, timeout=PATIENCE)
+    if fait.returncode:
+        raise RuntimeError(f"git blame → {fait.returncode} : {fait.stderr.decode(errors='replace').strip()[-300:]}")
+    commits, out, sha = {}, [], ""
+    for ligne in fait.stdout.split(b"\n"):  # le texte d'une ligne suit une tabulation : rien de ce qu'il contient ne passe pour un en-tête
+        dit = ligne.decode(errors="replace")
+        if dit.startswith("\t"):
+            texte = dit[1:].removesuffix("\r")
+            if out and (out[-1]["sha"] == sha or not texte.strip()):
+                out[-1]["texte"] += f"\n{texte}"
+            elif texte.strip():
+                out.append({"sha": sha, "texte": texte})
+        elif SHA.fullmatch(cle := dit.partition(" ")[0]):
+            sha = cle
+        elif cle in ("committer-time", "summary"):
+            commits.setdefault(sha, {})[cle] = dit[len(cle) + 1:]
+    return [{**x, "texte": x["texte"].rstrip(), "date": int(commits[x["sha"]].get("committer-time") or 0), "sujet": commits[x["sha"]].get("summary", "")} for x in out[:PASSAGES]]
+
+
+def arrivee(sha, commit):
+    """Le commit de la branche principale qui y a amené celui-ci : lui-même, ou la fusion de sa branche."""
+    droite = [ligne.split() for ligne in _git("rev-list", "--first-parent", "--parents", f"{sha}..{commit}", timeout=PATIENCE).splitlines()]
+    if not droite or droite[-1][1:2] == [sha]:
+        return sha
+    menent = set(_git("rev-list", "--ancestry-path", f"{sha}..{commit}", timeout=PATIENCE).split())
+    return next((ligne[0] for ligne in reversed(droite) if ligne[0] in menent), sha)

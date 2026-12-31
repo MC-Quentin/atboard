@@ -3,15 +3,17 @@ import { renderApercu, voirHtml } from './apercu.js';
 import { L, renderGraph } from './arbre.js';
 import { renderAgents } from './bandeau.js';
 import { $, esc, num } from './base.js';
-import { aFaire, agentDe, aLui, attentesDe, apercuConseille, auTravail, blockingOf, bloquants, canWrite, CONSEIL, contributeurs, convOf, decidable, essayable, isPreviewed, mergeable, neeLe, openOf, plusieurs, pointsOf, posable, proprio, sessionLive, terminable, urlOf, voitDe, warmChip } from './branches.js';
+import { aFaire, agentDe, aLui, attentesDe, apercuConseille, auTravail, blockingOf, bloquants, canWrite, CONSEIL, contributeurs, convOf, decidable, essayable, finie, isPreviewed, mergeable, neeLe, openOf, plusieurs, pointsOf, posable, proprio, sessionLive, terminable, urlOf, voitDe, warmChip } from './branches.js';
 import { franc, GENRES } from './attente.js';
 import { coutTexte, marque, neufs, sansCout } from './conso.js';
 import { finiesHtml } from './contexte.js';
+import { reservesDe } from './controles.js';
 import { D } from './etat.js';
 import { refreshFiche } from './fiche.js';
 import { merging } from './fusion.js';
 import { ICON } from './icones.js';
-import { livraisonChip, livraisonDite } from './livraison.js';
+import { toucheHtml } from './impact.js';
+import { livraisonChip, livraisonDite, livraisonFinie } from './livraison.js';
 import { renderMiseAJour } from './miseajour.js';
 import { reelTexte } from './modele.js';
 import { renderOutil } from './outil.js';
@@ -20,9 +22,11 @@ import { renderPastille } from './parametres.js';
 import { APERCU, APP, BRANCHE, relecteur, RISK, RISQUE, TOUJOURS_PR } from './reglages.js';
 import { seuilBouton, seuilCarte, seuilChip } from './seuils.js';
 import { age, descOf, fullDate, hhmm, jetons, parseSubj, plural, rel, short, titleOf } from './textes.js';
+import { renderAccueil } from './accueil.js'; // en dernier : les modules s'importent en rond, et l'ordre de ceux d'avant compte
 
 export function render() {
   renderAvis();
+  renderAccueil();
   renderAgents();
   renderApercu();
   renderMain();
@@ -89,7 +93,8 @@ function stepsOf(b) {
   else if (ko) add('Relecture', r.a_jour ? 'ko' : 'wait', `${ko} bloquant${ko > 1 ? 's' : ''}`, r.a_jour ? '' : 'Relevés sur une version précédente');
   else if (libres.length) add('Relecture', 'wait', plural(libres.length, 'point'));
   else if (!r.a_jour && !(r.remarques || []).length) add('Relecture', 'off', 'Ancienne', 'Relue sur une version précédente');
-  else add('Relecture', 'ok', (r.remarques || []).length ? 'Corrigée' : 'Faite');
+  else if ((r.remarques || []).length) add('Relecture', 'wait', 'À revérifier', "L'agent dit avoir tout corrigé : personne ne l'a relu");
+  else add('Relecture', 'ok', 'Faite');
   if (b.a_essayer) { etapeCi(['off', 'Ensuite', "Si le projet en a une, elle passera une fois, quand tu l'auras validée"]); add('Fusion', 'off', 'Pas encore'); return out; }
   if (apercuConseille(b)) add('Aperçu', 'wait', 'Conseillé', CONSEIL); // un conseil : l'étape d'après ne l'attend pas
   else if (APERCU && need.essaye && !p.apercu_ouvert) add('Aperçu', 'ok', 'Ouvert', 'Avant de valider ; rien de ce qui se voit n\'a changé depuis');
@@ -148,13 +153,20 @@ function porteHtml(b) {
 
 export const branchMeta = (b) => [b.pr && '#' + num(b.pr.numero), auteurDe(b), num(b.avance) ? `${plural(num(b.avance), 'commit')}, ${num(b.avance) > 1 ? 'dernier ' : ''}${rel(b.date)}` : 'Aucun commit'].filter(Boolean).map(esc).join(' · ');
 
-// Les erreurs relevées sur la PR (CI, conflit, relecture) : à corriger, en correction, corrigées. Le toucher : la liste.
+// Les erreurs relevées sur la PR (CI, conflit, relecture) : à corriger, en correction, dites corrigées par l'agent, vérifiées (la CI est
+// repassée, le relecteur a relu). Le toucher : la liste.
 function bilanHtml(b) {
-  const libres = aFaire(b), cours = openOf(b).length - libres.length, relus = ((b.pr && b.pr.relecture && b.pr.relecture.resolues) || []).length, faits = pointsOf(b).filter((x) => x.fait).length + relus;
+  const libres = aFaire(b), cours = openOf(b).length - libres.length, relus = ((b.pr && b.pr.relecture && b.pr.relecture.resolues) || []).length, faits = pointsOf(b).filter((x) => x.fait), dits = faits.filter((x) => x.ref).length, surs = faits.length - dits + relus;
   const part = (n, cls, mot, title = '') => (n ? `<span class="${cls}"${title ? ` title="${title}"` : ''}>${mot(n)}</span>` : '');
   const h = part(libres.length, blockingOf(libres).length ? 'ko' : 'wait', (n) => `${n} à corriger`) + part(cours, 'now', (n) => `${n} en correction`) +
-    part(faits, 'ok', (n) => `${n} corrigé${n > 1 ? 's' : ''}`, relus ? `dont ${relus} relu${relus > 1 ? 's' : ''}` : '');
+    part(dits, 'wait', (n) => `${n} dit${n > 1 ? 's' : ''} corrigé${n > 1 ? 's' : ''}`, "Par l'agent : personne ne l'a relu") + part(surs, 'ok', (n) => `${n} corrigé${n > 1 ? 's' : ''}`, 'Vérifié : la CI est repassée, ou le relecteur a relu');
   return h && b.pr.etat === 'OPEN' ? `<button class="bilan" data-onglet="points" data-nom="${esc(b.nom)}">${h}${ICON.suite}</button>` : '';
+}
+
+// Au moment de valider ou de fusionner : ce que personne n'a vérifié. Le toucher : la liste entière.
+function reservesHtml(b) {
+  const manque = decidable(b) || essayable(b) ? reservesDe(b.pr.verifications, essayable(b) ? ['essai', 'ci'] : []) : [];
+  return manque.length ? `<button class="reserves" data-onglet="details" data-nom="${esc(b.nom)}"><span><b>Réserves</b> ${esc(manque.join(' · '))}</span>${ICON.suite}</button>` : '';
 }
 
 // Ce qu'il attend, par son nom : une question ou une autorisation de Claude Code, à défaut la question qui finit son message.
@@ -190,7 +202,7 @@ function cardActions(b) {
 }
 
 function renderBranches() {
-  const active = D.branches.filter((b) => b.type === 'active')
+  const finies = D.branches.filter((b) => b.type === 'active' && finie(b)), active = D.branches.filter((b) => b.type === 'active' && !finies.includes(b))
     .sort((a, b) => aLui(b) - aLui(a) || (b.pr && b.pr.etat === 'OPEN') - (a.pr && a.pr.etat === 'OPEN') || b.date - a.date); // ce qui attend le propriétaire d'abord
   const attendent = active.filter(aLui).length;
   const others = D.branches.filter((b) => ['dormante', 'livraison', 'fermee'].includes(b.type));
@@ -202,10 +214,13 @@ function renderBranches() {
       <div class="meta">${branchMeta(b)}</div>
       ${descOf(b) ? `<div class="desc">${esc(descOf(b))}</div>` : ''}
       ${branchChips(b) ? `<div class="chips">${branchChips(b)}</div>` : ''}
-      ${stepsHtml(b)}${bilanHtml(b)}${voitHtml(b.pr)}
+      ${stepsHtml(b)}${bilanHtml(b)}${reservesHtml(b)}${voitHtml(b.pr)}${toucheHtml(b)}
       ${seuilCarte(b)}${demandeHtml(b)}
       <div class="actions">${cardActions(b)}</div></div>`;
   }
+  // Finies, mais encore là : en une ligne chacune, sous celles qui avancent.
+  if (finies.length) h += `<h2>Finies <small>${finies.length}</small></h2><div class="card finies-ici">${finies.map((b) => `<div class="finie-ici"><button class="grow" data-onglet="conversation" data-nom="${esc(b.nom)}"><b>${esc(titleOf(b))}</b>
+    <small>${esc([livraisonFinie(b) || "Rien à livrer", rel(b.date)].join(' · '))}</small></button>${terminable(b) ? `<button class="btn sec sm" data-terminer="${esc(b.nom)}">Terminer</button>` : ''}</div>`).join('')}</div>`;
   if (others.length) {
     const kind = { dormante: 'dormante', fermee: 'PR fermée' };
     h += `<details class="others" data-garde="branches"><summary>Autres branches (${others.length})</summary><div class="card" style="padding:0">` +

@@ -1,4 +1,4 @@
-// La mémoire du projet dans la vraie page (page_faux.cjs) : lister, filtrer, chercher, lire, comparer, choisir les dossiers. `rendu` : le Markdown
+// La mémoire du projet dans la vraie page (page_faux.cjs) : lister, filtrer, chercher, lire, écrire, trancher, épingler, choisir les dossiers. `rendu` : le Markdown
 // d'une note, liens compris, contre des textes faits pour percer. Lancé par test_page_memoire.py : parcours.
 const path = require('path'), { pathToFileURL } = require('url'), { finir, ouvrir, rendre, souffle } = require('./page_faux.cjs'), projet = require('./page_donnees.cjs');
 const page = path.resolve(process.argv[2]), parcours = process.argv[3], PIEGE = '<img src=x>', COMMIT = 'f'.repeat(40);
@@ -51,42 +51,66 @@ async function rendu() {
 // ── La vue ────────────────────────────────────────────────────────────────────
 const donnees = projet.comptes(), demandes = [], envois = [];
 if (parcours === 'lecteur') donnees.moi.proprietaire = false;
+if (parcours === 'finies') { const [a] = donnees.branches; Object.assign(a, { avance: 0, pr: null }); Object.assign(a.tache, { session: true, conversation: { etat: 'attend', joignable: true, question: null, extrait: null } }); }
 const MOTEUR = 'docs/moteur.md', CARBURANT = 'docs/carburant.md', PLAN = 'docs/plans/plan.md';
 const note = (chemin, titre, plus = {}) => ({ chemin, titre, nom: titre, description: `Sur ${titre}`, genre: '', statut: 'actif', statut_dit: '', date: 1797600000, modifiee: null, lue: true, ...plus });
 const NOTES = [note(MOTEUR, `Le moteur ${PIEGE}`, { statut: 'termine', statut_dit: 'Terminé', genre: 'decision', date: 1797690000 }), note(CARBURANT, 'Le carburant'), note(PLAN, 'Plan')];
-const INDEX = { commit: COMMIT, dossiers: ['docs'], coupe: false, notes: NOTES, avis: [{ chemin: PLAN, genre: 'chemin', quoi: `outils/${PIEGE}.py` }],
-  prs: [{ chemin: MOTEUR, numero: 42, dit: 'brouillon', phrase: `La PR #42 ${PIEGE} est en brouillon.` }, { chemin: PLAN, numero: 999, dit: 'ouverte', phrase: 'La #999 est ouverte.' }] };
+const INDEX = { commit: COMMIT, dossiers: ['docs'], coupe: false, notes: NOTES, epingles: [], avis: [{ chemin: PLAN, genre: 'chemin', quoi: `outils/${PIEGE}.py` }],
+  prs: [{ chemin: MOTEUR, numero: 42, dit: 'brouillon', sur: true, phrase: `La PR #42 ${PIEGE} est en brouillon.` }, { chemin: PLAN, numero: 999, dit: 'ouverte', phrase: 'La #999 est ouverte.' }] };
 const OUVERTES = {
   [MOTEUR]: { texte: `# Moteur\n\n${PIEGE} <script>x</script>\nVoir [[carburant|le carburant]], [la pompe](../outils/pompe.py), [[absente]], [dehors](../../../etc/passwd), [non résolu](constructor) et [un site](https://example.org/x).`,
     liens: { '[[carburant]]': { genre: 'note', chemin: CARBURANT }, '../outils/pompe.py': { genre: 'fichier', chemin: 'outils/pompe.py' }, '[[absente]]': { genre: 'absente', chemin: 'absente' }, '../../../etc/passwd': { genre: 'dehors', chemin: '' } },
     citee_par: [PLAN], histoire: [{ sha: 'a'.repeat(40), date: 1797600000, auteur: PIEGE, sujet: `docs: ${PIEGE}` }] },
   [CARBURANT]: { texte: 'Du kérosène.', liens: {}, citee_par: [MOTEUR], histoire: [] }
 };
-const PROPOSEE = { tache: 'export-csv', chemin: CARBURANT, titre: 'Le carburant', geste: 'change', main_aussi: true, lue: true, commit: COMMIT, texte: 'Le méthane.', liens: {}, lignes: [['', 'avant'], ['-', '<b>kérosène</b>'], ['+', 'méthane'], ['@', ''], ['', 'après']] };
-let choisis = false;
+const PROPOSEE = { tache: 'export-csv', chemin: CARBURANT, titre: 'Le carburant', geste: 'change', main_aussi: true, lue: true, commit: COMMIT, apres: 'b'.repeat(40), empeche: '', refusee: false, coupe: false, entete: '', texte: 'Le méthane.', liens: {}, lignes: [['', 'avant'], ['-', '<b>kérosène</b>'], ['+', 'méthane'], ['@', ''], ['', 'après']] };
+const TETE_RENDUE = { commit: COMMIT, avant: 'a'.repeat(40), geste: 'change', titre: 'Le carburant', coupe: false, entete: '', liens: {} };
+const FINIE = { tache: 'tri', titre: `trier ${PIEGE}`, t: 1797600000, pr: 7, decisions: [{ id: 'D1', texte: `Par date ${PIEGE}` }, { id: 'D2', texte: 'Rien en base' }] };
+let choisis = false, bouge = parcours === 'bouge', finies = [FINIE], refusee = false;
+const posts = [];
+function ecrit(quoi, dit) { // ce que répond le service à un geste
+  posts.push([quoi, dit]);
+  if (quoi === 'comparer') return rendre({ ...TETE_RENDUE, chemin: dit.chemin || 'docs/trier.md', geste: dit.chemin ? 'change' : 'ajoute', avant: dit.chemin ? TETE_RENDUE.avant : '', texte: dit.texte, lignes: dit.texte.split('\n').map((x) => ['+', x]) });
+  if (quoi === 'poser' && bouge) { bouge = false; return rendre({ erreur: "main a avancé depuis : rien n'est parti", bouge: true }, 409); }
+  if (quoi === 'refuser') { refusee = !dit.annuler; return rendre({ etat: 'refusee' }); }
+  if (quoi === 'preparer') return rendre({ chemin: dit.chemin, dossier: 'docs', titre: 'Trier', avant: '', commit: COMMIT, texte: '# Trier\n\n- Par date\n' });
+  if (quoi === 'ecarter') { finies = []; return rendre({ etat: 'ecartee' }); }
+  if (quoi === 'epingler') { INDEX.epingles = dit.voulu ? [dit.chemin] : []; return rendre({ epingles: INDEX.epingles }); }
+  return rendre({ commit: 'c'.repeat(40) });
+}
 const ou = () => ({ dossiers: ['docs'], deduits: ['docs'], choisis, offerts: [{ dossier: 'docs', notes: 3 }, { dossier: 'outils/notes', notes: 1 }] });
 
+const BRANCHE_VIVE = (donnees.branches.find((b) => b.tache) || donnees.branches[0]).nom, AVEC_FINIES = ['decisions', 'bouge'].includes(parcours);
 const repondre = (url, opts) => {
   const route = url.split('/__versions/')[1] || url;
   if (url === '/traitements.json') return rendre(projet.traitements());
   if (route === 'donnees') return rendre(donnees);
   if (route === 'projets') return rendre({ projets: [], geste: null });
+  if (route === 'contexte/fiche/methane') return rendre({ tache: 'methane', points: [], constats: [], genres: [], fin: { t: 1797600000, titre: 'Passer au méthane', pr: 31 } });
+  if (route === 'contexte/echanges/methane') return rendre({ messages: [], tronque: false });
   if (!route.startsWith('memoire/')) return rendre({});
   const [quoi, dit] = route.slice(8).split('?'), demande = new URLSearchParams(dit);
+  if (opts && opts.body && quoi !== 'dossiers') return ecrit(quoi, JSON.parse(opts.body));
   if (opts && opts.body) { const { dossiers } = JSON.parse(opts.body); envois.push(dossiers); choisis = !!dossiers; return rendre(ou()); }
   demandes.push(route.slice(8));
   if (parcours === 'panne') return rendre({ erreur: "le dépôt ne se lit pas pour l'instant" }, 500);
   if (quoi === 'index') return rendre(INDEX);
   if (quoi === 'dossiers') return rendre(ou());
   if (quoi === 'chercher') return rendre({ total: 1, resultats: [{ chemin: CARBURANT, extrait: `…du ${PIEGE} kérosène…` }] });
-  if (quoi === 'propositions') return rendre({ taches: [{ tache: 'export-csv', branche: 'export-csv', notes: [{ chemin: CARBURANT, titre: 'Le carburant', geste: 'change', main_aussi: true }] }] });
-  if (quoi === 'proposition') return rendre(PROPOSEE);
+  if (quoi === 'propositions') return rendre({ taches: [{ tache: 'export-csv', branche: BRANCHE_VIVE, notes: [{ chemin: CARBURANT, titre: 'Le carburant', geste: 'change', main_aussi: true, refusee }] }], finies: AVEC_FINIES ? finies : [], lieux: ['docs', 'docs/plans'] });
+  if (quoi === 'proposition') return rendre({ ...PROPOSEE, refusee });
+  if (quoi === 'correction') return rendre({ ...TETE_RENDUE, chemin: MOTEUR, titre: 'Le moteur', prs: [42], empeche: '', texte: 'La PR #42 est fusionnée.', lignes: [['-', 'en brouillon'], ['+', 'fusionnée']] });
+  if (quoi === 'tache') return rendre({ notes: [{ chemin: CARBURANT, titre: `Le carburant ${PIEGE}`, geste: 'change', presente: true }, { chemin: 'docs/x.md', titre: 'docs/x.md', geste: 'retire', presente: false }] });
+  if (quoi === 'brute') return rendre({ chemin: CARBURANT, titre: 'Le carburant', commit: COMMIT, avant: TETE_RENDUE.avant, texte: '\nDu kérosène.' });
+  if (quoi === 'transmis') return rendre({ texte: `<notes>\n${PIEGE}\u202e\n</notes>`, place: 8000, notes: INDEX.epingles.map((chemin) => ({ chemin, titre: 'Le carburant', etat: 'coupee', caracteres: 4000 })) });
+  if (quoi === 'origine') return rendre({ passages: [{ sha: 'a'.repeat(40), date: 1797600000, sujet: PIEGE, texte: `Du kérosène ${PIEGE}` }], coupe: false, histoire: [{ sha: 'a'.repeat(40), date: 1797600000, auteur: PIEGE, sujet: 'docs' }],
+    commits: { ['a'.repeat(40)]: { pr: { numero: 31, titre: PIEGE }, tache: { nom: 'methane', titre: `passer ${PIEGE}`, finie: true, branche: '' } } } });
   const n = NOTES.find((x) => x.chemin === demande.get('chemin'));
   return n && OUVERTES[n.chemin] ? rendre({ ...n, ...OUVERTES[n.chemin], commit: COMMIT }) : rendre({ erreur: 'inconnu' }, 404);
 };
 
 async function vue() {
-  const { window, $, clic, ecrire } = await ouvrir(page, repondre), { document } = window;
+  const { window, $, clic, ecrire, module } = await ouvrir(page, repondre), { document } = window;
   const dit = (el) => (el ? el.textContent.replace(/[\s\u00a0\u202f]+/g, ' ').trim() : null), tous = (s) => [...document.querySelectorAll(s)];
   const jusqua = async (vrai) => { for (let i = 0; i < 600 && !vrai(); i++) await souffle(); if (!vrai()) throw new Error(`jamais : ${vrai}\n${dit($('#sheet-body'))}`); };
   const images = () => document.querySelectorAll('#sheet-root img').length, titres = () => tous('.mem-notes b').map(dit);
@@ -141,6 +165,126 @@ async function vue() {
   if (parcours === 'verifier') {
     await clic('[data-onglet-memoire="verifier"]');
     return { avis: tous('.mem-avis li').map(dit), dit: dit($('#memoire-vue')) };
+  }
+  const pied = () => tous('#sheet-foot .btn').map(dit), derniers = () => posts.map(([quoi, x]) => [quoi, x]);
+  if (parcours === 'ecrire') {
+    await clic('[data-chemin="docs/carburant.md"]');
+    await jusqua(() => $('[data-memoire="modifier"]'));
+    await clic('[data-memoire="modifier"]');
+    await jusqua(() => $('.mem-ecrire'));
+    const depart = $('.mem-ecrire').value;
+    ecrire('.mem-ecrire', `Du méthane ${PIEGE}\u202e`);
+    await clic('[data-memoire="retour"]'); // sans poser : le texte reste ici
+    await jusqua(() => $('[data-memoire="modifier"]'));
+    const reprise = dit($('[data-memoire="modifier"]'));
+    await clic('[data-memoire="modifier"]');
+    await jusqua(() => $('.mem-ecrire'));
+    const garde = $('.mem-ecrire').value;
+    await clic('[data-memoire="voir"]');
+    await jusqua(() => $('.mem-diff'));
+    const vu = { depart, reprise, garde, lignes: dit($('.mem-diff')), note: dit($('#memoire-vue .note')), pied: pied(), avant: derniers().map(([q]) => q), images: images() };
+    await clic('[data-memoire="confirmer"]');
+    await jusqua(() => $('.mem-texte') && $('[data-memoire="modifier"]'));
+    return { ...vu, envoye: posts.at(-1), apres: dit($('[data-memoire="modifier"]')) };
+  }
+  if (parcours === 'bouge' || parcours === 'decisions') {
+    await clic('[data-onglet-memoire="taches"]');
+    const vu = { offertes: tous('[data-finie] label span').map(dit), images: images() };
+    if (parcours === 'decisions') {
+      tous('[data-finie] input')[1].checked = false;
+      await clic('[data-memoire="preparer"]');
+      await jusqua(() => $('.mem-ecrire'));
+      Object.assign(vu, { prepare: posts.at(-1), texte: $('.mem-ecrire').value, dit: dit($('#memoire-vue .note')) });
+      await clic('[data-memoire="retour"]');
+      await clic('[data-memoire="ecarter"]');
+      await jusqua(() => !$('[data-finie]'));
+      return { ...vu, ecartee: posts.at(-1) };
+    }
+    await clic('[data-memoire="preparer"]');
+    await jusqua(() => $('.mem-ecrire'));
+    await clic('[data-memoire="voir"]');
+    await jusqua(() => $('[data-memoire="confirmer"]'));
+    await clic('[data-memoire="confirmer"]');
+    await jusqua(() => !$('#sheet-err').hidden);
+    Object.assign(vu, { refus: dit($('#sheet-err span')), encore: pied(), envois: derniers().map(([q]) => q) });
+    await clic('[data-memoire="confirmer"]');
+    await jusqua(() => posts.length === 5);
+    return { ...vu, tache: posts.at(-1)[1].tache, titre: posts.at(-1)[1].titre };
+  }
+  if (parcours === 'trancher') {
+    await clic('[data-onglet-memoire="taches"]');
+    await clic('[data-memoire="comparer"]');
+    await jusqua(() => $('.mem-diff'));
+    const vu = { pied: pied() };
+    await clic('[data-memoire="refuser"]');
+    await jusqua(() => /Tu as refusé/.test(dit($('#memoire-vue'))));
+    Object.assign(vu, { refuse: posts.at(-1), refusee: pied(), dire: !!$('[data-memoire="dire"]') });
+    await clic('[data-memoire="refuser"]');
+    await jusqua(() => !/Tu as refusé/.test(dit($('#memoire-vue'))));
+    await clic('[data-memoire="confirmer"]');
+    await jusqua(() => $('[data-onglet-memoire]'));
+    const accepte = posts.at(-1);
+    await clic('[data-memoire="comparer"]');
+    await jusqua(() => $('.mem-diff'));
+    await clic('[data-memoire="refuser"]');
+    await jusqua(() => $('[data-memoire="dire"]'));
+    const n = posts.length;
+    await clic('[data-memoire="dire"]');
+    await jusqua(() => $('#c-msg'));
+    return { ...vu, accepte, saisie: $('#c-msg').value, partis: posts.length - n };
+  }
+  if (parcours === 'corriger') {
+    await clic('[data-onglet-memoire="verifier"]');
+    const boutons = tous('[data-memoire="corriger"]').length;
+    await clic('[data-memoire="corriger"]');
+    await jusqua(() => $('[data-memoire="confirmer"]'));
+    const avant = posts.length;
+    await clic('[data-memoire="confirmer"]');
+    await jusqua(() => posts.length && $('[data-onglet-memoire]'));
+    return { boutons, avant, envoye: posts.at(-1) };
+  }
+  if (parcours === 'finies') { // une tâche finie, son worktree encore là : sa ligne, « Détails », une de ses notes, et retour
+    const ligne = dit($('.finie-ici b'));
+    await clic('.finie-ici .grow');
+    await clic('#sheet-tabs [data-onglet="details"]');
+    await jusqua(() => $('#mem-tache li'));
+    const vu = { ligne, siennes: tous('#mem-tache li').map(dit), titre: dit($('#sheet-title')), images: images() };
+    await clic('#mem-tache a');
+    await jusqua(() => $('.mem-texte'));
+    vu.note = dit($('#sheet-title'));
+    await clic('[data-memoire="retour"]');
+    await jusqua(() => $('#mem-tache li'));
+    vu.revenu = [dit($('#sheet-title')), dit($('#sheet-tabs [aria-pressed="true"]'))];
+    (await module('fiche')).openBranch(donnees.branches[1].nom, 'details'); // une tâche qui n'est pas finie n'en dit rien
+    await souffle(20);
+    return { ...vu, autre: !!$('#mem-tache'), lues: demandes.filter((x) => x.startsWith('tache?')) };
+  }
+  if (parcours === 'epingler') {
+    await clic('[data-chemin="docs/carburant.md"]');
+    await jusqua(() => $('[data-memoire="epingler"]'));
+    await clic('[data-memoire="epingler"]');
+    await jusqua(() => /Ne plus/.test(dit($('[data-memoire="epingler"]'))));
+    await clic('[data-memoire="origine"]');
+    await jusqua(() => $('.mem-passages'));
+    const vu = { envoye: posts.at(-1), passage: dit($('.mem-passages li')), liens: tous('.mem-passages .btn').map((x) => [dit(x), x.dataset.nom || x.getAttribute('href')]) };
+    await clic('.mem-passages [data-contexte="finie"]'); // de la note à la tâche, et de la tâche à ses notes
+    await jusqua(() => $('[data-volet="fiche"]'));
+    await clic('[data-volet="fiche"]');
+    await jusqua(() => $('#mem-tache li'));
+    vu.siennes = tous('#mem-tache li').map(dit);
+    await clic('#mem-tache a');
+    await jusqua(() => $('.mem-texte'));
+    await clic('[data-memoire="retour"]'); // à la tâche dont on lisait les notes
+    await jusqua(() => $('#mem-tache li'));
+    vu.revenu = dit($('#sheet-title'));
+    await clic('[data-memoire="accueil"]');
+    await jusqua(() => $('[data-memoire="transmis"]'));
+    await clic('[data-memoire="transmis"]');
+    await jusqua(() => $('.transmis'));
+    Object.assign(vu, { etat: dit($('#mem-transmis small')), mot: dit($('.transmis')), images: images() });
+    await clic('[data-memoire="epingler"]');
+    await jusqua(() => /Aucune note épinglée/.test(dit($('#memoire-vue'))));
+    return vu;
   }
   await clic('[data-onglet-memoire="taches"]');
   const vu = { proposees: tous('.mem-notes li').map(dit) };

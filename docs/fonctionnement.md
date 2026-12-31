@@ -194,7 +194,9 @@ Tout ce que la page montre hors des fiches tient dans des widgets, rangés par `
 - L'arbre est dans l'historique, sur tous les écrans : une colonne (`#arbre`) devant la marge gauche des lignes, aux mêmes hauteurs,
   seule à glisser de côté. Sa largeur est celle du dessin, bornée par `cadrer` (`page/js/arbre.js`) : sur un ordinateur, un bloc de
   quatre colonnes, tant que la liste garde 320 px.
-- La bande du haut est un seul widget, `bandeau` (`page/js/bandeau.js`, `page/styles/bandeau.css`) : ses tuiles défilent de côté, et la
+- L'accueil, `accueil` (`page/js/accueil.js`), est le premier : cinq réponses, une ligne chacune, au propriétaire seul. Il ne juge rien : ses règles sont
+  celles des cartes (`page/js/branches.js`) et du service. Un rangement déjà gardé le reçoit en tête.
+- La bande des visualisations est un seul widget, `bandeau` (`page/js/bandeau.js`, `page/styles/bandeau.css`) : ses tuiles défilent de côté, et la
   dernière case, « + », en ajoute. Elle prend toujours deux lignes de la grille. Ce qu'une tuile déroule s'ouvre sous sa rangée, sur
   toute la largeur, et pousse la suite vers le bas. Sans les données, elle ne montre que la machine.
 - Le rangement choisi reste dans le navigateur ; le service n'en sait rien. Une entrée qui n'existe plus est écartée à la lecture
@@ -219,20 +221,53 @@ La charge vient du service de la machine, qui note le processeur et la mémoire 
 
 ### La mémoire du projet
 
-La vue « Mémoire » lit les notes Markdown de la branche principale, telle que GitHub l'a (`atboard/memoire/`). Elle n'écrit rien dans le dépôt.
+La vue « Mémoire » lit les notes Markdown de la branche principale, telle que GitHub l'a (`atboard/memoire/`), et y pose ce que le propriétaire
+confirme.
 
 - **Tout vient de git, rien du disque.** Le service demande la liste des fichiers du commit, puis leur contenu par numéro d'objet. Un chemin reçu
   de la page ne sert qu'à retrouver un nom dans cette liste : `..`, un chemin absolu ou un lien symbolique ne mènent nulle part.
 - **Un index par commit**, bâti à la première ouverture et gardé en mémoire. Quand la branche avance, seules les notes changées se relisent. Au
   plus 3000 notes ; une note de plus de 256 Ko se montre dans la liste sans s'ouvrir.
 - **Le texte d'une note n'est pas cru** : tout est échappé avant d'être mis en forme, aucune balise n'est interprétée, aucune image n'est chargée.
-- **« À vérifier »** relève trois choses, sans rien corriger : un chemin cité qu'un commit a retiré (un chemin qui n'a jamais existé est pris
+- **« À vérifier »** relève trois choses, sans rien changer : un chemin cité qu'un commit a retiré (un chemin qui n'a jamais existé est pris
   pour un exemple), un lien dont la cible est absente, une PR dite en brouillon ou ouverte alors que GitHub la donne fusionnée. Une note
   caduque n'est pas vérifiée.
-- **Ce que propose une tâche** se compare depuis le commit d'où part sa branche, et seulement ce qu'elle a enregistré dans un commit.
+- **Changer une note**, c'est toujours un commit d'un seul fichier, fait dans les objets de git : aucun dossier de travail n'est touché, ni celui
+  d'une tâche. Il part par la poussée de « Poser sur main », jamais forcée. Le service redemande la branche à GitHub juste avant : si elle n'est
+  plus au commit que la page a montré, rien ne part, la page le dit et compare de nouveau. Avec `[pr] toujours`, rien ne se pose d'ici. Une note
+  de plus de 40 Ko, ou qui n'est pas en UTF-8, se change dans le dépôt.
+- **Ce que propose une tâche** : seulement ce qu'elle a enregistré dans un commit. Accepter une note la pose seule ; si la branche principale l'a
+  changée aussi, les deux changements sont réunis, et s'ils touchent les mêmes lignes elle ne s'accepte pas. Refuser vaut pour cette
+  version-là, et ne change rien à la branche de la tâche : la fusionner amènerait la note quand même, et « À vérifier » le dirait.
+- **Les décisions d'une tâche finie** viennent de sa fiche de contexte, mot pour mot, pendant trente jours. Aucun agent n'est appelé.
+- **Une correction toute prête** ne se propose que si GitHub donne la PR fusionnée et si la phrase ne laisse aucun doute (« la PR #12 est encore en
+  brouillon. »). La note corrigée se relit : elle doit dire la même chose de tout le reste.
+- **L'origine d'un passage** : son commit (`git blame`), la PR dont la fusion l'a amené, la tâche dont la branche portait cette PR. Ce qui ne se
+  retrouve pas ne se dit pas.
+- **Les notes épinglées**, dix au plus, vont aux agents : voir « D'un agent à l'autre ».
 
 L'en-tête d'une note est facultatif : `name`, `description`, `type`, `status`, `modified`, entre deux lignes `---`. L'état se lit dans `status` :
 terminé (« done », « terminé », « livré »…), caduc (« caduc », « obsolete », « superseded »…), actif sinon.
+
+### Ce que touche une PR
+
+`atboard/impact/` part des fichiers changés et remonte vers ceux qui les utilisent, de proche en proche, dans la version de la PR. Il ne fait que
+lire, et seulement git, comme la mémoire du projet : ni le disque, ni le réseau, ni rien d'exécuté.
+
+- **Un composant** est un paquet (le dossier d'un `package.json`, `pyproject.toml`, `Cargo.toml`, `go.mod`…), sinon un dossier de premier niveau.
+  Un manifeste à la racine ne découpe rien. Un module du projet peut les nommer autrement ([modules.md](modules.md)).
+- **Lu** : un import de Python, JavaScript, TypeScript, Vue ou Svelte qui mène à un fichier du dépôt, `paths` d'un `tsconfig.json` et entrées
+  d'un `package.json` compris. **Supposé** : un paquet dont l'entrée se construit, un nom trouvé à un seul endroit, un manifeste qui dit
+  dépendre d'un autre paquet sans import lu. Un composant est « supposé » quand aucun chemin de liens lus n'y mène, et le détail dit pourquoi.
+- **Un langage non lu se dit** (Go, Rust, Java…), avec le nombre de fichiers : aucun lien ne se devine. Un import dont le nom se calcule aussi.
+- **Les tests** sont ceux qu'un import relie au changement, à travers autant de fichiers qu'il faut. Un test qui lance un programme ou une
+  adresse sans l'importer ne se voit pas : « aucun test relié par un import » ne veut pas dire « aucun test ».
+- **Un index par commit**, trois en mémoire au plus, un seul pour un très gros dépôt. D'une version à l'autre, un fichier inchangé ne se relit pas, et un import ne se cherche de nouveau
+  que si un fichier arrivé ou parti peut changer sa réponse. Au plus 30 000 fichiers de code, 256 Mo en tout, 512 Ko chacun : au-delà, la page le dit.
+- **Le calcul se fait à côté**, une PR à la fois. La page reçoit tout de suite ce qui est su et redemande le reste. Ce que touche une PR se garde
+  tant que ni sa tête ni son point de départ ne changent.
+
+Ajouter un langage : ce qu'il écrit dans `imports.py`, où cela mène dans `resoudre.py`, ses manifestes dans `paquets.py`.
 
 ### Ce qui attend le propriétaire, pour un autre outil
 
@@ -251,6 +286,9 @@ secondes. Une liste vide veut dire « rien à faire », sauf si cette heure est 
 - `livraison` : une mise en production attend ton accord. Une tâche de livraison le demande, celle que lance la fenêtre « Livraison » ; ou, si
   `tache` est `null`, le module du projet a tout préparé et l'accord se donne dans cette fenêtre.
 
+`reserves` n'est là que s'il y a lieu : ce que personne n'a vérifié, en trois mots chacun (`["pas relue", "pas essayée"]`). Le nom d'un contrôle de
+livraison n'y est pas redit.
+
 `conseil` n'est là que s'il y a lieu : `"aperçu conseillé"`, sur une PR qui change ce qui se voit et dont l'aperçu n'a pas été ouvert. Elle est
 prête quand même.
 
@@ -258,15 +296,36 @@ Une mise à jour simplement possible n'y est pas : elle n'attend personne. Cette
 question, d'une consigne ni d'une conversation. Une seule règle décide de ce qui attend (`atboard/pr/decider.py`) : la page, Discord et ce
 relevé disent la même chose.
 
+Une question d'agent se lit dans cet ordre : celle que Claude Code tient ouverte (`atboard/conversations/attentes.py`) ; celle que l'agent a posée par `atboard
+demander`, gardée dans sa fiche de contexte jusqu'à la prochaine parole du propriétaire ; pour une livraison, l'état « attend l'accord » du
+registre ; à défaut seulement, la dernière phrase de son message, si c'est une question.
+
+### Ce qui a été vérifié
+
+`atboard/pr/controles.py` tient la règle : une ligne par contrôle, et un seul des six états, `reussi`, `echoue`, `declare`, `non_fait`, `a_refaire`,
+`en_cours`. Rien ne s'y garde. Chaque état se lit là où il est déjà : GitHub pour la CI, le dossier des relectures, la validation du
+propriétaire, le registre des livraisons.
+
+- `atboard/contexte/constats.py` y ajoute ce que la fiche de contexte a gardé : ses tests en nombres, jamais ses mots.
+- `atboard/livraison/controles.py` réunit les contrôles notés d'une livraison et ceux des PR qu'elle porte, une ligne par contrôle, à son pire
+  état. Une tâche finie garde la liste de sa PR (`contextes/<tâche>/`) : la livraison la relit telle qu'elle était à la fusion.
+- Un contrôle sans objet n'y est pas : aucune remarque, pas de ligne « Corrections ».
+- `reserve` est le manque en trois mots. Les cartes, l'accueil et Discord ne montrent que cela ; les fenêtres montrent la liste entière.
+
 ### D'un agent à l'autre
 
 Un agent d'un autre compte ne lit pas la conversation du précédent : la sienne commence par un texte que l'outil compose
 (`atboard/contexte/passation.py`), et que la page montre mot pour mot avant l'envoi. Dans l'ordre :
 
 1. la tâche, sa branche, sa PR, et les règles de l'outil ;
-2. `<fiche>` : sa fiche de contexte, 6 000 caractères au plus ; les décisions et les contraintes cèdent leur place en dernier ;
-3. `<git>` : les commits de la branche, ce qui n'est pas poussé, ce qui n'est pas commité ;
-4. `<echanges>` : la consigne de départ, les réponses du propriétaire aux questions à choix, les douze derniers échanges.
+2. `<notes>` : les notes que le propriétaire a épinglées dans « Mémoire », telles qu'elles sont sur la branche principale : 4 000 caractères au plus
+   par note, 8 000 en tout. Ce qui ne tient pas est coupé, avec le chemin où lire la suite ;
+3. `<fiche>` : sa fiche de contexte, 6 000 caractères au plus ; les décisions et les contraintes cèdent leur place en dernier ;
+4. `<git>` : les commits de la branche, ce qui n'est pas poussé, ce qui n'est pas commité ;
+5. `<echanges>` : la consigne de départ, les réponses du propriétaire aux questions à choix, les douze derniers échanges.
+
+Un agent qui commence une tâche reçoit aussi `<notes>`, après sa consigne. Une conversation qui continue ne les reçoit pas de nouveau, ni une
+session ouverte depuis l'app Claude.
 
 Un bloc vide n'y est pas. La fiche ne coûte que les phrases qu'un agent y note : rien n'est résumé par un autre modèle.
 
@@ -339,7 +398,7 @@ Presque tout est dans le dossier d'état, `/var/lib/atboard-taches/` :
 | `a_decider.json` | ce qui attend le propriétaire, tel que le sert `/traitements.json` ; jamais le texte d'une question |
 | `jetons/` | le relevé de la consommation (`journaux.json`, `resume.json`) |
 | `ajustes.json` | ce que le propriétaire a réglé dans la page plutôt que dans le fichier de réglages |
-| `memoire.json` | les dossiers de notes choisis dans la page ; sans lui, ceux qui portent un nom habituel |
+| `memoire.json` | les dossiers de notes choisis dans la page (sans eux, ceux qui portent un nom habituel), les épingles, les versions refusées, les tâches dont les décisions sont tranchées, la tâche de chaque commit posé depuis « Mémoire » |
 | `seuils.json` | par tâche : l'alerte déjà donnée, l'arrêt en cours, ce que le propriétaire a accordé |
 | `lab/` | si le Lab est allumé : ses relevés (`releves/`), les références choisies, la file des demandes, l'accord d'un appareil prêt (son empreinte) |
 | `traitements.jsonl` | les traitements lourds finis, une ligne chacun |
@@ -381,9 +440,9 @@ Ce qui est sous `/run` disparaît au redémarrage de la machine.
   touches « Mettre à jour ». Un seul commit, un seul fichier, fait dans les objets de git : aucun dossier de travail ne bouge. Avant de
   pousser, l'outil redemande à GitHub quel commit porte l'étiquette de la version, et refuse si ce n'est pas celui que la page montrait. Une
   version plus récente ajoute un commit à la même PR, sans forcer la poussée. La fusion et l'installation restent tes gestes.
-- Sur `main`, l'outil n'écrit qu'à ton geste : la fusion d'une PR, et « Poser sur main », qui y pousse en un commit le travail d'une tâche
+- Sur `main`, l'outil n'écrit qu'à ton geste : la fusion d'une PR, une note que tu confirmes dans « Mémoire », et « Poser sur main », qui y pousse en un commit le travail d'une tâche
   sans PR (`git merge-tree` encore, une poussée jamais forcée) et supprime la branche de cette tâche sur GitHub du même geste.
-  Avec `[pr] toujours`, la fusion d'une PR est la seule voie : le service refuse « Poser sur main ».
+  Avec `[pr] toujours`, la fusion d'une PR est la seule voie : le service refuse « Poser sur main », pour une note aussi.
 - Les autres commits et poussées, et l'ouverture des autres PR, sont faits par l'agent, dans sa session.
 
 ## Ce que l'outil lit de Claude Code

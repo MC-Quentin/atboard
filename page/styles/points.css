@@ -30,6 +30,13 @@
 .checks li b{margin-left:auto;font-weight:600;text-align:right}
 .checks li span:first-child{flex:none}
 .checks li .dit{flex:0 1 auto;font-weight:500;font-size:14px;line-height:1.35}
+/* Un contrôle : ce qu'il dit sous son nom, et son état en toutes lettres (js/controles.js) */
+.checks li.controle>span:first-child{flex:1;min-width:0}
+.checks .controle small{display:block;color:var(--muted);font-size:13px;line-height:1.35;overflow-wrap:anywhere}
+.checks .controle b{flex:none;color:var(--muted)}
+.checks .controle b.ok{color:var(--ok)}
+.checks .controle b.wait{color:color-mix(in srgb,var(--wait) 80%,var(--text))}
+.checks .controle b.now{color:var(--accent-ink)}
 .seg{display:flex;margin-top:14px;padding:3px;border-radius:12px;background:var(--surface-2)}
 .seg button{flex:1;min-height:40px;border:0;border-radius:9px;background:transparent;font-weight:600;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.15}
 .seg button small{font-weight:500;color:var(--muted);font-size:12px}

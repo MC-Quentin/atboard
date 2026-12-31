@@ -65,11 +65,14 @@
 <link rel="stylesheet" href="styles/parametres.css">
 <link rel="stylesheet" href="styles/seuils.css">
 <link rel="stylesheet" href="styles/grille.css">
+<link rel="stylesheet" href="styles/accueil.css">
 <link rel="stylesheet" href="styles/livraison.css">
 <link rel="stylesheet" href="styles/miseajour.css">
 <link rel="stylesheet" href="styles/memoire.css">
+<link rel="stylesheet" href="styles/impact.css">
 <link rel="stylesheet" href="styles/projet.css">
 <!-- Tous les modules d'un coup : sans cette liste, le navigateur les découvrirait un étage à la fois (tests/test_page_modules.py la tient). -->
+<link rel="modulepreload" href="js/accueil.js">
 <link rel="modulepreload" href="js/activite.js">
 <link rel="modulepreload" href="js/adresse.js">
 <link rel="modulepreload" href="js/ajustes.js">
@@ -87,6 +90,7 @@
 <link rel="modulepreload" href="js/connexions.js">
 <link rel="modulepreload" href="js/conso.js">
 <link rel="modulepreload" href="js/contexte.js">
+<link rel="modulepreload" href="js/controles.js">
 <link rel="modulepreload" href="js/conversation.js">
 <link rel="modulepreload" href="js/etat.js">
 <link rel="modulepreload" href="js/fiche.js">
@@ -95,6 +99,7 @@
 <link rel="modulepreload" href="js/grille.js">
 <link rel="modulepreload" href="js/icones.js">
 <link rel="modulepreload" href="js/images.js">
+<link rel="modulepreload" href="js/impact.js">
 <link rel="modulepreload" href="js/installation.js">
 <link rel="modulepreload" href="js/jointes.js">
 <link rel="modulepreload" href="js/livraison.js">
@@ -103,6 +108,7 @@
 <link rel="modulepreload" href="js/memoire.js">
 <link rel="modulepreload" href="js/miseajour.js">
 <link rel="modulepreload" href="js/modele.js">
+<link rel="modulepreload" href="js/notes.js">
 <link rel="modulepreload" href="js/outil.js">
 <link rel="modulepreload" href="js/ouverts.js">
 <link rel="modulepreload" href="js/parametres.js">
@@ -146,6 +152,7 @@
   <!-- La grille : une <section> par widget, vide tant qu'il n'a rien à montrer. Ses tailles et sa place d'origine : js/grille.js. La
        bande y vient en tête. -->
   <div class="grille" id="grille">
+    <section class="widget" data-widget="accueil" aria-label="Accueil"><div class="corps" id="accueil"></div></section>
     <section class="widget plein" data-widget="main" aria-label="main"><div class="corps" id="main-card"></div></section>
     <section class="widget plein" data-widget="outil" aria-label="Atboard"><div class="corps" id="outil"></div></section>
     <section class="widget plein" data-widget="apercu" aria-label="Aperçu"><div class="corps" id="apercu"></div></section>

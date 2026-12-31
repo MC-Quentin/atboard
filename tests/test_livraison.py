@@ -29,7 +29,7 @@ class Projet(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.t, self.ici, self.date, self.prs = tmp.name, f"{tmp.name}/projet", 1_700_000_000, []
         for objet, nom, valeur in ((reglages, "MAIN", self.ici), (livrer, "FICHE", f"{self.t}/etat/livraison.json"), (reglages, "LIVRAISONS", f"{self.t}/etat/livraisons.json"), (reglages, "A_DECIDER", f"{self.t}/etat/a_decider.json"), (modules, "_charges", True), (modules, "_livraison", []),
-                                   (cache, "_cache", {}), (livrer.github, "github_prs", lambda: self.prs), (commun, "dire", lambda x: None)):  # fmt: skip
+                                   (cache, "_cache", {}), (livrer.github, "github_prs", lambda: self.prs), (livrer.github, "gh_prs", lambda *_: None), (commun, "dire", lambda x: None)):  # fmt: skip
             p = mock.patch.object(objet, nom, valeur)
             p.start()
             self.addCleanup(p.stop)
@@ -341,7 +341,8 @@ class Preparer(Preparation):
     def test_le_compte_de_la_page_et_les_branches(self):
         vu = {"livraisons": self.livraisons, "branches": [{"type": "livraison", "tete": self.un[:12]}, {"type": "active"}]}
         donnees.dire_livraison(vu, self.prs, self.direct)
-        attendu = {"attente": 4, "prs": 3, "titres": ["un réglage", "Pied de page", "Titre du haut, encore", "Titre du haut"], "production": ["site 1.0.0"]}  # le plus récent d'abord
+        attendu = {"attente": 4, "prs": 3, "titres": ["un réglage", "Pied de page", "Titre du haut, encore", "Titre du haut"], "production": ["site 1.0.0"],
+                   "tourne": [{"composant": "site", "version": "1.0.0", "date": self.livraisons[0]["date"]}]}  # fmt: skip ; le plus récent d'abord
         self.assertEqual((vu["livraison"], vu["branches"][0]["livraison"]["etat"], "livraison" in vu["branches"][1]), (attendu, "preparee", False))
         vu["livraisons"] = [{**self.livraison(), "livre": None}]
         donnees.dire_livraison(vu, self.prs, self.direct)

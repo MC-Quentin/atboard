@@ -135,7 +135,20 @@ atboard rejoindre 12               # par l'agent, dans son worktree neuf
 
 ## La suivre
 
-La page montre une carte par tâche en cours : dans la colonne de gauche sur un ordinateur, au-dessus de l'historique ailleurs. Cet
+La page s'ouvre sur l'accueil, qui répond à cinq questions. Toucher une ligne mène au geste, ou à la tâche :
+
+| Réponse | Ce qui y est |
+| --- | --- |
+| « Ta décision » | une question ou une autorisation d'un agent, une PR à fusionner, un petit changement à poser, une livraison qui attend ton accord |
+| « En cours » | les tâches qui avancent sans toi |
+| « À essayer » | une PR en brouillon à essayer puis à valider ; une PR prête dont tu n'as pas ouvert l'aperçu |
+| « Prêt à livrer » | ce que `main` a de plus que la production, ou que la dernière version publiée ; la livraison en route |
+| « En production » | ce qui tourne, ou la dernière version publiée ; « contenu inconnu » quand rien ne le dit sûrement |
+
+La bande des comptes et de la machine est juste dessous. Une tâche finie quitte « En cours » : elle a sa ligne sous les cartes, « Finies »,
+avec « Terminer » et sa conversation. Lui écrire l'y ramène.
+
+La page montre ensuite une carte par tâche en cours : dans la colonne de gauche sur un ordinateur, au-dessus de l'historique ailleurs. Cet
 ordre se change ([organiser la page](#organiser-la-page)).
 Une carte dit qui la porte, son titre, où en est l'agent et où en est son travail. Celles qui t'attendent passent devant, cernées, et le
 titre de la colonne dit combien.
@@ -214,6 +227,10 @@ Ce qu'il faut savoir :
 - Une demande apparue depuis moins de 0,6 seconde ne réagit pas encore : un toucher parti trop tôt n'autorise rien.
 - La demande d'un sous-agent et la validation d'un plan ne se répondent pas depuis la page : réponds dans l'app Claude.
 - Aucune commande `atboard` ne répond à une demande : c'est un geste du propriétaire, sur la page.
+
+Un agent qui n'a pas d'outil de question en pose une par `atboard demander "Rouge ou bleu"`, dans son worktree : elle t'attend dans la
+page et dans Discord jusqu'à ta prochaine parole dans sa conversation. Une question à la fois. À défaut seulement, l'outil regarde si le dernier message finit
+par une question. Pour une livraison, la note `accord` du registre suffit à la demander.
 
 ## L'interrompre
 
@@ -362,8 +379,22 @@ Après ta validation :
 **Le risque.** Si ta CI pose une étiquette `risque:faible`, `risque:moyen` ou `risque:eleve` (`[pr] risque_etiquete`),
 la carte la montre et la fusion l'attend. Sinon toute PR vaut `[pr] risque_defaut`.
 
-**La fusion est ton geste.** Aucun agent, aucun minuteur ne fusionne. « Fusionner » ouvre une fiche qui redit la CI,
-la relecture et le risque, puis revérifie tout sur GitHub à l'instant. Elle refuse si :
+**Ce qui a été vérifié.** « Détails », « Valider » et « Fusionner » montrent la même liste : la CI, la relecture, la correction de ses remarques, la
+relecture de ces corrections, ton essai, et les tests que la fiche de contexte a gardés. Chacun a son état :
+
+| État | Ce que cela veut dire |
+| --- | --- |
+| Réussi | constaté sur cette version, par quelqu'un d'autre que l'agent |
+| Échoué | fait, et le résultat est mauvais |
+| Déclaré | l'agent le dit, personne ne l'a vérifié : ses remarques « dites corrigées », par exemple |
+| Pas fait | personne ne l'a fait |
+| À refaire | fait sur une version d'avant : le code a changé depuis |
+| En cours | la CI tourne, la relecture est demandée |
+
+La carte et Discord n'en gardent que les manques : « Réserves : pas relue, pas essayée ». Rien ne bloque : tu décides en le sachant.
+
+**La fusion est ton geste.** Aucun agent, aucun minuteur ne fusionne. « Fusionner » ouvre une fiche qui redit cette liste
+et le risque, puis revérifie tout sur GitHub à l'instant. Elle refuse si :
 
 - la PR est fermée, en brouillon, ou ne vise pas `main` ;
 - la PR a changé depuis que tu l'as regardée ;
@@ -450,7 +481,8 @@ même fenêtre que « Mise à jour ».
    ton projet, prépare le reste et te demande ton accord avant la bascule. Si le module bascule lui-même, le bouton dit « Mettre en
    production ». Un projet à plusieurs composants te laisse choisir lesquels mettre à jour.
 4. **Donne ton accord.** Un agent te le demande dans sa conversation. Un module qui livre sans agent te le demande dans cette fenêtre :
-   « Mettre en production » montre d'abord les contrôles qu'il a faits.
+   « Mettre en production » montre d'abord ce qui a été vérifié : les contrôles de la livraison, et ceux de chaque PR qui part, avec les
+   états dits plus haut. Ce qu'un agent note de sa propre livraison est « Déclaré » ; ce qu'un module du projet note est constaté.
 5. **Suis-la.** Chaque livraison a sa carte : en préparation, attend ton accord, en cours, réussie, échouée ou revenue en arrière, composant par
    composant. Une moitié livrée se dit « En partie livrée ».
 
@@ -503,7 +535,7 @@ remise à zéro. Ton projet ajoute ses propres consignes de relecture par `[rele
 ## Organiser la page
 
 La page est une grille, sur toute la largeur de l'écran : quatre colonnes sur un téléphone, huit sur une tablette, douze sur un
-ordinateur. La bande des visualisations, `main`, Atboard, l'aperçu, les tâches en cours et l'historique, avec son arbre, y ont leur
+ordinateur. L'accueil, la bande des visualisations, `main`, Atboard, l'aperçu, les tâches en cours et l'historique, avec son arbre, y ont leur
 case. Une petite (P) prend une colonne, une moyenne (M) deux, une grande (G) quatre, une très grande (XL)
 huit, et XXL toute la largeur ; sa hauteur suit ce qu'elle montre.
 
@@ -566,17 +598,41 @@ relevé passe toutes les deux minutes : un arrêt peut venir un peu après le se
 au relevé suivant. Un agent qui attend une autorisation ou une réponse ne dépense rien : on n'y touche pas, il s'arrête ensuite.
 Les seuils ne s'appliquent pas à un modèle sans prix connu, et une session ouverte depuis l'app Claude n'est jamais arrêtée.
 
-## Lire la mémoire du projet
+## Voir ce que touche une PR
 
-Le livre, en haut de la page, ouvre les notes Markdown de ton projet, telles qu'elles sont sur la branche principale. Elles s'y lisent,
-rien ne s'y modifie.
+Sur la carte d'une PR, et dans les fenêtres « Valider » et « Fusionner », une ligne dit « Touche 3 composants, dont 1 par dépendance ». Touche-la :
+
+- **« Changés par cette PR »** : les composants dont elle modifie un fichier, et lesquels.
+- **« Touchés par dépendance »** : ceux qui s'en servent sans être modifiés. Chacun montre le chemin, du fichier changé jusqu'à lui.
+- **« Tests »** : ceux qui passent par ce qui change, les plus proches d'abord, et les composants qu'aucun test n'atteint par un import.
+- **« À savoir »** : les langages qui n'ont pas été lus, et ce qui manque donc à ce tableau.
+
+Toucher un fichier montre qui l'utilise et ce qu'il utilise ; de là, tu passes de l'un à l'autre, et « Retour » ramène d'où tu viens. « Supposé »
+veut dire qu'aucun import lu ne le montre en entier. « Touché » ne veut pas dire « cassé » : cela dit où regarder.
+
+Il n'y a rien à régler. Toi seul le vois.
+
+## Tenir la mémoire du projet
+
+Le livre, en haut de la page, ouvre les notes Markdown de ton projet, telles qu'elles sont sur la branche principale. Elles s'y lisent, et s'y
+changent avec ton accord : la page montre toujours la différence, et rien ne part avant que tu confirmes.
 
 - **« Notes »** les range par dossier. La recherche regarde les titres, les descriptions et les contenus, sans tenir compte des accents ;
   « Actives », « Terminées » et « Caduques » suivent la ligne `status` de l'en-tête. Une note sans en-tête se lit aussi.
 - **Une note ouverte** mène à celles qu'elle cite, dit lesquelles la citent, et donne ses derniers commits. « Retour » ramène d'où tu viens.
 - **« À vérifier »** réunit ce qui a peut-être vieilli : un chemin qui n'existe plus, un lien vers une note absente, une PR dite ouverte
-  alors qu'elle est fusionnée. C'est à toi de juger : rien n'est corrigé.
-- **« Tâches »** montre ce que la branche de chaque tâche ajoute, change ou retire. Toucher une note la compare à celle d'aujourd'hui.
+  alors qu'elle est fusionnée. C'est à toi de juger. Quand la correction est certaine, « Voir la correction » la montre toute prête.
+- **« Modifier »**, au bas d'une note : écris, « Voir la différence », puis « Poser sur main ». C'est un commit ordinaire, de cette note seule.
+  Si la branche a bougé entre-temps, rien ne part et la page compare de nouveau. Un texte commencé reste dans ce navigateur.
+- **« Tâches »** montre ce que la branche de chaque tâche ajoute, change ou retire. Touche une note, puis « Accepter » la pose tout de suite, elle
+  seule ; « Refuser » l'écarte. Un refus ne change pas la branche : dis-le à l'agent, sinon la note arrivera avec le reste. Plus bas, les
+  décisions des tâches finies : coche celles qui doivent durer, la page prépare la note.
+- **« Épingler pour les agents »** : les prochains agents reçoivent cette note en commençant une tâche ou en prenant la suite d'un autre.
+  « Ce que reçoivent les agents » montre ce texte mot pour mot ; il est borné à 8 000 caractères.
+- **« Origine »** dit de quelle tâche et de quelle PR vient chaque passage. Dans l'autre sens, une tâche finie liste les notes
+  qu'elle a changées : au bas de « Détails » tant qu'elle est sous « Finies », puis dans son onglet « Contexte ».
+
+Si ton projet passe toujours par une PR (`[pr] toujours`), la page montre tout cela sans rien poser : une note s'y change par une tâche.
 
 Les dossiers qui portent un nom habituel (`docs`, `memory`, `notes`, `wiki`, `adr`…) sont pris d'eux-mêmes. Pour en choisir d'autres :
 « Réglages », « Projets », « Mémoire », en bas.

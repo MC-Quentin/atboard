@@ -4,6 +4,9 @@ Une mise à jour simplement possible (la branche principale en avance sur la pro
 presque toujours, et le relevé ne pourrait plus dire « rien à faire ». Seuls l'accord que demande une tâche de livraison
 (versions/livrer.py), et celui qu'attend un module du projet qui livre sans agent (`accords`), y ont le genre « livraison ».
 
+Une question se DEMANDE : par l'outil de question de l'agent, par `atboard demander`, ou, pour l'accord d'une livraison, par `atboard livraison
+noter <commit> accord`. À défaut, elle se devine à la phrase interrogative qui finit son message : c'est le repli, et il se dit (`clair`).
+
 Une seule règle, celle de la page : une PR « prête à décider » est celle dont la carte propose « Fusionner » (`prete`), une question est
 celle que la carte montre (`questions_de`), un brouillon « à essayer » celui dont elle propose « Valider » (`pas_a_essayer`, si le projet valide
 ses PR avant leur CI). La page la reçoit toute faite (versions/donnees.py) ; Discord, le point du matin et le bilan
@@ -18,13 +21,14 @@ calcul des données de la page, et dès qu'une question se pose ou reçoit sa r�
 import hashlib
 import json
 import os
+import re
 import subprocess
 import time
 import urllib.parse
 
 from atboard import conversations
 from atboard.discord import niveaux
-from atboard.pr import github, regles, rendu
+from atboard.pr import controles, github, regles, rendu
 from atboard.seuils import regle as seuils
 from atboard.socle import ajustes, commun, depot, reglages, systeme
 
@@ -87,18 +91,58 @@ def compter_non_pousses(local, *connus):
 
 def questions_de(nom, conversation):
     """Ce que cette conversation attend du propriétaire : [{ident, tache, genre, livraison, t, clair, texte, questions, entree, outil}]. Chaque
-    demande que Claude Code tient ouverte ; à défaut, la question en clair qui finit son dernier message (`clair`). `livraison` : la question
-    d'une tâche de livraison ; une autorisation qu'elle demande en route n'est pas l'accord de mettre en production. D'abord, si elle s'est
-    arrêtée à son seuil de dépense (genre « seuil »), la suite à lui accorder."""
-    return [{**q, "livraison": q["genre"] == "question" and bool(_declaree(nom).get("livraison"))} for q in seuils.en_attente(nom) + _demandes(nom, conversation)]
+    demande que Claude Code tient ouverte ; à défaut, celle que l'agent a dite telle (`explicite`) ; à défaut, la question en clair qui finit son
+    dernier message (`clair`). `livraison` : l'accord de mettre en production. Demandé au registre, il est sûr ; sinon, toute question d'une
+    tâche de livraison en tient lieu, mais ni une autorisation demandée en route, ni ce que `atboard demander` demande d'autre. D'abord, si elle
+    s'est arrêtée à son seuil de dépense (genre « seuil »), la suite à lui accorder."""
+    return [{**q, "livraison": q.get("livraison", q["genre"] == "question" and bool(_declaree(nom).get("livraison")))} for q in seuils.en_attente(nom) + _demandes(nom, conversation)]
+
+
+def explicite(nom, conversation):
+    """Ce que l'agent a demandé en le disant, et qui n'a pas eu de réponse : {ident, t, texte, livraison, reserves}, ou None. L'accord d'une
+    livraison (livraison/registre.py) passe avant une question (`atboard demander`, contexte/fiche.py). Le propriétaire a parlé depuis : il a
+    répondu. La session fermée autrement que par une mise en veille : il n'y a plus rien à attendre, comme pour une question en clair."""
+    if conversation and conversation["etat"] == "arretee" and not conversation.get("veille"):
+        return None
+    dites = [*_accord_de(nom), *_posee(nom)]
+    if not dites:
+        return None
+    chemin = next((w["chemin"] for w in depot.worktrees() if w["nom"] == nom), None)
+    parole = conversations.derniere_parole(chemin) if chemin else 0
+    return next(({"ident": hashlib.sha256(json.dumps([nom, x["t"], x["texte"]]).encode()).hexdigest()[:16], **x} for x in dites if x["t"] >= parole), None)
+
+
+def avec_sa_demande(nom, conversation):
+    """La conversation telle que la page la montre : la question dite telle y remplace celle qui se devinait."""
+    dite = conversation and explicite(nom, conversation)
+    return {**conversation, "question": dite["texte"]} if dite else conversation
+
+
+def _accord_de(nom):
+    """L'accord que la tâche de cette livraison a demandé au registre."""
+    prets = [(op, [c for c in op["composants"].values() if c.get("etat") == "accord"]) for op in _livraisons() if (op.get("suite") or {}).get("tache") == nom]
+    return [{"t": max(c["t"] for c in siens), "texte": next((c["message"] for c in siens if c.get("message")), "") or ACCORDER, "livraison": True, "reserves": op.get("reserves") or []}
+            for op, siens in reversed(prets) if siens][:1]  # fmt: skip
+
+
+def _posee(nom):
+    """La question posée par `atboard demander`."""
+    dossier = conversations.copie.dossier(nom)
+    points = (commun.lire_json(f"{dossier}/fiche.json") if dossier else {}).get("points")
+    return [{"t": p["t"], "texte": p["texte"], "livraison": False, "reserves": []} for p in (points if isinstance(points, list) else ())
+            if isinstance(p, dict) and p.get("genre") == "question" and p.get("demande") and not p.get("regle") and p.get("texte")][-1:]  # fmt: skip
 
 
 def _demandes(nom, conversation):
     out = [{"ident": d["id"], "tache": nom, "genre": "question" if d["outil"] == conversations.attentes.QUESTION else "autorisation", "t": int(d["t"]), "clair": False,
             "texte": "", "questions": conversations.contenu.questions(d["entree"]) if d["outil"] == conversations.attentes.QUESTION else [],
             "entree": d["entree"], "outil": conversations.contenu.NOMS.get(d["outil"], d["outil"])} for d in conversations.attentes.de(nom)]  # fmt: skip
-    if out or not conversation:
+    if out:
         return out
+    if dite := explicite(nom, conversation):
+        return [{**dite, "t": int(dite["t"]), "tache": nom, "genre": "question", "clair": False, "questions": [], "entree": {}, "outil": ""}]
+    if not conversation:
+        return []
     vues, clair = [x for x in conversation.get("attentes") or [] if not x["id"]], conversation.get("question")  # avec un `id`, elle vient d'avoir sa réponse
     if not vues and not clair:
         return []
@@ -108,12 +152,23 @@ def _demandes(nom, conversation):
              "texte": clair or "", "questions": devinee.get("questions") or [], "entree": {}, "outil": ""}]  # fmt: skip
 
 
-def accords():
-    """Les livraisons prêtes qu'aucun agent ne demande d'accorder : [{ident, t, quoi}]. C'est sur la page que l'accord se donne ; le registre des livraisons
-    dit depuis quand (`attend`, livraison/registre.py)."""
+def _livraisons():
+    """Les opérations du registre des livraisons, telles qu'il les écrit ; vide s'il n'y en a pas, ou qu'il ne se lit pas."""
     ops = (commun.lire_json(reglages.LIVRAISONS) if reglages.LIVRAISONS else {}).get("livraisons")
-    return [{"ident": hashlib.sha256(op["id"].encode()).hexdigest()[:16], "t": op["attend"], "quoi": ", ".join(op["composants"])}
-            for op in (ops if isinstance(ops, list) else ()) if isinstance(op, dict) and op.get("attend")]  # fmt: skip
+    return [op for op in (ops if isinstance(ops, list) else ()) if isinstance(op, dict) and isinstance(op.get("composants"), dict)]
+
+
+def accords():
+    """Les livraisons prêtes qu'aucun agent ne demande d'accorder : [{ident, t, quoi, reserves}]. C'est sur la page que l'accord se donne ; le registre des
+    livraisons dit depuis quand (`attend`), et ce qui leur manque (`reserves`, livraison/registre.py)."""
+    return [{"ident": hashlib.sha256(op["id"].encode()).hexdigest()[:16], "t": op["attend"], "quoi": ", ".join(op["composants"]), "reserves": op.get("reserves") or []}
+            for op in _livraisons() if op.get("attend")]  # fmt: skip
+
+
+def _dites():
+    """Les versions dont le registre a déjà annoncé l'arrivée, ou le retour (livraison/annonces.py)."""
+    return {f"{nom} {x.get('version') or ''}".strip() for op in _livraisons() for nom, c in op["composants"].items() if isinstance(c, dict)
+            for x in ([c] if c.get("etat") == "reussie" else [c["retour"]] if c.get("etat") == "retour" and c.get("retour") else [])}  # fmt: skip
 
 
 # ── Le relevé ──────────────────────────────────────────────────────────────────────────────────
@@ -155,9 +210,11 @@ def _non_pousses(branche, tete):
 
 
 def fiche(pr, tache):
-    """Une PR prête, ou à essayer, telle que `retenir` l'attend. `finie` : quand sa CI l'a été."""
+    """Une PR prête, ou à essayer, telle que `retenir` l'attend. `finie` : quand sa CI l'a été. `reserves` : ce que personne n'a vérifié (pr/controles.py) ;
+    sur un brouillon à essayer, ni l'essai ni la CI, qui viennent après."""
     finie = max((commun.epoch(c.get("completedAt")) or 0 for c in pr.get("statusCheckRollup") or []), default=0)
-    return {"numero": pr["number"], "tache": tache, "titre": titre_de(tache, pr), "url": pr["url"], "sha": pr["headRefOid"], "finie": finie}
+    return {"numero": pr["number"], "tache": tache, "titre": titre_de(tache, pr), "url": pr["url"], "sha": pr["headRefOid"], "finie": finie,
+            "reserves": controles.reserves(controles.de(pr), (controles.ESSAI, controles.CI) if pr["isDraft"] else ())}  # fmt: skip
 
 
 def pretes(prs, siennes):
@@ -187,9 +244,10 @@ def lire():
     return commun.lire_json(reglages.A_DECIDER)
 
 
-def _public(genre, tache, titre, pr, depuis, adresse, a_faire=()):
-    conseil = {"conseil": rendu.CONSEIL} if rendu.CONSEIL in a_faire else {}
-    return {"genre": genre, "tache": tache, "titre": titre, "pr": pr, "depuis": int(depuis), "lien": adresse, **conseil}
+def _public(genre, tache, titre, pr, depuis, adresse, a_faire=(), reserves=()):
+    # Un contrôle de livraison porte le nom qu'un agent ou un module lui a donné : ce fichier se lit sans session, il ne le redit pas.
+    plus = {"conseil": rendu.CONSEIL if rendu.CONSEIL in a_faire else None, "reserves": list(dict.fromkeys(re.sub("«.*»", "un contrôle", x) for x in reserves))}
+    return {"genre": genre, "tache": tache, "titre": titre, "pr": pr, "depuis": int(depuis), "lien": adresse, **{k: v for k, v in plus.items() if v}}
 
 
 def retenir(questions=GARDER, prs=GARDER, production=()):
@@ -203,10 +261,10 @@ def retenir(questions=GARDER, prs=GARDER, production=()):
         avant, premier = dernier.get("elements") or [], "prs" not in dernier
         vues = {(e["genre"], e["pr"]): e["depuis"] for e in avant}
         elements = [e for e in avant if e["genre"] not in DES_PR] if questions is GARDER else [*[
-            _public("livraison" if q["livraison"] else "question", q["tache"], titre_de(q["tache"]), None, q["t"], lien(q["tache"])) for q in questions],
-            *(_public("livraison", None, f"Livraison : {x['quoi']}", None, x["t"], lien(None)) for x in accords())]  # fmt: skip
+            _public("livraison" if q["livraison"] else "question", q["tache"], titre_de(q["tache"]), None, q["t"], lien(q["tache"]), reserves=q.get("reserves") or ()) for q in questions],
+            *(_public("livraison", None, f"Livraison : {x['quoi']}", None, x["t"], lien(None), reserves=x["reserves"]) for x in accords())]  # fmt: skip
         elements += [e for e in avant if e["genre"] in DES_PR] if prs is GARDER else [
-            _public(genre, p["tache"], p["titre"], p["numero"], vues.get((genre, p["numero"]), premier and p["finie"] or maintenant), lien(p["tache"], p["url"]), p.get("a_faire") or ())
+            _public(genre, p["tache"], p["titre"], p["numero"], vues.get((genre, p["numero"]), premier and p["finie"] or maintenant), lien(p["tache"], p["url"]), p.get("a_faire") or (), p.get("reserves") or ())
             for p in prs for genre in (DES_PR[bool(p.get("essai"))],)]  # fmt: skip
         elements.sort(key=lambda e: e["depuis"])
         if not ESSAI:
@@ -216,21 +274,22 @@ def retenir(questions=GARDER, prs=GARDER, production=()):
                     faits[cle] = vaut or dernier[cle]
             commun.ecrire_json(reglages.A_DECIDER, faits)
     neuves = [x for x in production if x not in (dernier.get("production") or production)]
+    neuves = [x for x in neuves if x not in _dites()] if neuves else []
     if neuves and not ESSAI:
         niveaux.signaler("livraison", f"🚀 En production : {', '.join(neuves)}")
     return elements
 
 
 def attentes():
-    """Ce que dit un point : {questions: [{tache, titre, genre, texte, depuis, lien}], prs: [{numero, titre, a_faire, depuis, lien}]}, `essai` sur un brouillon à essayer. Les
-    questions, relevées à l'instant ; les PR, au dernier tour du suivi."""
+    """Ce que dit un point : {questions: [{tache, titre, genre, texte, depuis, lien, reserves}], prs: [{numero, titre, a_faire, depuis, lien, reserves}]}, `essai` sur un
+    brouillon à essayer. Les questions, relevées à l'instant ; les PR, au dernier tour du suivi."""
     vues = [q for nom, _, _, vue in taches() for q in questions_de(nom, vue)]
     elements, dits = retenir(questions=vues), commun.lire_json(reglages.SUIVI)
     return {
-        "questions": [{"tache": q["tache"], "titre": titre_de(q["tache"]), "genre": q["genre"], "depuis": q["t"], "lien": lien(q["tache"]),
+        "questions": [{"tache": q["tache"], "titre": titre_de(q["tache"]), "genre": q["genre"], "depuis": q["t"], "lien": lien(q["tache"]), "reserves": q.get("reserves") or [],
                        "texte": q["texte"] or " ".join(x["question"] for x in q["questions"]) or q["outil"]} for q in sorted(vues, key=lambda q: q["t"])]
-        + [{"tache": None, "titre": f"Livraison : {x['quoi']}", "genre": "livraison", "depuis": x["t"], "lien": lien(None), "texte": ACCORDER} for x in accords()],
-        "prs": [{"numero": e["pr"], "titre": e["titre"], "depuis": e["depuis"], "lien": e["lien"], "a_faire": (dits.get(str(e["pr"])) or {}).get("a_faire") or [],
+        + [{"tache": None, "titre": f"Livraison : {x['quoi']}", "genre": "livraison", "depuis": x["t"], "lien": lien(None), "texte": ACCORDER, "reserves": x["reserves"]} for x in accords()],
+        "prs": [{"numero": e["pr"], "titre": e["titre"], "depuis": e["depuis"], "lien": e["lien"], "a_faire": (dits.get(str(e["pr"])) or {}).get("a_faire") or [], "reserves": e.get("reserves") or [],
                  **({"essai": True} if e["genre"] == "essai" else {})} for e in elements if e["genre"] in DES_PR],
     }  # fmt: skip
 

@@ -6,6 +6,7 @@ import time
 from collections import defaultdict
 
 from atboard import conversations
+from atboard.pr import decider
 from atboard.socle import commun, comptes, reglages, systeme
 from atboard.taches import depart, lancement, nommer, registre, veille
 from atboard.versions import cartes, gardees, lancer
@@ -181,7 +182,7 @@ def read_conversation(name):
     if parti:
         return {"messages": [], "actions_en_cours": 0, "tache": name, "joignable": False, **parti}
     found = _in_conversation(name, conversations.lire)
-    return {**found, "tache": name, "joignable": bool(conversations.joignable(name))} if found else None
+    return {**decider.avec_sa_demande(name, found), "tache": name, "joignable": bool(conversations.joignable(name))} if found else None
 
 
 def _in_conversation(name, read):

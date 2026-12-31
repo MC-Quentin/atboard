@@ -2,13 +2,14 @@
 
 Chaque genre a son niveau (`[discord.niveaux]`), les mêmes au départ pour toutes les installations :
 
-    decision    une PR est prête à décider                          maintenant
-    question    un agent attend une réponse ou une autorisation, ou
-                une tâche a passé un seuil de dépense (seuils/)     maintenant
+    decision    une PR est à essayer, ou prête à décider            maintenant
+    question    un agent attend une réponse ou une autorisation, une
+                livraison prête attend l'accord, ou une tâche a
+                passé un seuil de dépense (seuils/)                 maintenant
     fusion      une PR est fusionnée, ou fermée                     point
     relecture   une relecture est rendue                            point
-    livraison   la production a changé de version, une livraison
-                a échoué ou est revenue en arrière                  point
+    livraison   une livraison a réussi, a échoué ou est revenue en
+                arrière ; la production a changé de version         point
     tache       une tâche est lancée, ou reprise                    jamais
     pr          une PR est ouverte, ou n'est plus un brouillon      jamais
     ci          la CI d'une PR a réussi, ou échoué : l'agent s'en charge   jamais

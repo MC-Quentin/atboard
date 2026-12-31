@@ -63,7 +63,7 @@ class AvecTaches(AvecAjustes):
             arret=arret_reel, joignable=lambda nom: self.agents[nom].joignable, resume=lambda chemin, vivante: self.agents[chemin[3:]].vue(),
             interrompre=lambda nom, chemin: self.agents[nom].interrompre(), autre_demande=lambda chemin: self.agents[chemin[3:]].ecrit,
             attentes=SimpleNamespace(de=lambda nom: [{"id": "1", "t": 1, "outil": "Bash", "entree": {}}] if nom in self.agents and self.agents[nom].demande else [], QUESTION="AskUserQuestion"),
-            contenu=SimpleNamespace(NOMS={}, questions=lambda entree: []))  # fmt: skip
+            contenu=SimpleNamespace(NOMS={}, questions=lambda entree: []), copie=SimpleNamespace(dossier=lambda nom: None))  # fmt: skip
         for objet, nom, valeur in ((veiller, "conversations", faux), (tranche, "conversations", faux), (decider, "conversations", faux), (veiller, "PAUSE", 0),
                                    (releve, "lire", self.resume), (depot, "worktrees", lambda: [{"nom": n, "chemin": f"/w/{n}", "branche": f"tache/{n}"} for n in self.agents]),
                                    (niveaux, "signaler", lambda genre, texte: self.dits.append((genre, texte)))):  # fmt: skip

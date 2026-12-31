@@ -72,7 +72,7 @@ class Livraison(unittest.TestCase):
         vu = self.jouer("accord")
         self.assertEqual(vu["entree"], ["Livraison ton accord", "Livraison, attend ton accord"])
         self.assertEqual(vu["op"][1], ["Mettre en production"])
-        self.assertEqual(vu["relu"], ["Mettre en production ?", ["testsRéussi", "tailleÉchoué, +12 %"], "1 contrôle en échec.", ["Retour", "Donner mon accord et mettre en production"]])
+        self.assertEqual(vu["relu"], ["Mettre en production ?", ["testsconstaté par le projetRéussi", "taille+12 %Échoué", "Ton essaipas fait : #12Pas fait"], "1 contrôle en échec.", ["Retour", "Donner mon accord et mettre en production"]])
         self.assertEqual((vu["envoi"][1], vu["apres"]), ({"id": "x-1", "maj": 900, "t": 1000, "accord": True}, ["En cours", []]))
 
     def test_deux_dires_qui_se_contredisent_ne_donnent_aucune_liste(self):

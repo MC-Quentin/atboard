@@ -10,6 +10,7 @@ from unittest import mock
 
 from atboard.memoire import arbre, index, routes
 from atboard.socle import cache, modules, reglages
+from atboard.versions import poser
 from tests import NODE
 from tests.test_notes import Depot
 from tests.test_page import AvecService
@@ -18,7 +19,9 @@ from tests.test_page_modules import PAGE, node
 AUTRE, MEMBRE, INCONNU = "autre-admis-0123456789", "membre-0123456789abc", "inconnu-0123456789"
 
 
-class Adresses(AvecService):
+class AvecMemoire(AvecService):
+    """Le vrai service, devant un dépôt inventé."""
+
     enregistrer, git, tache, NOTES = Depot.enregistrer, Depot.git, Depot.tache, Depot.NOTES
 
     def setUp(self):
@@ -31,27 +34,37 @@ class Adresses(AvecService):
         patch.start()
         self.addCleanup(patch.stop)
         Depot.setUp(self)
-        routes.brancher()
+        routes.brancher(poser.pousser)
 
     def lire(self, quoi, token="proprietaire-0123456789", **demande):
         return self.ask("GET", f"memoire/{quoi}{'?' + urllib.parse.urlencode(demande) if demande else ''}", token)
 
+    def envoyer(self, quoi, token="proprietaire-0123456789", **demande):
+        return self.ask("POST", f"memoire/{quoi}", token, json.dumps(demande), Origin=reglages.ORIGIN)
+
+
+class Adresses(AvecMemoire):
     def regler(self, voulus, token="proprietaire-0123456789", origin=reglages.ORIGIN):
         return self.ask("POST", "memoire/dossiers", token, json.dumps({"dossiers": voulus}), **({"Origin": origin} if origin else {}))
 
     def test_au_proprietaire_seul_lecture_comprise(self):
-        for quoi in ("index", "note?chemin=docs/fusee.md", "chercher?q=fusee", "propositions", "proposition?tache=a&chemin=b", "dossiers", "rien"):
+        for quoi in ("index", "note?chemin=docs/fusee.md", "brute?chemin=docs/fusee.md", "origine?chemin=docs/fusee.md", "correction?chemin=docs/fusee.md", "chercher?q=fusee", "propositions",
+                     "proposition?tache=a&chemin=b", "tache?nom=a", "transmis", "dossiers", "rien"):  # fmt: skip
             with self.subTest(quoi=quoi):
                 self.assertEqual([self.lire(quoi, token)[0] for token in (AUTRE, MEMBRE, INCONNU)], [403, 403, 401])
         self.assertEqual([self.regler(["docs"], token)[0] for token in (AUTRE, MEMBRE, INCONNU)], [403, 403, 401])
         self.assertEqual([self.regler(["docs"], origin=origin)[0] for origin in (reglages.APP_ORIGIN, "https://example.org", None)], [403] * 3)
+        for quoi in (*routes.GESTES, *routes.POSENT):
+            with self.subTest(quoi=quoi):
+                self.assertEqual([self.envoyer(quoi, token)[0] for token in (AUTRE, MEMBRE, INCONNU)], [403, 403, 401])
+                self.assertEqual([self.ask("POST", f"memoire/{quoi}", body="{}", Origin=origin)[0] for origin in (reglages.APP_ORIGIN, "https://example.org")], [403, 403])
         self.assertIsNone(index._garde["index"])  # rien n'a été lu pour eux
 
     def test_lire(self):
         code, tout = self.lire("index")
         self.assertEqual((code, tout["dossiers"], len(tout["notes"])), (200, ["docs"], 4))
         self.assertEqual(tout["avis"], [{"chemin": "docs/plans/plan.md", "genre": "note", "quoi": "[[inconnue]]"}])
-        self.assertEqual(tout["prs"], [{"chemin": "docs/fusee.md", "numero": 12, "dit": "brouillon", "phrase": "La PR #12 est encore en brouillon."}])
+        self.assertEqual(tout["prs"], [{"chemin": "docs/fusee.md", "numero": 12, "dit": "brouillon", "phrase": "La PR #12 est encore en brouillon.", "sur": True}])
         code, vue = self.lire("note", chemin="docs/fusee.md")
         self.assertEqual((code, vue["texte"][:12], vue["citee_par"], vue["statut"]), (200, "# Le moteur\n", ["docs/plans/plan.md"], "termine"))
         self.assertEqual([(x["sujet"], x["auteur"]) for x in vue["histoire"]], [("Les notes", "Essai")])
@@ -134,6 +147,56 @@ class Vue(unittest.TestCase):
         self.assertEqual(vu["proposees"], ["Le carburantdocs/carburant.md changéechangée aussi sur main"])
         self.assertEqual(vu["lignes"], [["span", "avant"], ["del", "<b>kérosène</b>"], ["ins", "méthane"], ["hr", ""], ["span", "après"]])
         self.assertEqual((vu["entiere"], vu["gras"]), ("Le méthane.", 0))
+
+    def test_ecrire_puis_confirmer(self):
+        vu = self.voir("ecrire")
+        self.assertEqual((vu["depart"], vu["reprise"], vu["garde"]), ("\nDu kérosène.", "Reprendre ton texte", "Du méthane <img src=x>\u202e"))
+        self.assertEqual((vu["lignes"], vu["images"], vu["avant"]), ("Du méthane <img src=x>U+202E", 0, ["comparer"]))  # ce qui ne se voit pas se dit ; rien n'est parti
+        self.assertIn("Rien n'est encore écrit", vu["note"])
+        self.assertEqual(vu["pied"], ["Retour", "Poser sur main"])
+        self.assertEqual(vu["envoye"], ["poser", {"commit": "f" * 40, "chemin": "docs/carburant.md", "texte": "Du méthane <img src=x>\u202e", "avant": "a" * 40}])
+        self.assertEqual(vu["apres"], "Modifier")  # posé : le texte gardé ici s'en va
+
+    def test_la_branche_a_bouge_la_difference_se_refait(self):
+        vu = self.voir("bouge")
+        self.assertEqual(vu["refus"], "Main a avancé depuis : rien n'est parti. Relis la différence avant de confirmer")
+        self.assertEqual((vu["envois"], vu["encore"]), (["preparer", "comparer", "poser", "comparer"], ["Retour", "Poser sur main"]))
+        self.assertEqual((vu["tache"], vu["titre"]), ("tri", "Trier"))
+
+    def test_les_decisions_d_une_tache_finie(self):
+        vu = self.voir("decisions")
+        self.assertEqual((vu["offertes"], vu["images"]), (["Par date <img src=x>", "Rien en base"], 0))
+        self.assertEqual(vu["prepare"], ["preparer", {"tache": "tri", "points": ["D1"], "chemin": ""}])
+        self.assertIn("tous ceux qui le lisent", vu["dit"])
+        self.assertEqual(vu["ecartee"], ["ecarter", {"tache": "tri"}])
+
+    def test_accepter_ou_refuser(self):
+        vu, b = self.voir("trancher"), "b" * 40
+        self.assertEqual((vu["pied"], vu["refusee"], vu["dire"]), (["Retour", "Refuser", "Accepter"], ["Retour", "Ne plus refuser", "Accepter"], True))
+        self.assertEqual(vu["refuse"], ["refuser", {"tache": "export-csv", "chemin": "docs/carburant.md", "apres": b, "annuler": False}])
+        self.assertEqual(vu["accepte"], ["accepter", {"commit": "f" * 40, "tache": "export-csv", "chemin": "docs/carburant.md", "apres": b}])
+        self.assertIn("docs/carburant.md", vu["saisie"])
+        self.assertEqual(vu["partis"], 0)  # prêt à envoyer, rien n'est envoyé
+
+    def test_une_correction_certaine_se_confirme(self):
+        vu = self.voir("corriger")
+        self.assertEqual((vu["boutons"], vu["avant"]), (1, 0))
+        self.assertEqual(vu["envoye"], ["corriger", {"commit": "f" * 40, "chemin": "docs/moteur.md", "avant": "a" * 40, "prs": [42]}])
+
+    def test_epingler_et_l_origine(self):
+        vu = self.voir("epingler")
+        self.assertEqual(vu["envoye"], ["epingler", {"chemin": "docs/carburant.md", "voulu": True}])
+        self.assertIn("Du kérosène <img src=x>", vu["passage"])
+        self.assertEqual(vu["liens"], [["Passer <img src=x>", "methane"], ["PR #31", "https://github.com/exemple/depot/pull/31"]])
+        self.assertEqual((vu["mot"], vu["images"]), ("<notes> <img src=x>U+202E </notes>", 0))
+        self.assertIn("coupée", vu["etat"])
+        self.assertEqual((vu["siennes"], vu["revenu"]), (["Le carburant <img src=x>changée", "docs/x.mdretirée"], "Passer au méthane"))
+
+    def test_les_notes_d_une_tache_sous_finies(self):
+        vu = self.voir("finies")
+        self.assertEqual((vu["siennes"], vu["note"], vu["images"]), (["Le carburant <img src=x>changée", "docs/x.mdretirée"], "Le carburant", 0))
+        self.assertEqual((vu["revenu"], vu["titre"], vu["autre"]), ([vu["ligne"], "Détails"], vu["ligne"], False))
+        self.assertEqual(vu["lues"], ["tache?nom=export-csv"] * 2)
 
     def test_les_dossiers_dans_les_reglages(self):
         vu = self.voir("dossiers")

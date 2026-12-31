@@ -52,7 +52,7 @@ export const auTravail = (b) => { const c = convOf(b); return coupe(b) || !!(ses
 export const endormable = (b) => !!(sessionLive(b) && canWrite(b));
 
 // Il attend le propriétaire : une question, à choix ou en clair, une autorisation, ou la suite d'une tâche arrêtée par son seuil.
-const attendMoi = (b) => agentDe(b)[0] === 'wait';
+export const attendMoi = (b) => agentDe(b)[0] === 'wait';
 
 // Les deux règles d'une PR, faites par le service : Discord et traitements.json disent les mêmes. Elle peut se fusionner
 // (atboard/pr/regles.py) ; elle n'attend plus que le propriétaire, son agent ayant fini et tout poussé (atboard/pr/decider.py).
@@ -73,6 +73,13 @@ export const bloquants = (b) => { const r = b.pr && b.pr.relecture; return r && 
 const seule = (b) => !!(proprio() && D.github && b.tache && b.type === 'active' && !b.pr && !b.neuve && !auTravail(b));
 export const posable = (b) => !TOUJOURS_PR && seule(b) && !b.tache.rejointe && num(b.avance) > 0 && !!b.tete;
 export const terminable = (b) => seule(b) && !num(b.avance) && !!convOf(b) && !attendMoi(b);
+// Finie, et encore là : elle a rendu sa réponse sans rien à livrer, ou sa livraison est faite. Elle quitte « En cours » (cartes.js) ; un message
+// l'y ramène. Une livraison échouée ou revenue en arrière demande encore qu'on la regarde.
+export const finie = (b) => {
+  const l = (b.tache && b.tache.livraison) || {};
+  if (l.etat) return !!(proprio() && ['reussie', 'abandonnee'].includes(l.etat) && !l.reste && !auTravail(b) && !attendMoi(b) && !decidable(b) && !essayable(b) && !posable(b));
+  return !!terminable(b);
+};
 export const contributeurs = (p) => D.branches.filter((x) => p && x.tache && x.tache.rejointe === p.numero); // les autres conversations qui travaillent à cette PR
 
 // Ce que l'agent a déclaré du rendu : « Se voit : non », et pourquoi ; ou pourquoi sa déclaration ne compte pas.

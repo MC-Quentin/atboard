@@ -15,16 +15,14 @@ import json
 import os
 import time
 
-from atboard.discord import niveaux
-from atboard.livraison import contenu
+from atboard.livraison import annonces, contenu
+from atboard.livraison.etats import (  # ceux qui lisent une opération les prennent ici, avec le reste du registre
+    ABANDONNEE, ACCORD, ATTENDENT, DECLARE, ECHOUEE, EN_COURS, ETATS, PAGE, PARTIELLE, PREPARATION, PRODUCTION, RETOUR, REUSSIE, attendent_l_accord, etat_de, tache_de,
+)  # fmt: skip
 from atboard.socle import commun, depot, reglages
 
-PREPARATION, ACCORD, EN_COURS, REUSSIE, ECHOUEE, RETOUR, ABANDONNEE = ETATS = ("preparation", "accord", "en_cours", "reussie", "echouee", "retour", "abandonnee")
-PARTIELLE = "partielle"
-ATTENDENT = (PREPARATION, ACCORD, EN_COURS)  # rien n'est fini pour ce composant
 PREPAREE = "livraison.json"  # la dernière mise à jour préparée, telle que la page la montre (versions/livrer.py)
 PROPRIETAIRE = "propriétaire"
-PAGE, DECLARE, PRODUCTION = "page", "declare", "production"  # qui le dit : le geste du propriétaire, un agent ou un module, ce que le projet dit de sa production
 GARDEES, FAITS, CONTROLES = 300, 60, 40  # les plus vieilles passent dans un second fichier, une par ligne : rien ne s'efface
 
 
@@ -85,25 +83,8 @@ def _changer():
 # ── Lire une opération ─────────────────────────────────────────────────────────────────────────
 
 
-def etat_de(op):
-    """Où en est l'opération, d'après ses composants."""
-    etats = {c["etat"] for c in op["composants"].values()}
-    if len(etats) == 1:
-        return next(iter(etats))
-    return next(e for e in (EN_COURS, REUSSIE, ECHOUEE, RETOUR, ACCORD, PREPARATION, ABANDONNEE) if e in etats).replace(REUSSIE, PARTIELLE)
-
-
-def attendent_l_accord(op):
-    """Ses composants prêts, à qui il ne manque que l'accord du propriétaire."""
-    return [nom for nom, c in op["composants"].items() if c["etat"] == ACCORD]
-
-
 def ident(commit, vu):
     return f"{commit[:12]}-{vu}"
-
-
-def tache_de(op):
-    return (op.get("suite") or {}).get("tache")
 
 
 def lignes(ops=None):
@@ -180,12 +161,16 @@ def composants_de(fiche):
     return fiche.get("composants") or [x["composant"] for x in fiche["production"]]
 
 
-def confier(ident_, suite):
-    """À qui la suite est passée : {tache}, {module, dit} ou {erreur}."""
+def _changer_une(ident_, **faits):
     with _changer() as ops:
         for op in ops:
             if op["id"] == ident_:
-                op["suite"] = suite
+                op.update(faits)
+
+
+def confier(ident_, suite):
+    """À qui la suite est passée : {tache}, {module, dit} ou {erreur}."""
+    _changer_une(ident_, suite=suite)
 
 
 def _trouver(ops, commit, composants):
@@ -252,6 +237,7 @@ def noter(commit, etat, composants=(), version="", livre="", vers="", controles=
         op = next((x for x in ops if x["id"] == ident_), None) or _trouver(ops, commit, composants) or _hors_page(ops, commit, composants, nouveau, maintenant)
         noms, message = _vises(op, etat, composants), _mots(message, 500)
         siens = [op["composants"][n] for n in noms]
+        neufs = [n for n, c in zip(noms, siens) if c["etat"] != etat or etat != REUSSIE]  # redire une réussite, avec un contrôle de plus, n'en fait pas deux
         if etat in ATTENDENT and any(c["etat"] == ABANDONNEE for c in siens):
             raise ValueError("cette mise à jour a été remplacée depuis : elle est à préparer de nouveau depuis la page")
         if etat == ABANDONNEE and any(c["etat"] not in (*ATTENDENT, ABANDONNEE) for c in siens):
@@ -280,8 +266,10 @@ def noter(commit, etat, composants=(), version="", livre="", vers="", controles=
         op["maj"] = maintenant
         op["faits"] = [*op["faits"], {"t": t, "etat": etat, "composants": noms, "temoin": temoin, **({"message": message} if message else {}),
                                       **({"accord": op["accord"]["par"]} if op["accord"] and etat == EN_COURS else {})}][-FAITS:]  # fmt: skip
-    if etat in (ECHOUEE, RETOUR):  # sans agent pour le dire, personne d'autre ne préviendrait
-        niveaux.signaler("livraison", f"⚠ Livraison {'échouée' if etat == ECHOUEE else 'revenue en arrière'} : {', '.join(noms)}{f', {message}' if message else ''}", detache=True)
+    if etat == ACCORD:  # ce que dira la demande d'accord : lu ici, GitHub compris, hors du verrou
+        op["reserves"] = annonces.reserves(op, etat)
+        _changer_une(op["id"], reserves=op["reserves"])
+    annonces.dire(op, etat, neufs, message, maintenant - t)
     return op
 
 
@@ -302,15 +290,9 @@ def constater(livraisons):
 
 def garder(ident_, reste):
     """Pourquoi la tâche de cette livraison n'est pas rangée : {pourquoi, geste} ; None : rien ne la retient."""
-    with _changer() as ops:
-        for op in ops:
-            if op["id"] == ident_:
-                op["reste"] = reste
+    _changer_une(ident_, reste=reste)
 
 
 def ranger(ident_):
     """La tâche de cette livraison est partie : il n'y a plus rien à en ranger."""
-    with _changer() as ops:
-        for op in ops:
-            if op["id"] == ident_:
-                op.update(rangee=int(time.time()), reste=None)
+    _changer_une(ident_, rangee=int(time.time()), reste=None)

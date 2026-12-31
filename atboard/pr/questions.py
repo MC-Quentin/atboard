@@ -22,6 +22,11 @@ CLAIRE = 300  # s : une question en clair, au milieu d'un échange, a souvent sa
 PRODUCTION = re.compile(r"\b(?:en|la) prod(?:uction)?\b|\bproduction\b|\bd[ée]ploy|\bd[ée]ploie|\bdeploy|\bmise en (?:ligne|service)\b|\blivraison\b|\blivrer\b|\bbascul", re.I)
 
 
+def _reserves(x):
+    """Ce que personne n'a vérifié de cette livraison (livraison/controles.py) : l'accord se donne en le sachant."""
+    return ["", f"Réserves : {', '.join(x['reserves'])}."] if x.get("reserves") else []
+
+
 def _dit(q, conversation_url):
     titre = decider.titre_de(q["tache"])
     autorise = q["genre"] == "autorisation"
@@ -33,7 +38,7 @@ def _dit(q, conversation_url):
     if q["genre"] == "seuil":
         lignes += ["", q["texte"]]
     elif q["livraison"]:
-        lignes += ["", "Il s'agit d'une mise en production : ton silence ne vaut pas oui, l'agent attend ta réponse."]
+        lignes += _reserves(q) + ["", "Il s'agit d'une mise en production : ton silence ne vaut pas oui, l'agent attend ta réponse."]
     elif PRODUCTION.search(q["texte"] + json.dumps([q["questions"], q["entree"]], ensure_ascii=False)):
         lignes += ["", "Si cela touche à la production : ton silence ne vaut pas oui, l'agent attend ta réponse."]
     boutons = [("Décider" if q["genre"] == "seuil" else "Répondre", decider.lien(q["tache"])), *([("Dans l'app Claude", conversation_url)] if conversation_url else [])]
@@ -44,7 +49,7 @@ def _dit(q, conversation_url):
 def _accord(x):
     """Une livraison qu'un module du projet a préparée : l'accord se donne sur la page, le silence n'en est pas un."""
     marque = f"**Livraison : {x['quoi']}** attend ton accord"
-    return {"ident": x["ident"], "t": x["t"], "marque": marque, "texte": f"{marque}\n\n{decider.ACCORDER} Ton silence ne vaut pas oui.", "boutons": [("Voir", decider.lien(None))],
+    return {"ident": x["ident"], "t": x["t"], "marque": marque, "texte": "\n".join([marque, "", f"{decider.ACCORDER} Ton silence ne vaut pas oui.", *_reserves(x)]), "boutons": [("Voir", decider.lien(None))],
             "rappel": f"Rappel : {marque}, depuis plus d'une heure."}
 
 

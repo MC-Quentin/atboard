@@ -51,10 +51,10 @@ finir(async () => {
       return { etapes, cartes, rapides, fiche, poser, departs: tous('[data-depart]'), rangs: [...window.document.querySelectorAll('[data-depart]')].map((x) => x.dataset.depart) };
     },
     terminer: async () => {
-      const etapes = tous('.avance li', carte(A)), boutons = tous('.actions .btn', carte(A));
+      const finie = tous('.finie-ici'), titres = tous('#encours h2'), encours = !!carte(A), accueil = tous('[data-reponse="encours"] li').length;
       await clic(`[data-terminer="tache/${A}"]`);
       await clic('#t-go');
-      return { etapes, boutons, envois, restent: tous('#encours .card.tap .title') };
+      return { finie, titres, encours, accueil, envois, restent: tous('.finie-ici') };
     },
     attend: async () => {
       const cartes = [...window.document.querySelectorAll('#encours .card.tap')];

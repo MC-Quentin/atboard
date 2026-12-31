@@ -26,13 +26,14 @@ DEPEND = {
     "relecture": {"discord", "moteurs"},
     "seuils": {"conversations", "discord", "jetons"},
     "pr": {"captures", "conversations", "discord", "relecture", "seuils"},
-    "taches": {"apercu", "captures", "contexte", "conversations", "discord", "moteurs", "pr", "seuils"},
-    "livraison": {"discord", "pr", "taches"},
+    "taches": {"apercu", "captures", "contexte", "conversations", "discord", "memoire", "moteurs", "pr", "seuils"},
+    "livraison": {"contexte", "discord", "pr", "taches"},
     "machine": {"apercu", "jetons"},
     "lab": {"apercu", "machine"},
-    "memoire": set(),
+    "memoire": {"contexte", "pr"},
+    "impact": {"memoire"},
     "outil": {"taches"},
-    "versions": {"apercu", "captures", "contexte", "conversations", "jetons", "lab", "livraison", "memoire", "outil", "pr", "relecture", "seuils", "taches"},
+    "versions": {"apercu", "captures", "contexte", "conversations", "impact", "jetons", "lab", "livraison", "memoire", "outil", "pr", "relecture", "seuils", "taches"},
 }
 # Ce qui se lit : le code de l'outil, la page, l'installation, les lanceurs et les tests.
 SOURCES = ("atboard/**/*.py", "atboard/**/*.js", "page/**/*.js", "page/**/*.css", "page/*.html", "installation/**/*.py", "installation/*.conf", "installation/*.toml", "bin/*", "*.sh", "tests/*.py", "tests/*.cjs")
