@@ -6,8 +6,8 @@ projet note, un programme l'a constaté. Rien ne bloque : l'accord reste au prop
 
 from atboard.contexte import archives, constats
 from atboard.livraison import etats
+from atboard.pr import a_la_main, github
 from atboard.pr import controles as de_pr
-from atboard.pr import github
 
 MOTS = {de_pr.REUSSI: "réussi", de_pr.ECHOUE: "échoué", de_pr.DECLARE: "déclaré", de_pr.NON_FAIT: "pas fait", de_pr.A_REFAIRE: "à refaire", de_pr.EN_COURS: "en cours"}
 # Ce qui manque à plusieurs PR d'un coup ; « Corrections relues » le dirait une seconde fois.
@@ -50,7 +50,7 @@ def _des_prs(numeros, prs):
     if any(not c and "statusCheckRollup" not in connues[n] for n, c in siens.items()):
         connues = {pr["number"]: pr for pr in github.avec_leur_ci(connues.values())}
     listes = {n: siens[n] or constats.controles(pr) for n, pr in connues.items()}
-    cles, out = dict.fromkeys([*de_pr.NOMS, "tests"]), []
+    cles, out = dict.fromkeys([*de_pr.NOMS, "tests", *(c["cle"] for liste in listes.values() for c in liste if c["cle"].startswith(a_la_main.CLE))]), []
     for cle in cles:
         vus = {n: c for n, liste in listes.items() for c in liste if c["cle"] == cle}
         if not vus:
@@ -63,6 +63,9 @@ def _des_prs(numeros, prs):
         dit = " ; ".join(f"{MOTS[etat]} : {_liste(ns) if etat != de_pr.REUSSI else de_pr.nombre(len(ns), 'PR').removesuffix('s')}" for etat, ns in par_etat.items() if ns)
         out.append(de_pr.controle(cle, next(etat for etat, ns in par_etat.items() if ns), dit, f"{len(manquent)} PR sur {len(numeros)} {MANQUES[cle]}" if manquent and cle in MANQUES else "",
                                   _nom(cle, {c["nom"] for c in vus.values()})))  # fmt: skip
+    a_faire = [c for c in out if c["cle"].startswith(a_la_main.CLE) and c["etat"] != de_pr.REUSSI]
+    if a_faire and not any(c.get("reserve") for c in a_faire):  # comme pour une seule PR : leur nombre, une fois
+        a_faire[0]["reserve"] = f"{de_pr.nombre(len(a_faire), 'contrôle')} à la main"
     return out
 
 
@@ -80,9 +83,9 @@ def _production(op, etat):
     """Ce qu'on sait de la bascule ; rien tant qu'elle n'a pas commencé."""
     nom, dits = "En production", [c.get("message") for c in op["composants"].values() if c["etat"] in (etats.ECHOUEE, etats.RETOUR) and c.get("message")]
     if etat == etats.EN_COURS:
-        return [de_pr.controle("production", de_pr.EN_COURS, "la bascule est en route", nom=nom)]
+        return [de_pr.controle("production", de_pr.EN_COURS, "le retour est en route" if etats.est_un_retour(op) else "la bascule est en route", nom=nom)]
     if etat in (etats.ECHOUEE, etats.RETOUR, etats.PARTIELLE):
-        quoi = {etats.ECHOUEE: "la bascule a échoué", etats.RETOUR: "revenue en arrière", etats.PARTIELLE: "une partie des composants seulement"}[etat]
+        quoi = "le retour a échoué" if etats.est_un_retour(op) else {etats.ECHOUEE: "la bascule a échoué", etats.RETOUR: "revenue en arrière", etats.PARTIELLE: "une partie des composants seulement"}[etat]
         return [de_pr.controle("production", de_pr.ECHOUE, quoi + (f" : {dits[0]}" if dits else ""), nom=nom)]
     if etat != etats.REUSSIE:
         return []
@@ -96,6 +99,8 @@ def _production(op, etat):
 def de(op, prs, etat=None, depassee=None):
     """[{cle, nom, etat, dit, reserve?}] de cette livraison. `prs` : celles que la page connaît ; `etat` : le sien tel qu'il se montre
     (operations.etat_vu) ; `depassee` : pourquoi elle ne vaut plus."""
+    if etats.est_un_retour(op):  # il ne porte aucune PR : ce qu'il remet a déjà tourné
+        return [*_notes(op), _accord(op, etat or etats.etat_de(op)), *_production(op, etat or etats.etat_de(op))]
     etat, numeros, sans_pr = etat or etats.etat_de(op), [x["numero"] for x in op["part"] if x["numero"]], sum(not x["numero"] for x in op["part"])
     out = [de_pr.controle("preparation", de_pr.A_REFAIRE, f"{depassee} depuis", "préparation à refaire", "Préparation")] if depassee else []
     out += _notes(op) or ([de_pr.controle("notes", de_pr.NON_FAIT, "aucun n'est noté", "aucun contrôle noté", "Contrôles de la livraison")])

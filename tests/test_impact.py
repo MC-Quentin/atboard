@@ -247,6 +247,18 @@ class IndexEtPortee(AvecIndex):
         vu = self.mesurer("api/base.py", index=i)["indirects"]
         self.assertEqual([(x["nom"], x["sur"], x["chemin"][-1]) for x in vu], [("seul", True, {"chemin": "seul/a.py", "genre": PROJET, "raison": "lit sa file"})])
 
+    def test_les_controles_a_la_main_suivent_ce_qui_est_touche_pour_de_bon(self):
+        dits = {"composants": {"API": "api"}, "liens": [{"de": "seul/a.py", "vers": "api"}],
+                "controles": {"API": ["Essai  réel", "Essai réel", 3, ""], "seul": "Essai réel", "taches": ["Mesure"], "Ailleurs": ["Jamais"], "": ["x"], "paquets/ui": 4}}  # fmt: skip
+        with mock.patch.object(modules, "branches", lambda _: True), mock.patch.object(modules, "rassembler", lambda *_, **__: [dits, {"controles": [1]}]):
+            i = self.index()
+        self.assertEqual(self.index().controles, {})
+        vu = self.mesurer("api/base.py", index=i)
+        self.assertEqual([(x["nom"], sorted(x["composants"])) for x in vu["controles"]], [("Essai réel", ["API", "seul"]), ("Mesure", ["taches"])])
+        self.assertEqual(self.mesurer("LISEZMOI.md", index=i)["controles"], [])
+        with mock.patch.object(portee, "_remonter", lambda *_: ({"api/base.py": None, "seul/a.py": "api/base.py"}, {"api/base.py"})):  # un lien supposé n'en demande aucun
+            self.assertEqual([x["composants"] for x in self.mesurer("api/base.py", index=i)["controles"]], [["API"]])
+
     def test_l_exemple_du_guide(self):
         bloc = next(b for b in re.findall(r"```python\n(.*?)```", lire("docs/modules.md"), re.S) if 'brancher("impact"' in b)
         with mock.patch.object(modules, "_branches", {"impact": []}):

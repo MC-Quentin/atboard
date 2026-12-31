@@ -1,6 +1,8 @@
 """Ce que Discord dit d'une livraison, à partir de ce que le registre vient de noter et de rien d'autre : prête, réussie, échouée, revenue en
 arrière. Une réussite est du genre « livraison », le reste du genre « echec », qui sonne (discord/niveaux.py).
 
+Un retour en arrière demandé depuis la page se dit sous son nom : il a son résultat à lui.
+
 Prête, elle attend l'accord : c'est une question, posée avec les autres (pr/questions.py), qui se rappelle et s'efface une fois répondue ;
 d'ici ne vient que ce qui lui manque (`reserves`). L'accord, lui, se donne toujours dans la page."""
 
@@ -8,7 +10,7 @@ import subprocess
 
 from atboard.discord import niveaux
 from atboard.livraison import controles
-from atboard.livraison.etats import ECHOUEE, RETOUR, REUSSIE
+from atboard.livraison.etats import ECHOUEE, RETOUR, REUSSIE, est_un_retour
 from atboard.pr import controles as de_pr
 from atboard.pr import github
 from atboard.socle import commun
@@ -38,8 +40,9 @@ def dire(op, etat, noms, message, age=0):
     if etat == REUSSIE:
         siens = [f"{n} {op['composants'][n].get('version') or ''}".strip() for n in noms]
         manque = reserves(op, etat)
-        texte = f"✅ Livraison réussie : {', '.join(siens)}{_porte(op)}{' ; réserves : ' + ', '.join(manque) if manque else ''}"
+        texte = f"✅ {'Retour en arrière réussi' if est_un_retour(op) else 'Livraison réussie'} : {', '.join(siens)}{_porte(op)}{' ; réserves : ' + ', '.join(manque) if manque else ''}"
     else:
         intacte = " ; la production n'a pas bougé" if etat == ECHOUEE and all(op["composants"][n].get("intacte") for n in noms) else ""
-        texte = f"⚠ Livraison {'échouée' if etat == ECHOUEE else 'revenue en arrière'} : {', '.join(noms)}{f', {message}' if message else ''}{intacte}"
+        quoi = "Retour en arrière échoué" if est_un_retour(op) else f"Livraison {'échouée' if etat == ECHOUEE else 'revenue en arrière'}"
+        texte = f"⚠ {quoi} : {', '.join(noms)}{f', {message}' if message else ''}{intacte}"
     niveaux.signaler("livraison" if etat == REUSSIE else "echec", texte, detache=True)  # sans agent pour le dire, personne d'autre ne préviendrait

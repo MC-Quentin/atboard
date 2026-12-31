@@ -101,7 +101,7 @@ Le propriétaire seulement :
   POST /__versions/ajuster        {"valeurs": {"section.clé": valeur, ou null pour revenir au fichier de réglages}} (socle/ajustes.py)
   …    /__versions/memoire/…      les notes du projet : les lire, et y poser ce qu'il confirme (memoire/routes.py)
   …    /__versions/{chantiers,tests,contexte}/…   un chantier ; les tests hors de GitHub ; la fiche d'une tâche (ces trois fichiers, ici)
-  GET  /__versions/impact/…       ce que touche une PR : composants, dépendances, tests ; et /__versions/explorateur/… (impact/routes.py)
+  …    /__versions/impact/…       ce que touche une PR : composants, dépendances, tests, contrôles à la main ; et /__versions/explorateur/… (impact/routes.py)
   GET  /__versions/projets        les projets de la page, et où en est le dernier geste (outil/projets.py)
   POST /__versions/projet         {"github", "nom"} : ajoute ce dépôt aux projets de la page ; {"retirer": préfixe} : en retire un
   GET  /__versions/outil          la version de l'outil, toutes celles qui sont publiées avec leurs nouveautés, ses
@@ -117,6 +117,7 @@ Le propriétaire seulement :
   POST /__versions/livraison-preparer   {"choix", "marque", "commit", "t", "accord", "composants"} : relit tout, pousse ce commit (`release/…`) et passe
                                   la main au module du projet, ou à une tâche d'agent ; 409 si rien n'est plus comme montré
   POST /__versions/livraison-accord     {"id", "maj", "t", "accord"} : l'accord de mettre en production ce que le module a préparé ; relit tout aussi
+  …    /__versions/livraison/…    revenir à la version d'avant d'un composant, si le module le sait ; le journal d'une livraison (revenir.py)
   POST /__versions/installer      met en service l'installation que décrit main (outil/installer.py), dans une unité à part
 
 Les routes des modules du projet (`modules.route`, socle/modules.py) : cherchées quand aucune de celles-ci ne répond, et gardées
@@ -151,7 +152,7 @@ from atboard.memoire import routes as memoire
 from atboard.outil import miseajour, version
 from atboard.relecture import points as relectures
 from atboard.socle import commun, comptes, modules, reglages, serveur, voisins
-from atboard.versions import acces, apercus, automatique, chantiers, connexions, contexte, donnees, echanges, fusion, gardees, historique, installation, lab, lancer, livrer, maj_par_pr, page, parametres, poser, publication, tests, tranche, valider
+from atboard.versions import acces, apercus, automatique, chantiers, connexions, contexte, donnees, echanges, fusion, gardees, historique, installation, lab, lancer, livrer, maj_par_pr, page, parametres, poser, publication, revenir, tests, tranche, valider
 
 SOCKET = reglages.SOCKET_PAGE
 PARAMETRES = {"usage": parametres.usage, "seuils": parametres.seuils, "ajustes": parametres.ajustables, "projets": parametres.les_projets, "outil": parametres.outil}  # ce que lisent les réglages de la page
@@ -587,12 +588,10 @@ class Handler(serveur.Reponses):
 
 def main():
     modules.charger()  # au démarrage : un module qui ne se charge pas le dit ici, pas à la première demande
-    lab.brancher()
-    contexte.brancher()
-    tests.brancher()
-    chantiers.brancher()
+    for sujet in (lab, contexte, tests, chantiers, revenir):
+        sujet.brancher()
     memoire.brancher(poser.pousser)
-    impact.brancher()
+    impact.brancher(gardees.expire_payload)
     for manque in acces.avertissements():
         commun.dire(manque)
     automatique.demarrer()

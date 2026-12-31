@@ -488,7 +488,7 @@ la carte la montre et la fusion l'attend. Sinon toute PR vaut `[pr] risque_defau
 Quand ses tests passent ailleurs, c'est leur commande ou ton module qui dit ce niveau ; s'ils n'en disent rien, la fusion demande ton accord.
 
 **Ce qui a été vérifié.** « Détails », « Valider » et « Fusionner » montrent la même liste : la CI, la relecture, la correction de ses remarques, la
-relecture de ces corrections, ton essai, et les tests que la fiche de contexte a gardés. Chacun a son état :
+relecture de ces corrections, ton essai, les contrôles à la main que ton projet demande, et les tests que la fiche de contexte a gardés. Chacun a son état :
 
 | État | Ce que cela veut dire |
 | --- | --- |
@@ -598,14 +598,26 @@ Si un module de ton projet dit ses livraisons, ou si l'une d'elles a été noté
    états dits plus haut. Ce qu'un agent note de sa propre livraison est « Déclaré » ; ce qu'un module du projet note est constaté.
 5. **Suis-la.** Chaque livraison a sa carte : en préparation, attend ton accord, en cours, réussie, échouée ou revenue en arrière, composant par
    composant. Une moitié livrée se dit « En partie livrée ». Un échec ou un retour en arrière fait sonner Discord, s'il est réglé.
-   La page n'a pas de bouton pour remettre la version d'avant : un module peut y revenir de lui-même quand la bascule échoue. Plus tard, annule le
-   changement sur `main` (`git revert`) et livre-le.
+   La carte avance toute seule. « Journal », s'il y en a un, montre les étapes et ce qu'écrivent les commandes, en direct puis après coup.
 
 Une fois la livraison réussie, sa tâche se range seule ; ses échanges se relisent dans « Tâches finies ». S'il y reste un travail qui serait perdu, ou qui n'est pas sur `main`, elle reste, et
 la carte dit pourquoi, avec le geste à faire : « Poser sur main », ou « Voir la tâche ».
 
 Un accord vaut un quart d'heure, et pour ce que tu as vu : si `main` ou la production ont bougé, la fenêtre se met à jour et te le
 redemande. Ce qui n'est pas parti reste dans la liste jusqu'à sa livraison.
+
+**Revenir à la version d'avant.** Si le module de ton projet sait le faire, « Revenir en arrière » est à côté de chaque composant en production.
+La fenêtre dit d'abord ce qui revient (version, commit, date), ce qui sera retiré, et ce qui va se passer. Rien ne part sans ton accord, qui vaut pour ces deux
+versions-là et un quart d'heure. Le retour a ensuite sa propre carte : « Retour en cours », puis « Retour réussi », « Retour échoué », ou « Retour annulé »
+quand il n'a pas tenu et que la version en place est restée. À savoir :
+
+- `main` ne change pas : ce qui a été retiré reste dans « Restera à livrer ». Corrige-le, ou annule-le (`git revert`), avant de livrer de nouveau.
+- Les données déjà enregistrées ne reviennent pas en arrière, seulement le logiciel.
+- La page refuse, et dit pourquoi, quand la version d'avant est inconnue ou n'existe plus.
+- Sans bouton, le module ne sait pas le faire : annule le changement sur `main` (`git revert`) et livre-le.
+
+**Le journal** est gardé sur ta machine, pour toi seul. L'outil y masque ce qui ressemble à un secret, mais il ne les reconnaît pas tous : relis avant d'en copier un morceau
+ailleurs.
 
 « Contenu inconnu » : la dernière livraison ne dit pas quel commit tourne vraiment, ou ton projet et Atboard ne disent pas la même chose ;
 la fenêtre dit alors qui dit quoi. Seul tout `main` peut alors se préparer. De même si
@@ -615,6 +627,7 @@ la machine a un git d'avant 2.38, ou si les composants du projet ont divergé.
 atboard livraison                      # ce qui est en production, et ce qui reste à livrer
 atboard livraison verifier <commit>    # cette mise à jour préparée vaut-elle encore ?
 atboard livraison noter <commit> reussie --composant site --version 1.5.0    # ce qui tourne vraiment, gardé hors du dépôt
+atboard livraison journal [<commit>]   # ce qu'ont écrit les commandes de la dernière, ou de celle-ci
 atboard livraison liste                # les livraisons notées
 ```
 
@@ -725,6 +738,8 @@ Sur la carte d'une PR, et dans les fenêtres « Valider » et « Fusionner », u
 - **« Changés par cette PR »** : les composants dont elle modifie un fichier, et lesquels.
 - **« Touchés par dépendance »** : ceux qui s'en servent sans être modifiés. Chacun montre le chemin, du fichier changé jusqu'à lui.
 - **« Tests »** : ceux qui passent par ce qui change, les plus proches d'abord, et les composants qu'aucun test n'atteint par un import.
+- **« À vérifier à la main »**, si ton projet en demande : un essai sur un vrai téléphone, une mesure. Coche ce que tu as fait sur cette version ; un nouveau commit les remet à
+  faire. Ce qui reste se lit sur la carte et dans la liste des contrôles, sans rien bloquer.
 - **« À savoir »** : les langages qui n'ont pas été lus, et ce qui manque donc à ce tableau.
 
 Toucher un fichier l'ouvre dans l'explorateur, à la version de la PR, et « Retour » ramène d'où tu viens. « Supposé »

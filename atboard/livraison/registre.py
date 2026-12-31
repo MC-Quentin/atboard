@@ -8,22 +8,26 @@ commit réellement livré, l'heure, le résultat, le retour en arrière ; pour l
 
 `noter` est le seul geste : la page à la préparation et à l'accord, un agent par `atboard livraison noter` (commande.py), un module du projet par
 la commande ou par cette fonction (docs/modules.md). Rien n'est « en cours » sans un accord. Ce qui se note sans preuve ne s'affirme pas : une
-bascule qui échoue en route laisse un contenu incertain, jusqu'à ce qu'on dise ce qui tourne (`lignes`, croiser.py)."""
+bascule qui échoue en route laisse un contenu incertain, jusqu'à ce qu'on dise ce qui tourne (`lignes`, croiser.py).
+
+Un retour en arrière que le propriétaire demande depuis la page (retour.py) est une opération de plus, « genre » : « retour ». Son commit est celui qui
+revient, son accord est à elle, et elle suit les mêmes états, à partir de « en cours »."""
 
 import contextlib
 import json
 import os
 import time
 
-from atboard.livraison import annonces, contenu
+from atboard.livraison import annonces, contenu, journal
 from atboard.livraison.etats import (  # ceux qui lisent une opération les prennent ici, avec le reste du registre
-    ABANDONNEE, ACCORD, ATTENDENT, DECLARE, ECHOUEE, EN_COURS, ETATS, PAGE, PARTIELLE, PREPARATION, PRODUCTION, RETOUR, REUSSIE, attendent_l_accord, etat_de, tache_de,
+    ABANDONNEE, ACCORD, ATTENDENT, DECLARE, ECHOUEE, EN_COURS, ETATS, PAGE, PARTIELLE, PREPARATION, PRODUCTION, RETOUR, REUSSIE, attendent_l_accord, est_un_retour, etat_de, tache_de,
 )  # fmt: skip
 from atboard.socle import commun, depot, reglages
 
 PREPAREE = "livraison.json"  # la dernière mise à jour préparée, telle que la page la montre (versions/livrer.py)
 PROPRIETAIRE = "propriétaire"
 GARDEES, FAITS, CONTROLES = 300, 60, 40  # les plus vieilles passent dans un second fichier, une par ligne : rien ne s'efface
+SILENCE = 3600  # s : une bascule qui ne dit plus rien depuis ne se tient plus pour en route ; son programme a pu mourir avec la machine
 
 
 # ── Le fichier ─────────────────────────────────────────────────────────────────────────────────
@@ -83,24 +87,44 @@ def _changer():
 # ── Lire une opération ─────────────────────────────────────────────────────────────────────────
 
 
-def ident(commit, vu):
-    return f"{commit[:12]}-{vu}"
+def ident(commit, vu, retour=False):
+    """Un retour en arrière a le sien : il ne se confond jamais avec la livraison de ce même commit, même à la même seconde."""
+    return f"{commit[:12]}-{vu}{'-r' if retour else ''}"
 
 
-def lignes(ops=None):
+def lignes(ops=None, identites=False):
     """Ce que le registre affirme de la production, comme un module dit ses `livraisons` : [{composant, version, livre, sha, date, registre}], la
-    plus ancienne d'abord. `doute` : la dernière chose sue est un échec en route ; ce qui tourne n'est pas sûr."""
+    plus ancienne d'abord. `doute` : la dernière chose sue est un échec en route ; ce qui tourne n'est pas sûr. `identites` : avec
+    celle de chacune, que la page ne montre qu'au propriétaire."""
     out = []
     for op in lire() if ops is None else ops:
         for nom, c in op["composants"].items():
             if c.get("depuis"):
-                out.append({"composant": nom, "version": c.get("version") or "", "livre": c.get("livre"), "sha": c.get("sha") or "", "date": c["depuis"]})
+                out.append({"composant": nom, "version": c.get("version") or "", "livre": c.get("livre"), "sha": c.get("sha") or "", "date": c["depuis"],
+                            **({"retour": True} if est_un_retour(op) else {}), **({"identite": c.get("identite") or ""} if identites else {})})  # fmt: skip
             if c["etat"] == RETOUR:
                 r = c["retour"]
-                out.append({"composant": nom, "version": r.get("version") or "", "livre": r.get("vers"), "sha": r.get("sha") or "", "date": c["t"], "retour": True})
+                out.append({"composant": nom, "version": r.get("version") or "", "livre": r.get("vers"), "sha": r.get("sha") or "", "date": c["t"], "retour": True, **({"identite": r.get("identite") or ""} if identites else {})})
             elif c["etat"] == ECHOUEE and not c.get("intacte"):
-                out.append({"composant": nom, "version": "", "livre": None, "sha": "", "date": c["t"], "doute": "la dernière livraison a échoué en route : ce qui tourne n'est pas sûr"})
+                quoi = "le dernier retour en arrière" if est_un_retour(op) else "la dernière livraison"
+                out.append({"composant": nom, "version": "", "livre": None, "sha": "", "date": c["t"], "doute": f"{quoi} a échoué en route : ce qui tourne n'est pas sûr"})
     return sorted(({**x, "registre": True} for x in out), key=lambda x: x["date"])
+
+
+def sans_nouvelles(op):
+    """Rien d'elle depuis une heure : ni une note, ni une ligne de son journal."""
+    return time.time() - max(op["maj"], journal.ecrit_le(op["id"])) > SILENCE
+
+
+def en_route(noms, retours=False):
+    """La mise en production, ou le retour en arrière, qui tient en ce moment l'un de ces composants, ou None. `retours` : eux seuls."""
+    return next((op for op in reversed(lire()) if (not retours or est_un_retour(op)) and any(op["composants"].get(n, {}).get("etat") == EN_COURS for n in noms) and not sans_nouvelles(op)), None)
+
+
+def atteint(op, livre):
+    """Ce commit, en production, dit-il que l'opération est arrivée ? Un retour en arrière remet un commit exact, et le module qui le mène regarde encore
+    s'il répond : tant qu'il parle, lui seul le dit."""
+    return livre == op["commit"] and sans_nouvelles(op) if est_un_retour(op) else depot.est_ancetre(op["commit"], livre)
 
 
 # ── Noter ──────────────────────────────────────────────────────────────────────────────────────
@@ -152,6 +176,24 @@ def ouvrir(fiche, accord=False):
             for c in x["composants"].values():
                 if c["etat"] in (PREPARATION, ACCORD):
                     c.update(etat=ABANDONNEE, t=maintenant)
+        ops.append(op)
+    return op
+
+
+def ouvrir_retour(nom, vers, production, vu):
+    """Le retour en arrière que le propriétaire vient d'accorder : ce composant, seul, doit retrouver `vers` ({livre, version, date, identite}). Déjà « en
+    cours », puisque ce geste est l'accord. Une bascule restée sans nouvelles s'arrête là : le retour prend la suite."""
+    maintenant = int(time.time())
+    op = {"id": ident(vers["livre"], vu, retour=True), "genre": RETOUR, "commit": vers["livre"], "vers": vers, "branche": None, "tout": None, "main": None, "part": [], "production": production, "suite": {"module": True},
+          "composants": {nom: {"etat": EN_COURS, "t": maintenant, "version": vers["version"]}}, "controles": [], "accord": {"par": PROPRIETAIRE, "temoin": PAGE, "t": maintenant},
+          "cree": maintenant, "maj": maintenant, "faits": [{"t": maintenant, "etat": EN_COURS, "composants": [nom], "temoin": PAGE, "accord": PROPRIETAIRE}]}  # fmt: skip
+    with _changer() as ops:
+        if any(x["id"] == op["id"] for x in ops):
+            raise ValueError("ce retour en arrière est déjà parti")
+        for x in ops:
+            if (c := x["composants"].get(nom)) and c["etat"] == EN_COURS:
+                c.update(etat=ECHOUEE, t=maintenant - 1, intacte=False, depuis=None, message="sans nouvelles, un retour en arrière a pris la suite")
+                x.update(maj=maintenant, faits=[*x["faits"], {"t": maintenant, "etat": ECHOUEE, "composants": [nom], "temoin": PAGE}][-FAITS:])
         ops.append(op)
     return op
 
@@ -212,7 +254,7 @@ def _avant(ops, op, nom):
     return vu or next((x for x in reversed(lignes([x for x in ops if x is not op])) if x["composant"] == nom and x["livre"]), {})
 
 
-def noter(commit, etat, composants=(), version="", livre="", vers="", controles=(), accord="", message="", intacte=False, quand=None, nouveau=False, temoin=DECLARE, ident_=""):
+def noter(commit, etat, composants=(), version="", livre="", vers="", controles=(), accord="", message="", intacte=False, quand=None, nouveau=False, temoin=DECLARE, ident_="", identite=""):
     """Dit où en est la livraison de ce commit, et rend l'opération. ValueError si ce n'est pas sûr, ou pas permis : rien n'est alors écrit.
 
     composants    les siens, ou une partie : obligatoires pour « reussie » et « retour » s'il y en a plusieurs
@@ -223,10 +265,13 @@ def noter(commit, etat, composants=(), version="", livre="", vers="", controles=
     accord        qui l'a donné : obligatoire pour « en_cours », sauf s'il est déjà noté
     intacte       « echouee » : la production n'a pas bougé ; sûr de soi-même si la bascule n'avait pas commencé
     quand         son heure, en secondes, si ce n'est pas maintenant
-    ident_        l'opération, si on la connaît ; sinon la dernière de ce commit"""
+    ident_        l'opération, si on la connaît ; sinon la dernière de ce commit
+    identite      « reussie » ou « retour » : ce qui tourne pour de bon, tel que le projet le reconnaît (l'empreinte d'une image, par exemple)"""
     etat, composants = str(etat).replace("-", "_"), list(dict.fromkeys(_mots(n, 60) for n in composants))
     if etat not in ETATS or not all(composants):
         raise ValueError(f"état inconnu : {', '.join(ETATS)}" if etat not in ETATS else "un composant a un nom")
+    if (identite := _mots(identite, 200)) and etat not in (REUSSIE, RETOUR):
+        raise ValueError("l'identité de ce qui tourne se note avec « reussie » ou « retour »")
     maintenant = int(time.time())
     t = maintenant if quand is None else int(quand)
     if t > maintenant + 60:
@@ -238,6 +283,8 @@ def noter(commit, etat, composants=(), version="", livre="", vers="", controles=
         noms, message = _vises(op, etat, composants), _mots(message, 500)
         siens = [op["composants"][n] for n in noms]
         neufs = [n for n, c in zip(noms, siens) if c["etat"] != etat or etat != REUSSIE]  # redire une réussite, avec un contrôle de plus, n'en fait pas deux
+        if est_un_retour(op) and etat in (PREPARATION, ACCORD):
+            raise ValueError("un retour en arrière a déjà son accord : il est « en-cours », puis « reussie » ou « echouee »")
         if etat in ATTENDENT and any(c["etat"] == ABANDONNEE for c in siens):
             raise ValueError("cette mise à jour a été remplacée depuis : elle est à préparer de nouveau depuis la page")
         if etat == ABANDONNEE and any(c["etat"] not in (*ATTENDENT, ABANDONNEE) for c in siens):
@@ -252,14 +299,15 @@ def noter(commit, etat, composants=(), version="", livre="", vers="", controles=
             commencee = c["etat"] not in (PREPARATION, ACCORD, ABANDONNEE)
             c.update(etat=etat, t=t, message=message)
             if etat == REUSSIE:
-                c.update(version=_mots(version, 60) or c.get("version") or "", livre=livre, sha=_trait(livre), depuis=t, retour=None)
+                identite_ = identite or (c.get("identite") if c.get("livre") == livre else "") or ""  # redire une réussite ne l'efface pas
+                c.update(version=_mots(version, 60) or c.get("version") or "", livre=livre, sha=_trait(livre), depuis=t, retour=None, identite=identite_)
             elif etat == ECHOUEE:
                 c["intacte"] = bool(intacte) or not commencee
-                c["depuis"] = c.get("depuis") if c["intacte"] else None  # déjà livrée une fois, elle tourne encore
+                c["depuis"] = c.get("depuis") if c["intacte"] and not est_un_retour(op) else None  # déjà livrée une fois, elle tourne encore
             elif etat == RETOUR:
                 avant = _avant(ops, op, nom)
                 retrouve = vers or avant.get("livre")
-                c["retour"] = {"vers": retrouve, "sha": _trait(retrouve), "version": _mots(version, 60) or ("" if vers and vers != avant.get("livre") else avant.get("version") or "")}
+                c["retour"] = {"vers": retrouve, "sha": _trait(retrouve), "version": _mots(version, 60) or ("" if vers and vers != avant.get("livre") else avant.get("version") or ""), "identite": identite}
         for x in controles:
             x.update({"t": t, "composants": noms})
             op["controles"] = [*(y for y in op["controles"] if (y["nom"], y["composants"]) != (x["nom"], noms)), x][-CONTROLES:]
@@ -284,7 +332,7 @@ def constater(livraisons):
             if c["etat"] not in ATTENDENT or nom not in dernieres or nom not in avant:
                 continue
             livre = contenu.reel(dernieres[nom])
-            if livre and livre != avant[nom] and depot.est_ancetre(op["commit"], livre):
+            if livre and livre != avant[nom] and atteint(op, livre):
                 noter(op["commit"], REUSSIE, [nom], version=dernieres[nom].get("version"), livre=livre, quand=min(dernieres[nom]["date"], time.time()), temoin=PRODUCTION, ident_=op["id"])
 
 

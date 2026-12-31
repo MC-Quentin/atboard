@@ -37,12 +37,14 @@ démarrage de chaque programme de l'outil, il a une fonction `brancher()` qui d�
                                                 fonction qui en prépare un, preparer(sha, adresse), et celle, facultative, qui range
                                                 après qu'il s'est éteint, ranger(sha) (apercu/ouverts.py). `atboard apercu` est alors
                                                 une commande de l'outil
-    modules.livraison("mon_module.livrer:preparer", basculer="mon_module.livrer:basculer", bascule=False)
+    modules.livraison("mon_module.livrer:preparer", basculer="mon_module.livrer:basculer", bascule=False, revenir="mon_module.livrer:revenir")
                                                 le projet prend la suite d'une mise à jour préparée, sans aucun agent : preparer(livraison)
                                                 reçoit le commit exact, ses composants, ce qui part et ce qui reste (versions/livrer.py).
                                                 `basculer`, facultative : la page propose « Mettre en production » quand le module a noté qu'il
                                                 est prêt, et l'appelle, avec l'accord du propriétaire. `bascule` : `preparer` met elle-même en
-                                                production, et le bouton de la page le dit. Le module rend compte par
+                                                production, et le bouton de la page le dit. `revenir`, facultative : la page propose « Revenir en
+                                                arrière » sur chaque composant, et l'appelle, avec l'accord du propriétaire et la version à
+                                                remettre (versions/revenir.py). Le module rend compte par
                                                 livraison.registre.noter : prêt, en cours, réussie, échouée, revenue en arrière
     modules.lecture("interne", "mon_module.agent:lire")
                                                 lit ce qu'écrit un agent que le projet a déclaré (`[connecteurs.interne]`) : lire(ligne) rend
@@ -72,7 +74,7 @@ _capacites = set()
 CAPACITES = ("apercu", "captures")
 _gratuites = set()  # celles que leur module déclare sans rien de payant ni de limité : l'outil peut s'en servir sans qu'on le demande
 _apercus = []  # (préparer, ranger), des chemins « module:fonction » ; vide : aucun module n'en sert plusieurs
-_livraison = []  # (« module:fonction », bascule) ; vide : la page lance une tâche d'agent
+_livraison = []  # (préparer, bascule, basculer, revenir), des chemins « module:fonction » ; vide : la page lance une tâche d'agent
 _lectures = {}  # connecteur déclaré → « module:fonction »
 _lab = []  # (sorte, nom, ce que le module en dit)
 LAB = ("cible", "scenario", "budget", "mesure")
@@ -115,8 +117,8 @@ def gratuite(capacite):
     return capacite in _gratuites
 
 
-def livraison(preparer, bascule=False, basculer=""):
-    _livraison[:] = [(preparer, bascule is True, "" if bascule is True else basculer)]
+def livraison(preparer, bascule=False, basculer="", revenir=""):
+    _livraison[:] = [(preparer, bascule is True, "" if bascule is True else basculer, revenir)]
 
 
 def livreur():
@@ -129,6 +131,12 @@ def basculeur():
     """« module:fonction » de celle qui met en production, une fois l'accord donné sur la page ; vide : aucune."""
     charger()
     return _livraison[0][2] if _livraison else ""
+
+
+def remetteur():
+    """« module:fonction » de celle qui remet la version d'avant d'un composant, une fois l'accord donné sur la page ; vide : aucune."""
+    charger()
+    return _livraison[0][3] if _livraison else ""
 
 
 def lecture(connecteur, chemin):

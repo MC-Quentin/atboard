@@ -1,6 +1,6 @@
 // Ce que touche une PR (atboard/impact/) : la ligne de sa carte et des fenêtres « Valider » et « Fusionner », et le détail ; un de ses fichiers
-// s'ouvre dans l'explorateur. En lecture seule. Les noms de fichiers viennent du dépôt : tous passent par `esc`.
-import { $, esc, num } from './base.js';
+// s'ouvre dans l'explorateur. Un seul geste y écrit : cocher un contrôle fait à la main (atboard/pr/a_la_main.py). Les noms de fichiers viennent du dépôt : tous passent par `esc`.
+import { $, esc, fail, num, unfail } from './base.js';
 import { branchByName, proprio } from './branches.js';
 import { ouvrirFichier } from './explorateur.js';
 import { openSheet } from './fiche.js';
@@ -9,8 +9,8 @@ import { SUPPOSE, ditDe } from './liens.js';
 import { attendre } from './parametres.js';
 import { aller, refaire } from './parcours.js';
 import { BRANCHE } from './reglages.js';
-import { api } from './reseau.js';
-import { plural, titleOf } from './textes.js';
+import { api, post, schedule } from './reseau.js';
+import { dayMonth, hhmm, plural, titleOf } from './textes.js';
 
 const PAUSE = 2000; // ms avant de redemander ce qui se calcule encore
 const REESSAI = 60000; // ms avant de redemander ce qui n'a pas pu se lire
@@ -30,13 +30,19 @@ function phrase(x) {
   return `<b>Touche</b> ${plural(n, 'composant')}${par ? `, dont ${par} par dépendance${doute ? ` <small>(${plural(doute, 'supposé')})</small>` : ''}` : ''}`;
 }
 
+// Ce que le projet demande de vérifier à la main et qui reste à faire, d'après la liste de contrôles de la PR.
+function resteHtml(b) {
+  const n = ((b && b.pr && b.pr.verifications) || []).filter((c) => c.cle.startsWith('main-') && c.etat !== 'reussi').length;
+  return n ? ` <small>· ${plural(n, 'contrôle')} à la main</small>` : '';
+}
+
 // `de` : la fenêtre où « Retour » ramène ; vide depuis une carte.
 export function toucheHtml(b) {
   const p = b.pr;
   if (!proprio() || !p || p.etat !== 'OPEN' || !p.tete) return '';
   const x = sus.get(p.tete);
   if (!x || x.rate && Date.now() - x.rate > REESSAI) vouloir(p.tete);
-  return `<button class="touche" data-impact="ouvrir" data-nom="${esc(b.nom)}" data-tete="${esc(p.tete)}"><span>${phrase(x)}</span>${ICON.suite}</button>`;
+  return `<button class="touche" data-impact="ouvrir" data-nom="${esc(b.nom)}" data-tete="${esc(p.tete)}"><span>${phrase(x)}${resteHtml(b)}</span>${ICON.suite}</button>`;
 }
 
 function vouloir(tete, dans = 0) { // toutes les cartes d'un coup, une fois la page écrite
@@ -56,7 +62,7 @@ async function demander() {
 
 function retenir(tete, x) { // sur place : ni la carte ni la fenêtre ouverte ne se redessinent
   sus.set(tete, x);
-  for (const el of document.querySelectorAll('.touche')) if (el.dataset.tete === tete) el.firstElementChild.innerHTML = phrase(x);
+  for (const el of document.querySelectorAll('.touche')) if (el.dataset.tete === tete) el.firstElementChild.innerHTML = phrase(x) + resteHtml(branchByName(el.dataset.nom));
 }
 
 // ── Le détail ─────────────────────────────────────────────────────────────────
@@ -104,11 +110,32 @@ function testsHtml(vu) {
     ${sans.length ? `<p class="note">Aucun test relié par un import : ${sans.join(', ')}.</p>` : ''}</section>`;
 }
 
+// Ce que le projet fait vérifier à la main quand un de ces composants change : à cocher pour cette version, sans rien bloquer.
+const ouDit = (c) => [esc(c.composants.join(', ')), c.fait ? `fait le ${dayMonth(c.fait)} à ${hhmm(c.fait)}` : c.avant ? 'fait sur une version d\'avant, à refaire' : 'pas fait'].filter(Boolean).join(' · ');
+function mainHtml(controles) {
+  return `<h4>À vérifier à la main<small>${controles.filter((c) => !c.fait).length || ''}</small></h4><div class="parts">${controles.map((c) => `<label class="part"><input type="checkbox" data-controle="${esc(c.cle)}"${c.fait ? ' checked' : ''}><span><b>${esc(c.nom)}</b><small>${ouDit(c)}</small></span></label>`).join('')}</div>
+    <p class="note">Le projet les demande pour ce que cette PR touche. Coche ce que tu as fait sur cette version ; un nouveau commit les remet à faire. Rien n'est bloqué.</p>`;
+}
+
+document.addEventListener('change', async (e) => {
+  const { controle } = e.target.dataset || {}, ici = T, ou = $('#impact-main'), p = ici && (branchByName(ici.nom) || {}).pr;
+  if (!controle || !ou || !ici.vu) return;
+  e.target.disabled = true;
+  const r = await post('impact/cocher', { pr: p ? num(p.numero) : 0, tete: ici.tete, cle: controle, fait: e.target.checked }).catch(() => null);
+  if (r && r.ok) { ici.vu.controles = r.body.controles; schedule(300); }
+  if (T !== ici || $('#impact-main') !== ou) return;
+  ou.innerHTML = mainHtml(ici.vu.controles); // refusé, la case dit de nouveau ce qui est vrai
+  const x = [...ou.querySelectorAll('[data-controle]')].find((c) => c.dataset.controle === controle);
+  if (x) x.focus({ preventScroll: true });
+  if (r && r.ok) unfail(); else fail((r && r.body.erreur) || 'Service injoignable');
+});
+
 function detailHtml(vu) {
   const { directs, indirects, resume } = vu;
   if (!directs.length) return '<p class="empty">Cette PR ne change aucun fichier</p>';
   const encore = vu.encore.map((x) => `<p class="tou-doute"><b>Retiré, mais encore importé</b><code>${esc(x.chemin)}</code>, par ${x.par.map((c) => `<code>${esc(c)}</code>`).join(', ')}${x.total > x.par.length ? ` et ${num(x.total - x.par.length)} de plus` : ''}</p>`);
   return `<p class="tou-dit">${phrase(resume)}</p>${encore.join('')}
+    ${(vu.controles || []).length ? `<section class="bloc" id="impact-main">${mainHtml(vu.controles)}</section>` : ''}
     <section class="bloc"><h4>Changés par cette PR<small>${num(resume.directs)}</small></h4>${directs.map((x) => directHtml(x, directs.length === 1)).join('')}${reste(resume.directs, directs.length, 'composant')}</section>
     <section class="bloc"><h4>Touchés par dépendance<small>${num(resume.indirects)}</small></h4>${indirects.map(indirectHtml).join('') || '<p class="empty">Aucun autre composant ne s\'en sert</p>'}${reste(resume.indirects, indirects.length, 'composant')}</section>
     ${testsHtml(vu)}${aSavoir(vu)}`;
@@ -129,7 +156,7 @@ async function montrerDetail() {
   do {
     if (r) await new Promise((suite) => { setTimeout(suite, PAUSE); }); // 202 : pas encore prêt
     if (n !== tour || !vue()) return;
-    r = await api(`impact/detail?tete=${ici.tete}`).catch(() => null);
+    r = await api(`impact/detail?tete=${ici.tete}${b && b.pr ? `&pr=${num(b.pr.numero)}` : ''}`).catch(() => null);
   } while (r && r.status === 202);
   if (n !== tour || !vue()) return;
   if (!r || !r.ok) { vue().innerHTML = illisible(esc((r && r.body.erreur) || 'Service injoignable')); return; }

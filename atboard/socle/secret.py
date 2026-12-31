@@ -1,9 +1,10 @@
-"""Un fichier a-t-il l'air de porter un secret ? D'après son nom, puis d'après son texte.
+"""Un fichier a-t-il l'air de porter un secret ? D'après son nom, puis d'après son texte ; et, dans ce qu'écrit un programme, le masquer (`Masque`).
 
 C'est une précaution, pas une garantie : elle évite qu'une clé s'affiche sur un écran que quelqu'un regarde. L'explorateur demande alors une
 confirmation. Mieux vaut une question de trop : un mot de passe d'exemple peut en poser une. Ce qui est trouvé n'est jamais répété, ni dans la
 réponse, ni au journal : seulement ce que c'est, et sa ligne."""
 
+import os
 import re
 
 EXEMPLES = (".example", ".exemple", ".sample", ".template", ".dist", ".modele", ".defaults")
@@ -46,3 +47,49 @@ def dans_le_texte(texte, extension=""):
         if _au_hasard(m[1] or m[2] or (m[3] if extension in REGLAGES else "")):
             return "un mot de passe ou une clé", texte.count("\n", 0, m.start()) + 1
     return None
+
+
+# ── Masquer, dans ce qu'écrit un programme (livraison/journal.py) ──────────────────────────────
+
+MASQUE = "[masqué]"
+LIGNE = 8_000  # caractères lus d'une ligne : le reste s'en va, un secret coupé en deux ne se reconnaît plus
+_JETON = re.compile(rf"(?:{_CLES[1][1].pattern})[\w.-]*+")  # jusqu'au bout : `_CLES` s'arrête à ce qui suffit pour le reconnaître
+_MOTS = r"(?:passw(?:or)?d|passphrase|mot_?de_?passe|secret|token|jeton|api[_-]?key|access[_-]?key|private[_-]?key|auth[_-]?key|credentials?)[\w-]{0,30}+"
+# Plus large que `_CONFIE` : un journal n'est pas du code, et masquer une valeur de trop n'y gêne personne.
+_DIT = re.compile(rf"({_MOTS}[\"']?[ \t]{{0,8}}+(?:=>|:=|[:=])[ \t]{{0,8}}+|--?[\w-]{{0,30}}{_MOTS}[ \t]{{1,8}}+)(\"[^\"]*+\"?|'[^']*+'?|[^\s\"',;&]++)", re.I)
+_PORTEUR = re.compile(r"(\b(?:authorization[\"']?[ \t]{0,8}+[:=][ \t]{0,8}+[\"']?(?:(?:bearer|basic|token)[ \t]{1,8}+)?|bearer[ \t]{1,8}+))([\w.~+/=:-]{6,}+)", re.I)
+_HOTE = re.compile(r"(://[^\s:/@\"'<>]{0,80}+:)([^\s/@\"'<>]{1,200}+)(?=@)")
+_DEBUT, _FIN = re.compile(r"-----BEGIN [A-Z ]{0,30}PRIVATE KEY"), re.compile(r"-----END [A-Z ]{0,30}PRIVATE KEY(?:-----)?")
+_CORPS = re.compile(r"\s*(?:[\w+/=]{1,100}|(?:Proc-Type|DEK-Info|Comment):.{0,200})?\s*|.{0,200}[\s\"'][\w+/=]{40,}\s*", re.I)
+_A_LUI = re.compile(r"passw|passphrase|secret|token|jeton|credential|(?:^|_)key$|_key_|mot_?de_?passe", re.I)
+
+
+class Masque:
+    """Ligne après ligne, dans l'ordre : `masque(ligne)` rend la ligne sans ce qui a l'air d'un secret, ou None si elle n'était que cela (le corps
+    d'une clé privée). Les valeurs des variables d'environnement au nom parlant (`…_TOKEN`, `…_PASSWORD`) s'en vont aussi, où qu'elles soient."""
+
+    def __init__(self, environ=None):
+        siennes = {v.strip() for k, v in (os.environ if environ is None else environ).items() if _A_LUI.search(k)}
+        self._valeurs = sorted((v for v in siennes if len(v) >= 8 and not v.startswith("/")), key=len, reverse=True)  # un chemin n'est pas un secret
+        self._cle = False
+
+    def __call__(self, ligne):
+        ligne = ligne[:LIGNE]
+        if self._cle:
+            if fin := _FIN.search(ligne):
+                self._cle, ligne = False, ligne[fin.end() :]
+                if not ligne.strip():
+                    return None
+            elif _CORPS.fullmatch(ligne):
+                return None
+            self._cle = False  # ce n'en était pas une, ou elle s'est arrêtée là
+        if debut := _DEBUT.search(ligne):
+            fin = _FIN.search(ligne, debut.end())
+            self._cle = not fin
+            ligne = f"{ligne[: debut.start()]}{MASQUE}{ligne[fin.end() :] if fin else ''}"
+        for valeur in self._valeurs:
+            ligne = ligne.replace(valeur, MASQUE)
+        ligne = _JETON.sub(MASQUE, ligne)
+        for motif in (_HOTE, _PORTEUR, _DIT):
+            ligne = motif.sub(rf"\g<1>{MASQUE}", ligne)
+        return ligne

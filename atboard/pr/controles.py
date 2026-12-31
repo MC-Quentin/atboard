@@ -14,9 +14,11 @@ Rien n'est écrit ici : tout se lit là où c'est déjà gardé (GitHub, la rele
 propriétaire décide en connaissance de cause. La page, Discord et les livraisons lisent cette liste ; la fiche d'une tâche y ajoute ses tests
 (contexte/constats.py), une livraison les siens (livraison/controles.py).
 
+Ceux qu'aucun programme ne fait, si le projet en associe à ce que la PR touche, viennent en dernier (a_la_main.py).
+
 `reserve` : le manque en trois mots, là où la liste entière ne tient pas. Un contrôle sans objet (aucune remarque à corriger) n'y est pas."""
 
-from atboard.pr import regles, rendu, tests, validation
+from atboard.pr import a_la_main, regles, rendu, tests, validation
 from atboard.relecture import points
 from atboard.socle import ajustes, reglages
 
@@ -126,12 +128,24 @@ def _essai(pr):
     return controle(ESSAI, NON_FAIT, "aucun essai noté", "pas essayée" if ajustes.valeur("pr.validation") else "")
 
 
+def _a_la_main(pr):
+    """Un contrôle par geste demandé ; le manque se dit une seule fois, avec leur nombre."""
+    vus, out = a_la_main.etats(pr["number"], pr.get("headRefOid") or ""), []
+    manquent = sum(not x["fait"] for x in vus)
+    for x in vus:
+        ou = f" ({', '.join(x['composants'])})" if x.get("composants") else ""
+        dit = "tu l'as fait sur cette version" if x["fait"] else "fait sur une version d'avant, le code a changé depuis" if x["avant"] else "à faire à la main"
+        premier = not x["fait"] and not any(c.get("reserve") for c in out)
+        out.append(controle(x["cle"], REUSSI if x["fait"] else NON_FAIT, dit + ou, f"{nombre(manquent, 'contrôle')} à la main" if premier else "", x["nom"]))
+    return out
+
+
 def de(pr):
     """[{cle, nom, etat, dit, reserve?}] de cette PR, dans l'ordre où ils se font ; vide si la tâche n'en a pas."""
     if not pr:
         return []
     demande = points.review_request(pr["number"]) if pr["state"] == "OPEN" else None
-    return [*_ci(pr), *_relecture(pr, points.review_of(pr), demande), _essai(pr)]
+    return [*_ci(pr), *_relecture(pr, points.review_of(pr), demande), _essai(pr), *_a_la_main(pr)]
 
 
 def reserves(liste, sauf=()):

@@ -1,4 +1,4 @@
-// La fenêtre « Livraison » (page_faux.cjs), devant un service inventé où #14 a besoin de #12. Lancé par test_page_livraison.py : parcours.
+// La fenêtre « Livraison » (page_faux.cjs), devant un service inventé où #14 a besoin de #12 ; le retour en arrière et le journal. Lancé par test_page_livraison.py : parcours.
 const path = require('path'), projet = require('./page_donnees.cjs');
 const JOUR = 86400, T = projet.donnees().genere, MAIN = 'a'.repeat(40), PROD = 'b'.repeat(40);
 const element = (numero, titre, jours, risque, plus = {}) => ({ cle: numero ? `pr:${numero}` : 'sans', numero, titre, url: null, risque, date: T - jours * JOUR, commits: ['c'.repeat(40)], sujets: [`${titre} (#${numero})`], manque: ['site'], impose: false, ...plus });
@@ -27,6 +27,7 @@ exports.service = (etat, { reponses = [], envois = [] } = {}) => (url, corps) =>
   }
   if (route === 'livraison-preparer') return reponses.shift() || [200, { commit: corps.commit, branche: corps.commit === MAIN ? null : 'release/2026-12-19-ddddddd', suite: { tache: 'maj' } }];
   if (route === 'livraison-accord') return reponses.shift() || [200, { dit: 'Bascule lancée', livraison: { ...etat, operations: [{ ...etat.operations[0], etat: 'en_cours', a_basculer: false, prets: [] }] } }];
+  if (corps ? route === 'revenir' : ['retour', 'journal'].includes(route)) return reponses.shift();
   return null;
 };
 if (require.main !== module) return;
@@ -38,7 +39,18 @@ const SUIVIES = [
   exports.operation({ id: 'x-2', etat: 'reussie', tache: 'maj', composants: [compose('site', 'reussie')], reste: { pourquoi: '1 commit pas sur main', geste: 'voir' } }),
   exports.operation({ id: 'x-3', etat: 'retour', composants: [compose('site', 'retour', { retour: { vers: PROD, version: '1.4.2' } })] }),
 ];
-const etat = exports.etat(parcours === 'inconnu' ? { connu: false, partiel: false, pourquoi: 'contenu', elements: [], production: [{ composant: 'site', version: '1.4.2', date: T, livre: null }] }
+const RECULER = ['retour', 'refus', 'direct', 'recharge'].includes(parcours), AVANT = 'f'.repeat(40);
+const reculee = (etat, plus = {}, c = {}) => exports.operation({ id: 'x-9', genre: 'retour', commit: AVANT, vers: { livre: AVANT, version: '1.4.1' }, etat, part: [], tout: null, accord: { par: 'propriétaire', t: T }, journal: true, composants: [compose('site', etat, c)], ...plus });
+const journal = (vivante, etat, tour, depuis, entier, entrees) => [200, { id: 'x-9', etat, genre: 'retour', vivante, journal: { tour, depuis, entier, entrees } }];
+const RECULS = {
+  retour: [[200, { t: 1000, retour: { composant: 'site', vers: { livre: AVANT, version: '1.4.1', date: T - 20 * JOUR }, remplace: { livre: PROD, version: '1.4.2' }, retire: { prs: [{ numero: 13, titre: 'feat(liste): <img src=x>' }], sans: ['chore: réglage'] } } }],
+    [409, { erreur: 'ce qui tourne a changé : relis ce qui revient', t: 1100, retour: { composant: 'site', vers: { livre: AVANT, version: '1.4.1', date: T }, remplace: { livre: null, doute: 'rien de sûr' }, retire: null } }],
+    [200, { dit: 'Retour lancé.', livraison: exports.etat({ suite: { module: true, accord: true, retour: true }, operations: [reculee('en_cours')] }) }]],
+  refus: [[200, { t: 1000, retour: { composant: 'site', refus: "aucune n'a été notée <b>avant</b>" } }], [409, { erreur: 'service en panne' }]],
+  direct: [journal(true, 'en_cours', 1, 10, true, [{ t: T, etape: 'Copie <b>' }, { t: T, texte: '<img src=x>\nligne' }]), journal(true, 'en_cours', 1, 20, false, [{ t: T, texte: 'suite' }]), journal(true, 'en_cours', 2, 9, true, [{ t: T, etape: 'Copie' }, { t: T, coupe: 5000 }]), journal(false, 'reussie', 2, 12, false, [{ t: T, texte: 'fin' }])],
+  recharge: [],
+};
+const etat = exports.etat(RECULER ? { suite: { module: true, bascule: false, accord: true, retour: true }, ...(['direct', 'recharge'].includes(parcours) ? { operation: { id: 'x-9', etat: 'en_cours', genre: 'retour' }, operations: [reculee('en_cours')] } : {}) } : parcours === 'inconnu' ? { connu: false, partiel: false, pourquoi: 'contenu', elements: [], production: [{ composant: 'site', version: '1.4.2', date: T, livre: null }] }
   : parcours === 'bascule' ? { suite: { module: true, bascule: true }, correctifs: [{ sha: 'e'.repeat(12), sujet: 'fix: urgence' }] }
     : parcours === 'branches' ? { branches: exports.BRANCHES }
     : parcours === 'divers' ? { partiel: false, pourquoi: 'diverge', operations: [exports.operation({ etat: 'preparation', depassee: 'la branche principale a avancé', dit: 'En route' })] }
@@ -48,11 +60,12 @@ const etat = exports.etat(parcours === 'inconnu' ? { connu: false, partiel: fals
     : parcours === 'doute' ? { connu: false, partiel: false, pourquoi: 'contenu', elements: [], illisible: 'le registre des livraisons ne se lit pas (x.json)', production: [{ composant: 'site', version: '1.4', date: T, livre: null, doute: 'le projet dit 1.4 aaaaaaa, le registre d\'Atboard dit 1.5 <b>bbbbbbb</b>' }] }
     : parcours === 'composants' ? { production: [{ composant: 'site', version: '1.4.2', date: T, livre: PROD }, { composant: 'api', version: '1.4.2', date: T, livre: PROD }] } : {});
 const neuf = exports.etat({ marque: 'm2', elements: [...exports.etat().elements, element(18, 'Arrivée entre-temps', 0, 'faible')] });
-const servir = exports.service(etat, { envois, reponses: parcours === 'bouge' ? [[409, { erreur: 'main ou la production ont changé : relis ce qui part', livraison: neuf }]] : parcours === 'echec' ? [[200, { commit: MAIN, suite: { erreur: 'la tâche n\'est pas partie : plein' } }]] : [] });
-const repondre = (url, opts) => { const r = servir(url, opts && opts.body ? JSON.parse(opts.body) : null); return r && rendre(r[1], r[0]); };
+const servir = exports.service(etat, { envois, reponses: parcours === 'bouge' ? [[409, { erreur: 'main ou la production ont changé : relis ce qui part', livraison: neuf }]] : parcours === 'echec' ? [[200, { commit: MAIN, suite: { erreur: 'la tâche n\'est pas partie : plein' } }]] : RECULS[parcours] || [] });
+const demandes = [];
+const repondre = (url, opts) => { if (/livraison\//.test(url)) demandes.push(url.split('livraison/')[1]); const r = servir(url, opts && opts.body ? JSON.parse(opts.body) : null); return r && rendre(r[1], r[0]); };
 
 finir(async () => {
-  const { window, $, clic, module } = await ouvrir(path.resolve(process.argv[2]), repondre, { installation: (I) => { I.risque_etiquete = true; } }), { document } = window;
+  const { window, $, clic, module, retour } = await ouvrir(path.resolve(process.argv[2]), repondre, { installation: (I) => { I.risque_etiquete = true; } }), { document } = window;
   const dit = (el) => (el ? el.textContent.replace(/[\s\u00a0\u202f]+/g, ' ').trim() : null), tous = (s, el = document) => [...el.querySelectorAll(s)].map(dit);
   const groupes = () => { const out = {}; let g; for (const el of $('#livraison').children) { if (el.localName === 'h4') g = dit(el.firstChild); else if (g) out[g] ??= tous('.part b,.noms li', el); } return out; };
   const cocher = async (cle, mis) => { const x = $(`[data-part="${cle}"]`); x.checked = mis; x.dispatchEvent(new window.Event('change', { bubbles: true })); await souffle(); };
@@ -70,6 +83,42 @@ finir(async () => {
   }
   await clic('#maj [data-livrer="ouvrir"]');
   await souffle(20);
+  const attends = async (vrai) => { for (let i = 0; i < 1500 && !vrai(); i++) await souffle(); if (!vrai()) throw new Error(`jamais : ${vrai}`); }, images = () => document.querySelectorAll('#sheet-root img').length;
+  if (parcours === 'retour' || parcours === 'refus') {
+    vu.boutons = tous('.enprod button');
+    await clic('[data-retour="voir"]');
+    await attends(() => $('#revenir h4,#revenir .alerte'));
+    const montre = () => [dit($('#sheet-title')), tous('#revenir h4').map((x) => x.replace(/\d+$/, '')), tous('#revenir .apres'), tous('.noms li'), pied(), images()];
+    vu.vu = montre();
+    if (parcours === 'refus') {
+      vu.dit = dit($('#revenir'));
+      await retour();
+      await clic('[data-retour="voir"]');
+      await attends(() => $('#revenir .empty'));
+      return { ...vu, panne: dit($('#revenir')) };
+    }
+    await clic('[data-retour="accorder"]');
+    await attends(() => dit($('#sheet-err span')));
+    vu.change = [dit($('#sheet-err span')), tous('#revenir .apres')[1], dit($('#revenir .note')), pied()];
+    await clic('[data-retour="accorder"]');
+    await attends(() => $('#livraison .op'));
+    return { ...vu, envois: envois.filter((x) => x[0] === 'revenir').map((x) => x[1]), apres: [dit($('#sheet-title')), dit($('.op')), tous('.op .btn')], demandes };
+  }
+  if (parcours === 'direct') {
+    await clic('[data-retour="journal"]');
+    await attends(() => $('#journal-lignes .log'));
+    vu.debut = [dit($('#sheet-title')), dit($('#journal-dit')), tous('#journal-lignes .log'), images()];
+    await attends(() => /réussi/.test(dit($('#journal-dit'))));
+    return { ...vu, fin: [dit($('#journal-dit')), [...$('#journal-lignes').children].map((x) => dit(x).replace(/\d\d:\d\d$/, ''))], demandes };
+  }
+  if (parcours === 'recharge') { // le retour avance pendant que la fenêtre reste ouverte : ses cartes se relisent, le choix reste
+    vu.avant = dit($('.op'));
+    await cocher('pr:17', false);
+    $('.op details,#operations').open = true;
+    etat.operations = [reculee('retour', { composants: [compose('site', 'retour', { message: 'pas de réponse', retour: { version: '1.4.2', vers: PROD, identite: 'sha256:<b>' } })] })];
+    await attends(() => /annulé/.test(dit($('.op'))));
+    return { ...vu, apres: dit($('.op')), reste: groupes()['Restera à livrer'], injecte: $('#livraison').innerHTML.includes('sha256:<b>') };
+  }
   if (parcours === 'inconnu') {
     Object.assign(vu, { alerte: dit($('.alerte')), cases: tous('.part input').length, pied: pied() });
     await clic('[data-livrer="recap"]');

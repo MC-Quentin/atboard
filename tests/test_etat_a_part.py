@@ -16,9 +16,10 @@ from unittest import mock
 
 from atboard.ci import lieux, minutes, passages
 from atboard.conversations import copie
+from atboard.livraison import journal
 from atboard.memoire import etat
 from atboard.moteurs import quotas
-from atboard.pr import refus
+from atboard.pr import a_la_main, refus
 from atboard.socle import commun, reglages
 from atboard.taches import apercus_seuls
 from tests import OUTIL, lire
@@ -33,11 +34,12 @@ RACINE = {
 CHEMINS = """import json
 from atboard.ci import minutes, passages
 from atboard.memoire import etat
-from atboard.pr import refus
+from atboard.livraison import journal
+from atboard.pr import a_la_main, refus
 from atboard.socle import reglages as r
 from atboard.taches import apercus_seuls
-print(json.dumps([r.LIVRAISONS, r.TESTS, r.QUOTAS, r.CONTEXTES, etat._fichier(), minutes._fichier(), passages.dossier(), refus._fichier(), apercus_seuls.NOTES]))"""
-NOMS = ["livraisons.json", "tests.json", "quotas.json", "contextes", "memoire.json", "minutes.json", "tests", "ci-refus.json", "apercus-seuls.json"]
+print(json.dumps([r.LIVRAISONS, r.TESTS, r.QUOTAS, r.CONTEXTES, etat._fichier(), minutes._fichier(), passages.dossier(), refus._fichier(), apercus_seuls.NOTES, a_la_main._fichier(), journal.dossier()]))"""
+NOMS = ["livraisons.json", "tests.json", "quotas.json", "contextes", "memoire.json", "minutes.json", "tests", "ci-refus.json", "apercus-seuls.json", "controles-main.json", "livraisons"]
 
 
 def etrangers(racine):
@@ -76,7 +78,7 @@ class Ecrits(unittest.TestCase):
         dossier = tempfile.TemporaryDirectory()
         self.addCleanup(dossier.cleanup)
         ici, a_nous, dits, sha = dossier.name, f"{dossier.name}/atboard-etat", [], "a" * 40
-        regler(self, STATE=ici, TESTS=f"{a_nous}/tests.json", QUOTAS=f"{a_nous}/quotas.json", CONTEXTES=f"{a_nous}/contextes", ESSAI=False, DEPOT_GITHUB="exemple/projet")
+        regler(self, STATE=ici, LIVRAISONS=f"{a_nous}/livraisons.json", TESTS=f"{a_nous}/tests.json", QUOTAS=f"{a_nous}/quotas.json", CONTEXTES=f"{a_nous}/contextes", ESSAI=False, DEPOT_GITHUB="exemple/projet")
         avant = etrangers(ici)
         with mock.patch.object(commun, "dire", dits.append), mock.patch.object(apercus_seuls, "NOTES", f"{a_nous}/apercus-seuls.json"), mock.patch.object(refus, "_sus", {}), \
                 mock.patch.object(minutes, "_relever", lambda *_: {"source": minutes.PUBLIC}):  # fmt: skip
@@ -90,6 +92,8 @@ class Ecrits(unittest.TestCase):
             passages.ouvrir(sha)
             refus._garder("7", "plus de minutes")
             apercus_seuls._noter(sha, 7)
+            a_la_main.retenir(sha, [{"cle": "main-1", "nom": "Essai", "composants": ["Site"]}])
+            journal.etape("aaaaaaaaaaaa-1", "Construction")
             copie.ouvrir("route")
         self.assertEqual((contenus(ici), dits), (avant, []))
         self.assertLessEqual({n for n in NOMS if n != "livraisons.json"}, set(os.listdir(a_nous)))

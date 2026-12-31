@@ -155,6 +155,20 @@ class Lisible(unittest.TestCase):
                 petites.update(touche)
         self.assertEqual(sorted(s for s in petites if not any(s.startswith(p) for p in PETITES)), [])
 
+    def test_un_champ_a_la_police_de_la_page(self):
+        """Un navigateur donne à chaque sorte de champ une police à lui, à chasse fixe parfois : la page rend la sienne à toutes, et rien ne la reprend."""
+        sortes, regles = ("button", "input", "select", "textarea"), list(self.regles())
+        rendue = {s.strip() for selecteur, regle in regles if re.search(r"(?:^|;)font:inherit(?:;|$)", regle) for s in selecteur.split(",")}
+        self.assertEqual([x for x in sortes if x not in rendue], [])
+        ecrits = lire("page/index.html") + "".join(lire(p[len(OUTIL) + 1 :]) for p in glob.glob(f"{OUTIL}/page/js/*.js"))
+        balises = re.findall(r"<(?:input|select|textarea)\b[^>]*>", ecrits)
+        self.assertGreater(len(balises), 30)
+        siens = {f"{signe}{nom}" for balise in balises for signe, cle in (("#", "id"), (".", "class")) for dit in re.findall(rf' {cle}="([\w -]+)"', balise) for nom in dit.split()}
+        vise = lambda s: re.match(r"(?:input|select|textarea)\b", s) or siens & set(re.findall(r"[#.][\w-]+", s))  # noqa: E731  ce que la règle habille : le dernier maillon
+        autres = {s.strip() for selecteur, regle in regles for s in selecteur.split(",") if vise(re.split(r"[\s>+~]+", s.strip())[-1])
+                  for police in re.findall(r"(?:^|;)font(?:-family)?:([^;]+)", regle) if police != "inherit"}  # fmt: skip
+        self.assertEqual(autres, {".mem-ecrire"})  # le texte Markdown d'une note : à chasse fixe exprès
+
     def test_la_barre_se_lit_sans_ses_dessins(self):
         nav = re.search(r'<nav id="barre" aria-label="[^"]+" hidden>(.*?)</nav>', lire("page/index.html"), re.S)[1]
         liens = re.findall(r'<a href="#(\w+)" data-aller="(\w+)">(<svg[^>]*aria-hidden="true".*?</svg>)<span>(\w+)</span>', nav)

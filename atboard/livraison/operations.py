@@ -1,6 +1,6 @@
 """Les livraisons telles que la page les montre : une carte par opération, avec ce qui part, ses contrôles, son accord, et ce qui l'arrête."""
 
-from atboard.livraison import controles, registre
+from atboard.livraison import controles, journal, registre
 from atboard.pr import decider, github
 from atboard.socle import depot, modules
 
@@ -27,7 +27,7 @@ def courante(ops):
 def effectifs(op, etat):
     """Ses composants, tels que la production les dit : celui qu'on attend encore et qui porte déjà ce commit est livré, noté ou non."""
     livres, avant = {x["composant"]: x["livre"] for x in etat["production"]}, {x["composant"]: x["livre"] for x in op.get("production") or ()}
-    y_est = lambda nom, c: c["etat"] in registre.ATTENDENT and livres.get(nom) and livres[nom] != avant.get(nom) and depot.est_ancetre(op["commit"], livres[nom])  # noqa: E731
+    y_est = lambda nom, c: c["etat"] in registre.ATTENDENT and livres.get(nom) and livres[nom] != avant.get(nom) and registre.atteint(op, livres[nom])  # noqa: E731
     return {nom: {**c, "etat": registre.REUSSIE, "livre": livres[nom]} if y_est(nom, c) else c for nom, c in op["composants"].items()}
 
 
@@ -35,7 +35,7 @@ def depassee(op, etat):
     """Pourquoi cette mise à jour préparée ne vaut plus, ou None. Ce qu'elle a déjà livré n'est pas « la production a changé » : ses autres composants
     peuvent suivre. Une fois la bascule commencée, la branche principale peut avancer : le commit, lui, est fixé."""
     avant, ici = {x["composant"]: x for x in op["production"]}, {x["composant"]: x for x in etat["production"]}
-    if not avant:  # notée sans passer par la page : rien à comparer
+    if not avant or registre.est_un_retour(op):  # notée sans passer par la page : rien à comparer ; un retour, lui, est parti avec son accord
         return None
     if set(avant) != set(ici):
         return "les composants en production ne sont plus les mêmes"
@@ -53,13 +53,13 @@ def depassee(op, etat):
 def _montrer(op, etat, demandent, prs):
     op = {**op, "composants": effectifs(op, etat)}
     vu, suite = etat_vu(op, demandent), op.get("suite") or {}
-    composants = [{"nom": nom, **{k: c.get(k) for k in ("etat", "version", "message", "livre", "retour", "intacte", "t")}} for nom, c in op["composants"].items()]
+    composants = [{"nom": nom, **{k: c.get(k) for k in ("etat", "version", "message", "livre", "retour", "intacte", "identite", "t")}} for nom, c in op["composants"].items()]
     prets, perdue = registre.attendent_l_accord(op), depassee(op, etat) if vu in (*registre.ATTENDENT, registre.PARTIELLE) else None
     return {"id": op["id"], "commit": op["commit"], "etat": vu, "composants": composants, "part": op["part"], "tout": op["tout"], "controles": op["controles"], "accord": op["accord"],
             "verifications": controles.de(op, prs, vu, perdue),
             "cree": op["cree"], "maj": op["maj"], "tache": None if op.get("rangee") else suite.get("tache"), "dit": suite.get("erreur") or suite.get("dit") or "", "refus": bool(suite.get("erreur")),
             "reste": op.get("reste"), "prets": prets, "a_basculer": bool(prets and suite.get("module") and modules.basculeur()),
-            "depassee": perdue}  # fmt: skip
+            "depassee": perdue, "genre": op.get("genre"), "vers": op.get("vers"), "journal": bool(journal.ecrit_le(op["id"]))}  # fmt: skip
 
 
 def montrer(etat):
