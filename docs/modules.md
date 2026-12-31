@@ -118,7 +118,7 @@ La fonction reçoit la liste de ce qui suit le nom de la commande et rend un cod
 
 ### Un point de branchement : `modules.brancher(point, fonction)`
 
-Six points existent. Un autre nom lève `ValueError`.
+Sept points existent. Un autre nom lève `ValueError`.
 
 | Point | La fonction reçoit | Quand, et dans quel programme |
 | --- | --- | --- |
@@ -128,6 +128,7 @@ Six points existent. Un autre nom lève `ValueError`.
 | `"worktree_retire"` | `(nom)` | un worktree de tâche vient d'être retiré (crochet, ou ménage) |
 | `"menage"` | `()` | à la fin de `atboard menage --oui`, chaque nuit |
 | `"brief"` | `(moment, depuis)` | le point du matin et le bilan du soir se préparent, pour Discord |
+| `"impact"` | `(commit, fichiers)` | le service de la page calcule ce que touche une PR, une fois par version |
 
 Ce qu'il faut savoir de chacun :
 
@@ -146,7 +147,33 @@ Ce qu'il faut savoir de chacun :
   gardait pour elle.
 - **`menage`** : pour ce que le module garde de son côté et que rien d'autre ne retirerait. Il n'est pas appelé par
   un ménage à blanc (`atboard menage` sans `--oui`).
-- **`brief`** est le seul dont le **retour** compte : la fonction rend les lignes que ton projet veut dire à son propriétaire.
+- **`brief`** et **`impact`** sont les seuls dont le **retour** compte : les lignes que ton projet veut dire à son propriétaire, et les noms et
+  les liens de ses composants.
+
+#### Nommer ses composants, et dire les liens qu'aucun import ne montre
+
+Sans module, un composant est un paquet, sinon un dossier de premier niveau, et ses liens sont les imports lus. Le tien peut faire mieux :
+
+```python
+def impact(commit, fichiers):
+    """`commit` : la version regardée. `fichiers` : tous ses chemins, depuis la racine du dépôt."""
+    return {
+        "composants": {"API": ["services/api", "scripts/migrer.py"], "Site": ["apps/site"]},
+        "liens": [{"de": "apps/site", "vers": "services/api/routes.py", "raison": "appelle l'API"}],
+    }
+
+modules.brancher("impact", impact)
+```
+
+| Clé | Ce que c'est |
+| --- | --- |
+| `composants` | un nom, et ses dossiers ou ses fichiers. Le chemin le plus précis l'emporte ; ce qui n'est nommé nulle part garde son nom d'office |
+| `liens` | `de` utilise `vers` : deux fichiers, ou un dossier entier pour l'un ou l'autre. `raison`, facultative, se lit dans la page |
+
+- Un lien dit par ton module compte comme lu : la page écrit « dit par le projet », jamais « supposé ».
+- Un chemin absent de cette version est laissé de côté, et le journal du service dit combien. Lis donc `fichiers`, pas le disque : la PR regardée
+  n'y est pas.
+- Une fonction qui échoue, ou n'a pas répondu en 20 secondes, est laissée de côté : le reste s'affiche sans elle.
 
 #### Parler dans le point du matin et le bilan du soir
 

@@ -25,6 +25,9 @@ l'étiquette `vX.Y.Z` que pose la publication d'une version ; le fichier `VERSIO
 - **La mémoire du projet se lit dans la page**, en lecture seule : ses notes Markdown telles qu'elles sont sur la branche principale, leur
   recherche, leurs liens, leur historique, ce qui est à vérifier, et ce que chaque tâche propose d'y changer. Rien à régler : les dossiers qui
   portent un nom habituel (`docs`, `memory`, `notes`…) sont pris d'eux-mêmes, et se changent dans « Réglages », « Projets ».
+- **Voir ce que touche une PR avant de la valider ou de la fusionner** : une ligne sur sa carte et dans les deux fenêtres, puis le détail. Les
+  composants changés, ceux qui en dépendent et par quel chemin, les tests qui y passent, et d'un fichier, qui l'utilise. Les imports de Python,
+  JavaScript et TypeScript sont lus ; ce qui n'est que supposé, ou pas lu, se dit. Rien à régler.
 - Avec `[outil] automatique = true`, une version publiée s'installe en une minute environ, au lieu d'un quart d'heure, et tout de suite là où
   elle est publiée. Plusieurs installations d'une même machine se mettent à jour l'une après l'autre.
 - « Publier » attend aussi des tests qui n'ont pas encore commencé : juste après une fusion, avant que GitHub ait créé le moindre contrôle, `main`

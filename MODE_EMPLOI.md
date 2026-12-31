@@ -566,6 +566,20 @@ relevé passe toutes les deux minutes : un arrêt peut venir un peu après le se
 au relevé suivant. Un agent qui attend une autorisation ou une réponse ne dépense rien : on n'y touche pas, il s'arrête ensuite.
 Les seuils ne s'appliquent pas à un modèle sans prix connu, et une session ouverte depuis l'app Claude n'est jamais arrêtée.
 
+## Voir ce que touche une PR
+
+Sur la carte d'une PR, et dans les fenêtres « Valider » et « Fusionner », une ligne dit « Touche 3 composants, dont 1 par dépendance ». Touche-la :
+
+- **« Changés par cette PR »** : les composants dont elle modifie un fichier, et lesquels.
+- **« Touchés par dépendance »** : ceux qui s'en servent sans être modifiés. Chacun montre le chemin, du fichier changé jusqu'à lui.
+- **« Tests »** : ceux qui passent par ce qui change, les plus proches d'abord, et les composants qu'aucun test n'atteint par un import.
+- **« À savoir »** : les langages qui n'ont pas été lus, et ce qui manque donc à ce tableau.
+
+Toucher un fichier montre qui l'utilise et ce qu'il utilise ; de là, tu passes de l'un à l'autre, et « Retour » ramène d'où tu viens. « Supposé »
+veut dire qu'aucun import lu ne le montre en entier. « Touché » ne veut pas dire « cassé » : cela dit où regarder.
+
+Il n'y a rien à régler. Toi seul le vois.
+
 ## Lire la mémoire du projet
 
 Le livre, en haut de la page, ouvre les notes Markdown de ton projet, telles qu'elles sont sur la branche principale. Elles s'y lisent,

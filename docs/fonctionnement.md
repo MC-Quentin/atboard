@@ -234,6 +234,26 @@ La vue « Mémoire » lit les notes Markdown de la branche principale, telle que
 L'en-tête d'une note est facultatif : `name`, `description`, `type`, `status`, `modified`, entre deux lignes `---`. L'état se lit dans `status` :
 terminé (« done », « terminé », « livré »…), caduc (« caduc », « obsolete », « superseded »…), actif sinon.
 
+### Ce que touche une PR
+
+`atboard/impact/` part des fichiers changés et remonte vers ceux qui les utilisent, de proche en proche, dans la version de la PR. Il ne fait que
+lire, et seulement git, comme la mémoire du projet : ni le disque, ni le réseau, ni rien d'exécuté.
+
+- **Un composant** est un paquet (le dossier d'un `package.json`, `pyproject.toml`, `Cargo.toml`, `go.mod`…), sinon un dossier de premier niveau.
+  Un manifeste à la racine ne découpe rien. Un module du projet peut les nommer autrement ([modules.md](modules.md)).
+- **Lu** : un import de Python, JavaScript, TypeScript, Vue ou Svelte qui mène à un fichier du dépôt, `paths` d'un `tsconfig.json` et entrées
+  d'un `package.json` compris. **Supposé** : un paquet dont l'entrée se construit, un nom trouvé à un seul endroit, un manifeste qui dit
+  dépendre d'un autre paquet sans import lu. Un composant est « supposé » quand aucun chemin de liens lus n'y mène, et le détail dit pourquoi.
+- **Un langage non lu se dit** (Go, Rust, Java…), avec le nombre de fichiers : aucun lien ne se devine. Un import dont le nom se calcule aussi.
+- **Les tests** sont ceux qu'un import relie au changement, à travers autant de fichiers qu'il faut. Un test qui lance un programme ou une
+  adresse sans l'importer ne se voit pas : « aucun test relié par un import » ne veut pas dire « aucun test ».
+- **Un index par commit**, trois en mémoire au plus, un seul pour un très gros dépôt. D'une version à l'autre, un fichier inchangé ne se relit pas, et un import ne se cherche de nouveau
+  que si un fichier arrivé ou parti peut changer sa réponse. Au plus 30 000 fichiers de code, 256 Mo en tout, 512 Ko chacun : au-delà, la page le dit.
+- **Le calcul se fait à côté**, une PR à la fois. La page reçoit tout de suite ce qui est su et redemande le reste. Ce que touche une PR se garde
+  tant que ni sa tête ni son point de départ ne changent.
+
+Ajouter un langage : ce qu'il écrit dans `imports.py`, où cela mène dans `resoudre.py`, ses manifestes dans `paquets.py`.
+
 ### Ce qui attend le propriétaire, pour un autre outil
 
 `/traitements.json` porte `a_decider`, la plus ancienne attente d'abord, et `a_decider_releve`, l'heure du dernier relevé des PR en
