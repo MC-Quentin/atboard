@@ -136,12 +136,12 @@ Huit points existent. Un autre nom lève `ValueError`.
 
 Ce qu'il faut savoir de chacun :
 
-- **`donnees`** reçoit l'objet entier que la page lira, avec les clés de l'outil : `genere`, `github`, `depot`,
-  `main`, `branches`, `passees`, `commits`, `fusions`, `agents`. La fonction y ajoute les siennes. Le service pose
-  ensuite `livraison`, `apercu`, `moi`, `modeles`, `outil` et `page`, `finies` et `tests` au même point que toi : ne prends pas ces noms. Ce que tu ajoutes doit se dire en
-  JSON : une clé ajoutée qui ne s'y écrit pas est écartée, et le journal du service la nomme. Si tu changes une clé
-  de l'outil en quelque chose qui ne s'écrit pas, les données ne se renouvellent plus et la page garde les
-  dernières. Et tout cela va à **toute session admise**, pas au seul propriétaire : rien de secret.
+- **`donnees`** reçoit l'objet entier que la page lira, avec les clés de l'outil : `genere`, `github`, `depot`, `main`, `branches`,
+  `passees`, `commits`, `fusions`, `points`, `agents`, `nouveaute`. La fonction y ajoute les siennes. Le service pose ensuite `livraison`,
+  `publication`, `apercu`, `moi`, `modeles`, `outil`, `page`, `mise_a_jour`, `version`, `finies`, `tests`, `chantiers` et `discussions` : ne
+  prends pas ces noms, il écrirait par-dessus. Ce que tu ajoutes doit se dire en JSON : une clé ajoutée qui ne s'y écrit pas est écartée, et
+  le journal du service la nomme. Si tu changes une clé de l'outil en quelque chose qui ne s'écrit pas, les données ne se renouvellent plus
+  et la page garde les dernières. Et tout cela va à **toute session admise**, pas au seul propriétaire : rien de secret.
 - **`carte`** reçoit la carte d'une branche (un dictionnaire : `nom`, `tete`, `type`, `pr`, `tache`, `compte`…), le nom
   de la branche, et sa tâche (`None` si la branche n'en a pas).
 - **`worktree_cree`** tourne dans le crochet de création, que Claude Code attend : un module lent retarde le départ
@@ -567,14 +567,12 @@ registre.noter(commit, registre.REUSSIE, ["site"], version="1.5.0", controles=[(
 - `--livre <commit>` : le commit réellement en production, si ce n'est pas celui qui était préparé ;
 - un contrôle noté par le module qui mène la livraison se montre « Réussi » ou « Échoué » ; noté par un agent, « Déclaré » : il juge son propre
   travail. La fenêtre y joint d'elle-même la CI, la relecture et l'essai de chaque PR qui part ;
-- `reussie`, `echouee` et `retour` s'écrivent dans Discord au genre `livraison`, avec ce que personne n'a vérifié ;
+- dans Discord, `reussie` se dit au genre `livraison`, avec ce que personne n'a vérifié ; `echouee` et `retour`, au genre `echec`, qui sonne ;
 - `en-cours` est refusé sans accord noté ; après un échec, un nouvel essai demande un nouvel accord ;
 - `echouee` : avant `en-cours`, la production n'a pas bougé. Après, ce qui tourne n'est plus sûr et la page dit « contenu inconnu », sauf avec
   `--intacte` ;
 - `retour` sans `--vers` : la version d'avant cette livraison tourne de nouveau ;
 - un commit que ni le dépôt ni `origin` n'ont, ou un composant jamais vu (`--nouveau` s'il l'est vraiment), est refusé.
-
-Un échec et un retour en arrière se disent aussi sur Discord, au niveau du genre `livraison`.
 
 **Ce qui est en production : ton module et le registre.** Le registre est à Atboard, hors de ton dépôt. Il suffit à lui seul : `livraisons` est
 facultatif. Quand ton module en dit aussi, la livraison à la `date` la plus récente compte pour chaque composant, et ses champs facultatifs

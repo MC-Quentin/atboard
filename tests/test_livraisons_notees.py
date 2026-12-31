@@ -345,7 +345,8 @@ class Exemple(test_livraison.Preparation):
             p.start()
             self.addCleanup(p.stop)
         os.makedirs(f"{self.t}/prod/versions/{self.livre}")
-        self.m.pointer(self.livre)
+        self.reponses = [True]
+        self.m.servir(self.livre)
 
     def dire(self):
         recu = {"branches": []}
@@ -378,6 +379,15 @@ class Exemple(test_livraison.Preparation):
         self.assertEqual((vu["operations"][0]["etat"], vu["operations"][0]["composants"][0]["retour"]["vers"], vu["production"][0]["livre"], self.m.actuelle()), ("retour", self.livre, self.livre, self.livre))
         self.assertIn("la version d'avant est revenue", vu["operations"][0]["composants"][0]["message"])
 
+    def test_une_relance_refusee_ramene_aussi_la_version_d_avant(self):
+        self.dire()
+        livrer.preparer(self.demande("pr:1"))
+        self.reponses = [True]  # la version neuve ne démarre pas : seule celle d'avant est interrogée
+        with mock.patch.object(self.m, "RELANCER", ["sh", "-c", f"test -e {self.t}/deja || {{ touch {self.t}/deja; exit 1; }}"]):
+            self.accorder()
+        vu = self.dire()
+        self.assertEqual((vu["operations"][0]["etat"], vu["production"][0]["livre"], self.m.actuelle(), self.reponses), ("retour", self.livre, self.livre, []))
+
     def test_un_controle_qui_echoue_n_attend_aucun_accord(self):
         self.dire()
         with mock.patch.object(self.m, "CONTROLES", {"tests": ["false"]}):
@@ -385,10 +395,11 @@ class Exemple(test_livraison.Preparation):
         op = self.dire()["operations"][0]
         self.assertEqual((op["etat"], op["a_basculer"], op["composants"][0]["intacte"], op["controles"][0]["detail"]), ("echouee", False, True, "code 1"))
         livrer.preparer(self.demande("pr:2", "pr:1"))
-        with mock.patch.object(self.m, "RELANCER", ["false"]):  # la bascule casse en route : l'état est dit, pas deviné
+        with mock.patch.object(self.m, "RELANCER", ["false"]):  # ni la neuve ni celle d'avant ne repart : l'état est dit, pas deviné
             self.accorder()
         op = livrer.constater()["operations"][0]
-        self.assertEqual((op["etat"], op["composants"][0]["intacte"], self.etapes[-1]), ("echouee", False, ("basculer", 1)))
+        self.assertEqual((op["etat"], op["composants"][0]["intacte"], self.m.actuelle()), ("echouee", False, self.livre))
+        self.assertIn("et la version d'avant non plus", op["composants"][0]["message"])
 
 
 if __name__ == "__main__":

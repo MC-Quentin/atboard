@@ -8,7 +8,7 @@ import tempfile
 import time
 from unittest import mock
 
-from atboard.conversations import arret, attentes, contenu, copie, etat, session, sous_agents
+from atboard.conversations import arret, attentes, contenu, copie, etat, session
 from atboard.socle import reglages, systeme
 from tests.faux_session import AUTORISATION, CHEMIN, Faux, Ouvert, ecran
 

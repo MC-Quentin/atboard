@@ -16,7 +16,6 @@ import glob
 import json
 import os
 import re
-import shutil
 import tomllib
 
 from atboard.socle import connecteurs
@@ -147,7 +146,7 @@ MAIN = _lu("projet", "depot", "/srv/projet").rstrip("/")
 WT_ROOT = _lu("projet", "worktrees", MAIN + "-worktrees").rstrip("/")
 # Emplacement par défaut de Claude Code, si une session crée son worktree sans passer par le crochet.
 WT_FALLBACK = MAIN + "/.claude/worktrees"
-# Une discussion n'a ni branche ni worktree (taches/discuter.py) : juste un dossier vide, à elle, qui range sa conversation à part. Dans le
+# Une discussion n'a ni branche ni worktree (taches/discussions.py) : juste un dossier vide, à elle, qui range sa conversation à part. Dans le
 # dépôt principal : Claude Code y a déjà sa confiance, et git ne voit pas un dossier vide.
 DISCUSSIONS = MAIN + "/.claude/discussions"
 WT_RACINES = (WT_ROOT, WT_FALLBACK, DISCUSSIONS)  # là où travaille un agent lancé par l'outil : un dossier par conversation
@@ -484,7 +483,7 @@ DISCORD = {"serveur": _lu("discord", "serveur", ""), "salons": {str(k): str(v) f
 # Ce que fait chaque genre de message (discord/niveaux.py) : « maintenant » le téléphone sonne, « point » une ligne dans le prochain
 # point, « jamais » rien. Un niveau inconnu garde celui d'origine.
 NIVEAUX = ("maintenant", "point", "jamais")
-_NIVEAUX = {"decision": "maintenant", "question": "maintenant", "fusion": "point", "relecture": "point", "livraison": "point", "tache": "jamais", "pr": "jamais", "ci": "jamais"}
+_NIVEAUX = {"decision": "maintenant", "question": "maintenant", "fusion": "point", "relecture": "point", "livraison": "point", "echec": "maintenant", "tache": "jamais", "pr": "jamais", "ci": "jamais"}
 DISCORD["niveaux"] = {genre: dit if (dit := _lu("discord", "niveaux", _NIVEAUX).get(genre)) in NIVEAUX else defaut for genre, defaut in _NIVEAUX.items()}
 DISCORD_ENV = _lu("discord", "env", _a_cote(CONFIG, f"{PREFIXE}.discord.env"))  # DISCORD_BOT_TOKEN=…, lisible du seul compte de l'outil
 DISCORD_COMPTE = _lu("discord", "compte", "")  # celui qui rédige le point quotidien ; vide : le compte par défaut

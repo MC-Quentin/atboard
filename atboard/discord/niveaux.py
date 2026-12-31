@@ -9,8 +9,9 @@ Chaque genre a son niveau (`[discord.niveaux]`), les mêmes au départ pour tout
                 au bout de son quota (seuils/)                      maintenant
     fusion      une PR est fusionnée, ou fermée                     point
     relecture   une relecture est rendue                            point
-    livraison   une livraison a réussi, a échoué ou est revenue en
-                arrière ; la production a changé de version         point
+    livraison   une livraison a réussi, la production a changé de
+                version                                             point
+    echec       une livraison a échoué, ou est revenue en arrière   maintenant
     tache       une tâche est lancée, ou reprise                    jamais
     pr          une PR est ouverte, ou n'est plus un brouillon      jamais
     ci          la CI d'une PR a réussi, ou échoué : l'agent s'en charge   jamais

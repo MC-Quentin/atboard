@@ -462,7 +462,6 @@ Et dans le dépôt du projet, sans écraser ce qui s'y trouve :
 - deux crochets de Claude Code, `WorktreeCreate` et `WorktreeRemove`, dans `.claude/settings.json`, là où ce programme sert ou pourrait
   servir, et nulle part ailleurs ; si ce fichier est versionné par le projet, l'outil n'y touche pas et les écrit dans
   `.claude/settings.local.json` ;
-- le crochet git `pre-push` : depuis le worktree d'une tâche, il refuse de pousser `main`.
 - le crochet git `pre-push` : depuis le worktree d'une tâche, il refuse de pousser `main`. Il remet aussi en brouillon une PR validée dont
   la poussée change le contenu (`atboard/pr/pousser.py`), avant que rien ne parte ; il n'arrête jamais une poussée pour cela. Le suivi des PR
   le réécrit quand une nouvelle version le change. Un crochet que l'outil n'a pas posé n'est jamais touché.

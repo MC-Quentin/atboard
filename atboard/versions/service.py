@@ -18,9 +18,8 @@ Trois gardes, dans cet ordre ; aucune écriture ne passe sans elles :
                     qu'il regarde, et ne le prépare ou ne l'éteint que si l'installation choisit qui entre (un rôle exigé,
                     `reglages.ACCES_ROLE`) : quand tout compte du projet entre, cela aussi est au propriétaire
 
-Plusieurs projets sur la page (socle/voisins.py) : `?projet=<préfixe>`, sur n'importe laquelle de ces adresses, mène au service de
-cette installation-là, qui refait lui-même les trois gardes ; sans session valide, aucun préfixe ne dit s'il existe. D'un projet qui a sa
-propre adresse, rien n'est dit, même avec une session.
+Plusieurs projets sur la page (socle/voisins.py) : `?projet=<préfixe>`, sur n'importe laquelle de ces adresses, mène au service de cette
+installation-là, qui refait lui-même les trois gardes ; sans session valide, aucun préfixe ne dit s'il existe. D'un projet à sa propre adresse, rien.
 
 Sans session : la page elle-même, qui ne porte aucune donnée, et de quoi ouvrir une session.
   GET  /                          la page (page/index.html)
@@ -101,6 +100,7 @@ Le propriétaire seulement :
   GET  /__versions/ajustes        tout ce que la page ajuste : la valeur de chacun, et d'où elle vient (socle/ajustes.py)
   POST /__versions/ajuster        {"valeurs": {"section.clé": valeur, ou null pour revenir au fichier de réglages}} (socle/ajustes.py)
   …    /__versions/memoire/…      les notes du projet : les lire, et y poser ce qu'il confirme (memoire/routes.py)
+  …    /__versions/{chantiers,tests,contexte}/…   un chantier ; les tests hors de GitHub ; la fiche d'une tâche (ces trois fichiers, ici)
   GET  /__versions/impact/…       ce que touche une PR : composants, dépendances, tests ; et /__versions/explorateur/… (impact/routes.py)
   GET  /__versions/projets        les projets de la page, et où en est le dernier geste (outil/projets.py)
   POST /__versions/projet         {"github", "nom"} : ajoute ce dépôt aux projets de la page ; {"retirer": préfixe} : en retire un
@@ -338,11 +338,12 @@ class Handler(serveur.Reponses):
                 # Une mise à jour en route : la page va se taire un instant, ce n'est pas une panne. Le numéro dit ensuite à celle qui est ouverte de se recharger.
                 payload["mise_a_jour"], payload["version"] = miseajour.GESTE.en_cours(), reglages.VERSION
                 if not proprietaire:  # ce que le propriétaire et l'agent se disent n'est qu'à lui, comme ce qui reste à corriger
-                    for cle in ("points", "publication", "chantiers", "discussions"):
+                    for cle in ("points", "publication", "chantiers", "discussions", "finies", "tests"):
                         payload.pop(cle, None)
                     for branch in payload.get("branches") or []:
                         task = branch.get("tache") or {}
-                        for where, keys in ((task, ("titre", "description", "captures", "seuil", "livraison")), (task.get("conversation") or {}, ("question", "extrait", "attentes", "nb_sous_agents"))):
+                        for where, keys in ((task, ("titre", "description", "captures", "seuil", "livraison")), (branch.get("pr") or {}, ("tests", "verifications")),
+                                            (task.get("conversation") or {}, ("question", "extrait", "attentes", "nb_sous_agents"))):
                             for key in keys:
                                 where.pop(key, None)
                 return self.send(200, json.dumps(payload, ensure_ascii=False, separators=(",", ":")))

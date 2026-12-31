@@ -8,7 +8,7 @@ import re
 import unittest
 
 from tests import NODE, lire
-from tests.test_page_modules import PAGE, A, B, node
+from tests.test_page_modules import PAGE, node
 
 
 @unittest.skipUnless(NODE, "node absent")

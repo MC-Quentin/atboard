@@ -202,7 +202,7 @@ class Exemple(unittest.TestCase):
         faux = PROJET + '[discord]\nproprietaire = "42"\n[discord.niveaux]\nrelecture = "maintenant"\nfusion = "souvent"\nfusions = "point"\n'
         self.assertEqual([nom for nom, _ in exemple.ecarts(tomllib.loads(faux))], ["[discord.niveaux] fusions"])
         niveaux = charger(faux)["DISCORD"]["niveaux"]
-        self.assertEqual((niveaux["relecture"], niveaux["fusion"], niveaux["decision"], len(niveaux)), ("maintenant", "point", "maintenant", 8))
+        self.assertEqual((niveaux["relecture"], niveaux["fusion"], niveaux["decision"], len(niveaux)), ("maintenant", "point", "maintenant", 9))
 
 
 # ── Le chargeur ────────────────────────────────────────────────────────────────────────────────

@@ -5,111 +5,56 @@ l'étiquette `vX.Y.Z` que pose la publication d'une version ; le fichier `VERSIO
 
 ## À venir
 
-- **Une version à essayer est prête sans attendre.** L'aperçu d'une PR se prépare de lui-même quand son agent a fini, si la machine est calme, une fois par
-  version et seulement pour ce qui se voit. Il cède toujours sa place à celui que tu demandes. « Réglages », « Projets » l'éteint. Pour en
-  profiter, le module du projet déclare qu'il ne passe par aucun service payant ou limité (`gratuit=True`, docs/modules.md) ; sinon, rien ne part
-  sans toi, comme avant.
-- **Chaque tâche dit son parcours**, déduit de ce que l'agent produit : question ou analyse, petit changement, développement. Sa carte montre l'étape en
-  cours, la suivante, et ce qui est attendu de toi. Rien à choisir au départ.
-- **Une question répondue s'archive seule**, deux jours après le dernier message ; ce délai se règle dans la page. Ses échanges et ses fichiers joints
-  restent, et **un message la rouvre**, là où elle en était.
-- **Fusionné n'est pas livré.** Chaque PR et chaque tâche finie disent si leur contenu est en production, composant par composant quand la livraison le
-  sait, ou s'il reste à livrer. Un projet qui publie des versions lit « publiée » ou « à publier ».
-- **Restes des vagues d'avant.** La tâche d'une livraison préparée puis remplacée se range seule. `atboard relire` sans `--avec` suit le conseil de la
-  page. Un lien d'une note vers un fichier ouvre l'explorateur. Un projet sans paquets a des composants plus fins que ses dossiers de premier niveau.
-- **Plus de minutes de CI n'est plus un échec du code.** Quand GitHub refuse de lancer les tests (minutes épuisées, paiement refusé), la carte, la
-  fusion, Discord et `atboard pr-attendre` le disent pour ce que c'est, et personne n'est envoyé corriger un code qui n'a rien.
-- **Où passent les tests d'une PR** se choisit dans « Réglages », « Tests » : GitHub, comme avant, ou cette machine. La fiche d'une PR permet un autre
-  choix, pour elle seule.
-- **Les tests d'une PR passent aussi sur ta machine** : la commande de ton projet (`[tests] commande`, ou un module), sur une copie propre du commit exact,
-  à son tour derrière les traitements lourds, dans une enveloppe sans aucun droit ni secret. La fiche de la PR montre où ils en sont, leur journal, et les
-  arrête. Jamais pour la PR d'un fork.
-- **Ou sur une autre machine**, que tu associes dans la page par son nom ssh. Atboard ne lit pas ta clé, vérifie ce qu'il y faut, dit ce qui manque et n'y
-  installe rien.
-- **Les minutes de CI du compte GitHub** se lisent dans « Réglages », « Tests » : utilisées, restantes, remise à zéro. C'est le compteur de GitHub si `gh` a le
-  droit de le lire, sinon une estimation dite comme telle, avec la commande qui ajoute ce droit. À 80 %, la page et Discord préviennent
-  (`[minutes] alerte`).
-- **Leur résultat suffit pour fusionner**, là où tu as choisi de les faire passer : pour ce commit seulement, sous leur propre nom, avec le lieu, l'heure et
-  la commande dans la liste de contrôles et dans « Fusionner ». Un contrôle de GitHub en échec compte toujours. Un niveau de risque que ces tests ne
-  disent pas demande ton accord.
-- **Mener un objectif plus grand qu'une tâche.** Un chantier a un nom, une fiche et ses tâches, en cours et finies, avec leurs PR ; ni étapes, ni
-  dates. Il se choisit au lancement ou après, dans « Détails ». Chaque tâche reçoit sa fiche, dans une taille bornée, au départ et quand un autre
-  agent prend la suite. Ce qu'une tâche finie a décidé ou laissé à vérifier y monte si tu le gardes. Sans chantier, rien ne change.
-- **Discuter sans créer de branche.** « Discuter », dans la saisie d'une nouvelle tâche, ou `atboard discuter` : l'agent lit la branche principale et
-  ne peut rien écrire. C'est son programme qui l'en empêche, pas la consigne ; la page dit si c'est vérifié (Claude Code, Codex) ou seulement
-  promis par sa documentation (Vibe, Antigravity). Un agent déclaré ne peut pas discuter. Ses sous-agents n'en
-  peuvent pas plus, et « Passer la main à… » n'y propose qu'un compte tenu en lecture seule. Une discussion finie s'archive, et se relit.
-- **« Transformer en tâche »**, depuis un message ou toute la discussion : la saisie s'ouvre remplie, consigne, fiche et chantier. Rien ne part
-  avant ton envoi.
-- **Le bon compte pour chaque travail, et plus d'arrêt surprise.** Au lancement et au changement d'agent, une phrase propose un autre compte quand
-  il y a une raison : quota presque pris, ou ce genre de tâche nettement moins cher ailleurs, d'après ce que l'outil a déjà compté. Sans assez
-  de données, rien ne s'affiche. À 90 % d'une limite, la tâche et Discord le disent avant l'arrêt, même page fermée, et « Passer la main à… »
-  prépare la suite. Tu choisis toujours ; rien ne change tout seul, rien à régler.
-- **La relecture conseille un autre fournisseur que celui qui a écrit**, quand il lui reste du quota. Après des corrections, « Vérifier les
-  corrections » ne fait relire qu'elles (`atboard relire <N°> --avec <relecteur> --corriges`) : « déclaré » devient « réussi », ou le point se
-  rouvre. Elle ne part toujours qu'à ta demande.
-- **« Ce que cet agent sait »**, au bas de « Détails » : le texte exact qu'il a reçu, les règles du projet, et ce que recevrait un autre. C'est la
-  vue de « Voir ce qu'il saura », ouverte à tout moment. Un agent autre que Claude qui prend la suite est maintenant prié de lire ces règles.
-- **La page s'ouvre sur ce qui t'attend.** L'accueil répond à cinq questions : ta décision, ce qui est en cours, ce que tu peux essayer, ce qui est
-  prêt à livrer, ce qui tourne en production ; toucher une ligne mène au geste. Une tâche finie ne traîne plus dans « En cours ».
-- **Une page rangée autour du projet.** Cinq vues : « Accueil », « Travaux », « Projet », « Versions », et « Plus » pour le reste. Sur un téléphone,
-  leur barre est sous le pouce. « Retour », le bouton comme le geste, ramène d'où tu viens, à la même hauteur. Chaque vue et chaque fenêtre
-  importante a son adresse, qui se partage ; les anciens liens marchent encore.
-- **À savoir : des boutons ont changé de place.** « Réglages », la consommation (elle n'est plus dans « Réglages »), le Lab, « Organiser la page » et
-  « Se déconnecter » sont dans « Plus ». « Livraison » n'a plus son bouton : « Mise à jour », dans « Versions », y mène. L'ancien rangement de la
-  page unique ne se reprend pas : chaque vue a le sien, à refaire si tu l'avais changé.
-- Tout ce qui se touche fait 44 px ou presque, et les étiquettes se lisent mieux en thème clair.
-- **Ce qui a été vérifié, et ce qui ne l'a pas été.** Chaque PR et chaque livraison a sa liste : CI, relecture, corrections, relecture de ces
-  corrections, ton essai. Chaque contrôle dit s'il est réussi, échoué, seulement déclaré par l'agent, pas fait, ou à refaire parce que le code a
-  changé. Une remarque que l'agent dit corrigée ne passe plus pour vérifiée. Rien ne bloque, tu décides en le sachant.
-- Un agent demande par une commande, `atboard demander "…"`, ou par son outil de question ; la dernière phrase de son message ne sert plus que de
-  repli. L'accord d'une livraison se lit dans son registre.
-- Discord dit qu'une livraison a réussi, échoué ou est revenue en arrière, et ajoute aux messages qui attendent ta décision ce que personne n'a
-  vérifié.
-- **Changer d'agent sans perdre les décisions.** Chaque tâche a une fiche de contexte, au bas de « Détails » : objectif, décisions, contraintes,
-  problèmes, vérifications, reste à faire, questions, références. L'agent y note une phrase au passage (`atboard noter`), tu la corriges dans la
-  page. Elle dit ce qui n'est que déclaré par un agent et ce qui est vérifié : un test lancé par l'outil, la CI, une relecture, toi. Qui prend
-  la suite reçoit la fiche, l'état de Git, tes réponses aux questions, qui se perdaient jusqu'ici, et les derniers échanges ; « Voir ce qu'il
-  saura » montre ce texte avant l'envoi. Rien à régler.
-- **Un seul fil par tâche**, quel que soit l'agent, avec un repère à chaque changement ; « Plus ancien » remonte jusqu'au début. Les échanges
-  et la fiche restent lisibles après le worktree : « Tâches finies », ou le commit de la PR dans l'historique. La copie vit dans le dossier
-  d'état (`atboard-etat/contextes/`, 0700), sans aucune sortie d'outil : 2 Mo par tâche, 200 Mo en tout.
-- **Des livraisons fiables, qui ne laissent rien traîner.** Atboard tient son propre registre des mises en production, hors du dépôt du projet : une
-  note oubliée sur une branche n'affiche plus « contenu inconnu ». Chaque composant est suivi à part, et une moitié livrée se dit telle. La
-  tâche d'une livraison reste visible pendant qu'elle attend ton accord, puis se range seule une fois réussie ; s'il y reste un travail à
-  garder, la page dit lequel et propose le geste. Un module du projet peut maintenant livrer sans aucun agent, de bout en bout : contrôles, accord
-  donné sur la page, échec, retour en arrière (`modules.livraison(…, basculer=…)`, `atboard livraison noter`). Rien à régler ; ce qui
-  marchait marche encore.
-- **Ce qu'un agent confie à d'autres se lit d'un coup d'œil, quel que soit le fournisseur.** Là où il les a lancés, une ligne pliée :
-  « 3 sous-agents · 2 finis · 4 min ». Elle déroule la mission et la conclusion de chacun ; toucher l'un d'eux ouvre sa conversation. Ceux de Codex
-  se suivent dans leur journal, comme ceux de Claude Code ; Vibe dit leur conclusion ; Antigravity, leur lancement seulement. Leur conclusion
-  entre dans la copie de la tâche : elle reste lisible quand Claude Code a effacé leurs fichiers. Et l'agent dit où il en est en une phrase :
-  son étape (« étape 2 sur 5 ») si son programme la donne, sinon ce qu'il fait, et pourquoi quand il l'a écrit. Un agent que tu déclares
-  peut dire tout cela aussi, par un module (`modules.lecture`). Rien à régler.
+**Avant de mettre à jour.** Il n'y a rien à changer : tes réglages, tes tâches, tes modules et tes notes restent tels quels, et revenir à la 0.7.1
+reste possible. Trois choses à savoir :
+
+- **Des boutons ont changé de place.** « Réglages », la consommation, le Lab, « Organiser la page » et « Se déconnecter » sont dans « Plus ».
+  La livraison s'ouvre par « Mise à jour », dans « Versions ». Le rangement de l'ancienne page ne se reprend pas ; les anciens liens marchent.
+- **Rien de payant ne part sans toi.** Un aperçu se prépare d'avance seulement si le module du projet déclare qu'il est gratuit (`gratuit=True`).
+  Une question répondue s'archive seule après deux jours ; un message la rouvre.
+- Un module qui se sert des nouveautés de cette version ne se charge plus sous la 0.7.1 ; tout le reste y marche.
+
+**La page**
+
+- **Cinq vues** : « Accueil », « Travaux », « Projet », « Versions », « Plus », sous le pouce sur un téléphone. L'accueil dit ce qui attend ta décision, ce qui
+  est en cours, ce que tu peux essayer, ce qui est prêt à livrer et ce qui tourne en production. « Retour » ramène d'où tu viens.
+- **Chaque tâche dit son étape**, la suivante, et ce qui est attendu de toi. Les sous-agents se lisent en une ligne, quel que soit le fournisseur.
+
+**Travailler avec plusieurs agents**
+
+- **Changer d'agent sans perdre les décisions.** Chaque tâche a une fiche (décisions, contraintes, reste à faire) que l'agent tient et que tu corriges.
+  Le suivant la reçoit, avec l'état de Git et les derniers échanges ; « Voir ce qu'il saura » montre ce texte avant l'envoi. Un seul fil par tâche,
+  lisible même une fois la tâche finie.
+- **Discuter sans créer de branche**, en lecture seule, puis « Transformer en tâche ». **Un chantier** réunit les tâches d'un même objectif.
+- **Le bon compte** : un conseil quand un quota est presque pris ou qu'un autre compte coûte nettement moins cher. Tu choisis toujours.
+
+**Vérifier et fusionner**
+
+- **Ce qui est vérifié, et par qui** : CI, relecture, corrections, ton essai. Ce que l'agent déclare ne passe plus pour vérifié.
+- **Les tests d'une PR passent où tu veux** : chez GitHub, sur ta machine ou sur une autre, dans « Réglages », « Tests ». Tu y lis aussi les minutes de CI du compte
+  GitHub. Des minutes épuisées ne passent plus pour un échec du code.
+- **Ce que touche une PR** : les composants changés, ceux qui en dépendent, les tests qui y passent.
+
+**Livrer**
+
+- **Une livraison peut se faire sans aucun agent**, par un module du projet : contrôles, ton accord dans la page, bascule, retour en arrière si la production ne
+  suit pas (docs/modules.md). Sans module, une tâche d'agent la prépare, comme avant ; elle reste visible jusqu'au bout, puis se range seule.
+- **Fusionné n'est pas livré** : un registre suit chaque composant, avec le commit réellement en production.
+- **Discord sonne quand une livraison échoue ou revient en arrière** (genre `echec`, réglable). Il prévient aussi à 90 % d'un quota.
+
+**Connaître le projet**
+
+- **Sa mémoire** : ses notes Markdown se lisent, se cherchent et se modifient dans la page ; tu épingles celles que tes agents doivent connaître.
+- **Ses fichiers et leurs dépendances** : qui utilise quoi, et un fichier confié à un agent d'un geste.
+
+**Et aussi** : avec `[outil] automatique = true`, une version publiée s'installe en une minute environ ; « Publier » attend les tests qui n'ont pas encore
+commencé. Le détail de chaque geste est dans [MODE_EMPLOI.md](MODE_EMPLOI.md).
+
+## 0.7.1 — 2026-12-27
+
 - La page ne reste plus bloquée sur « Chargement… » quand un de ses fichiers est refusé à l'ouverture : elle le redemande d'elle-même, trois fois
   au plus, puis le dit et propose « Réessayer ». Et le refus ne devrait plus arriver : les deux services gardent 512 connexions en attente, au
   lieu de 64 et de 5. L'écran de secours de nginx ne se garde plus dans le navigateur ; `./install.sh --nginx` pose cette ligne-là.
-- **La mémoire du projet se tient à jour depuis la page**, avec ton accord : modifier une note, accepter ou refuser celles d'une tâche, garder les
-  décisions d'une tâche finie, corriger une PR dite ouverte et fusionnée depuis. La différence se montre toujours avant le commit. « Origine » dit
-  d'où vient un passage, et une note épinglée part avec le premier message des prochains agents. Rien à régler.
-- **La mémoire du projet se lit dans la page** : ses notes Markdown telles qu'elles sont sur la branche principale, leur
-  recherche, leurs liens, leur historique, ce qui est à vérifier, et ce que chaque tâche propose d'y changer. Rien à régler : les dossiers qui
-  portent un nom habituel (`docs`, `memory`, `notes`…) sont pris d'eux-mêmes, et se changent dans « Réglages », « Projets ».
-- **Explorer le projet et ses dépendances**, sans éditeur : « Projet », « Fichiers ». Les fichiers de la branche principale ou de celle
-  d'une tâche, ce qu'elle y change, leurs derniers commits, qui utilise quoi, et les notes qui les citent. D'un fichier, « Ajouter à la conversation » ou
-  « Créer une tâche » préparent la saisie sans rien envoyer. Un dessin montre les composants les plus reliés, puis les voisins d'un fichier. Un secret
-  probable ne s'affiche qu'avec ton accord. Rien à régler.
-- Les liens se lisent aussi en Rust : modules, `use`, caisses d'un espace de travail Cargo. Un module de projet peut donner son propre graphe, déjà
-  calculé (docs/modules.md).
-- **Voir ce que touche une PR avant de la valider ou de la fusionner** : une ligne sur sa carte et dans les deux fenêtres, puis le détail. Les
-  composants changés, ceux qui en dépendent et par quel chemin, les tests qui y passent, et d'un fichier, qui l'utilise. Les imports de Python,
-  JavaScript et TypeScript sont lus ; ce qui n'est que supposé, ou pas lu, se dit. Rien à régler.
-- Avec `[outil] automatique = true`, une version publiée s'installe en une minute environ, au lieu d'un quart d'heure, et tout de suite là où
-  elle est publiée. Plusieurs installations d'une même machine se mettent à jour l'une après l'autre.
-- « Publier » attend aussi des tests qui n'ont pas encore commencé : juste après une fusion, avant que GitHub ait créé le moindre contrôle, `main`
-  passait pour vérifiée. Un contrôle sauté compte toujours pour vert.
-- La CI du dépôt joue sa suite une fois, sous Python 3.11, en trois parts à la fois ; et `main` ne rejoue plus ce qu'une PR vient de faire passer à
-  l'identique. Un correctif se livre en un commit, sans PR ([CONTRIBUTING.md](CONTRIBUTING.md)).
 
 ## 0.7.0 — 2026-12-27
 

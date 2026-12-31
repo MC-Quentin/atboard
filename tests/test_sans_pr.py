@@ -18,7 +18,7 @@ from unittest import mock
 from atboard import conversations
 from atboard.apercu import etat
 from atboard.pr import github
-from atboard.socle import commun, depot, reglages, systeme
+from atboard.socle import reglages, systeme
 from atboard.taches import menage, registre, rejoindre, terminer, worktrees
 from atboard.versions import donnees, echanges, poser, service
 from installation import crochets, machine

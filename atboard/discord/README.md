@@ -83,8 +83,8 @@ mention, dans un titre de PR ou une question, ne notifie personne.
 
 | Niveau | Ce que ça fait | Au départ |
 |---|---|---|
-| `maintenant` | un message qui te mentionne : le téléphone sonne | PR à essayer, ou prête à décider ; question ou autorisation demandée par un agent ; livraison prête, qui attend ton accord ; tâche qui passe un seuil de dépense |
-| `point` | rien sur le moment, une ligne dans le prochain point, regroupée par sorte | PR fusionnée ou fermée, relecture rendue, livraison réussie, échouée ou revenue en arrière |
+| `maintenant` | un message qui te mentionne : le téléphone sonne | PR à essayer, ou prête à décider ; question ou autorisation demandée par un agent ; livraison prête, qui attend ton accord, échouée ou revenue en arrière ; tâche qui passe un seuil de dépense |
+| `point` | rien sur le moment, une ligne dans le prochain point, regroupée par sorte | PR fusionnée ou fermée, relecture rendue, livraison réussie |
 | `jamais` | rien : cela se lit dans la page et sur la ligne de la PR | tâche lancée ou reprise, PR ouverte, CI |
 
 Ce qui attend ta décision dit ce que personne n'a vérifié : « réserves : pas relue, pas essayée » (`../pr/controles.py`). « Relecture ✓ » ne s'écrit que

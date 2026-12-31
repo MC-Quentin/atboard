@@ -10,7 +10,7 @@ import unittest
 import urllib.parse
 from unittest import mock
 
-from atboard.impact import calcul, explorer, graphe, lieux, portee, routes, secret
+from atboard.impact import calcul, explorer, graphe, lieux, routes, secret
 from atboard.memoire import arbre
 from atboard.socle import cache, commun, modules
 from tests import lire

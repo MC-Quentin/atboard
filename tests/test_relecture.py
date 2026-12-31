@@ -20,7 +20,7 @@ from unittest import mock
 
 from atboard.discord import annonces, api, journal, niveaux
 from atboard.relecture import commandes, consignes, demandes, nuit, passe, points, relecteurs
-from atboard.socle import commun, depot, reglages, systeme
+from atboard.socle import commun, reglages, systeme
 from tests.aides import TETE, pr
 from tests.test_pr import AUTRE, DEFAUT, regler
 

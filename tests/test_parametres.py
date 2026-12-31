@@ -12,7 +12,7 @@ from unittest import mock
 from atboard.outil import miseajour, nouveaute, projets
 from atboard.socle import commun, comptes, connecteurs, declaration, depot, reglages, systeme, voisins
 from atboard.versions import apercus, connexions, donnees, gardees, lancer, page, parametres, publication, quotas
-from installation import crochets, installer, retirer
+from installation import crochets, retirer
 from tests import NODE, OUTIL, lire, test_page
 from tests.test_installation import Banc, contenu, ecrit, git
 

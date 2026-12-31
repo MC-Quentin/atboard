@@ -26,7 +26,7 @@ class Niveaux(AvecFaux):
 
     def test_les_defauts_de_toutes_les_installations(self):
         self.assertEqual(reglages.DISCORD["niveaux"], {"decision": "maintenant", "question": "maintenant", "fusion": "point", "relecture": "point", "livraison": "point",
-                                                      "tache": "jamais", "pr": "jamais", "ci": "jamais"})  # fmt: skip
+                                                      "echec": "maintenant", "tache": "jamais", "pr": "jamais", "ci": "jamais"})  # fmt: skip
 
     def test_maintenant_sonne_point_attend_jamais_se_tait(self):
         self.niveaux(ci="maintenant")

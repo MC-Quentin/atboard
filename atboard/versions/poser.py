@@ -8,7 +8,7 @@ import subprocess
 
 from atboard.pr import github
 from atboard.socle import cache, commun, depot, reglages
-from atboard.taches import registre, trouver, worktrees
+from atboard.taches import registre, worktrees
 from atboard.versions import echanges, gardees, publication
 
 
