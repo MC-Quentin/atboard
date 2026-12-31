@@ -63,8 +63,8 @@
                                   sa tête ; avant d'avoir rien changé seulement
   atboard veille [--oui]          (minuteur) ferme de même les sessions où rien ne se passe depuis `[machine] veille` heures (à
                                   blanc sans --oui) ; un message les rouvre
-  atboard archiver [--oui]        (minuteur) archive les questions répondues depuis `[taches] menage` jours, si rien ne s'y perd (à
-                                  blanc sans --oui) ; un message les rouvre
+  atboard archiver [--oui]        (minuteur) range les tâches dont tout le travail est dans la branche principale, et archive les
+                                  questions répondues depuis `[taches] menage` jours, si rien ne s'y perd (à blanc sans --oui)
   atboard apercu-seul [--oui]     (minuteur) prépare d'avance l'aperçu d'une PR que son agent a finie, si la machine est calme (à blanc
                                   sans --oui)
   atboard pr-attendre [N° de PR]  (agents) attend la CI de la PR, puis la résume avec la dernière relecture
@@ -96,7 +96,7 @@
                                   `[charge] lourds`, les autres attendent ; la page montre qui passe et qui attend ; --quoi : ce
                                   qu'elle en dit (« genre : précision »), sinon le genre de ce qui est lancé
   atboard deps [nom]              refait la préparation du worktree (ses dépendances), après un changement de paquets
-  atboard menage [--oui]          retire les worktrees dont la PR est fusionnée ou fermée, dont le commit est posé d'un geste,
+  atboard menage [--oui]          retire les worktrees dont la PR est fusionnée ou fermée, dont tout est dans la branche principale,
                                   ou qui n'ont rien à garder et se taisent depuis `[taches] menage` jours (à blanc sans --oui)
   atboard projet ajouter <compte/depot> [--nom N] [--dossier D]
                                   montre un dépôt GitHub de plus dans cette page : le clone s'il n'est pas là, écrit ses

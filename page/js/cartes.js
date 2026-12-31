@@ -3,7 +3,7 @@ import { renderApercu, voirHtml } from './apercu.js';
 import { L, renderGraph } from './arbre.js';
 import { renderAgents } from './bandeau.js';
 import { $, esc, num } from './base.js';
-import { aFaire, agentDe, ailleurs, aLui, attentesDe, apercuConseille, auTravail, blockingOf, bloquants, canWrite, CONSEIL, contributeurs, convOf, decidable, essayable, finie, isPreviewed, mergeable, neeLe, openOf, plusieurs, pointsOf, posable, proprio, sessionLive, terminable, urlOf, voitDe, warmChip } from './branches.js';
+import { aFaire, agentDe, ailleurs, aLui, attentesDe, apercuConseille, auTravail, blockingOf, bloquants, canWrite, CONSEIL, contributeurs, convOf, decidable, essayable, finie, isPreviewed, mergeable, neeLe, openOf, plusieurs, pointsOf, posable, proprio, rangee, resteLivre, sessionLive, terminable, urlOf, voitDe, warmChip } from './branches.js';
 import { franc, GENRES } from './attente.js';
 import { coutTexte, marque, neufs, sansCout } from './conso.js';
 import { finiesHtml } from './contexte.js';
@@ -211,8 +211,17 @@ function cardActions(b) {
   return btns.join('');
 }
 
+// Finie, mais encore là, en une ligne : pourquoi elle l'est, ce qui la retient, et le geste qui la libère.
+function finieHtml(b) {
+  const r = rangee(b), reste = resteLivre(b), nom = esc(b.nom);
+  const dit = r ? [r.par, r.pourquoi ? `gardée : ${r.pourquoi}` : 'se range seule', r.quoi] : [reste || livraisonFinie(b) || (b.parcours && b.parcours.nom) || 'Rien à livrer', archiveDite(b) || rel(b.date)];
+  const geste = posable(b) ? `<button class="btn sm" data-poser="${nom}" data-tete="${esc(b.tete)}">Poser</button>` : r && r.geste === 'voir' || reste ? `<button class="btn sec sm" data-onglet="conversation" data-nom="${nom}">Voir</button>` : terminable(b) ? `<button class="btn sec sm" data-terminer="${nom}">Terminer</button>` : '';
+  return `<div class="finie-ici"><button class="grow" data-onglet="conversation" data-nom="${nom}"><b>${esc(titleOf(b))}</b>
+    <small>${esc(dit.filter(Boolean).join(' · '))}</small></button>${geste}</div>`;
+}
+
 function renderBranches() {
-  const finies = D.branches.filter((b) => b.type === 'active' && finie(b)), active = D.branches.filter((b) => b.type === 'active' && !finies.includes(b))
+  const finies = D.branches.filter(finie), active = D.branches.filter((b) => b.type === 'active' && !finies.includes(b))
     .sort((a, b) => aLui(b) - aLui(a) || (b.pr && b.pr.etat === 'OPEN') - (a.pr && a.pr.etat === 'OPEN') || b.date - a.date); // ce qui attend le propriétaire d'abord
   const attendent = active.filter(aLui).length;
   const others = D.branches.filter((b) => ['dormante', 'livraison', 'fermee'].includes(b.type));
@@ -229,8 +238,7 @@ function renderBranches() {
       <div class="actions">${cardActions(b)}</div></div>`;
   }
   // Finies, mais encore là : en une ligne chacune, sous celles qui avancent.
-  if (finies.length) h += `<h2>Finies <small>${finies.length}</small></h2><div class="card finies-ici">${finies.map((b) => `<div class="finie-ici"><button class="grow" data-onglet="conversation" data-nom="${esc(b.nom)}"><b>${esc(titleOf(b))}</b>
-    <small>${esc([livraisonFinie(b) || (b.parcours && b.parcours.nom) || 'Rien à livrer', archiveDite(b) || rel(b.date)].join(' · '))}</small></button>${terminable(b) ? `<button class="btn sec sm" data-terminer="${esc(b.nom)}">Terminer</button>` : ''}</div>`).join('')}</div>`;
+  if (finies.length) h += `<h2>Finies <small>${finies.length}</small></h2><div class="card finies-ici">${finies.map(finieHtml).join('')}</div>`;
   if (others.length) {
     const kind = { dormante: 'dormante', fermee: 'PR fermée' };
     h += `<details class="others" data-garde="branches"><summary>Autres branches (${others.length})</summary><div class="card" style="padding:0">` +

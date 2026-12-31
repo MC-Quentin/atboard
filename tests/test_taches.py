@@ -459,7 +459,7 @@ class Menage(unittest.TestCase):
         self.git("push", "-q", "origin", "HEAD:refs/pull/7/head")  # la branche, elle, est supprimée à la fusion
         # L'état de l'outil dans ce dossier aussi : le ménage n'a rien à lire, ni à effacer, sur la machine qui lance les tests.
         etats = [(reglages, nom, f"{self.tmp}/etat/{nom.lower()}") for nom in ("REGISTRE", "DEPARTS", "JOINTES", "BROUILLONS", "CAPTURES")]
-        for module, nom, valeur in (*etats, (github, "prs", lambda: {"tache/t": {"number": 7, "state": "MERGED"}})):
+        for module, nom, valeur in (*etats, (reglages, "MAIN", self.wt), (github, "prs", lambda: {"tache/t": {"number": 7, "state": "MERGED"}})):
             patch = mock.patch.object(module, nom, valeur)
             patch.start()
             self.addCleanup(patch.stop)

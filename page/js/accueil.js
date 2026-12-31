@@ -2,7 +2,7 @@
 // tourne en production. Une ligne par réponse, et la toucher mène au geste ; le détail reste dans les cases d'en dessous.
 // Rien n'est jugé ici : les règles sont dans branches.js et dans le service (atboard/pr/decider.py, atboard/livraison/).
 import { $, esc, num } from './base.js';
-import { agentDe, apercuConseille, attendMoi, attentesDe, auTravail, convOf, decidable, essayable, finie, gesteDe, posable, proprio } from './branches.js';
+import { agentDe, apercuConseille, attendMoi, attentesDe, auTravail, convOf, decidable, essayable, finie, gesteDe, posable, proprio, resteLivre } from './branches.js';
 import { reservesDe } from './controles.js';
 import { D } from './etat.js';
 import { etapeDite } from './etapes.js';
@@ -43,6 +43,10 @@ function aDecider(actives) {
     } else if (decidable(b)) out.push({ titre: titleOf(b), dit: [numero(b), reserves(reservesDe(b.pr.verifications))].filter(Boolean).join(' · '), geste: { merge: b.nom, tete: b.pr.tete }, mot: 'Fusionner', cls: 'wait' });
     else if (posable(b)) out.push({ titre: titleOf(b), dit: `${plural(num(b.avance), 'commit')}, sans PR`, geste: { poser: b.nom, tete: b.tete }, mot: 'Poser', cls: 'wait' });
     else if (gesteDe(b) && !essayable(b)) out.push({ titre: titleOf(b), dit: [numero(b), gesteDe(b)].filter(Boolean).join(' · '), geste: { branch: b.nom }, mot: 'Voir', cls: 'wait' }); // « À toi », sur sa carte
+  }
+  for (const b of D.branches) { // une livraison faite dont le travail n'est pas tout entier sur la branche principale : elle n'est plus « en cours », et rien ne s'y pose sans lui
+    const reste = resteLivre(b);
+    if (reste) out.push({ titre: titleOf(b), dit: reste, geste: posable(b) ? { poser: b.nom, tete: b.tete } : { onglet: 'conversation', nom: b.nom }, mot: posable(b) ? 'Poser' : 'Voir', cls: 'wait' });
   }
   if (op.etat === 'accord' && !dite) out.unshift({ titre: 'Livraison prête', dit: ['Attend ton accord', reserves(op.reserves || [])].filter(Boolean).join(' · '), geste: { livrer: 'ouvrir' }, mot: 'Lire', cls: 'wait' });
   if (minutesDites() && proprio()) out.push({ titre: minutesDites(), dit: `Remises à zéro le ${dayMonth(D.tests.minutes.remise)} ; les tests peuvent passer ailleurs`, geste: { tests: 'ouvrir' }, mot: 'Voir', cls: 'wait' });

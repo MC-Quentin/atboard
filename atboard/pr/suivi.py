@@ -22,8 +22,8 @@
    brouillon : c'est fait ici (pousser.py). La CI d'une autre échoue : son agent en est averti, une fois.
    Et les tests que le propriétaire fait passer ailleurs que chez GitHub partent pour toute PR prête qui n'en a pas (tests.py).
 4. Conversation d'une tâche dont la PR est fusionnée : fermée dès que son agent attend (`atboard clore`). Celles où rien ne se
-   passe depuis des heures sont mises en veille (`atboard veille`), et la tâche d'une livraison réussie est rangée
-  (`atboard livraison ranger`).
+   passe depuis des heures sont mises en veille (`atboard veille`), la tâche d'une livraison réussie est rangée
+   (`atboard livraison ranger`), et celle dont tout le travail est dans la branche principale aussi (`atboard archiver`).
 Le premier tour ne fait que relever l'état (aucune avalanche de messages).
 """
 
@@ -72,7 +72,9 @@ def evenements(prs, suivi):
         avant = suivi.get(n)
         ci = regles.ci_state(pr)
         apres = {"etat": pr["state"], "brouillon": pr["isDraft"], "sha": pr["headRefOid"], "ci": ci, "juge": JUGE, "validation": ajustes.valeur("pr.validation"),
-                 "vu_sha": avant["vu_sha"] if avant and avant.get("sha") == pr["headRefOid"] else now}  # fmt: skip
+                 "vu_sha": avant["vu_sha"] if avant and avant.get("sha") == pr["headRefOid"] else now,
+                 # Ce que lit pr/acquis.py. La branche d'un fork porte parfois le nom d'une des nôtres : elle ne se note pas.
+                 "branche": None if pr.get("isCrossRepository") else pr["headRefName"], "base": pr.get("baseRefName"), "fusion": commun.epoch(pr.get("mergedAt"))}  # fmt: skip
         echecs = regles.echecs_notes(pr, (avant or {}).get("echecs"))
         if echecs:
             apres["echecs"] = echecs
@@ -288,13 +290,14 @@ def mettre_en_veille():
         print(f"mise en veille : {exc}", file=sys.stderr)
 
 
-def archiver_les_reponses():
-    """Une question répondue s'archive seule, passé le délai réglé (taches/repondues.py)."""
+def archiver_les_finies():
+    """Une tâche dont tout est dans la branche principale s'en va seule (taches/finies.py), une question répondue passé le délai réglé
+    (taches/repondues.py). Après l'écriture de l'état : c'est là que se lisent les PR fusionnées, sans rien redemander à GitHub."""
     try:
         if dit := commun.sh(sys.executable, ATBOARD, "archiver", *([] if annonces.ESSAI else ["--oui"])):
             print(dit)
     except Exception as exc:  # noqa: BLE001  la suite du tour n'en dépend pas
-        print(f"questions à archiver : {exc}", file=sys.stderr)
+        print(f"tâches à archiver : {exc}", file=sys.stderr)
 
 
 def preparer_un_apercu():
@@ -331,7 +334,7 @@ def main():
     clore_fusionnees(prs)
     ranger_les_livraisons()
     mettre_en_veille()
-    archiver_les_reponses()
+    archiver_les_finies()
     faire_relire(prs)
     preparer_un_apercu()
     relever_les_minutes()  # en dernier : GitHub peut y prendre son temps

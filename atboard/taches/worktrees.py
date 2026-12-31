@@ -8,7 +8,7 @@ import sys
 import time
 
 from atboard.contexte import archives
-from atboard.pr import github
+from atboard.pr import acquis, github
 from atboard.socle import commun, depot, modules, reglages, systeme
 from atboard.socle.depot import dirty_files, liens
 from atboard.taches import depart, gardes, registre, trouver
@@ -141,13 +141,22 @@ def hors_branche(wt):
     return int(n) if n.isdigit() else 1
 
 
+def dans_main(path, prs):
+    """Tout ce que porte ce worktree est-il prouvé dans main ? `prs` : ce que rend `acquis.connues`."""
+    entrees = acquis.fusionnees(prs)
+    return all(acquis.prouve(depot.git("rev-parse", tete, cwd=path, check=False), entrees) for tete in tetes(path)[1])
+
+
 def commits_only_here(path):
     """Nombre de commits du worktree que GitHub n'a pas : ni main, ni la branche poussée, ni la tête de sa PR (gardée
-    même quand la branche est supprimée), ni ce qui a été posé sur main. Au moindre doute, ils comptent : on garde le worktree."""
+    même quand la branche est supprimée), ni ce qui a été posé sur main. Ni ce qui est prouvé dans main sous une autre forme, quelle que soit
+    la branche où l'agent s'est mis (pr/acquis.py). Au moindre doute, ils comptent : on garde le worktree."""
     nom = os.path.basename(path)
     if rien_a_elle(nom, path):
         return 0
     branch, siennes = tetes(path)
+    if dans_main(path, acquis.connues()):
+        return 0
     known = [reglages.ORIGINE, *(["--remotes=origin"] if len(siennes) > 1 or branch is None else [])]  # ailleurs que sur sa branche : ce que GitHub a sous un autre nom n'est pas perdu
     if branch and depot.git("rev-parse", "--verify", "-q", f"refs/remotes/origin/{branch}", cwd=path, check=False):
         known.append(f"refs/remotes/origin/{branch}")
@@ -175,11 +184,13 @@ def unpushed_work(path):
 
 def remove_worktree(path, force_branch=False):
     branch, name = tetes(path)[0], os.path.basename(path)
-    pr = trouver.pr_de(name, branch)
+    pr = trouver.pr_de(name, branch) or trouver.pr_fusionnee(depot.git("rev-parse", "HEAD", cwd=path, check=False))
     archives.clore(name, path, branch, pr)  # avant : sa fiche et ses échanges lui survivent
     depot.git("worktree", "remove", "--force", path)
     if branch and branch.startswith("tache/") and (force_branch or github.pr_state(branch) in ("MERGED", "CLOSED")):
         depot.git("branch", "-D", branch, check=False)
+    elif depot.git("rev-list", "--count", f"refs/heads/tache/{name}", "--not", reglages.ORIGINE, check=False) == "0":
+        depot.git("branch", "-D", f"tache/{name}", check=False)  # l'agent était sur une autre, qui reste ; la sienne n'a jamais rien porté
     registre.reg_effacer(name)
     gardes.ranger(name, garder=not pr)
     depart.effacer(name)

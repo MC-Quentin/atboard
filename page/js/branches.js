@@ -79,13 +79,20 @@ export const bloquants = (b) => { const r = b.pr && b.pr.relecture; return r ? n
 const seule = (b) => !!(proprio() && D.github && b.tache && b.type === 'active' && !b.pr && !b.neuve && !auTravail(b));
 export const posable = (b) => !TOUJOURS_PR && seule(b) && !b.tache.rejointe && num(b.avance) > 0 && !!b.tete;
 const inacheve = (b) => !!(b.parcours && b.parcours.genre && b.parcours.genre !== 'question'); // rien de commité, mais des fichiers changés (etapes.js)
-export const terminable = (b) => seule(b) && !num(b.avance) && !!convOf(b) && !attendMoi(b) && !inacheve(b);
-// Finie, et encore là : elle a rendu sa réponse sans rien à livrer, ou sa livraison est faite. Elle quitte « En cours » (cartes.js) ; un message
-// l'y ramène. Une livraison échouée ou revenue en arrière demande encore qu'on la regarde.
+// Tout son travail est dans la branche principale (atboard/taches/finies.py) : { par, pourquoi : ce qui la retient, quoi : comment la libérer, geste }.
+export const rangee = (b) => (proprio() && b.tache && b.tache.finie) || null;
+export const terminable = (b) => (rangee(b) || {}).geste === 'terminer' || seule(b) && !num(b.avance) && !!convOf(b) && !attendMoi(b) && !inacheve(b);
+// Finie, et encore là : elle a rendu sa réponse sans rien à livrer, tout son travail est dans la branche principale, ou sa livraison est faite. Elle
+// quitte « En cours » (cartes.js) ; un message l'y ramène. Une livraison échouée ou revenue en arrière demande encore qu'on la regarde.
 export const finie = (b) => {
   const l = (b.tache && b.tache.livraison) || {};
-  if (l.etat) return !!(proprio() && ['reussie', 'abandonnee'].includes(l.etat) && !l.reste && !auTravail(b) && !attendMoi(b) && !decidable(b) && !essayable(b) && !posable(b));
-  return !!terminable(b);
+  if (l.etat) return !!(proprio() && ['reussie', 'abandonnee'].includes(l.etat) && !auTravail(b) && !attendMoi(b) && !decidable(b) && !essayable(b));
+  return !!(rangee(b) || b.type === 'active' && terminable(b));
+};
+// Ce qu'il reste d'une livraison faite, en quelques mots : ses notes, que la branche principale n'a pas, ou ce que le registre dit la retenir. Vide : rien.
+export const resteLivre = (b) => {
+  const l = (b.tache && b.tache.livraison) || {}, quoi = l.etat && b.type === 'active' && finie(b) ? (posable(b) ? 'notes à poser' : (l.reste || {}).pourquoi) : '';
+  return quoi ? `${l.etat === 'reussie' ? 'Livrée' : 'Livraison abandonnée'}, ${quoi}` : '';
 };
 export const contributeurs = (p) => D.branches.filter((x) => p && x.tache && x.tache.rejointe === p.numero); // les autres conversations qui travaillent à cette PR
 

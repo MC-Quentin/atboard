@@ -1,6 +1,6 @@
 // Finir une tâche sans PR : poser son petit changement sur main, ou la retirer quand elle a rendu sa réponse.
 import { busy, esc, fail, num, toast } from './base.js';
-import { branchByName, posable, terminable } from './branches.js';
+import { branchByName, posable, rangee, terminable } from './branches.js';
 import { branchMeta, render } from './cartes.js';
 import { D } from './etat.js';
 import { closeSheet, openBranch, openSheet } from './fiche.js';
@@ -42,7 +42,8 @@ export function ouvrirTerminer(nom) {
   const b = branchByName(nom);
   if (!b || !terminable(b)) return;
   openSheet(`<div class="kicker">${branchMeta(b)}</div><h3 id="sheet-title">Terminer cette tâche</h3>`, `<div class="msg" style="margin-top:6px">${esc(titleOf(b))}</div>
-    <div class="msg">Elle s'archive tout de suite. Ses échanges, sa fiche et ses fichiers joints restent dans « Tâches finies », où un message la rouvre. Rien n'est à livrer ; s'il restait une modification, elle ne partirait pas.</div>
+    <div class="msg">Elle s'archive tout de suite. ${rangee(b) ? `Son travail est sur ${BRANCHE} (${esc(rangee(b).par)}), et ses échanges se relisent dans « Tâches finies ».`
+    : "Ses échanges, sa fiche et ses fichiers joints restent dans « Tâches finies », où un message la rouvre. Rien n'est à livrer."} S'il restait une modification, elle ne partirait pas.</div>
     <div class="actions"><button class="btn" id="t-go" data-nom="${esc(nom)}">Terminer</button><button class="btn sec" data-onglet="conversation" data-nom="${esc(nom)}">${ICON.chat}Relire</button></div>`);
 }
 

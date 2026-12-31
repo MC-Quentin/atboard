@@ -11,7 +11,7 @@ import time
 from atboard import conversations
 from atboard.pr import decider
 from atboard.socle import ajustes, commun, depot, systeme
-from atboard.taches import depart, registre, terminer, worktrees
+from atboard.taches import depart, finies, registre, terminer, worktrees
 
 
 def delai():
@@ -70,11 +70,14 @@ def archiver(vraiment):
 
 
 def cmd_archiver(argv):
+    """Les tâches finies (finies.py), puis les questions répondues."""
     vraiment = "--oui" in argv
+    for nom, par, reste in (rangees := finies.ranger(vraiment)):
+        print(f"Gardée : {nom} ({par} ; {reste})" if reste else f"{'Rangée' if vraiment else 'À ranger (à blanc ; --oui pour le faire)'} : {nom} ({par})")
     faites = archiver(vraiment)
     for nom, reste in faites:
         if reste is None:
             print(f"Archivée : {nom} ; un message la rouvre." if vraiment else f"À archiver (à blanc ; --oui pour le faire) : {nom}")
-    if not vraiment and not faites:
+    if not vraiment and not faites and not rangees:
         print("Aucune question répondue depuis assez longtemps." if delai() else "Rien ne s'archive seul (`[taches] menage = 0`).")
     return 0

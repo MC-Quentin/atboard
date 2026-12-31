@@ -142,7 +142,7 @@ def prs():
         _PRS = {}
         try:
             out = commun.run(["gh", "pr", "list", *depot.depot_gh(), "--state", "all", "--limit", "100", "--json",
-                              "number,headRefName,isCrossRepository,state,isDraft,title,url,labels,statusCheckRollup,headRefOid,mergedAt"],
+                              "number,headRefName,baseRefName,isCrossRepository,state,isDraft,title,url,labels,statusCheckRollup,headRefOid,mergedAt"],
                              timeout=60)  # fmt: skip
             for pr in json.loads(out or "[]"):
                 _PRS.setdefault(pr["headRefName"], pr)  # la plus récente d'abord
