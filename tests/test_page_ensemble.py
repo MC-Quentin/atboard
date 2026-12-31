@@ -27,9 +27,10 @@ class Ensemble(unittest.TestCase):
 
 class AuDemarrage(unittest.TestCase):
     def test_le_service_repond_aux_trois(self):
-        self.addCleanup(modules.oublier_routes, contexte.ICI, memoire.ICI)
-        self.addCleanup(modules._branches["donnees"].clear)
-        with mock.patch.multiple(service.modules, charger=mock.DEFAULT), mock.patch.object(service.lab, "brancher"), mock.patch.object(service.acces, "avertissements", return_value=[]), \
+        for patch in (mock.patch.object(modules, "charger"), mock.patch.object(modules, "_routes", []), mock.patch.dict(modules._branches, {point: [] for point in modules.POINTS})):
+            patch.start()
+            self.addCleanup(patch.stop)
+        with mock.patch.object(service.lab, "brancher"), mock.patch.object(service.acces, "avertissements", return_value=[]), \
                 mock.patch.object(service.automatique, "demarrer"), mock.patch.object(service.commun, "dire"), mock.patch.object(service.serveur, "ServeurUnix") as serveur:  # fmt: skip
             service.main()
         serveur.return_value.serve_forever.assert_called_once_with()

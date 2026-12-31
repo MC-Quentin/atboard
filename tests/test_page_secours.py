@@ -29,6 +29,7 @@ class AvecServices(unittest.TestCase):
         self.chemin = f"{tmp.name}/page.sock"
         for patch in (mock.patch.object(shutil, "chown"), mock.patch.object(commun, "dire"), mock.patch.object(versions, "SOCKET", self.chemin), mock.patch.object(reglages, "SOCKET_MACHINE", self.chemin),
                       mock.patch.object(modules, "charger"), mock.patch.object(lab, "brancher"), mock.patch.object(automatique, "demarrer"), mock.patch.object(acces, "avertissements", lambda: []),
+                      mock.patch.object(modules, "_routes", []), mock.patch.dict(modules._branches, {point: [] for point in modules.POINTS}),  # `main` y branche les siennes
                       mock.patch.object(machine, "reponse", lambda: b"{}")):  # fmt: skip
             patch.start()
             self.addCleanup(patch.stop)
