@@ -33,13 +33,19 @@ reste possible. Trois choses à savoir :
 - **Ce qui est vérifié, et par qui** : CI, relecture, corrections, ton essai. Ce que l'agent déclare ne passe plus pour vérifié.
 - **Les tests d'une PR passent où tu veux** : chez GitHub, sur ta machine ou sur une autre, dans « Réglages », « Tests ». Tu y lis aussi les minutes de CI du compte
   GitHub. Des minutes épuisées ne passent plus pour un échec du code.
-- **Ce que touche une PR** : les composants changés, ceux qui en dépendent, les tests qui y passent.
+- **Ce que touche une PR** : les composants changés, ceux qui en dépendent, les tests qui y passent. Un module du projet peut y ajouter ce qui se vérifie à la main ;
+  tu le coches pour chaque version, et rien n'est bloqué.
 
 **Livrer**
 
 - **Une livraison peut se faire sans aucun agent**, par un module du projet : contrôles, ton accord dans la page, bascule, retour en arrière si la production ne
   suit pas (docs/modules.md). Sans module, une tâche d'agent la prépare, comme avant ; elle reste visible jusqu'au bout, puis se range seule.
-- **Fusionné n'est pas livré** : un registre suit chaque composant, avec le commit réellement en production.
+- **Revenir à la version d'avant**, composant par composant, si le module du projet sait le faire : la page dit ce qui revient et ce qui sera retiré, puis demande ton
+  accord. Un module d'avant marche comme avant, sans ce bouton.
+- **Une livraison se suit en direct** : ses étapes et ce qu'écrivent ses commandes, puis après coup, pour toi seul. L'outil masque ce qui ressemble à un secret ; il ne les
+  reconnaît pas tous.
+- **Fusionné n'est pas livré** : un registre suit chaque composant, avec le commit réellement en production, et l'empreinte de
+  ce qui a été déployé si le module la donne.
 - **Discord sonne quand une livraison échoue ou revient en arrière** (genre `echec`, réglable). Il prévient aussi à 90 % d'un quota.
 
 **Connaître le projet**

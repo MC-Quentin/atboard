@@ -285,7 +285,7 @@ def dire_livraison(donnees, prs, main_sha):
                                     "tourne": [{k: x[k] for k in ("composant", "version", "date", "doute") if x.get(k)} for x in vu["production"]]}  # fmt: skip
             donnees["livraison"]["contenu"] = contenu.par_composant(donnees["livraisons"], prs, main_sha)
             if op := operations.courante(ops):
-                donnees["livraison"]["operation"] = {"id": op["id"], "etat": operations.etat_vu(op, demandent), "reserves": op.get("reserves") or []}
+                donnees["livraison"]["operation"] = {"id": op["id"], "etat": operations.etat_vu(op, demandent), "reserves": op.get("reserves") or [], **({"genre": op["genre"]} if op.get("genre") else {})}
         for b in donnees["branches"]:
             if b["type"] == "livraison":
                 b["livraison"] = contenu.de_branche(b["tete"], main_sha, vu, donnees.get("livraisons"))

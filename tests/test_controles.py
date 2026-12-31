@@ -12,7 +12,7 @@ from unittest import mock
 from atboard.contexte import archives, constats, fiche
 from atboard.livraison import annonces, etats
 from atboard.livraison import controles as de_livraison
-from atboard.pr import controles, github, regles, rendu, validation
+from atboard.pr import a_la_main, controles, github, regles, rendu, validation
 from atboard.socle import ajustes, cache, commun, reglages
 from atboard.versions import cartes
 from tests.aides import TETE, check, pr
@@ -27,7 +27,7 @@ class Etats(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.validee, self.ouverts, self.relectures = {}, {}, f"{tmp.name}/relectures"
         valeur = ajustes.valeur
-        for objet, nom, vaut in ((reglages, "RELECTURE", self.relectures), (reglages, "CONTEXTES", f"{tmp.name}/contextes"), (validation, "de", lambda _: self.validee), (rendu, "ouverts", lambda: self.ouverts),
+        for objet, nom, vaut in ((reglages, "RELECTURE", self.relectures), (reglages, "CONTEXTES", f"{tmp.name}/contextes"), (reglages, "STATE", tmp.name), (validation, "de", lambda _: self.validee), (rendu, "ouverts", lambda: self.ouverts),
                                  (regles, "a_un_apercu", lambda: True), (ajustes, "valeur", lambda cle: True if cle == "pr.validation" else valeur(cle))):  # fmt: skip
             patch = mock.patch.object(objet, nom, vaut)
             patch.start()
@@ -65,6 +65,29 @@ class DUnePr(Etats):
         self.assertEqual({k: v for k, v in self.etats().items() if v == "a_refaire"}, {"relecture": "a_refaire", "verification": "a_refaire"})
         self.relire(("R1", "bloquant", "toujours ouvert"))
         self.assertEqual({k: v for k, v in self.etats().items() if k not in ("ci", "essai")}, {"relecture": "echoue", "corrections": "non_fait", "verification": "echoue"})
+
+    def test_ceux_a_la_main_attendent_un_geste_du_proprietaire_pour_ce_commit(self):
+        demandes = [{"cle": a_la_main.cle_de(nom), "nom": nom, "composants": ou} for nom, ou in (("Essai sur un vrai téléphone", ["Site"]), ("Temps de chargement", ["Site", "API"]))]
+        essai, temps = (x["cle"] for x in demandes)
+        self.assertEqual((a_la_main.retenir(TETE, []), os.path.exists(a_la_main._fichier())), (False, False))  # rien par défaut, et rien d'écrit
+        self.assertEqual((a_la_main.retenir(TETE, demandes), a_la_main.retenir(TETE, demandes)), (True, False))
+        siens = lambda liste: [(c["nom"], c["etat"], c["dit"], c.get("reserve")) for c in liste if c["cle"].startswith(a_la_main.CLE)]  # noqa: E731
+        self.assertEqual(siens(controles.de(pr())), [("Essai sur un vrai téléphone", "non_fait", "à faire à la main (Site)", "2 contrôles à la main"), ("Temps de chargement", "non_fait", "à faire à la main (Site, API)", None)])
+        a_la_main.cocher(7, TETE, essai, True)
+        self.assertEqual([x[1:] for x in siens(controles.de(pr()))], [("reussi", "tu l'as fait sur cette version (Site)", None), ("non_fait", "à faire à la main (Site, API)", "1 contrôle à la main")])
+        a_la_main.retenir(AVANT, demandes)
+        self.assertEqual(siens(controles.de(pr(headRefOid=AVANT)))[0][1:3], ("non_fait", "fait sur une version d'avant, le code a changé depuis (Site)"))
+        self.assertEqual([x[1] for x in siens(controles.de(pr(number=8)))], ["non_fait"] * 2)  # une autre PR n'en profite pas
+        a_la_main.cocher(7, TETE, essai, False)
+        self.assertEqual([x[1] for x in siens(controles.de(pr()))], ["non_fait"] * 2)
+        for faux in ((7, TETE, "main-x", True), (7, "c" * 40, temps, True), (True, TETE, temps, True), (7, TETE, temps, 1), (7, [TETE], temps, True)):
+            with self.assertRaises(ValueError):
+                a_la_main.cocher(*faux)
+        with mock.patch.object(a_la_main, "GARDES", 1):
+            a_la_main.cocher(9, AVANT, temps, True)
+        self.assertEqual((a_la_main.demandes(TETE), len(a_la_main.demandes(AVANT))), ([], 2))  # le fichier ne grandit pas sans fin
+        commun.ecrire(a_la_main._fichier(), '{"versions": [1], "faits": 3}')
+        self.assertEqual(siens(controles.de(pr())), [])
 
     def test_ce_qui_reste_a_corriger_se_compte(self):
         self.relire(("R1", "bloquant", "nouveau"), ("R2", "important", "nouveau"), ("R3", "mineur", "nouveau"), corriges=("R3",))
@@ -142,6 +165,15 @@ class DUneLivraison(Etats):
         liste = {c["cle"]: c for c in self.dire(op, pr(state="MERGED"), pr(number=8, state="MERGED", headRefOid=AVANT))}
         self.assertEqual((liste["essai"]["etat"], liste["essai"]["dit"], liste["essai"]["reserve"]), ("a_refaire", "à refaire : #8 ; réussi : 1 PR", "1 PR sur 2 sans essai de ta part"))
         self.assertEqual((liste["ci"]["etat"], liste["sans_pr"]["etat"], liste["notes"]["etat"]), ("reussi", "non_fait", "non_fait"))
+
+    def test_les_controles_a_la_main_de_ses_pr_se_comptent_une_fois(self):
+        for tete, noms in ((TETE, ("Essai", "Mesure")), (AVANT, ("Essai",))):
+            a_la_main.retenir(tete, [{"cle": a_la_main.cle_de(x), "nom": x, "composants": ["Site"]} for x in noms])
+        a_la_main.cocher(8, AVANT, a_la_main.cle_de("Essai"), True)
+        deux = [pr(state="MERGED"), pr(number=8, state="MERGED", headRefOid=AVANT)]
+        liste = self.dire(self.op(part=[{"numero": n, "titre": "T"} for n in (7, 8)]), *deux)
+        self.assertEqual([(c["nom"], c["dit"], c.get("reserve")) for c in liste if c["cle"].startswith(a_la_main.CLE)], [("Essai", "pas fait : #7 ; réussi : 1 PR", "2 contrôles à la main"), ("Mesure", "pas fait : #7", None)])
+        self.assertEqual([c["nom"] for c in self.dire(self.op()) if c["cle"].startswith(a_la_main.CLE)], ["Essai", "Mesure"])
 
     def test_qui_a_donne_l_accord_et_qui_dit_que_ca_tourne(self):
         finie = lambda **plus: {c["cle"]: c["etat"] for c in self.dire(self.op(etats.REUSSIE, **plus))}  # noqa: E731

@@ -48,7 +48,8 @@ en a été retiré, et ce que chacun fait à sa façon se règle. Ce dépôt a p
   autre agent la reçoit en prenant la suite ; elle et les échanges restent lisibles une fois la tâche finie.
 - **Les chantiers** : un objectif plus grand qu'une tâche, avec sa fiche, que chacune de ses tâches reçoit, et leurs PR.
 - **Discuter** avec un agent sans créer de branche, en lecture seule, puis en faire une tâche dont la consigne est déjà écrite.
-- **Les livraisons** : ce qui est en production, composant par composant, ce qui attend, et ton accord avant chaque mise en production.
+- **Les livraisons** : ce qui est en production, composant par composant, ce qui attend, ton accord avant chaque mise en production, son journal en direct, et le retour à la version d'avant
+  si ton projet sait le faire.
 - **Les PR et leurs tests**, chez GitHub, sur ta machine ou sur une autre, puis la **fusion, à ton geste** : la page revérifie tout sur GitHub
   avant de fusionner.
 - **La relecture à la demande** : par n'importe lequel de tes comptes, en lecture seule ; ses points se confient à l'agent.

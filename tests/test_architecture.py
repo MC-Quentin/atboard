@@ -35,7 +35,7 @@ DEPEND = {
     "machine": {"apercu", "jetons"},
     "lab": {"apercu", "machine"},
     "memoire": {"contexte", "pr"},
-    "impact": {"memoire"},
+    "impact": {"memoire", "pr"},
     "outil": {"taches"},
     "versions": {"apercu", "captures", "chantiers", "ci", "contexte", "conversations", "impact", "jetons", "lab", "livraison", "memoire", "moteurs", "outil", "pr", "relecture", "seuils", "taches"},
 }

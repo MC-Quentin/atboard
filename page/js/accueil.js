@@ -70,7 +70,7 @@ function aEssayer(actives) {
 function aLivrer() {
   const l = D.livraison, p = D.publication, out = [], titres = (x) => (x.titres || []).slice(0, 3).map((t) => cap(parseSubj(t).text)).join(' · ');
   const op = (l || {}).operation;
-  if (op && op.etat !== 'accord') { const [cls, dit] = etatDe(op.etat); out.push({ titre: `Livraison : ${dit.toLowerCase()}`, dit: '', geste: { livrer: 'ouvrir' }, cls: cls === 'acc' ? 'now' : cls }); }
+  if (op && op.etat !== 'accord') { const [cls, dit] = etatDe(op.etat, op.genre); out.push({ titre: `Livraison : ${dit.toLowerCase()}`, dit: '', geste: { livrer: 'ouvrir' }, cls: cls === 'acc' ? 'now' : cls }); }
   if (l && l.attente == null) out.push({ titre: 'Contenu de la production inconnu', dit: `Ce que ${BRANCHE} a de plus ne peut pas être compté`, geste: { livrer: 'ouvrir' }, cls: 'wait' });
   else if (l && l.attente) out.push({ titre: `${plural(num(l.attente), 'changement')} sur ${BRANCHE}`, dit: titres(l), geste: { livrer: 'ouvrir' }, mot: 'Livrer', cls: 'ok' });
   else if (!l && p && p.nombre) out.push({ titre: `${plural(num(p.nombre), 'changement')} depuis la ${p.derniere}`, dit: p.tests === 'echec' ? `Les tests de ${BRANCHE} échouent` : p.tests === 'en_cours' ? `Tests de ${BRANCHE} en cours` : titres(p), geste: { maj: 'choisir' }, mot: 'Publier', cls: { echec: 'ko', en_cours: 'now' }[p.tests] || 'ok' });

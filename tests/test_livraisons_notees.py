@@ -23,7 +23,7 @@ from tests import OUTIL, test_livraison
 REUSSIE, EN_COURS, ECHOUEE, RETOUR, ACCORD = registre.REUSSIE, registre.EN_COURS, registre.ECHOUEE, registre.RETOUR, registre.ACCORD
 
 
-class Registre(test_livraison.Projet):
+class DuRegistre(test_livraison.Projet):
     """Deux composants, « api » et « site », à la même version ; une mise à jour préparée pour les deux."""
 
     def setUp(self):
@@ -52,6 +52,8 @@ class Registre(test_livraison.Projet):
             registre.noter(*args, **kw)
         self.assertEqual(commun.lire_json(reglages.LIVRAISONS), avant)  # rien n'est écrit à moitié
 
+
+class Registre(DuRegistre):
     def test_composant_par_composant_une_moitie_n_est_pas_le_tout(self):
         self.ouvrir()
         self.refuse("aucun accord", self.direct, EN_COURS)
@@ -328,7 +330,7 @@ class Suivre(test_livraison.Preparation):
             self.assertEqual((vu["livraison"]["operation"]["etat"], tache["livraison"]["etat"]), (etat, etat))
 
 
-class Exemple(test_livraison.Preparation):
+class DeLExemple(test_livraison.Preparation):
     """exemples/module_livraison, du choix à la production, sans agent ; seuls systemd et le réseau sont joués."""
 
     def setUp(self):
@@ -340,13 +342,13 @@ class Exemple(test_livraison.Preparation):
         module.brancher()
         self.m, self.reponses, self.etapes = module.livrer, [], []
         for nom, valeur in (("DOSSIER", f"{self.t}/prod"), ("CONTROLES", {"tests": ["true"]}), ("RELANCER", ["true"]), ("repond", lambda: self.reponses.pop(0)),
-                            ("lancer", lambda etape, commit: self.etapes.append((etape, self.m.cmd_etape([etape, commit]))))):  # fmt: skip
+                            ("lancer", lambda etape, livraison: self.etapes.append((etape, self.m.cmd_etape([etape, livraison["commit"], livraison["id"]]))))):  # fmt: skip
             p = mock.patch.object(self.m, nom, valeur)
             p.start()
             self.addCleanup(p.stop)
         os.makedirs(f"{self.t}/prod/versions/{self.livre}")
         self.reponses = [True]
-        self.m.servir(self.livre)
+        self.m.servir(self.livre, "")  # aucune livraison ne la tient : rien ne va dans un journal
 
     def dire(self):
         recu = {"branches": []}
@@ -360,6 +362,8 @@ class Exemple(test_livraison.Preparation):
         self.assertEqual((op["etat"], op["a_basculer"], avant), ("accord", True, self.livre))  # rien n'est parti sans l'accord
         return livrer.accorder({"id": op["id"], "maj": op["maj"], "t": int(time.time()), "accord": True})
 
+
+class Exemple(DeLExemple):
     def test_une_livraison_ordinaire_ne_lance_aucun_agent(self):
         self.assertEqual(self.dire()["production"][0]["livre"], self.livre)
         _, fiche = livrer.preparer(self.demande("pr:1"))
@@ -377,7 +381,7 @@ class Exemple(test_livraison.Preparation):
         self.accorder()
         vu = self.dire()
         self.assertEqual((vu["operations"][0]["etat"], vu["operations"][0]["composants"][0]["retour"]["vers"], vu["production"][0]["livre"], self.m.actuelle()), ("retour", self.livre, self.livre, self.livre))
-        self.assertIn("la version d'avant est revenue", vu["operations"][0]["composants"][0]["message"])
+        self.assertIn("celle qui tournait est revenue", vu["operations"][0]["composants"][0]["message"])
 
     def test_une_relance_refusee_ramene_aussi_la_version_d_avant(self):
         self.dire()
@@ -399,7 +403,7 @@ class Exemple(test_livraison.Preparation):
             self.accorder()
         op = livrer.constater()["operations"][0]
         self.assertEqual((op["etat"], op["composants"][0]["intacte"], self.m.actuelle()), ("echouee", False, self.livre))
-        self.assertIn("et la version d'avant non plus", op["composants"][0]["message"])
+        self.assertIn("et celle qui tournait non plus", op["composants"][0]["message"])
 
 
 if __name__ == "__main__":

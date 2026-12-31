@@ -1,5 +1,5 @@
-"""Ce que le module du projet ajoute (docs/modules.md, point « impact ») : le nom de ses composants, des liens qu'aucun import ne montre, et le
-graphe qu'il aurait déjà calculé avec ses propres outils.
+"""Ce que le module du projet ajoute (docs/modules.md, point « impact ») : le nom de ses composants, des liens qu'aucun import ne montre, le
+graphe qu'il aurait déjà calculé avec ses propres outils, et les contrôles à faire à la main quand un composant est touché.
 
 Sa réponse se vérifie comme le reste : ce qui n'a pas la bonne forme, ou nomme ce qui n'est pas dans ce commit, est laissé de côté.
 
@@ -14,6 +14,7 @@ from atboard.memoire import arbre
 from atboard.socle import commun, modules
 
 NOMS_MAX, LIENS_MAX, GRAPHE_MAX, LONGUEUR, DELAI = 2000, 5000, 300_000, 80, 20
+CONTROLES_MAX = 12  # par composant : une liste plus longue ne se fait pas
 
 
 class Dit(NamedTuple):
@@ -22,6 +23,7 @@ class Dit(NamedTuple):
     calcules: dict  # {fichier: ((genre, vers), …)} : son graphe fait foi, à la place de ce que l'outil lirait
     doutes: dict  # {fichier: ((genre, vers), …)} : il a changé depuis le graphe
     source: str  # ce qui a calculé le graphe, dans les mots du projet
+    controles: dict  # {composant: (ce qui se vérifie à la main, …)}
 
 
 def _lieu(dit, fichiers, presents):
@@ -86,8 +88,20 @@ def _graphe(commit, dit, fichiers, presents):
     return calcules, doutes, refuses
 
 
+def _controles(dit, deja):
+    """({composant: ses contrôles}, ceux qui sont mal écrits), à la suite de ce qu'un autre module en a dit."""
+    out, refuses = dict(deja), 0
+    for nom, siens in _table(dit).items():
+        mots = [_mot(x) for x in ((siens,) if isinstance(siens, str) else _liste(siens))]
+        bons = [*out.get(_mot(nom), ()), *filter(None, mots)]
+        refuses += len(mots) - sum(map(bool, mots)) + (not isinstance(siens, (str, list, tuple)))
+        if _mot(nom) and bons:
+            out[_mot(nom)] = tuple(dict.fromkeys(bons))[:CONTROLES_MAX]
+    return out, refuses
+
+
 def demander(commit, fichiers, presents):
-    noms, liens, calcules, doutes, source, refuses = {}, {}, {}, {}, "", 0
+    noms, liens, calcules, doutes, source, controles, refuses = {}, {}, {}, {}, "", {}, 0
     for dit in modules.rassembler("impact", commit, tuple(fichiers), delai=DELAI) if modules.branches("impact") else ():
         dit = _table(dit)
         for nom, lieux in _table(dit.get("composants")).items():
@@ -103,10 +117,12 @@ def demander(commit, fichiers, presents):
                 liens[de, vers] = _mot(lien.get("raison"))
             else:
                 refuses += 1
+        controles, faux = _controles(dit.get("controles"), controles)
+        refuses += faux
         if graphe := _table(dit.get("graphe")):
             surs, supposes, faux = _graphe(commit, graphe, fichiers, presents)
             calcules, doutes, refuses = {**calcules, **surs}, {**doutes, **supposes}, refuses + faux
             source = _mot(graphe.get("source")) or source
     if refuses:
-        commun.dire(f"module (impact) : {refuses} noms ou liens laissés de côté (absents de ce commit, ou mal écrits)")
-    return Dit(noms, liens, calcules, doutes, source)
+        commun.dire(f"module (impact) : {refuses} noms, liens ou contrôles laissés de côté (absents de ce commit, ou mal écrits)")
+    return Dit(noms, liens, calcules, doutes, source, controles)

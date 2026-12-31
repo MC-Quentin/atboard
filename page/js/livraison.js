@@ -6,13 +6,14 @@ import { mergeable, posable } from './branches.js';
 import { controlesHtml, reservesDe } from './controles.js';
 import { D } from './etat.js';
 import { openSheet } from './fiche.js';
-import { aller } from './parcours.js';
+import { aller, remplacer } from './parcours.js';
 import { BRANCHE, RISK, RISQUE } from './reglages.js';
 import { api, post, schedule } from './reseau.js';
 import { cap, dayMonth, parseSubj, plural, rel, short } from './textes.js';
 
 let V = null; // la fenêtre ouverte : { etat, exclus, essai, relu, erreur, recap, sur : les composants à atteindre }
 let demande = 0; // le dernier essai demandé : une réponse plus ancienne ne compte plus
+let releve = null; // la prochaine relecture d'une livraison en route
 
 const ouverte = () => !!(V && $('#livraison'));
 const choisis = () => V.etat.elements.filter((e) => !V.exclus.has(e.cle));
@@ -24,10 +25,11 @@ const liste = (noms) => (noms.length > 1 ? `${noms.slice(0, -1).join(', ')} et $
 // L'entrée, dans le repère de l'historique (miseajour.js) : une livraison en route y passe avant le compte de ce qui attend. Vide quand
 // c'est ce compte qui se dit.
 const EN_TETE = { accord: ['wait', 'ton accord'], en_cours: ['acc', 'en cours'], partielle: ['wait', 'en partie'], echouee: ['ko', 'échouée'] };
+const EN_TETE_RETOUR = { en_cours: ['acc', 'retour en cours'], echouee: ['ko', 'retour échoué'] };
 export function livraisonHtml(x) {
-  const etat = (x.operation || {}).etat, [cls, mot] = EN_TETE[etat] || (x.attente == null ? ['wait', 'contenu inconnu'] : x.attente ? [] : ['', 'à jour']);
+  const { etat, genre } = x.operation || {}, [cls, mot] = (genre && EN_TETE_RETOUR[etat]) || EN_TETE[etat] || (x.attente == null ? ['wait', 'contenu inconnu'] : x.attente ? [] : ['', 'à jour']);
   if (!mot) return '';
-  const entier = `Livraison, ${EN_TETE[etat] ? etatDe(etat)[1].toLowerCase() : x.attente == null ? 'contenu de la production inconnu' : 'rien en attente'}`;
+  const entier = `Livraison, ${EN_TETE[etat] ? etatDe(etat, genre)[1].toLowerCase() : x.attente == null ? 'contenu de la production inconnu' : 'rien en attente'}`;
   return `<button class="chip ${cls}" data-livrer="ouvrir" title="${entier}" aria-label="${entier}">Livraison · ${mot}</button>`;
 }
 
@@ -57,6 +59,41 @@ async function montrerLivraison() {
   V = { etat: r.body.livraison, exclus: new Set() };
   dessiner();
   essayer();
+}
+
+// Un retour en arrière vient de partir, ou n'est pas parti (retour.js) : la fenêtre prend la place de la sienne, et dit où il en est.
+export function reprendreLivraison(etat, dit) {
+  V = { etat, exclus: V ? V.exclus : new Set() };
+  remplacer(montrerLivraison, lienDe('livraison'));
+  if (dit) fail(cap(dit));
+}
+
+// Une livraison en route avance sans la page : ses cartes se relisent sur place, sans toucher au choix en cours ni à ce qui est déplié.
+function suivre() {
+  const vives = (V.etat.operations || []).map((o) => o.etat);
+  clearTimeout(releve);
+  if (vives.includes('en_cours') || vives.includes('preparation')) releve = setTimeout(relever, vives.includes('en_cours') ? 4000 : 15000);
+}
+
+async function relever() {
+  const v = V;
+  if (!ouverte() || v.recap || v.partie) return; // l'étape du choix, redessinée au retour, reprend le suivi
+  if (document.hidden) { suivre(); return; }
+  const r = await api('livraison').catch(() => null);
+  const etat = r && r.ok && r.body.livraison, ici = $('#operations');
+  if (v !== V || !ouverte() || v.recap || v.partie || !ici) return;
+  if (etat && etat.marque !== v.etat.marque) { reprendre(etat); return; } // la production a changé : tout se relit
+  if (etat) {
+    v.etat = etat;
+    const html = operationsHtml();
+    if (html !== v.cartes) {
+      const plis = [...ici.querySelectorAll('details')].map((d) => d.open);
+      ici.innerHTML = v.cartes = html;
+      const neufs = [...ici.querySelectorAll('details')];
+      if (neufs.length === plis.length) neufs.forEach((d, i) => { d.open = plis[i]; });
+    }
+  }
+  suivre();
 }
 
 // L'état a bougé : ce qui avait été écarté le reste, ce qui est arrivé depuis se montre coché, et tout se relit.
@@ -94,22 +131,32 @@ const groupe = (titre, elements, coche, vide) => `<h4>${titre}<small>${elements.
 // Une livraison du registre : où elle en est, ce qui part, chaque composant à part, et ce que tu peux y faire.
 const ETATS = { preparation: ['acc', 'En préparation'], accord: ['wait', 'Attend ton accord'], en_cours: ['acc', 'En cours'], reussie: ['ok', 'Réussie'], partielle: ['wait', 'En partie livrée'], echouee: ['ko', 'Échouée'], retour: ['wait', 'Revenue en arrière'], abandonnee: ['', 'Abandonnée'] };
 const FINIES = ['reussie', 'echouee', 'retour', 'abandonnee'];
-export const etatDe = (x) => ETATS[x] || ['', String(x)];
+const ETATS_RETOUR = { en_cours: ['acc', 'Retour en cours'], reussie: ['ok', 'Retour réussi'], echouee: ['ko', 'Retour échoué'], retour: ['wait', 'Retour annulé'] };
+export const etatDe = (x, genre) => (genre === 'retour' && ETATS_RETOUR[x]) || ETATS[x] || ['', String(x)];
 // Ce qui a été vérifié d'elle et de chaque PR qu'elle porte ; ouvert quand elle attend l'accord, replié ensuite.
 function verifieHtml(o) {
   const liste = o.verifications || [], manque = reservesDe(liste);
-  return liste.length ? `<details class="verifie"${o.etat === 'accord' ? ' open' : ''}><summary>${manque.length ? `Réserves : ${esc(manque.join(', '))}` : 'Tout est vérifié'}</summary><ul class="checks">${controlesHtml(liste)}</ul></details>` : '';
+  return liste.length ? `<details class="verifie"${o.etat === 'accord' ? ' open' : ''}><summary>${manque.length ? `Réserves : ${esc(manque.join(', '))}` : o.genre ? 'Ce qui a été vérifié' : 'Tout est vérifié'}</summary><ul class="checks">${controlesHtml(liste)}</ul></details>` : '';
 }
 
 function contenuDe(o) {
+  if (o.genre === 'retour') return `${liste(o.composants.map((c) => c.nom))} revient à ${(o.vers || {}).version || o.commit.slice(0, 7)}`;
   const dits = o.part.map((e) => (e.numero ? `#${num(e.numero)}` : 'des commits sans PR'));
   return o.tout ? `Tout ${BRANCHE}` : dits.length ? cap(liste(dits.slice(0, 6))) + (dits.length > 6 ? ` et ${dits.length - 6} de plus` : '') : 'Livraison faite sans passer par la page';
 }
 
-function composantHtml(c) {
-  const [cls, dit] = etatDe(c.etat), r = c.retour;
-  const plus = c.etat === 'retour' && r ? ` : ${esc(r.version || (r.vers ? r.vers.slice(0, 7) : 'version inconnue'))} tourne de nouveau` : c.etat === 'echouee' ? (c.intacte ? ', production intacte' : ', ce qui tourne n\'est pas sûr') : '';
-  return `<li class="${cls}"><span class="dot"></span><span><b>${esc(c.nom)}${c.version && c.etat === 'reussie' ? ` ${esc(c.version)}` : ''}</b> ${dit.toLowerCase()}${plus}${c.message ? `<small>${esc(cap(c.message))}</small>` : ''}</span></li>`;
+const identiteHtml = (x) => (x && x.identite ? `<small>Identité : <code>${esc(x.identite)}</code></small>` : '');
+const apresEchec = (c) => (c.intacte ? ', production intacte' : ', ce qui tourne n\'est pas sûr');
+function revenuHtml(c) { // le composant d'un retour en arrière demandé depuis la page
+  const r = c.retour || {}, dit = { reussie: 'tourne de nouveau', echouee: `n'est pas revenu${apresEchec(c)}`, retour: `n'est pas revenu : ${esc(r.version || (r.vers || '').slice(0, 7) || 'la version en place')} tourne toujours` }[c.etat];
+  return `<b>${esc(c.nom)}${c.etat === 'reussie' && c.version ? ` ${esc(c.version)}` : ''}</b> ${dit || etatDe(c.etat, 'retour')[1].toLowerCase()}`;
+}
+
+function composantHtml(c, genre) {
+  const [cls, dit] = etatDe(c.etat), r = c.retour, fin = `${c.message ? `<small>${esc(cap(c.message))}</small>` : ''}${identiteHtml(c.etat === 'retour' ? r : c.etat === 'reussie' ? c : null)}</span></li>`;
+  if (genre === 'retour') return `<li class="${cls}"><span class="dot"></span><span>${revenuHtml(c)}${fin}`;
+  const plus = c.etat === 'retour' && r ? ` : ${esc(r.version || (r.vers ? r.vers.slice(0, 7) : 'version inconnue'))} tourne de nouveau` : c.etat === 'echouee' ? apresEchec(c) : '';
+  return `<li class="${cls}"><span class="dot"></span><span><b>${esc(c.nom)}${c.version && c.etat === 'reussie' ? ` ${esc(c.version)}` : ''}</b> ${dit.toLowerCase()}${plus}${fin}`;
 }
 
 function gestesDe(o) {
@@ -117,15 +164,16 @@ function gestesDe(o) {
   if (o.a_basculer && !o.depassee) h.push(`<button class="btn" data-livrer="accord" data-op="${esc(o.id)}">Mettre en production</button>`);
   if (b && o.reste && o.reste.geste === 'poser' && posable(b)) h.push(`<button class="btn sm" data-poser="${esc(b.nom)}" data-tete="${esc(b.tete)}">Poser sur ${BRANCHE}</button>`);
   if (b) h.push(`<button class="btn sec sm" data-branch="${esc(b.nom)}">Voir la tâche</button>`);
+  if (o.journal) h.push(`<button class="btn sec sm" data-retour="journal" data-op="${esc(o.id)}">Journal</button>`);
   return h.length ? `<div class="actions">${h.join('')}</div>` : '';
 }
 
 function operationHtml(o) {
-  const [cls, dit] = etatDe(o.etat), finie = FINIES.includes(o.etat);
+  const [cls, dit] = etatDe(o.etat, o.genre), finie = FINIES.includes(o.etat);
   const accord = o.accord ? `accord : ${esc(o.accord.par)}, ${rel(o.accord.t)}` : ['preparation', 'accord'].includes(o.etat) ? '' : 'accord non noté';
   return `<div class="op"><div class="haut"><span class="chip ${cls}">${dit}</span><small>${rel(o.maj)}</small></div>
     <b>${esc(contenuDe(o))}</b><small>${[`<code>${esc(o.commit.slice(0, 7))}</code>`, accord].filter(Boolean).join(' · ')}</small>
-    <ul class="composants">${o.composants.map(composantHtml).join('')}</ul>
+    <ul class="composants">${o.composants.map((c) => composantHtml(c, o.genre)).join('')}</ul>
     ${verifieHtml(o)}
     ${o.dit && !finie ? `<small${o.refus ? ' class="ko"' : ''}>${esc(cap(o.dit))}</small>` : ''}
     ${o.depassee ? `<small>${esc(cap(o.depassee))} depuis : elle est à refaire.</small>` : ''}
@@ -160,16 +208,18 @@ function dessiner() {
   const { etat } = V, foyer = (document.activeElement && document.activeElement.dataset.part) || '';
   V.recap = false;
   $('#sheet-title').textContent = 'Livraison';
-  const prod = etat.production.map((x) => (x.doute ? `<li><span class="dot doute"></span><b>${esc(x.composant)}</b> · contenu inconnu</li>`
-    : `<li><span class="dot"></span><b>${esc(x.composant)} ${esc(x.version)}</b> en production depuis le ${dayMonth(x.date)}${x.livre ? '' : ' · contenu inconnu'}</li>`)).join('');
+  const revenir = (x) => (etat.suite.retour ? `<button class="btn sec sm" data-retour="voir" data-composant="${esc(x.composant)}" aria-label="Revenir en arrière : ${esc(x.composant)}">Revenir en arrière</button>` : '');
+  const prod = etat.production.map((x) => `<li>${x.doute ? `<span class="dot doute"></span><span><b>${esc(x.composant)}</b> · contenu inconnu</span>`
+    : `<span class="dot"></span><span><b>${esc(x.composant)} ${esc(x.version)}</b> en production depuis le ${dayMonth(x.date)}${x.livre ? '' : ' · contenu inconnu'}</span>`}${revenir(x)}</li>`).join('');
   const doutes = etat.production.filter((x) => x.doute);
   const pretes = D.branches.filter(mergeable);
-  $('#livraison').innerHTML = `<ul class="enprod">${prod}</ul>${operationsHtml()}${etat.pourquoi && POURQUOI[etat.pourquoi] ? `<p class="note">${POURQUOI[etat.pourquoi]}</p>` : ''}
+  $('#livraison').innerHTML = `<ul class="enprod">${prod}</ul><div id="operations">${V.cartes = operationsHtml()}</div>${etat.pourquoi && POURQUOI[etat.pourquoi] ? `<p class="note">${POURQUOI[etat.pourquoi]}</p>` : ''}
     ${!etat.connu ? `<p class="alerte">Contenu inconnu : ${doutes.length ? `${doutes.map((x) => `${esc(x.composant)}, ${esc(x.doute)}`).join(' ; ')}. Noter ce qui tourne vraiment le règle (atboard livraison noter)` : 'la dernière livraison ne dit pas quel commit est vraiment parti'}. Impossible de lister ce qui reste ; seul tout ${BRANCHE} peut se préparer.</p>`
     : !etat.elements.length ? `<p class="note">Tout ${BRANCHE} est en production.</p>${correctifsHtml(false)}`
       : `${correctifsHtml(false)}${groupe('Part dans cette mise à jour', choisis(), true, 'Rien : coche au moins un élément.')}${groupe('Restera à livrer', ecartes(), false, 'Rien ne reste de côté.')}`}
     ${pretes.length ? `<h4>À fusionner d'abord<small>${pretes.length}</small></h4><div class="parts">${pretes.map((b) => `<button class="part" data-branch="${esc(b.nom)}"><span><b>${esc(cap(parseSubj(b.pr.titre).text))}</b><small>#${num(b.pr.numero)} · ${esc(short(b.nom))} · prête, pas dans ${BRANCHE}</small></span></button>`).join('')}</div>` : ''}`;
   if (foyer) document.querySelectorAll('[data-part]').forEach((x) => { if (x.dataset.part === foyer) x.focus({ preventScroll: true }); });
+  suivre();
   pied();
 }
 

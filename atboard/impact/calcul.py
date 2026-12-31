@@ -10,6 +10,7 @@ import time
 
 from atboard.impact import graphe, portee
 from atboard.memoire import arbre
+from atboard.pr import a_la_main
 from atboard.socle import cache, commun, depot
 
 REESSAI = 60  # secondes
@@ -19,6 +20,7 @@ _departs = cache.Recents(2000)  # (principale, tête) → départ
 _rates = cache.Recents(300)  # (principale, tête) → l'heure de l'échec
 _file, _fil = [], {"vivant": False}
 _signal = threading.Condition()
+prevenir = []  # à appeler quand une PR demande d'autres contrôles à la main : ce que la page en montrait est à refaire (routes.py)
 
 
 def _mesurer(principale, tete):
@@ -29,7 +31,17 @@ def _mesurer(principale, tete):
         return
     base = _departs[principale, tete] = portee.depart(principale, tete)
     if (base, tete) not in _faits:
-        _faits[base, tete] = portee.mesurer(graphe.de(tete), base, portee.changes(base, tete))
+        vu = _faits[base, tete] = portee.mesurer(graphe.de(tete), base, portee.changes(base, tete))
+        _retenir(tete, vu["controles"])
+
+
+def _retenir(tete, controles):
+    try:
+        if a_la_main.retenir(tete, controles):
+            for dire in prevenir:
+                dire()
+    except OSError as exc:  # l'état ne s'écrit pas : ce que touche la PR se lit quand même
+        commun.dire(f"contrôles à la main, pas gardés : {type(exc).__name__}")
 
 
 def _travailler():

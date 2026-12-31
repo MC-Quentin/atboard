@@ -94,6 +94,41 @@ class Livraison(unittest.TestCase):
         self.assertNotIn("hors de main", " ".join(lignes))
         self.assertEqual(dites, ["", "livraison", "livraison : #1, #2, #3, #4, 2 PR de plus et 1 commit sans PR"])
 
+    def test_revenir_en_arriere_montre_ce_qui_revient_et_demande_l_accord(self):
+        vu = self.jouer("retour")
+        titre, blocs, dits, retires, pied, images = vu["vu"]
+        self.assertEqual((vu["boutons"], titre, blocs), (["Revenir en arrière"], "Revenir en arrière ?", ["Revient", "À la place de", "Sera retiré de la production", "Ce qui va se passer"]))
+        self.assertRegex(dits[0], r"^site 1\.4\.1 \(fffffff\), en production le ")
+        self.assertEqual((dits[1], retires, pied, images), ("site 1.4.2 (bbbbbbb)", ["#13<img src=x>", "Réglage"], ["Donner mon accord et revenir à 1.4.1"], 0))
+        for bout in ("Main ne change pas", "Les données déjà enregistrées ne reviennent pas en arrière", "C'est ton accord."):
+            self.assertIn(bout, dits[2])
+        # Ce qui tourne a changé entre-temps : rien n'est parti, l'état neuf se relit, et l'accord se redonne.
+        self.assertEqual(vu["change"], ["Ce qui tourne a changé : relis ce qui revient", "Un contenu inconnu : rien de sûr", "Impossible à dire : ce qui tourne n'est pas sûr.", pied])
+        self.assertEqual(vu["envois"], [{"composant": "site", "de": "b" * 40, "vers": "f" * 40, "t": 1000, "accord": True}, {"composant": "site", "de": None, "vers": "f" * 40, "t": 1100, "accord": True}])
+        titre, carte, boutons = vu["apres"]
+        self.assertEqual((titre, boutons), ("Livraison", ["Journal"]))
+        for bout in ("Retour en cours", "site revient à 1.4.1", "accord : propriétaire"):
+            self.assertIn(bout, carte)
+
+    def test_un_retour_impossible_dit_pourquoi_et_n_offre_rien(self):
+        vu = self.jouer("refus")
+        self.assertEqual((vu["vu"][4], vu["dit"]), ([], "Pas possible pour site : aucune n'a été notée <b>avant</b>.Rien n'a changé en production."))
+        self.assertEqual(vu["panne"], "Service en panneRéessayer")
+
+    def test_le_journal_se_suit_puis_s_arrete(self):
+        vu = self.jouer("direct")
+        self.assertEqual(vu["entree"], ["Livraison · retour en cours", "Livraison, retour en cours"])
+        self.assertEqual(vu["debut"], ["Journal de la livraison", "Retour en cours Se suit en direct", ["<img src=x> ligne"], 0])
+        self.assertEqual(vu["fin"], ["Retour réussi", ["Copie", "… 5 ko retirés ici : ce journal était trop long …", "fin"]])  # resserré entre deux lectures, il se relit du début
+        self.assertEqual(vu["demandes"], [f"journal?id=x-9&tour={t}&depuis={d}" for t, d in ((0, 0), (1, 10), (1, 20), (2, 9))])
+
+    def test_une_livraison_en_route_avance_sans_toucher_au_choix(self):
+        vu = self.jouer("recharge")
+        self.assertIn("site retour en cours", vu["avant"])
+        for bout in ("Retour annulé", "site n'est pas revenu : 1.4.2 tourne toujours", "Pas de réponse", "Identité : sha256:<b>"):
+            self.assertIn(bout, vu["apres"])
+        self.assertEqual((vu["reste"], vu["injecte"]), (["Connexion par clé de sécurité"], False))
+
     def test_l_entree_n_est_qu_au_proprietaire_et_qu_avec_des_livraisons(self):
         self.assertEqual(self.jouer("autre"), [False, False])
 
