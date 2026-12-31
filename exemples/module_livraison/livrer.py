@@ -1,28 +1,115 @@
-"""Dire ce qui est en production, et recevoir le commit d'une mise à jour. À changer pour ton projet : les deux fichiers."""
+"""Une livraison ordinaire, de la confirmation à la production, sans agent. À changer pour ton projet : les réglages, puis `construire` et `repond`.
 
-import json
+    DOSSIER/versions/<commit>/   une version construite, prête à servir
+    DOSSIER/actuelle             un lien vers celle qui tourne : le changer, c'est livrer ; le remettre, c'est revenir en arrière
+
+Le service de la page appelle `preparer` puis `basculer`, qui rendent la main tout de suite : le travail se fait dans une unité à part, que
+rien n'arrête si la page redémarre. Chaque étape finit par `registre.noter` : c'est ce que la page montre."""
+
 import os
+import subprocess
+import time
+import urllib.request
+
+from atboard.livraison import registre
+from atboard.socle import reglages
 
 DOSSIER = "/var/lib/mon-projet"
-REGISTRE = "livraisons.json"  # [{composant, version, sha, livre, date}, …], une ligne de plus à chaque mise en production
-DEMANDE = "a-livrer.json"  # ce que ton script de déploiement lira
+COMPOSANT = "site"
+CONTROLES = {"tests": ["make", "test"]}  # nom → commande, lancée dans la version construite
+RELANCER = ["systemctl", "reload", "mon-projet.service"]
+ADRESSE = "http://127.0.0.1:8080/"  # ce qui doit répondre 200 après la bascule
 
 
 def completer(donnees):
-    """Le point « donnees ». `livre` : le commit qui tourne vraiment, en 40 caractères. Tu ne le sais pas ? Ne le mets pas :
-    la page dira « contenu inconnu », jamais une liste fausse."""
+    """Le point « donnees » : la production elle-même dit ce qui tourne, à l'instant (`vu`). Un commit que tu ne sais pas, ne le mets pas : la page
+    dira « contenu inconnu », jamais une liste fausse."""
+    commit = actuelle()
+    if commit:
+        donnees["livraisons"] = [{"composant": COMPOSANT, "version": version(commit), "sha": commit[:12], "livre": commit, "date": int(os.lstat(f"{DOSSIER}/actuelle").st_mtime), "vu": int(time.time())}]
+
+
+def actuelle():
     try:
-        with open(f"{DOSSIER}/{REGISTRE}", encoding="utf-8") as f:
-            donnees["livraisons"] = json.load(f)
-    except (OSError, ValueError):
-        pass
+        return os.path.basename(os.readlink(f"{DOSSIER}/actuelle"))
+    except OSError:
+        return None
+
+
+def version(commit):
+    try:
+        with open(f"{DOSSIER}/versions/{commit}/VERSION", encoding="utf-8") as f:
+            return f.read().strip()
+    except OSError:
+        return commit[:7]
 
 
 def preparer(livraison):
-    """Appelée quand le propriétaire a confirmé, dans le service de la page : elle note ou lance, et rend la main tout de suite.
-    Le commit est déjà poussé. Rien n'est livré ici : ton script demande son accord juste avant la bascule."""
-    chemin = f"{DOSSIER}/{DEMANDE}"
-    with open(f"{chemin}.neuf", "w", encoding="utf-8") as f:
-        json.dump({"commit": livraison["commit"], "part": [e["numero"] for e in livraison["part"]], "reste": [e["numero"] for e in livraison["reste"]]}, f)
-    os.replace(f"{chemin}.neuf", chemin)
-    return f"{livraison['commit'][:7]} attend ton script de déploiement."
+    """Le propriétaire a confirmé ce qui part. Rien n'est livré ici."""
+    lancer("construire", livraison["commit"])
+    return "Construction lancée."
+
+
+def basculer(livraison):
+    """Le propriétaire a donné son accord, sur la page. Une exception ici veut dire que rien n'est parti."""
+    lancer("basculer", livraison["commit"])
+    return "Bascule lancée."
+
+
+def lancer(etape, commit):
+    subprocess.run(["systemd-run", "--quiet", "--collect", "--unit=mon-projet-livraison", f"--setenv=ATBOARD_CONFIG={reglages.CONFIG}", reglages.ATBOARD, "etape-livraison", etape, commit], check=True, timeout=20)
+
+
+def cmd_etape(argv):
+    etape, commit = argv
+    try:
+        {"construire": construire, "basculer": mettre_en_service}[etape](commit)
+    except Exception as exc:  # noqa: BLE001  quoi qu'il arrive, la page l'apprend
+        registre.noter(commit, registre.ECHOUEE, [COMPOSANT], message=f"{etape} : {exc}", intacte=actuelle() != commit)
+        return 1
+    return 0
+
+
+def construire(commit):
+    dossier, controles = f"{DOSSIER}/versions/{commit}", []
+    os.makedirs(dossier, exist_ok=True)
+    archive = subprocess.run(["git", "archive", commit], cwd=reglages.MAIN, check=True, capture_output=True).stdout
+    subprocess.run(["tar", "-x", "-C", dossier], input=archive, check=True)
+    for nom, commande in CONTROLES.items():
+        fait = subprocess.run(commande, cwd=dossier, capture_output=True, text=True)
+        controles.append((nom, fait.returncode == 0, f"code {fait.returncode}" if fait.returncode else ""))
+    if all(ok for _, ok, _ in controles):
+        registre.noter(commit, registre.ACCORD, [COMPOSANT], controles=controles)  # prête : la page demande l'accord
+    else:
+        registre.noter(commit, registre.ECHOUEE, [COMPOSANT], controles=controles, message="un contrôle échoue")
+
+
+def mettre_en_service(commit):
+    avant = actuelle()
+    pointer(commit)
+    if repond():
+        registre.noter(commit, registre.REUSSIE, [COMPOSANT], version=version(commit), controles=[("santé", True, "")])
+    elif avant:
+        pointer(avant)
+        etat, suite = (registre.RETOUR, "la version d'avant est revenue") if repond() else (registre.ECHOUEE, "et la version d'avant non plus")
+        registre.noter(commit, etat, [COMPOSANT], vers=avant if etat == registre.RETOUR else "", controles=[("santé", False, "pas de réponse")], message=f"la production ne répondait pas, {suite}")
+    else:
+        raise RuntimeError("la production ne répond pas, et aucune version d'avant n'est connue")
+
+
+def pointer(commit):
+    os.symlink(f"versions/{commit}", f"{DOSSIER}/actuelle.neuf")
+    os.replace(f"{DOSSIER}/actuelle.neuf", f"{DOSSIER}/actuelle")  # d'un seul coup : jamais un instant sans version
+    subprocess.run(RELANCER, check=True, timeout=60)
+
+
+def repond():
+    for _ in range(10):
+        try:
+            with urllib.request.urlopen(ADRESSE, timeout=5) as r:
+                if r.status == 200:
+                    return True
+        except OSError:
+            pass
+        time.sleep(1)
+    return False

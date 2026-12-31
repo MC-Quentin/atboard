@@ -88,7 +88,7 @@ def ce_qui_attend(attend, maintenant):
         return ["Ce qui t'attend n'a pas pu être relevé : ouvre la page."]
     out = []
     for q in attend["questions"] if voulu("question") else ():
-        quoi = {"question": "demande", "seuil": "arrêtée à son seuil de dépense"}.get(q["genre"], "attend ton autorisation")
+        quoi = {"question": "demande", "seuil": "arrêtée à son seuil de dépense", "livraison": "attend ton accord"}.get(q["genre"], "attend ton autorisation")
         out.append(_avec_lien(f"**{q['titre']}** {quoi}, depuis {duree(maintenant - q['depuis'])} : {commun.court(' '.join(q['texte'].split()), 200) or 'à lire dans la conversation'}", q["lien"]))
     for p in attend["prs"] if voulu("decision") else ():
         out.append(_avec_lien(f"#{p['numero']} **{p['titre']}** {'à essayer' if p.get('essai') else 'prête à décider'}, depuis {duree(maintenant - p['depuis'])}" + "".join(f", {x}" for x in p["a_faire"]), p["lien"]))

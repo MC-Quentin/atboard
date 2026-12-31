@@ -66,6 +66,8 @@ def poser(nom, tete):
         return None, "cette tâche travaille pour une PR : c'est elle qui se fusionne"
     if worktrees.dirty_files(wt["chemin"]):
         return None, "des modifications ne sont pas commitées : l'agent n'a pas fini"
+    if worktrees.hors_branche(wt):
+        return None, "des commits sont hors de sa branche (HEAD détaché) : demande à l'agent de les y mettre"
     depot.brut("fetch", "-q", "origin", timeout=60)
     ici = depot.brut("rev-parse", f"refs/heads/{branche}").strip()
     if not ici.startswith(tete):

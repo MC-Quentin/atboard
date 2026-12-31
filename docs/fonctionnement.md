@@ -63,7 +63,7 @@ tournent en root.
 | Minuteur | Rythme | Ce qu'il lance |
 | --- | --- | --- |
 | `atboard-sync-main.timer` | 2 min | `atboard sync-main` : l'arbre principal du projet suit `origin/main` |
-| `atboard-suivi-pr.timer` | 3 min | le suivi des PR : leurs événements, une relecture demandée, les fermetures, la mise en veille |
+| `atboard-suivi-pr.timer` | 3 min | le suivi des PR : leurs événements, une relecture demandée, les fermetures, la mise en veille, le rangement d'une livraison réussie |
 | `atboard-jetons.timer` | 2 min | `atboard jetons` : ce que chaque compte et chaque tâche ont consommé ; puis les seuils de dépense d'une tâche |
 | `atboard-menage.timer` | 04:30, ou `[horaires] menage` | `atboard menage --oui` : retire les worktrees devenus inutiles |
 
@@ -231,7 +231,8 @@ secondes. Une liste vide veut dire « rien à faire », sauf si cette heure est 
 - `pr` : elle est prête à décider ;
 - `essai` : (sauf `[pr] validation = false`) un brouillon dont le travail est fini, à essayer puis à valider ;
 - `question` : un agent en pose une, ou demande une autorisation ;
-- `livraison` : une tâche de livraison, celle que lance la fenêtre « Livraison », attend ton accord pour mettre en production.
+- `livraison` : une mise en production attend ton accord. Une tâche de livraison le demande, celle que lance la fenêtre « Livraison » ; ou, si
+  `tache` est `null`, le module du projet a tout préparé et l'accord se donne dans cette fenêtre.
 
 `conseil` n'est là que s'il y a lieu : `"aperçu conseillé"`, sur une PR qui change ce qui se voit et dont l'aperçu n'a pas été ouvert. Elle est
 prête quand même.
@@ -311,6 +312,7 @@ Presque tout est dans le dossier d'état, `/var/lib/atboard-taches/` :
 | `mise-a-jour.json` | où en est la dernière mise à jour de l'outil |
 | `mise-a-jour-par-pr.json` | la dernière PR de mise à jour préparée, ou pourquoi elle ne l'a pas été |
 | `livraison.json` | la dernière mise à jour préparée : son commit, ce qui part, ce qui reste |
+| `livraisons.json` | le registre des livraisons : pour chacune, ses composants, version, commit réellement livré, dates, accord, contrôles, résultat, retour en arrière ; les 300 dernières, les autres dans `livraisons-anciennes.jsonl` |
 | `jointes/<tâche>/` | les fichiers joints aux messages |
 | `contextes/<tâche>/` (0700) | gardés après le worktree : sa fiche de contexte (`fiche.json`), la copie de ses échanges (`echanges.jsonl`), où en est cette copie (`lus.json`) ; fichiers en 0600. 2 Mo d'échanges par tâche, 200 Mo en tout : la première demande et les plus récents restent, puis les plus vieilles tâches finies perdent les leurs |
 | `captures/<tâche>/` | les images d'une tâche, si un module du projet en prend |
@@ -445,6 +447,22 @@ c'est le commit en production, et la suite est la fenêtre « Livraison » (`atb
 sur le commit de `main` que la page a montré, et les titres de ce qu'elle emporte, relus d'abord par `[pr] controle`. Tout est redemandé à
 GitHub au moment du geste : le droit de pousser, le numéro, le commit, les tests de `main`. Le projet de l'outil publie ainsi ses propres
 versions, que chaque installation voit ensuite dans son volet « Version ».
+
+## Une livraison, de l'accord au rangement
+
+Une livraison est une opération, pas une tâche de développement. Chaque préparation en ouvre une dans le registre d'Atboard
+(`atboard/livraison/registre.py`), hors du dépôt du projet : une note restée sur une branche ne change donc rien à ce que la page sait. L'agent,
+un script ou le module du projet la tient à jour par `atboard livraison noter` ; `atboard livraison liste` la relit. Ce que le projet dit de
+son côté est croisé avec elle, et la règle est écrite dans [modules.md](modules.md) : dans le doute, rien n'est affirmé.
+
+- **Ses états** : en préparation, attend l'accord, en cours, réussie, échouée, revenue en arrière, ou en partie livrée quand une partie seulement
+  de ses composants l'est. Une préparation neuve remplace celle qui n'était pas partie.
+- **Sa tâche**, s'il y a un agent, reste visible tant qu'elle existe : posée sur le commit exact à livrer (HEAD détaché), elle garde sa branche,
+  son nom et sa question.
+- **Son rangement** : à chaque tour du suivi, `atboard livraison ranger --oui` retire la tâche d'une livraison réussie sur tous ses composants, dix
+  minutes après le dernier échange. Elle reste s'il y a un fichier non commité, un commit jamais poussé, un commit poussé mais pas sur la
+  branche principale, une PR ouverte ou une question sans réponse ; la fenêtre dit alors pourquoi, et propose le geste. La livraison, elle, ne
+  quitte pas le registre.
 
 ## Défaire une installation
 

@@ -8,6 +8,9 @@ import subprocess
 from atboard.socle import commun, reglages
 
 
+LIVRAISON = "release/"  # le début du nom d'une branche que prépare une mise en production (versions/livrer.py)
+
+
 def git(*args, cwd=None, check=True, timeout=120):
     return commun.run(["git", *args], cwd=cwd, check=check, timeout=timeout)
 
@@ -75,19 +78,42 @@ def gh(*args, timeout=40):
     return None
 
 
+def _fiche(nom):
+    """Ce que le registre des tâches sait de celle-ci (taches/registre.py)."""
+    return commun.lire_json(f"{reglages.REGISTRE}/{nom}.json")
+
+
+def hors_de_sa_branche(nom, tete):
+    """Cette tâche est-elle ailleurs un moment, sa branche à elle inchangée ? HEAD détaché (« HEAD » : une livraison qui essaie un commit exact,
+    un rebase en route), ou une tâche de livraison posée sur la branche qu'elle livre."""
+    return tete == "HEAD" or tete.startswith(LIVRAISON) and bool(_fiche(nom).get("livraison"))
+
+
+def branche_de_naissance(nom, prises=()):
+    """La branche d'une tâche qui n'y est pas en ce moment : celle que dit sa fiche, sinon celle qu'elle a reçue en naissant. None si elle
+    n'existe plus, ou si un autre worktree la porte (`prises`)."""
+    dites = (_fiche(nom).get("branche"), f"tache/{nom}")
+    return next((b for b in dict.fromkeys(dites) if b and b not in prises and git("rev-parse", "--verify", "-q", f"refs/heads/{b}", check=False, timeout=10)), None)
+
+
 def worktrees():
-    """[{chemin, branche, nom}] des worktrees de tâche (sous `reglages.WT_RACINES`)."""
+    """[{chemin, branche, nom, detachee}] des worktrees de tâche (sous `reglages.WT_RACINES`). `detachee` : le commit où elle est quand ce
+    n'est pas sur sa branche, sinon None ; `branche` reste la sienne : None seulement si elle n'existe pas."""
     out, cur = [], {}
     for line in git("worktree", "list", "--porcelain").splitlines() + [""]:
         if not line:
             if cur.get("worktree", "").startswith(reglages.WT_PREFIXES) and not os.path.basename(cur["worktree"]).startswith("_"):
-                path = cur["worktree"]
-                out.append({"chemin": path, "nom": os.path.basename(path),
-                            "branche": cur.get("branch", "").removeprefix("refs/heads/") or None})  # fmt: skip
+                path, branche = cur["worktree"], cur.get("branch", "").removeprefix("refs/heads/")
+                out.append({"chemin": path, "nom": os.path.basename(path), "branche": branche or None,
+                            "detachee": cur.get("HEAD") if hors_de_sa_branche(os.path.basename(path), branche or "HEAD") else None})  # fmt: skip
             cur = {}
             continue
         key, _, value = line.partition(" ")
         cur[key] = value or True
+    prises = {w["branche"] for w in out}
+    for w in out:
+        if w["detachee"]:
+            w["branche"] = branche_de_naissance(w["nom"], prises)
     return out
 
 

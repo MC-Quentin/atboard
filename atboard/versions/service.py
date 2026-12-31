@@ -112,8 +112,9 @@ Le propriétaire seulement :
   GET  /__versions/livraison      ce qui est en production et ce qui reste à livrer, si un module du projet le dit (livrer.py)
   POST /__versions/livraison-essai      {"choix": [clé, …], "marque"} : ce choix s'applique-t-il ? rend le commit exact, ou le conflit
                                   et ce qui le règle ; 409 et l'état neuf si main ou la production ont bougé
-  POST /__versions/livraison-preparer   {"choix", "marque", "commit", "t", "accord"} : relit tout, pousse ce commit (`release/…`) et passe
+  POST /__versions/livraison-preparer   {"choix", "marque", "commit", "t", "accord", "composants"} : relit tout, pousse ce commit (`release/…`) et passe
                                   la main au module du projet, ou à une tâche d'agent ; 409 si rien n'est plus comme montré
+  POST /__versions/livraison-accord     {"id", "maj", "t", "accord"} : l'accord de mettre en production ce que le module a préparé ; relit tout aussi
   POST /__versions/installer      met en service l'installation que décrit main (outil/installer.py), dans une unité à part
 
 Les routes des modules du projet (`modules.route`, socle/modules.py) : cherchées quand aucune de celles-ci ne répond, et gardées
@@ -154,7 +155,7 @@ MAX_BODY = 64 * 1024
 TYPES_IMAGE = {"jpg": "image/jpeg", "png": "image/png", "webp": "image/webp", "gif": "image/gif"}
 ACTIONS = ("choisir", "voir", "arreter")  # une session suffit, sauf `au_proprietaire`
 FONT_TRAVAILLER = ("voir", "arreter")  # celles-là lancent ou arrêtent quelque chose sur la machine
-DU_PROPRIETAIRE = ("tache", "ecrire", "continuer", "ajuster", "repondre", "interrompre", "veille", "poser", "terminer", "valider", "classer", "brouillon", "brouillon-retirer", "corriger", "relire", "fusionner", "installer", "connecter", "compte", "serveur", "projet", "mettre-a-jour", "corriger-mise-a-jour", "publier", "livraison-essai", "livraison-preparer")
+DU_PROPRIETAIRE = ("tache", "ecrire", "continuer", "ajuster", "repondre", "interrompre", "veille", "poser", "terminer", "valider", "classer", "brouillon", "brouillon-retirer", "corriger", "relire", "fusionner", "installer", "connecter", "compte", "serveur", "projet", "mettre-a-jour", "corriger-mise-a-jour", "publier", "livraison-essai", "livraison-preparer", "livraison-accord")
 POINT_RE = re.compile(r"^[A-Za-z]{1,3}\d{1,4}$")  # la référence d'un point de relecture : R12
 AU_PROPRIETAIRE, SANS_PROPRIETAIRE = "réservé au compte du propriétaire", "compte du propriétaire non déclaré"
 INCONNU = (404, {"erreur": "inconnu"})
@@ -337,7 +338,7 @@ class Handler(serveur.Reponses):
                     payload.pop("publication", None)
                     for branch in payload.get("branches") or []:
                         task = branch.get("tache") or {}
-                        for where, keys in ((task, ("titre", "description", "captures", "seuil")), (task.get("conversation") or {}, ("question", "extrait", "attentes", "nb_sous_agents"))):
+                        for where, keys in ((task, ("titre", "description", "captures", "seuil", "livraison")), (task.get("conversation") or {}, ("question", "extrait", "attentes", "nb_sous_agents"))):
                             for key in keys:
                                 where.pop(key, None)
                 return self.send(200, json.dumps(payload, ensure_ascii=False, separators=(",", ":")))
@@ -562,9 +563,9 @@ class Handler(serveur.Reponses):
             if route == "corriger-mise-a-jour":
                 partie, err = maj_par_pr.confier(data)
                 return self.send(400, {"erreur": err}) if err else self.send(202, {"etat": "lancee", **partie})
-            if route in ("livraison-essai", "livraison-preparer"):
+            if route in livrer.GESTES:
                 try:
-                    return self.send(*(livrer.essayer if route == "livraison-essai" else livrer.preparer)(data))
+                    return self.send(*livrer.GESTES[route](data))
                 except ValueError as exc:
                     return self.send(400, {"erreur": str(exc)})
             if route == "publier":

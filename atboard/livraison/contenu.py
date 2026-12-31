@@ -98,16 +98,17 @@ def comparer(livre, main, prs):
 
 
 def dernieres(livraisons):
-    """{composant: sa dernière livraison}, celles qui se lisent."""
+    """{composant: sa dernière livraison}, celles qui se lisent ; `retenue` : le registre et le projet ont été croisés, c'est elle (croiser.py)."""
     out = {}
     for x in livraisons if isinstance(livraisons, list) else ():
         if isinstance(x, dict) and isinstance(x.get("composant"), str) and isinstance(x.get("date"), (int, float)):
-            if x["composant"] not in out or out[x["composant"]]["date"] < x["date"]:
+            rang = (x.get("retenue") is True, x["date"])
+            if x["composant"] not in out or (out[x["composant"]].get("retenue") is True, out[x["composant"]]["date"]) < rang:
                 out[x["composant"]] = x
     return dict(sorted(out.items()))
 
 
-def _livre(x):
+def reel(x):
     """Le commit réellement en production, en entier ; None si la livraison ne le dit pas, ou s'il est introuvable."""
     dit = x.get("livre")
     if not isinstance(dit, str) or not reglages.SHA_RE.match(dit):
@@ -169,9 +170,9 @@ def etat(livraisons, prs, main):
     dernier = dernieres(livraisons)
     if not dernier:
         return None
-    livres = {composant: _livre(x) for composant, x in dernier.items()}
+    livres = {composant: reel(x) for composant, x in dernier.items()}
     out = {"main": main, "marque": marque(main, dernier), "connu": all(livres.values()), "base": None, "partiel": False, "pourquoi": None, "elements": [], "correctifs": [],
-           "production": [{"composant": c, "version": str(x.get("version") or ""), "date": x["date"], "livre": livres[c]} for c, x in dernier.items()]}  # fmt: skip
+           "production": [{"composant": c, "version": str(x.get("version") or ""), "date": x["date"], "livre": livres[c], **({"doute": x["doute"]} if x.get("doute") else {})} for c, x in dernier.items()]}  # fmt: skip
     if not out["connu"]:
         out["pourquoi"] = "contenu"
         return out

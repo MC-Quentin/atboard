@@ -437,8 +437,9 @@ aussitôt après une fusion faite depuis la page.
 
 ### Livrer : choisir ce qui part en production
 
-Si un module de ton projet dit ses livraisons, l'en-tête de l'historique a aussi un bouton « Livraison », avec le nombre d'éléments qui
-attendent. Il est à toi seul, et ouvre la même fenêtre que « Mise à jour ».
+Si un module de ton projet dit ses livraisons, ou si l'une d'elles a été notée dans Atboard, l'en-tête de l'historique a aussi un bouton
+« Livraison », avec le nombre d'éléments qui attendent, ou « ton accord » quand une mise en production l'attend. Il est à toi seul, et ouvre la
+même fenêtre que « Mise à jour ».
 
 1. **Choisis.** Une ligne par PR fusionnée et pas encore en production, une autre pour les commits de `main` sans PR. Tout est coché ;
    ce que tu décoches passe sous « Restera à livrer ». Les PR prêtes mais pas fusionnées sont à part : fusionne-les d'abord.
@@ -447,17 +448,27 @@ attendent. Il est à toi seul, et ouvre la même fenêtre que « Mise à jour »
 3. **Confirme.** Le récapitulatif redit ce qui part, ce qui reste et les risques élevés. « Préparer la mise à jour » ne met rien en
    production : l'outil pousse le commit exact (la tête de `main`, ou une branche `release/…`), puis une tâche d'agent, ou le module de
    ton projet, prépare le reste et te demande ton accord avant la bascule. Si le module bascule lui-même, le bouton dit « Mettre en
-   production ».
+   production ». Un projet à plusieurs composants te laisse choisir lesquels mettre à jour.
+4. **Donne ton accord.** Un agent te le demande dans sa conversation. Un module qui livre sans agent te le demande dans cette fenêtre :
+   « Mettre en production » montre d'abord les contrôles qu'il a faits.
+5. **Suis-la.** Chaque livraison a sa carte : en préparation, attend ton accord, en cours, réussie, échouée ou revenue en arrière, composant par
+   composant. Une moitié livrée se dit « En partie livrée ».
+
+Une fois la livraison réussie, sa tâche se range seule. S'il y reste un travail qui serait perdu, ou qui n'est pas sur `main`, elle reste, et
+la carte dit pourquoi, avec le geste à faire : « Poser sur main », ou « Voir la tâche ».
 
 Un accord vaut un quart d'heure, et pour ce que tu as vu : si `main` ou la production ont bougé, la fenêtre se met à jour et te le
 redemande. Ce qui n'est pas parti reste dans la liste jusqu'à sa livraison.
 
-« Contenu inconnu » : la dernière livraison ne dit pas quel commit tourne vraiment. Seul tout `main` peut alors se préparer. De même si
+« Contenu inconnu » : la dernière livraison ne dit pas quel commit tourne vraiment, ou ton projet et Atboard ne disent pas la même chose ;
+la fenêtre dit alors qui dit quoi. Seul tout `main` peut alors se préparer. De même si
 la machine a un git d'avant 2.38, ou si les composants du projet ont divergé.
 
 ```bash
 atboard livraison                      # ce qui est en production, et ce qui reste à livrer
 atboard livraison verifier <commit>    # cette mise à jour préparée vaut-elle encore ?
+atboard livraison noter <commit> reussie --composant site --version 1.5.0    # ce qui tourne vraiment, gardé hors du dépôt
+atboard livraison liste                # les livraisons notées
 ```
 
 ## Demander une relecture
