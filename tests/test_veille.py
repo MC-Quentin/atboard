@@ -199,7 +199,8 @@ class AuGeste(Faux):
     def test_ce_qu_elle_laisse_tourner_se_dit_avant(self):
         serveur = subprocess.Popen(DORT, stdout=subprocess.DEVNULL)
         self.addCleanup(lambda: (serveur.kill(), serveur.wait()))
-        self.assertTrue(session.attendre(lambda: restes.nommer([(serveur.pid, None)])[0].endswith(DORT[-1]), 5))  # il n'est encore que la copie du test
+        # Il n'est d'abord que la copie du test, puis un programme dont le noyau ne dit pas encore la commande : `nommer` n'en rend alors rien.
+        self.assertTrue(session.attendre(lambda: any(x.endswith(DORT[-1]) for x in restes.nommer([(serveur.pid, None)])), 5))
         self.arrets, self.fonds, self.laisses = [("agent", None), (None, arret.RIEN)], [{"nom": "Lancer la page", "t": 1}], [(serveur.pid, systeme.depart(serveur.pid))]
         fait, erreur = self.essai()
         self.assertEqual((fait["etat"], len(fait["programmes"]), erreur, self.appels, self.faux.existe), ("reste", 2, None, 0, True))
