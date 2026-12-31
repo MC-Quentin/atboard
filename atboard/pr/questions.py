@@ -41,12 +41,19 @@ def _dit(q, conversation_url):
             "rappel": f"Rappel : {marque}, depuis plus d'une heure."}  # fmt: skip
 
 
+def _accord(x):
+    """Une livraison qu'un module du projet a préparée : l'accord se donne sur la page, le silence n'en est pas un."""
+    marque = f"**Livraison : {x['quoi']}** attend ton accord"
+    return {"ident": x["ident"], "t": x["t"], "marque": marque, "texte": f"{marque}\n\n{decider.ACCORDER} Ton silence ne vaut pas oui.", "boutons": [("Voir", decider.lien(None))],
+            "rappel": f"Rappel : {marque}, depuis plus d'une heure."}
+
+
 def lire():
     """Ce qui attend, noté au passage pour traitements.json ; et de quoi le dire."""
     vues = [(q, (vue or {}).get("url")) for nom, _, _, vue in decider.taches() for q in decider.questions_de(nom, vue)]
     if not annonces.ESSAI:
         decider.retenir(questions=[q for q, _ in vues])
-    return [_dit(q, url) for q, url in vues if not q["clair"] or time.time() - q["t"] >= CLAIRE]
+    return [_dit(q, url) for q, url in vues if not q["clair"] or time.time() - q["t"] >= CLAIRE] + [_accord(x) for x in decider.accords()]
 
 
 def accorder():

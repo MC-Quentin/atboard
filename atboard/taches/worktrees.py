@@ -9,6 +9,7 @@ import time
 
 from atboard import conversations
 from atboard.captures import images
+from atboard.contexte import archives
 from atboard.pr import github
 from atboard.socle import commun, depot, modules, reglages, systeme
 from atboard.socle.depot import dirty_files, liens
@@ -65,7 +66,7 @@ def preparer(path):
 def unique_name(base, pris=()):
     name, n = base, 1
     existing = set(commun.run(["git", "branch", "--list", "--format=%(refname:short)"]).splitlines())
-    while name in pris or os.path.lexists(f"{reglages.WT_ROOT}/{name}") or f"tache/{name}" in existing:
+    while name in pris or os.path.lexists(f"{reglages.WT_ROOT}/{name}") or f"tache/{name}" in existing or archives.existe(name):
         n += 1
         name = f"{base}-{n}"
     return name
@@ -115,10 +116,31 @@ def cmd_hook_create(_argv):
     return 0
 
 
+def tetes(path):
+    """(sa branche, ce qu'elle porte) : HEAD ; et, quand il est ailleurs (détaché, une `release/…`), sa branche aussi, dont les commits ne
+    s'y voient plus."""
+    branche = depot.git("rev-parse", "--abbrev-ref", "HEAD", cwd=path, check=False)
+    nom = os.path.basename(path)
+    if not depot.hors_de_sa_branche(nom, branche):
+        return branche, ["HEAD"]
+    branche = depot.branche_de_naissance(nom)
+    return branche, ["HEAD", *([f"refs/heads/{branche}"] if branche else [])]
+
+
 def rien_a_elle(nom, path):
-    """Sa branche ne porte rien que main n'ait déjà : aucun commit, ou ceux que le propriétaire a posés sur main (`posee`)."""
-    tete = depot.git("rev-parse", "HEAD", cwd=path, check=False)
-    return bool(tete) and (registre.reg_read(nom).get("posee") or {}).get("tete") == tete or depot.git("rev-list", "--count", f"{reglages.ORIGINE}..HEAD", cwd=path, check=False) == "0"
+    """Elle ne porte rien que main n'ait déjà : aucun commit, ou ceux que le propriétaire a posés sur main (`posee`)."""
+    posee = (registre.reg_read(nom).get("posee") or {}).get("tete")
+    dit = lambda *args: depot.git(*args, cwd=path, check=False)  # noqa: E731
+    return all(bool(posee) and dit("rev-parse", tete) == posee or dit("rev-list", "--count", f"{reglages.ORIGINE}..{tete}") == "0" for tete in tetes(path)[1])
+
+
+def hors_branche(wt):
+    """Combien de commits faits sur un HEAD détaché ne sont ni sur la branche de la tâche, ni sur GitHub : rien d'autre ne les garde."""
+    if not wt.get("detachee"):
+        return 0
+    sienne = [f"refs/heads/{wt['branche']}"] if wt["branche"] else []
+    n = depot.git("rev-list", "--count", wt["detachee"], "--not", reglages.ORIGINE, *sienne, "--remotes=origin", check=False)
+    return int(n) if n.isdigit() else 1
 
 
 def commits_only_here(path):
@@ -127,9 +149,9 @@ def commits_only_here(path):
     nom = os.path.basename(path)
     if rien_a_elle(nom, path):
         return 0
-    branch = depot.git("rev-parse", "--abbrev-ref", "HEAD", cwd=path, check=False)
-    known = [reglages.ORIGINE]
-    if depot.git("rev-parse", "--verify", "-q", f"refs/remotes/origin/{branch}", cwd=path, check=False):
+    branch, siennes = tetes(path)
+    known = [reglages.ORIGINE, *(["--remotes=origin"] if len(siennes) > 1 or branch is None else [])]  # ailleurs que sur sa branche : ce que GitHub a sous un autre nom n'est pas perdu
+    if branch and depot.git("rev-parse", "--verify", "-q", f"refs/remotes/origin/{branch}", cwd=path, check=False):
         known.append(f"refs/remotes/origin/{branch}")
     pr = trouver.pr_de(nom, branch)
     if pr:
@@ -137,7 +159,7 @@ def commits_only_here(path):
         depot.git("fetch", "-q", "origin", f"+refs/pull/{pr['number']}/head:{ref}", cwd=path, check=False)
         if depot.git("rev-parse", "--verify", "-q", ref, cwd=path, check=False):
             known.append(ref)
-    count = depot.git("rev-list", "--count", "HEAD", "--not", *known, cwd=path, check=False)
+    count = depot.git("rev-list", "--count", *siennes, "--not", *known, *([posee] if (posee := (registre.reg_read(nom).get("posee") or {}).get("tete")) else []), cwd=path, check=False)
     return int(count) if count.isdigit() else 1
 
 
@@ -154,11 +176,11 @@ def unpushed_work(path):
 
 
 def remove_worktree(path, force_branch=False):
-    branch = depot.git("rev-parse", "--abbrev-ref", "HEAD", cwd=path, check=False)
+    branch, name = tetes(path)[0], os.path.basename(path)
+    archives.clore(name, path, branch, trouver.pr_de(name, branch))  # avant : sa fiche et ses échanges lui survivent
     depot.git("worktree", "remove", "--force", path)
     if branch and branch.startswith("tache/") and (force_branch or github.pr_state(branch) in ("MERGED", "CLOSED")):
         depot.git("branch", "-D", branch, check=False)
-    name = os.path.basename(path)
     registre.reg_effacer(name)
     images.effacer(name)
     conversations.effacer_jointes(name)

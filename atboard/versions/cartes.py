@@ -9,7 +9,7 @@ from atboard.relecture import points
 from atboard.seuils import regle
 from atboard.socle import commun, connecteurs, depot, reglages, systeme
 from atboard.socle import comptes as socle_comptes
-from atboard.taches import registre
+from atboard.taches import registre, worktrees
 from atboard.versions import apercus, quotas
 
 
@@ -59,9 +59,15 @@ def agents_info(procs, codex_busy):
     return {"comptes": comptes, "quotas": quotas.quotas()}
 
 
+def _taches():
+    """Les worktrees de tâche, chacun avec sa branche. Une tâche que le registre connaît y est toujours, même si sa branche n'existe plus :
+    elle garde le nom de celle qu'elle a reçue. Un worktree détaché que le registre ne connaît pas (un essai à la main) n'est pas une tâche."""
+    return [{**w, "branche": w["branche"] or f"tache/{w['nom']}"} for w in depot.worktrees() if w["branche"] or registre.reg_read(w["nom"])]
+
+
 def task_worktrees():
-    """[(nom, dossier, branche)] des worktrees de tâche qui ont une branche."""
-    return [(w["nom"], w["chemin"], w["branche"]) for w in depot.worktrees() if w["branche"]]
+    """[(nom, dossier, branche)] des tâches d'ici, HEAD détaché ou non."""
+    return [(w["nom"], w["chemin"], w["branche"]) for w in _taches()]
 
 
 def named(name, path, reg):
@@ -93,9 +99,11 @@ def compte_de(name, pr, task):
 
 
 def worktree_info(procs):
-    """{branche: {nom, compte, session, conversation, jetons}} des worktrees de tâche."""
+    """{branche: {nom, compte, session, conversation, jetons}} des worktrees de tâche. `detachee` : le commit d'un HEAD détaché, et `seuls`,
+    combien de ses commits ne sont ni sur sa branche, ni sur GitHub."""
     out, resume = {}, releve.lire()
-    for name, path, branch in task_worktrees():
+    for wt in _taches():
+        name, path, branch = wt["nom"], wt["chemin"], wt["branche"]
         reg = registre.reg_read(name)
         alive = systeme.session_alive(path, procs)
         titre, description = named(name, path, reg)
@@ -105,5 +113,6 @@ def worktree_info(procs):
                        "compte": reg.get("compte"), "session": alive, "rejointe": (reg.get("rejointe") or {}).get("numero"),
                        "posee": (reg.get("posee") or {}).get("tete"),
                        "conversation": conversation_of(name, path, alive, reg.get("veille")),
-                       "captures": images.presenter(name)}  # fmt: skip
+                       "captures": images.presenter(name), **({"detachee": wt["detachee"], "seuls": worktrees.hors_branche(wt)} if wt["detachee"] else {}),
+                       **({"livraison": {}} if reg.get("livraison") else {})}  # fmt: skip
     return out

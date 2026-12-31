@@ -1,0 +1,52 @@
+/* La mémoire du projet : la liste des notes, une note, ce qu'une tâche y change (js/memoire.js). */
+#reglages[hidden]~#memoire{display:none} /* au propriétaire seul */
+.top:has(#memoire) .brand>span{min-width:0;margin:-6px;padding:6px;overflow:hidden;text-overflow:ellipsis} /* sur un téléphone, le nom du projet cède */
+@media (max-width:420px){.top:has(#lab) #new-task span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}} /* un bouton de plus encore : « + » suffit à l'œil, un lecteur d'écran garde le mot */
+#memoire-vue>.search{margin:12px 0}
+#memoire-vue>.seg{margin:0 0 6px}
+#memoire-vue>.seg button{min-height:40px}
+#memoire-vue>.seg button:disabled{opacity:.45;cursor:default}
+.mem-notes,.mem-avis,.mem-citee,.mem-histoire{margin:0;padding:0;list-style:none}
+.mem-notes li+li,.mem-histoire li+li,.mem-citee li+li{border-top:1px solid var(--line)}
+.mem-notes button{display:block;width:100%;min-height:56px;padding:10px 0;border:0;background:none;text-align:left;line-height:1.35;cursor:pointer}
+.mem-notes button:active{background:var(--surface-2)}
+.mem-notes b{display:block;font-size:15px;font-weight:600;overflow-wrap:anywhere}
+.mem-notes button>span:not(.chips){display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-top:2px;font-size:14px;overflow-wrap:anywhere}
+.mem-notes small{display:block;margin-top:3px;font-size:12px;color:var(--muted);overflow-wrap:anywhere}
+.mem-notes .chips{margin-top:6px}
+.mem-dossier summary{display:flex;align-items:center;gap:9px;min-height:46px;list-style:none;cursor:pointer}
+.mem-dossier summary::-webkit-details-marker{display:none}
+.mem-dossier summary::before{content:"›";flex:none;width:9px;color:var(--muted);font-size:18px;line-height:1;transition:transform .2s}
+.mem-dossier[open]>summary::before{transform:rotate(90deg)}
+.mem-dossier summary b{font-weight:600;overflow-wrap:anywhere}
+.mem-dossier summary small{color:var(--muted);font-size:13px}
+.mem-dossier>div{margin-left:4px;padding-left:14px;border-left:1px solid var(--line)}
+.mem-notes button:focus-visible,.mem-dossier summary:focus-visible,.mem-texte a:focus-visible,.mem-citee a:focus-visible,.mem-histoire a:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px}
+/* Une note, faite pour être lue */
+.mem-texte{margin-top:14px;font-size:16px;line-height:1.55;overflow-wrap:anywhere}
+.mem-texte>*{margin-bottom:12px}
+.mem-texte .h{margin-top:22px;font-size:17px;line-height:1.35}
+.mem-texte li{margin:5px 0}
+.mem-absent{text-decoration:underline dashed var(--wait);text-underline-offset:3px}
+.mem-doute{margin:14px 0 0;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--wait) 14%,transparent);font-size:14px;line-height:1.45}
+.mem-avis li{margin-top:6px;overflow-wrap:anywhere}
+.mem-avis small{display:block;color:var(--muted)}
+.mem-avis code,.mem-doute code{font:.9em var(--mono)}
+.mem-citee a,.mem-histoire a,.mem-histoire li{display:block;padding:11px 0;color:inherit;font-size:14px;line-height:1.35;text-decoration:none;overflow-wrap:anywhere}
+.mem-histoire li:has(a),.mem-citee li{padding:0}
+.mem-citee a{color:var(--accent-ink);font-weight:600}
+.mem-histoire b{display:block;font-weight:500}
+.mem-histoire small{color:var(--muted);font-size:12px}
+/* Ce qu'une tâche change, ligne à ligne */
+.mem-diff{margin-top:12px;border:1px solid var(--line);border-radius:12px;overflow:hidden;font-size:14px;line-height:1.5}
+.mem-diff>span,.mem-diff>ins,.mem-diff>del{display:block;padding:2px 10px 2px 24px;text-decoration:none;white-space:pre-wrap;overflow-wrap:anywhere;text-indent:-14px}
+.mem-diff>ins{background:color-mix(in srgb,var(--ok) 16%,transparent)}
+.mem-diff>del{background:color-mix(in srgb,var(--ko) 13%,transparent)}
+.mem-diff>ins::before{content:"+ "}.mem-diff>del::before{content:"− "}.mem-diff>span::before{content:"\00a0\00a0"}
+.mem-diff hr{margin:0;border:0;border-top:1px dashed var(--line)}
+/* Dans les réglages */
+.mem-choix{margin:8px 0 12px;max-height:290px;overflow:auto}
+.mem-choix label{display:flex;align-items:center;gap:10px;min-height:44px;font-size:15px;cursor:pointer}
+.mem-choix input{flex:none;width:20px;height:20px;margin:0;accent-color:var(--accent-ink)}
+.mem-choix span{flex:1;min-width:0;overflow-wrap:anywhere}
+.mem-choix small{color:var(--muted);font-size:13px}

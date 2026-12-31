@@ -42,7 +42,7 @@ export function ouvrirTerminer(nom) {
   const b = branchByName(nom);
   if (!b || !terminable(b)) return;
   openSheet(`<div class="kicker">${branchMeta(b)}</div><h3 id="sheet-title">Terminer cette tâche</h3>`, `<div class="msg" style="margin-top:6px">${esc(titleOf(b))}</div>
-    <div class="msg">Elle quitte la page avec sa conversation : relis-la d'abord si tu veux en garder quelque chose. Rien n'est à livrer ; s'il restait une modification, elle ne partirait pas.</div>
+    <div class="msg">Elle quitte la page. Ses échanges et sa fiche se relisent ensuite dans « Tâches finies » ; ses fichiers joints partent avec elle. Rien n'est à livrer ; s'il restait une modification, elle ne partirait pas.</div>
     <div class="actions"><button class="btn" id="t-go" data-nom="${esc(nom)}">Terminer</button><button class="btn sec" data-onglet="conversation" data-nom="${esc(nom)}">${ICON.chat}Relire</button></div>`);
 }
 

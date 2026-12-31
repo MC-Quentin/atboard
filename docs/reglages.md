@@ -431,9 +431,10 @@ git@github.com:<compte>/<depot>.git
   posé, dans `source.json` à la racine de la version : `{"depot": "compte/depot", "commit": "<les 40 caractères>", "version": "0.2.0"}`. Sans ce
   fichier, la page dit qu'elle ne sait pas.
 
-- `automatique` (défaut `false`) : l'outil se met seul à chaque version publiée, dans le quart d'heure, comme si tu avais touché
-  « Mettre à jour ». Si elle ne démarre pas, l'ancienne reprend, et la même version n'est retentée que le lendemain. Une version que tu as
-  quittée à la main ne revient pas ; la suivante, si.
+- `automatique` (défaut `false`) : l'outil se met seul à chaque version publiée, une minute environ après, comme si tu avais touché
+  « Mettre à jour » ; tout de suite, si elle est publiée depuis sa propre page. Il attend d'être démarré depuis cinq minutes, et plusieurs
+  installations d'une même machine passent l'une après l'autre. Si la version neuve ne démarre pas, l'ancienne reprend, et la même n'est
+  retentée que le lendemain. Une version que tu as quittée à la main ne revient pas ; la suivante, si.
 
 Ce que cela veut dire : le code publié s'exécute sur ta machine, avec les droits de l'outil, sans que personne d'ici l'ait relu. Quand le
 journal des versions demande `--nginx`, ce geste reste à faire à la main. Selon le projet :
@@ -509,6 +510,8 @@ Quelques réglages se changent dans la page, par son propriétaire, sans toucher
 - `[seuils] alerte` et `arret` : « Réglages », « Utilisation » ;
 - `[pr] validation`, `[lab] actif` et `[lab] accord` : « Réglages », « Projets ».
 
+Les dossiers de la mémoire du projet se choisissent au même endroit, et là seulement : ils n'ont pas de clé dans ce fichier.
+
 Une valeur réglée dans la page passe avant ce fichier, qui passe avant le défaut ; la page dit
 d'où vient celle qui compte, et « Revenir à … » lui rend la main. Elles sont gardées dans `ajustes.json`, dans le dossier
 d'état. La liste de ce qui s'ajuste ainsi est fermée (`atboard/socle/ajustes.py`) : jamais un chemin, une commande, un accès,
@@ -532,7 +535,7 @@ Facultatif. Sans salon ni jeton, rien n'est publié et rien n'échoue. Le détai
   | `question` | un agent te pose une question, ou demande une autorisation ; une tâche passe un seuil de dépense (`[seuils]`) | `maintenant` |
   | `fusion` | une PR est fusionnée, ou fermée | `point` |
   | `relecture` | une relecture est rendue | `point` |
-  | `livraison` | la production a changé de version | `point` |
+  | `livraison` | la production a changé de version, une livraison a échoué ou est revenue en arrière | `point` |
   | `tache` | une tâche est lancée, ou reprise | `jamais` |
   | `pr` | une PR est ouverte, ou n'est plus un brouillon | `jamais` |
   | `ci` | la CI d'une PR a réussi, ou échoué : l'agent s'en charge | `jamais` |
@@ -571,7 +574,7 @@ Dit ici pour que tu ne le cherches pas. Si l'un de ces points te gêne, ouvre un
 - **Une tâche, un worktree, une branche `tache/<nom>`**, et une fusion à ton geste : c'est ce que l'outil est.
 - **GitHub** par `gh`, **systemd**, **nginx** et **tmux** : il ne sait pas s'en passer.
 - **Le rythme de ses minuteurs** : l'arbre principal et la consommation toutes les deux minutes, les PR toutes les trois, une version neuve
-  de l'outil tous les quarts d'heure si `[outil] automatique` la demande. Aucun de ces tours ne dépense de jeton, sauf une relecture que tu
+  de l'outil toutes les minutes si `[outil] automatique` la demande. Aucun de ces tours ne dépense de jeton, sauf une relecture que tu
   as demandée.
 - **La mémoire de ses propres services** : 300 Mo pour la page, 150 Mo pour le relevé de la machine. Ils doivent répondre quand les agents
   saturent la machine, quelle qu'elle soit.

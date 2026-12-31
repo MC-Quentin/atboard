@@ -9,6 +9,10 @@
                                   (agents) ce que la tâche change, en clair (défaut : la tâche de ce worktree). Son titre se
                                   donne une fois, au lancement ou ici, et ne change plus ; --titre la renomme, si le
                                   propriétaire le demande
+  atboard noter [<genre> "<phrase>"]… [--regler <réf>…] [--test <commande…>] [--tache N]
+                                  (agents) garde dans la fiche de la tâche ce que devrait savoir l'agent qui prendrait la
+                                  suite ; genres : objectif, decision, contrainte, probleme, verifie, reste, question, ref ;
+                                  --regler retire un point ; --test lance ce test et note son issue ; seule, la montre
   atboard se-voit non "<raison>" [--tache N]
                                   (agents) du code du site change, mais rien ne se voit : l'aperçu n'est plus conseillé
                                   au propriétaire, la page montre la raison. Vaut pour ce commit : à refaire si le code du site
@@ -72,9 +76,12 @@
                                   réglages, installe l'outil pour lui ; c'est ce que font les réglages de la page
   atboard projet retirer <préfixe>
                                   retire un projet ajouté ainsi ; son dépôt, ses worktrees et son état restent
-  atboard livraison [verifier <commit>]
+  atboard livraison [verifier <commit> | noter <commit> <état> [--composant C]… | liste [--json] | ranger [--oui]]
                                   ce qui est en production et ce qui reste à livrer ; verifier : (agents) cette mise à jour
-                                  préparée depuis la page vaut-elle encore ? refuse si le projet ou la production ont bougé
+                                  préparée depuis la page vaut-elle encore ? refuse si le projet ou la production ont bougé ;
+                                  noter : (agents, modules) où en est cette livraison, gardé hors du dépôt du projet (`noter -h` : accord,
+                                  en-cours, reussie, echouee, retour, contrôles) ; liste : celles qui sont notées ; ranger : (minuteur)
+                                  retire la tâche d'une livraison réussie, si rien ne s'y perdrait
   atboard lab <cibles | mesurer | suite | comparer | liste | voir | reference | arreter> [--json]
                                   si `[lab] actif` : mesure ce que consomme une page ou un programme du projet, compare deux relevés,
                                   dit ce qui est mieux ou moins bien (docs/lab.md). suite --comparer : (agents) la branche principale puis la version de
@@ -104,6 +111,7 @@ Et la session d'un agent autre que Claude, qu'`atboard` lance dans le même tmux
   atboard session-agent <nom> <compte>
                                   attend un message, lance un tour du programme de ce compte, range ce qu'il dit
 
+Sans commande, dans la page seulement : la mémoire du projet (ses notes), les tâches finies et leurs échanges.
 Les modules du projet ajoutent leurs commandes (réglages : `[modules]`) ; elles sont listées à la suite.
 Mode d'emploi : MODE_EMPLOI.md. Guide du code : README.md — ne pas éditer la copie installée.
 """
@@ -128,6 +136,7 @@ COMMANDES = {
     "apercu": "apercu.commande:cmd_apercu",
     "taches": "taches.liste:cmd_taches",
     "decrire": "taches.liste:cmd_decrire",
+    "noter": "taches.noter:cmd_noter",
     "se-voit": "taches.liste:cmd_se_voit",
     "jetons": "seuils.veiller:cmd_jetons",
     "lourd": "machine.passage:cmd_lourd",

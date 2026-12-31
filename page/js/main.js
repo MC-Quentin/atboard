@@ -10,6 +10,7 @@ import { branchByName } from './branches.js';
 import { annulerSuppression, confierBrouillon, ecarter, reprendre, reprendreBrouillons, supprimer } from './brouillons.js';
 import { deroulerCompte, deroulerSuite } from './comptes.js';
 import { abandonner, confirmer, copierCode, recoller, seConnecter } from './connexions.js';
+import { contexte } from './contexte.js';
 import { renderConv } from './conversation.js';
 import { AP } from './etat.js';
 import { closeSheet, F, openBranch, openCommit, renderFiche } from './fiche.js';
@@ -19,6 +20,7 @@ import { organiser, rangerFini, reprendreOrigine, tailler } from './grille.js';
 import { ouvrirCapture } from './images.js';
 import { livrer } from './livraison.js';
 import { deroulerMachine, montrerJetons, refreshTraitements } from './machine.js';
+import { gererMemoire } from './memoire.js';
 import { majProjet } from './miseajour.js';
 import { annulerClassement, classerPoint, reprendrePoints } from './ouverts.js';
 import { ouvrirReglages, regler, reprendreReglages } from './parametres.js';
@@ -49,6 +51,7 @@ document.addEventListener('click', (e) => {
   if ((el = pick('[data-classer]'))) return classerPoint(el.dataset.classer);
   if ((el = pick('[data-livrer]'))) return livrer(el);
   if ((el = pick('[data-maj]'))) return majProjet(el);
+  if ((el = pick('[data-memoire]'))) { e.preventDefault(); return gererMemoire(el); }
   if ((el = pick('[data-capture]'))) return ouvrirCapture(el.dataset.nom, el.dataset.capture, el.dataset.mode, el.dataset.etat);
   if ((el = pick('[data-continuer]'))) return continuer(el);
   if ((el = pick('[data-quick]'))) return quick(el.dataset.nom, +el.dataset.quick);
@@ -57,6 +60,7 @@ document.addEventListener('click', (e) => {
     if (F && F.onglet !== el.dataset.onglet) { F.onglet = el.dataset.onglet; renderFiche(); $('#sheet-tabs [aria-pressed="true"]')?.focus(); }
     return;
   }
+  if ((el = pick('[data-contexte]'))) return contexte(el);
   if ((el = pick('[data-corriger]'))) return corriger(el.dataset.corriger);
   if ((el = pick('[data-citer]'))) return citer(el.dataset.citer);
   if ((el = pick('[data-decite]'))) { F.cites.delete(el.dataset.decite); return renderComposer(branchByName(F.nom)); }

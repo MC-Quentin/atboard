@@ -20,13 +20,14 @@
     restes.balayer(chemin), restes.menage(dossiers)   ce qu'une session laisse : ses programmes détachés, ses fichiers
     libre(nom)                       la session prendrait-elle un message maintenant (ni dialogue ouvert, ni brouillon) ?
     recit(chemin, consigne)          ce qui s'est dit avant, pour l'agent d'un autre compte qui prend la suite
+    copie.garder(chemin), copie.page(nom, avant)   les paroles d'une tâche, tous agents confondus, gardées après son worktree
     presenter(registre, chemin), titrer(texte), extrait_pr(corps)   les mots d'une carte, avant même sa PR
 
 `chemin` = le worktree de la tâche, `nom` = la tâche (et sa session tmux). Les autres sujets n'importent que ce module-ci ;
 dedans, chaque fichier lit seul.
 """
 
-from atboard.conversations import attentes, brouillons, contenu, restes
+from atboard.conversations import attentes, brouillons, contenu, copie, restes
 from atboard.conversations.arret import interrompre
 from atboard.conversations.demandes import autre_demande
 from atboard.conversations.etat import actions, lire, lire_sous_agent, resume, situation
@@ -42,7 +43,7 @@ from atboard.conversations.session import commander, envoyer, joignable, libre, 
 from atboard.conversations.skills import commande_de, commandes
 
 __all__ = [
-    "BROUILLON", "OCTETS_FICHIER", "actions", "attentes", "autre_demande", "avec_jointes", "brouillons", "chemins_joints", "commande_de", "commander", "commandes", "contenu", "effacer_jointes", "endormir", "envoyer",
+    "BROUILLON", "OCTETS_FICHIER", "actions", "attentes", "autre_demande", "avec_jointes", "brouillons", "chemins_joints", "commande_de", "commander", "commandes", "contenu", "copie", "effacer_jointes", "endormir", "envoyer",
     "extrait_pr", "fermer", "interrompre", "joignable", "joindre", "joindre_fichier", "journal", "libre", "lire", "lire_sous_agent", "menage_jointes", "mettre_en_veille", "oublier_brouillon",
     "ouvrir_jointe", "presenter", "propre", "rapatrier", "recit", "regler", "restes", "resume", "situation", "titrer",
 ]  # fmt: skip

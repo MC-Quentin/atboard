@@ -63,7 +63,7 @@ tournent en root.
 | Minuteur | Rythme | Ce qu'il lance |
 | --- | --- | --- |
 | `atboard-sync-main.timer` | 2 min | `atboard sync-main` : l'arbre principal du projet suit `origin/main` |
-| `atboard-suivi-pr.timer` | 3 min | le suivi des PR : leurs événements, une relecture demandée, les fermetures, la mise en veille |
+| `atboard-suivi-pr.timer` | 3 min | le suivi des PR : leurs événements, une relecture demandée, les fermetures, la mise en veille, le rangement d'une livraison réussie |
 | `atboard-jetons.timer` | 2 min | `atboard jetons` : ce que chaque compte et chaque tâche ont consommé ; puis les seuils de dépense d'une tâche |
 | `atboard-menage.timer` | 04:30, ou `[horaires] menage` | `atboard menage --oui` : retire les worktrees devenus inutiles |
 
@@ -217,6 +217,23 @@ se demande pas au service. Le choix et l'ordre restent dans le navigateur, les m
 La charge vient du service de la machine, qui note le processeur et la mémoire toutes les cinq minutes et garde 24 heures
 (`atboard/machine/courbe.py`) ; `/traitements.json?courbe=1` la rend seule. Un moment où il ne tournait pas reste un blanc.
 
+### La mémoire du projet
+
+La vue « Mémoire » lit les notes Markdown de la branche principale, telle que GitHub l'a (`atboard/memoire/`). Elle n'écrit rien dans le dépôt.
+
+- **Tout vient de git, rien du disque.** Le service demande la liste des fichiers du commit, puis leur contenu par numéro d'objet. Un chemin reçu
+  de la page ne sert qu'à retrouver un nom dans cette liste : `..`, un chemin absolu ou un lien symbolique ne mènent nulle part.
+- **Un index par commit**, bâti à la première ouverture et gardé en mémoire. Quand la branche avance, seules les notes changées se relisent. Au
+  plus 3000 notes ; une note de plus de 256 Ko se montre dans la liste sans s'ouvrir.
+- **Le texte d'une note n'est pas cru** : tout est échappé avant d'être mis en forme, aucune balise n'est interprétée, aucune image n'est chargée.
+- **« À vérifier »** relève trois choses, sans rien corriger : un chemin cité qu'un commit a retiré (un chemin qui n'a jamais existé est pris
+  pour un exemple), un lien dont la cible est absente, une PR dite en brouillon ou ouverte alors que GitHub la donne fusionnée. Une note
+  caduque n'est pas vérifiée.
+- **Ce que propose une tâche** se compare depuis le commit d'où part sa branche, et seulement ce qu'elle a enregistré dans un commit.
+
+L'en-tête d'une note est facultatif : `name`, `description`, `type`, `status`, `modified`, entre deux lignes `---`. L'état se lit dans `status` :
+terminé (« done », « terminé », « livré »…), caduc (« caduc », « obsolete », « superseded »…), actif sinon.
+
 ### Ce qui attend le propriétaire, pour un autre outil
 
 `/traitements.json` porte `a_decider`, la plus ancienne attente d'abord, et `a_decider_releve`, l'heure du dernier relevé des PR en
@@ -231,7 +248,8 @@ secondes. Une liste vide veut dire « rien à faire », sauf si cette heure est 
 - `pr` : elle est prête à décider ;
 - `essai` : (sauf `[pr] validation = false`) un brouillon dont le travail est fini, à essayer puis à valider ;
 - `question` : un agent en pose une, ou demande une autorisation ;
-- `livraison` : une tâche de livraison, celle que lance la fenêtre « Livraison », attend ton accord pour mettre en production.
+- `livraison` : une mise en production attend ton accord. Une tâche de livraison le demande, celle que lance la fenêtre « Livraison » ; ou, si
+  `tache` est `null`, le module du projet a tout préparé et l'accord se donne dans cette fenêtre.
 
 `conseil` n'est là que s'il y a lieu : `"aperçu conseillé"`, sur une PR qui change ce qui se voit et dont l'aperçu n'a pas été ouvert. Elle est
 prête quand même.
@@ -239,6 +257,22 @@ prête quand même.
 Une mise à jour simplement possible n'y est pas : elle n'attend personne. Cette adresse se lit **sans session** : jamais le texte d'une
 question, d'une consigne ni d'une conversation. Une seule règle décide de ce qui attend (`atboard/pr/decider.py`) : la page, Discord et ce
 relevé disent la même chose.
+
+### D'un agent à l'autre
+
+Un agent d'un autre compte ne lit pas la conversation du précédent : la sienne commence par un texte que l'outil compose
+(`atboard/contexte/passation.py`), et que la page montre mot pour mot avant l'envoi. Dans l'ordre :
+
+1. la tâche, sa branche, sa PR, et les règles de l'outil ;
+2. `<fiche>` : sa fiche de contexte, 6 000 caractères au plus ; les décisions et les contraintes cèdent leur place en dernier ;
+3. `<git>` : les commits de la branche, ce qui n'est pas poussé, ce qui n'est pas commité ;
+4. `<echanges>` : la consigne de départ, les réponses du propriétaire aux questions à choix, les douze derniers échanges.
+
+Un bloc vide n'y est pas. La fiche ne coûte que les phrases qu'un agent y note : rien n'est résumé par un autre modèle.
+
+Ce qui s'est dit se copie, à mesure, des journaux de tous les comptes vers `contextes/<tâche>/echanges.jsonl` : quand un autre agent prend la
+suite, quand la page remonte plus haut, quand le worktree s'en va, et chaque nuit. Claude Code efface ses propres journaux après quelque
+temps ; la copie, elle, n'a que les bornes dites plus bas. Un nom de tâche déjà pris par une copie n'est pas redonné.
 
 ### nginx
 
@@ -295,7 +329,9 @@ Presque tout est dans le dossier d'état, `/var/lib/atboard-taches/` :
 | `mise-a-jour.json` | où en est la dernière mise à jour de l'outil |
 | `mise-a-jour-par-pr.json` | la dernière PR de mise à jour préparée, ou pourquoi elle ne l'a pas été |
 | `livraison.json` | la dernière mise à jour préparée : son commit, ce qui part, ce qui reste |
+| `livraisons.json` | le registre des livraisons : pour chacune, ses composants, version, commit réellement livré, dates, accord, contrôles, résultat, retour en arrière ; les 300 dernières, les autres dans `livraisons-anciennes.jsonl` |
 | `jointes/<tâche>/` | les fichiers joints aux messages |
+| `contextes/<tâche>/` (0700) | gardés après le worktree : sa fiche de contexte (`fiche.json`), la copie de ses échanges (`echanges.jsonl`), où en est cette copie (`lus.json`) ; fichiers en 0600. 2 Mo d'échanges par tâche, 200 Mo en tout : la première demande et les plus récents restent, puis les plus vieilles tâches finies perdent les leurs |
 | `captures/<tâche>/` | les images d'une tâche, si un module du projet en prend |
 | `relecture/` | les relectures de chaque PR, leurs demandes, les points écartés, les relecteurs en pause |
 | `suivi.json` | où en était chaque PR au dernier tour du suivi |
@@ -303,6 +339,7 @@ Presque tout est dans le dossier d'état, `/var/lib/atboard-taches/` :
 | `a_decider.json` | ce qui attend le propriétaire, tel que le sert `/traitements.json` ; jamais le texte d'une question |
 | `jetons/` | le relevé de la consommation (`journaux.json`, `resume.json`) |
 | `ajustes.json` | ce que le propriétaire a réglé dans la page plutôt que dans le fichier de réglages |
+| `memoire.json` | les dossiers de notes choisis dans la page ; sans lui, ceux qui portent un nom habituel |
 | `seuils.json` | par tâche : l'alerte déjà donnée, l'arrêt en cours, ce que le propriétaire a accordé |
 | `lab/` | si le Lab est allumé : ses relevés (`releves/`), les références choisies, la file des demandes, l'accord d'un appareil prêt (son empreinte) |
 | `traitements.jsonl` | les traitements lourds finis, une ligne chacun |
@@ -323,6 +360,7 @@ Ailleurs :
 - `/run/lock/atboard-heavy.lock` et son voisin `.holder` : le verrou des traitements lourds, le même pour tous les projets de la machine. Quand
   `[charge] lourds` en laisse passer plusieurs, `atboard-heavy-2.lock` et la suite, et `atboard-heavy.queue`, où ceux qui attendent
   gardent leur ordre ([MODE_EMPLOI.md](../MODE_EMPLOI.md)) ;
+- `/run/atboard-mise-a-jour.lock` : une seule mise à jour de l'outil à la fois, pour toutes les installations de la machine ;
 - `/var/lib/atboard-discord/` : `journal.jsonl`, les points quotidiens, la dernière relecture de nuit ; les identifiants des messages
   à tenir à jour (`fils.json`, `questions.json`) ; ce qui attend le prochain point (`point.jsonl`), et quand le dernier est parti
   (`point.json`).
@@ -414,9 +452,13 @@ annonce pour elle, puis lance son `install.sh` avec les réglages de cette insta
 sert pas. Aucune commande ne le fait depuis un terminal ou la session d'un agent : `atboard mettre-a-jour` refuse hors de cette unité.
 
 **Seule** (`[outil] automatique`, éteint par défaut ; `atboard/versions/automatique.py`) : un fil du service de la page regarde cinq minutes après
-son démarrage, puis tous les quarts d'heure, et lance ce même geste. La fiche du dernier (`mise-a-jour.json`) dit ce qui a déjà eu son
+son démarrage, et lance ce même geste. Ensuite, chaque minute, il demande à GitHub si les étiquettes ont changé (`If-None-Match` : une réponse
+« 304 » ne compte pas dans le quota), et ne regarde vraiment que si c'est le cas, ou au bout d'un quart d'heure. Une installation qui publie
+elle-même la version de l'outil regarde aussitôt. La fiche du dernier (`mise-a-jour.json`) dit ce qui a déjà eu son
 tour : une version ratée attend un jour, une version posée ne se repose pas. Rien ne part pendant qu'un projet s'ajoute, ni tant que le
 dépôt du projet a des changements à installer.
+
+Plusieurs installations d'une même machine la voient donc ensemble : elles s'installent l'une après l'autre, derrière un verrou commun.
 
 ## La mise à jour du projet
 
@@ -426,8 +468,25 @@ c'est le commit en production, et la suite est la fenêtre « Livraison » (`atb
 
 **« Publier »** (`atboard/versions/publication.py`) crée alors une « release » de GitHub par `gh`, avec le compte de la machine : l'étiquette,
 sur le commit de `main` que la page a montré, et les titres de ce qu'elle emporte, relus d'abord par `[pr] controle`. Tout est redemandé à
-GitHub au moment du geste : le droit de pousser, le numéro, le commit, les tests de `main`. Le projet de l'outil publie ainsi ses propres
-versions, que chaque installation voit ensuite dans son volet « Version ».
+GitHub au moment du geste : le droit de pousser, le numéro, le commit, les tests de `main`. Un contrôle sauté est vert ; un passage créé mais
+pas commencé est en cours, comme, pendant deux minutes, un contrôle attendu (`[pr] ci_requise`) que GitHub n'a pas encore créé. Le projet de
+l'outil publie ainsi ses propres versions, que chaque installation voit ensuite dans son volet « Version ».
+
+## Une livraison, de l'accord au rangement
+
+Une livraison est une opération, pas une tâche de développement. Chaque préparation en ouvre une dans le registre d'Atboard
+(`atboard/livraison/registre.py`), hors du dépôt du projet : une note restée sur une branche ne change donc rien à ce que la page sait. L'agent,
+un script ou le module du projet la tient à jour par `atboard livraison noter` ; `atboard livraison liste` la relit. Ce que le projet dit de
+son côté est croisé avec elle, et la règle est écrite dans [modules.md](modules.md) : dans le doute, rien n'est affirmé.
+
+- **Ses états** : en préparation, attend l'accord, en cours, réussie, échouée, revenue en arrière, ou en partie livrée quand une partie seulement
+  de ses composants l'est. Une préparation neuve remplace celle qui n'était pas partie.
+- **Sa tâche**, s'il y a un agent, reste visible tant qu'elle existe : posée sur le commit exact à livrer (HEAD détaché), elle garde sa branche,
+  son nom et sa question.
+- **Son rangement** : à chaque tour du suivi, `atboard livraison ranger --oui` retire la tâche d'une livraison réussie sur tous ses composants, dix
+  minutes après le dernier échange. Elle reste s'il y a un fichier non commité, un commit jamais poussé, un commit poussé mais pas sur la
+  branche principale, une PR ouverte ou une question sans réponse ; la fenêtre dit alors pourquoi, et propose le geste. La livraison, elle, ne
+  quitte pas le registre ; la fiche de contexte et les échanges de sa tâche restent dans `contextes/<tâche>/`, comme ceux de toute tâche finie.
 
 ## Défaire une installation
 

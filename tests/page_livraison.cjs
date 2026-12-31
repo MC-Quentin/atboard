@@ -3,10 +3,13 @@ const path = require('path'), projet = require('./page_donnees.cjs');
 const JOUR = 86400, T = projet.donnees().genere, MAIN = 'a'.repeat(40), PROD = 'b'.repeat(40);
 const element = (numero, titre, jours, risque, plus = {}) => ({ cle: numero ? `pr:${numero}` : 'sans', numero, titre, url: null, risque, date: T - jours * JOUR, commits: ['c'.repeat(40)], sujets: [`${titre} (#${numero})`], manque: ['site'], impose: false, ...plus });
 
-exports.etat = (plus = {}) => ({ main: MAIN, marque: 'm1', connu: true, base: PROD, partiel: true, pourquoi: null, correctifs: [], preparee: null, suite: { module: false, compte: 'Principal' },
+exports.etat = (plus = {}) => ({ main: MAIN, marque: 'm1', connu: true, base: PROD, partiel: true, pourquoi: null, correctifs: [], operations: [], illisible: null, t: 1000, suite: { module: false, compte: 'Principal' },
   production: [{ composant: 'site', version: '1.4.2', date: T - 9 * JOUR, livre: PROD }],
   elements: [element(12, 'feat(liste): filtres par étiquette', 7, 'moyen'), element(null, null, 6, null, { sujets: ['docs: décisions de la semaine', 'chore: version 1.5.0'] }), element(14, 'feat(liste): enregistrer ses filtres', 4, 'faible'),
     element(15, 'fix(notes): <b>le brouillon</b> ne se perd plus', 2, 'faible'), element(17, 'feat(compte): connexion par clé de sécurité', 1, 'eleve')], ...plus });
+
+exports.operation = (plus = {}) => ({ id: 'x-1', commit: 'd'.repeat(40), etat: 'accord', part: [{ numero: 12, titre: 'x' }, { numero: null, titre: '' }], tout: false, accord: null, cree: T, maj: 900, tache: null, dit: '', refus: false, reste: null,
+  prets: [], a_basculer: false, depassee: null, controles: [], composants: [{ nom: 'site', etat: 'accord', version: '', message: '', livre: null, retour: null, intacte: null, t: T }], ...plus });
 
 exports.BRANCHES = [['release/1.4.2', { etat: 'production', composants: ['site'], prs: [11, 13], autres: 0 }], ['release/1.5.0', { etat: 'preparee', composants: [], prs: [15], autres: 2 }], ['release/1.4.1', { etat: 'passee', composants: [], prs: [9], autres: 0 }]];
 
@@ -15,7 +18,7 @@ exports.service = (etat, { reponses = [], envois = [] } = {}) => (url, corps) =>
   const route = url.split('?')[0].split('/').at(-1);
   if (corps) envois.push([route, corps]);
   if (route === 'donnees') { const d = projet.donnees(); if (etat.branches) d.branches.push(...etat.branches.map(([nom, livraison]) => ({ ...d.branches[0], nom, tache: null, type: 'livraison', date: T - 9 * JOUR, avance: 17, livraison })));
-    d.livraison = { attente: etat.connu ? etat.elements.length : null }; d.branches[1].pr.titre = 'feat(liste): tri par colonne'; return [200, d]; }
+    d.livraison = { attente: etat.connu ? etat.elements.length : null, ...(etat.operation ? { operation: etat.operation } : {}) }; if (etat.tache) d.branches[0].tache = { ...d.branches[0].tache, nom: 'maj', livraison: etat.tache }; d.branches[1].pr.titre = 'feat(liste): tri par colonne'; return [200, d]; }
   if (route === 'livraison') return [200, { livraison: etat }];
   if (route === 'livraison-essai') {
     const c = new Set(corps.choix), tout = c.size === etat.elements.length;
@@ -23,15 +26,26 @@ exports.service = (etat, { reponses = [], envois = [] } = {}) => (url, corps) =>
     return [200, { tout, commit: conflit ? null : tout ? MAIN : 'd'.repeat(40), conflit, marque: etat.marque, t: 1000 }];
   }
   if (route === 'livraison-preparer') return reponses.shift() || [200, { commit: corps.commit, branche: corps.commit === MAIN ? null : 'release/2026-12-19-ddddddd', suite: { tache: 'maj' } }];
+  if (route === 'livraison-accord') return reponses.shift() || [200, { dit: 'Bascule lancée', livraison: { ...etat, operations: [{ ...etat.operations[0], etat: 'en_cours', a_basculer: false, prets: [] }] } }];
   return null;
 };
 if (require.main !== module) return;
 
 const { finir, ouvrir, rendre, souffle } = require('./page_faux.cjs'), parcours = process.argv[3], envois = [];
+const compose = (nom, etat, plus = {}) => ({ nom, etat, version: '', message: '', livre: null, retour: null, intacte: null, t: T, ...plus });
+const SUIVIES = [
+  exports.operation({ etat: 'partielle', tache: 'maj', accord: { par: 'propriétaire', t: T }, composants: [compose('site', 'reussie', { version: '1.5.0' }), compose('api', 'echouee', { message: '<b>port</b> occupé', intacte: true })] }),
+  exports.operation({ id: 'x-2', etat: 'reussie', tache: 'maj', composants: [compose('site', 'reussie')], reste: { pourquoi: '1 commit pas sur main', geste: 'voir' } }),
+  exports.operation({ id: 'x-3', etat: 'retour', composants: [compose('site', 'retour', { retour: { vers: PROD, version: '1.4.2' } })] }),
+];
 const etat = exports.etat(parcours === 'inconnu' ? { connu: false, partiel: false, pourquoi: 'contenu', elements: [], production: [{ composant: 'site', version: '1.4.2', date: T, livre: null }] }
   : parcours === 'bascule' ? { suite: { module: true, bascule: true }, correctifs: [{ sha: 'e'.repeat(12), sujet: 'fix: urgence' }] }
     : parcours === 'branches' ? { branches: exports.BRANCHES }
-    : parcours === 'divers' ? { partiel: false, pourquoi: 'diverge', preparee: { commit: MAIN, tout: false, part: [{ numero: 12 }], perimee: true, livree: false, suite: { dit: 'En route' } } } : {});
+    : parcours === 'divers' ? { partiel: false, pourquoi: 'diverge', operations: [exports.operation({ etat: 'preparation', depassee: 'la branche principale a avancé', dit: 'En route' })] }
+    : parcours === 'accord' ? { suite: { module: true, bascule: false, accord: true }, operation: { id: 'x-1', etat: 'accord' }, operations: [exports.operation({ prets: ['site'], a_basculer: true, controles: [{ nom: 'tests', ok: true, detail: '' }, { nom: 'taille', ok: false, detail: '+12 %' }] })] }
+    : parcours === 'suivi' ? { tache: { id: 'x-1', etat: 'partielle', reste: null }, operations: SUIVIES }
+    : parcours === 'doute' ? { connu: false, partiel: false, pourquoi: 'contenu', elements: [], illisible: 'le registre des livraisons ne se lit pas (x.json)', production: [{ composant: 'site', version: '1.4', date: T, livre: null, doute: 'le projet dit 1.4 aaaaaaa, le registre d\'Atboard dit 1.5 <b>bbbbbbb</b>' }] }
+    : parcours === 'composants' ? { production: [{ composant: 'site', version: '1.4.2', date: T, livre: PROD }, { composant: 'api', version: '1.4.2', date: T, livre: PROD }] } : {});
 const neuf = exports.etat({ marque: 'm2', elements: [...exports.etat().elements, element(18, 'Arrivée entre-temps', 0, 'faible')] });
 const servir = exports.service(etat, { envois, reponses: parcours === 'bouge' ? [[409, { erreur: 'main ou la production ont changé : relis ce qui part', livraison: neuf }]] : parcours === 'echec' ? [[200, { commit: MAIN, suite: { erreur: 'la tâche n\'est pas partie : plein' } }]] : [] });
 const repondre = (url, opts) => { const r = servir(url, opts && opts.body ? JSON.parse(opts.body) : null); return r && rendre(r[1], r[0]); };
@@ -61,7 +75,28 @@ finir(async () => {
     await clic('[data-livrer="preparer"]');
     return { ...vu, envoi: envois.at(-1) };
   }
-  if (parcours === 'divers') return { note: dit($('#livraison .note')), prep: dit($('.prep')), figees: document.querySelectorAll('[data-part]').every((x) => x.disabled) };
+  if (parcours === 'divers') return { note: dit($('#livraison .note')), prep: dit($('.op')), figees: document.querySelectorAll('[data-part]').every((x) => x.disabled) };
+  if (parcours === 'suivi') return { chip: tous('#encours .chip[data-livrer]'), ops: tous('.op'), passees: tous('details .op').length, boutons: tous('.op .btn'), injecte: $('#livraison').innerHTML.includes('<b>port') };
+  if (parcours === 'doute') return { alertes: tous('.alerte'), production: tous('.enprod li'), injecte: $('#livraison').innerHTML.includes('<b>bbbbbbb') };
+  if (parcours === 'accord') {
+    vu.op = [dit($('.op')), tous('.op .btn')];
+    await clic('[data-livrer="accord"]');
+    vu.relu = [dit($('#sheet-title')), tous('.checks li'), dit($('.alerte.ko')), pied()];
+    await clic('[data-livrer="accorder"]');
+    await souffle(20);
+    return { ...vu, envoi: envois.find((x) => x[0] === 'livraison-accord'), apres: [dit($('.op .chip')), tous('.op .btn')] };
+  }
+  if (parcours === 'composants') {
+    await clic('[data-livrer="recap"]');
+    vu.sur = document.querySelectorAll('[data-sur]').map((x) => [x.dataset.sur, x.checked]);
+    const mettre = async (nom, mis) => { const x = $(`[data-sur="${nom}"]`); x.checked = mis; x.dispatchEvent(new window.Event('change', { bubbles: true })); await souffle(); };
+    await mettre('api', false);
+    await mettre('site', false);
+    vu.aucun = $('[data-livrer="preparer"]').disabled;
+    await mettre('site', true);
+    await clic('[data-livrer="preparer"]');
+    return { ...vu, envoi: envois.at(-1)[1].composants };
+  }
   if (parcours === 'choix') {
     vu.tout = [groupes(), pied(), $('#livraison').innerHTML.includes('<b>le brouillon')];
     await cocher('pr:12', false);

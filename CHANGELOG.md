@@ -5,9 +5,32 @@ l'étiquette `vX.Y.Z` que pose la publication d'une version ; le fichier `VERSIO
 
 ## À venir
 
+- **Changer d'agent sans perdre les décisions.** Chaque tâche a une fiche de contexte, au bas de « Détails » : objectif, décisions, contraintes,
+  problèmes, vérifications, reste à faire, questions, références. L'agent y note une phrase au passage (`atboard noter`), tu la corriges dans la
+  page. Elle dit ce qui n'est que déclaré par un agent et ce qui est vérifié : un test lancé par l'outil, la CI, une relecture, toi. Qui prend
+  la suite reçoit la fiche, l'état de Git, tes réponses aux questions, qui se perdaient jusqu'ici, et les derniers échanges ; « Voir ce qu'il
+  saura » montre ce texte avant l'envoi. Rien à régler.
+- **Un seul fil par tâche**, quel que soit l'agent, avec un repère à chaque changement ; « Plus ancien » remonte jusqu'au début. Les échanges
+  et la fiche restent lisibles après le worktree : « Tâches finies », ou le commit de la PR dans l'historique. La copie vit dans le dossier
+  d'état (`contextes/`, 0700), sans aucune sortie d'outil : 2 Mo par tâche, 200 Mo en tout.
+- **Des livraisons fiables, qui ne laissent rien traîner.** Atboard tient son propre registre des mises en production, hors du dépôt du projet : une
+  note oubliée sur une branche n'affiche plus « contenu inconnu ». Chaque composant est suivi à part, et une moitié livrée se dit telle. La
+  tâche d'une livraison reste visible pendant qu'elle attend ton accord, puis se range seule une fois réussie ; s'il y reste un travail à
+  garder, la page dit lequel et propose le geste. Un module du projet peut maintenant livrer sans aucun agent, de bout en bout : contrôles, accord
+  donné sur la page, échec, retour en arrière (`modules.livraison(…, basculer=…)`, `atboard livraison noter`). Rien à régler ; ce qui
+  marchait marche encore.
 - La page ne reste plus bloquée sur « Chargement… » quand un de ses fichiers est refusé à l'ouverture : elle le redemande d'elle-même, trois fois
   au plus, puis le dit et propose « Réessayer ». Et le refus ne devrait plus arriver : les deux services gardent 512 connexions en attente, au
   lieu de 64 et de 5. L'écran de secours de nginx ne se garde plus dans le navigateur ; `./install.sh --nginx` pose cette ligne-là.
+- **La mémoire du projet se lit dans la page**, en lecture seule : ses notes Markdown telles qu'elles sont sur la branche principale, leur
+  recherche, leurs liens, leur historique, ce qui est à vérifier, et ce que chaque tâche propose d'y changer. Rien à régler : les dossiers qui
+  portent un nom habituel (`docs`, `memory`, `notes`…) sont pris d'eux-mêmes, et se changent dans « Réglages », « Projets ».
+- Avec `[outil] automatique = true`, une version publiée s'installe en une minute environ, au lieu d'un quart d'heure, et tout de suite là où
+  elle est publiée. Plusieurs installations d'une même machine se mettent à jour l'une après l'autre.
+- « Publier » attend aussi des tests qui n'ont pas encore commencé : juste après une fusion, avant que GitHub ait créé le moindre contrôle, `main`
+  passait pour vérifiée. Un contrôle sauté compte toujours pour vert.
+- La CI du dépôt joue sa suite une fois, sous Python 3.11, en trois parts à la fois ; et `main` ne rejoue plus ce qu'une PR vient de faire passer à
+  l'identique. Un correctif se livre en un commit, sans PR ([CONTRIBUTING.md](CONTRIBUTING.md)).
 
 ## 0.7.0 — 2026-12-27
 

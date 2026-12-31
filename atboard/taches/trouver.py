@@ -16,9 +16,10 @@ def task_here(name=None):
     return wt
 
 
-def pr_de(nom, branche):
-    """La PR de cette tâche : celle de sa branche, sinon celle qu'elle a rejointe (taches/rejoindre.py) ; None si elle n'en a pas."""
-    prs = github.prs()
+def pr_de(nom, branche, prs=None):
+    """La PR de cette tâche : celle de sa branche, sinon celle qu'elle a rejointe (taches/rejoindre.py) ; None si elle n'en a pas.
+    `prs` : celles qu'on connaît déjà, par branche ; sinon elles se demandent."""
+    prs = github.prs() if prs is None else prs
     rejointe = registre.reg_read(nom).get("rejointe") or {}
     return prs.get(branche) or next((pr for pr in prs.values() if pr["number"] == rejointe.get("numero")), None)
 

@@ -56,6 +56,7 @@
 <link rel="stylesheet" href="styles/fiche.css">
 <link rel="stylesheet" href="styles/comptes.css">
 <link rel="stylesheet" href="styles/conversation.css">
+<link rel="stylesheet" href="styles/contexte.css">
 <link rel="stylesheet" href="styles/attente.css">
 <link rel="stylesheet" href="styles/activite.css">
 <link rel="stylesheet" href="styles/points.css">
@@ -66,6 +67,7 @@
 <link rel="stylesheet" href="styles/grille.css">
 <link rel="stylesheet" href="styles/livraison.css">
 <link rel="stylesheet" href="styles/miseajour.css">
+<link rel="stylesheet" href="styles/memoire.css">
 <link rel="stylesheet" href="styles/projet.css">
 <!-- Tous les modules d'un coup : sans cette liste, le navigateur les découvrirait un étage à la fois (tests/test_page_modules.py la tient). -->
 <link rel="modulepreload" href="js/activite.js">
@@ -84,6 +86,7 @@
 <link rel="modulepreload" href="js/comptes.js">
 <link rel="modulepreload" href="js/connexions.js">
 <link rel="modulepreload" href="js/conso.js">
+<link rel="modulepreload" href="js/contexte.js">
 <link rel="modulepreload" href="js/conversation.js">
 <link rel="modulepreload" href="js/etat.js">
 <link rel="modulepreload" href="js/fiche.js">
@@ -97,6 +100,7 @@
 <link rel="modulepreload" href="js/livraison.js">
 <link rel="modulepreload" href="js/machine.js">
 <link rel="modulepreload" href="js/markdown.js">
+<link rel="modulepreload" href="js/memoire.js">
 <link rel="modulepreload" href="js/miseajour.js">
 <link rel="modulepreload" href="js/modele.js">
 <link rel="modulepreload" href="js/outil.js">
@@ -124,6 +128,7 @@
   <h1 class="brand" aria-label="DEV"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="var(--dev)"/><g fill="var(--bg)"><rect x="7" y="8" width="5" height="16" rx="1.5"/><rect x="13.5" y="8" width="5" height="11" rx="1.5"/><rect x="20" y="8" width="5" height="7" rx="1.5"/></g></svg><span aria-hidden="true"><i>DEV</i><span id="projet"></span></span></h1>
   <button class="btn" id="new-task" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg><span>Tâche</span></button>
   <button class="icon-btn" id="reglages" aria-label="Réglages" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7h-9"/><path d="M14 17H5"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/></svg></button>
+  <button class="icon-btn" id="memoire" data-memoire="accueil" aria-label="Mémoire du projet" title="Mémoire"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/></svg></button>
   <button class="icon-btn" id="refresh" aria-label="Actualiser"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg></button>
 </header>
 <!-- La bande des visualisations (js/bandeau.js) et ce que déroule une tuile : seuls ici tant que les données manquent, puis dans la

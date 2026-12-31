@@ -43,12 +43,16 @@ en a été retiré, et ce que chacun fait à sa façon se règle. Ce dépôt a p
 - **La conversation avec chaque agent** : ses messages, ce qu'il a fait entre deux, ses sous-agents. Tu lui écris,
   tu joins des fichiers, tu l'interromps. Ses **questions** et ses **demandes d'autorisation** se répondent depuis
   la page. « @ » y cite une PR, une tâche ou un commit.
+- **Le contexte de chaque tâche** : ses décisions, ce qui est vérifié, ce qui reste à faire, dans une fiche que l'agent tient et que tu corriges. Un
+  autre agent la reçoit en prenant la suite ; elle et les échanges restent lisibles une fois la tâche finie.
+- **Les livraisons** : ce qui est en production, composant par composant, ce qui attend, et ton accord avant chaque mise en production.
 - **Les PR et leur CI**, puis la **fusion, à ton geste** : la page revérifie tout sur GitHub avant de fusionner.
 - **La relecture à la demande** : par n'importe lequel de tes comptes, en lecture seule ; ses points se confient à l'agent.
   Ceux qui restent ouverts, même après la fusion, se retrouvent dans une seule liste.
 - **La consommation**, par compte, par tâche et jour par jour : les jetons, quand le programme les dit, et pour Claude un coût « équivalent API » qui
   n'est pas une facture (les jetons seuls pour un modèle dont l'outil n'a pas le prix).
 - **Les réglages** : tes comptes, les projets que montre la page, la version de l'outil et l'état de ses services.
+- **La mémoire du projet** : ses notes Markdown, reliées entre elles, ce qui a peut-être vieilli, et ce que chaque tâche propose d'y changer.
 - **Le Lab**, facultatif : de courtes mesures de ce que consomme ton logiciel, une page sur ton appareil ou un programme de la machine,
   et ce qui a changé d'une version à l'autre ([docs/lab.md](docs/lab.md)).
 - **Discord**, facultatif : ton téléphone sonne quand une PR ou un agent t'attend ; le reste tient dans deux points par jour.
@@ -300,13 +304,15 @@ qui fait foi est dans `tests/test_architecture.py`.
 | --- | --- |
 | `atboard/socle/` | ce dont tous les sujets ont besoin : réglages, modules, git, système. Il n'importe rien d'autre |
 | `atboard/taches/` | les tâches : une tâche = un worktree = une session = une branche |
-| `atboard/conversations/` | la conversation d'une tâche : la lire dans son journal, écrire à l'agent |
+| `atboard/conversations/` | la conversation d'une tâche : la lire dans son journal, écrire à l'agent, garder une copie de ce qui s'est dit |
+| `atboard/contexte/` | la fiche de contexte d'une tâche : ce qu'un autre agent doit savoir pour prendre la suite, et ce qui en reste après |
 | `atboard/moteurs/` | les agents autres que Claude Code : lancer Codex, Vibe, Antigravity ou un agent déclaré, et tenir leur conversation |
 | `atboard/pr/` | les PR : GitHub, leurs règles, leur suivi |
 | `atboard/relecture/` | les relectures de PR, à la demande du propriétaire |
 | `atboard/versions/` | le service de la page : ce qu'elle lit, ce qu'elle fait faire |
 | `atboard/machine/` | ce qui tourne sur la machine (`/traitements.json`) |
 | `atboard/lab/` | le Lab, facultatif : mesurer ce que consomme le logiciel du projet, comparer deux versions |
+| `atboard/memoire/` | la mémoire du projet : ses notes Markdown, lues dans git, en lecture seule |
 | `atboard/jetons/` | ce que consomment les comptes : le prix des modèles, la lecture des journaux, le relevé |
 | `atboard/seuils/` | ce qu'une tâche dépense : l'alerte, l'arrêt de l'agent, la suite que le propriétaire accorde |
 | `atboard/outil/` | l'outil lui-même : sa version, sa mise à jour, ses services, les projets de la page, l'installation que décrit le dépôt du projet |

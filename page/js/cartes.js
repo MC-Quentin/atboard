@@ -6,11 +6,12 @@ import { $, esc, num } from './base.js';
 import { aFaire, agentDe, aLui, attentesDe, apercuConseille, auTravail, blockingOf, bloquants, canWrite, CONSEIL, contributeurs, convOf, decidable, essayable, isPreviewed, mergeable, neeLe, openOf, plusieurs, pointsOf, posable, proprio, sessionLive, terminable, urlOf, voitDe, warmChip } from './branches.js';
 import { franc, GENRES } from './attente.js';
 import { coutTexte, marque, neufs, sansCout } from './conso.js';
+import { finiesHtml } from './contexte.js';
 import { D } from './etat.js';
 import { refreshFiche } from './fiche.js';
 import { merging } from './fusion.js';
 import { ICON } from './icones.js';
-import { livraisonDite } from './livraison.js';
+import { livraisonChip, livraisonDite } from './livraison.js';
 import { renderMiseAJour } from './miseajour.js';
 import { reelTexte } from './modele.js';
 import { renderOutil } from './outil.js';
@@ -131,7 +132,7 @@ export function branchChips(b) {
   if (autres.length) h += `<button class="chip" data-branch="${esc(autres[0].nom)}">${plural(autres.length + 1, 'conversation')}</button>`;
   if (cible) h += `<button class="chip acc" data-branch="${esc(cible.nom)}">Pour la PR #${num(cible.pr.numero)}</button>`;
   if (isPreviewed(b.tete) && !plusieurs()) h += '<span class="chip ko">En aperçu</span>';
-  h += seuilChip(b) + warmChip(b);
+  h += livraisonChip(b) + seuilChip(b) + warmChip(b);
   return h;
 }
 const auteurDe = (b) => (b.pr && b.pr.auteur && b.compte !== 'codex' && b.pr.auteur !== (D.depot || '').split('/')[3] ? b.pr.auteur : ''); // le propriétaire du dépôt : ne dit rien
@@ -212,7 +213,7 @@ function renderBranches() {
         <div class="m">${b.tache && b.tache.titre || b.pr ? esc(short(b.nom)) + ' · ' : ''}${esc(livraisonDite(b) || kind[b.type])} · ${rel(b.date)}${b.type === 'livraison' ? '' : ` · ${plural(num(b.avance), 'commit')} hors de ${BRANCHE}`}</div></div>
         ${APERCU ? voirHtml(b.tete, 'sec sm', 'Voir', false) : ''}</div>`).join('') + '</div></details>';
   }
-  h += ouvertsHtml();
+  h += ouvertsHtml() + finiesHtml();
   const el = $('#encours');
   if (h === renderBranches.html) return; // rien de neuf : ce qu'on touche ou lit ne saute pas
   renderBranches.html = h;

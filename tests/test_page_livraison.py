@@ -55,7 +55,35 @@ class Livraison(unittest.TestCase):
         vu = self.jouer("divers")
         self.assertTrue(vu["figees"])
         self.assertIn("ont divergé", vu["note"])
-        self.assertIn("dépassée depuis", vu["prep"])
+        self.assertIn("La branche principale a avancé depuis : elle est à refaire.", vu["prep"])
+
+    def test_une_livraison_se_suit_composant_par_composant(self):
+        vu = self.jouer("suivi")
+        self.assertEqual((vu["chip"], vu["passees"], vu["injecte"]), (["Livraison · en partie livrée"], 1, False))
+        partielle, retenue, retour = vu["ops"]
+        for mot in ("En partie livrée", "#12 et des commits sans PR", "accord : propriétaire", "site 1.5.0 réussie", "api échouée, production intacte", "<b>port</b> occupé"):
+            self.assertIn(mot, partielle)
+        self.assertIn("Sa tâche reste ouverte : 1 commit pas sur main.", retenue)
+        self.assertIn("accord non noté", retour)
+        self.assertIn("1.4.2 tourne de nouveau", retour)
+        self.assertEqual(vu["boutons"], ["Voir la tâche", "Voir la tâche"])
+
+    def test_l_accord_se_donne_sur_la_page_apres_avoir_relu_les_controles(self):
+        vu = self.jouer("accord")
+        self.assertEqual(vu["entree"], ["Livraison ton accord", "Livraison, attend ton accord"])
+        self.assertEqual(vu["op"][1], ["Mettre en production"])
+        self.assertEqual(vu["relu"], ["Mettre en production ?", ["testsRéussi", "tailleÉchoué, +12 %"], "1 contrôle en échec.", ["Retour", "Donner mon accord et mettre en production"]])
+        self.assertEqual((vu["envoi"][1], vu["apres"]), ({"id": "x-1", "maj": 900, "t": 1000, "accord": True}, ["En cours", []]))
+
+    def test_deux_dires_qui_se_contredisent_ne_donnent_aucune_liste(self):
+        vu = self.jouer("doute")
+        self.assertEqual((vu["production"], vu["injecte"]), (["site · contenu inconnu"], False))
+        self.assertIn("ne se lit pas", vu["alertes"][0])
+        self.assertIn("site, le projet dit 1.4 aaaaaaa, le registre d'Atboard dit 1.5", vu["alertes"][1])
+
+    def test_les_composants_a_atteindre_se_choisissent(self):
+        vu = self.jouer("composants")  # seul « site » manque des éléments : l'autre les a déjà
+        self.assertEqual((vu["sur"], vu["aucun"], vu["envoi"]), ([["site", True], ["api", False]], True, ["site"]))
 
     def test_une_suite_qui_ne_part_pas_se_retente(self):
         self.assertEqual(self.jouer("echec"), {"dit": "La tâche n'est pas partie : plein", "pied": ["Réessayer"]})

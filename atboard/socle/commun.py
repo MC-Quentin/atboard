@@ -102,18 +102,18 @@ def lire_json(path, genre=dict):
     return data if isinstance(data, genre) else genre()
 
 
-def ecrire_json(path, data, indent=1):
-    ecrire(path, json.dumps(data, ensure_ascii=False, indent=indent))
+def ecrire_json(path, data, indent=1, mode=0o644):
+    ecrire(path, json.dumps(data, ensure_ascii=False, indent=indent), mode)
 
 
-def ecrire(path, texte):
-    """Remplace un état d'un seul geste : un lecteur voit l'ancien ou le nouveau, jamais une moitié. Lisible de tous."""
+def ecrire(path, texte, mode=0o644):
+    """Remplace un état d'un seul geste : un lecteur voit l'ancien ou le nouveau, jamais une moitié. Lisible de tous, sauf autre `mode`."""
     os.makedirs(os.path.dirname(path), mode=0o755, exist_ok=True)
     tmp = f"{path}.{os.getpid()}.tmp"
     try:
-        with open(tmp, "w", encoding="utf-8") as f:
+        with open(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, mode), "w", encoding="utf-8") as f:
             f.write(texte)
-        os.chmod(tmp, 0o644)
+        os.chmod(tmp, mode)
         os.replace(tmp, path)
     finally:
         with contextlib.suppress(FileNotFoundError):

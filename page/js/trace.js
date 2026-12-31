@@ -119,7 +119,7 @@ export function computeLayout(plie) {
 function computeTraits() {
   const traits = new Map(), seen = new Set();
   const at = (sha) => { if (!traits.has(sha)) traits.set(sha, { prod: [], versions: [] }); return traits.get(sha); };
-  for (const x of [...(D.livraisons || [])].sort((a, b) => b.date - a.date)) {
+  for (const x of [...(D.livraisons || [])].sort((a, b) => !!b.retenue - !!a.retenue || b.date - a.date)) { // `retenue` : le projet et le registre d'Atboard, croisés
     at(x.sha).prod.push({ texte: `${x.composant} ${x.version}`, date: x.date, service: !seen.has(x.composant) });
     seen.add(x.composant);
   }

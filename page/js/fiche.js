@@ -5,6 +5,7 @@ import { $, esc, num, unfail } from './base.js';
 import { aFaire, apercuConseille, attentesDe, branchByName, canWrite, convOf, endormable, essayable, etatApercu, mergeable, openOf, pointsOf, posable, proprio, provisoires, sessionLive, terminable, urlOf, warmChip } from './branches.js';
 import { agentChip, branchChips, ficheMeta } from './cartes.js';
 import { consoHtml } from './conso.js';
+import { contexteHtml, finieButton, montrerContexte } from './contexte.js';
 import { convTimer, loadConv, renderConv } from './conversation.js';
 import { D } from './etat.js';
 import { ICON } from './icones.js';
@@ -119,6 +120,7 @@ export async function openCommit(i) {
   if (merged) tags.push(`<span class="chip">PR #${num(merged.numero)} · +${num(merged.ajouts)} −${num(merged.retraits)} · ${plural(num(merged.fichiers), 'fichier')}</span>`);
   const acts = [voirButton(c.s)];
   if (c.c) acts.push(extLink(c.c, 'Conversation', ICON.chat));
+  acts.push(finieButton(num((q || merged || {}).numero), c.s));
   const n = num((merged || old || {}).numero), open = branchByName(r.owner);
   if (n || (open && open.pr)) acts.push(`<button class="btn sec" data-mise="pr:${n || num(open.pr.numero)}">${ICON.graphe}Commits de #${n || num(open.pr.numero)}</button>`);
   if (merged || old) acts.push(extLink((merged || old).url, 'PR'));
@@ -190,7 +192,7 @@ export function refreshFiche() {
   if (la && la.nom !== F.nom) { renommer(F.nom, la.nom); F.nom = la.nom; }
   const b = branchByName(F.nom);
   if (!b) return closeSheet();
-  if (F.sig === ficheSig(b)) return;
+  if (F.sig === ficheSig(b) || $('.recrire')?.contains(document.activeElement)) return; // il écrit dans la fiche de contexte : plus tard
   const top = $('#sheet-body').scrollTop, typing = document.activeElement === $('#c-msg'), caret = typing && $('#c-msg').selectionStart;
   const pts = pointsOf(b), garde = (set, ids) => { for (const id of set) if (!ids.has(id)) set.delete(id); };
   garde(F.cites, new Set(pts.map((x) => x.id)));
@@ -217,6 +219,7 @@ function renderDetails(b) {
   $('#sheet-body').innerHTML = (descOf(b) ? `<div class="msg" style="margin-top:10px">${esc(descOf(b))}</div>` : '') + `<div class="actions">${acts.join('')}</div>` +
     consoHtml(b.tache && b.tache.jetons) + seuilFiche(b) +
     (p && p.relecture && p.relecture.resume ? `<div class="msg">${esc(unwrap(p.relecture.resume))}</div>` : '') +
-    `<div class="fullsha">${p && p.ajouts != null ? `+${num(p.ajouts)} −${num(p.retraits)} · ${plural(num(p.fichiers), 'fichier')} · ` : ''}${num(b.retard) ? `${plural(num(b.retard), 'commit')} de retard sur ${BRANCHE} · ` : ''}${esc(b.nom)} · ${esc(b.tete)}</div>`;
+    `<div class="fullsha">${p && p.ajouts != null ? `+${num(p.ajouts)} −${num(p.retraits)} · ${plural(num(p.fichiers), 'fichier')} · ` : ''}${num(b.retard) ? `${plural(num(b.retard), 'commit')} de retard sur ${BRANCHE} · ` : ''}${esc(b.nom)} · ${esc(b.tete)}</div>` + contexteHtml(b);
   $('#sheet-foot').innerHTML = '';
+  montrerContexte();
 }

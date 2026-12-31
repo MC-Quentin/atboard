@@ -23,9 +23,20 @@
 .part .chip{margin-top:4px}
 .alerte{margin:12px 0 0;padding:10px 13px;border-radius:12px;font-size:14px;line-height:1.4;background:color-mix(in srgb,var(--wait) 14%,var(--surface));overflow-wrap:anywhere}
 .alerte.ko{background:color-mix(in srgb,var(--ko) 13%,var(--surface))}
-.prep{display:grid;justify-items:start;gap:3px;margin:12px 0 0;padding:12px 14px;border-radius:14px;box-shadow:inset 0 0 0 1px var(--line);font-size:14px}
-.prep small,.bloque small{color:var(--muted);font-size:13px}
-.prep .btn{margin-top:6px}
+.enprod .dot.doute{background:var(--wait)}
+#livrer b.wait{background:color-mix(in srgb,var(--wait) 24%,var(--surface));color:var(--text)}
+.op{display:grid;gap:4px;margin:12px 0 0;padding:12px 14px;border-radius:14px;box-shadow:inset 0 0 0 1px var(--line);font-size:14px;overflow-wrap:anywhere}
+.op small,.bloque small{color:var(--muted);font-size:13px}
+.op .haut{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:2px}
+.op .actions{margin-top:8px}
+.op small.ko,.controles .ko,.checks b.ko{color:color-mix(in srgb,var(--ko) 80%,var(--text))}
+.composants{margin:2px 0;padding:0;list-style:none}
+.composants li{--c:var(--grey);display:flex;gap:8px;padding:2px 0;line-height:1.35}
+.composants li.ok{--c:var(--ok)}.composants li.ko{--c:var(--ko)}.composants li.wait{--c:var(--wait)}.composants li.acc{--c:var(--accent)}
+.composants .dot{flex:none;width:8px;height:8px;margin-top:6px;border-radius:50%;background:var(--c)}
+.composants small{display:block}
+.controles{display:flex;flex-wrap:wrap;gap:2px 12px}
+#livraison .others{margin-top:12px}
 .bloque{display:grid;gap:3px;padding:2px 4px;font-size:15px}
 .bloque b{color:color-mix(in srgb,var(--ko) 80%,var(--text))}
 .sheet-foot .bloque .actions{margin-top:9px}

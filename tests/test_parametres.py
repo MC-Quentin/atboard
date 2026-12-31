@@ -500,8 +500,8 @@ class DansLaPage(unittest.TestCase):
         self.assertEqual(vu, {"raison": "Mise à jour ratée : la page ne répond pas ; l'ancienne version est toujours en service", "bouton": "Réessayer", "relue": 0})
 
     def test_seule_le_volet_dit_ce_qui_va_se_passer(self):
-        self.assertEqual(self.voir("seule"), ["Elle s'installe seule dans le quart d'heure", "Nouvel essai sans toi demain", "La page redémarre, puis se recharge sur cette version",
-                                              "Elle s'installera seule une fois les changements du projet installés", "Elle se prépare seule dans le quart d'heure"])  # fmt: skip
+        self.assertEqual(self.voir("seule"), ["Elle s'installe seule d'ici quelques minutes", "Nouvel essai sans toi demain", "La page redémarre, puis se recharge sur cette version",
+                                              "Elle s'installera seule une fois les changements du projet installés", "Elle se prépare seule d'ici quelques minutes"])  # fmt: skip
 
     def test_ailleurs_que_sur_la_page_installee_rien_ne_se_met_a_jour(self):
         self.assertEqual(self.voir("fixee"), {"note": "La version est fixée par le dépôt du projet : c'est là qu'elle se change.", "boutons": [], "services": 2})
@@ -533,7 +533,7 @@ class DansLaPage(unittest.TestCase):
     def test_une_tache_se_confie_a_chaque_compte(self):
         vu = self.voir("tache")
         self.assertEqual(vu["comptes"], ["Sec · Second", "Pri · Principal", "GPT · ChatGPT", "Gem · Gemini"])  # sans celui dont le programme manque
-        self.assertEqual(vu["choisi"], ["Nouvelle conversation avec ChatGPT", ["GPT", "Modèle par défaut", "Réflexion"], ["Modèle par défaut", "GPT-6 Sol", "GPT-6 Luna"]])
+        self.assertEqual(vu["choisi"], ["Nouvelle conversation avec ChatGPT Voir ce qu'il saura", ["GPT", "Modèle par défaut", "Réflexion"], ["Modèle par défaut", "GPT-6 Sol", "GPT-6 Luna"]])
         self.assertEqual((vu["vide"], vu["envoi"]), (["Dis à ChatGPT quoi faire", 0], {"tache": "tri-colonnes", "message": "Finis les tests", "compte": "codex", "modele": "gpt-6-sol"}))
         self.assertEqual((vu["onglets"][3], vu["gemini"], vu["tache"]), (["gem", "Gem"], [False, "Réflexion"], {"consigne": "Corrige la page des réglages", "compte": "gem", "effort": "high"}))
 

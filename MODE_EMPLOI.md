@@ -260,9 +260,35 @@ atboard endormir tri-de-la-liste --oui   # même si un programme qu'il a lancé 
 ## Changer de compte en cours de route
 
 Sous la saisie d'une tâche, la première liste est son compte. En choisir un autre, puis écrire : il prend la suite, dans le
-même worktree et sur la même branche. C'est une conversation neuve : l'outil lui donne la consigne de départ, les derniers
-échanges et ton message ; l'ancienne reste dans son journal. Revenir au premier compte en commence une neuve aussi : son
-ancien fil ignore ce qui s'est fait depuis. L'agent d'avant doit avoir fini son tour, ou être arrêté.
+même worktree et sur la même branche. C'est une conversation neuve : l'outil lui donne la fiche de contexte de la tâche, l'état de Git, la
+consigne de départ, ce que tu as répondu aux questions, les derniers échanges, puis ton message. « Voir ce qu'il saura », au-dessus de la
+saisie, te montre ce texte mot pour mot avant l'envoi. Revenir au premier compte en commence une neuve aussi : son ancien fil ignore ce qui
+s'est fait depuis. L'agent d'avant doit avoir fini son tour, ou être arrêté.
+
+Pour toi, la conversation reste un seul fil : un trait dit quel agent prend la suite, et « Plus ancien » remonte jusqu'au début.
+
+### La fiche de contexte
+
+Une décision prise il y a trente messages ne tient pas dans les derniers échanges. Chaque tâche a donc une fiche, au bas de « Détails » :
+objectif, décisions, contraintes, problèmes rencontrés, contrôles faits, reste à vérifier, questions en attente, références. L'agent y
+note une phrase au passage ; aucun autre agent n'est payé pour la rédiger. Touche un point pour le récrire, le retirer ou dire que tu l'as
+vérifié ; « Ajouter » en pose un. L'agent apprend tes changements la prochaine fois qu'il note quelque chose : si c'est pressé, écris-lui.
+
+Un contrôle dit toujours d'où il vient :
+
+- **Déclaré, pas vérifié** : l'agent le dit, personne ne l'a contrôlé ;
+- **Test réussi** ou **en échec**, à tel commit : l'outil a lancé ce test lui-même et vu son résultat. Si le code a changé depuis, il le dit ;
+- **Constaté par Atboard** : la CI de la PR, une relecture, ta validation ou ta fusion ;
+- **Vérifié par le propriétaire** : tu l'as dit dans la page.
+
+```bash
+atboard noter                                          # dans le worktree : la fiche entière
+atboard noter decision "On garde SQLite" reste "Essayer sur un vieux téléphone"
+atboard noter --regler R1                              # ce point n'a plus cours
+atboard noter --test npm test                          # lance le test, et note son résultat
+```
+
+Une fiche vide ne gêne rien : la passation donne alors l'état de Git et les échanges.
 
 ## Avec un autre agent que Claude Code
 
@@ -411,8 +437,9 @@ aussitôt après une fusion faite depuis la page.
 
 ### Livrer : choisir ce qui part en production
 
-Si un module de ton projet dit ses livraisons, l'en-tête de l'historique a aussi un bouton « Livraison », avec le nombre d'éléments qui
-attendent. Il est à toi seul, et ouvre la même fenêtre que « Mise à jour ».
+Si un module de ton projet dit ses livraisons, ou si l'une d'elles a été notée dans Atboard, l'en-tête de l'historique a aussi un bouton
+« Livraison », avec le nombre d'éléments qui attendent, ou « ton accord » quand une mise en production l'attend. Il est à toi seul, et ouvre la
+même fenêtre que « Mise à jour ».
 
 1. **Choisis.** Une ligne par PR fusionnée et pas encore en production, une autre pour les commits de `main` sans PR. Tout est coché ;
    ce que tu décoches passe sous « Restera à livrer ». Les PR prêtes mais pas fusionnées sont à part : fusionne-les d'abord.
@@ -421,17 +448,27 @@ attendent. Il est à toi seul, et ouvre la même fenêtre que « Mise à jour »
 3. **Confirme.** Le récapitulatif redit ce qui part, ce qui reste et les risques élevés. « Préparer la mise à jour » ne met rien en
    production : l'outil pousse le commit exact (la tête de `main`, ou une branche `release/…`), puis une tâche d'agent, ou le module de
    ton projet, prépare le reste et te demande ton accord avant la bascule. Si le module bascule lui-même, le bouton dit « Mettre en
-   production ».
+   production ». Un projet à plusieurs composants te laisse choisir lesquels mettre à jour.
+4. **Donne ton accord.** Un agent te le demande dans sa conversation. Un module qui livre sans agent te le demande dans cette fenêtre :
+   « Mettre en production » montre d'abord les contrôles qu'il a faits.
+5. **Suis-la.** Chaque livraison a sa carte : en préparation, attend ton accord, en cours, réussie, échouée ou revenue en arrière, composant par
+   composant. Une moitié livrée se dit « En partie livrée ».
+
+Une fois la livraison réussie, sa tâche se range seule ; ses échanges se relisent dans « Tâches finies ». S'il y reste un travail qui serait perdu, ou qui n'est pas sur `main`, elle reste, et
+la carte dit pourquoi, avec le geste à faire : « Poser sur main », ou « Voir la tâche ».
 
 Un accord vaut un quart d'heure, et pour ce que tu as vu : si `main` ou la production ont bougé, la fenêtre se met à jour et te le
 redemande. Ce qui n'est pas parti reste dans la liste jusqu'à sa livraison.
 
-« Contenu inconnu » : la dernière livraison ne dit pas quel commit tourne vraiment. Seul tout `main` peut alors se préparer. De même si
+« Contenu inconnu » : la dernière livraison ne dit pas quel commit tourne vraiment, ou ton projet et Atboard ne disent pas la même chose ;
+la fenêtre dit alors qui dit quoi. Seul tout `main` peut alors se préparer. De même si
 la machine a un git d'avant 2.38, ou si les composants du projet ont divergé.
 
 ```bash
 atboard livraison                      # ce qui est en production, et ce qui reste à livrer
 atboard livraison verifier <commit>    # cette mise à jour préparée vaut-elle encore ?
+atboard livraison noter <commit> reussie --composant site --version 1.5.0    # ce qui tourne vraiment, gardé hors du dépôt
+atboard livraison liste                # les livraisons notées
 ```
 
 ## Demander une relecture
@@ -528,6 +565,21 @@ Un champ vide est éteint. La page dit d'où vient chaque valeur (réglée ici, 
 relevé passe toutes les deux minutes : un arrêt peut venir un peu après le seuil. S'il n'a pas pris, la carte le dit et il se retente
 au relevé suivant. Un agent qui attend une autorisation ou une réponse ne dépense rien : on n'y touche pas, il s'arrête ensuite.
 Les seuils ne s'appliquent pas à un modèle sans prix connu, et une session ouverte depuis l'app Claude n'est jamais arrêtée.
+
+## Lire la mémoire du projet
+
+Le livre, en haut de la page, ouvre les notes Markdown de ton projet, telles qu'elles sont sur la branche principale. Elles s'y lisent,
+rien ne s'y modifie.
+
+- **« Notes »** les range par dossier. La recherche regarde les titres, les descriptions et les contenus, sans tenir compte des accents ;
+  « Actives », « Terminées » et « Caduques » suivent la ligne `status` de l'en-tête. Une note sans en-tête se lit aussi.
+- **Une note ouverte** mène à celles qu'elle cite, dit lesquelles la citent, et donne ses derniers commits. « Retour » ramène d'où tu viens.
+- **« À vérifier »** réunit ce qui a peut-être vieilli : un chemin qui n'existe plus, un lien vers une note absente, une PR dite ouverte
+  alors qu'elle est fusionnée. C'est à toi de juger : rien n'est corrigé.
+- **« Tâches »** montre ce que la branche de chaque tâche ajoute, change ou retire. Toucher une note la compare à celle d'aujourd'hui.
+
+Les dossiers qui portent un nom habituel (`docs`, `memory`, `notes`, `wiki`, `adr`…) sont pris d'eux-mêmes. Pour en choisir d'autres :
+« Réglages », « Projets », « Mémoire », en bas.
 
 ## Mesurer ce que ton projet consomme
 
@@ -644,8 +696,8 @@ recharge d'elle-même ; ouverte sur un autre appareil, elle propose « Recharger
 nouvelle version ne démarre pas, l'ancienne reprend et le volet dit pourquoi. Chaque projet de la page a sa propre
 installation : chacun se met à jour depuis son volet.
 
-**Sans y penser.** `automatique = true` dans `[outil]` des réglages, puis une installation : chaque version publiée s'installe seule, dans le
-quart d'heure, et le volet le dit. C'est éteint par défaut, car le code d'une version s'exécute alors sur ta machine sans que tu l'aies
+**Sans y penser.** `automatique = true` dans `[outil]` des réglages, puis une installation : chaque version publiée s'installe seule, en une
+minute environ, et le volet le dit. C'est éteint par défaut, car le code d'une version s'exécute alors sur ta machine sans que tu l'aies
 choisi ([docs/reglages.md](docs/reglages.md#outil)). Un projet ajouté ensuite depuis la page a le même réglage.
 
 **Quand le dépôt de ton projet fixe la version** (`[outil] chemins`), rien ne se télécharge d'ici : c'est une PR de ce dépôt qui la change.
@@ -674,6 +726,13 @@ atboard menage          # à blanc : dit ce qui serait retiré, et pourquoi le r
 atboard menage --oui    # le fait
 atboard deps            # dans un worktree : refait sa préparation, après un changement de dépendances
 ```
+
+**Ce qui reste d'une tâche.** Son worktree parti, sa fiche et ses échanges restent sur la machine, tous agents confondus : « Tâches finies »,
+sous les tâches en cours, ou « Échanges » sur le commit de sa PR dans l'historique. Ce sont les paroles seules, jamais ce qu'un outil a rendu ;
+les images et les fichiers joints partent avec la tâche. Tout est dans `contextes/<tâche>/`, sous le dossier d'état
+(`/var/lib/atboard-taches/`), lisible du seul compte qui fait tourner Atboard. Une tâche garde 2 Mo d'échanges au plus, sa première demande
+et les plus récents ; toutes ensemble, 200 Mo : au-delà, ceux des plus vieilles tâches finies s'effacent, jamais leur fiche. Pour en oublier
+une, efface son dossier. Les tâches retirées avant cette version n'y sont pas.
 
 ## Ce que la machine porte à la fois
 

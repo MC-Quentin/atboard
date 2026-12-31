@@ -5,6 +5,7 @@ import os
 import re
 import subprocess
 import tempfile
+import threading
 import unittest
 from unittest import mock
 
@@ -12,7 +13,7 @@ from atboard.outil import installer as installateur
 from atboard.outil import miseajour, nouveaute
 from atboard.outil import version as version_projet
 from atboard.socle import commun, depot, gestes, reglages
-from atboard.versions import lancer, parametres, publication
+from atboard.versions import automatique, lancer, parametres, publication
 from installation import installer, machine
 from tests import lire
 from tests.test_installation import ecrit, git
@@ -23,8 +24,9 @@ A, B, C = "a" * 40, "b" * 40, "c" * 40
 class GitHub:
     """Ce que `gh api` rendrait d'un dépôt de l'outil, une fois passé par `--jq`."""
 
-    def __init__(self, etiquettes, sujets=(), pousse=True, controles=(("completed", "success"),), notes=()):
+    def __init__(self, etiquettes, sujets=(), pousse=True, controles=(("completed", "success"),), notes=(), passages=("completed",)):
         self.etiquettes, self.sujets, self.pousse, self.controles, self.notes, self.demandes = etiquettes, list(sujets), pousse, controles, notes, []
+        self.passages = passages
 
     def __call__(self, *args, **_):
         route = args[1].removeprefix("repos/exemple/atboard").partition("?")[0]
@@ -39,7 +41,9 @@ class GitHub:
             return None if self.notes is None else [{"nom": nom, "date": date, "notes": notes} for nom, date, notes in self.notes]
         if route.startswith("/compare/"):
             return {"nombre": len(self.sujets), "tete": C, "sujets": self.sujets}
-        return [{"status": s, "conclusion": c} for s, c in self.controles]
+        if route == "/actions/runs":
+            return None if self.passages is None else [{"status": s} for s in self.passages]
+        return [{"name": "Tests" if n == 0 else f"Autre {n}", "status": s, "conclusion": c} for n, (s, c) in enumerate(self.controles)]
 
 
 class Avec(unittest.TestCase):
@@ -57,7 +61,7 @@ class Avec(unittest.TestCase):
         self.tmp = os.path.realpath(tmp.name)
         self.remplacer(reglages, STATE=f"{self.tmp}/etat", MAIN=self.tmp, OUTIL_INSTALLE=None, OUTIL_DEPOT="")
         self.remplacer(nouveaute, posee=lambda: self.ICI, _vu={"cle": None, "a": 0.0, "dit": None})
-        self.remplacer(publication, _vu={"a": None, "dit": None})
+        self.remplacer(publication, _vu={"a": None, "dit": None}, _neuf={"commit": None, "a": 0.0})
         self.remplacer(commun, dire=lambda *_: None)
 
     def github(self, *args, **options):
@@ -131,6 +135,30 @@ class Voir(Avec):
         self.assertEqual([vus[n] for n in ("Page", "Suivi des PR", "Relevé des jetons", "Ménage", "Sessions de l'app Claude · Principal")], [("ok", 1797000000), ("ok", 1797000000), ("echec", None), ("absent", None), ("arrete", None)])
 
 
+class Change(Avec):
+    def test_les_etiquettes_se_demandent_sous_condition(self):
+        demandes, rendu = [], {}
+
+        def gh(cmd, **_):
+            demandes.append(cmd[4:])
+            if isinstance(rendu["dit"], Exception):
+                raise rendu["dit"]
+            return mock.Mock(returncode=rendu["code"], stdout=rendu["dit"])
+
+        self.remplacer(nouveaute, _marque={"ou": "", "etag": ""})
+        self.remplacer(nouveaute.subprocess, run=gh)
+        tete = "HTTP/2.0 200 OK\r\nAccess-Control-Expose-Headers: ETag, Link\r\nEtag: {}\r\n\r\n[]"
+        si = lambda etag: ["-H", f"If-None-Match: {etag}"]  # noqa: E731
+        for code, dit, attendu, condition in ((1, "", False, []), (0, tete.format('W/"un"'), True, []), (1, 'HTTP/2.0 304 Not Modified\r\nEtag: "un"\r\n', False, si('W/"un"')),
+                                              (0, subprocess.TimeoutExpired("gh", 40), False, si('W/"un"')), (0, tete.format('W/"deux"'), True, si('W/"un"')), (1, "", False, si('W/"deux"'))):  # fmt: skip
+            nouveaute._vu["cle"] = "gardée"
+            rendu.update(code=code, dit=dit)
+            self.assertEqual((nouveaute.a_change(), demandes[-1]), (attendu, condition), dit)
+            self.assertEqual(nouveaute._vu["cle"], None if attendu else "gardée")  # ce qu'on avait retenu ne vaut plus
+        self.remplacer(nouveaute, chez=lambda: "")
+        self.assertEqual((nouveaute.a_change(), len(demandes)), (False, 6))
+
+
 class Numero(unittest.TestCase):
     def test_git_dit_le_numero_et_ce_qui_s_y_est_ajoute(self):
         self.assertEqual([depot.numero(x) for x in ("v0.2.0\n", "v0.2.0-3-gabc1234", "v0.2.0-rc1", "", None)], ["0.2.0", "0.2.0+3", "", "", ""])
@@ -158,7 +186,7 @@ class MettreAJour(Avec):
         super().setUp()
         self.depot, self.journal, self.config = f"{self.tmp}/depot", f"{self.tmp}/journal", f"{self.tmp}/projet.toml"
         ecrit(self.config, "")
-        self.remplacer(reglages, CONFIG=self.config, INSTALLE=True, ESSAI=False)
+        self.remplacer(reglages, CONFIG=self.config, INSTALLE=True, ESSAI=False, VERROU_MISE_A_JOUR=f"{self.tmp}/machine.lock")
         git("init", "-q", "-b", "main", self.depot)
         self.un = self.version("0.1.0", "exit 0")
         self.deux = self.version("0.2.0", f'echo "$* $(git describe --tags) ${{ATBOARD_PAGE_ORIGINE-propre}}" >>{self.journal}; ls -d "$PWD" >>{self.journal}')
@@ -192,6 +220,15 @@ class MettreAJour(Avec):
         appel, dossier = lire(self.journal).splitlines()
         self.assertEqual((appel, os.path.exists(dossier)), (f"--config {self.config} v0.2.0 propre", False))  # le clone ne reste pas
         self.assertEqual((miseajour.GESTE.dernier()["etat"], miseajour.GESTE.dernier()["version"]), ("ok", "0.2.0"))
+
+    def test_deux_installations_d_une_machine_passent_l_une_apres_l_autre(self):
+        with commun.verrou(self.tmp, "machine.lock"):  # une autre s'installe
+            fil = threading.Thread(target=self.commande, args=("0.2.0",))
+            fil.start()
+            fil.join(0.3)
+            self.assertEqual((fil.is_alive(), miseajour.GESTE.en_cours(), os.path.exists(self.journal)), (True, True, False))
+        fil.join(30)
+        self.assertEqual((miseajour.GESTE.dernier()["etat"], os.path.exists(self.journal)), ("ok", True))
 
     def test_ce_qui_rate_dit_pourquoi_et_n_installe_rien(self):
         self.version("0.3.0", "echo '✗ claude manque'; echo '✗ 2 choses manquent (les « ✗ » plus haut) ; rien n’est changé.'; exit 1")
@@ -285,7 +322,7 @@ class Publier(Avec):
         super().setUp()
         self.lances, self.rendu = [], mock.Mock(returncode=0, stdout="", stderr="")
         self.remplacer(publication.subprocess, run=lambda cmd, **k: self.lances.append((cmd, k.get("input"))) or self.rendu)
-        self.remplacer(reglages, CONTROLE=(), DEPOT_GITHUB="exemple/atboard", PROJET="Mon projet")
+        self.remplacer(reglages, CONTROLE=(), DEPOT_GITHUB="exemple/atboard", PROJET="Mon projet", CI_REQUISE="Tests", CI_CONTROLES=("Tests",))
         self.remplacer(nouveaute, chez=lambda: "exemple/autre")
 
     def test_ce_qui_attend_et_les_trois_numeros(self):
@@ -299,13 +336,34 @@ class Publier(Avec):
         self.assertEqual((publication.constater()["tests"], publication.constater()["nombre"], len(gh.demandes)), ("en_cours", 2, 4))
         heure[0] += publication.TESTS + 1  # les tests de main tournent : on y revient vite
         gh.controles = [("completed", "success")]
-        self.assertEqual((publication.constater()["tests"], len(gh.demandes)), ("verts", 8))
+        self.assertEqual((publication.constater()["tests"], len(gh.demandes)), ("verts", 9))
         heure[0] += publication.TESTS + 1
         publication.constater()
-        self.assertEqual(len(gh.demandes), 8)
+        self.assertEqual(len(gh.demandes), 9)
         gh.sujets.append("Trois (#3)")
         publication.oublier()  # une fusion, faite de cette page
         self.assertEqual(publication.constater()["nombre"], 3)
+
+    def test_un_passage_evite_est_vert_un_passage_pas_commence_est_en_cours(self):
+        reussi, saute = ("completed", "success"), ("completed", "skipped")
+        for controles, passages, dit in (([reussi, saute, saute], ["completed"], "verts"),  # la CI n'a pas rejoué ce qu'elle venait de vérifier
+                                         ([], ["queued"], "en_cours"), ([reussi, reussi], ["completed", "in_progress"], "en_cours"),  # rien n'est né, ou entre deux travaux
+                                         ([reussi, ("completed", "cancelled")], ["completed"], "echec"), ([reussi], None, "verts")):  # fmt: skip
+            self.github({}, controles=controles, passages=passages)
+            self.assertEqual(publication._tests("exemple/atboard", C), dit, (controles, passages))
+
+    def test_le_controle_attendu_a_un_moment_pour_naitre(self):
+        heure = [1000.0]
+        self.remplacer(publication.time, monotonic=lambda: heure[0])
+        self.github({}, controles=[], passages=[])
+        dit = lambda commit=C: publication._tests("exemple/atboard", commit)  # noqa: E731
+        self.assertEqual(dit(), "en_cours")
+        heure[0] += publication.NAITRE - 1
+        self.assertEqual(dit(), "en_cours")
+        heure[0] += 1
+        self.assertEqual((dit(), dit(B)), ("verts", "en_cours"))  # une CI qui ne passe pas sur main ne retient rien pour toujours ; un autre commit repart de zéro
+        with mock.patch.object(reglages, "CI_REQUISE", ""), mock.patch.object(reglages, "CI_CONTROLES", ()):
+            self.assertEqual(dit(A), "verts")  # un projet sans CI n'attend rien
 
     def test_sans_version_ni_droit_de_pousser_la_page_n_en_dit_rien(self):
         self.github({}, self.SUJETS)  # un projet qui ne publie pas de versions
@@ -326,6 +384,17 @@ class Publier(Avec):
         self.assertEqual(publication.publier({"niveau": "classique", "version": "0.2.0", "commit": C}), ("0.2.0", None))
         self.assertEqual(self.lances, [(["gh", "release", "create", "v0.2.0", "--repo=exemple/atboard", f"--target={C}", "--title=Mon projet 0.2.0", "--notes-file=-"], "- Deux `x` (#2)\n- Un (#1)\n")])
         self.assertIsNone(nouveaute._vu["cle"])  # sa propre page la propose tout de suite
+
+    def test_la_version_de_l_outil_publiee_d_ici_s_y_installe_sans_attendre(self):
+        self.github({"v0.1.0": A}, self.SUJETS)
+        bonne = {"niveau": "classique", "version": "0.2.0", "commit": C}
+        with mock.patch.object(automatique, "reveiller") as reveiller:
+            publication.publier(bonne)  # celle d'un autre projet
+            self.remplacer(nouveaute, chez=lambda: "Exemple/Atboard")
+            publication.publier({**bonne, "commit": B})  # refusée
+            reveiller.assert_not_called()
+            publication.publier(bonne)
+            reveiller.assert_called_once_with()
 
     def test_ce_qui_se_refuse_ne_publie_rien(self):
         bonne = {"niveau": "classique", "version": "0.2.0", "commit": C}

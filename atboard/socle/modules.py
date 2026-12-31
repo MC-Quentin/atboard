@@ -33,10 +33,13 @@ démarrage de chaque programme de l'outil, il a une fonction `brancher()` qui d�
                                                 fonction qui en prépare un, preparer(sha, adresse), et celle, facultative, qui range
                                                 après qu'il s'est éteint, ranger(sha) (apercu/ouverts.py). `atboard apercu` est alors
                                                 une commande de l'outil
-    modules.livraison("mon_module.livrer:preparer", bascule=False)
-                                                le projet prend la suite d'une mise à jour préparée : preparer(livraison) reçoit le commit
-                                                exact, ce qui part et ce qui reste (versions/livrer.py). `bascule` : elle met elle-même en
-                                                production, et le bouton de la page le dit
+    modules.livraison("mon_module.livrer:preparer", basculer="mon_module.livrer:basculer", bascule=False)
+                                                le projet prend la suite d'une mise à jour préparée, sans aucun agent : preparer(livraison)
+                                                reçoit le commit exact, ses composants, ce qui part et ce qui reste (versions/livrer.py).
+                                                `basculer`, facultative : la page propose « Mettre en production » quand le module a noté qu'il
+                                                est prêt, et l'appelle, avec l'accord du propriétaire. `bascule` : `preparer` met elle-même en
+                                                production, et le bouton de la page le dit. Le module rend compte par
+                                                livraison.registre.noter : prêt, en cours, réussie, échouée, revenue en arrière
     modules.lab("cible", "atelier", genre="processus", motif="atelier")
                                                 ce que le Lab mesure en plus, s'il est allumé : une « cible », un « scenario », un « budget »,
                                                 une « mesure » (docs/lab.md, lab/cibles.py). Éteint, rien n'en est lu
@@ -94,14 +97,20 @@ def plusieurs_apercus():
     return _apercus[0] if _apercus else None
 
 
-def livraison(preparer, bascule=False):
-    _livraison[:] = [(preparer, bascule is True)]
+def livraison(preparer, bascule=False, basculer=""):
+    _livraison[:] = [(preparer, bascule is True, "" if bascule is True else basculer)]
 
 
 def livreur():
     """(« module:fonction », bascule) du module qui prend la suite d'une mise à jour préparée, ou None."""
     charger()
-    return _livraison[0] if _livraison else None
+    return _livraison[0][:2] if _livraison else None
+
+
+def basculeur():
+    """« module:fonction » de celle qui met en production, une fois l'accord donné sur la page ; vide : aucune."""
+    charger()
+    return _livraison[0][2] if _livraison else ""
 
 
 def lab(sorte, nom, valeur=None, /, **dit):

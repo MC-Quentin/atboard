@@ -5,7 +5,7 @@ import os
 import re
 import time
 
-from atboard.conversations import attentes, contenu, fil, presentation, sous_agents, transcription
+from atboard.conversations import attentes, contenu, copie, fil, presentation, sous_agents, transcription
 from atboard.socle import cache, commun, comptes, reglages, systeme
 
 PLAFOND_RESUME = 16 << 20
@@ -210,7 +210,10 @@ def _lire(fichier, taille, vivante, limite, laterale=False):
 
 
 def lire(chemin, vivante, limite=80):
-    """resume(), les derniers messages, et ce qui travaille en ce moment : l'action en cours, les sous-agents, les commandes de fond."""
+    """resume(), les derniers messages, et ce qui travaille en ce moment : l'action en cours, les sous-agents, les commandes de fond.
+
+    Une conversation par agent, un seul fil pour la tâche : celle d'ici se lit dans son journal ; ce qui la précède, dit par un autre
+    agent, vient de la copie (copie.py). `compte`, sur chaque message : qui la portait."""
     trouve = transcription.journal(chemin)
     if not trouve:
         return None
@@ -220,6 +223,10 @@ def lire(chemin, vivante, limite=80):
         faits, vu = _lire(fichier, taille, vivante, limite)
     except OSError:
         return None
+    vu["messages"] = [{**m, "compte": compte} for m in vu["messages"]]
+    if not vu["tronque"] and len(vu["messages"]) < limite:
+        avant, vu["tronque"] = copie.precedents(chemin, fichier, vu["messages"], limite - len(vu["messages"]))
+        vu["messages"] = avant + vu["messages"]
     s, depuis = _etat(faits), _depart(chemin, vivante)
     dit = _dit(chemin, compte, debut, mtime, s, vivante, fichier, True)
     fonds = [{"nom": nom, "t": int(t)} for t, nom in s["fonds"] if depuis is not None and t >= depuis and systeme.statut_session(chemin) != "repos"]

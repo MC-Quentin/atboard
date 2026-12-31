@@ -1,5 +1,5 @@
-// Le Markdown des messages : tout est échappé d'abord, seules quelques formes deviennent des balises. Aucune balise du message
-// n'est jamais interprétée ; un lien ne mène qu'à une adresse http(s).
+// Le Markdown des messages et des notes : tout est échappé d'abord, seules quelques formes deviennent des balises. Aucune balise du texte
+// n'est jamais interprétée ; un lien ne mène qu'à une adresse http(s), ou, dans une note, là où dit `relier` (memoire.js).
 import { esc } from './base.js';
 
 // Les accents d'un texte DÉJÀ échappé : gras, barré, italique. Chaque forme se ferme avant celle qui la contient (jamais de
@@ -41,10 +41,26 @@ function accents(t, dans = []) { // dans : les signes déjà ouverts autour ; au
 // Une adresse s'arrête avant ce qui la ferme dans une phrase : une parenthèse, un guillemet ou un chevron (échappés : tout `&`
 // qui n'est pas `&amp;`, pris d'un bloc), une ponctuation finale. Un libellé a une longueur bornée : une ligne de crochets
 // jamais fermés se lit d'un trait.
-const LIEN = /\[([^\]\n]{1,300})\]\((https?:\/\/[^\s)]+)\)|(https?:\/\/(?:&amp;|[^\s&<)])*(?:&amp;|[^\s&<).,;:!?]))/g;
+const LIEN = /\[([^\]\n\0]{1,300})\]\((https?:\/\/[^\s)\0]+)\)|(https?:\/\/(?:&amp;|[^\s&<)\0])*(?:&amp;|[^\s&<).,;:!?\0]))/g; // `\0` : un lien de note déjà mis de côté, jamais dans une adresse
+
+// Ce qu'une note relie en plus : `[[note]]`, `[[note|texte]]`, `[texte](chemin relatif)`. Les mêmes formes qu'atboard/memoire/notes.py ; un
+// crochet ouvrant arrête le libellé. `relier(cible, libellé en HTML)`, posé par `md` le temps d'une note, rend le HTML du lien, ou rien.
+const RELIE = /`[^`\n]+`|\[\[([^[\]|\n]{1,200})(?:\|([^[\]\n]{1,200}))?\]\]|!?\[([^[\]\n]{1,300})\]\(([^\s()<>]{1,600})(?:\s+"[^"\n]{0,200}")?\)/g;
+let relier = null;
+const sansLien = (t) => t.split(/(`[^`\n]+`)/).map((part) => (/^`[^`\n]+`$/.test(part) ? `<code>${esc(part.slice(1, -1))}</code>` : accents(esc(part)))).join('');
+
+function inline(t) {
+  if (!relier) return ligne(t);
+  const relies = []; // mis de côté comme les autres liens : `\0` ne peut pas venir du texte
+  const reste = t.replace(RELIE, (tout, note, dite, texte, cible) => {
+    const h = note ? relier(`[[${note.trim()}]]`, sansLien(dite || note)) : cible && relier(cible, sansLien(texte));
+    return h ? `\0r${relies.push(h) - 1}\0` : tout;
+  });
+  return ligne(reste).replace(/\0r(\d+)\0/g, (_, n) => relies[n]);
+}
 
 // Une ligne : le code tel quel ; ailleurs, les liens d'abord (mis de côté : une adresse garde ses `_` et ses `*`), puis les accents.
-function inline(t) {
+function ligne(t) {
   return String(t).split(/(`[^`\n]+`)/).map((part) => {
     if (/^`[^`\n]+`$/.test(part)) return `<code>${esc(part.slice(1, -1))}</code>`;
     const liens = [];
@@ -71,11 +87,19 @@ function liste(items) {
 const ELEMENT = /^([-*•]|\d{1,9}[.)])\s+(.*)$/; // un numéro d'élément, pas un nombre sans fin (il devient l'attribut `start`)
 const retrait = (ligne) => /^\s*/.exec(ligne)[0].replace(/\t/g, '    ').length;
 
-export function md(src) {
+// Dans un message, chaque retour à la ligne compte. Une note est écrite en lignes coupées : elles se suivent, sauf après deux espaces ou « \ ».
+const suivre = (lignes) => (relier ? lignes.join(' ').split(/\\?\n ?/).filter(Boolean) : lignes).map(inline).join('<br>');
+
+export function md(src, relie = null) {
+  relier = relie;
+  try { return rendre(src); } finally { relier = null; }
+}
+
+function rendre(src) {
   const out = [], lines = String(src || '').replace(/[\r\0]/g, '').split('\n');
   let para = [];
   pas = 200000 + 100 * String(src || '').length;
-  const flush = () => { if (para.length) out.push(`<p>${para.map(inline).join('<br>')}</p>`); para = []; };
+  const flush = () => { if (para.length) out.push(`<p>${suivre(para)}</p>`); para = []; };
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i], t = line.trim();
     if (/^```/.test(t)) {
@@ -106,9 +130,9 @@ export function md(src) {
       flush();
       for (; i < lines.length && /^>/.test(lines[i].trim()); i++) q.push(lines[i].trim().replace(/^>\s?/, ''));
       i--;
-      out.push(`<blockquote>${q.map(inline).join('<br>')}</blockquote>`);
+      out.push(`<blockquote>${suivre(q)}</blockquote>`);
     } else if (!t) flush();
-    else para.push(t);
+    else para.push(relier && /(?: {2}|\\)$/.test(line) ? `${t}\n` : t);
   }
   flush();
   return out.join('');

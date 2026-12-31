@@ -1,12 +1,14 @@
-// La conversation d'une tâche : la relire, la montrer.
+// La conversation d'une tâche : la relire, la montrer. Un seul fil, quel que soit l'agent qui la portait.
 import { enCoursHtml, faitesHtml, lireSousAgent, signature, suivreFaites, teteSousHtml } from './activite.js';
 import { $, esc } from './base.js';
 import { branchByName, convOf } from './branches.js';
 import { brouillonsHtml } from './brouillons.js';
+import { avantHtml, remonter } from './contexte.js';
 import { F, refreshFiche } from './fiche.js';
 import { lotsOf } from './images.js';
 import { adresse, piecesHtml } from './jointes.js';
 import { md } from './markdown.js';
+import { NOMS } from './reglages.js';
 import { api, showState } from './reseau.js';
 import { renderComposer } from './saisie.js';
 import { constater, departDe, occupation } from './taches.js';
@@ -28,6 +30,10 @@ export async function loadConv() {
   const depart = departDe(b);
   if (depart && constater(depart, r)) return; // il a manqué : la fiche montre déjà la suite
   if (r && r.ok) {
+    if (f.remonte && f.conv) { // il a remonté plus haut que ce que rend le service : ce qui précède reste en place
+      const neufs = r.body.messages, la = new Set(neufs.map((m) => m.id));
+      Object.assign(r.body, { messages: [...f.conv.messages.filter((m) => !la.has(m.id) && neufs.length && m.t <= neufs[0].t), ...neufs], tronque: f.conv.tronque });
+    }
     f.conv = r.body;
     if (convOf(b) && !depart) { // plus fraîche que les données du projet : l'en-tête dit la même chose que la conversation
       const { etat, detail, question, attentes, nb_sous_agents } = r.body;
@@ -55,7 +61,33 @@ export async function loadConv() {
   suivreFaites();
   again(f.envoi || (f.conv && (['travaille', 'demarre'].includes(f.conv.etat) || (f.conv.attentes || []).length || f.conv.nb_sous_agents)) ? 3000 : 12000);
 }
+
+export async function plusAncien(btn) {
+  const f = F, b = f && branchByName(f.nom), lu = f.conv && await remonter(btn, b.tache.nom, f.conv.messages), box = $('#sheet-body');
+  if (!lu || F !== f || f.onglet !== 'conversation' || f.sous) return;
+  const bas = box.scrollHeight - box.scrollTop;
+  Object.assign(f.conv, lu);
+  f.remonte = true;
+  renderConv();
+  box.scrollTop = box.scrollHeight - bas; // ce qu'il lisait ne bouge pas
+}
 const norm = (t) => String(t || '').replace(/\s+/g, ' ').trim().slice(0, 200);
+
+const vuesHtml = (cle, adresses, grandes) => (adresses.length ? `<div class="vues">${adresses.map((a, k) => `<button class="vue${grandes.has(`${cle}:${k}`) ? ' grande' : ''}" data-agrandir="${esc(cle)}:${k}" aria-label="Agrandir l'image"><img src="${esc(a)}" alt="" loading="lazy"></button>`).join('')}</div>` : '');
+
+// Un message, après son heure et, si un autre agent a pris la suite depuis celui d'`avant`, le repère qui le dit. `faites` : ce que l'agent a
+// fait juste avant ; `tache` : elle garde encore ses fichiers joints ; `replie` : trop long, il ne montre que son début.
+export function messageHtml(m, avant, { faites = '', tache = '', replie = false, grandes = new Set() } = {}) {
+  let h = '';
+  if (m.t - (avant ? avant.t : 0) > 1800) h += `<div class="when">${dayKey(m.t) === dayKey(Date.now() / 1000) ? hhmm(m.t) : `${esc(dayMonth(m.t))} ${hhmm(m.t)}`}</div>`;
+  if (avant && avant.compte && m.compte && m.compte !== avant.compte) h += `<div class="note passe">${esc(NOMS[m.compte] || 'Un autre agent')} prend la suite</div>`;
+  h += faites;
+  if (m.reponses) return h + `<div class="bulle moi reponse">${m.reponses.map(([q, r]) => `<div><small>${esc(q)}</small>${r ? `<p>${esc(r)}</p>` : ''}</div>`).join('')}</div>`;
+  if (m.qui === 'note') return h + `<div class="note">${esc(m.texte)}</div>`;
+  const images = tache ? m.images || [] : [], fichiers = m.fichiers || [];
+  if (!m.texte && !images.length && !fichiers.length) return h;
+  return h + `<div class="bulle ${['moi', 'consigne'].includes(m.qui) ? m.qui : 'agent'}${replie ? ' repli' : ''}">${vuesHtml(m.id, images.map((n) => adresse(tache, n)), grandes)}${piecesHtml(fichiers, tache)}${m.texte ? `<div class="md">${md(m.texte)}</div>` : ''}${replie ? `<button class="suite" data-suite="${esc(m.id)}">Tout afficher</button>` : ''}</div>`;
+}
 
 export function renderConv() {
   if (!F || F.onglet !== 'conversation') return; // une réponse du service arrivée après un changement d'onglet
@@ -64,29 +96,21 @@ export function renderConv() {
   const msgs = c.messages || [], last = msgs[msgs.length - 1];
   const lots = F.sous ? [] : lotsOf(b).filter((x) => !msgs.length || x.t >= msgs[0].t);
   const neuve = c.etat === 'neuve' && !F.envoi ? brouillonsHtml() + occupation() : ''; // rien d'envoyé encore : les autres brouillons
-  const vu = [neuve, lots.map((x) => x.html).join(), msgs.length, last && last.id, last && last.texte.length, last && last.actions, c.etat, c.etape, c.etat === 'demarre' && rel(c.t), signature(c), F.envoi && F.envoi.t, F.deplie && F.deplie.size].join(':');
-  const vues = (cle, adresses) => (adresses.length ? `<div class="vues">${adresses.map((a, k) => `<button class="vue${F.grandes.has(`${cle}:${k}`) ? ' grande' : ''}" data-agrandir="${esc(cle)}:${k}" aria-label="Agrandir l'image"><img src="${esc(a)}" alt="" loading="lazy"></button>`).join('')}</div>` : '');
+  const vu = [neuve, !F.sous && c.tronque, lots.map((x) => x.html).join(), msgs.length, last && last.id, last && last.texte.length, last && last.actions, c.etat, c.etape, c.etat === 'demarre' && rel(c.t), signature(c), F.envoi && F.envoi.t, F.deplie && F.deplie.size].join(':');
   if (vu === F.vu) return;
   const first = !F.vu, bottom = first || box.scrollHeight - box.scrollTop - box.clientHeight < 90, top = box.scrollTop;
   F.vu = vu;
   F.deplie = F.deplie || new Set();
-  let h = '', prev = 0;
+  let h = F.sous || !msgs.length ? '' : avantHtml(c.tronque);
   const captures = (avant) => { while (lots.length && lots[0].t < avant) { const x = lots.shift(); h += `<div class="vignettes ${x.moi ? 'moi' : ''}">${x.html}</div>`; } };
   msgs.forEach((m, k) => {
     captures(m.t);
-    if (m.t - prev > 1800) h += `<div class="when">${dayKey(m.t) === dayKey(Date.now() / 1000) ? hhmm(m.t) : `${esc(dayMonth(m.t))} ${hhmm(m.t)}`}</div>`;
-    prev = m.t;
-    h += faitesHtml(m.actions, m.id);
-    if (m.reponses) { h += `<div class="bulle moi reponse">${m.reponses.map(([q, r]) => `<div><small>${esc(q)}</small>${r ? `<p>${esc(r)}</p>` : ''}</div>`).join('')}</div>`; return; }
-    if (m.qui === 'note') { h += `<div class="note">${esc(m.texte)}</div>`; return; }
-    const images = c.tache ? m.images || [] : [], fichiers = m.fichiers || [];
-    if (!m.texte && !images.length && !fichiers.length) return;
-    const fold = k < msgs.length - 1 && m.texte.length > 700 && !F.deplie.has(m.id); // le dernier message reste entier
-    h += `<div class="bulle ${['moi', 'consigne'].includes(m.qui) ? m.qui : 'agent'}${fold ? ' repli' : ''}">${vues(m.id, images.map((n) => adresse(c.tache, n)))}${piecesHtml(fichiers, c.tache)}${m.texte ? `<div class="md">${md(m.texte)}</div>` : ''}${fold ? `<button class="suite" data-suite="${esc(m.id)}">Tout afficher</button>` : ''}</div>`;
+    const replie = k < msgs.length - 1 && m.texte.length > 700 && !F.deplie.has(m.id); // le dernier message reste entier
+    h += messageHtml(m, msgs[k - 1], { faites: faitesHtml(m.actions, m.id), tache: c.tache, replie, grandes: F.grandes });
   });
   if (!msgs.length && (F.sous || !F.envoi)) h += c.etat === 'neuve' ? neuve : `<div class="note">${esc(c.erreur || 'Aucun message')}</div>`;
   captures(Infinity);
-  if (F.envoi && !F.sous) h += `<div class="bulle moi${c.etat === 'demarre' ? '' : ' envoi'}">${vues('envoi', F.envoi.images)}${piecesHtml(F.envoi.fichiers)}${F.envoi.texte ? `<div class="md">${md(F.envoi.texte)}</div>` : ''}</div>`;
+  if (F.envoi && !F.sous) h += `<div class="bulle moi${c.etat === 'demarre' ? '' : ' envoi'}">${vuesHtml('envoi', F.envoi.images, F.grandes)}${piecesHtml(F.envoi.fichiers)}${F.envoi.texte ? `<div class="md">${md(F.envoi.texte)}</div>` : ''}</div>`;
   if (c.etat === 'demarre') {
     h += `<div class="travail" role="status"><i></i><i></i><i></i><span class="kicker">Démarrage · ${ETAPES[c.etape]}${Date.now() / 1000 - c.t < 60 ? '' : ` · ${rel(c.t).replace('il y a ', 'depuis ')}`}</span></div>`;
   }

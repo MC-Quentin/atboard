@@ -57,7 +57,7 @@ def titre_tache(nom):
 def appartenance(path=None, branche=None):
     """{tache, branche, titre, pr} : le nom donné à la tâche, sinon la PR de cette branche, sinon le nom du worktree, sinon main."""
     nom = os.path.basename(path) if path and path != reglages.MAIN else None
-    branche = branche or (branche_de(path) if path else None)
+    branche = branche or (branche_de(path) if path else None) or (f"tache/{nom}" if nom else None)  # HEAD détaché : sa branche reste la sienne
     pr = releve_github._github["prs"].get(branche)
     if not nom and branche and branche.startswith("tache/") and os.path.isdir(reglages.WT_PREFIXES[0] + branche[6:]):
         nom = branche[6:]

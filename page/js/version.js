@@ -40,7 +40,7 @@ function parPrHtml(p, v) {
   if (p.etat === 'refus') return refus(p.raison);
   if (p.etat === 'inconnu') return `${posee}<p class="note">Où en est la mise à jour ne se lit pas pour l'instant : rouvre ce volet dans un moment.</p>`;
   if (p.etat === 'a_jour') return posee || '<p class="note">Le projet fixe déjà cette version, mais son installation ne se lit pas d\'ici.</p>';
-  const seule = lu.automatique && !p.raison ? "Elle se prépare seule dans le quart d'heure. " : '';
+  const seule = lu.automatique && !p.raison ? "Elle se prépare seule d'ici quelques minutes. " : '';
   if (!pr) return `${posee}${p.raison ? refus(`PR pas ouverte : ${p.raison}`) : ''}${actions(preparer(p.raison ? 'Réessayer' : 'Mettre à jour'))}
     <p class="note">${seule}Prépare une PR dans le dépôt du projet, qui fixe la version. Sa CI la teste, puis tu la fusionnes et tu l'installes.</p>`;
   const nom = `PR #${num(pr.numero)}`, retard = pr.version !== p.version;
@@ -61,7 +61,7 @@ function delleMeme(x, v, rate) {
   if (!x.automatique || (x.geste && x.geste.etat === 'ok' && x.geste.version === v.version)) return ''; // posée puis quittée à la main : elle ne revient pas
   if (rate) return 'Nouvel essai sans toi demain. ';
   if (D && D.outil && !['a_jour', 'non_suivie'].includes(D.outil.etat)) return "Elle s'installera seule une fois les changements du projet installés. ";
-  return "Elle s'installe seule dans le quart d'heure. ";
+  return "Elle s'installe seule d'ici quelques minutes. ";
 }
 
 // Sous la plus récente, si elle est plus récente que celle d'ici : s'y mettre, ou pourquoi ce n'est pas d'ici.

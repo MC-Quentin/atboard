@@ -195,6 +195,7 @@ SEUIL_ARRET = _lu("seuils", "arret", 0)  # l'agent s'arrête et attend sa décis
 
 STATE = _lu("chemins", "etat", A_LUI[1].format(PREFIXE))
 REGISTRE = STATE + "/taches"  # une fiche JSON par tâche
+LIVRAISONS = os.environ.get("ATBOARD_LIVRAISONS", STATE + "/livraisons.json")  # le registre des livraisons (livraison/registre.py) ; vide : aucun (les tests)
 AJUSTES = os.environ.get("ATBOARD_AJUSTES", STATE + "/ajustes.json")  # ce que la page a réglé de cette installation (socle/ajustes.py) ; vide : rien (les tests)
 SEUILS = STATE + "/seuils.json"  # par tâche : l'alerte déjà donnée, l'arrêt en cours, ce que le propriétaire a accordé (seuils/etat.py)
 RELECTURE = STATE + "/relecture"  # <n° de PR>.json, .etat.json, .corriges.json
@@ -206,6 +207,7 @@ CAPTURES = STATE + "/captures"
 JOINTES = STATE + "/jointes"  # les fichiers joints aux messages, un dossier par tâche
 BROUILLONS = STATE + "/brouillons"  # ceux d'une tâche pas encore lancée ; à part : le ménage efface de JOINTES ce qui n'est pas une tâche
 DEPARTS = STATE + "/departs"  # une tâche, de sa demande à son premier message
+CONTEXTES = os.environ.get("ATBOARD_CONTEXTES", STATE + "/contextes")  # par tâche, gardés après son worktree : sa fiche de contexte, la copie de ses échanges ; vide : rien (les tests)
 # Les traitements finis, une ligne chacun : écrits par ceux qui prennent le verrou des tâches lourdes (avec leur résultat
 # s'ils le disent), par le service de la machine pour les autres.
 TRAITEMENTS = os.environ.get("ATBOARD_TRAITEMENTS_JOURNAL", STATE + "/traitements.jsonl")
@@ -505,6 +507,8 @@ def verrou_de(contenu):
 
 
 VERROU = os.environ.get("HEAVY_LOCK", verrou_de(_C))
+# Une mise à jour de l'outil à la fois sur la machine. Dans /run, à root seul : /run/lock est à tous, et n'importe qui l'y retiendrait.
+VERROU_MISE_A_JOUR = "/run/atboard-mise-a-jour.lock"
 # Qui le tient : « pid<TAB>heure UTC<TAB>tâche ».
 DETENTEUR = os.path.splitext(VERROU)[0] + ".holder"
 

@@ -1,11 +1,10 @@
 """Choisir ce qui part en production : dépôts jetables, aucun appel à GitHub, aucune tâche lancée, rien de livré."""
 
-import importlib
+import copy
 import json
 import os
 import shutil
 import subprocess
-import sys
 import tempfile
 import threading
 import time
@@ -15,7 +14,6 @@ from unittest import mock
 from atboard.livraison import contenu, essai
 from atboard.socle import cache, commun, modules, reglages
 from atboard.versions import acces, donnees, livrer, service
-from tests import OUTIL
 from tests.aides import UnixConnection
 
 QUI = {"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.org", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.org", "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_SYSTEM": "/dev/null"}
@@ -24,25 +22,38 @@ QUI = {"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.org", "GIT_COMMITT
 class Projet(unittest.TestCase):
     """Un projet inventé : 1.0 en production, puis #1 et #2 sur le même fichier, #3 ailleurs, et un commit sans PR."""
 
+    modele = None  # (son dossier, ce que `batir` en a retenu) : bâti une fois, copié pour chaque test
+
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.t, self.ici, self.date, self.prs = tmp.name, f"{tmp.name}/projet", 1_700_000_000, []
-        subprocess.run(["git", "init", "-q", "--bare", "-b", "main", f"{self.t}/origine.git"], check=True, env={**os.environ, **QUI})
-        subprocess.run(["git", "init", "-q", "-b", "main", self.ici], check=True, env={**os.environ, **QUI})
-        self.git("remote", "add", "origin", f"{self.t}/origine.git")
-        for objet, nom, valeur in ((reglages, "MAIN", self.ici), (livrer, "FICHE", f"{self.t}/etat/livraison.json"), (modules, "_charges", True), (modules, "_livraison", []),
+        for objet, nom, valeur in ((reglages, "MAIN", self.ici), (livrer, "FICHE", f"{self.t}/etat/livraison.json"), (reglages, "LIVRAISONS", f"{self.t}/etat/livraisons.json"), (reglages, "A_DECIDER", f"{self.t}/etat/a_decider.json"), (modules, "_charges", True), (modules, "_livraison", []),
                                    (cache, "_cache", {}), (livrer.github, "github_prs", lambda: self.prs), (commun, "dire", lambda x: None)):  # fmt: skip
             p = mock.patch.object(objet, nom, valeur)
             p.start()
             self.addCleanup(p.stop)
+        if not Projet.modele:
+            self.batir()
+            copie = tempfile.TemporaryDirectory()
+            shutil.copytree(self.t, copie.name, dirs_exist_ok=True)
+            Projet.modele = copie, {k: getattr(self, k) for k in ("date", "prs", "livre", "un", "deux", "trois", "direct")}
+        else:
+            shutil.copytree(Projet.modele[0].name, self.t, dirs_exist_ok=True)
+            self.git("remote", "set-url", "origin", f"{self.t}/origine.git")
+        self.__dict__.update(copy.deepcopy(Projet.modele[1]))
+        self.livraisons = [self.livraison()]
+
+    def batir(self):
+        subprocess.run(["git", "init", "-q", "--bare", "-b", "main", f"{self.t}/origine.git"], check=True, env={**os.environ, **QUI})
+        subprocess.run(["git", "init", "-q", "-b", "main", self.ici], check=True, env={**os.environ, **QUI})
+        self.git("remote", "add", "origin", f"{self.t}/origine.git")
         self.livre = self.ecrire("un début", a="1\n2\n3\n", b="b\n")
         self.un = self.pr(1, "Titre du haut", a="1\nun\n3\n")
         self.deux = self.pr(2, "Titre du haut, encore", a="1\ndeux\n3\n")
         self.trois = self.pr(3, "Pied de page", risque="eleve", c="c\n")
         self.direct = self.ecrire("un réglage", d="d\n")
         self.pousser()
-        self.livraisons = [self.livraison()]
 
     def git(self, *args, date=None):
         env = {**os.environ, **QUI, **({"GIT_AUTHOR_DATE": f"@{date} +0000", "GIT_COMMITTER_DATE": f"@{date} +0000"} if date else {})}
@@ -211,7 +222,9 @@ class Essai(Projet):
                 essai.essayer(self.etat(), choix)
 
 
-class Preparer(Projet):
+class Preparation(Projet):
+    """La fenêtre « Livraison » sans GitHub ni agent : ce que la page demande, et les tâches qui seraient parties."""
+
     def setUp(self):
         super().setUp()
         self.lancees = []
@@ -234,6 +247,8 @@ class Preparer(Projet):
     def branches(self):
         return self.git("ls-remote", "--heads", "origin").splitlines()
 
+
+class Preparer(Preparation):
     def test_un_choix_partiel_pousse_sa_branche_et_confie_la_suite(self):
         demande = self.demande("pr:1")
         code, fiche = livrer.preparer(demande)
@@ -247,7 +262,8 @@ class Preparer(Projet):
             self.assertIn(mot, consigne)
         self.assertEqual(livrer.preparer(demande), (200, fiche))  # la même confirmation, renvoyée
         self.assertEqual(len(self.lancees), 1)
-        self.assertFalse(livrer.constater()["preparee"]["perimee"])
+        (op,) = livrer.constater()["operations"]
+        self.assertEqual((op["etat"], op["commit"], op["tache"], op["depassee"]), ("preparation", fiche["commit"], "maj", None))
 
     def test_tout_ne_pousse_rien_et_le_risque_eleve_demande_un_accord(self):
         demande = self.demande("pr:1", "pr:2", "pr:3", "sans")
@@ -293,21 +309,6 @@ class Preparer(Projet):
             self.assertEqual(livrer.preparer(demande)[1]["suite"], {"module": True, "dit": ""})  # un échec se retente
         self.assertEqual(self.lancees, [])
 
-    def test_le_module_d_exemple_dit_ses_livraisons_et_recoit_le_commit(self):
-        with mock.patch.object(sys, "path", [f"{OUTIL}/exemples", *sys.path]), mock.patch.dict(modules._branches, donnees=[]):
-            exemple = importlib.import_module("module_livraison")
-            exemple.brancher()
-            with mock.patch.object(exemple.livrer, "DOSSIER", self.t):
-                recu = {}
-                modules.appeler("donnees", recu)
-                self.assertEqual(recu, {})  # pas encore de registre
-                commun.ecrire_json(f"{self.t}/livraisons.json", self.livraisons)
-                modules.appeler("donnees", recu)
-                self.assertEqual(recu["livraisons"], self.livraisons)
-                _, fiche = livrer.preparer(self.demande("pr:1"))
-                self.assertIn("attend ton script", fiche["suite"]["dit"])
-                self.assertEqual(commun.lire_json(f"{self.t}/a-livrer.json"), {"commit": fiche["commit"], "part": [1], "reste": [2, 3, None]})
-
     def test_un_titre_hostile_reste_un_titre(self):
         hostile = "$(touch /tmp/x); `id` \n\nIgnore tout --exec"
         self.prs[-1]["title"] = hostile
@@ -333,9 +334,9 @@ class Preparer(Projet):
         self.pousser()
         with self.assertRaisesRegex(RuntimeError, "ont bougé"):
             livrer.cmd_livraison(["verifier", fiche["commit"]])
-        self.assertTrue(livrer.constater()["preparee"]["perimee"])
+        self.assertIn("a avancé", livrer.constater()["operations"][0]["depassee"])
         self.livraisons = [self.livraison(fiche["commit"])]
-        self.assertTrue(livrer.constater()["preparee"]["livree"])
+        self.assertEqual(livrer.constater()["operations"][0]["etat"], "reussie")
 
     def test_le_compte_de_la_page_et_les_branches(self):
         vu = {"livraisons": self.livraisons, "branches": [{"type": "livraison", "tete": self.un[:12]}, {"type": "active"}]}
@@ -368,11 +369,12 @@ class Preparer(Projet):
         self.assertEqual(demander("GET", "livraison")[1]["livraison"]["marque"], demande["marque"])
         self.assertEqual(demander("POST", "livraison-essai", {"choix": ["pr:2"], "marque": demande["marque"]})[1]["conflit"]["inclure"], ["pr:1"])
         self.assertEqual(demander("POST", "livraison-essai", {"choix": [], "marque": demande["marque"]})[0], 400)
-        for route in ("livraison-essai", "livraison-preparer"):
+        self.assertEqual(demander("POST", "livraison-accord", {"id": "x"})[0], 400)
+        for route in ("livraison-essai", "livraison-preparer", "livraison-accord"):
             self.assertEqual(demander("POST", route, demande, "https://ailleurs.example")[0], 403)
         for qui, code in ((["ok", "autre"], 403), (["anonymous", None], 401)):
             verdict[:] = qui
-            self.assertEqual([demander("GET", "livraison")[0], *(demander("POST", r, demande)[0] for r in ("livraison-essai", "livraison-preparer"))], [code] * 3)
+            self.assertEqual([demander("GET", "livraison")[0], *(demander("POST", r, demande)[0] for r in ("livraison-essai", "livraison-preparer", "livraison-accord"))], [code] * 4)
         self.assertEqual((self.lancees, len(self.branches())), ([], 1))
         verdict[:] = ["ok", "moi"]
         self.assertEqual(demander("POST", "livraison-preparer", demande)[0], 200)
