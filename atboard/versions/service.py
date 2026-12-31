@@ -18,9 +18,8 @@ Trois gardes, dans cet ordre ; aucune écriture ne passe sans elles :
                     qu'il regarde, et ne le prépare ou ne l'éteint que si l'installation choisit qui entre (un rôle exigé,
                     `reglages.ACCES_ROLE`) : quand tout compte du projet entre, cela aussi est au propriétaire
 
-Plusieurs projets sur la page (socle/voisins.py) : `?projet=<préfixe>`, sur n'importe laquelle de ces adresses, mène au service de
-cette installation-là, qui refait lui-même les trois gardes ; sans session valide, aucun préfixe ne dit s'il existe. D'un projet qui a sa
-propre adresse, rien n'est dit, même avec une session.
+Plusieurs projets sur la page (socle/voisins.py) : `?projet=<préfixe>`, sur n'importe laquelle de ces adresses, mène au service de cette
+installation-là, qui refait lui-même les trois gardes ; sans session valide, aucun préfixe ne dit s'il existe. D'un projet à sa propre adresse, rien.
 
 Sans session : la page elle-même, qui ne porte aucune donnée, et de quoi ouvrir une session.
   GET  /                          la page (page/index.html)
@@ -343,7 +342,8 @@ class Handler(serveur.Reponses):
                         payload.pop(cle, None)
                     for branch in payload.get("branches") or []:
                         task = branch.get("tache") or {}
-                        for where, keys in ((task, ("titre", "description", "captures", "seuil", "livraison")), (task.get("conversation") or {}, ("question", "extrait", "attentes", "nb_sous_agents"))):
+                        for where, keys in ((task, ("titre", "description", "captures", "seuil", "livraison")), (branch.get("pr") or {}, ("tests", "verifications")),
+                                            (task.get("conversation") or {}, ("question", "extrait", "attentes", "nb_sous_agents"))):
                             for key in keys:
                                 where.pop(key, None)
                 return self.send(200, json.dumps(payload, ensure_ascii=False, separators=(",", ":")))

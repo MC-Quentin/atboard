@@ -252,13 +252,13 @@ class Acces(AvecService):
     def test_un_autre_compte_ne_lit_pas_la_conversation_dans_les_donnees(self):
         conversation = {"etat": "attend", "question": "Je pousse ?", "extrait": "Fini.", "attentes": [{"genre": "autorisation", "extrait": "rm -rf build"}], "nb_sous_agents": 2}
         a_lui = dict.fromkeys(("points", "publication", "chantiers", "discussions", "finies", "tests"), {})  # ses tâches, ses machines
-        body = json.dumps({**a_lui, "branches": [{"tache": {"titre": "Ma demande", "conversation": conversation}}, {"tache": {"conversation": None}}, {"tache": None}]}).encode()
+        body = json.dumps({**a_lui, "branches": [{"tache": {"titre": "Ma demande", "conversation": conversation}, "pr": {"tests": {}, "verifications": []}}, {"tache": {"conversation": None}}, {"tache": None}]}).encode()
         with mock.patch.object(donnees, "data_payload", return_value=body), mock.patch.object(etat, "constater", return_value={}):
             data = self.ask("GET", "donnees")[1]
             self.assertEqual((data["moi"]["proprietaire"], data["branches"][0]["tache"]["conversation"]), (True, conversation))
             data = self.ask("GET", "donnees", "autre-admis-0123456789")[1]
             self.assertEqual((data["moi"]["proprietaire"], a_lui.keys() & data.keys()), (False, set()))
-            self.assertEqual(data["branches"][0]["tache"], {"conversation": {"etat": "attend"}})
+            self.assertEqual(data["branches"][0], {"tache": {"conversation": {"etat": "attend"}}, "pr": {}})
 
     def test_ce_que_fait_l_agent_n_est_qu_au_proprietaire(self):
         for route in ("conversation/route/a1", "actions/route/fin", "actions/route/fin/a1"):
