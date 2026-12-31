@@ -12,7 +12,8 @@ import os
 import subprocess
 import time
 
-from atboard.pr import decider, tests, validation
+from atboard.ci import lieux
+from atboard.pr import decider, regles, tests, validation
 from atboard.socle import cache, commun, depot, reglages
 from atboard.versions import apercus, gardees
 
@@ -114,5 +115,5 @@ def cmd_valider(argv):
     if refus:
         commun.die(f"PR #{numero} pas validée : {refus}.", 1)
     print(f"PR #{numero} validée à {pr['headRefOid'][:12]} : elle est prête. " +
-          (f"Sa CI passera une fois son conflit avec {reglages.BRANCHE} réglé." if pr.get("mergeable") == "CONFLICTING" else "Sa CI part, si le projet en a une qui n'a pas déjà tourné."))  # fmt: skip
+          (f"Sa CI passera une fois son conflit avec {reglages.BRANCHE} réglé." if pr.get("mergeable") == "CONFLICTING" else f"Ses tests passent sur {lieux.nom(lieux.de(pr))}." if regles.hors_de_github(pr) else "Sa CI part, si le projet en a une qui n'a pas déjà tourné."))  # fmt: skip
     return 0

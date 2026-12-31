@@ -10,11 +10,13 @@ l'unité, sur ce que GitHub dit à l'instant ; et toujours pour la tête exacte 
     atboard tests <N° de PR> --journal     ce que la commande a écrit"""
 
 import contextlib
+import datetime
 import os
 import signal
 import subprocess
 import sys
 import time
+import zoneinfo
 
 from atboard.ci import commande, lieux, passages, passer
 from atboard.pr import github
@@ -28,6 +30,32 @@ def etat(pr):
     """Le passage de cette version là où ses tests doivent passer ; vide : aucun, ou c'est chez GitHub."""
     lieu = lieux.de(pr)
     return {} if lieu == lieux.GITHUB else passages.de(pr.get("headRefOid"), lieu)
+
+
+def nom(pr):
+    """Le contrôle que c'est, sous un nom qui n'est celui d'aucun contrôle de GitHub : « Tests, cette machine »."""
+    return f"Tests, {lieux.nom(lieux.de(pr))}"
+
+
+def _quand(t):
+    zone = None
+    with contextlib.suppress(ValueError, OSError, KeyError):  # le fuseau réglé, sinon l'heure de la machine
+        zone = zoneinfo.ZoneInfo(reglages.FUSEAU) if reglages.FUSEAU else None
+    return datetime.datetime.fromtimestamp(t, zone).strftime("%d/%m à %H:%M")
+
+
+def detail(pr):
+    """Où, quand et avec quelle commande ils ont tourné, et ce qu'ils en ont dit ; vide : aucun passage de cette version."""
+    vu = etat(pr)
+    if not vu:
+        return ""
+    quand = _quand(vu.get("fin") or vu.get("debut") or vu["demande"])
+    return " ; ".join(x for x in (f"{MOTS[vu['etat']]} sur {lieux.nom(vu['lieu'])}, le {quand}", vu.get("dit"), vu.get("commande") and f"commande : {vu['commande']}") if x)
+
+
+def a_corriger(pr):
+    """Ce que doit en savoir l'agent qui les corrigera : son terminal n'a pas de page à ouvrir."""
+    return f"{detail(pr)} ; journal : `{commun.commande()} tests {pr['number']} --journal`"
 
 
 def refus(pr):

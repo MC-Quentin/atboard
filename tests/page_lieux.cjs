@@ -21,7 +21,8 @@ const repondre = (url, opts) => {
 };
 
 const attendre = globalThis.setTimeout;
-globalThis.setTimeout = (f, ms, ...x) => attendre(f, ms === 3000 ? 5 : ms, ...x); // le regard sur un journal en route : tout de suite
+// Le regard sur un journal en route : tout de suite. Dans son seul parcours.
+if (parcours === 'journal') globalThis.setTimeout = (f, ms, ...x) => attendre(f, ms === 3000 ? 5 : ms, ...x);
 
 finir(async () => {
   donnees.tests = { lieu: 'github', lieux };
@@ -30,12 +31,23 @@ finir(async () => {
   if (parcours === 'journal') b.pr.tests = { lieu: 'ici', propre: false, ...journal.passage };
   if (parcours === 'passage') b.pr.tests = { lieu: 'ici', propre: true };
   if (parcours === 'refus') Object.assign(b.pr, { ci: 'refusee', fusionnable: false, echecs: [], refus: { raison: 'plus de minutes de CI, ou un <paiement> refusé', url: 'https://example.org/1' } });
+  if (['fusion', 'casses', 'coupes'].includes(parcours)) b.pr.tests = { lieu: 'ici', propre: false, etat: 'reussi', dit: 'coupés <net>' };
+  if (parcours === 'casses') Object.assign(b.pr, { ci: 'echec', echecs: [{ nom: 'Tests, cette machine', url: null, dit: 'code 3 ; journal : `atboard tests 43 --journal`' }] });
+  if (parcours === 'coupes') Object.assign(b.pr, { ci: 'refusee', echecs: [] });
   projet.jugee(b);
-  const { window, $, clic } = await ouvrir(page, repondre, { donnees });
+  if (parcours === 'fusion') {
+    Object.assign(b, { retard: 2 });
+    Object.assign(b.pr, { risque: null, exige: { ...b.pr.exige, accord: true }, verifications: [projet.controle('ci', 'Tests, cette machine', 'reussi', 'ont réussi sur cette machine ; GitHub ne les a pas vérifiés')] });
+  }
+  const { window, $, clic } = await ouvrir(page, repondre, { donnees, installation: (I) => { I.risque_etiquete = parcours === 'fusion'; } });
   const dit = (el) => (el ? el.textContent.replace(/[\s\u00a0\u202f]+/g, ' ').trim() : null), tous = (s, el = window.document) => [...el.querySelectorAll(s)].map(dit);
   const carte = $(`.card[data-branch="tache/${B}"]`);
   const choix = (ou) => tous(`${ou} [data-tests="lieu"]`).map((nom, i) => (window.document.querySelectorAll(`${ou} [data-tests="lieu"]`)[i].getAttribute('aria-pressed') === 'true' ? `[${nom}]` : nom));
+  const surLaCarte = () => ({ etapes: tous('.avance li', carte), dit: tous('.ask', carte), boutons: tous('.actions .btn', carte), carte: dit(carte) });
   const sorties = {
+    fusion: async () => { const vu = surLaCarte(); await clic('[data-merge]'); return { ...vu, controles: tous('#sheet-body .checks li'), mots: tous('#sheet-body .msg'), geste: dit($('#m-go')) }; },
+    casses: async () => surLaCarte(),
+    coupes: async () => { const vu = surLaCarte(); await clic('[data-tests="lancer"]'); return { ...vu, envois }; },
     refus: async () => ({ etapes: tous('.avance li', carte), dit: tous('.ask', carte), boutons: tous('.actions .btn', carte), bilan: tous('.bilan', carte), ...(await (async () => { await clic('[data-tests="lancer"][data-lieu="ici"]'); return { envois, dite: dit($('#toast')) }; })()) }),
     passage: async () => {
       await clic(`.card[data-branch="tache/${B}"]`);
@@ -60,6 +72,7 @@ finir(async () => {
       await clic('#reglages');
       await clic('[data-volet="tests"]');
       const vu = { avant: choix('#tests-regles'), source: dit($('#tests-regles h4 small')), commande: dit($('#tests-regles .pas')), delai: $('[id="ajuste-tests.delai"]').value };
+      for (let i = 0; i < 200 && !$('#sheet-root').classList.contains('open'); i++) await souffle(5); // avant, un refus se dit en bas de l'écran
       refus = 'cette page est à l\'essai';
       await clic('#tests-regles [data-lieu="ici"]');
       vu.refus = [dit($('#sheet-err span')), choix('#tests-regles')];

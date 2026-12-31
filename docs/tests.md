@@ -42,6 +42,20 @@ Ce qui se passe, dans l'ordre :
 | Arrêtés | par toi, ou parce qu'une version plus récente est arrivée |
 | Ils n'ont pas tourné | le code n'y est pour rien : pas de commande, systemd a refusé, une coupure. « Relancer » recommence |
 
+## Ce que ce résultat vaut pour la fusion
+
+- Il vaut pour **un commit**, celui qui a tourné. Une nouvelle version de la PR n'a rien : ses tests repassent.
+- Il tient lieu des contrôles attendus (`[pr] ci_requise`, `ci_controles`) **seulement là où tu l'as choisi**. Reviens à GitHub, et seule sa CI compte.
+- Il garde son nom, « Tests, cette machine » : la liste de contrôles et la fenêtre « Fusionner » disent où, quand et avec quelle commande. Rien n'est
+  écrit chez GitHub. Si tu y as rendu des contrôles obligatoires pour `main`, GitHub refusera donc la fusion : à toi de l'y changer.
+- Un contrôle de GitHub qui a vraiment échoué sur ce commit empêche toujours la fusion. S'il n'a pas démarré, ou tourne encore, il n'est pas attendu.
+- Ce sont les tests de la version de la PR, pas de sa fusion avec `main`, que GitHub, lui, essaie. La fenêtre le rappelle quand `main` a avancé.
+
+**Le niveau de risque** (`[pr] risque_etiquete`) ne vient alors plus d'une étiquette. Ton module le rend, ou ta commande l'écrit, `faible`, `moyen` ou
+`eleve`, dans le fichier que nomme `$ATBOARD_RISQUE`. S'il manque, la page le dit et la fusion demande ton accord. Une PR qui change `.github/`, ou un
+fichier que nomme la commande, est toujours à risque élevé. Ce qu'écrit la commande, le code de la PR peut l'écrire aussi : si ce niveau compte, préfère
+le module, qui n'exécute rien d'elle.
+
 ## Ce que l'enveloppe isole, et ce qu'elle n'isole pas
 
 Ces tests exécutent le code d'une PR sur une machine qui peut porter des secrets. Ils tournent dans une unité de systemd passagère, sous un compte

@@ -56,6 +56,7 @@ export const attendMoi = (b) => agentDe(b)[0] === 'wait';
 
 // Les deux règles d'une PR, faites par le service : Discord et traitements.json disent les mêmes. Elle peut se fusionner
 // (atboard/pr/regles.py) ; elle n'attend plus que le propriétaire, son agent ayant fini et tout poussé (atboard/pr/decider.py).
+export const ailleurs = (p) => !!(p && p.tests && p.tests.lieu !== 'github'); // ses tests passent hors de GitHub (lieux.js)
 export const mergeable = (b) => !!(proprio() && b.pr && b.pr.fusionnable);
 export const decidable = (b) => !!(proprio() && b.a_decider);
 // Un brouillon dont l'agent a fini : il s'essaie, puis se valide (valider.js), et sa CI part. La règle est au même endroit.
@@ -94,7 +95,7 @@ export function pointsOf(b) {
   const p = b && b.pr, out = [];
   if (!p || p.etat !== 'OPEN') return out;
   const travaille = auTravail(b);
-  for (const c of p.echecs || []) out.push({ id: 'ci:' + c.nom, g: 'bloquant', titre: `CI en échec : ${c.nom}`, url: c.url, encours: travaille });
+  for (const c of p.echecs || []) out.push({ id: 'ci:' + c.nom, g: 'bloquant', titre: `${c.dit ? 'En échec' : 'CI en échec'} : ${c.nom}`, texte: c.dit, url: c.url, encours: travaille });
   for (const c of p.echecs_passes || []) out.push({ id: 'ci:' + c.nom, g: 'bloquant', titre: `CI en échec : ${c.nom}`, fait: c.corrige, encours: !c.corrige });
   if (p.conflit) out.push({ id: 'conflit', g: 'bloquant', titre: `La branche est en conflit avec ${BRANCHE}`, ou: (p.conflits || []).join(', '), encours: travaille });
   const r = p.relecture;

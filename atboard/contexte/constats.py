@@ -21,9 +21,9 @@ def de(pr):
     tete, numero, out = pr.get("headRefOid") or "", pr["number"], []
     ici = f" au commit {tete[:8]}" if tete else ""
     if any(etat == "SUCCESS" or regles.rate(etat) for etat, _, _ in regles.latest_checks(pr)):  # sans contrôle joué, « verte » ne prouve rien
-        etat = regles.ci_state(pr)
+        etat, ailleurs = regles.ci_state(pr), regles.hors_de_github(pr)
         if etat in ("ok", "echec"):
-            out.append({"par": CI, "ok": etat == "ok", "dit": f"CI de la PR #{numero} {'réussie' if etat == 'ok' else 'en échec : ' + ', '.join(c['nom'] or '?' for c in regles.failed_checks(pr))}{ici}"})
+            out.append({"par": CI, "ok": etat == "ok", "dit": f"{'tests' if ailleurs else 'CI'} de la PR #{numero} {('réussis hors de GitHub' if ailleurs else 'réussie') if etat == 'ok' else 'en échec : ' + ', '.join(c['nom'] or '?' for c in regles.failed_checks(pr))}{ici}"})
     relue = points.review_of(pr)
     if relue:
         reste = relue["bloquantes"] + relue["importantes"] + relue["mineures"]

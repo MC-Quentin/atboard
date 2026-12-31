@@ -55,6 +55,23 @@ class Lieux(unittest.TestCase):
         self.assertIn("npm run test", vu["note"])
         self.assertEqual(len(vu["demandes"]), 2)  # fini : il ne se redemande plus
 
+    def test_la_fenetre_fusionner_dit_d_ou_vient_l_issue(self):
+        vu = self.jouer("fusion")
+        self.assertIn("TestsRéussis", vu["etapes"])  # jamais « CI »
+        self.assertEqual(vu["controles"][0], "Tests, cette machineont réussi sur cette machine ; GitHub ne les a pas vérifiésRéussi")
+        self.assertEqual(vu["mots"][1:], ["Ses tests ont tourné sur cette version, pas sur sa fusion avec main, qui a avancé depuis.",
+                                          "Ses tests n'ont pas dit le niveau de risque, que ton projet attend de sa CI : à toi d'en juger."])  # fmt: skip
+        self.assertEqual(vu["geste"], "Donner mon accord et fusionner")
+
+    def test_en_echec_ailleurs_l_agent_a_de_quoi_corriger(self):
+        vu = self.jouer("casses")
+        self.assertEqual((vu["etapes"][0], vu["boutons"][0]), ("TestsEn échec", "Corriger · 1"))
+
+    def test_coupes_ils_se_relancent_sans_rien_corriger(self):
+        vu = self.jouer("coupes")
+        self.assertEqual((vu["etapes"][0], vu["dit"], vu["boutons"][0]), ("TestsPas lancés", ["Les tests n'ont pas tourné sur cette machinecoupés <net>"], "Relancer les tests"))
+        self.assertEqual([route for route, _ in vu["envois"]], ["tests/lancer"])
+
     def test_la_pr_d_un_fork_n_a_pas_le_choix(self):
         self.assertFalse(self.jouer("fork")["la"])
 

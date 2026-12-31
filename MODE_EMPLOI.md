@@ -353,6 +353,11 @@ Une CI se paie en temps de calcul : une fois par version d'une PR prête, puis u
 `push` à `branches: [main]` (sinon chaque poussée sur une PR la lance deux fois) et saute les brouillons
 (`if: github.event_name == 'push' || !github.event.pull_request.draft`).
 
+**Ailleurs que chez GitHub.** « Réglages », « Tests » fait passer les tests sur cette machine, pour tout le projet ; la fiche d'une PR, « Détails »,
+pour elle seule. Il y faut la commande de ton projet, que la page aide à écrire. Leur résultat vaut pour un seul commit et tient alors lieu de CI : la
+carte dit « Tests », jamais « CI », et « Fusionner » redit où, quand et avec quelle commande ils ont tourné. Ce que cela isole, et ce que cela
+n'isole pas : [docs/tests.md](docs/tests.md).
+
 **Essayer avant la CI.** Tu essaies, tu valides, la CI passe une fois, tu fusionnes. Une version que tu fais reprendre ne coûte alors
 aucune CI. C'est l'ordre ordinaire, sans rien régler ; sans CI, ou si la tienne tourne aussi sur les brouillons, rien n'attend et tu fusionnes
 aussitôt. Pour t'en passer : `[pr] validation = false` ([docs/reglages.md](docs/reglages.md)) ; l'agent passe alors sa PR prête lui-même
@@ -379,6 +384,7 @@ Après ta validation :
 
 **Le risque.** Si ta CI pose une étiquette `risque:faible`, `risque:moyen` ou `risque:eleve` (`[pr] risque_etiquete`),
 la carte la montre et la fusion l'attend. Sinon toute PR vaut `[pr] risque_defaut`.
+Quand ses tests passent ailleurs, c'est leur commande ou ton module qui dit ce niveau ; s'ils n'en disent rien, la fusion demande ton accord.
 
 **Ce qui a été vérifié.** « Détails », « Valider » et « Fusionner » montrent la même liste : la CI, la relecture, la correction de ses remarques, la
 relecture de ces corrections, ton essai, et les tests que la fiche de contexte a gardés. Chacun a son état :
@@ -399,7 +405,7 @@ et le risque, puis revérifie tout sur GitHub à l'instant. Elle refuse si :
 
 - la PR est fermée, en brouillon, ou ne vise pas `main` ;
 - la PR a changé depuis que tu l'as regardée ;
-- la CI n'est pas verte ;
+- la CI n'est pas verte, ou les tests n'ont pas réussi là où tu les fais passer ;
 - le niveau de risque est inconnu ;
 - ton accord explicite manque : risque élevé, ou risque moyen pour ce que l'aperçu ne montre pas
   (`[pr] hors_apercu`). Le bouton devient alors « Donner mon accord et fusionner ».

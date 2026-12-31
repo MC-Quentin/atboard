@@ -2,7 +2,7 @@
 // réglages, celui d'une PR dans sa fiche ; et ce que GitHub a refusé de lancer se dit sur sa carte (atboard/pr/refus.py).
 import { poserAjustes } from './ajustes.js';
 import { $, busy, esc, fail, num, toast, unfail } from './base.js';
-import { branchByName, proprio } from './branches.js';
+import { ailleurs, branchByName, proprio } from './branches.js';
 import { D } from './etat.js';
 import { openSheet } from './fiche.js';
 import { attendre } from './parametres.js';
@@ -13,15 +13,17 @@ import { hhmm } from './textes.js';
 let lu = null; // les réglages, tels que le service vient de les dire
 const nomDe = (id) => (((D && D.tests) || {}).lieux || []).find((x) => x.id === id)?.nom || id;
 
-export const refusDit = (p) => (p && p.refus ? `GitHub n'a pas lancé les tests : ${p.refus.raison}` : '');
+export const ouDit = (p) => nomDe(p.tests.lieu).replace(/^Cette/, 'cette');
+export const refusDit = (p) => (p && p.refus ? `GitHub n'a pas lancé les tests : ${p.refus.raison}` : ailleurs(p) ? p.tests.dit || '' : '');
 
 // Sur la carte d'une PR : GitHub la dit en échec, alors que rien n'a tourné. Personne n'a rien à y corriger.
 export function refusHtml(b) {
   const p = b.pr;
   if (!p || p.etat !== 'OPEN' || p.ci !== 'refusee') return '';
-  const ailleurs = reglable(p) ? D.tests.lieux.filter((x) => x.id !== 'github') : [];
-  return `<div class="ask"><b>GitHub n'a pas lancé les tests</b>${esc(p.refus.raison)}. Le code n'y est pour rien.</div>${ailleurs.length ? `<div class="actions">${
-    ailleurs.map((x) => bouton('lancer', p, x.id === 'ici' ? 'Les lancer sur cette machine' : `Les lancer sur ${x.nom}`, 'sec', ` data-lieu="${esc(x.id)}"`)).join('')}</div>` : ''}`;
+  if (ailleurs(p)) return `<div class="ask"><b>Les tests n'ont pas tourné sur ${esc(ouDit(p))}</b>${esc(p.tests.dit || '')}</div>${reglable(p) ? `<div class="actions">${bouton('lancer', p, 'Relancer les tests', 'sec')}</div>` : ''}`;
+  const autres = reglable(p) ? D.tests.lieux.filter((x) => x.id !== 'github') : [];
+  return `<div class="ask"><b>GitHub n'a pas lancé les tests</b>${esc(p.refus.raison)}. Le code n'y est pour rien.</div>${autres.length ? `<div class="actions">${
+    autres.map((x) => bouton('lancer', p, x.id === 'ici' ? 'Les lancer sur cette machine' : `Les lancer sur ${x.nom}`, 'sec', ` data-lieu="${esc(x.id)}"`)).join('')}</div>` : ''}`;
 }
 const bouton = (geste, p, mot, cls = '', plus = '') => `<button class="btn ${cls}" data-tests="${geste}" data-pr="${num(p.numero)}" data-tete="${esc(p.tete)}"${plus}>${esc(mot)}</button>`;
 
@@ -102,7 +104,7 @@ async function lancer(btn) {
   const r = await busy(btn, 'Départ', () => post('tests/lancer', { pr: Number(pr), tete, ...(lieu ? { lieu } : {}) }).catch(() => null));
   if (!r || !r.ok) return fail(`Pas lancés : ${(r && r.body.erreur) || 'service injoignable'}`);
   reprendre(Number(pr), r.body.tests);
-  toast(`Tests de la #${pr} : ils partent sur ${nomDe(r.body.tests.lieu).replace(/^C/, 'c')}`);
+  toast(`Tests de la #${pr} : ils partent sur ${ouDit({ tests: r.body.tests })}`);
   schedule(2500);
 }
 

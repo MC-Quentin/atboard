@@ -95,13 +95,14 @@ def evenements(prs, suivi):
                 relire = f" ; relecture sur demande (`{reglages.NOM} relire {n}`, ou l'étiquette relire:{'|'.join(reglages.RELECTEURS)})" if reglages.RELECTEURS else ""
                 niveaux.signaler("pr", f"📝 PR {lien} prête{relire} — {pr['url']}")
             change = pr["headRefOid"] != avant.get("sha") or avant.get("juge") == JUGE and ci != avant.get("ci")
-            if change and ci in ("ok", "echec", "refusee") and pr.get("statusCheckRollup"):  # sans contrôle, elle est verte et rien n'a réussi
+            if change and ci in ("ok", "echec", "refusee") and (pr.get("statusCheckRollup") or regles.hors_de_github(pr)):  # sans contrôle, elle est verte et rien n'a réussi
+                quoi, ou = ("tests", "") if regles.hors_de_github(pr) else ("CI", f" — {pr['url']}/checks")
                 if ci == "refusee":
-                    niveaux.signaler("ci", f"🟡 PR {lien} : {regles.dire_refus(pr)}. Le code n'y est pour rien — {pr['url']}/checks")
+                    niveaux.signaler("ci", f"🟡 PR {lien} : {regles.dire_refus(pr)}. Le code n'y est pour rien{ou}")
                 elif ci == "ok":
-                    niveaux.signaler("ci", f"🟢 PR {lien} : CI réussie.")
+                    niveaux.signaler("ci", f"🟢 PR {lien} : {f'tests réussis sur {lieux.nom(lieux.de(pr))}' if quoi == 'tests' else 'CI réussie'}.")
                 else:
-                    niveaux.signaler("ci", f"🔴 PR {lien} : CI en échec ({', '.join(c['nom'] or '?' for c in regles.failed_checks(pr))}) — {pr['url']}/checks")
+                    niveaux.signaler("ci", f"🔴 PR {lien} : {quoi} en échec ({', '.join(c['nom'] or '?' for c in regles.failed_checks(pr))}){ou}")
     return deja_la
 
 
@@ -202,7 +203,8 @@ def avertir_des_echecs(prs):
             n, (nom, session, vue) = pr["number"], siennes.get(pr["headRefName"], (None, False, None))
             if not nom or decider.au_travail(session, vue) or seuils.arret_de(nom):  # arrêté par son seuil : une fois la suite accordée
                 continue
-            mots = (f"La CI de la PR #{n}, que le propriétaire a essayée et validée, a échoué : {', '.join(c['nom'] or '?' for c in regles.failed_checks(pr))}. "
+            journal = f" (le journal : `{commun.commande()} tests {n} --journal`)" if regles.hors_de_github(pr) else ""
+            mots = (f"La CI de la PR #{n}, que le propriétaire a essayée et validée, a échoué : {', '.join(c['nom'] or '?' for c in regles.failed_checks(pr))}{journal}. "
                     f"Corrige-la sur cette PR, qui reste prête, pousse et attends sa CI ({commun.commande()} pr-attendre {n}) : il n'a pas à la valider de nouveau. "
                     f"Seulement si ta correction change ce qu'il a essayé : `gh pr ready {n} --undo` avant de pousser, puis dis-lui quoi essayer.")  # fmt: skip
             if annonces.ESSAI:

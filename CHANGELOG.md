@@ -12,6 +12,9 @@ l'étiquette `vX.Y.Z` que pose la publication d'une version ; le fichier `VERSIO
 - **Les tests d'une PR passent aussi sur ta machine** : la commande de ton projet (`[tests] commande`, ou un module), sur une copie propre du commit exact,
   à son tour derrière les traitements lourds, dans une enveloppe sans aucun droit ni secret. La fiche de la PR montre où ils en sont, leur journal, et les
   arrête. Jamais pour la PR d'un fork.
+- **Leur résultat suffit pour fusionner**, là où tu as choisi de les faire passer : pour ce commit seulement, sous leur propre nom, avec le lieu, l'heure et
+  la commande dans la liste de contrôles et dans « Fusionner ». Un contrôle de GitHub en échec compte toujours. Un niveau de risque que ces tests ne
+  disent pas demande ton accord.
 - **La page s'ouvre sur ce qui t'attend.** L'accueil répond à cinq questions : ta décision, ce qui est en cours, ce que tu peux essayer, ce qui est
   prêt à livrer, ce qui tourne en production ; toucher une ligne mène au geste. Les comptes et la machine sont juste dessous, et une tâche finie
   ne traîne plus dans « En cours ». Un rangement déjà choisi le reçoit en tête, et se change comme avant.

@@ -90,7 +90,7 @@ def _lire(sortie, journal, jeton, dire):
 
 
 def passer(sha, voulue, ligne):
-    """Fait ce passage et rend {etat, dit, code, risque, fin}. `ligne` : la commande qui ouvre l'enveloppe, ici ou ailleurs."""
+    """Fait ce passage et rend {etat, dit, code, risque, risque_par, fin}. `ligne` : la commande qui ouvre l'enveloppe, ici ou ailleurs."""
     jeton, vu, erreurs = secrets.token_hex(16), {"phase": "", "fin": None, "risque": ""}, collections.deque(maxlen=30)
 
     def dire(mot="", valeur=""):
@@ -119,7 +119,7 @@ def passer(sha, voulue, ligne):
             raise
         fils[1].join(5)
     etat, dit = _juger(code, vu["fin"], vu["phase"], list(erreurs))
-    return {"etat": etat, "dit": dit, "code": vu["fin"] if vu["fin"] is not None else code, "risque": voulue.risque or vu["risque"], "fin": time.time()}
+    return {"etat": etat, "dit": dit, "code": vu["fin"] if vu["fin"] is not None else code, "risque": voulue.risque or vu["risque"], "risque_par": "module" if voulue.risque else "commande", "fin": time.time()}
 
 
 def ici(sha, voulue, quoi):

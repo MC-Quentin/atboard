@@ -1,11 +1,12 @@
 // Valider une PR en brouillon que le propriétaire a essayée : elle passe en prête, et sa CI part (`[pr] validation`).
 import { voirHtml } from './apercu.js';
 import { busy, esc, fail, num, toast } from './base.js';
-import { apercuConseille, branchByName, CONSEIL, essayable } from './branches.js';
+import { ailleurs, apercuConseille, branchByName, CONSEIL, essayable } from './branches.js';
 import { branchMeta } from './cartes.js';
 import { controlesHtml } from './controles.js';
 import { closeSheet, openBranch, openSheet } from './fiche.js';
 import { ICON } from './icones.js';
+import { ouDit } from './lieux.js';
 import { toucheHtml } from './impact.js';
 import { APERCU, BRANCHE } from './reglages.js';
 import { post, schedule } from './reseau.js';
@@ -13,6 +14,7 @@ import { parseSubj } from './textes.js';
 
 // Ce que devient sa CI. Elle a pu tourner sur le brouillon, et un projet peut n'en avoir aucune : la fusion reste alors possible aussitôt.
 function suiteCi(p) {
+  if (ailleurs(p)) return p.ci === 'ok' ? 'ses tests ont déjà réussi' : p.ci === 'en_cours' ? 'ses tests tournent déjà' : p.ci === 'echec' ? "ses tests ont échoué, l'agent en sera averti" : `ses tests partent sur ${ouDit(p)}`;
   if (p.conflit) return 'sa CI partira une fois le conflit réglé';
   if (p.ci === 'ok') return 'sa CI a déjà réussi';
   if (p.ci === 'en_cours') return 'sa CI tourne déjà';
