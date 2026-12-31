@@ -12,7 +12,7 @@ from unittest import mock
 
 from atboard import conversations
 from atboard.contexte import archives, fiche
-from atboard.conversations import copie, etat
+from atboard.conversations import copie, etat, jointes
 from atboard.pr import decider
 from atboard.socle import ajustes, commun, depot, modules, reglages
 from atboard.taches import depart, discussions, gardes, lancement, menage, parcours, registre, repondues, rouvrir, terminer, worktrees
@@ -149,6 +149,20 @@ class Archivage(AvecReponse):
         with mock.patch.object(decider, "explicite", return_value={"texte": "Laquelle ?"}):
             self.assertIn("t (sa question attend une réponse)", self.dire(menage.cmd_menage, "--oui")[1])
         self.assertIn("Retiré : t", self.dire(menage.cmd_menage, "--oui")[1])
+
+    def test_un_retour_manque_ne_fait_perdre_aucun_fichier(self):
+        vif, attente = f"{reglages.JOINTES}/t", f"{self.gardes}/t/jointes"
+        copie.ouvrir("t")
+        for dossier, nom in ((attente, "aaaaaaaaaaaaaaaa.txt"), (vif, "bbbbbbbbbbbbbbbb.txt")):  # restés là, puis joints après la réouverture
+            os.makedirs(dossier, exist_ok=True)
+            commun.ecrire(f"{dossier}/{nom}", nom)
+            commun.ecrire_json(f"{dossier}/{jointes.NOMS}", {nom: f"origine-{nom[0]}.txt"})
+        gardes.ranger("t")
+        self.assertFalse(os.path.exists(vif))
+        for lettre in "ab":
+            f, _, origine = conversations.ouvrir_jointe("t", lettre * 16 + ".txt")
+            f.close()
+            self.assertEqual(origine, f"origine-{lettre}.txt")
 
     def test_les_fichiers_gardes_ont_une_place_comptee(self):
         os.makedirs(f"{reglages.JOINTES}/t")

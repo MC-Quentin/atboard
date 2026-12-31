@@ -21,9 +21,19 @@ def _lieux(nom):
 
 
 def _deplacer(source, cible):
-    if os.path.isdir(source) and os.listdir(source):
-        shutil.rmtree(cible, ignore_errors=True)  # ceux d'une archive d'avant : la tâche rouverte les avait repris
-        shutil.move(source, cible)
+    """Fichier par fichier : ce qui serait resté à l'arrivée, après un retour manqué, ne s'efface pas pour autant."""
+    if not os.path.isdir(source):
+        return
+    os.makedirs(cible, mode=0o700, exist_ok=True)
+    for nom in os.listdir(source):
+        ici, la = f"{source}/{nom}", f"{cible}/{nom}"
+        dits = [commun.lire_json(x) for x in (la, ici)] if nom.endswith(".json") and os.path.isfile(la) else []
+        if all(dits) and dits and all(isinstance(x, dict) for x in dits):  # les noms d'origine des fichiers joints : ceux des deux côtés
+            commun.ecrire_json(ici, {**dits[0], **dits[1]})
+        if os.path.isdir(la):
+            shutil.rmtree(la)
+        shutil.move(ici, la)
+    os.rmdir(source)
 
 
 def ranger(nom, garder=True):
