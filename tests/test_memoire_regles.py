@@ -9,10 +9,11 @@ from unittest import mock
 
 from atboard.contexte import passation
 from atboard.conversations import transcription
-from atboard.memoire import arbre, corrections, epingles, etat, index
+from atboard.memoire import arbre, corrections, epingles, etat, index, notes
 from atboard.pr import github
 from atboard.taches import lancement
 from tests.test_notes import Depot
+from tests.test_taches import Dossiers
 
 CERTAINES = (
     ("La PR #12 est encore en brouillon.", "La PR #12 est fusionnée."),
@@ -112,6 +113,22 @@ class Epingles(Depot):
         self.epingler("docs/fusee.md")
         with mock.patch.object(arbre, "tete", side_effect=RuntimeError("git muet")):
             self.assertEqual(epingles.texte(), "")
+
+
+class Consigne(Dossiers):
+    def test_les_notes_epinglees_et_la_facon_de_demander_y_sont_une_fois_sans_la_gonfler(self):
+        longues = [(f"docs/n{k}.md", notes.lire(f"docs/n{k}.md", "", b"# Une note"), "Une ligne.\n" * 900) for k in range(epingles.NOTES)]
+        with mock.patch.object(epingles, "transmis", lambda: epingles.composer(longues, "a" * 40)):
+            self.tache("--", "Trie la liste")
+            prompt = self.lancees[0][1][-1]
+            suite = lancement.passer({"nom": "t", "chemin": f"{self.tmp}/wt/t", "branche": "tache/t"}, {})
+        for texte, mot in ((prompt, "Trie la liste"), (f"{suite}\n\ncorrige", "corrige")):
+            with self.subTest(mot=mot):
+                self.assertEqual([texte.count(x) for x in ('demander "<question>"', "<notes>", "</notes>")], [1, 1, 1])
+                self.assertLess(texte.index('demander "<question>"'), texte.index("<notes>"))  # ses règles d'abord, les notes dans leur bloc
+                self.assertLess(len(texte.replace(lancement.commande(), "atboard")), 2000 + epingles.PLACE + 1500)
+                self.assertEqual(transcription.humain(texte), mot)  # la conversation ne montre que les mots du propriétaire
+        self.assertLess(len(lancement.accueil("t").replace(lancement.commande(), "atboard")), 2000)
 
 
 if __name__ == "__main__":

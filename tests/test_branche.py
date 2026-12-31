@@ -137,14 +137,14 @@ class Branche(unittest.TestCase):
             self.assertEqual((r["BRANCHE"], r["ORIGINE"]), (attendu, f"origin/{attendu}"))
 
     def test_aucune_n_est_ecrite_dans_le_code(self):
-        """« main » n'y est plus qu'une clé de ce que l'outil range, le réglage de ce nom, ou la vue de l'app que nginx appelle ainsi."""
+        """« main » n'y est plus qu'une clé de ce que l'outil range ou lit, le réglage de ce nom, ou la vue de l'app que nginx appelle ainsi."""
         for chemin in [c for d in ("atboard", "installation") for c in glob.glob(f"{OUTIL}/{d}/**/*.py", recursive=True)]:
             with open(chemin, encoding="utf-8") as f:
                 arbre = ast.parse(f.read())
             cles = {id(x) for n in ast.walk(arbre) for x in ([n.slice] if isinstance(n, ast.Subscript) else n.keys if isinstance(n, ast.Dict) else n.args if isinstance(n, ast.Call) and getattr(n.func, "id", "") == "_lu" else ())}
             docs = {id(n.body[0].value) for n in ast.walk(arbre) if isinstance(n, (ast.Module, ast.FunctionDef, ast.ClassDef)) and n.body and isinstance(n.body[0], ast.Expr)}
             ecrits = [n.value for n in ast.walk(arbre) if isinstance(n, ast.Constant) and isinstance(n.value, str) and id(n) not in cles | docs and (n.value == "main" or "origin/main" in n.value or "heads/main" in n.value)]
-            permis = ("socle/reglages.py", "outil/projets.py", "lab/visee.py")  # sa valeur par défaut ; et `X-Atboard-Vue`, le même pour toute branche
+            permis = ("socle/reglages.py", "outil/projets.py", "lab/visee.py", "impact/paquets.py", "impact/resoudre.py")  # sa valeur par défaut ; `X-Atboard-Vue`, le même pour toute branche ; la clé « main » d'un package.json
             self.assertEqual(set(ecrits), {"main"} if chemin.endswith(permis) else set(), chemin)
 
 
