@@ -16,7 +16,7 @@ _CLES = (
         r"\b(?:gh[pousr]_[A-Za-z0-9]{30}|github_pat_[A-Za-z0-9_]{30}|glpat-[\w-]{20}|xox[abeoprs]-[\w-]{20}|sk-[a-z]{2,8}[\w-]{0,8}-[\w-]{30}|[sr]k_live_[A-Za-z0-9]{20}|npm_[A-Za-z0-9]{36}|pypi-[\w-]{50}|AIza[\w-]{35}|A(?:KIA|SIA)[A-Z0-9]{16}\b)"
         r"|\beyJ[\w-]{15,2000}+\.eyJ[\w-]{15,4000}+\.[\w-]{20}")),
 )  # fmt: skip
-_ADRESSE = re.compile(r"://[^\s:/@\"'<>{}$]{0,80}+:([^\s:/@\"'<>{}$]{6,200}+)@")  # « ://nom:mot-de-passe@hôte »
+_ADRESSE = re.compile(r"://[^\s:/@\"'<>{}$]{0,80}+:([^\s:/@\"'<>{}$]{6,200}+)@")  # un nom et un mot de passe devant l'hôte
 _CONFIE = re.compile(
     r"(?:passw(?:or)?d|passphrase|mot_?de_?passe|secret|token|jeton|api[_-]?key|access[_-]?key|private[_-]?key|auth[_-]?key)[\w-]{0,30}+[\"']?[ \t]{0,8}+(?:=>|:=|[:=])[ \t]{0,8}+"
     r"(?:\"([^\"\s]{12,300}+)\"|'([^'\s]{12,300}+)'|([^\s\"'`,;(){}\[\]$<>]{12,300}+)(?=[ \t]*+(?:$|\#)))", re.I | re.M)  # fmt: skip

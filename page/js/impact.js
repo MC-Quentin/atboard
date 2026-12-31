@@ -1,11 +1,12 @@
-// Ce que touche une PR (atboard/impact/) : la ligne de sa carte et des fenêtres « Valider » et « Fusionner », le détail, et un fichier avec ce
-// qui l'utilise. En lecture seule. Les noms de fichiers viennent du dépôt : tous passent par `esc`.
+// Ce que touche une PR (atboard/impact/) : la ligne de sa carte et des fenêtres « Valider » et « Fusionner », et le détail ; un de ses fichiers
+// s'ouvre dans l'explorateur. En lecture seule. Les noms de fichiers viennent du dépôt : tous passent par `esc`.
 import { $, esc, num } from './base.js';
 import { branchByName, proprio } from './branches.js';
-import { D } from './etat.js';
+import { ouvrirFichier } from './explorateur.js';
 import { openBranch, openSheet } from './fiche.js';
 import { openMerge } from './fusion.js';
 import { ICON } from './icones.js';
+import { SUPPOSE, ditDe } from './liens.js';
 import { attendre } from './parametres.js';
 import { BRANCHE } from './reglages.js';
 import { api } from './reseau.js';
@@ -64,17 +65,6 @@ function retenir(tete, x) { // sur place : ni la carte ni la fenêtre ouverte ne
 const vue = () => ($('#sheet-root').hidden ? null : $('#impact-vue'));
 const nomDe = (composant) => (composant ? esc(composant) : 'Racine du dépôt');
 const GESTES_DITS = { ajoute: '<span class="chip ok">ajouté</span>', retire: '<span class="chip wait">retiré</span>' };
-const SUPPOSE = '<span class="chip wait">supposé</span>';
-// Pourquoi un lien n'est que supposé, ou de qui on le tient (atboard/impact/resoudre.py).
-const DITS = {
-  entree: "importe ce paquet ; son fichier d'entrée est déduit",
-  paquet: 'importe ce paquet, sans qu\'on sache quel fichier',
-  nom: 'trouvé par son nom seulement',
-  manifeste: 'dit en dépendre, sans import lu',
-  projet: 'dit par le projet'
-};
-const ditDe = (x) => esc([DITS[x.genre], x.raison].filter(Boolean).join(' : ')); // la raison vient du module du projet
-
 function fichierHtml(chemin, plus = '') { // un dossier entier se nomme, il ne s'ouvre pas
   const coupe = chemin.lastIndexOf('/', chemin.length - 2) + 1, nom = `<b>${esc(chemin.slice(coupe))}</b>${coupe ? `<small>${esc(chemin.slice(0, coupe))}</small>` : ''}${plus}`;
   return chemin.endsWith('/') ? `<div class="tou-ligne">${nom}</div>` : `<button class="tou-ligne" data-impact="fichier" data-chemin="${esc(chemin)}">${nom}</button>`;
@@ -134,7 +124,7 @@ const illisible = (raison) => `<p class="empty">${raison}</p><div class="actions
 
 async function montrerDetail() {
   const n = ++tour, b = branchByName(T.nom), ici = T;
-  ouvrirVue(b ? `${b.pr ? `#${num(b.pr.numero)} · ` : ''}${esc(titleOf(b))}` : esc(T.nom), 'Ce que touche cette PR', T.vu ? detailHtml(T.vu) : attendre('Lecture du dépôt'));
+  ouvrirVue(b ? `${b.pr ? `#${num(b.pr.numero)} · ` : ''}${esc(titleOf(b))}` : esc(T.nom), 'Ce que touche cette PR', T.vu ? detailHtml(T.vu) : attendre('Lecture du dépôt'), b ? `<button class="btn sec" data-explorer="ouvrir" data-branche="${esc(T.nom)}">Explorer</button>` : '');
   if (T.vu) return;
   let r;
   do {
@@ -147,25 +137,6 @@ async function montrerDetail() {
   ici.vu = r.body;
   retenir(ici.tete, r.body.resume);
   vue().innerHTML = detailHtml(r.body);
-}
-
-// ── Un fichier ────────────────────────────────────────────────────────────────
-
-function fichierOuvert(x) {
-  const lien = (l) => fichierHtml(l.chemin, ditDe(l) ? `<em>${l.genre === 'projet' ? '' : `${SUPPOSE} `}${ditDe(l)}</em>` : '');
-  const bloc = (titre, l, total, vide) => `<section class="bloc"><h4>${titre}<small>${num(total)}</small></h4>${l.length ? liste(l.map(lien)) + reste(total, l.length, 'fichier') : `<p class="empty">${vide}</p>`}</section>`;
-  const chips = [x.langue, x.test && 'test'].filter(Boolean).map((c) => `<span class="chip">${esc(c)}</span>`).join('');
-  const muet = x.langue && !x.lue ? `<p class="note">${esc(x.langue)} ne se lit pas ici, ou ce fichier est trop long : ce qu'il utilise n'est pas connu.</p>` : x.calcule ? '<p class="note">Il charge aussi du code par un nom calculé, impossible à suivre.</p>' : '';
-  return `${chips ? `<div class="chips">${chips}</div>` : ''}${muet}${bloc('Utilisé par', x.utilise_par, x.utilise_par_total, 'Aucun import lu ne mène à ce fichier')}${x.langue && !x.lue ? '' : bloc('Utilise', x.utilise, x.utilise_total, 'Aucun autre fichier du dépôt')}<div class="fullsha">${esc(x.chemin)}</div>`;
-}
-
-async function montrerFichier(chemin) {
-  const n = ++tour, nom = chemin.split('/').pop();
-  const lien = D.depot ? `<a class="btn sec" href="${esc(`${D.depot}/blob/${T.tete}/${chemin.split('/').map(encodeURIComponent).join('/')}`)}" target="_blank" rel="noopener">GitHub ${ICON.ext}</a>` : '';
-  ouvrirVue(esc(chemin.slice(0, -nom.length - 1)) || 'Racine du dépôt', esc(nom), attendre('Lecture du fichier'), lien);
-  const r = await api(`impact/fichier?tete=${T.tete}&chemin=${encodeURIComponent(chemin)}`).catch(() => null);
-  if (n !== tour || !vue()) return;
-  vue().innerHTML = r && r.ok ? fichierOuvert(r.body) : illisible(esc(r && r.status === 404 ? "Ce fichier n'est pas dans cette version" : (r && r.body.erreur) || 'Service injoignable'));
 }
 
 // ── Les gestes ────────────────────────────────────────────────────────────────
@@ -190,7 +161,7 @@ function aller(montrer) {
 
 const GESTES = {
   ouvrir: ({ nom, tete, de }) => { T = { nom, tete, de, vu: null }; pile = []; return aller(montrerDetail); },
-  fichier: ({ chemin }) => aller(() => montrerFichier(chemin)),
+  fichier: ({ chemin }) => aller(() => ouvrirFichier({ branche: T.nom, tete: T.tete, chemin, avant: retour })),
   refaire: () => pile.at(-1).montrer(),
   retour
 };

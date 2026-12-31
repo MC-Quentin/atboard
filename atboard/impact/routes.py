@@ -3,7 +3,6 @@
     GET /__versions/impact/resumes?tetes=<sha>,<sha>…     {resumes: {sha: les comptes, ou null : illisible}, attend: [sha…]} : tout de suite,
                                                           avec ce qui est déjà su ; le reste se calcule, la page le redemande
     GET /__versions/impact/detail?tete=<sha>              tout ce que touche ce commit ; 202 : pas encore prêt
-    GET /__versions/impact/fichier?tete=<sha>&chemin=     un fichier : ce qu'il utilise, qui l'utilise
 
     GET /__versions/explorateur/dossier?chemin=           un dossier de la branche principale ; `&branche=` : d'une autre ; `&tete=` : à ce commit,
                                                           celui que rend la première réponse, pour que tout l'écran parle de la même version
@@ -22,7 +21,7 @@ import urllib.parse
 
 from atboard.impact import calcul, explorer
 from atboard.impact.explorer import ATTEND, INCONNU, PATIENCE
-from atboard.socle import commun, depot, modules
+from atboard.socle import commun, modules
 
 ICI, EXPLORER = "/__versions/impact/", "/__versions/explorateur/"
 RESERVE = (403, {"erreur": "réservé au compte du propriétaire"})
@@ -50,16 +49,7 @@ def _detail(dit):
     return (200, vu) if vu else ILLISIBLE if fini else ATTEND
 
 
-def _fichier(dit):
-    tete = dit("tete")
-    if not SHA.fullmatch(tete) or not depot.has_commit(tete):
-        return INCONNU
-    index = calcul.index(tete, PATIENCE)
-    vu = index and index.fiche(dit("chemin"))
-    return (200, vu) if vu else INCONNU if index else ATTEND
-
-
-ADRESSES = {ICI: {"resumes": _resumes, "detail": _detail, "fichier": _fichier}, EXPLORER: explorer.ADRESSES}
+ADRESSES = {ICI: {"resumes": _resumes, "detail": _detail}, EXPLORER: explorer.ADRESSES}
 
 
 def lire(handler, adresse):

@@ -172,7 +172,7 @@ class Espace(AvecIndex):
         cout = time.process_time() - debut
         self.assertEqual((len(index.lus), index.coupe), (10100, False))
         self.assertGreater(sum(map(len, index.liens.values())), 100000)
-        self.assertLess(cout, 30)  # trois secondes d'ordinaire
+        self.assertLess(cout, 30)  # quatre secondes d'ordinaire
 
 
 if __name__ == "__main__":

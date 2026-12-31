@@ -1,0 +1,50 @@
+/* L'explorateur : dossiers, fichier, dessin des liens (js/explorateur.js, js/liens.js, js/couleurs.js). */
+.ex-outils{display:grid;gap:8px;margin:12px 0}
+#ex-branche{width:100%;min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--text);font-size:16px;text-overflow:ellipsis} /* 16 px : en dessous, un iPhone agrandit la page */
+#explorer-vue code{font:.9em var(--mono)}
+#explorer-vue button.chip{border:0;cursor:pointer}
+.ex-fil{display:flex;flex-wrap:wrap;align-items:center;margin:8px 0 2px -6px;font-size:14px}
+.ex-fil button,.ex-fil b{min-height:40px;padding:0 6px;border:0;background:none;font-weight:600;overflow-wrap:anywhere;text-align:left}
+.ex-fil b{display:inline-flex;align-items:center}
+.ex-fil button{color:var(--accent-ink);cursor:pointer}
+.ex-fil i{color:var(--muted);font-style:normal}
+.ex-liste{margin:0;padding:0;list-style:none}
+.ex-liste li+li{border-top:1px solid var(--line)}
+.ex-rang{display:flex;align-items:center;gap:10px;width:100%;min-height:46px;padding:6px 0;border:0;background:none;text-align:left;cursor:pointer}
+.ex-rang:active{background:var(--surface-2)}
+.ex-rang>span:not(.chip){flex:1;min-width:0;overflow-wrap:anywhere}
+.ex-rang svg{flex:none;width:18px;height:18px;color:var(--muted)}
+.ex-rang small{color:var(--muted);font-size:13px}
+/* Le texte d'un fichier : il défile sur le côté, ses numéros restent */
+.ex-code{display:flex;margin-top:12px;border:1px solid var(--line);border-radius:12px;overflow:auto;overscroll-behavior-x:contain;font:12.5px/1.55 var(--mono);tab-size:4}
+.ex-code pre{margin:0;padding:10px 12px;font:inherit}
+.ex-nums{position:sticky;left:0;flex:none;border-right:1px solid var(--line);background:var(--surface-2);color:var(--muted);text-align:right;user-select:none}
+.ex-code.prose{font:15px/1.55 var(--font)}
+.ex-code.prose .ex-texte{min-width:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.ex-texte .r{color:var(--muted)}
+.ex-texte .t{color:color-mix(in srgb,var(--ok) 78%,var(--text))}
+.ex-texte .n{color:color-mix(in srgb,var(--wait) 80%,var(--text))}
+.ex-texte .m{color:var(--accent-ink)}
+.ex-code .cache,.ex-diff .cache,.tou-ligne .cache,.ex-rang .cache{padding:0 3px;border-radius:4px;background:var(--ko);color:#fff;font-style:normal;font-size:11px}
+.ex-diff{font:12.5px/1.55 var(--mono)}
+.ex-github a{display:inline-flex;align-items:center;gap:6px;min-height:40px;color:var(--accent-ink);font-weight:600;text-decoration:none}
+.ex-github svg{width:13px;height:13px}
+/* Le dessin : des étages de même hauteur (HAUT, ECART dans js/liens.js), les traits dessous, à la largeur de la fiche */
+.ex-dessin{position:relative;margin:16px 0 0}
+.ex-dessin svg{position:absolute;inset:0;width:100%;pointer-events:none}
+.ex-dessin path{fill:none;stroke:color-mix(in srgb,var(--muted) 55%,transparent);stroke-width:1.5;vector-effect:non-scaling-stroke}
+.ex-dessin .doute{stroke-dasharray:4 4}
+.ex-dessin .boucle{stroke:var(--wait)}
+.ex-etage{position:relative;display:flex;height:54px}
+.ex-etage+.ex-etage{margin-top:36px}
+.ex-noeud{flex:1 1 0;display:flex;flex-direction:column;justify-content:center;min-width:0;max-width:210px;margin:0 auto;padding:4px 8px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2);text-align:center;line-height:1.25}
+.ex-etage>:not(:only-child){margin:0 3px;max-width:none}
+button.ex-noeud{cursor:pointer}
+button.ex-noeud:active{filter:brightness(.96)}
+.ex-noeud.ici{border-color:transparent;background:var(--accent);color:var(--on-accent)}
+.ex-noeud b,.ex-noeud small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ex-noeud b{font-size:13px;font-weight:600}
+.ex-noeud small{font-size:11px;color:var(--muted)}
+.ex-fil button:focus-visible,.ex-rang:focus-visible,.ex-noeud:focus-visible,.ex-texte:focus-visible,#explorer-vue .chip:focus-visible,#ex-branche:focus-visible{outline:2px solid var(--accent);outline-offset:1px;border-radius:8px}
+/* La carte de la branche principale : dans une petite case, ses boutons passent sous son nom */
+@container widget (max-width:260px){.main-card:has([data-explorer]){flex-wrap:wrap}.main-card:has([data-explorer]) .grow{flex-basis:100%}.main-card:has([data-explorer]) .btn{flex:1}}
