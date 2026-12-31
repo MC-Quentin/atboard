@@ -10,11 +10,12 @@ import tomllib
 from typing import NamedTuple
 
 NPM, PIP, RUST, GO, PHP = "npm", "python", "rust", "go", "php"
+ESPACE = "espace"  # la racine d'un espace de travail Cargo qui n'est pas elle-même une caisse
 MARQUES = ("setup.py", "pom.xml", "build.gradle", "build.gradle.kts", "Package.swift", "pubspec.yaml", "mix.exs")  # un paquet est là, on n'en sait pas plus
 ECARTES = {"node_modules", "vendor", "third_party", "bower_components", ".yarn", ".venv", "venv", "site-packages"}  # le code des autres
 DE_TEST = {"test", "tests", "__tests__", "spec", "specs", "e2e", "testing", "testdata", "fixtures", "__fixtures__", "__mocks__"}
 ETAGES = 12  # d'un objet JSON imbriqué, au plus
-_TEST = re.compile(r"(?:test_.*|.*_test|conftest)\.pyi?|.*[.-](?:test|spec|e2e|cy)\.[cm]?[jt]sx?")
+_TEST = re.compile(r"(?:test_.*|.*_test|conftest)\.pyi?|.*[.-](?:test|spec|e2e|cy)\.[cm]?[jt]sx?|(?:tests|test_.*|.*_tests?)\.rs")
 
 
 class Paquet(NamedTuple):
@@ -23,13 +24,13 @@ class Paquet(NamedTuple):
     nom: str  # celui de son manifeste ; vide : il n'en dit pas
     manifeste: str
     veut: frozenset  # les noms dont il dit dépendre
-    entrees: dict  # npm : « exports », « main », « imports »… tels qu'écrits
+    entrees: dict  # npm : « exports », « main », « imports »… tels qu'écrits ; Cargo : ce que dit `_cargo`
 
 
 def est_un_test(chemin):
-    """Un fichier que lance un programme de tests, d'après son nom ou `__tests__`."""
+    """Un fichier que lance un programme de tests, d'après son nom, `__tests__`, ou le dossier `tests` d'une caisse."""
     etages = chemin.split("/")
-    return bool(_TEST.fullmatch(etages[-1])) and etages[-1] != "conftest.py" or "__tests__" in etages[:-1]
+    return bool(_TEST.fullmatch(etages[-1])) and etages[-1] != "conftest.py" or "__tests__" in etages[:-1] or etages[-2:-1] == ["tests"] and etages[-1].endswith(".rs") and etages[-1] != "mod.rs"
 
 
 def sert_aux_tests(chemin):
@@ -90,13 +91,29 @@ def _setup_cfg(texte):
     return PIP, normal(d.get("metadata", "name", fallback="")), _exigences(d.get("options", "install_requires", fallback="").split("\n")), {}
 
 
+def _caisses_dites(table):
+    """{le nom qu'elle y a: (sa caisse, son dossier ou « », si c'est l'espace de travail qui le dit)} d'une table de dépendances."""
+    out = {}
+    for nom, dit in table.items():
+        dit = dit if isinstance(dit, dict) else {}
+        out[nom] = _texte(dit.get("package")) or nom, _texte(dit.get("path")), dit.get("workspace") is True
+    return out
+
+
 def _cargo(texte):
+    """`caisses` : celles dont elle dépend. `lib`, `bins` : par où l'on y entre, si elle le dit. `espace` : ce que la racine d'un espace de travail
+    dit pour toutes celles qu'elle réunit."""
     d = tomllib.loads(texte)
-    if not _table(d, "package"):  # la racine d'un espace de travail
-        return None
-    lieux = [d, *(x for x in _table(d, "target").values() if isinstance(x, dict))]
-    veut = {_texte(_table(table, nom).get("package")) or nom for lieu in lieux for cle in ("dependencies", "dev-dependencies", "build-dependencies") for table in [_table(lieu, cle)] for nom in table}
-    return RUST, _texte(d["package"].get("name")), veut, {}
+    espace = {"espace": _caisses_dites(_table(d, "workspace", "dependencies"))} if "workspace" in d else {}
+    if not _table(d, "package"):
+        return (ESPACE, "", (), espace) if espace else None
+    lieux, dites = [d, *(x for x in _table(d, "target").values() if isinstance(x, dict))], {}
+    for lieu in lieux:
+        for cle in ("dependencies", "dev-dependencies", "build-dependencies"):
+            dites.update(_caisses_dites(_table(lieu, cle)))
+    lib, bins = _table(d, "lib"), d.get("bin")
+    entrees = {**espace, "caisses": dites, "lib": (_texte(lib.get("name")), _texte(lib.get("path"))), "bins": tuple(filter(None, (_texte(_table(x).get("path")) for x in (bins if isinstance(bins, list) else ()))))}
+    return RUST, _texte(d["package"].get("name")), {caisse for caisse, _, _ in dites.values()}, entrees
 
 
 def _go_mod(texte):

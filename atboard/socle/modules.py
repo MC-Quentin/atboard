@@ -12,7 +12,7 @@ démarrage de chaque programme de l'outil, il a une fonction `brancher()` qui d�
     modules.brancher("brief", fonction)         fonction(moment, depuis) rend les lignes que le projet met en tête du point du matin et du
                                                 bilan du soir (discord/point.py) : son retour compte, comme celui du suivant
     modules.brancher("impact", fonction)        fonction(commit, fichiers) rend les composants du projet, par leur nom, et les liens entre
-                                                fichiers qu'aucun import ne montre : ce que touche une PR (impact/projet.py)
+                                                fichiers qu'aucun import ne montre, ou un graphe déjà calculé (impact/projet.py)
     modules.route("POST", "/__vue/photo", fonction, origine="app")
                                                 fonction(handler, chemin) répond à cette adresse du service de la page ; une
                                                 adresse qui finit par « / » vaut pour tout ce qui commence ainsi. `origine` dit

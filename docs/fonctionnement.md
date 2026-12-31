@@ -256,10 +256,13 @@ lire, et seulement git, comme la mémoire du projet : ni le disque, ni le résea
 
 - **Un composant** est un paquet (le dossier d'un `package.json`, `pyproject.toml`, `Cargo.toml`, `go.mod`…), sinon un dossier de premier niveau.
   Un manifeste à la racine ne découpe rien. Un module du projet peut les nommer autrement ([modules.md](modules.md)).
-- **Lu** : un import de Python, JavaScript, TypeScript, Vue ou Svelte qui mène à un fichier du dépôt, `paths` d'un `tsconfig.json` et entrées
+- **Lu** : un import de Python, JavaScript, TypeScript, Vue, Svelte ou Rust qui mène à un fichier du dépôt, `paths` d'un `tsconfig.json` et entrées
   d'un `package.json` compris. **Supposé** : un paquet dont l'entrée se construit, un nom trouvé à un seul endroit, un manifeste qui dit
   dépendre d'un autre paquet sans import lu. Un composant est « supposé » quand aucun chemin de liens lus n'y mène, et le détail dit pourquoi.
-- **Un langage non lu se dit** (Go, Rust, Java…), avec le nombre de fichiers : aucun lien ne se devine. Un import dont le nom se calcule aussi.
+- **En Rust**, un composant est une caisse, jamais l'espace de travail qui les réunit. Se lisent : `mod`, `#[path]`, `use`, les chemins écrits dans
+  le code (`crate::a::b()`) et `include!`. Une autre caisse est lue quand son dossier est dit (`path`, ou l'espace de travail), supposée quand
+  seul son nom l'est : elle peut venir d'ailleurs. Ce qu'une macro fabrique, et les conditions `cfg`, ne se suivent pas.
+- **Un langage non lu se dit** (Go, Java, PHP…), avec le nombre de fichiers : aucun lien ne se devine. Un import dont le nom se calcule aussi.
 - **Les tests** sont ceux qu'un import relie au changement, à travers autant de fichiers qu'il faut. Un test qui lance un programme ou une
   adresse sans l'importer ne se voit pas : « aucun test relié par un import » ne veut pas dire « aucun test ».
 - **Un index par commit**, trois en mémoire au plus, un seul pour un très gros dépôt. D'une version à l'autre, un fichier inchangé ne se relit pas, et un import ne se cherche de nouveau
@@ -267,7 +270,26 @@ lire, et seulement git, comme la mémoire du projet : ni le disque, ni le résea
 - **Le calcul se fait à côté**, une PR à la fois. La page reçoit tout de suite ce qui est su et redemande le reste. Ce que touche une PR se garde
   tant que ni sa tête ni son point de départ ne changent.
 
-Ajouter un langage : ce qu'il écrit dans `imports.py`, où cela mène dans `resoudre.py`, ses manifestes dans `paquets.py`.
+Ajouter un langage : ce qu'il écrit dans `imports.py`, où cela mène dans `resoudre.py`, ses manifestes dans `paquets.py`. Rust a ses deux
+fichiers, `rust.py` et `caisses.py`.
+
+### L'explorateur
+
+`atboard/impact/explorer.py` sert les fichiers d'une branche et ce qu'il y a autour de chacun. Il n'a pas d'index à lui : les fichiers, leur texte et
+leur histoire viennent de git par la mémoire du projet, les liens du même index que ce que touche une PR, les notes de celui de la mémoire.
+
+- **Un dossier à la fois** : la page ne reçoit jamais la liste entière. Au plus 500 entrées par dossier, 80 résultats par recherche ; au-delà, elle
+  dit combien il en reste. Tout l'écran parle du même commit, celui de la première réponse, même si la branche avance.
+- **Ce qu'une branche change** se compte depuis l'endroit où elle a quitté la branche principale. Seul ce qui est enregistré dans un commit compte.
+- **Rien n'est exécuté.** Un chemin sert à retrouver un nom dans la liste du commit, et n'est jamais ouvert ; un lien symbolique ne se suit pas. Le
+  texte part tel quel et la page l'échappe ; un caractère qui ne se voit pas s'y montre par son code.
+- **Un fichier binaire, ou de plus de 512 Ko**, se dit sans s'ouvrir. Une ligne de plus de 2 000 caractères est coupée.
+- **Un secret probable attend une confirmation** : d'après le nom (`.env`, `*.pem`, `credentials.json`…), ou le texte (une clé privée, un jeton
+  connu, un mot de passe écrit en clair). Le service ne l'envoie pas avant, ni dans le fichier ni dans ce qu'une branche y change. C'est une
+  précaution : un secret d'une autre forme peut passer, et un exemple peut poser la question pour rien.
+- **Le dessin** ne montre jamais tout le projet : au plus douze composants et leurs vingt-quatre liens les plus forts, puis six voisins de chaque
+  côté. Au-delà, les voisins d'un fichier se réunissent par composant, et la liste les donne.
+- **Au propriétaire seul**, comme le reste de `impact/`.
 
 ### Ce qui attend le propriétaire, pour un autre outil
 

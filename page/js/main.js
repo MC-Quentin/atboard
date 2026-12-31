@@ -13,6 +13,7 @@ import { abandonner, confirmer, copierCode, recoller, seConnecter } from './conn
 import { contexte } from './contexte.js';
 import { renderConv } from './conversation.js';
 import { AP } from './etat.js';
+import { gererExplorateur } from './explorateur.js';
 import { closeSheet, F, openBranch, openCommit, renderFiche } from './fiche.js';
 import { doPoser, doTerminer, ouvrirPoser, ouvrirTerminer } from './finir.js';
 import { doMerge, openMerge, reglerConflit } from './fusion.js';
@@ -56,6 +57,7 @@ document.addEventListener('click', (e) => {
   if ((el = pick('[data-maj]'))) return majProjet(el);
   if ((el = pick('[data-memoire]'))) { e.preventDefault(); return gererMemoire(el); }
   if ((el = pick('[data-impact]'))) return gererImpact(el);
+  if ((el = pick('[data-explorer]'))) return gererExplorateur(el);
   if ((el = pick('[data-capture]'))) return ouvrirCapture(el.dataset.nom, el.dataset.capture, el.dataset.mode, el.dataset.etat);
   if ((el = pick('[data-continuer]'))) return continuer(el);
   if ((el = pick('[data-quick]'))) return quick(el.dataset.nom, +el.dataset.quick);

@@ -1,49 +1,21 @@
-"""Où mène un import : du texte écrit dans un fichier à un autre fichier du même dépôt.
+"""Où mène un import : du texte écrit dans un fichier à un autre fichier du même dépôt. Rust a ses propres règles : caisses.py.
 
 Un chemin se cherche dans la liste des fichiers du commit, jamais sur le disque : ce qui n'y est pas (une bibliothèque installée, `../..` hors du
-dépôt) ne donne aucun lien. Chaque lien porte son genre, qui dit s'il est lu ou supposé :
-
-    import      lu : l'import est écrit, et mène à ce fichier
-    projet      dit par le module du projet (docs/modules.md)
-    entree      supposé : l'import nomme un paquet dont l'entrée n'est pas dans le dépôt (elle se construit) ; ce fichier est sans doute sa source
-    paquet      supposé : l'import nomme ce paquet, et rien ne dit lequel de ses fichiers
-    nom         supposé : rien ne dit où chercher ce nom, et un seul endroit du dépôt le porte
-    manifeste   supposé : ce paquet dit dépendre de l'autre, et aucun import lu ne le montre
-
-`vers` finit par « / » quand c'est un dossier entier."""
+dépôt) ne donne aucun lien. Chaque lien porte son genre, qui dit s'il est lu ou supposé (lieux.py)."""
 
 import itertools
 import posixpath
 import sys
 
-from atboard.impact import paquets
-from atboard.impact.imports import PYTHON
+from atboard.impact import caisses, paquets
+from atboard.impact.imports import PYTHON, RUST
+from atboard.impact.lieux import ENTREE, IMPORT, NOM, PAQUET, SURS, au_dessus, dossier_de, joindre
 
-IMPORT, PROJET, ENTREE, PAQUET, NOM, MANIFESTE = "import", "projet", "entree", "paquet", "nom", "manifeste"
-SURS = (IMPORT, PROJET)
 SUFFIXES = (".ts", ".tsx", ".d.ts", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs", ".vue", ".svelte", ".json")
 ECRIT_JS = {".js": (".ts", ".tsx", ".d.ts", ".jsx"), ".jsx": (".tsx",), ".mjs": (".mts", ".d.mts"), ".cjs": (".cts", ".d.cts")}  # TypeScript importe par le nom du fichier construit
 CONSTRUITS = {"dist", "build", "lib", "out", "output", "es", "esm", "cjs", "umd", "types"}
 MOTIFS = 100  # motifs « * » regardés dans un manifeste
 PROLONGE = 6  # tsconfig qui en prolonge un autre, et ainsi de suite
-
-
-def joindre(*morceaux):
-    """Un chemin du dépôt, ou None s'il en sort. « » : sa racine."""
-    chemin = posixpath.normpath(posixpath.join(*morceaux))
-    return None if chemin.startswith(("../", "/")) or chemin == ".." else "" if chemin == "." else chemin
-
-
-def dossier_de(chemin):
-    return chemin.rpartition("/")[0]
-
-
-def au_dessus(dossier):
-    """Ce dossier, puis ceux qui le contiennent, jusqu'à la racine (« »)."""
-    while dossier:
-        yield dossier
-        dossier = dossier_de(dossier)
-    yield ""
 
 
 class Carte:
@@ -55,11 +27,14 @@ class Carte:
         self.paquets = {}  # {dossier: [Paquet]} : un dossier peut porter deux manifestes
         self.nommes = {}  # {(genre, nom): Paquet}
         for p in siens:
+            if p.genre == paquets.ESPACE:  # il réunit des caisses, il n'en est pas une
+                continue
             self.paquets.setdefault(p.dossier, []).append(p)
             if p.nom:
                 self.nommes.setdefault((p.genre, p.nom), p)
         python = [p.dossier for p in siens if p.genre == paquets.PIP]
         self._racines = {"", "src", *python, *(f"{d}/src".lstrip("/") for d in python)}
+        self.caisses = caisses.Caisses(chemins, siens)
         self._offrent, self._ailleurs = {}, {}
         for chemin in chemins:
             if chemin.endswith((".py", ".pyi")):
@@ -91,6 +66,12 @@ class Carte:
                 if nom and nom not in bouge:
                     self.repris[cle] = vu
 
+    def voulus(self, p):
+        """Les paquets du dépôt dont celui-ci dit dépendre."""
+        if p.genre == paquets.RUST:
+            return self.caisses.voulues(p)
+        return [autre for nom in p.veut if (autre := self.nommes.get((p.genre, nom)))]
+
     def paquet_de(self, dossier):
         """Le dossier du paquet qui contient celui-ci, ou None. Un manifeste à la racine réunit le dépôt, il n'y découpe rien."""
         return next((d for d in au_dessus(dossier) if d and d in self.paquets), None)
@@ -98,6 +79,11 @@ class Carte:
     def liens(self, chemin, lu):
         """((genre, vers), …) de ce que ce fichier importe, dans l'ordre où il l'écrit."""
         out, dossier = {}, sys.intern(dossier_de(chemin))
+        if lu.langue == RUST:  # où mène un nom y dépend du fichier, pas de son dossier seul
+            for genre, vers in self.caisses.liens(chemin, lu.cites):
+                if vers != chemin and (vers not in out or out[vers][0] not in SURS):
+                    out[vers] = genre, vers
+            return tuple(out.values())
         for cite in lu.cites:
             cle = dossier, cite, lu.langue == PYTHON
             if cle not in self._vus:

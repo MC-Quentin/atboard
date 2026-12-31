@@ -9,13 +9,16 @@ Un langage absent de `LUS` n'est pas lu, et se dit par son nom (`NON_LUS`) : ses
 import re
 from typing import NamedTuple
 
-PYTHON, JAVASCRIPT, COMPOSANT = "Python", "JavaScript", "composant"
+from atboard.impact import rust
+
+PYTHON, JAVASCRIPT, COMPOSANT, RUST = "Python", "JavaScript", "composant", "Rust"
 LUS = {
     ".py": PYTHON, ".pyi": PYTHON, ".js": JAVASCRIPT, ".mjs": JAVASCRIPT, ".cjs": JAVASCRIPT, ".jsx": JAVASCRIPT,
     ".ts": JAVASCRIPT, ".tsx": JAVASCRIPT, ".mts": JAVASCRIPT, ".cts": JAVASCRIPT, ".vue": COMPOSANT, ".svelte": COMPOSANT,
+    ".rs": RUST,
 }  # fmt: skip
 NON_LUS = {
-    ".go": "Go", ".rs": "Rust", ".rb": "Ruby", ".java": "Java", ".kt": "Kotlin", ".kts": "Kotlin", ".swift": "Swift", ".scala": "Scala", ".c": "C", ".h": "C", ".cc": "C++", ".cpp": "C++",
+    ".go": "Go", ".rb": "Ruby", ".java": "Java", ".kt": "Kotlin", ".kts": "Kotlin", ".swift": "Swift", ".scala": "Scala", ".c": "C", ".h": "C", ".cc": "C++", ".cpp": "C++",
     ".hpp": "C++", ".cs": "C#", ".php": "PHP", ".ex": "Elixir", ".exs": "Elixir", ".dart": "Dart", ".lua": "Lua", ".pl": "Perl", ".r": "R", ".sh": "Shell", ".bash": "Shell", ".sql": "SQL",
     ".css": "CSS", ".scss": "CSS", ".sass": "CSS", ".less": "CSS", ".html": "HTML", ".astro": "Astro", ".graphql": "GraphQL", ".proto": "Protobuf",
 }  # fmt: skip
@@ -26,7 +29,7 @@ CITES_MAX = 1000  # imports retenus d'un seul fichier
 class Lu(NamedTuple):
     langue: str  # vide : pas du code, ou rien ne le dit
     lue: bool
-    cites: tuple = ()  # Python : (« .a.b », (« c », …)) ; JavaScript : « ./a »
+    cites: tuple = ()  # Python : (« .a.b », (« c », …)) ; JavaScript : « ./a » ; Rust : « crate::a », « mod a » (rust.py)
     calcule: bool = False  # il charge aussi du code par un nom calculé, que personne ne peut lire
 
 
@@ -39,7 +42,7 @@ def langue(chemin):
     """(son langage, si on sait le lire), d'après son nom. Sans extension : (« », True), sa première ligne le dira."""
     ext = extension(chemin)
     if ext in LUS:
-        return ("Python" if LUS[ext] == PYTHON else "TypeScript" if ext in (".ts", ".tsx", ".mts", ".cts") else ext[1:].capitalize() if LUS[ext] == COMPOSANT else "JavaScript"), True
+        return (LUS[ext] if LUS[ext] in (PYTHON, RUST) else "TypeScript" if ext in (".ts", ".tsx", ".mts", ".cts") else ext[1:].capitalize() if LUS[ext] == COMPOSANT else "JavaScript"), True
     return NON_LUS.get(ext, ""), not ext
 
 
@@ -51,7 +54,7 @@ def lire(chemin, octets):
         dit = genre = next((g for mot, g in INTERPRETES if mot in premiere), "") if premiere.startswith("#!") else ""
         if genre not in (PYTHON, JAVASCRIPT):
             return Lu(dit, not dit)
-    cites, calcule = _python(texte) if genre == PYTHON else _javascript(_scripts(texte) if genre == COMPOSANT else texte)
+    cites, calcule = _python(texte) if genre == PYTHON else rust.cites(texte, CITES_MAX) if genre == RUST else _javascript(_scripts(texte) if genre == COMPOSANT else texte)
     return Lu(dit, True, tuple(dict.fromkeys(cites))[:CITES_MAX], calcule)
 
 

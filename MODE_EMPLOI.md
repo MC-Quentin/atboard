@@ -668,8 +668,26 @@ Sur la carte d'une PR, et dans les fenêtres « Valider » et « Fusionner », u
 - **« Tests »** : ceux qui passent par ce qui change, les plus proches d'abord, et les composants qu'aucun test n'atteint par un import.
 - **« À savoir »** : les langages qui n'ont pas été lus, et ce qui manque donc à ce tableau.
 
-Toucher un fichier montre qui l'utilise et ce qu'il utilise ; de là, tu passes de l'un à l'autre, et « Retour » ramène d'où tu viens. « Supposé »
+Toucher un fichier l'ouvre dans l'explorateur, à la version de la PR, et « Retour » ramène d'où tu viens. « Supposé »
 veut dire qu'aucun import lu ne le montre en entier. « Touché » ne veut pas dire « cassé » : cela dit où regarder.
+
+Il n'y a rien à régler. Toi seul le vois.
+
+## Explorer le projet
+
+« Explorer », sur la carte de la branche principale, ouvre les fichiers de ton projet sans éditeur. En haut, choisis la branche principale ou celle
+d'une tâche : la page réunit alors ce qu'elle change et le marque dans les dossiers. La recherche regarde les noms.
+
+- **« Texte »** montre le fichier, en lecture seule. S'il est binaire ou très gros, la page le dit sans l'ouvrir. S'il a l'air de porter un secret, elle
+  demande avant : « Afficher quand même », à chaque fois.
+- **« Changé »** : ce que la branche y change, ligne à ligne.
+- **« Liens »** : qui l'utilise, ce qu'il utilise et les notes de la mémoire qui le citent, avec un petit dessin. Touche un voisin pour y aller.
+- **« Commits »** : les derniers qui l'ont touché.
+- **« Ajouter à la conversation »** écrit son nom à la suite de ce que tu prépares, dans la conversation de cette tâche ou celle que tu choisis.
+  **« Créer une tâche »** ouvre une nouvelle tâche qui commence par ce nom. Rien ne part tant que tu n'envoies pas.
+
+**« Composants »** dessine les plus reliés du projet : en haut, ce qui utilise ; en bas, ce qui est utilisé. Touche un composant pour voir ses voisins,
+puis un voisin dans la liste pour voir par quels fichiers ils se tiennent.
 
 Il n'y a rien à régler. Toi seul le vois.
 

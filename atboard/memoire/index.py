@@ -157,6 +157,11 @@ class Index:
         return {"chemin": note.chemin, "titre": note.titre, "nom": note.nom, "description": note.description, "genre": note.genre, "statut": note.statut, "statut_dit": note.statut_dit,
                 "date": self.dates.get(note.chemin), "modifiee": note.modifiee, "lue": note.lue}  # fmt: skip
 
+    def citent(self, chemin):
+        """[Note] : celles qui citent ce fichier, par un lien ou par son chemin, même sans son début (« js/page.js » pour « site/js/page.js »)."""
+        dit = lambda note, cite: chemin in self._lieux(note.chemin, cite) or "/" in cite and chemin.endswith(f"/{cite}")  # noqa: E731
+        return [note for note in self.notes.values() if note.chemin != chemin and (any(vers == chemin for _, vers in self.liens[note.chemin].values()) or any(dit(note, cite) for cite in note.chemins))]
+
     def chercher(self, demande):
         """[{chemin, extrait}] : les notes où sont tous ces mots, dans leur titre, leur description ou leur texte ; les plus parlantes d'abord."""
         mots, trouvees = notes.plier(notes.propre(demande.encode())).split()[:8], []
