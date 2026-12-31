@@ -4,8 +4,9 @@ Chaque genre a son niveau (`[discord.niveaux]`), les mêmes au départ pour tout
 
     decision    une PR est à essayer, ou prête à décider            maintenant
     question    un agent attend une réponse ou une autorisation, une
-                livraison prête attend l'accord, ou une tâche a
-                passé un seuil de dépense (seuils/)                 maintenant
+                livraison prête attend l'accord, une tâche a passé un
+                seuil de dépense, ou un compte au travail arrive
+                au bout de son quota (seuils/)                      maintenant
     fusion      une PR est fusionnée, ou fermée                     point
     relecture   une relecture est rendue                            point
     livraison   une livraison a réussi, a échoué ou est revenue en

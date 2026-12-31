@@ -5,6 +5,15 @@ l'étiquette `vX.Y.Z` que pose la publication d'une version ; le fichier `VERSIO
 
 ## À venir
 
+- **Le bon compte pour chaque travail, et plus d'arrêt surprise.** Au lancement et au changement d'agent, une phrase propose un autre compte quand
+  il y a une raison : quota presque pris, ou ce genre de tâche nettement moins cher ailleurs, d'après ce que l'outil a déjà compté. Sans assez
+  de données, rien ne s'affiche. À 90 % d'une limite, la tâche et Discord le disent avant l'arrêt, même page fermée, et « Passer la main à… »
+  prépare la suite. Tu choisis toujours ; rien ne change tout seul, rien à régler.
+- **La relecture conseille un autre fournisseur que celui qui a écrit**, quand il lui reste du quota. Après des corrections, « Vérifier les
+  corrections » ne fait relire qu'elles (`atboard relire <N°> --avec <relecteur> --corriges`) : « déclaré » devient « réussi », ou le point se
+  rouvre. Elle ne part toujours qu'à ta demande.
+- **« Ce que cet agent sait »**, au bas de « Détails » : le texte exact qu'il a reçu, les règles du projet, et ce que recevrait un autre. C'est la
+  vue de « Voir ce qu'il saura », ouverte à tout moment. Un agent autre que Claude qui prend la suite est maintenant prié de lire ces règles.
 - **La page s'ouvre sur ce qui t'attend.** L'accueil répond à cinq questions : ta décision, ce qui est en cours, ce que tu peux essayer, ce qui est
   prêt à livrer, ce qui tourne en production ; toucher une ligne mène au geste. Les comptes et la machine sont juste dessous, et une tâche finie
   ne traîne plus dans « En cours ». Un rangement déjà choisi le reçoit en tête, et se change comme avant.

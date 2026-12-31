@@ -12,7 +12,7 @@ import { modelesDe, poser, reglageDe } from './modele.js';
 import { cle, estClaude, PRETS } from './reglages.js';
 import { avecDepart, sansDepart } from './reponses.js';
 import { api, post, schedule } from './reseau.js';
-import { drafts } from './saisie.js';
+import { drafts, passerA } from './saisie.js';
 import { accountName, plural } from './textes.js';
 
 export const openNewTask = () => (proprio() ? ouvrirNeuf() : toast('Réservé au compte du propriétaire'));
@@ -36,7 +36,8 @@ export function teteNeuve(b) {
 }
 
 export function choisirCompte(c) {
-  if (!F || !fiches[F.nom] || !PRETS.includes(c)) return;
+  if (!F || !PRETS.includes(c)) return;
+  if (!fiches[F.nom]) return passerA(c); // une tâche en cours : il prendra la suite
   changerCompte(F.nom, c);
   teteNeuve(provisoires[F.nom]);
 }

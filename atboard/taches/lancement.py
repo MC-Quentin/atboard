@@ -258,10 +258,11 @@ def accueil(name, account=reglages.COMPTE_DEFAUT, titre=""):
     )
 
 
-def contexte(name, branch, pr, path, titre="", rejointe=None):
+def contexte(name, branch, pr, path, titre="", rejointe=None, account=""):
     """Ce que l'outil dit, avant la consigne, à une session neuve qui reprend une tâche déjà commencée. Un seul paragraphe, qui
     commence par `Tu reprends la tâche «` : la conversation le retire de même, avec les échanges d'avant qui le suivent.
-    `rejointe` : {numero, branche} de la PR d'une autre tâche, à laquelle celle-ci contribue (taches/rejoindre.py)."""
+    `rejointe` : {numero, branche} de la PR d'une autre tâche, à laquelle celle-ci contribue (taches/rejoindre.py). `account` : qui le
+    reçoit ; Claude Code lit les règles du projet de lui-même, on le demande aux autres."""
     numero = pr["number"] if pr else rejointe["numero"] if rejointe else None
     where = f"branche {branch}" + (f", PR #{numero}" if numero else "") + (f", nommée « {titre} »" if titre else "")
     look = f"gh pr view {numero} --comments, puis {commande()} pr-attendre {numero}" if numero else f"git log {reglages.ORIGINE}..HEAD et git status"
@@ -273,18 +274,19 @@ def contexte(name, branch, pr, path, titre="", rejointe=None):
         suite = f"{_niveaux()} Rien ne va sur {reglages.BRANCHE} par toi"
     if numero and ajustes.valeur("pr.validation"):
         suite = f"{BROUILLON} {suite}"
-    return (f"Tu reprends la tâche « {name} » ({where}), dans son worktree {path}. Commence par voir où elle en est : {look}. {_lab()}{_noter()}"
+    lire = tour.regles() if account and not comptes.est_claude(account) else ""
+    return (f"Tu reprends la tâche « {name} » ({where}), dans son worktree {path}. {lire}Commence par voir où elle en est : {look}. {_lab()}{_noter()}"
             f"{suite} ; le propriétaire fusionne, et les règles que le projet se donne passent avant celles-ci.")  # fmt: skip
 
 
-def passer(wt, prs=None):
-    """Tout ce que reçoit une session neuve qui prend la suite, avant le message du propriétaire ; la page montre ce même texte avant de
-    changer d'agent, avec les PR qu'elle connaît déjà (`prs`, par branche)."""
+def passer(wt, prs=None, account=""):
+    """Tout ce que reçoit une session neuve de ce compte qui prend la suite, avant le message du propriétaire ; la page montre ce même texte
+    avant de changer d'agent, avec les PR qu'elle connaît déjà (`prs`, par branche)."""
     path, name, branch = wt["chemin"], wt["nom"], wt.get("branche") or ""
     prs, fiche = github.prs() if prs is None else prs, registre.reg_read(name)
     notes = epingles.texte()
     blocs = passation.preparer(name, path, branch, conversations.recit(path, fiche.get("consigne")), constats.de(trouver.pr_de(name, branch, prs)))
-    dite = contexte(name, branch, prs.get(branch) if branch else None, path, fiche.get("titre"), fiche.get("rejointe"))
+    dite = contexte(name, branch, prs.get(branch) if branch else None, path, fiche.get("titre"), fiche.get("rejointe"), account)
     return "\n".join(x for x in (dite, notes, blocs) if x)
 
 
@@ -380,7 +382,7 @@ def cmd_reprendre(argv):
     if has_conversation:
         command = [reglages.CLAUDE, "--continue", "--remote-control", name, "-n", name, *attente.reglage_session(name), *options] + ([as_prompt(consigne)] if consigne else [])
     else:
-        prompt = passer(wt) + "\n\n" + (consigne or "Fais le point en quelques lignes, ne modifie rien et ne pousse rien, puis attends ma consigne.")
+        prompt = passer(wt, account=account) + "\n\n" + (consigne or "Fais le point en quelques lignes, ne modifie rien et ne pousse rien, puis attends ma consigne.")
         command = [reglages.CLAUDE, "--remote-control", name, "-n", name, *attente.reglage_session(name), *options, prompt]
     if manque and consigne:
         depart.rouvrir(name)

@@ -29,8 +29,19 @@ class Contexte(unittest.TestCase):
         nom = reglages.NOMS_COMPTES["second"]
         self.assertEqual((vu["sans"], vu["cout"]), (False, f"Nouvelle conversation avec {nom} Voir ce qu'il saura"))
         self.assertEqual((vu["titre"], vu["texte"], vu["gras"]), (f"Ce que recevra {nom}", "Tu reprends la tâche\n<fiche>\nD1 <b>", False))
+        self.assertEqual(vu["volets"], [f"Ce que recevra {nom}", "Règles du projet", f"Déjà transmis à {reglages.NOMS_COMPTES['principal']}"])
         self.assertEqual(vu["retour"], ["Applique la deuxième", "second", vu["cout"]])
-        self.assertEqual(vu["envois"], [])
+        self.assertEqual((vu["envois"], vu["recus"][0]), ([], f"transmis/{A}/second"))  # ses règles à lui : pas les mêmes d'un programme à l'autre
+
+    def test_depuis_une_tache_ce_que_son_agent_sait_deja(self):
+        vu = self.jouer("sait")
+        su, rien, recu = vu["su"], vu["rien"], f"Déjà transmis à {reglages.NOMS_COMPTES['principal']}"
+        self.assertEqual((su["titre"], su["volets"], su["ouverts"]), ("Ce que cet agent sait", [recu, "Règles du projet", "Ce que recevrait un autre agent"], [recu]))
+        self.assertEqual((su["textes"], su["gras"]), (["Trie la liste\n\n(Tâche <b>)", "Teste <avant>", "Tu reprends la tâche\n<fiche>\nD1 <b>"], False))  # mot pour mot
+        self.assertIn("Un lien vers AGENTS.md", su["notes"])
+        self.assertEqual((su["boutons"], vu["retour"]), (["Retour"], True))
+        self.assertIn("Rien : sa conversation n'a pas commencé, ou son journal n'est plus là.", rien["notes"])
+        self.assertIn("Ce dépôt n'en a pas à sa racine.", rien["notes"])
 
     def test_lire_et_corriger_la_fiche(self):
         vu = self.jouer("fiche")

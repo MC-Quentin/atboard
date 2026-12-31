@@ -64,7 +64,7 @@ tournent en root.
 | --- | --- | --- |
 | `atboard-sync-main.timer` | 2 min | `atboard sync-main` : l'arbre principal du projet suit `origin/main` |
 | `atboard-suivi-pr.timer` | 3 min | le suivi des PR : leurs événements, une relecture demandée, les fermetures, la mise en veille, le rangement d'une livraison réussie |
-| `atboard-jetons.timer` | 2 min | `atboard jetons` : ce que chaque compte et chaque tâche ont consommé ; puis les seuils de dépense d'une tâche |
+| `atboard-jetons.timer` | 2 min | `atboard jetons` : ce que chaque compte et chaque tâche ont consommé ; puis les seuils de dépense d'une tâche, et le quota des comptes au travail |
 | `atboard-menage.timer` | 04:30, ou `[horaires] menage` | `atboard menage --oui` : retire les worktrees devenus inutiles |
 
 Deux précisions, parce qu'elles touchent à ton dépôt :
@@ -110,7 +110,9 @@ Ces unités naissent d'un geste et disparaissent quand elles ont fini.
   `atboard-reprise-…`, `atboard-clore-…`, `atboard-installation`. Un projet qui s'ajoute ou se retire : `atboard-projet-…`, et
   une mise à jour de l'outil : `atboard-mise-a-jour-…`, hors de la tranche des agents, car ils posent des services.
 - Les quotas sont demandés au programme de chaque compte, dans une unité `atboard-quota-<compte>`, au plus toutes les
-  dix minutes et sans dépenser de jeton.
+  dix minutes et sans dépenser de jeton. La page les demande quand elle est ouverte ; le minuteur des jetons, page fermée, pour les seuls
+  comptes dont un agent travaille, et toutes les quatre minutes dès 75 % d'une limite. À 90 %, le propriétaire est prévenu une fois, jusqu'à la
+  remise à zéro ; le compte proposé à la place vient de `atboard/moteurs/choix.py`, et rien n'en change tout seul.
 - Une relecture pose un worktree détaché dans `/var/tmp`, le temps de relire (trente minutes au plus).
 - Une mesure du Lab, si `[lab] actif` : celle d'un programme, lancée depuis la page, tourne dans l'unité `atboard-lab`, quelques minutes au
   plus. Celle d'une page se fait dans le navigateur : ici, rien ne tourne, sauf l'aperçu de la version d'une tâche, préparé comme par « Voir »
@@ -324,6 +326,10 @@ Un agent d'un autre compte ne lit pas la conversation du précédent : la sienne
 4. `<git>` : les commits de la branche, ce qui n'est pas poussé, ce qui n'est pas commité ;
 5. `<echanges>` : la consigne de départ, les réponses du propriétaire aux questions à choix, les douze derniers échanges.
 
+Les fichiers de règles du projet (`[projet] regles`) n'y sont pas recopiés : Claude Code lit les siens de lui-même, et l'outil dit aux autres
+agents de les lire tous, au départ d'une tâche comme à une reprise. La page les montre à côté, tels qu'ils sont au commit de la tâche
+(`atboard/contexte/regles.py`), avec le premier message qu'a reçu l'agent en place (`atboard/conversations/recu.py`).
+
 Un agent qui commence une tâche reçoit aussi `<notes>`, après sa consigne. Une conversation qui continue ne les reçoit pas de nouveau, ni une
 session ouverte depuis l'app Claude.
 
@@ -399,6 +405,7 @@ Presque tout est dans le dossier d'état, `/var/lib/atboard-taches/` :
 | `jetons/` | le relevé de la consommation (`journaux.json`, `resume.json`) |
 | `ajustes.json` | ce que le propriétaire a réglé dans la page plutôt que dans le fichier de réglages |
 | `memoire.json` | les dossiers de notes choisis dans la page (sans eux, ceux qui portent un nom habituel), les épingles, les versions refusées, les tâches dont les décisions sont tranchées, la tâche de chaque commit posé depuis « Mémoire » |
+| `quotas.json` | ce qu'il reste à chaque compte au dernier relevé, et les limites dont le propriétaire a déjà été prévenu |
 | `seuils.json` | par tâche : l'alerte déjà donnée, l'arrêt en cours, ce que le propriétaire a accordé |
 | `lab/` | si le Lab est allumé : ses relevés (`releves/`), les références choisies, la file des demandes, l'accord d'un appareil prêt (son empreinte) |
 | `traitements.jsonl` | les traitements lourds finis, une ligne chacun |

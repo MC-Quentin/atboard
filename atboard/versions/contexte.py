@@ -1,7 +1,8 @@
 """La fiche d'une tâche et ses échanges gardés, dans le service de la page ; au propriétaire seul, lecture comprise :
 
     GET  /__versions/contexte/fiche/<tâche>             ses points, et ce que l'outil a constaté
-    GET  /__versions/contexte/transmis/<tâche>          mot pour mot, ce que recevrait un autre agent qui prendrait la suite
+    GET  /__versions/contexte/transmis/<tâche>[/<compte>]   mot pour mot, ce qu'a reçu l'agent en place, ce que recevrait celui qui prendrait la
+                                                        suite, et les règles que le projet leur donne à lire
     GET  /__versions/contexte/echanges/<tâche>[/<id>]   ce qui s'est dit, tous agents confondus : la fin, ou ce qui précède ce message
     GET  /__versions/contexte/finies                    les tâches dont le worktree est parti
     POST /__versions/contexte/fiche                     {"tache", "geste", "genre" ou "ref", "texte"} : il la corrige ; rend la fiche"""
@@ -11,7 +12,7 @@ import subprocess
 import urllib.parse
 
 from atboard import conversations
-from atboard.contexte import archives, constats, fiche, passation
+from atboard.contexte import archives, constats, fiche, passation, regles
 from atboard.pr import github
 from atboard.socle import commun, modules, reglages
 from atboard.taches import lancement, trouver, worktrees
@@ -79,7 +80,7 @@ def lire(handler, adresse):
         if quoi == "fiche":
             return handler.send(200, _montrer(nom, wt))
         if quoi == "transmis" and wt:
-            return handler.send(200, {"texte": lancement.passer(wt, _prs())})
+            return handler.send(200, {"texte": lancement.passer(wt, _prs(), avant), "recu": conversations.recu.premier(wt["chemin"]), "regles": regles.du_projet(wt["chemin"])})
         if quoi == "echanges":
             if wt:
                 conversations.copie.garder(wt["chemin"])

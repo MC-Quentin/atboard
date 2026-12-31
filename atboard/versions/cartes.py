@@ -104,7 +104,7 @@ def compte_de(name, pr, task):
 
 def relecteur_conseille(name, pr, task, compte):
     """À qui confier de préférence la relecture de cette PR : ceux qui y ont travaillé sont ceux de sa tâche, finie ou non (relecture/conseil.py)."""
-    vues = task["jetons"] if task else releve.de_pr(releve.lire(), name, time.time())
+    vues = task.get("jetons") if task else releve.de_pr(releve.lire(), name, time.time())
     return conseil.conseiller([compte, *(x["compte"] for x in (vues or {}).get("lignes") or [])], quotas.quotas())
 
 

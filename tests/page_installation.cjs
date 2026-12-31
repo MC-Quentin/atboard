@@ -113,7 +113,7 @@ finir(async () => {
   vu.onglets = tous('#sheet-tabs [data-onglet]').map((x) => x.dataset.onglet);
   openBranch(B, 'points');
   await souffle();
-  vu.relire = tous('#sheet-body [data-relire]').map((x) => [x.dataset.relire, dit(x.querySelector('span'))]);
+  vu.relire = tous('#sheet-body .seg [data-relire]').map((x) => [x.dataset.relire, dit(x.querySelector('span'))]);
   vu.releve = dit($('#sheet-body .from')) || dit($('#sheet-body .kicker'));
   closeSheet();
   if ($(`.card[data-branch="${B}"] [data-merge]`)) {
