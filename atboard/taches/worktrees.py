@@ -189,7 +189,7 @@ def remove_worktree(path, force_branch=False):
     depot.git("worktree", "remove", "--force", path)
     if branch and branch.startswith("tache/") and (force_branch or github.pr_state(branch) in ("MERGED", "CLOSED")):
         depot.git("branch", "-D", branch, check=False)
-    elif depot.git("rev-list", "--count", f"refs/heads/tache/{name}", "--not", reglages.ORIGINE, check=False) == "0":
+    elif branch != f"tache/{name}" and depot.git("rev-list", "--count", f"refs/heads/tache/{name}", "--not", reglages.ORIGINE, check=False) == "0":
         depot.git("branch", "-D", f"tache/{name}", check=False)  # l'agent était sur une autre, qui reste ; la sienne n'a jamais rien porté
     registre.reg_effacer(name)
     gardes.ranger(name, garder=not pr)
