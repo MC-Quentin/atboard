@@ -174,6 +174,15 @@ class Gardes(DepuisLaPage):
         self.assertEqual([revenir.revenir(demande)[0], revenir.revenir(demande)[0]], [200, 200])
         self.assertEqual([e for e, _ in self.etapes].count("revenir"), 1)
 
+    def test_un_retour_ne_se_confond_pas_avec_la_livraison_du_meme_commit(self):
+        """Même commit, même seconde : la page croyait avoir déjà reçu cette confirmation, et répondait oui sans rien lancer."""
+        un = self.livrer("pr:1")
+        vu = int(registre.lire()[-1]["id"].partition("-")[2])
+        self.livrer("pr:2")
+        self.assertEqual(self.revenir(True, t=vu)[0], 200)
+        self.assertEqual((self.m.actuelle(), len({op["id"] for op in registre.lire()})), (un, 3))
+        self.assertTrue(journal.lire(self.op()["id"])["entrees"])  # et chacun son journal
+
     def test_deux_bascules_ne_se_croisent_pas(self):
         self.livrer("pr:1")
         self.dire()

@@ -32,7 +32,7 @@ GARDES = 50  # journaux gardés
 OCTETS, DEBUT, FIN = 600_000, 100_000, 300_000  # au-delà du premier, il ne reste que son début, sa fin et ses étapes
 ETAPES = 200  # étapes gardées dans la partie retirée
 LIGNE, TITRE, BLOC = 2000, 120, 8000  # caractères d'une ligne, d'un titre d'étape, d'un morceau
-ID = re.compile(r"[0-9a-f]{7,12}-\d{1,15}")  # registre.ident
+ID = re.compile(r"[0-9a-f]{7,12}-\d{1,15}(?:-r)?")  # registre.ident
 _COMMANDES = re.compile(r"\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\)?|[@-_])")  # couleurs, curseur, titre de fenêtre
 _INVISIBLES = re.compile(r"[\x00-\x08\x0b-\x1f\x7f-\x9f\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]")  # dont ceux qui retournent le sens de lecture
 

@@ -87,8 +87,9 @@ def _changer():
 # ── Lire une opération ─────────────────────────────────────────────────────────────────────────
 
 
-def ident(commit, vu):
-    return f"{commit[:12]}-{vu}"
+def ident(commit, vu, retour=False):
+    """Un retour en arrière a le sien : il ne se confond jamais avec la livraison de ce même commit, même à la même seconde."""
+    return f"{commit[:12]}-{vu}{'-r' if retour else ''}"
 
 
 def lignes(ops=None, identites=False):
@@ -183,7 +184,7 @@ def ouvrir_retour(nom, vers, production, vu):
     """Le retour en arrière que le propriétaire vient d'accorder : ce composant, seul, doit retrouver `vers` ({livre, version, date, identite}). Déjà « en
     cours », puisque ce geste est l'accord. Une bascule restée sans nouvelles s'arrête là : le retour prend la suite."""
     maintenant = int(time.time())
-    op = {"id": ident(vers["livre"], vu), "genre": RETOUR, "commit": vers["livre"], "vers": vers, "branche": None, "tout": None, "main": None, "part": [], "production": production, "suite": {"module": True},
+    op = {"id": ident(vers["livre"], vu, retour=True), "genre": RETOUR, "commit": vers["livre"], "vers": vers, "branche": None, "tout": None, "main": None, "part": [], "production": production, "suite": {"module": True},
           "composants": {nom: {"etat": EN_COURS, "t": maintenant, "version": vers["version"]}}, "controles": [], "accord": {"par": PROPRIETAIRE, "temoin": PAGE, "t": maintenant},
           "cree": maintenant, "maj": maintenant, "faits": [{"t": maintenant, "etat": EN_COURS, "composants": [nom], "temoin": PAGE, "accord": PROPRIETAIRE}]}  # fmt: skip
     with _changer() as ops:

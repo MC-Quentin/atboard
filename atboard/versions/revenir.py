@@ -66,7 +66,7 @@ def revenir(data):
         etat, livraisons, prs = livrer.relever(frais=True, sans_github=True)
         if not etat:
             return 409, {"erreur": "plus aucune livraison n'est connue"}
-        if any(op["id"] == registre.ident(vers, vu) and nom in op["composants"] for op in registre.lire()):  # la même confirmation, reçue deux fois
+        if any(op["id"] == registre.ident(vers, vu, retour=True) and nom in op["composants"] for op in registre.lire()):  # la même confirmation, reçue deux fois
             return 200, {"dit": "", "livraison": livrer.montrer(etat)}
         propose = _proposer(nom, etat, livraisons, prs)
         refus = (propose.get("refus") or (CHANGE if (propose["remplace"]["livre"], propose["vers"]["livre"]) != (de, vers) else None)
