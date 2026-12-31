@@ -7,7 +7,7 @@
     projet.py    ce que le module du projet ajoute : des noms de composants, des liens, un graphe déjà calculé
     graphe.py    tout un commit, dans les deux sens ; gardé, et rien d'inchangé ne se relit
     portee.py    d'un changement à tout ce qu'il atteint
-    explorer.py  un dossier, un fichier et ce qu'il y a autour, les composants ; secret.py retient ce qui a l'air d'en porter un
+    explorer.py  un dossier, un fichier et ce qu'il y a autour, les composants ; socle/secret.py retient ce qui a l'air de porter un secret
     calcul.py    le travail se fait à côté : la page demande, et n'attend jamais un dépôt entier
     routes.py    les adresses que lit la page
 

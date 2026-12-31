@@ -20,5 +20,11 @@ def attendent_l_accord(op):
     return [nom for nom, c in op["composants"].items() if c["etat"] == ACCORD]
 
 
+def est_un_retour(op):
+    """Le propriétaire a demandé, depuis la page, qu'un composant retrouve sa version d'avant (retour.py) : une opération à part, avec son accord et son résultat.
+    Son `commit` est celui qui revient ; « reussie » : il tourne de nouveau."""
+    return op.get("genre") == RETOUR
+
+
 def tache_de(op):
     return (op.get("suite") or {}).get("tache")

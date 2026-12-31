@@ -37,7 +37,7 @@ class Index:
         if avant:
             self.carte.reprendre(avant.carte)
         dit = projet.demander(commit, self.fichiers, presents)
-        self._noms, self.raisons, self._calcules, self._source = dit.noms, dit.raisons, dit.calcules, dit.source
+        self._noms, self.raisons, self._calcules, self._source, self.controles = dit.noms, dit.raisons, dit.calcules, dit.source, dit.controles
         self._composants, self._ensemble, self._etages = {}, None, None
         self.liens = {chemin: liens for chemin, lu in self.lus.items() if lu.cites and chemin not in self._calcules and (liens := self.carte.liens(chemin, lu))}
         self._du_projet(dit)

@@ -10,6 +10,7 @@ from collections import Counter, deque
 
 from atboard.impact import imports, paquets
 from atboard.memoire import arbre
+from atboard.pr import a_la_main
 from atboard.socle import depot
 
 AJOUTE, CHANGE, RETIRE = "ajoute", "change", "retire"
@@ -79,6 +80,15 @@ def _tests(index, touches, encore):
     return combien, {test: ou for test, (_, ou) in sorted(vus.items(), key=lambda x: x[1][0])}
 
 
+def _a_la_main(index, touches):
+    """[{cle, nom, composants}] : ce que le projet fait vérifier à la main quand l'un de ceux-là est touché ; le même geste pour deux d'entre eux n'en fait qu'un."""
+    vus = {}
+    for composant in touches:
+        for nom in index.controles.get(composant, ()):
+            vus.setdefault(a_la_main.cle_de(nom), (nom, []))[1].append(composant)
+    return [{"cle": cle, "nom": nom, "composants": ou} for cle, (nom, ou) in vus.items()]
+
+
 def mesurer(index, base, faits):
     """Tout ce que la page en dit. `faits` : {chemin: geste} (`changes`)."""
     touches = {}
@@ -106,6 +116,7 @@ def mesurer(index, base, faits):
         "commit": index.commit, "base": base, "directs": directs[:COMPOSANTS], "indirects": indirects[:COMPOSANTS],
         "resume": {"directs": len(directs), "indirects": len(indirects), "supposes": sum(not x["sur"] for x in indirects), "tests": len(tests)},
         "tests": [{"chemin": c, "composants": ou} for c, ou in list(tests.items())[:TESTS]],
+        "controles": _a_la_main(index, [x["nom"] for x in (*directs, *indirects) if x.get("sur", True)]),  # un lien supposé n'en demande aucun
         "encore": [{"chemin": c, "par": par[:EXEMPLES], "total": len(par)} for c, par in sorted(encore.items())[:EXEMPLES]],
         "non_lus": [{"langue": x, "ici": changes_non_lus[x], "depot": non_lus[x]} for x in sorted({*non_lus, *changes_non_lus}, key=lambda x: (-changes_non_lus[x], -non_lus[x], x))],
         "calcules": sorted(c for c in venu if c in index.lus and index.lus[c].calcule)[:EXEMPLES], "coupe": index.coupe,

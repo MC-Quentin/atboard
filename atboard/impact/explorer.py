@@ -4,14 +4,14 @@ Rien de tout cela n'a son propre index : les fichiers, leur texte et leur histoi
 notes de memoire/index.py. La page ne reçoit jamais la liste entière : un dossier, ou les meilleurs résultats d'une recherche.
 
 Un contenu n'est pas cru. Il part tel quel, en texte, et la page l'échappe ; un fichier binaire ou très gros se dit sans se lire ; celui qui a
-l'air de porter un secret (secret.py) ne part que si le propriétaire le confirme, dans le fichier comme dans ce qu'une tâche y change."""
+l'air de porter un secret (socle/secret.py) ne part que si le propriétaire le confirme, dans le fichier comme dans ce qu'une tâche y change."""
 
 from collections import Counter
 
-from atboard.impact import calcul, imports, lieux, paquets, secret
+from atboard.impact import calcul, imports, lieux, paquets
 from atboard.impact.portee import AJOUTE, CHANGE, RETIRE
 from atboard.memoire import arbre, index as memoire, notes
-from atboard.socle import cache, depot, reglages
+from atboard.socle import cache, depot, reglages, secret
 
 OCTETS_VUS = 512 << 10  # au-delà, un fichier se dit sans s'ouvrir
 LIGNE = 2000  # caractères montrés d'une ligne

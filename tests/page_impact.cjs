@@ -21,10 +21,14 @@ const DETAIL = {
     { nom: PIEGE, paquet: '', sur: false, depuis: 'api', total: 1, chemin: [maillon(BASE), maillon('seul/a.py', 'nom', PIEGE)], exemples: ['seul/a.py'] }
   ],
   tests: [{ chemin: 'tests/test_base.py', composants: ['api', ''] }], encore: [{ chemin: 'api/vieux.py', par: [FILE], total: 3 }],
+  controles: [],
   non_lus: [{ langue: 'Go', ici: 1, depot: 4 }, { langue: 'Rust', ici: 0, depot: 2 }]
 };
+// Deux contrôles à faire à la main : l'un coché sur une version d'avant, l'autre jamais.
+const MAIN = [{ cle: 'main-1', nom: `Essai ${PIEGE}`, composants: ['api', 'taches'], fait: null, avant: true }, { cle: 'main-2', nom: 'Temps de chargement', composants: ['api'], fait: null, avant: false }], coches = [];
+if (parcours === 'main') { DETAIL.controles = MAIN; donnees.branches[1].pr.verifications = MAIN.map((c) => projet.controle(c.cle, c.nom, 'non_fait', 'à faire à la main')); }
 let attentes = parcours === 'attente' ? 1 : 0;
-const repondre = (url) => {
+const repondre = (url, opts) => {
   const route = url.split('/__versions/')[1] || url;
   if (url === '/traitements.json') return rendre(projet.traitements());
   if (route === 'donnees') return rendre(donnees);
@@ -32,6 +36,11 @@ const repondre = (url) => {
   if (!route.startsWith('impact/')) return rendre({});
   const [quoi, dit] = route.slice(7).split('?'), demande = new URLSearchParams(dit);
   demandes.push(quoi);
+  if (quoi === 'cocher') {
+    const x = JSON.parse(opts.body);
+    coches.push(x);
+    return x.cle === 'main-2' ? rendre({ erreur: 'relis la PR' }, 400) : rendre({ controles: [{ ...MAIN[0], fait: x.fait ? donnees.genere : null, avant: false }, MAIN[1]] });
+  }
   if (parcours === 'panne') return quoi === 'resumes' ? rendre({ resumes: { [pr.tete]: null }, attend: [] }) : rendre({ erreur: "le dépôt ne se lit pas pour l'instant" }, 500);
   if (quoi === 'resumes') return rendre(attentes-- > 0 ? { resumes: {}, attend: demande.get('tetes').split(',') } : { resumes: { [pr.tete]: RESUME }, attend: [] });
   if (quoi === 'detail') return demande.get('tete') === pr.tete ? rendre(DETAIL) : rendre({ erreur: 'inconnu' }, 404);
@@ -68,6 +77,16 @@ finir(async () => {
   if (parcours === 'detail') {
     return { titre: titre(), dit: dit($('.tou-dit')), composants: tous('.tou-pli summary').map(dit), fichiers: [...$('.tou-pli').querySelectorAll('.tou-ligne')].map((x) => [dit(x), x.disabled]), chemin: [...tous('.tou-pli')[2].querySelectorAll('li')].map(dit),
       doute: [...tous('.tou-pli')[3].querySelectorAll('li')].map(dit), encore: dit($('.tou-doute')), notes: tous('.bloc').pop().querySelectorAll('.note').length, savoir: dit(tous('.bloc').pop()), sans: dit([...tous('.bloc')[2].children].pop()), images: images() };
+  }
+  if (parcours === 'main') {
+    const etat = () => [tous('#impact-main .part').map(dit), tous('#impact-main input').map((x) => x.checked)];
+    const cocher = async (i, mis) => { const x = tous('#impact-main input')[i], n = coches.length; x.checked = mis; x.dispatchEvent(new window.Event('change', { bubbles: true })); await jusqua(() => coches.length > n && !tous('#impact-main input')[i].disabled); };
+    const out = { ligne: lignes()[0], avant: etat(), images: images() };
+    await cocher(0, true);
+    out.faite = etat();
+    await cocher(1, true);
+    out.refusee = [etat()[1], dit($('#sheet-err span'))];
+    return { ...out, coches: coches.map((x) => ({ ...x, tete: x.tete === pr.tete })), numero: pr.numero };
   }
   const suite = [];
   tous('.tou-pli')[0].open = true;

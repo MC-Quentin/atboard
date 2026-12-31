@@ -3,6 +3,7 @@
     python3 -m unittest tests.test_page_impact
 """
 
+import json
 import time
 import unittest
 import urllib.parse
@@ -10,7 +11,7 @@ from unittest import mock
 
 from atboard.impact import calcul, graphe, routes
 from atboard.memoire import arbre
-from atboard.socle import cache, modules
+from atboard.socle import cache, modules, reglages
 from tests import NODE
 from tests.test_impact import PROJET_INVENTE
 from tests.test_notes import Depot
@@ -25,7 +26,7 @@ class Adresses(AvecService):
 
     def setUp(self):
         AvecService.setUp(self)
-        for cible, nom, valeur in ((modules, "_routes", []), (modules, "_charges", True), (calcul, "_faits", cache.Recents(9)), (calcul, "_departs", cache.Recents(9)), (calcul, "_rates", cache.Recents(9)), (graphe, "_gardes", {})):
+        for cible, nom, valeur in ((modules, "_routes", []), (modules, "_charges", True), (calcul, "_faits", cache.Recents(9)), (calcul, "_departs", cache.Recents(9)), (calcul, "_rates", cache.Recents(9)), (graphe, "_gardes", {}), (calcul, "prevenir", []), (reglages, "STATE", self.tmp.name)):
             patch = mock.patch.object(cible, nom, valeur)
             patch.start()
             self.addCleanup(patch.stop)
@@ -56,6 +57,24 @@ class Adresses(AvecService):
     def test_pas_encore_pret_se_dit(self):
         with mock.patch.object(routes, "PATIENCE", 0), mock.patch.object(calcul, "_mesurer", lambda *_: time.sleep(.2)):
             self.assertEqual(self.lire("detail", tete=self.tete), (202, {"etat": "en_cours"}))
+
+    def test_un_controle_a_la_main_se_coche_pour_une_version(self):
+        dits, prevenus = {"composants": {"API": "api"}, "controles": {"API": ["Essai  sur un vrai téléphone"], "Autre": ["Jamais touché"]}}, []
+        with mock.patch.object(modules, "branches", lambda _: True), mock.patch.object(modules, "rassembler", lambda *_, **__: [dits]):
+            routes.brancher(lambda: prevenus.append(1))
+            code, vu = self.lire("detail", tete=self.tete, pr=7)
+        self.assertEqual((code, [(x["nom"], x["composants"], x["fait"], x["avant"]) for x in vu["controles"]], len(prevenus)), (200, [("Essai sur un vrai téléphone", ["API"], None, False)], 1))
+        demande = {"pr": 7, "tete": self.tete, "cle": vu["controles"][0]["cle"], "fait": True}
+        poster = lambda dit, token="proprietaire-0123456789": self.ask("POST", "impact/cocher", token, json.dumps(dit), Origin=reglages.ORIGIN)  # noqa: E731
+        self.assertEqual([poster(demande, token)[0] for token in (AUTRE, MEMBRE, INCONNU)], [403, 403, 401])
+        for faux in ({"pr": "7"}, {"pr": 0}, {"tete": "a" * 40}, {"tete": [self.tete]}, {"cle": "main-autre"}, {"fait": 1}):
+            self.assertEqual(poster({**demande, **faux})[0], 400, faux)
+        self.assertIsNone(self.lire("detail", tete=self.tete, pr=7)[1]["controles"][0]["fait"])
+        self.assertAlmostEqual(poster(demande)[1]["controles"][0]["fait"], time.time(), delta=5)
+        self.assertTrue(self.lire("detail", tete=self.tete, pr=7)[1]["controles"][0]["fait"])
+        self.assertIsNone(self.lire("detail", tete=self.tete, pr=8)[1]["controles"][0]["fait"])  # une autre PR
+        self.assertIsNone(poster({**demande, "fait": False})[1]["controles"][0]["fait"])
+        self.assertEqual(len(prevenus), 3)
 
     def test_une_adresse_fabriquee_ne_lit_rien(self):
         for tete in ("", "HEAD", "tache/une", "--help", self.tete[:12], self.tete.upper(), self.tete + "\n", "b" * 40 + "^", "../" * 13 + "a"):
@@ -111,6 +130,14 @@ class Vue(unittest.TestCase):
         self.assertEqual(vu["sans"], "Aucun test relié par un import : Racine du dépôt.")
         for bout in ("Pas lu dans cette PR : Go (1).", "Pas lu dans le dépôt : Rust (2).", "nom calculé, impossible à suivre, dans api/charge.py", "2 commits de retard", "« Supposé »"):
             self.assertIn(bout, vu["savoir"])
+
+    def test_les_controles_a_la_main_se_cochent_pour_cette_version(self):
+        vu = self.voir("main")
+        self.assertEqual((vu["ligne"], vu["images"]), (self.LIGNE + " · 2 contrôles à la main", 0))
+        self.assertEqual(vu["avant"], [["Essai <img src=x>api, taches · fait sur une version d'avant, à refaire", "Temps de chargementapi · pas fait"], [False, False]])
+        self.assertRegex(vu["faite"][0][0], r"api, taches · fait le \d+ .* à \d\d:\d\d$")
+        self.assertEqual((vu["faite"][1], vu["refusee"]), ([True, False], [[True, False], "relis la PR"]))  # refusée, la case se décoche
+        self.assertEqual(vu["coches"], [{"pr": vu["numero"], "tete": True, "cle": f"main-{i}", "fait": True} for i in (1, 2)])
 
     def test_un_fichier_s_ouvre_dans_l_explorateur_et_le_retour(self):
         vu = self.voir("fichier")

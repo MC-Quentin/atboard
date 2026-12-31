@@ -10,9 +10,9 @@ import unittest
 import urllib.parse
 from unittest import mock
 
-from atboard.impact import calcul, explorer, graphe, lieux, routes, secret
+from atboard.impact import calcul, explorer, graphe, lieux, routes
 from atboard.memoire import arbre
-from atboard.socle import cache, commun, modules
+from atboard.socle import cache, commun, modules, secret
 from tests import lire
 from tests.test_impact import PROJET_INVENTE, AvecIndex
 from tests.test_notes import Depot
