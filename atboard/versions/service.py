@@ -338,7 +338,7 @@ class Handler(serveur.Reponses):
                 # Une mise à jour en route : la page va se taire un instant, ce n'est pas une panne. Le numéro dit ensuite à celle qui est ouverte de se recharger.
                 payload["mise_a_jour"], payload["version"] = miseajour.GESTE.en_cours(), reglages.VERSION
                 if not proprietaire:  # ce que le propriétaire et l'agent se disent n'est qu'à lui, comme ce qui reste à corriger
-                    for cle in ("points", "publication", "chantiers", "discussions"):
+                    for cle in ("points", "publication", "chantiers", "discussions", "finies", "tests"):
                         payload.pop(cle, None)
                     for branch in payload.get("branches") or []:
                         task = branch.get("tache") or {}
