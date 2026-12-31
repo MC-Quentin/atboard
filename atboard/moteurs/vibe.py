@@ -6,16 +6,16 @@ le reste est passé. Le bilan (jetons, conversation) est dans `export.json`, que
 
 import json
 
-from atboard.moteurs import faits
+from atboard.moteurs import faits, lecture
 from atboard.socle import commun, connecteurs
 
-MOT = {connecteurs.PRUDENTE: "smart-approve", connecteurs.TOTALE: "auto-approve"}
+MOT = {connecteurs.PRUDENTE: ("--approval-policy", "smart-approve"), connecteurs.TOTALE: ("--approval-policy", "auto-approve"), lecture.SEULE: lecture.VIBE}
 OUTILS = {"bash": "Bash", "shell": "Bash", "write_file": "Write", "search_replace": "Edit", "edit_file": "Edit", "read_file": "Read", "grep": "Grep"}
 
 
 def commande(programme, demande):
     return [programme, "-p", demande.texte, "--output", "streaming", "--output-dir", demande.sortie, "--trust", "--workdir", demande.dossier,
-            "--approval-policy", MOT[demande.autonomie], *(["--model", demande.modele] if demande.modele else []),
+            *MOT[demande.autonomie], *(["--model", demande.modele] if demande.modele else []),
             *(["--thinking", demande.effort] if demande.effort else []), *(["--resume", demande.fil] if demande.fil else [])]  # fmt: skip
 
 

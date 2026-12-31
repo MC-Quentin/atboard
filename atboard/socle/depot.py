@@ -117,6 +117,30 @@ def worktrees():
     return out
 
 
+def place(nom):
+    """Le dossier de cette tâche ou de cette discussion ; celui qu'aurait son worktree, s'il n'y en a pas encore."""
+    return next((f"{r}/{nom}" for r in reglages.WT_RACINES if os.path.isdir(f"{r}/{nom}")), f"{reglages.WT_ROOT}/{nom}")
+
+
+def en_lecture(chemin):
+    """Ce dossier est-il celui d'une discussion ? Tout agent qui s'y ouvre est en lecture seule, qui que ce soit qui l'ouvre."""
+    return chemin.startswith(reglages.DISCUSSIONS + "/")
+
+
+def discussions():
+    """[{chemin, nom, branche, detachee, discussion}] des discussions ouvertes, comme `worktrees` ; elles n'ont pas de branche."""
+    try:
+        noms = sorted(e.name for e in os.scandir(reglages.DISCUSSIONS) if e.is_dir(follow_symlinks=False) and reglages.NAME_RE.match(e.name))
+    except OSError:
+        return []
+    return [{"chemin": f"{reglages.DISCUSSIONS}/{nom}", "nom": nom, "branche": None, "detachee": None, "discussion": True} for nom in noms]
+
+
+def dossiers():
+    """{nom: dossier} de toutes les conversations d'ici, tâches et discussions : ce qui se met en veille, se compte et se surveille."""
+    return {w["nom"]: w["chemin"] for w in (*worktrees(), *discussions())}
+
+
 def liens():
     """Les fichiers locaux du dépôt principal (non versionnés) que chaque worktree lit comme lui, reliés et jamais copiés :
     `reglages.WT_LIENS`, en chemins propres. Un chemin qui sortirait du dépôt est ignoré."""

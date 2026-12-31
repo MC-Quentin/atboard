@@ -13,7 +13,7 @@ import urllib.parse
 from atboard import conversations
 from atboard.contexte import archives, constats, fiche, passation
 from atboard.pr import github
-from atboard.socle import commun, modules, reglages
+from atboard.socle import commun, depot, modules, reglages
 from atboard.taches import lancement, trouver, worktrees
 from atboard.versions import echanges
 
@@ -54,16 +54,23 @@ def _prs():
 def _tache(nom):
     """{chemin, nom, branche} de la tâche en cours de ce nom, comme depot.worktrees ; None : elle n'a plus de worktree."""
     chemin = echanges.task_path(nom)
+    if chemin and depot.en_lecture(chemin):  # git y répondrait la branche principale
+        return {"chemin": chemin, "nom": nom, "branche": None}
     return {"chemin": chemin, "nom": nom, "branche": worktrees.tetes(chemin)[0]} if chemin else None  # la sienne, même HEAD détaché
+
+
+def points(lue, tete=""):
+    """{genres, points} d'une fiche, tels que la page les montre ; celle d'un chantier aussi (chantiers.py)."""
+    return {"genres": [[k, titre] for k, (_, titre) in fiche.GENRES.items()],
+            "points": [{**{k: p.get(k) for k in ("id", "genre", "texte", "t", "par")}, "preuve": fiche.preuve(p, tete), "rate": (p.get("verifie") or {}).get("code", 0) != 0, "regle": bool(p.get("regle"))}
+                       for p in lue["points"]]}  # fmt: skip
 
 
 def _montrer(nom, wt):
     lue = fiche.lire(nom)
     fin, tete = None if wt else lue.get("fin"), passation.tete(wt["chemin"]) if wt else ""
-    vus = constats.de(trouver.pr_de(nom, wt["branche"], _prs())) if wt else (fin or {}).get("constats") or []
-    points = [{**{k: p.get(k) for k in ("id", "genre", "texte", "t", "par")}, "preuve": fiche.preuve(p, tete), "rate": (p.get("verifie") or {}).get("code", 0) != 0, "regle": bool(p.get("regle"))}
-              for p in lue["points"]]  # fmt: skip
-    return {"tache": nom, "genres": [[k, titre] for k, (_, titre) in fiche.GENRES.items()], "points": points, "constats": vus, "fin": fin and {k: fin.get(k) for k in ("titre", "t", "pr", "compte")}}
+    vus = constats.de(trouver.pr_de(nom, wt["branche"], _prs()) if wt["branche"] else None) if wt else (fin or {}).get("constats") or []
+    return {"tache": nom, **points(lue, tete), "constats": vus, "fin": fin and {k: fin.get(k) for k in ("titre", "t", "pr", "compte", "discussion")}}
 
 
 def lire(handler, adresse):

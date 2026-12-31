@@ -1,10 +1,11 @@
-"""`atboard terminer <nom>` : une tâche qui a rendu sa réponse s'en va, sans PR. Rien ne part si quelque chose s'y perdrait."""
+"""`atboard terminer <nom>` : une tâche qui a rendu sa réponse s'en va, sans PR. Rien ne part si quelque chose s'y perdrait. Une discussion
+s'archive."""
 
 import argparse
 
 from atboard import conversations
 from atboard.socle import commun, reglages, systeme
-from atboard.taches import registre, trouver, worktrees
+from atboard.taches import discussions, registre, trouver, worktrees
 
 
 def retirer(wt):
@@ -27,10 +28,13 @@ def retirer(wt):
 def cmd_terminer(argv):
     p = argparse.ArgumentParser(prog=commun.nommer("\1"))
     p.add_argument("nom")
-    wt = trouver.find_task(p.parse_args(argv).nom)
+    wt = trouver.find_conversation(p.parse_args(argv).nom)
     if "chemin" not in wt:
         commun.die(f"la PR #{wt['pr']['number']} n'a pas de worktree ici.")
-    if pourquoi := retirer(wt):
+    if pourquoi := discussions.archiver(wt) if wt.get("discussion") else retirer(wt):
         commun.die(pourquoi, 1)
+    if wt.get("discussion"):
+        print(f"« {wt['nom']} » est archivée : ses échanges et sa fiche se relisent avec les tâches finies.")
+        return 0
     print(f"« {wt['nom']} » est terminée : son worktree est retiré, ce qu'elle a coûté reste compté.")
     return 0

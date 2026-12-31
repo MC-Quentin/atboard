@@ -10,4 +10,5 @@ savoir du programme.
     boite.tenue(nom)                   le compte qui tient la session de cette tâche ; None : ce n'en est pas une d'ici
     boite.ecrire, boite.regler, boite.interrompre   lui parler ; None, ou pourquoi rien n'est passé
 
-codex.py, antigravity.py, vibe.py : la ligne de commande de chaque programme, et la traduction de ce qu'il écrit."""
+codex.py, antigravity.py, vibe.py : la ligne de commande de chaque programme, et la traduction de ce qu'il écrit.
+lecture.py : ce qui empêche chacun d'écrire pendant une discussion, et ce que cela vaut."""

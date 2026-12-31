@@ -1,10 +1,18 @@
 """Atboard — les tâches des agents d'un projet : une tâche = un worktree = une branche ; une réponse, un commit ou une PR.
 
-  atboard tache "<consigne>" [--titre T] [--description D] [--nom N] [--compte C] [--modele M] [--effort E] [--joindre F]…
+  atboard tache "<consigne>" [--titre T] [--description D] [--nom N] [--chantier C] [--compte C] [--modele M] [--effort E] [--joindre F]…
                                   lance un agent dans un worktree neuf, sur le compte choisi, ou celui par défaut ; celui d'un
                                   compte Claude se suit aussi dans l'app Claude, sous le nom de la tâche ; --joindre : un
                                   fichier de cette machine (image, PDF, texte, .gz, .zip ; 25 Mo), que l'agent lit par son
-                                  chemin ; sans --modele ni --effort : ceux réglés par défaut pour ce compte
+                                  chemin ; sans --modele ni --effort : ceux réglés par défaut pour ce compte ;
+                                  --chantier : l'objectif plus grand dont elle fait partie, créé s'il n'existe pas
+  atboard discuter "<question>" [mêmes options]
+                                  ouvre une conversation sans branche ni worktree : l'agent lit la branche principale, son programme
+                                  l'empêche d'écrire ; refusé si l'outil ne sait pas tenir ce compte en lecture seule.
+                                  `reprendre`, `ecrire`, `clore`, `endormir` valent pour elle ; `terminer` l'archive
+  atboard chantier ["<nom>"] [--tache N [--sortir]]
+                                  le chantier de la tâche où l'on est : ce qu'il a retenu, ses tâches et leurs PR ; ailleurs, la liste
+                                  de ceux en cours ; avec un nom, celui-là. --tache : y rattache cette tâche ; --sortir : l'en retire
   atboard decrire ["<titre>"] "<description>" [--titre T] [--tache N]
                                   (agents) ce que la tâche change, en clair (défaut : la tâche de ce worktree). Son titre se
                                   donne une fois, au lancement ou ici, et ne change plus ; --titre la renomme, si le
@@ -45,7 +53,8 @@
                                   mémoire ; un message la rouvre là où elle en était. S'il a laissé tourner un programme, le dit
                                   et ne ferme rien ; --oui l'arrête avec elle
   atboard terminer <nom>          retire une tâche qui a rendu sa réponse : sa conversation se ferme, son worktree s'en va ;
-                                  refusé tant qu'il y reste un commit non poussé, une modification ou une PR ouverte à elle
+                                  refusé tant qu'il y reste un commit non poussé, une modification ou une PR ouverte à elle ;
+                                  une discussion s'archive
   atboard rejoindre <N° de PR> [--tache N]
                                   (agents) contribue à cette PR ouverte au lieu d'en ouvrir une autre : le worktree passe sur
                                   sa tête ; avant d'avoir rien changé seulement
@@ -129,6 +138,8 @@ from atboard.socle import commun, modules, reglages
 # Chaque commande → la fonction qui la fait, chargée à l'usage : `atboard taches` ne lit pas le code des captures.
 COMMANDES = {
     "tache": "taches.lancement:cmd_tache",
+    "discuter": "taches.lancement:cmd_discuter",
+    "chantier": "taches.chantier:cmd_chantier",
     "reprendre": "taches.lancement:cmd_reprendre",
     "ecrire": "taches.lancement:cmd_ecrire",
     "interrompre": "taches.lancement:cmd_interrompre",

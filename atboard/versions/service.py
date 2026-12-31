@@ -151,7 +151,7 @@ from atboard.memoire import routes as memoire
 from atboard.outil import miseajour, version
 from atboard.relecture import points as relectures
 from atboard.socle import commun, comptes, modules, reglages, serveur, voisins
-from atboard.versions import acces, apercus, automatique, connexions, contexte, donnees, echanges, fusion, gardees, historique, installation, lab, lancer, livrer, maj_par_pr, page, parametres, poser, publication, tranche, valider
+from atboard.versions import acces, apercus, automatique, chantiers, connexions, contexte, donnees, echanges, fusion, gardees, historique, installation, lab, lancer, livrer, maj_par_pr, page, parametres, poser, publication, tranche, valider
 
 SOCKET = reglages.SOCKET_PAGE
 PARAMETRES = {"usage": parametres.usage, "seuils": parametres.seuils, "ajustes": parametres.ajustables, "projets": parametres.les_projets, "outil": parametres.outil}  # ce que lisent les réglages de la page
@@ -338,8 +338,8 @@ class Handler(serveur.Reponses):
                 # Une mise à jour en route : la page va se taire un instant, ce n'est pas une panne. Le numéro dit ensuite à celle qui est ouverte de se recharger.
                 payload["mise_a_jour"], payload["version"] = miseajour.GESTE.en_cours(), reglages.VERSION
                 if not proprietaire:  # ce que le propriétaire et l'agent se disent n'est qu'à lui, comme ce qui reste à corriger
-                    payload.pop("points", None)
-                    payload.pop("publication", None)
+                    for cle in ("points", "publication", "chantiers", "discussions"):
+                        payload.pop(cle, None)
                     for branch in payload.get("branches") or []:
                         task = branch.get("tache") or {}
                         for where, keys in ((task, ("titre", "description", "captures", "seuil", "livraison")), (task.get("conversation") or {}, ("question", "extrait", "attentes", "nb_sous_agents"))):
@@ -488,7 +488,7 @@ class Handler(serveur.Reponses):
                 noms = [x for x in noms if isinstance(x, str)] if isinstance(noms, list) else []
             if route == "tache":
                 partie, err = echanges.launch_task(*(str(data.get(key) or vide) for key, vide in (("consigne", ""), ("compte", reglages.COMPTE_DEFAUT), ("titre", ""), ("modele", ""), ("effort", ""))),
-                                                   fichiers=noms, cle=str(data.get("cle") or "")[:40], brouillon=str(data.get("brouillon") or ""))  # fmt: skip
+                                                   fichiers=noms, cle=str(data.get("cle") or "")[:40], brouillon=str(data.get("brouillon") or ""), **echanges.en_plus(data))  # fmt: skip
                 return self.send(400, {"erreur": err}) if err else self.send(202, {"etat": "lancee", **partie, "t": round(time.time(), 3)})
             if route == "brouillon":
                 garde, err = echanges.save_draft(data)
@@ -588,6 +588,7 @@ def main():
     modules.charger()  # au démarrage : un module qui ne se charge pas le dit ici, pas à la première demande
     lab.brancher()
     contexte.brancher()
+    chantiers.brancher()
     memoire.brancher(poser.pousser)
     impact.brancher()
     for manque in acces.avertissements():

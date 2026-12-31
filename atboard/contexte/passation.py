@@ -16,13 +16,22 @@ MODE = ("Ce que la tâche a retenu. « Vérifié » : par un test qu'a lancé l'
         "déclaré : contrôle-le avant de t'y appuyer.")  # fmt: skip
 
 
+AU_DEPART = "Ce qui est déjà retenu avant que tu commences, choisi par le propriétaire. Tiens cette fiche à jour comme la tienne."
+
+
+def au_depart(nom):
+    """Le bloc d'une fiche déjà remplie quand la tâche part (une discussion devenue tâche) ; « » si elle est vide."""
+    dite = fiche.en_texte(nom)
+    return f"<fiche>\n{AU_DEPART}\n{dite}\n</fiche>" if dite else ""
+
+
 def tete(chemin):
     return depot.git("rev-parse", "HEAD", cwd=chemin, check=False) if os.path.isdir(chemin) else ""
 
 
 def _git(chemin, branche):
-    """Où en est le worktree : ses commits, ce que GitHub n'a pas, ce qui n'est pas commité."""
-    if not tete(chemin):
+    """Où en est le worktree : ses commits, ce que GitHub n'a pas, ce qui n'est pas commité. Une discussion n'a rien de tout cela."""
+    if depot.en_lecture(chemin) or not tete(chemin):
         return ""
     commits = depot.git("log", "--format=%h %s", f"{reglages.ORIGINE}..HEAD", cwd=chemin, check=False).splitlines()
     pousses = depot.git("rev-parse", "--verify", "-q", f"refs/remotes/origin/{branche}", cwd=chemin, check=False) if branche else ""

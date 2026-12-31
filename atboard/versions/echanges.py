@@ -1,14 +1,17 @@
 """Ce que le propriétaire dit à un agent depuis la page : lancer une tâche, écrire, lire, régler, fermer."""
 
+import json
 import os
 import threading
 import time
 from collections import defaultdict
 
 from atboard import conversations
+from atboard.chantiers import registre as chantiers
+from atboard.contexte import fiche
 from atboard.pr import decider
-from atboard.socle import commun, comptes, reglages, systeme
-from atboard.taches import depart, lancement, nommer, registre, veille
+from atboard.socle import commun, comptes, depot, reglages, systeme
+from atboard.taches import depart, discussions, lancement, nommer, registre, veille
 from atboard.versions import cartes, gardees, lancer
 
 MAX_MESSAGE = 12000
@@ -23,10 +26,32 @@ def setting_args(compte, modele, effort):
     return [f"--{key}={value}" for key, value in (("modele", modele), ("effort", effort)) if value], None
 
 
-def launch_task(consigne, compte, titre="", modele="", effort="", fichiers=(), cle="", brouillon="", livraison=False):
+def _en_plus(compte, discussion, chantier, points):
+    """(options d'`atboard tache`, erreur) : ce qui ne se découvre pas une fois la tâche en route se refuse ici."""
+    if discussion and (refus := discussions.refus(compte)):
+        return [], refus
+    try:
+        chantier = chantiers.nom_propre(chantier) if chantier else ""
+        points = [{"genre": p["genre"], "texte": fiche.propre(p["texte"])} for p in points]
+    except (ValueError, KeyError, TypeError) as exc:
+        return [], str(exc) if isinstance(exc, ValueError) else "fiche illisible"
+    if len(points) > fiche.OUVERTS or any(p["genre"] not in fiche.GENRES for p in points):
+        return [], "fiche illisible"
+    return [*(["--discussion"] if discussion else []), *([f"--chantier={chantier}"] if chantier else []), *([f"--fiche={json.dumps(points, ensure_ascii=False)}"] if points else [])], None
+
+
+def en_plus(data):
+    """Ce que la saisie ajoute à une tâche ordinaire, pour `launch_task` ; rien d'une page restée ouverte depuis la version d'avant."""
+    points = data.get("points")
+    dits = {"discussion": data.get("discuter") is True, "chantier": str(data.get("chantier") or ""), "points": points if isinstance(points, list) else []}
+    return {k: x for k, x in dits.items() if x}
+
+
+def launch_task(consigne, compte, titre="", modele="", effort="", fichiers=(), cle="", brouillon="", livraison=False, discussion=False, chantier="", points=()):
     """({"tache", "titre"}, erreur) : le nom est retenu ici, pour que la page suive le départ (read_conversation). `cle` : le
     même envoi, refait parce que sa réponse s'est perdue en route, ne lance pas une seconde tâche. `brouillon` : la marque de celui qui part.
-    `livraison` : sa question sera l'accord de mettre en production (pr/decider.py)."""
+    `livraison` : sa question sera l'accord de mettre en production (pr/decider.py). `discussion` : une conversation sans branche. `chantier` : son
+    nom, neuf ou non. `points` : ce que sa fiche dit déjà, [{genre, texte}]."""
     consigne, titre = conversations.propre(consigne or ""), " ".join(conversations.propre(titre or "").split())
     if not 10 <= len(consigne) <= MAX_MESSAGE:
         return None, "consigne de 10 à 12 000 caractères"
@@ -37,8 +62,9 @@ def launch_task(consigne, compte, titre="", modele="", effort="", fichiers=(), c
     if len(titre) > 90:
         return None, "titre de 90 caractères au plus"
     options, err = setting_args(compte, modele, effort)
-    if err:
-        return None, err
+    suite, refus = _en_plus(compte, discussion, chantier, points)
+    if err or refus:
+        return None, err or refus
     # Son nom se cherche avant de fermer la porte aux autres lancements : quelques secondes. Le même envoi refait n'en cherche pas un second.
     titre = titre or ("" if depart.deja(cle) else nommer.nommer(consigne, compte))
     dit, brouillon = titre or conversations.titrer(consigne)[0], conversations.brouillons.reconnaitre(brouillon, consigne, fichiers)
@@ -55,7 +81,7 @@ def launch_task(consigne, compte, titre="", modele="", effort="", fichiers=(), c
         name = lancement.reserver(nommer.base(consigne, titre), cle, brouillon)
     err = lancer.in_unit(f"{reglages.PREFIXE}-lance-{name}-{int(time.time())}", "tache", "--reserve", f"--nom={name}", "--compte", compte, *options,
                          *([f"--titre={titre}"] if titre else []), *(f"--joindre={c}" for c in chemins),
-                         *([f"--brouillon={brouillon}"] if brouillon else []), *(["--livraison"] if livraison else []), "--", consigne)  # fmt: skip
+                         *([f"--brouillon={brouillon}"] if brouillon else []), *(["--livraison"] if livraison else []), *suite, "--", consigne)  # fmt: skip
     if err:
         depart.effacer(name)
         return None, err
@@ -100,6 +126,8 @@ def passer_la_main(name, path, compte):
     """Pourquoi ce compte ne peut pas prendre la suite de cette tâche ; None s'il le peut : la session de l'autre est fermée."""
     if not systeme.pret(compte):
         return f"le programme de {comptes.nom(compte)} n'est pas installé sur la machine"
+    if refus := discussions.refus(compte) if depot.en_lecture(path) else "":
+        return refus
     if not systeme.session_alive(path, systeme.processes()[0]):
         return None
     fait = conversations.fermer(name)

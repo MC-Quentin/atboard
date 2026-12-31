@@ -28,9 +28,9 @@ REGLAGE_CLI = ("/model", "/effort")  # tapées par `regler` : un réglage, pas u
 # devant, UN paragraphe qui commence par « Tu reprends la tâche « », quelle qu'en soit la suite, puis les notes épinglées
 # (memoire/epingles.py), la fiche de la tâche, l'état de Git (contexte/passation.py) et ce qui s'est dit avant (passation.py), chacun dans
 # son bloc ; derrière, une parenthèse, et les notes épinglées après elle.
-BLOCS = ("notes", "fiche", "git", "echanges")
-ATBOARD_AVANT = re.compile(rf"^(?:Tu reprends la tâche « [^\n]*\n(?:<({'|'.join(BLOCS)})>\n(?s:.*?)\n</\1>\n)*\n)?(?:Consigne :\n)?")
-ATBOARD_APRES = re.compile(r"\n\n\(Tâche « [^»]+ », lancée par `[\w.-]+ tache`\..*$", re.S)
+BLOCS = ("notes", "chantier", "fiche", "git", "echanges")
+ATBOARD_AVANT = re.compile(rf"^(?:Tu reprends la (?:tâche|discussion) « [^\n]*\n(?:<({'|'.join(BLOCS)})>\n(?s:.*?)\n</\1>\n)*\n)?(?:Consigne :\n)?")
+ATBOARD_APRES = re.compile(r"\n\n\((?:Tâche « [^»]+ », lancée par `[\w.-]+ tache`|Discussion « [^»]+ », ouverte par `[\w.-]+ discuter`)\..*$", re.S)
 
 # Durée de vie du cache de prompt, remise à zéro à chaque appel au modèle.
 CACHE_LONG, CACHE_COURT = 3600, 300

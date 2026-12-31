@@ -7,7 +7,7 @@ d'avance, le reste passe par son mode « auto », qui juge lui-même. Une comman
 import json
 import os
 
-from atboard.moteurs import faits
+from atboard.moteurs import faits, lecture
 from atboard.socle import connecteurs, reglages
 
 OUTILS = {"run_command": "Bash", "write_to_file": "Write", "replace_file_content": "Edit", "multi_replace_file_content": "Edit", "view_file": "Read",
@@ -21,7 +21,10 @@ def permis():
 
 
 def commande(programme, demande):
-    mot = ["--dangerously-skip-permissions"] if demande.autonomie == connecteurs.TOTALE else ["--mode", "auto", "--settings", json.dumps(permis())]
+    if demande.autonomie == lecture.SEULE:
+        mot = ["--settings", json.dumps(lecture.ANTIGRAVITY)]
+    else:
+        mot = ["--dangerously-skip-permissions"] if demande.autonomie == connecteurs.TOTALE else ["--mode", "auto", "--settings", json.dumps(permis())]
     return [programme, "-p", demande.texte, "--output-format", "stream-json", *mot, *(["--model", demande.modele] if demande.modele else []),
             *(["--effort", demande.effort] if demande.effort else []), *(["--conversation", demande.fil] if demande.fil else [])]  # fmt: skip
 

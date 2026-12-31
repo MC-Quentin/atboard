@@ -106,16 +106,19 @@ def worktree_info(procs):
     combien de ses commits ne sont ni sur sa branche, ni sur GitHub."""
     out, resume = {}, releve.lire()
     for wt in _taches():
-        name, path, branch = wt["nom"], wt["chemin"], wt["branche"]
-        reg = registre.reg_read(name)
-        alive = systeme.session_alive(path, procs)
-        titre, description = named(name, path, reg)
-        jetons = releve.de_tache(resume, name)
-        out[branch] = {"nom": name, "titre": titre, "nommee": bool(reg.get("titre")), "description": description, "jetons": jetons, "seuil": regle.situation(name, jetons),
-                       "cree": commun.epoch(reg.get("cree")) or (jetons or {}).get("debut"),
-                       "compte": reg.get("compte"), "session": alive, "rejointe": (reg.get("rejointe") or {}).get("numero"),
-                       "posee": (reg.get("posee") or {}).get("tete"),
-                       "conversation": conversation_of(name, path, alive, reg.get("veille")),
+        name, branch, reg = wt["nom"], wt["branche"], registre.reg_read(wt["nom"])
+        out[branch] = {**de_base(name, wt["chemin"], reg, procs, resume),
+                       "rejointe": (reg.get("rejointe") or {}).get("numero"), "posee": (reg.get("posee") or {}).get("tete"),
                        "captures": images.presenter(name), **({"detachee": wt["detachee"], "seuls": worktrees.hors_branche(wt)} if wt["detachee"] else {}),
                        **({"livraison": {}} if reg.get("livraison") else {})}  # fmt: skip
     return out
+
+
+def de_base(name, path, reg, procs, resume):
+    """Ce que toute conversation d'ici a, tâche ou discussion : son nom, son compte, où elle en est, ce qu'elle a coûté."""
+    alive = systeme.session_alive(path, procs)
+    titre, description = named(name, path, reg)
+    jetons = releve.de_tache(resume, name)
+    return {"nom": name, "titre": titre, "nommee": bool(reg.get("titre")), "description": description, "jetons": jetons, "seuil": regle.situation(name, jetons),
+            "cree": commun.epoch(reg.get("cree")) or (jetons or {}).get("debut"), "compte": reg.get("compte"), "session": alive,
+            "conversation": conversation_of(name, path, alive, reg.get("veille"))}  # fmt: skip

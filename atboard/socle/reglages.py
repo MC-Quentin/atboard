@@ -147,7 +147,10 @@ MAIN = _lu("projet", "depot", "/srv/projet").rstrip("/")
 WT_ROOT = _lu("projet", "worktrees", MAIN + "-worktrees").rstrip("/")
 # Emplacement par défaut de Claude Code, si une session crée son worktree sans passer par le crochet.
 WT_FALLBACK = MAIN + "/.claude/worktrees"
-WT_RACINES = (WT_ROOT, WT_FALLBACK)
+# Une discussion n'a ni branche ni worktree (taches/discuter.py) : juste un dossier vide, à elle, qui range sa conversation à part. Dans le
+# dépôt principal : Claude Code y a déjà sa confiance, et git ne voit pas un dossier vide.
+DISCUSSIONS = MAIN + "/.claude/discussions"
+WT_RACINES = (WT_ROOT, WT_FALLBACK, DISCUSSIONS)  # là où travaille un agent lancé par l'outil : un dossier par conversation
 WT_PREFIXES = tuple(racine + "/" for racine in WT_RACINES)
 DEPOT_GITHUB = _lu("projet", "github", "")  # « compte/depot » : install.sh le lit dans l'adresse d'`origin` s'il manque
 BRANCHE = _lu("projet", "branche", "main") or "main"  # la branche principale du dépôt : les tâches en partent, et y reviennent

@@ -17,8 +17,8 @@ import tempfile
 import time
 from typing import NamedTuple
 
-from atboard.moteurs import antigravity, boite, codex, declare, ecriture, faits, vibe
-from atboard.socle import commun, comptes, connecteurs, reglages, systeme
+from atboard.moteurs import antigravity, boite, codex, declare, ecriture, faits, lecture, vibe
+from atboard.socle import commun, comptes, connecteurs, depot, reglages, systeme
 
 PAS = 0.3  # s entre deux regards à la boîte
 ARRETS = ((0, signal.SIGINT), (8, signal.SIGTERM), (12, signal.SIGKILL))  # (s après la demande, le signal)
@@ -106,14 +106,14 @@ class Session:
         self.arret, dite = None, False
         try:
             with tempfile.TemporaryDirectory(prefix=f"{reglages.PREFIXE}-tour-") as sortie, tempfile.TemporaryFile() as plaintes:
-                lecture = self.traducteur.Lecture(sortie) if self.traducteur is vibe else self.traducteur.Lecture()
+                lues = self.traducteur.Lecture(sortie) if self.traducteur is vibe else self.traducteur.Lecture()
                 self.lancer(texte, sortie, plaintes)
                 for ligne in self.lignes():
-                    dite = self.ranger(lecture.lire(ligne)) or dite
+                    dite = self.ranger(lues.lire(ligne)) or dite
                 code = self.proc.wait()
                 plaintes.seek(0)
                 plainte = plaintes.read().decode(errors="replace")[-20000:].strip()
-                dite = self.ranger(lecture.finir(code, plainte)) or dite
+                dite = self.ranger(lues.finir(code, plainte)) or dite
         except (OSError, ValueError, subprocess.SubprocessError) as exc:
             code, plainte = 1, str(exc)
         except BaseException:  # la session se ferme : ce qui tourne se ferme avec elle
@@ -139,9 +139,13 @@ class Session:
         programme = systeme.programme(comptes.connecteur(self.compte))
         if not programme:
             raise OSError(f"{self.agent()} n'est pas installé sur cette machine")
-        suite = self.conversation.suite
-        autonomie = reglages.COMPTES[self.compte].autonomie
-        demande = Demande(self.conversation.chemin, texte, suite["modele"], suite["effort"], suite["fil"], autonomie, sortie)
+        suite, dossier, autonomie = self.conversation.suite, self.conversation.chemin, reglages.COMPTES[self.compte].autonomie
+        if depot.en_lecture(dossier):  # une discussion : quoi que ce compte ait le droit de faire ailleurs, et à chaque tour
+            if refus := lecture.refus(self.compte):
+                raise OSError(refus)
+            # Codex range ses jetons sous le dossier où il est, et lit d'ici tout le dépôt ; les autres lisent là où on les ouvre.
+            dossier, autonomie = dossier if self.traducteur is codex else reglages.MAIN, lecture.SEULE
+        demande = Demande(dossier, texte, suite["modele"], suite["effort"], suite["fil"], autonomie, sortie)
         # Un groupe à lui : l'arrêt atteint aussi les commandes qu'il a lancées, et pas cette session.
         self.proc = subprocess.Popen(self.traducteur.commande(programme, demande), cwd=demande.dossier, env=systeme.env_agent(self.compte),
                                      stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=plaintes, start_new_session=True)  # fmt: skip

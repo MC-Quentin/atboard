@@ -30,7 +30,7 @@ def cmd_jetons(argv):
 
 def verifier(resume):
     alerte, arret = regle.seuils()
-    dossiers = {w["nom"]: w["chemin"] for w in depot.worktrees()}
+    dossiers = depot.dossiers()
     bilans = {nom: b for nom in dossiers if (b := releve.de_tache(resume, nom)) and b["cout"] is not None}
     with etat.tenir() as e:
         for nom in [n for n in e["taches"] if n not in dossiers]:

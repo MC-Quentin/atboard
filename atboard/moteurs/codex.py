@@ -8,15 +8,15 @@ import glob
 import json
 import re
 
-from atboard.moteurs import faits
+from atboard.moteurs import faits, lecture
 from atboard.socle import comptes, connecteurs
 
-MOT = {connecteurs.PRUDENTE: "--approve-for-me", connecteurs.TOTALE: "--dangerously-bypass-approvals-and-sandbox"}
+MOT = {connecteurs.PRUDENTE: ("--approve-for-me",), connecteurs.TOTALE: ("--dangerously-bypass-approvals-and-sandbox",), lecture.SEULE: lecture.CODEX}
 
 
 def commande(programme, demande):
     """La ligne de commande de ce tour. Les options se disent avant `resume`, et le message après « -- » : il peut commencer par « - »."""
-    return [programme, "exec", "--json", MOT[demande.autonomie], "-C", demande.dossier,
+    return [programme, "exec", "--json", *MOT[demande.autonomie], "-C", demande.dossier,
             *(["-m", demande.modele] if demande.modele else []), *(["-c", f"model_reasoning_effort={demande.effort}"] if demande.effort else []),
             *(["resume", demande.fil] if demande.fil else []), "--", demande.texte]  # fmt: skip
 
