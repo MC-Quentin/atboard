@@ -20,7 +20,7 @@ de fusion lisent par `constater()` :
                le retient dans un cookie (versions/apercus.py) et nginx ne relaie que l'adresse active (`set_active_address`) :
                un aperçu remplacé devient « éteint », jamais un autre commit sous le même choix
     servi      vrai dès que son serveur répond : la page propose de l'ouvrir avant même qu'il soit prêt
-    message    pourquoi il a échoué
+    message    pourquoi il a échoué ; `journal`, facultatif : la fin de celui de la préparation, que lit l'agent qui l'a demandée
     maj        quand l'état a été écrit (posé ici)
     habituel   pendant la préparation : combien de secondes cela prend d'ordinaire (posé ici, par apercu/durees.py)
 
@@ -31,7 +31,7 @@ plus prêt, quoi que dise le fichier.
 
 import os
 
-from atboard.apercu import durees
+from atboard.apercu import bornes, durees
 from atboard.socle import commun, reglages, systeme
 
 
@@ -64,6 +64,10 @@ def ecrire(**changes):
         state["a_construit"] = True
     if changes.get("etat") == "pret" and state.get("etat") == "preparation":
         durees.retenir({**state, **changes})
+    if changes.get("etat") == "echec":
+        bornes.echouer(changes.get("sha") or state.get("sha"), changes.get("message"), changes.get("journal"))
+    elif changes.get("etat") == "pret":
+        bornes.reussir(changes.get("sha") or state.get("sha"))
     commun.ecrire_json(reglages.APERCU_STATE, {**state, **changes, "maj": commun.now_iso()}, indent=None)
 
 

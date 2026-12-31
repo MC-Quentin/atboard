@@ -4,7 +4,8 @@ Le protocole d'un module qui sert PLUSIEURS commits (celui qui n'en sert qu'un :
 `modules.apercus("mon_module.apercu:preparer")` (socle/modules.py) ; l'exemple entier : docs/modules.md. L'outil tient la commande
 `atboard apercu` (apercu/commande.py), la liste, les adresses, le nombre et la fermeture ; le module, lui, construit et sert :
 
-    preparer(sha, adresse)          appelée UNE fois par commit demandé : lance la préparation dans son unité et rend la main
+    preparer(sha, adresse)          appelée UNE fois par commit demandé : lance la préparation dans son unité et rend la main. Avec un paramètre
+                                    `demande`, elle sait aussi de qui elle vient ; et elle peut lever `Refus`, avant d'avoir rien lancé
         lancer_preparation(sha, commande)       cette unité
         lancer_serveur(sha, commande)           l'unité du serveur, qui écoute sur 127.<adresse>, au port `port()`
         attendre_serveur(sha)                   vrai dès qu'il y écoute
@@ -12,7 +13,7 @@ Le protocole d'un module qui sert PLUSIEURS commits (celui qui n'en sert qu'un :
     construits([sha, …])            ce qui est construit d'avance, sans être servi : la page le montre
 
 L'état d'un aperçu : `etat` (« preparation », « pret », « echec »), `etape`, `sha`, `libelle`, `branche`, `pr`, `adresse` (« a.b.c »),
-`servi`, `message`, `debut` et `pret` (heures ISO), `regarde` (secondes) ; `habituel`, pendant qu'il se prépare : combien de secondes
+`servi`, `message` et `journal` (d'un échec), `debut` et `pret` (heures ISO), `regarde` (secondes) ; `habituel`, pendant qu'il se prépare : combien de secondes
 cela prend d'ordinaire (apercu/durees.py) ; `seul` : l'outil l'a préparé d'avance (taches/apercus_seuls.py), et personne ne l'a
 demandé ni ouvert depuis. Deux unités de systemd par commit font foi, comme pour un seul.
 
@@ -25,6 +26,7 @@ import contextlib
 import glob
 import hashlib
 import importlib
+import inspect
 import itertools
 import os
 import re
@@ -34,7 +36,8 @@ import sys
 import time
 import urllib.parse
 
-from atboard.apercu import durees
+from atboard.apercu import bornes, durees
+from atboard.apercu.bornes import Refus  # ce que lève aussi le module d'un projet : `ouverts.Refus`
 from atboard.socle import commun, depot, modules, reglages, systeme
 
 RECENT = 3600  # s : ce qu'une personne a ouvert depuis moins longtemps ne cède pas sa place
@@ -42,7 +45,7 @@ DEPART = 120  # s laissées à `preparer` pour lancer son unité, avant que la p
 ECHEC_GARDE = 86400  # s : un échec que personne n'a fermé s'oublie
 MEMOIRE = 500  # adresses et constructions retenues
 ETATS = ("preparation", "pret", "echec")
-CHAMPS = ("etat", "etape", "servi", "message", "libelle", "branche", "pr")  # ce que le module dit ; le reste est à l'outil
+CHAMPS = ("etat", "etape", "servi", "message", "journal", "libelle", "branche", "pr")  # ce que le module dit ; le reste est à l'outil
 PUBLICS = ("etat", "etape", "sha", "libelle", "branche", "pr", "adresse", "servi", "message", "debut", "pret", "regarde", "maj", "habituel", "seul")
 UNITE_RE = re.compile(rf"/{re.escape(reglages.APERCU_PREP.removesuffix('-prep'))}(-prep)?-[0-9a-f]{{12}}\.service")
 
@@ -199,7 +202,13 @@ def noter(sha, **champs):
             x["a_construit"] = True
         if champs.get("etat") == "pret" and x["etat"] == "preparation":
             durees.retenir({**x, **champs})
+        if champs.get("journal"):
+            champs["journal"] = bornes.fin_utile(champs["journal"])
         x.update(champs, maj=commun.now_iso())
+    if champs.get("etat") == "echec":
+        bornes.echouer(sha, x.get("message"), x.get("journal"))
+    elif champs.get("etat") == "pret":
+        bornes.reussir(sha)
     return True
 
 
@@ -263,9 +272,18 @@ def _adresse(state, sha):
             return adresse
 
 
-def _appeler(chemin, *args):
+def _appeler(chemin, *args, **plus):
     module, _, fonction = chemin.partition(":")
-    return getattr(importlib.import_module(module), fonction)(*args)
+    return getattr(importlib.import_module(module), fonction)(*args, **plus)
+
+
+def de_qui(chemin, **demande):
+    """{"demande": …} si la fonction de ce module veut savoir d'où vient la demande ; {} pour toutes celles d'avant, qui n'ont pas ce paramètre."""
+    module, _, fonction = chemin.partition(":")
+    try:
+        return {"demande": demande} if "demande" in inspect.signature(getattr(importlib.import_module(module), fonction)).parameters else {}
+    except Exception:  # noqa: BLE001  l'appeler dira ce qui ne va pas
+        return {}
 
 
 def _arreter(unite):
@@ -315,9 +333,10 @@ def tetes_de_main():
     return {depot.git("rev-parse", "--verify", "--quiet", ref, check=False, timeout=10) for ref in (f"refs/heads/{reglages.BRANCHE}", f"refs/remotes/{reglages.ORIGINE}")} - {""}
 
 
-def _faire_place(seul=False):
-    """Sous `_gestes`. Oublie ce qui ne tourne plus, puis éteint, s'il le faut, celui qui n'a pas été regardé depuis le plus longtemps. Un aperçu préparé
-    d'avance cède le premier, même en préparation, et n'en éteint aucun pour lui (`seul`)."""
+def _qui_cede(sha, seul=False):
+    """Sous `_gestes`. Oublie ce qui ne tourne plus, et rend ceux qui céderont leur place à ce commit : ceux que personne n'a regardés depuis le plus
+    longtemps. Aucun ne s'éteint encore : le module peut refuser. Un aperçu préparé d'avance cède le premier, même en préparation, et n'en éteint
+    aucun pour lui (`seul`)."""
     for unite in (f"{reglages.APERCU_PREP}.service", reglages.APERCU_UNIT):  # ce qu'a laissé un module qui n'en servait qu'un
         _arreter(unite)
     with _changer() as state:  # un témoin sans aperçu ne relaie plus rien
@@ -327,9 +346,9 @@ def _faire_place(seul=False):
                 _souffler(adresse)
     now, vus = time.time(), [_constater(x, geste=True) for x in _lire()["apercus"].values()]
     for vu in vus:
-        if not _occupe(vu) and (vu["etat"] == "arrete" or now - (commun.epoch(vu.get("maj")) or 0) > ECHEC_GARDE):
+        if vu["sha"] != sha and not _occupe(vu) and (vu["etat"] == "arrete" or now - (commun.epoch(vu.get("maj")) or 0) > ECHEC_GARDE):
             _eteindre(vu["sha"])
-    ouverts = [vu for vu in vus if _occupe(vu)]
+    ouverts, cedent = [vu for vu in vus if vu["sha"] != sha and _occupe(vu)], []
     while len(ouverts) >= maximum():
         if seul:
             raise PasDePlace(f"{len(ouverts)} aperçus déjà ouverts")
@@ -337,9 +356,9 @@ def _faire_place(seul=False):
         libres = [vu for vu in ouverts if vu.get("seul")] or [vu for vu in ouverts if vu["etat"] != "preparation" and vu["sha"] not in mains and now - (vu.get("personne") or 0) >= RECENT]
         if not libres:
             raise PasDePlace(f"{len(ouverts)} aperçus déjà ouverts, aucun ne peut céder sa place : fermes-en un")
-        cede = min(libres, key=lambda vu: vu.get("regarde") or 0)
-        _eteindre(cede["sha"])
-        ouverts.remove(cede)
+        cedent.append(min(libres, key=lambda vu: vu.get("regarde") or 0))
+        ouverts.remove(cedent[-1])
+    return [vu["sha"] for vu in cedent]
 
 
 def _regarde(x, personne, pendant=RECENT):
@@ -358,24 +377,39 @@ def regarder(sha, personne=False, pendant=RECENT):
         return bool(x)
 
 
-def demander(sha, libelle=None, branche=None, pr=None, personne=False, refaire=False, seul=False):
+def _borner(sha, tache, state):
+    """Un agent veut construire cette version : son échec déjà connu, ou None ; lève `Refus` s'il en a demandé trop, ou trop vite."""
+    if sha in tetes_de_main():
+        return None
+    if echec := bornes.echec_de(sha):
+        return echec
+    if sha not in state["construits"]:
+        bornes.verifier(tache, {x["sha"]: url(x["adresse"]) for x in map(_constater, state["apercus"].values()) if x["etat"] == "pret"})
+    return None
+
+
+def demander(sha, libelle=None, branche=None, pr=None, personne=False, refaire=False, seul=False, origine=bornes.PERSONNE, tache=""):
     """L'aperçu de ce commit (sha complet) : le même s'il est servi, se prépare ou a échoué (`refaire` : le retente) ; sinon le
     prépare. `personne` : la demande vient de quelqu'un devant la page, pas d'un agent.
-    `seul` : de personne, l'outil le prépare d'avance."""
+    `seul` : de personne, l'outil le prépare d'avance. `origine`, `tache` : de qui elle vient (bornes.py), qu'un agent borne et que le module peut lire.
+    Lève `Refus`, et rien n'a changé : ni cet aperçu, ni celui qui aurait cédé sa place."""
     declare = modules.plusieurs_apercus()
     if not declare:
         raise RuntimeError("aucun module du projet ne sert plusieurs aperçus")
     with _gestes():
+        agent = origine == bornes.AGENT and not seul
         with _changer() as state:
             x = state["apercus"].get(sha)
             vu = _constater(x, geste=True) if x else None
-            if vu and (vu["etat"] in ("pret", "preparation") or vu["etat"] == "echec" and not refaire):
+            if vu and (vu["etat"] in ("pret", "preparation") or vu["etat"] == "echec" and (not refaire or agent and sha not in tetes_de_main())):
                 if not seul:
                     _regarde(x, personne)
-                return vu
+                return {**vu, "refus": bornes.NE_REPART_PAS.dire()} if agent and vu["etat"] == "echec" else vu
+        if agent and (echec := _borner(sha, tache, state)):
+            return {"etat": "echec", "sha": sha, "libelle": libelle or sha[:7], "branche": branche, "pr": pr, **echec}
+        cedent = _qui_cede(sha, seul)
         if vu:
             _eteindre(sha)
-        _faire_place(seul)
         with _changer() as state:
             adresse = _adresse(state, sha)
             x = state["apercus"][sha] = {"etat": "preparation", "etape": "version", "sha": sha, "libelle": libelle or sha[:7], "branche": branche, "pr": pr, "adresse": adresse,
@@ -386,9 +420,24 @@ def demander(sha, libelle=None, branche=None, pr=None, personne=False, refaire=F
                 x["seul"] = True
         erreur = None
         try:
-            _appeler(declare[0], sha, adresse)
+            _appeler(declare[0], sha, adresse, **de_qui(declare[0], origine=bornes.OUTIL if seul else origine, tache=tache, libelle=x["libelle"], branche=branche, pr=pr, refaire=refaire))
+        except Refus:
+            with _changer() as state:
+                state["apercus"].pop(sha, None)
+                if vu and vu["etat"] == "echec":
+                    state["apercus"][sha] = {**vu, "servi": False}
+            raise
         except (Exception, SystemExit) as exc:  # noqa: BLE001  le code d'un projet : son échec est celui de cet aperçu
             erreur = f"{type(exc).__name__} : {exc}"[:600]
+            bornes.echouer(sha, erreur)
+        if agent and sha not in state["construits"]:
+            bornes.compter(tache, sha)
+        try:
+            for autre in cedent if not erreur else ():
+                _eteindre(autre)
+        except RuntimeError:  # sa place n'est pas libre : le nouveau ne reste pas en plus
+            _eteindre(sha)
+            raise
         with _changer() as state:
             x = state["apercus"][sha]
             x.pop("depart", None)

@@ -15,7 +15,7 @@ que personne n'a regardé, s'éteint."""
 import subprocess
 import time
 
-from atboard.apercu import commande, etat, ouverts
+from atboard.apercu import bornes, commande, etat, ouverts
 from atboard.machine import lourdes, mesure
 from atboard.pr import decider, github, rendu
 from atboard.socle import ajustes, commun, modules, reglages
@@ -130,7 +130,9 @@ def tour(vraiment):
         return [*dit, f"{ici} à préparer (à blanc ; --oui pour le faire)."]
     _noter(voulu["sha"], voulu["pr"])  # avant : interrompu en route, il ne repart pas à chaque tour
     try:
-        x = commande.ouvrir(voulu, ancienne, **({} if ancienne else {"seul": True}))
+        x = commande.ouvrir(voulu, ancienne, bornes.OUTIL, **({} if ancienne else {"seul": True}))
+    except bornes.Refus as exc:  # le module du projet n'en veut pas maintenant : il se préparera à la demande
+        return [*dit, f"{ici} : {exc}"]
     except ouverts.PasDePlace:  # prise à l'instant
         _oublier(voulu["sha"])
         return dit

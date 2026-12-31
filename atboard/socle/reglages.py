@@ -397,6 +397,9 @@ APERCU_ACTIF = _lu("chemins", "apercu_actif", f"/run/{PREFIXE}-apercu-actif")
 APERCU_MAX = _lu("apercu", "max", 3)
 # L'aperçu d'une PR que l'agent a finie se prépare sans qu'on le demande, machine calme (taches/apercus_seuls.py).
 APERCU_SEUL = _lu("apercu", "seul", True)
+# Ce qu'un agent peut en demander de neufs (apercu/bornes.py) : les minutes entre deux d'une même tâche, et combien en 24 heures ; 0 : pas de borne.
+APERCU_AGENT_DELAI = _lu("apercu", "agent_delai", 10)
+APERCU_AGENT_PAR_JOUR = _lu("apercu", "agent_par_jour", 10)
 # Chaque préparation sert à SON adresse locale, 127.a.b.c, que retient le cookie du navigateur (`apercu.a.b.c`,
 # nginx) : un aperçu remplacé devient « éteint », jamais un autre commit sous le même choix.
 ADRESSE_RE = re.compile(r"^\d{1,3}\.\d{1,3}\.\d{1,3}$")

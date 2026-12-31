@@ -372,6 +372,12 @@ reste : la commande `atboard apercu`, la liste et sa fermeture dans la page, une
   travail dans son unité et **rend la main tout de suite**. `adresse` vaut `"a.b.c"` : le serveur écoute sur `127.a.b.c`,
   au port `ouverts.port()`.
 - `ranger(sha)`, facultative, est appelée après que cet aperçu s'est éteint.
+- **De qui vient la demande**, facultatif : donne à `preparer` un paramètre nommé `demande`. Il reçoit
+  `{"origine": "personne" | "agent" | "outil", "tache": "tri", "libelle", "branche", "pr", "refaire"}` ; `tache` est vide si la demande ne vient pas d'une
+  tâche, et `outil` est l'aperçu préparé d'avance. Une fonction sans ce paramètre est appelée comme avant.
+- **Refuser**, facultatif : `raise ouverts.Refus("le quota de constructions est atteint", quand=<secondes>, en_attendant="lance les tests ciblés")`, avant
+  d'avoir rien lancé. Rien n'a changé : aucun autre aperçu n'a cédé sa place, et ce n'est pas un échec de cette version. `quand` (l'heure où
+  redemander) et `en_attendant` sont facultatifs ; celui qui demande lit les trois.
 - `gratuit=True`, facultatif : ta préparation ne passe par **aucun service payant ou limité** (une construction chez un hébergeur, un quota).
   L'outil prépare alors d'avance l'aperçu d'une PR finie (`[apercu] seul`). Il ne peut pas le deviner : si ton module n'en dit rien, aucun aperçu ne
   part sans qu'on le demande, et le réglage de la page le dit. Avec un seul aperçu : `modules.declarer("apercu", gratuit=True)`.
@@ -387,7 +393,8 @@ Le module se sert de `atboard.apercu.ouverts` :
 | `construits([sha, …])` | tout ce qui est construit d'avance, sans être servi ; remplace la liste d'avant |
 
 `noter` accepte `etat` (`"preparation"`, `"pret"`, `"echec"`), `etape` (`version`, `dependances`, `construction`,
-`demarrage` : les quatre que la page dessine), `servi` (vrai : ouvrable avant d'être prêt), `message` (celui d'un échec),
+`demarrage` : les quatre que la page dessine), `servi` (vrai : ouvrable avant d'être prêt), `message` (celui d'un échec), `journal`
+(facultatif, avec un échec : le journal de la construction, dont l'outil garde la fin utile pour l'agent qui a demandé ; la page ne le montre pas),
 `libelle`, `branche` et `pr`. Dire `"pret"` ou `servi` quand le serveur n'écoute pas **lui-même** à son adresse lève une
 erreur : le code d'une version, qui écouterait partout, ne répond pas pour une autre. nginx ne relaie que ce qui a passé ce
 contrôle.
@@ -502,7 +509,7 @@ mémoire. `construire`, lui, tourne en root dans cet exemple : n'y lance pas les
 Un module peut ne servir qu'un commit à la fois ; il marche comme avant, sans changement. Il déclare
 `modules.declarer("apercu")` (avec `gratuit=True`, il se prépare aussi d'avance), apporte la commande par `modules.commande("apercu", …)` (`atboard apercu <sha> --detache`
 prépare et sert ce commit, `atboard apercu stop` l'éteint) et dit où il en est par `etat.ecrire(...)`
-(`atboard/apercu/etat.py`). L'outil n'y ajoute que `--json`. Un module qui déclare les deux suit `modules.apercus`.
+(`atboard/apercu/etat.py`). Sa fonction peut prendre elle aussi un paramètre `demande`, lever `ouverts.Refus`, et dire un `journal`. L'outil n'y ajoute que `--json`. Un module qui déclare les deux suit `modules.apercus`.
 
 ### La suite d'une mise à jour : `modules.livraison(preparer, bascule=False, basculer="")`
 

@@ -342,6 +342,10 @@ Le reste ne sert qu'au mode « delegue ». Ce que l'outil demande au serveur du 
 - `seul` (défaut `true`) : l'aperçu d'une PR se prépare d'avance, dès que son agent a fini, si la machine est calme (`[charge]`) et sans traitement
   lourd en route ; une fois par version, et seulement si la PR change ce qui se voit (`[pr] site`). Jamais pour la PR d'un fork, ni tant que
   le module du projet n'a pas déclaré qu'il ne passe par aucun service payant ou limité ([modules.md](modules.md)). Se règle aussi dans la page (« Réglages », « Projets »).
+- `agent_delai` (défaut `10`) : les minutes entre deux aperçus **neufs** demandés par une même tâche, et `agent_par_jour` (défaut `10`) : combien elle
+  peut en demander en 24 heures. `0` : pas de borne. Un aperçu déjà ouvert, ou une version déjà construite, ne compte pas ; après un échec, la
+  version suivante n'attend pas le délai. Jamais bornés : ton geste, dans la page ou au terminal, la branche principale, et l'aperçu que l'outil prépare
+  d'avance. Un refus dit pourquoi, à quelle heure redemander et quoi faire en attendant. Se règlent aussi dans la page.
 
 Avec une app servie et l'accès par mot de passe, nginx garde l'app par la session de la page : il lui faut son module
 `auth_request`, et l'installation le vérifie. L'aperçu d'un commit (« Voir ») demande en plus un module du projet :
