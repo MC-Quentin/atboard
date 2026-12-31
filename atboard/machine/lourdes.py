@@ -43,6 +43,14 @@ l'emporte. Un script qui ne connaît que la première reste juste : il n'attend 
 tour : un seul cherche, celui qui tient le verrou de la file (`.queue` à la place de « .lock »), et les autres, même s'ils arrivent quand une
 place se libère, attendent derrière lui, dans l'ordre.
 
+LA MÉMOIRE AVANT LA PLACE. La première place se prend dès qu'elle est libre, sans condition : qui attend finit donc toujours par passer.
+Les suivantes, `atboard lourd` ne les prend que s'il reste assez de mémoire : la réserve (`[charge] reserve`), ce que la commande dit
+qu'il lui faut (`--memoire 1500`, en Mo) et ce que les autres ont annoncé de même sans l'avoir encore pris.
+
+LES COURTES D'ABORD. Une commande courte (`--court`, ou une durée habituelle sous `COURTE`) a sa file à elle (`-court.queue`) et, en plus des places de
+tous, une place où aucune longue ne va (`-court.lock` et son `.holder`), toujours si la mémoire la porte. Avec `[charge] lourds = 1`, ni l'une ni
+l'autre n'existe, et la mémoire ne se regarde pas : une seule passe à la fois.
+
 LE LIBELLÉ est ce que la page affiche, coupé à 40 caractères. Il se lit sans session (/traitements.json) : jamais un secret,
 jamais les mots d'une consigne. Le même d'une fois à l'autre : c'est par libellé que la page apprend la durée habituelle.
 
@@ -64,6 +72,7 @@ import os
 import re
 import shlex
 import time
+from typing import NamedTuple
 
 from atboard.machine import processus, rattachement
 from atboard.socle import commun, reglages
@@ -76,6 +85,17 @@ PATIENTS = ("sleep", "awk", "flock")  # ce qu'un script fait tourner pendant qu'
 CALCUL = 1  # en secondes de processeur, fils finis compris : en dessous, le détenteur n'a encore rien calculé
 LIBELLE = 40
 INCONNUE = "Tâche lourde"  # ce qu'on en dit quand rien ne la nomme
+COURTE = 120  # en secondes : une commande qui finit d'ordinaire avant n'attend pas derrière les longues
+TAILLE = re.compile(r"(\d+)\s*([MG]?)o?", re.IGNORECASE)  # « 1500 » (des Mo), « 1500M », « 2G »
+
+
+class Demande(NamedTuple):
+    """Ce que disent les arguments d'`atboard lourd`."""
+
+    quoi: str  # son libellé
+    commande: list
+    memoire: int | None = 0  # Mo qu'il lui faut ; None : une taille qui ne se lit pas
+    court: bool = False
 
 
 def places():
@@ -84,9 +104,20 @@ def places():
     return [(reglages.VERROU, reglages.DETENTEUR), *((f"{base}-{n}{fin}", f"{base}-{n}.holder") for n in range(2, reglages.LOURDS + 1))]
 
 
-def file_d_attente():
-    """Le verrou de ceux qui prendront la première place libre : celui qui le tient cherche, les autres attendent derrière lui."""
-    return os.path.splitext(reglages.VERROU)[0] + ".queue"
+def place_courte():
+    """Celle, en plus, où ne va aucune commande longue. Avec une seule place à la fois, il n'y en a pas."""
+    base, fin = os.path.splitext(reglages.VERROU)
+    return [(f"{base}-court{fin}", f"{base}-court.holder")] if reglages.LOURDS > 1 else []
+
+
+def toutes():
+    """Tout ce qui peut être tenu : ce que suivent la page et le service de la machine."""
+    return [*places(), *place_courte()]
+
+
+def file_d_attente(court=False):
+    """Le verrou de ceux qui prendront la première place libre : celui qui le tient cherche, les autres attendent derrière lui. Les courtes ont le leur."""
+    return os.path.splitext(reglages.VERROU)[0] + ("-court.queue" if court else ".queue")
 
 
 def _table(chemin):
@@ -152,23 +183,51 @@ def lourde(libelle):
     return commande(mots) or commande(mots[1:]) or ("autre", libelle[:LIBELLE] or INCONNUE)
 
 
-def dite(args):
-    """(libellé, commande) que donnent ces arguments d'`atboard lourd` : [--quoi LIBELLÉ] [--] commande…. Sans `--quoi`, le genre de ce
+def _mo(texte):
+    """Une taille écrite, en Mo ; None si elle ne se lit pas."""
+    lue = TAILLE.fullmatch(texte.strip())
+    return lue and int(lue[1]) * (1024 if lue[2].upper() == "G" else 1)
+
+
+def demande(args):
+    """Ce que disent ces arguments d'`atboard lourd` : [--quoi LIBELLÉ] [--memoire Mo] [--court] [--] commande…. Sans `--quoi`, le genre de ce
     qu'elle lance, sinon le nom de son programme : jamais sa ligne entière, qui se lirait sans session et peut porter un secret."""
-    args, quoi = list(args), ""
-    if args[:1] == ["--quoi"]:
-        quoi, args = " ".join(args[1:2]), args[2:]
-    elif args and args[0].startswith("--quoi="):
-        quoi, args = args[0].partition("=")[2], args[1:]
+    args, dits, court = list(args), {"--quoi": "", "--memoire": "0"}, False
+    while args and ((mot := args[0].partition("="))[0] in dits or args[0] == "--court"):
+        del args[0]
+        if mot[0] not in dits:
+            court = True
+        elif mot[1]:
+            dits[mot[0]] = mot[2]
+        else:
+            dits[mot[0]] = args.pop(0) if args else ""
     args = args[1:] if args[:1] == ["--"] else args
     genre, titre = commande(args) or (None, None)
-    return " ".join(quoi.split()) or (genre if genre in GENRES else titre) or _nom(_nue(args)) or (INCONNUE if args else ""), args
+    quoi = " ".join(dits["--quoi"].split()) or (genre if genre in GENRES else titre) or _nom(_nue(args)) or (INCONNUE if args else "")
+    return Demande(quoi, args, _mo(dits["--memoire"]), court)
+
+
+def dite(args):
+    """(libellé, commande) que donnent ces arguments d'`atboard lourd`."""
+    return demande(args)[:2]
+
+
+def promise(places, procs, fils):
+    """Les Mo que ceux qui tiennent ces places ont annoncés (`--memoire`) et n'ont pas encore pris : une suite qui commence n'en montre rien."""
+    reste = 0
+    for verrou, annonce in places:
+        vu = detenteur(annonce) if verrou_pris(verrou) else None
+        if vu and vu[0] in procs:
+            args = processus.programme(_nue(procs[vu[0]].argv))[1]
+            voulue = demande(args[1:]).memoire if args[:1] == [COMMANDE] else 0
+            reste += max(0, (voulue or 0) - rattachement.mesure(processus.arbre(vu[0], fils), procs)["mo"])
+    return reste
 
 
 def taches_lourdes(procs, fils):
     """([les traitements qui tiennent une place], les processus à eux)."""
     out, pris = [], set()
-    for verrou, annonce in places():
+    for verrou, annonce in toutes():
         tient, siens = tache_lourde(procs, fils, verrou, annonce)
         out += [tient] if tient else []
         pris |= siens
@@ -198,7 +257,7 @@ def _demande(pid, procs):
     argv = procs[pid].argv
     if os.path.basename(argv[0] if argv else "") != "flock":
         return pid, argv
-    nomme = next((verrou for verrou, _ in places() if verrou in argv[1:-1]), None)
+    nomme = next((verrou for verrou, _ in toutes() if verrou in argv[1:-1]), None)
     if nomme:  # `flock <verrou> commande…` : ce qu'il lancera suit le verrou
         suite = argv[argv.index(nomme, 1) + 1 :]
         if suite[0] not in ("-c", "--command") or not suite[1:]:
@@ -216,8 +275,8 @@ def en_attente(procs, fils, pris):
     écrit : c'est celui que les réglages donnent à ce script (`[machine] scripts`), sinon ce que sa ligne de commande dit qu'il lancera
     (`mon-script npx eslint src` : ESLint), sinon son nom."""
     out, vus = [], set()
-    cherche, derriere = _table(file_d_attente())
-    for bloque in [*(pid for verrou, _ in places() for pid in _table(verrou)[1]), *cherche, *derriere]:
+    files = [pid for court in (False, True) for rang in _table(file_d_attente(court)) for pid in rang]
+    for bloque in [*(pid for verrou, _ in toutes() for pid in _table(verrou)[1]), *files]:
         if bloque not in procs:
             continue
         pid, mots = _demande(bloque, procs)

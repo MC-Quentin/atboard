@@ -48,6 +48,7 @@ def pour_la_page():
         "risque_etiquete": reglages.RISQUE_ETIQUETE,
         "toujours_pr": reglages.TOUJOURS_PR,  # « Poser sur main » n'existe pas ici
         "validation": ajustes.valeur("pr.validation"),  # une PR en brouillon s'essaie et se valide avant sa CI
+        "lourds": reglages.LOURDS,  # à une seule place, la mémoire à laisser libre ne se règle pas
         "acces": {"mode": reglages.ACCES_MODE, "connexion": reglages.ACCES_CONNEXION},
         # Ce que le projet a branché : la page ne montre rien de ce qui manque.
         "modules": {"apercu": "apercu" in capacites, "apercu_gratuit": modules.gratuite("apercu"), "captures": "captures" in capacites, "outil": bool(reglages.OUTIL_INSTALLE), "discord": bool(reglages.DISCORD["salons"]), "lab": ajustes.valeur("lab.actif")},

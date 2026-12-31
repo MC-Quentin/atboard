@@ -54,7 +54,7 @@ def pas_maintenant(vus):
     """Pourquoi aucun ne part à cet instant ; None : la voie est libre."""
     if mesure.machine()["etat"] != "calme":
         return "la machine n'est pas calme"
-    if any(lourdes.verrou_pris(verrou) for verrou, _ in lourdes.places()):
+    if any(lourdes.verrou_pris(verrou) for verrou, _ in lourdes.toutes()):
         return "un traitement lourd est en route"
     return "un aperçu se prépare déjà" if any(x.get("etat") == "preparation" for x in vus) else None
 

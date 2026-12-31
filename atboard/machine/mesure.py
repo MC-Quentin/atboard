@@ -39,11 +39,22 @@ def etat_machine(memoire, cpu, dispo_mo, agents_freines, total_mo=0):
     return "calme", None
 
 
-def machine():
+def _meminfo():
     mem = {}
     for line in commun.lire("/proc/meminfo").splitlines():
         key, _, value = line.partition(":")
         mem[key] = entier(value.split()[0]) if value.split() else None
+    return mem
+
+
+def disponible():
+    """Les Mo qu'un programme de plus peut prendre sans faire peiner les autres ; None si ce noyau ne le dit pas."""
+    ko = _meminfo().get("MemAvailable")
+    return None if ko is None else ko // 1024
+
+
+def machine():
+    mem = _meminfo()
     mo = lambda key: (mem.get(key) or 0) // 1024  # noqa: E731
     tranche = f"{reglages.CGROUPS}/{reglages.SLICE}"
     agents, frein = entier(commun.lire(f"{tranche}/memory.current")), entier(commun.lire(f"{tranche}/memory.high"))

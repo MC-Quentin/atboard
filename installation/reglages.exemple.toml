@@ -119,7 +119,11 @@ connecteur = "claude"
 # Combien de traitements lourds passent à la fois ; les autres attendent leur tour. C'est `atboard lourd <commande>` qui fait passer un
 # build ou des tests (« atboard lourd npm test ») : dis-le aux agents dans les règles du dépôt. Tous les projets de la machine partagent la file :
 # s'ils n'en disent pas autant, le plus grand nombre l'emporte.
+# Au-delà de 1, une commande courte (moins de deux minutes d'ordinaire) a une place en plus, pour ne pas attendre derrière les longues.
 #lourds = 1
+# Quand plusieurs peuvent passer à la fois : ce qui doit rester de mémoire libre, en Mo, pour qu'un traitement en rejoigne un autre. Sinon il attend.
+# 0 : la mémoire ne se regarde pas. Se règle aussi dans la page.
+#reserve = 1500
 # La mémoire de tous les agents ensemble (« 6G », ou une part de la machine : « 75% »). Au-delà, le noyau les ralentit ; un dixième
 # plus haut, il arrête ce qui dépasse. Posée par install.sh. Vide : il ne pose rien.
 #memoire = ""

@@ -171,7 +171,9 @@ La page s'ouvre sur l'accueil, qui répond à cinq questions. Toucher une ligne 
 | « En production » | ce qui tourne, ou la dernière version publiée ; « contenu inconnu » quand rien ne le dit sûrement |
 
 Une tâche finie quitte « En cours » : elle a sa ligne sous les cartes de « Travaux », « Finies »,
-avec « Terminer » et sa conversation. Lui écrire l'y ramène.
+avec « Terminer » et sa conversation. Lui écrire l'y ramène. **Quand tout son travail est dans `main`, elle se range seule**, quelques minutes après son dernier
+mot, où que sa PR ait été fusionnée, et même si l'agent a changé de branche. Si quelque chose la retient, un fichier pas commité par exemple, rien n'est retiré :
+sa ligne dit quoi, et le geste qui la libère.
 
 « Travaux » montre une carte par tâche en cours. Une carte dit qui la porte, son titre, où en est l'agent et où en est son travail. Celles qui t'attendent passent devant, cernées, et le
 titre de la liste dit combien.
@@ -548,6 +550,10 @@ atboard apercu                # les aperçus ouverts
 atboard apercu stop tri       # en éteint un ; `stop --tout` : tous
 ```
 
+**Un agent n'en demande pas sans fin** : dix minutes entre deux aperçus neufs d'une même tâche, dix par jour, réglables dans « Réglages », « Projets ». Une version
+qui a échoué ne repart pas pour lui : il lit la fin du journal, corrige, et demande la suivante. Un refus lui dit pourquoi, à quelle heure redemander et quoi
+faire en attendant. Toi, tu n'es jamais borné.
+
 Pour les agents, `atboard pr-attendre [N°]` attend la CI (25 minutes au plus), puis la résume avec la dernière
 relecture. Il rend 0 si la CI est verte et sans point bloquant, 1 sinon, 2 sans PR prête, 3 si le délai est dépassé ou si GitHub ne l'a pas lancée.
 
@@ -600,8 +606,8 @@ Si un module de ton projet dit ses livraisons, ou si l'une d'elles a été noté
    composant. Une moitié livrée se dit « En partie livrée ». Un échec ou un retour en arrière fait sonner Discord, s'il est réglé.
    La carte avance toute seule. « Journal », s'il y en a un, montre les étapes et ce qu'écrivent les commandes, en direct puis après coup.
 
-Une fois la livraison réussie, sa tâche se range seule ; ses échanges se relisent dans « Tâches finies ». S'il y reste un travail qui serait perdu, ou qui n'est pas sur `main`, elle reste, et
-la carte dit pourquoi, avec le geste à faire : « Poser sur main », ou « Voir la tâche ».
+Une fois la livraison réussie, sa tâche se range seule ; ses échanges se relisent dans « Tâches finies ». S'il y reste un travail qui serait perdu, ou qui n'est pas sur `main`, elle quitte
+quand même « En cours » : sa ligne, dans « Finies », dit « Livrée, notes à poser », ou ce qui la retient, et « Ta décision » propose le geste : « Poser sur main », ou « Voir la tâche ».
 
 Un accord vaut un quart d'heure, et pour ce que tu as vu : si `main` ou la production ont bougé, la fenêtre se met à jour et te le
 redemande. Ce qui n'est pas parti reste dans la liste jusqu'à sa livraison.
@@ -927,7 +933,8 @@ montrée, jamais modifiée. Sans ce réglage, le volet dit seulement que la vers
 
 ## Le ménage
 
-Chaque nuit, à 4 h 30, l'outil retire les worktrees dont la PR est fusionnée ou fermée, et ceux qui n'ont rien à livrer (aucun
+Une tâche dont tout est dans `main` part d'elle-même en quelques minutes ([La suivre](#la-suivre)). Le reste attend la nuit : à 4 h 30, l'outil retire les
+worktrees dont la PR est fusionnée ou fermée, et ceux qui n'ont rien à livrer (aucun
 commit, ou un commit déjà posé sur `main`) deux jours après le dernier message. Il garde toujours une tâche dont la session tourne, et tout
 worktree qui a un fichier modifié ou un commit jamais poussé. L'heure et les jours se règlent : `[horaires] menage`, `[taches] menage`.
 
@@ -975,6 +982,10 @@ verifier` montre ces réglages en face de ce qu'a la machine. Pour choisir : reg
   règles de ton dépôt (`AGENTS.md`, `CLAUDE.md`…). La page montre qui passe, qui attend et ce qui vient de finir, et signale « hors
   verrou » un build, des tests, un contrôle de types ou un lint qui tournent à côté. Un outil qu'elle ne connaît pas se déclare dans
   `[machine] programmes`.
+- **Plusieurs à la fois, si la mémoire les porte.** Le premier passe toujours. Un autre ne le rejoint que s'il reste assez de mémoire (1500 Mo, réglable
+  dans « Réglages », « Projets ») ; sinon il attend, et dit ce qui manque. Une commande gourmande l'annonce : `atboard lourd --memoire 2G npm run build`.
+- **Une commande courte n'attend pas derrière une longue** : elle a sa file et une place en plus. Atboard la reconnaît à sa durée habituelle (moins de deux
+  minutes, dès la quatrième fois) ; `--court` le dit dès la première : `atboard lourd --court npx tsc --noEmit`.
 
 ### Faire passer un script sans `atboard lourd`
 
@@ -1010,7 +1021,8 @@ exit "$CODE"
   128 et plus coupé ; pour des tests, 5 veut dire qu'aucun n'a tourné. Sans cette dernière ligne, l'outil note le
   traitement lui-même, sans son résultat.
 
-Ce script attend toujours la première place, même quand `[charge] lourds` en donne plusieurs ; `atboard lourd` prend la première libre.
+Ce script attend toujours la première place, même quand `[charge] lourds` en donne plusieurs, et ne regarde pas la mémoire ; `atboard lourd` prend la
+première libre, si la mémoire suffit.
 Le protocole entier est écrit en tête d'`atboard/machine/lourdes.py`.
 
 ## Quand quelque chose ne marche pas

@@ -36,7 +36,9 @@ verrou = "{ici}/lourd.lock"
 etat = "{ici}/etat"
 [charge]
 lourds = {lourds}
+reserve = {reserve}
 """
+ENORME = 900_000  # Mo
 
 
 class Seuils(unittest.TestCase):
@@ -99,6 +101,15 @@ class Libelle(unittest.TestCase):
         ):  # fmt: skip
             self.assertEqual(lourdes.dite(argv), attendu, argv)
 
+    def test_ce_qu_elle_dit_de_sa_memoire_et_de_sa_duree(self):
+        for argv, attendu in (
+            (["npm", "test"], ("tests", 0, False)), (["--memoire", "1500", "npm", "test"], ("tests", 1500, False)), (["--court", "--memoire=2G", "--quoi", "types : app", "--", "tsc"], ("types : app", 2048, True)),
+            (["--quoi", "x", "--memoire", "700 Mo", "--court", "y", "--court"], ("x", 700, True)), (["--memoire", "beaucoup", "x"], ("x", None, False)), (["--memoire"], ("", None, False)),
+            (["x", "--memoire", "9"], ("x", 0, False)),
+        ):  # fmt: skip
+            dit = lourdes.demande(argv)
+            self.assertEqual((dit.quoi, dit.memoire, dit.court), attendu, argv)
+
     # /traitements.json se lit sans session, et le journal garde ce libellé : ni une variable, ni un argument, ni le texte donné à un interpréteur.
     SECRETS = {
         "construire": (["env", "JETON=secret", "./construire", "secret"], ["/usr/bin/env", "-i", "JETON=secret", "/x/construire"], ["env", "-u", "secret", "construire"],
@@ -147,9 +158,10 @@ class Passer(unittest.TestCase):
             self.addCleanup(patch.stop)
         self.regler(1)
 
-    def regler(self, lourds):
+    def regler(self, lourds, reserve=0):
+        """`reserve` : 0, ce que cette machine-ci a de libre ne change aucun essai ; `ENORME`, il n'y en a jamais assez."""
         with open(f"{self.ici}/r.toml", "w", encoding="utf-8") as f:
-            f.write(REGLAGES.format(ici=self.ici, lourds=lourds))
+            f.write(REGLAGES.format(ici=self.ici, lourds=lourds, reserve=reserve))
         patch = mock.patch.object(reglages, "LOURDS", lourds)
         patch.start()
         self.addCleanup(patch.stop)
@@ -198,7 +210,7 @@ class Passer(unittest.TestCase):
             with self.subTest(lourds=lourds):
                 self.regler(lourds)
                 journal = f"{self.ici}/{lourds}.txt"
-                quatre = [self.lancer("sh", "-c", f"echo + >> {journal}; sleep 0.5; echo - >> {journal}") for _ in range(4)]
+                quatre = [self.lancer("--quoi", f"essai {lourds}", "sh", "-c", f"echo + >> {journal}; sleep 0.5; echo - >> {journal}") for _ in range(4)]
                 self.assertEqual([p.wait(30) for p in quatre], [0] * 4)
                 ici, plus = 0, 0
                 for signe in commun.lire(journal).split():
@@ -261,6 +273,77 @@ class Passer(unittest.TestCase):
         self.assertEqual(arrive.wait(20), 0)
         self.assertEqual(self.lancer("true").communicate(timeout=20), ("", ""))  # rien devant elle : elle passe sans rien dire
 
+    def occuper(self, *quoi):
+        """Une commande longue par nom, qui tient sa place."""
+        longues = []
+        for nom in quoi:
+            longues.append(self.lancer("--quoi", nom, "sleep", "30"))
+            self.assertTrue(self.attendre(lambda: len(self.releve()[0]) == len(longues)))
+        return longues
+
+    def test_la_seconde_place_attend_la_memoire(self):
+        self.regler(2, ENORME)
+        (longue,) = self.occuper("build : 1")  # la première place ne regarde rien, même sans mémoire
+        attend, derriere = self.lancer("--quoi", "tests : 2", "true"), None
+        dit = attend.stderr.readline()
+        self.assertRegex(dit, rf"^Une place est libre, mais pas la mémoire : \d+ Mo disponibles, et il en faut {ENORME}\. Elle partira dès qu'il y en aura assez, ou quand la première")
+        self.assertEqual(self.releve(), (["Build · 1"], ["Tests · 2"]))
+        derriere = self.lancer("--quoi", "tests : 3", "true")
+        self.assertIn("En attente de son tour, 2 à la fois ici : Build · 1", derriere.stderr.readline())
+        longue.send_signal(signal.SIGTERM)  # plus personne au travail : elles passent, l'une après l'autre
+        self.assertEqual([p.wait(20) for p in (longue, attend, derriere)], [143, 0, 0])
+
+    def test_l_estimation_de_la_commande(self):
+        self.regler(2)
+        self.occuper("build : 1")
+        self.assertEqual(self.lancer("--memoire", "1", "true").wait(20), 0)  # assez : elle passe à côté
+        attend = self.lancer("--memoire", f"{ENORME}", "true")
+        self.assertIn(f"et il en faut {ENORME}.", attend.stderr.readline())
+        self.assertEqual(self.lancer("--memoire", "beaucoup", "true").wait(20), 2)
+
+    def test_ce_que_l_autre_a_annonce_et_pas_encore_pris(self):
+        """Deux suites lancées ensemble : la première n'a encore rien pris, la mémoire a l'air libre."""
+        self.regler(2)
+        premiere = self.lancer("--memoire", f"{ENORME}", "--quoi", "tests : 1", "sleep", "30")
+        self.assertTrue(self.attendre(lambda: self.releve()[0]))
+        self.assertRegex(self.lancer("--memoire", "1", "true").stderr.readline(), r"Mo disponibles, dont \d+ attendus par ce qui tourne, et il en faut 1\.")
+        self.assertIsNone(premiere.poll())
+
+    def test_une_courte_ne_reste_pas_derriere_les_longues(self):
+        self.regler(2)
+        self.occuper("build : 1", "build : 2")
+        attend = self.lancer("--quoi", "tests : tout", "true")
+        self.assertIn("En attente de son tour, 2 à la fois ici", attend.stderr.readline())
+        courte = self.lancer("--quoi", "types : app", "--court", "sleep", "30")
+        self.assertTrue(self.attendre(lambda: len(self.releve()[0]) == 3))
+        self.assertEqual(self.releve(), (["Build · 1", "Build · 2", "Types · app"], ["Tests · tout"]))  # la page la montre comme les autres
+        suivante = self.lancer("--quoi", "lint : app", "--court", "true")  # une à la fois en plus : la suivante attend la courte
+        self.assertIn("En attente de son tour, 2 à la fois ici", suivante.stderr.readline())
+        self.assertEqual(sorted(self.releve()[1]), ["Lint · app", "Tests · tout"])
+        courte.send_signal(signal.SIGTERM)
+        self.assertEqual((suivante.wait(20), attend.poll()), (0, None))
+
+    def test_une_courte_se_reconnait_a_son_habitude_et_attend_la_memoire(self):
+        self.regler(2)
+        for n in range(3):
+            termines.noter(n + 1, time.time() - 10 * n - 5, "types : app", self.ici, 0)
+            termines.noter(n + 10, time.time() - 1000 * n - 900, "tests : tout", self.ici, 0)
+        self.occuper("build : 1", "build : 2")
+        self.assertEqual(self.lancer("--quoi", "types : app", "true").wait(20), 0)
+        self.assertIn("En attente de son tour", self.lancer("--quoi", "tests : tout", "true").stderr.readline())
+        self.regler(2, ENORME)
+        self.assertIn("pas la mémoire", self.lancer("--quoi", "types : app", "true").stderr.readline())
+
+    def test_avec_une_seule_place_rien_ne_change(self):
+        self.regler(1, ENORME)
+        (longue,) = self.occuper("build : 1")
+        attend = [self.lancer("--court", "true"), self.lancer("--memoire", "1", "true")]
+        for p in attend:
+            self.assertIn("En attente de son tour, 1 à la fois ici : Build · 1", p.stderr.readline())
+        self.assertEqual((lourdes.toutes(), sorted(os.listdir(self.ici))), ([(reglages.VERROU, reglages.DETENTEUR)], ["depot", "etat", "lourd.holder", "lourd.lock", "r.toml"]))
+        longue.send_signal(signal.SIGTERM)
+        self.assertEqual([p.wait(20) for p in attend], [0, 0])
+
     def test_ce_qu_elle_lance_a_deja_sa_place(self):
         """`atboard lourd npm test`, dont le script dit lui aussi `atboard lourd` : il s'attendrait lui-même."""
         p = self.lancer("sh", "-c", f"{sys.executable} {OUTIL}/bin/atboard lourd echo dedans")
@@ -296,7 +379,7 @@ class Passer(unittest.TestCase):
         self.assertEqual(lourdes.places(), [(f"{base}.lock", f"{base}.holder"), (f"{base}-2.lock", f"{base}-2.holder"), (f"{base}-3.lock", f"{base}-3.holder")])
         with mock.patch.object(service.serveur, "ServeurUnix"), mock.patch.object(service.threading, "Thread") as fil, mock.patch.object(commun, "dire"):
             service.main()
-        self.assertEqual([x.kwargs["args"] for x in fil.call_args_list if x.kwargs["target"] is termines.veiller], lourdes.places())
+        self.assertEqual([x.kwargs["args"] for x in fil.call_args_list if x.kwargs["target"] is termines.veiller], [*lourdes.places(), (f"{base}-court.lock", f"{base}-court.holder")])
 
 
 class Plafond(unittest.TestCase):

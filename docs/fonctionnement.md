@@ -63,7 +63,7 @@ tournent en root.
 | Minuteur | Rythme | Ce qu'il lance |
 | --- | --- | --- |
 | `atboard-sync-main.timer` | 2 min | `atboard sync-main` : l'arbre principal du projet suit `origin/main` |
-| `atboard-suivi-pr.timer` | 3 min | le suivi des PR : leurs événements, une relecture demandée, les fermetures, la mise en veille, l'archivage d'une question répondue, le rangement d'une livraison réussie, un aperçu préparé d'avance |
+| `atboard-suivi-pr.timer` | 3 min | le suivi des PR : leurs événements, une relecture demandée, les fermetures, la mise en veille, l'archivage d'une question répondue, le rangement d'une tâche dont tout est dans la branche principale et d'une livraison réussie, un aperçu préparé d'avance |
 | `atboard-jetons.timer` | 2 min | `atboard jetons` : ce que chaque compte et chaque tâche ont consommé ; puis les seuils de dépense d'une tâche, et le quota des comptes au travail |
 | `atboard-menage.timer` | 04:30, ou `[horaires] menage` | `atboard menage --oui` : retire les worktrees devenus inutiles |
 
@@ -126,8 +126,8 @@ Ces unités naissent d'un geste et disparaissent quand elles ont fini.
 
 `atboard apercu <tâche | PR | branche | commit>` est le geste de tous : la page l'appelle, un agent aussi. Une version déjà
 servie rend son adresse aussitôt ; sinon elle se prépare, une seule fois quel que soit le nombre de demandes. `--json` rend
-`{etat, adresse, sha, etape, libelle, message}` ; `adresse` est vide tant que rien n'y répond : relancer la même commande dit
-où elle en est. `atboard apercu` seul les liste, `atboard apercu stop <version>` en éteint un.
+`{etat, adresse, sha, etape, libelle, message}`, plus `journal` (la fin de celui d'un échec) et `refus` (`pourquoi`, `quand`, `en_attendant`) quand il y a
+lieu ; `adresse` est vide tant que rien n'y répond : relancer la même commande dit où elle en est. `atboard apercu` seul les liste, `atboard apercu stop <version>` en éteint un.
 
 - **Une adresse par commit**, tirée de son sha, dans `127.0.0.0/8` : elle n'en sert jamais un autre. nginx ne relaie qu'une
   adresse qui a son témoin sur le disque ; le témoin naît quand le serveur de cet aperçu y écoute, et part avant lui.
@@ -136,6 +136,11 @@ où elle en est. `atboard apercu` seul les liste, `atboard apercu stop <version>
 - **Le conseil** (« regarde l'aperçu ») porte sur le commit exact : ouvrir une version voisine, ou une plus ancienne de la même branche, ne
   l'éteint pas. Un aperçu ouvert par un agent non plus : seule compte l'ouverture par le propriétaire, depuis la page. Rien ne l'exige.
 - **Ouvrir et fermer depuis la page** restent au propriétaire, sauf `[acces] role` réglé autrement.
+- **Un agent est borné** (`atboard/apercu/bornes.py`) : tant de minutes entre deux aperçus neufs d'une même tâche, tant par 24 heures (`[apercu] agent_delai`,
+  `agent_par_jour`), et une version qui a échoué ne repart pas pour lui ; la suivante, si. Une demande est à un agent quand elle est lancée d'une session
+  d'agent ou du worktree d'une tâche : cela arrête une méprise, ce n'est pas une barrière. Le geste d'une personne, la branche principale, ce que l'outil
+  prépare d'avance et ce qui est déjà ouvert ou construit ne comptent pas. Un refus, d'ici ou du module du projet, tombe avant qu'aucun autre aperçu ne cède
+  sa place, et dit quand redemander.
 - **D'avance.** À chaque tour, le suivi des PR peut en préparer un, et un seul (`atboard apercu-seul --oui`, `atboard/taches/apercus_seuls.py`) : celui
   d'une PR que son agent a finie et qui change ce qui se voit, si la machine est calme, sans traitement lourd ni autre préparation, et s'il
   reste une place. Chaque version n'y a droit qu'une fois, retenue dans `apercus-seuls.json` : échouée, fermée ou évincée, elle ne revient pas
@@ -404,7 +409,15 @@ le geste attendu du propriétaire ; une question ou une autorisation que demande
 `atboard/taches/repondues.py`). Elle reste au moindre doute : agent au travail, question posée au propriétaire, fichier modifié, commit à elle,
 échanges pas encore copiés. Avant de retirer son worktree, l'outil range ses fichiers joints et ses images à côté de sa fiche.
 
-**Un message la rouvre** (`atboard rouvrir <tâche> --consigne "…"`, ou la page) : son worktree repart de la branche principale, au même endroit et
+**Une tâche dont tout est dans la branche principale se range seule** (`atboard/taches/finies.py`, à chaque tour du suivi aussi) : elle quitte « En cours »
+dès que la preuve est là, et son worktree s'en va après dix minutes de silence, par le même chemin que « Terminer ». La preuve se lit sur la machine
+(`atboard/pr/acquis.py`), avec ce que le tour a déjà relevé de GitHub : sa PR est fusionnée, ou celle qu'elle a rejointe ; son commit est la tête d'une PR
+fusionnée, même si l'agent a changé de branche ; ou une fusion d'essai dans la branche principale n'y change rien. Au moindre doute rien ne part, et sa
+ligne, dans « Finies », dit ce qui la retient et le geste qui la libère : agent au travail, fichier pas commité, commit introuvable ailleurs, question ou
+message en attente. Une tâche de livraison dont la livraison est faite, mais dont un commit n'est pas sur la branche principale, y passe aussi :
+« Livrée, notes à poser », et « Ta décision » propose de les poser. Rien ne se pose sans ce geste.
+
+**Un message rouvre une question archivée** (`atboard rouvrir <tâche> --consigne "…"`, ou la page) : son worktree repart de la branche principale, au même endroit et
 sous le même nom, ses fichiers joints reviennent, et l'agent reprend sa conversation si son programme l'a gardée, sinon ses échanges lui sont
 transmis comme à un autre agent. Si la réouverture échoue, elle reste archivée. Une tâche finie par sa PR ne se rouvre pas : sa suite est
 une tâche neuve.
@@ -512,6 +525,7 @@ Presque tout est dans le dossier d'état, `/var/lib/atboard-taches/`. Les module
 | `sessions.json` | les sessions ouvertes sur la page : l'empreinte de leur jeton, leur fin (celles d'un essai restent à côté de ses réglages) |
 | `apercus-durees.json` | ce qu'ont mis les dernières préparations d'aperçu, celles qui construisent à part |
 | `atboard-etat/apercus-seuls.json` | les versions dont l'aperçu a déjà été préparé d'avance |
+| `atboard-etat/apercus-agents.json` (0600) | les aperçus neufs demandés par des agents en 24 heures, et les versions qui ont échoué, avec la fin de leur journal ; les 300 dernières |
 | `apercus-ouverts.json`, `rendu-declare.json` | les commits dont le propriétaire a ouvert l'aperçu ; ce qu'un agent a déclaré « ne se voit pas » |
 | `installation*.json` | où en est l'installation que décrit le dépôt du projet (`[outil]`) |
 | `logs/<nom>.preparation.log` | le journal de la préparation d'un worktree |
@@ -525,7 +539,8 @@ Ailleurs :
 - `/run/atboard-rc/` : un tmux par compte, pour les sessions ouvertes depuis l'app Claude ;
 - `/run/lock/atboard-heavy.lock` et son voisin `.holder` : le verrou des traitements lourds, le même pour tous les projets de la machine. Quand
   `[charge] lourds` en laisse passer plusieurs, `atboard-heavy-2.lock` et la suite, et `atboard-heavy.queue`, où ceux qui attendent
-  gardent leur ordre ([MODE_EMPLOI.md](../MODE_EMPLOI.md)) ;
+  gardent leur ordre ; `atboard-heavy-court.lock` et `atboard-heavy-court.queue` sont la place et la file des commandes courtes
+  ([MODE_EMPLOI.md](../MODE_EMPLOI.md)) ;
 - `/run/atboard-mise-a-jour.lock` : une seule mise à jour de l'outil à la fois, pour toutes les installations de la machine ;
 - `/var/lib/atboard-discord/` : `journal.jsonl`, les points quotidiens, la dernière relecture de nuit ; les identifiants des messages
   à tenir à jour (`fils.json`, `questions.json`) ; ce qui attend le prochain point (`point.jsonl`), et quand le dernier est parti
