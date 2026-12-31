@@ -13,12 +13,16 @@ import unittest
 from tests import OUTIL
 from tests.test_exemple import propre
 
+# Chaque demande coûte 2 ms de processeur, quelle que soit la machine : /proc compte par pas de 10 ms, et sur une machine rapide une demi-seconde
+# de demandes qui ne font rien n'en remplit pas un seul.
 ATELIER = """
-import http.server
+import http.server, time
 faites = [0]
 class Atelier(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         faites[0] += self.path == "/"
+        fin = time.process_time() + 0.002 * (self.path == "/")
+        while time.process_time() < fin: pass
         corps = str(faites[0]).encode()
         self.send_response(200)
         self.send_header("Content-Length", str(len(corps)))
