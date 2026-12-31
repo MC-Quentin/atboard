@@ -87,7 +87,8 @@ def lire(handler, adresse):
         if quoi == "fiche":
             return handler.send(200, _montrer(nom, wt))
         if quoi == "transmis" and wt:
-            return handler.send(200, {"texte": lancement.passer(wt, _prs(), avant), "recu": conversations.recu.premier(wt["chemin"]), "regles": regles.du_projet(wt["chemin"])})
+            projet = reglages.MAIN if depot.en_lecture(wt["chemin"]) else wt["chemin"]  # le dossier d'une discussion est vide : elle lit la branche principale
+            return handler.send(200, {"texte": lancement.passer(wt, _prs(), avant), "recu": conversations.recu.premier(wt["chemin"]), "regles": regles.du_projet(projet)})
         if quoi == "echanges":
             if wt:
                 conversations.copie.garder(wt["chemin"])

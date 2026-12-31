@@ -376,6 +376,8 @@ comme pour une tâche. Les discussions ouvertes sont sous les tâches en cours. 
 | Antigravity | seule la lecture d'un fichier est permise | non : d'après sa documentation |
 | un agent déclaré | rien que l'outil connaisse | il ne peut pas ouvrir de discussion |
 
+Les sous-agents qu'elle lance n'en peuvent pas plus. « Passer la main à… » et le conseil de compte n'y montrent qu'un compte de ce tableau.
+
 Lire, c'est tout lire : l'agent voit ce que voit le compte qui fait tourner Atboard, comme dans une tâche.
 
 **« Transformer en tâche »**, sous un message ou pour toute la discussion : la saisie d'une nouvelle tâche s'ouvre remplie, avec la consigne, ce que
@@ -707,8 +709,9 @@ d'une tâche : la page réunit alors ce qu'elle change et le marque dans les dos
 - **« Changé »** : ce que la branche y change, ligne à ligne.
 - **« Liens »** : qui l'utilise, ce qu'il utilise et les notes de la mémoire qui le citent, avec un petit dessin. Touche un voisin pour y aller.
 - **« Commits »** : les derniers qui l'ont touché.
-- **« Ajouter à la conversation »** écrit son nom à la suite de ce que tu prépares, dans la conversation de cette tâche ou celle que tu choisis.
-  **« Créer une tâche »** ouvre une nouvelle tâche qui commence par ce nom. Rien ne part tant que tu n'envoies pas.
+- **« Ajouter à la conversation »** écrit son nom à la suite de ce que tu prépares, dans la conversation de cette tâche ou celle que tu choisis ;
+  une discussion aussi. **« Créer une tâche »** ouvre une nouvelle tâche qui commence par ce nom, dans le chantier que tu venais de choisir, sinon dans
+  celui de la tâche dont tu regardes la branche. Rien ne part tant que tu n'envoies pas.
 
 **« Composants »** dessine les plus reliés du projet : en haut, ce qui utilise ; en bas, ce qui est utilisé. Touche un composant pour voir ses voisins,
 puis un voisin dans la liste pour voir par quels fichiers ils se tiennent.

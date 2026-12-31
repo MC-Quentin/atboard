@@ -19,7 +19,7 @@ import { post, schedule } from './reseau.js';
 import { accordHtml } from './seuils.js';
 import { lancerTache, renvoyee } from './taches.js';
 import { titleOf } from './textes.js';
-import { enPlusHtml } from './discussions.js'; // en dernier : les modules s'importent en rond
+import { enPlusHtml, refusDe } from './discussions.js'; // en dernier : les modules s'importent en rond
 
 export const drafts = {}; // ce qui est écrit et pas envoyé, par branche
 
@@ -143,16 +143,17 @@ async function arreterAgent(btn) {
 // Les listes (le compte, le modèle, la réflexion) et l'anneau. Une liste ouverte ne se refait pas sous le doigt : seul un choix (force) la met à jour.
 function renderReglage(b, force) {
   const box = $('#c-choix'), ici = compteDe(b), x = reglageDe(b), compte = x.compte || ici, c = x.compte ? {} : dite(b), offre = modelesDe(compte);
-  const libre = !estClaude(compte), passe = !b.neuve && PRETS.some((a) => a !== ici); // passe : un autre compte peut prendre la suite
+  const offerts = b.discussion ? PRETS.filter((a) => !refusDe(a)) : PRETS; // une discussion ne passe qu'à qui on sait tenir en lecture seule
+  const libre = !estClaude(compte), passe = !b.neuve && offerts.some((a) => a !== ici); // passe : un autre compte peut prendre la suite
   const pense = (offre.length || libre) && reflechit(connecteurDe(compte));
   const reel = x.compte ? DEFAUTS[compte] || {} : montre(b) || {}; // mis en avant : ce qu'aucune réponse ne montre encore, demandé ou déjà posé
   const chaud = !!(c.modele && c.chaud_jusqua > Date.now() / 1000), dedans = box.contains(document.activeElement);
-  const sig = JSON.stringify([compte, passe, offre, x.modele, x.effort, c.modele, c.effort, chaud && Math.round(num(c.contexte) / 1e4)]);
+  const sig = JSON.stringify([compte, passe && offerts, offre, x.modele, x.effort, c.modele, c.effort, chaud && Math.round(num(c.contexte) / 1e4)]);
   box.hidden = !offre.length && !pense && !passe;
   if (!box.hidden && sig !== box.dataset.sig && (force || !dedans)) {
     const actif = dedans ? document.activeElement.id : '';
     box.dataset.sig = sig;
-    box.innerHTML = (passe ? choisiHtml('c-compte', 'compte', SIGLES[compte] || compte, '', optionsCompte(compte, ici), !!x.compte) : '') +
+    box.innerHTML = (passe ? choisiHtml('c-compte', 'compte', SIGLES[compte] || compte, '', optionsCompte(compte, ici, offerts), !!x.compte) : '') +
       (offre.length ? choisiHtml('c-modele', 'modele', x.modele === reel.modele && c.modele ? nomModele(c.modele) : court(x.modele), x.modele ? court(x.modele) : 'Défaut', optionsModele(offre, x, c, chaud, libre && !(DEFAUTS[compte] || {}).modele), x.modele !== reel.modele) : '') +
       (pense ? choisiHtml('c-effort', 'effort', EFFORTS[x.effort] || 'Réflexion', '', optionsEffort(x), x.effort !== reel.effort) : '');
     if (actif && matchMedia('(pointer:fine)').matches) $('#' + actif).focus({ preventScroll: true });
@@ -226,7 +227,7 @@ function choisir(cle, valeur) { // pour le prochain message
 export function passerA(compte) {
   const b = F && branchByName(F.nom);
   if (!b || b.neuve) return;
-  if (compte !== compteDe(b) && !(drafts[b.nom] || '').trim()) drafts[b.nom] = "Reprends là où l'agent d'avant s'est arrêté, et finis ce qui était en cours.";
+  if (compte !== compteDe(b) && !(drafts[b.nom] || '').trim()) drafts[b.nom] = `Reprends là où l'agent d'avant s'est arrêté${b.discussion ? '' : ', et finis ce qui était en cours'}.`;
   choisir('compte', compte);
 }
 

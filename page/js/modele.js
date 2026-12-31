@@ -80,7 +80,7 @@ export const optionsEffort = (x) => (EFFORTS[x.effort] ? '' : '<option value="" 
   Object.entries(EFFORTS).map(([k, n]) => `<option value="${k}"${k === x.effort ? ' selected' : ''}>${n}</option>`).join('');
 
 // À qui confier la suite : le compte de la conversation, ou un autre dont le programme est là. Le brouillon d'une tâche a ses onglets.
-export const optionsCompte = (choisi, ici) => [...new Set([ici, ...PRETS])].filter((c) => NOMS[c]).map((c) =>
+export const optionsCompte = (choisi, ici, offerts = PRETS) => [...new Set([ici, ...offerts])].filter((c) => NOMS[c]).map((c) =>
   `<option value="${esc(c)}"${c === choisi ? ' selected' : ''}>${esc(`${SIGLES[c]} · ${NOMS[c]}`)}</option>`).join('');
 
 const DITS = { modele: 'Modèle', effort: 'Réflexion', compte: 'Compte' };

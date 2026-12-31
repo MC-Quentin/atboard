@@ -151,7 +151,10 @@ export function reprendreBrouillons() { // à l'ouverture de la page : ce que le
 
 const redessiner = () => { if (F && fiches[F.nom]) renderConv(); };
 
+let montree = ''; // la dernière saisie d'une tâche neuve qu'il a eue sous les yeux
+export const laissee = () => fiches[montree]; // partie ou retirée : rien
 function aller(nom) {
+  montree = nom;
   openBranch(nom, 'conversation');
   setTimeout(() => {
     const t = $('#c-msg'), a = document.activeElement;

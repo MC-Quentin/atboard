@@ -18,12 +18,32 @@ const chantier = { id: 'recherche', nom: 'refonte de la recherche', cree: T, ran
   remontent: [{ tache: 'panneau-filtres', titre: 'le panneau des filtres', points: [{ id: 'R1', genre: 'reste', texte: 'Un vrai téléphone' }] }] };
 const fiche = { tache: 'index', genres: GENRES, constats: [], fin: null, points: [point('D1', 'decision', 'Un index par commit'), point('D2', 'decision', 'Abandonné', { regle: true })] };
 let refus = null;
+if (['tout', 'suite'].includes(parcours)) { // les comptes proposés : celui d'une tâche, celui d'une discussion ; « second » ne sait pas la tenir
+  const phrase = (compte, dite) => ({ principal: { compte, phrase: dite, limite: '' } });
+  donnees.agents.propositions = { '': phrase('second', 'Il reste plus à Second.'), reponse: {}, commit: {}, pr: {}, discussion: phrase('codex', 'Il reste plus à ChatGPT.') };
+  Object.assign(donnees.discussions.lecture, { second: donnees.discussions.lecture.tiers, codex: { tenue: 'essayee', dit: 'Codex tourne dans son bac à sable' } });
+  seule.tache.quota = { compte: 'principal', part: 92, fin: T + 3600, dite: 'de ses 5 heures', autre: 'codex', phrase: 'ChatGPT a de la place.' };
+}
+if (parcours === 'sous') {
+  const s = (id, nom, etat, plus) => ({ id, nom, type: 'explore', etat, t: T - 700, actions: [], ouvre: true, ...plus }), fini = s('s1', 'Lire les index', 'fini', { duree: 65, resultat: 'Deux **index**.' });
+  Object.assign(conv, { etat: 'travaille', nb_sous_agents: 1, sous_agents: [s('s2', 'Comparer les temps', 'travaille')] });
+  messages[1].lot = [fini];
+  seule.tache.conversation = { ...conv, messages: undefined };
+}
+const EXPLORE = 'api/base.py', RECU = 'Faut-il un index ?\n\n<notes>\nLe code se lit en français.\n</notes>\n\n<chantier>\nTrouver en une frappe\n</chantier>';
 const repondre = (url, opts) => {
   const route = url.replace('/__versions/', ''), corps = opts && opts.method === 'POST' ? JSON.parse(opts.body) : null;
   if (route === 'donnees') return rendre(JSON.parse(JSON.stringify(donnees)));
   if (route === 'conversation/index') return rendre(JSON.parse(JSON.stringify(conv)));
   if (route === `conversation/${A}`) return rendre({ ...projet.echanges(), tache: A });
   if (route === 'conversation/neuve') return rendre({ messages: [], etat: 'demarre', etape: 'worktree', t: Date.now() / 1000, tache: 'neuve', joignable: false });
+  if (route === 'conversation/index/s1') return rendre({ id: 's1', nom: 'Lire les index', type: 'explore', etat: 'fini', t: T - 700, actions_en_cours: 0, tronque: false, messages: [dit('x1', 'consigne', 'Lis chaque index', T - 700), dit('x2', 'agent', 'Deux index.', T - 640)] });
+  if (route.startsWith('contexte/transmis/')) return rendre({ texte: 'La suite', recu: { compte: 'principal', t: T - 900, texte: RECU }, regles: [] });
+  if (route.startsWith('explorateur/')) {
+    const commit = 'a'.repeat(40);
+    if (route.includes('/dossier')) return rendre({ commit, chemin: '', total: 1, dossiers: [], fichiers: [{ nom: EXPLORE }], de_plus: 0, changes: [], changes_total: 0 });
+    return rendre({ chemin: EXPLORE, commit, etat: 'texte', octets: 9, langue: 'Python', texte: 'x = 1\n', change: null });
+  }
   if (route === 'brouillons') return rendre({ brouillons: [] });
   if (route === 'brouillon') { brouillons.push(corps); return rendre({ id: corps.id, version: corps.version + 1, maj: T }); }
   if (corps) {
@@ -186,6 +206,81 @@ finir(async () => {
       await clic('#sheet-foot [data-discussion="transformer"]');
       await souffle(20);
       sorties.saisie = saisie();
+    },
+    tout: async () => { // une tâche neuve : Discuter, le chantier et le conseil de compte, ensemble
+      await neuve();
+      ecrire('.quick select', 'refonte de la recherche', 'change');
+      await souffle(20);
+      const vu = () => ({ quick: tous('.quick button')[0], chantier: $('.quick select').value, conseil: tous('#c-haut .conseil p'), vers: tous('#c-haut .conseil button'), haut: [...$('#c-haut').children].map((x) => x.className.split(' ').at(-1)) });
+      sorties.tache = vu();
+      await clic('[data-discussion="basculer"]');
+      sorties.discussion = vu();
+      await clic('#c-haut .conseil [data-account]');
+      sorties.pris = { compte: $('#sheet-tabs [aria-pressed="true"]').dataset.account, lecture: nu($('.lecture')), ...vu() };
+      (await module('brouillons')).changerCompte((await module('fiche')).F.nom, 'second'); // un compte qui ne garantit rien : il le dit, sans conseiller par-dessus
+      sorties.refuse = { lecture: $('.lecture').classList.contains('ko'), ...vu() };
+    },
+    suite: async () => { // « Passer la main à… », dans une discussion puis dans une tâche
+      const offerts = () => [...window.document.querySelectorAll('[data-choix="compte"] option')].map((x) => x.value);
+      openBranch('discussion/index', 'conversation');
+      await souffle(20);
+      Object.assign(sorties, { discussion: offerts(), conseil: tous('#c-haut .conseil button') });
+      await clic('#c-haut .conseil [data-account]');
+      sorties.message = [$('[data-choix="compte"]').value, $('#c-msg').value];
+      openBranch(a, 'conversation');
+      await souffle(20);
+      sorties.tache = offerts();
+    },
+    sous: async () => { // ses sous-agents, comme ceux d'une tâche
+      openBranch('discussion/index', 'conversation');
+      await souffle(20);
+      Object.assign(sorties, { lots: tous('.lot > summary'), confies: tous('.lot .sous-agent'), gras: nu($('.lot .md strong, .lot .md b')), vivants: tous('.annexes .sous-agent') });
+      await clic('.lot [data-sous-agent="s1"]');
+      await souffle(20);
+      sorties.sien = [nu($('.tete-sous b')), /Deux index\./.test($('#sheet-body').textContent)];
+    },
+    sait: async () => { // ce que l'agent a reçu : le chantier et les notes y sont ; un chantier, lui, n'a pas d'agent
+      for (const nom of ['discussion/index', a]) {
+        openBranch(nom, 'details');
+        await souffle(20);
+        await clic('[data-contexte="sait"]');
+        await souffle(20);
+        sorties[nom] = [...window.document.querySelectorAll('#transmis .transmis')].map((x) => x.textContent).filter((x) => x.includes('<chantier>') && x.includes('<notes>')).length;
+      }
+      await clic('[data-close]');
+      await clic('[data-chantier="ouvrir"][data-id="recherche"]');
+      await souffle(20);
+      sorties.chantier = [!!$('#chantier [data-contexte="neuf"]'), !!$('#chantier [data-contexte="sait"]')];
+    },
+    explorateur: async () => {
+      const voir = async (branche) => {
+        await clic('#main-card [data-explorer="ouvrir"]');
+        await souffle(30);
+        if (branche) { $('#ex-branche').value = branche; $('#ex-branche').dispatchEvent(new window.Event('change', { bubbles: true })); await souffle(30); }
+        window.document.body.insertAdjacentHTML('beforeend', '<button id="essai" data-explorer="fichier"></button>');
+        $('#essai').dataset.chemin = EXPLORE; $('#essai').click(); $('#essai').remove();
+        await souffle(30);
+      };
+      await voir();
+      await clic('[data-explorer="conversation"]');
+      sorties.offertes = [...window.document.querySelectorAll('[data-explorer="confier"]')].map((x) => x.dataset.nom);
+      await clic('[data-explorer="confier"][data-nom="discussion/index"]');
+      sorties.ajoute = [nu($('#sheet-title')), $('#c-msg').value.includes(EXPLORE), envois.length];
+      await clic('[data-close]');
+      await voir();
+      await clic('[data-explorer="tache"]');
+      sorties.sans = saisie().chantier || '';
+      await clic('[data-close]');
+      await voir(a); // la branche d'une tâche du chantier
+      await clic('[data-explorer="tache"]');
+      sorties.regardee = [saisie().chantier, saisie().texte.includes(EXPLORE)];
+      ecrire('.quick select', '+', 'change');
+      ecrire('[data-chantier-nom]', 'Nouvel objectif', 'change');
+      await souffle(20);
+      await clic('[data-close]');
+      await voir();
+      await clic('[data-explorer="tache"]');
+      sorties.choisi = saisie().chantier; // celui choisi dans la saisie laissée de côté
     },
     longue: async () => { // tout ne tient pas : ses dernières demandes d'abord, et la fin
       conv.messages = [...Array(40)].flatMap((_, k) => [dit(`q${k}`, 'moi', `Question ${k} ${'x'.repeat(900)}`, T - 9000 + 2 * k), dit(`r${k}`, 'agent', `Réponse ${k} ${'y'.repeat(12000)}`, T - 8999 + 2 * k)]);

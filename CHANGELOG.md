@@ -10,7 +10,8 @@ l'étiquette `vX.Y.Z` que pose la publication d'une version ; le fichier `VERSIO
   agent prend la suite. Ce qu'une tâche finie a décidé ou laissé à vérifier y monte si tu le gardes. Sans chantier, rien ne change.
 - **Discuter sans créer de branche.** « Discuter », dans la saisie d'une nouvelle tâche, ou `atboard discuter` : l'agent lit la branche principale et
   ne peut rien écrire. C'est son programme qui l'en empêche, pas la consigne ; la page dit si c'est vérifié (Claude Code, Codex) ou seulement
-  promis par sa documentation (Vibe, Antigravity). Un agent déclaré ne peut pas discuter. Une discussion finie s'archive, et se relit.
+  promis par sa documentation (Vibe, Antigravity). Un agent déclaré ne peut pas discuter. Ses sous-agents n'en
+  peuvent pas plus, et « Passer la main à… » n'y propose qu'un compte tenu en lecture seule. Une discussion finie s'archive, et se relit.
 - **« Transformer en tâche »**, depuis un message ou toute la discussion : la saisie s'ouvre remplie, consigne, fiche et chantier. Rien ne part
   avant ton envoi.
 - **Le bon compte pour chaque travail, et plus d'arrêt surprise.** Au lancement et au changement d'agent, une phrase propose un autre compte quand

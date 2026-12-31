@@ -94,10 +94,11 @@ class Habitudes(AvecQuotas):
         finies = [{"nom": nom, "pr": None, "commit": "abc" if k else None} for k, nom in enumerate(taches)] + [{"nom": "x", "pr": 7, "commit": None}]
         with mock.patch.object(archives, "lister", lambda: finies):
             vues = page.propositions({"principal": lu(95), "second": lu(5)}, self.resume(**taches))
-        self.assertEqual({g: list(x) for g, x in vues.items()}, dict.fromkeys(("", "reponse", "commit", "pr"), ["principal"]))
+        self.assertEqual({g: list(x) for g, x in vues.items()}, dict.fromkeys(("", "reponse", "commit", "pr", "discussion"), ["principal"]))
         self.assertIn("une tâche y prend d'habitude 1,00 $ (4 tâches)", vues[""]["principal"]["phrase"])
         self.assertNotIn("d'habitude", vues["commit"]["principal"]["phrase"])  # trois seulement
         self.assertEqual(page._genre({"pr": 7, "commit": "abc"}), "pr")
+        self.assertEqual(page._genre({"pr": None, "commit": None, "discussion": True}), "discussion")
 
     def test_ce_qu_une_tache_en_risque(self):
         lus = {"principal": lu(40, 92), "second": lu(5)}

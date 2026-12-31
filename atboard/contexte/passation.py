@@ -16,7 +16,7 @@ MODE = ("Ce que la tâche a retenu. « Vérifié » : par un test qu'a lancé l'
         "déclaré : contrôle-le avant de t'y appuyer.")  # fmt: skip
 
 
-AU_DEPART = "Ce qui est déjà retenu avant que tu commences, choisi par le propriétaire. Tiens cette fiche à jour comme la tienne."
+AU_DEPART = "Ce qui est déjà retenu avant que tu commences, choisi par le propriétaire."
 
 
 def au_depart(nom):

@@ -6,7 +6,7 @@ import { D } from './etat.js';
 import { closeSheet, F, openSheet, renderFiche } from './fiche.js';
 import { api, post, schedule } from './reseau.js';
 import { cap, plural, rel, titleOf } from './textes.js';
-import { fiches, noter, ouvrirNeuf } from './brouillons.js';
+import { fiches, laissee, noter, ouvrirNeuf } from './brouillons.js';
 import { render } from './cartes.js';
 import { montrerFiche } from './contexte.js';
 import { renderComposer } from './saisie.js';
@@ -16,6 +16,10 @@ const tous = () => (proprio() && D && D.chantiers) || [];
 const vifs = () => tous().filter((c) => !c.range);
 export const chantierDe = (nom) => tous().find((c) => c.taches.includes(nom));
 const lire = (id) => api('chantiers/' + encodeURIComponent(id)).catch(() => null);
+export function chantierPour(branche) { // d'une tâche préparée depuis l'explorateur : celui choisi dans la saisie laissée de côté, sinon celui de la branche regardée
+  const b = branche && branchByName(branche), sien = b && b.tache && chantierDe(b.tache.nom);
+  return (laissee() || {}).chantier || (sien && !sien.range ? sien.nom : '');
+}
 const ratee = (r) => (r && r.body.erreur) || 'service injoignable';
 let vu = null; // celui qu'on regarde, tel que le service vient de le dire
 

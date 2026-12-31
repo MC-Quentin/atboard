@@ -65,7 +65,7 @@ function pointsHtml(fiche, corrigeable) {
   }).join('');
   return (blocs || `<p class="note">${!corrigeable ? 'Rien n\'y a été noté.' : duChantier(fiche.tache) ? 'Rien encore. Écris l\'objectif, ce qui est décidé, ce qu\'il ne faut pas toucher.' : 'Rien encore. L\'agent y note ses décisions au fil du travail ; tu peux en ajouter.'}</p>`) +
     (regles.length ? `<details class="others"><summary>Plus d'actualité (${regles.length})</summary><ul>${regles.map(un).join('')}</ul></details>` : '') +
-    (!corrigeable ? '' : mien && !mien.ref ? champs(mien, fiche.genres) : '<div class="actions"><button class="btn sec" data-contexte="neuf">Ajouter</button><button class="btn sec" data-contexte="sait">Ce que cet agent sait</button></div>');
+    (!corrigeable ? '' : mien && !mien.ref ? champs(mien, fiche.genres) : '<div class="actions"><button class="btn sec" data-contexte="neuf">Ajouter</button>' + (duChantier(fiche.tache) ? '' : '<button class="btn sec" data-contexte="sait">Ce que cet agent sait</button>') + '</div>');
 }
 
 document.addEventListener('input', (e) => { // un rafraîchissement redessine « Détails » : ce qui s'écrit y reste
@@ -109,7 +109,7 @@ const volets = { // chacun mot pour mot, replié : { titre, note, corps }
     note: 'Avant ton message, dans une conversation neuve. Pour y changer quelque chose, corrige la fiche.', corps: `<div class="msg transmis">${esc(r.texte)}</div>` }),
   recu: (r) => (r.recu ? { titre: `Déjà transmis à ${NOMS[r.recu.compte] || 'l\'agent en place'}`, note: `Le premier message de sa conversation${r.recu.t ? `, ${rel(r.recu.t)}` : ''}, avec ce qu'Atboard y a ajouté. La suite se lit dans la conversation.`,
     corps: `<div class="msg transmis">${esc(r.recu.texte)}</div>` } : { titre: 'Déjà transmis', note: 'Rien : sa conversation n\'a pas commencé, ou son journal n\'est plus là.', corps: '' }),
-  regles: (r) => ({ titre: 'Règles du projet', note: r.regles.length ? 'Telles qu\'elles sont dans le commit de cette tâche. Claude Code lit les siennes de lui-même ; aux autres agents, Atboard demande de les lire toutes.' : 'Ce dépôt n\'en a pas à sa racine.',
+  regles: (r) => ({ titre: 'Règles du projet', note: r.regles.length ? 'Telles que cet agent les a sous les yeux. Claude Code lit les siennes de lui-même ; aux autres agents, Atboard demande de les lire toutes.' : 'Ce dépôt n\'en a pas à sa racine.',
     corps: r.regles.map((x) => `<h5>${esc(x.fichier)}</h5>${x.lien ? `<p class="note">Un lien vers ${esc(x.lien)}</p>` : `<div class="msg transmis">${esc(x.texte)}</div>`}`).join('') })
 };
 

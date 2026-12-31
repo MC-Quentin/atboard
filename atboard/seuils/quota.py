@@ -18,12 +18,12 @@ IMMINENTE = 600  # s : remise à zéro dans l'instant, il n'y a rien à décider
 
 
 def au_travail():
-    """{compte: [(tâche, modèle)]} des agents qui travaillent en ce moment, ou attendent leurs sous-agents."""
+    """{compte: [(tâche, modèle)]} des agents qui travaillent en ce moment, ou attendent leurs sous-agents ; dans une discussion aussi."""
     procs, out = systeme.processes()[0], {}
-    for w in depot.worktrees():
-        vu = conversations.resume(w["chemin"], True) if systeme.session_alive(w["chemin"], procs) else None
+    for nom, chemin in depot.dossiers().items():
+        vu = conversations.resume(chemin, True) if systeme.session_alive(chemin, procs) else None
         if vu and (vu["etat"] == "travaille" or vu["detail"]):
-            out.setdefault(vu["compte"], []).append((w["nom"], vu["modele"] or ""))
+            out.setdefault(vu["compte"], []).append((nom, vu["modele"] or ""))
     return out
 
 
@@ -46,7 +46,8 @@ def verifier():
     lus = quotas.quotas()
     for compte, cle in neuves:
         limite, taches = serres[compte, cle]
-        niveaux.signaler("question", message(compte, limite, taches, choix.proposer(compte, lus, taches[0][1])))
+        seule = any(depot.en_lecture(depot.place(nom)) for nom, _ in taches)  # une discussion parmi elles : celui qu'on propose doit lui aller aussi
+        niveaux.signaler("question", message(compte, limite, taches, choix.proposer(compte, lus, taches[0][1], lecture=seule)))
 
 
 def _pas_encore_dites(serres, now):

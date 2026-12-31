@@ -9,7 +9,7 @@ from concurrent.futures import ThreadPoolExecutor
 from tests import NODE
 from tests.test_page_modules import PAGE, A, node
 
-PARCOURS = ("rien", "autre", "liste", "chantier", "depuis", "nommer", "details", "discuter", "impossible", "discussion", "toute", "message", "archivee", "longue")
+PARCOURS = ("rien", "autre", "liste", "chantier", "depuis", "nommer", "details", "discuter", "impossible", "discussion", "toute", "message", "archivee", "longue", "tout", "suite", "sous", "sait", "explorateur")
 VIENT = {"genre": "ref", "texte": "Vient de la discussion « Le bon index »"}
 
 
@@ -105,6 +105,39 @@ class Chantiers(unittest.TestCase):
         self.assertTrue(vu["kicker"].startswith("Discussion archivée"))
         self.assertTrue(vu["saisie"]["texte"].startswith("Suite de la discussion « Vieille idée »."))
         self.assertEqual(vu["envois"], [])
+
+    def test_la_saisie_porte_a_la_fois_discuter_le_chantier_et_le_conseil(self):
+        vu = self.vus["tout"]
+        tache, discussion, pris, refuse = (vu[x] for x in ("tache", "discussion", "pris", "refuse"))
+        for x in (tache, discussion, pris):
+            self.assertEqual((x["quick"], x["chantier"]), ("Discuter", "refonte de la recherche"))
+        self.assertEqual((tache["conseil"], tache["vers"]), (["Il reste plus à Second."], ["Prendre Second"]))
+        self.assertEqual((discussion["conseil"], discussion["vers"]), (["Il reste plus à ChatGPT."], ["Prendre ChatGPT"]))  # Second ne garantit pas la lecture seule
+        self.assertEqual((tache["haut"].count("conseil"), len(tache["haut"]), len(discussion["haut"])), (1, 2, 3))  # le conseil, la lecture seule, les boutons : une ligne chacun
+        self.assertEqual((pris["compte"], pris["conseil"]), ("codex", []))
+        self.assertIn("bac à sable", pris["lecture"])
+        self.assertEqual((refuse["lecture"], refuse["conseil"]), (True, []))
+
+    def test_une_discussion_ne_passe_qu_a_qui_garantit_la_lecture_seule(self):
+        vu = self.vus["suite"]
+        self.assertEqual((vu["discussion"], vu["tache"]), (["principal", "codex"], ["principal", "second", "codex"]))
+        self.assertEqual((vu["conseil"], vu["message"]), (["Passer la main à ChatGPT"], ["codex", "Reprends là où l'agent d'avant s'est arrêté."]))
+
+    def test_ses_sous_agents_se_montrent_comme_ceux_d_une_tache(self):
+        vu = self.vus["sous"]
+        self.assertEqual(vu["lots"], ["1 sous-agent · fini · 1 min"])
+        self.assertTrue(vu["confies"][0].startswith("Lire les index") and vu["vivants"][0].startswith("Comparer les temps"), vu)
+        self.assertEqual((vu["gras"], vu["sien"]), ("index", ["Lire les index", True]))
+
+    def test_ce_que_l_agent_sait_montre_le_chantier_et_les_notes(self):
+        vu = self.vus["sait"]
+        self.assertEqual((vu["discussion/index"], vu[f"tache/{A}"], vu["chantier"]), (1, 1, [True, False]))
+
+    def test_depuis_l_explorateur(self):
+        vu = self.vus["explorateur"]
+        self.assertIn("discussion/index", vu["offertes"])
+        self.assertEqual(vu["ajoute"], ["Le bon index", True, 0])
+        self.assertEqual((vu["sans"], vu["regardee"], vu["choisi"]), ("", ["refonte de la recherche", True], "Nouvel objectif"))
 
     def test_une_longue_discussion_tient_dans_une_consigne(self):
         vu = self.vus["longue"]

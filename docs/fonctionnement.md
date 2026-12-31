@@ -350,8 +350,8 @@ Un agent d'un autre compte ne lit pas la conversation du précédent : la sienne
 6. `<echanges>` : la consigne de départ, les réponses du propriétaire aux questions à choix, les douze derniers échanges.
 
 Les fichiers de règles du projet (`[projet] regles`) n'y sont pas recopiés : Claude Code lit les siens de lui-même, et l'outil dit aux autres
-agents de les lire tous, au départ d'une tâche comme à une reprise. La page les montre à côté, tels qu'ils sont au commit de la tâche
-(`atboard/contexte/regles.py`), avec le premier message qu'a reçu l'agent en place (`atboard/conversations/recu.py`).
+agents de les lire tous, au départ d'une tâche comme à une reprise. La page les montre à côté, tels qu'ils sont au commit de la tâche,
+ou sur la branche principale pour une discussion (`atboard/contexte/regles.py`), avec le premier message qu'a reçu l'agent en place (`atboard/conversations/recu.py`).
 
 Un agent qui commence une tâche reçoit aussi `<chantier>` et `<notes>`, après sa consigne. Une conversation qui continue ne les reçoit pas de nouveau, ni une
 session ouverte depuis l'app Claude.
@@ -371,8 +371,14 @@ reprise ou un changement d'agent, reçoit les options de lecture seule de son pr
 - **Claude Code** : `--tools Read,Grep,Glob,AskUserQuestion`, `--disallowedTools "mcp__*"`, `--strict-mcp-config`. Aucun outil n'écrit ni ne lance
   de commande ; il n'y a donc rien à autoriser par erreur ;
 - **Codex** : `--sandbox read-only`, et ses connecteurs retirés, car ils tournent hors de ce bac à sable ;
-- **Vibe** : `--enabled-tools read_file` et `grep` ; **Antigravity** : la seule permission `read_file(*)`. D'après leur documentation ;
+- **Vibe** : `--enabled-tools read_file` et `grep` ; **Antigravity** : la seule permission `read_file(*)`, l'écriture, les commandes et les
+  connecteurs refusés. D'après leur documentation ;
 - **un agent déclaré** : refusé avant de commencer.
+
+Un sous-agent ne peut rien de plus. Claude Code et Vibe n'ont plus l'outil qui en lance, et une compétence de Claude Code qui s'exécute à part n'a
+que les mêmes outils. Ceux de Codex restent dans le bac à sable, même quand leur rôle demande un accès complet : les deux ont été essayés. Ceux
+d'Antigravity ont les droits de l'agent qui les lance, d'après sa documentation. « Passer la main à… », le conseil de compte et le message sur un
+quota qui s'épuise n'y proposent qu'un compte que l'outil sait tenir en lecture seule.
 
 Son nom, son compte, sa copie et sa fiche sont ceux d'une tâche, au même endroit. L'archiver ferme sa session, marque sa fiche et retire le dossier vide.
 

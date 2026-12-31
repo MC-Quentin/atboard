@@ -15,7 +15,7 @@ def refresh_quotas():
 
 
 def _genre(fin):
-    return "pr" if fin["pr"] else "commit" if fin["commit"] else "reponse"
+    return "discussion" if fin.get("discussion") else "pr" if fin["pr"] else "commit" if fin["commit"] else "reponse"
 
 
 def quotas():
@@ -27,9 +27,11 @@ def redemander():
 
 
 def propositions(lus, resume):
-    """{genre de tâche: {compte: ce qui vaudrait mieux que lui}}, pour les genres que dit le départ d'une tâche ; « » : on ne sait pas lequel."""
+    """{genre de tâche: {compte: ce qui vaudrait mieux que lui}}, pour les genres que dit le départ d'une tâche ; « » : on ne sait pas lequel.
+    « discussion » : seulement un compte qu'on sait tenir en lecture seule."""
     habitudes = releve.habitudes(resume, {fin["nom"]: _genre(fin) for fin in archives.lister()})
-    return {genre: {c: p for c in comptes.tous() if (p := choix.proposer(c, lus, habitudes=habitudes.get(genre), genre=bool(genre)))} for genre in ("", "reponse", "commit", "pr")}
+    return {genre: {c: p for c in comptes.tous() if (p := choix.proposer(c, lus, habitudes=habitudes.get(genre), genre=bool(genre), lecture=genre == "discussion"))}
+            for genre in ("", "reponse", "commit", "pr", "discussion")}  # fmt: skip
 
 
 def d_une_tache(lus, conversation, compte, lecture=False):

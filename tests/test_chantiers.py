@@ -107,7 +107,7 @@ class Transmettre(test_contexte.AvecTache):
         fiche.ajouter(self.cle, "decision", "Pas de service externe", LUI)
         bloc = transmettre.bloc("t")
         self.assertTrue(bloc.startswith("<chantier>\n") and bloc.endswith("\n</chantier>"))
-        for dit in ("« Refonte de la recherche »", "D1 Pas de service externe (du propriétaire)", "- Page de recherche (en cours)", "- Index des notes (PR #8, finie)", "Ta part est dans la demande"):
+        for dit in ("« Refonte de la recherche »", "D1 Pas de service externe (du propriétaire)", "- Page de recherche (en cours)", "- Index des notes (PR #8, finie)", "ne fais que ta part"):
             self.assertIn(dit, bloc)
         self.assertNotIn("Tri de la liste", bloc)  # elle-même
         self.assertEqual(transmettre.bloc("ailleurs"), "")

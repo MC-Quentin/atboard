@@ -2,7 +2,7 @@
 // (atboard/impact/explorer.py). En lecture seule. Noms et contenus viennent du dépôt : tout passe par `esc`, `franc` ou `colorer`.
 import { CACHES, franc } from './attente.js';
 import { $, esc, num, toast } from './base.js';
-import { branchByName, canWrite, proprio } from './branches.js';
+import { branchByName, canWrite, proprio, suivies } from './branches.js';
 import { ouvrirNeuf } from './brouillons.js';
 import { colorer } from './couleurs.js';
 import { D } from './etat.js';
@@ -15,6 +15,7 @@ import { BRANCHE, PROJET } from './reglages.js';
 import { api } from './reseau.js';
 import { drafts, ecrireDans } from './saisie.js';
 import { plural, poids, titleOf } from './textes.js';
+import { chantierPour } from './chantiers.js'; // en dernier : les modules s'importent en rond
 
 const PAUSE = 2000, FRAPPE = 250; // ms avant de redemander ce qui se prépare ; après la dernière lettre d'une recherche
 const LIGNES = 1500; // montrées d'un coup : au-delà, un téléphone peine
@@ -271,7 +272,7 @@ function ajouter(nom, chemin) {
 }
 
 function choisirConversation(chemin) {
-  const siennes = D.branches.filter(canWrite);
+  const siennes = suivies().filter(canWrite); // les discussions aussi : elles lisent ce fichier
   if (siennes.some((b) => b.nom === E.branche)) return ajouter(E.branche, chemin);
   if (!siennes.length) return toast('Aucune conversation ouverte : crée une tâche');
   return aller(() => ouvrirVue(franc(chemin), 'À quelle conversation ?', `<p class="note">Son nom s'ajoute à ce que tu écris. Rien ne part tout seul.</p>${liste(siennes.map((b) => `<button class="tou-ligne"${geste('confier', { nom: b.nom, chemin })}><b>${esc(titleOf(b))}</b><small>${esc(b.nom)}</small></button>`))}`));
@@ -308,7 +309,7 @@ const GESTES = {
   note: ({ chemin }) => { const haut = $('#sheet-body').scrollTop; tour++; return allerMemoire(() => montrerNote(chemin), () => refaire(haut)); },
   conversation: () => choisirConversation(ici().chemin),
   confier: ({ nom, chemin }) => ajouter(nom, chemin),
-  tache: () => { toast(ouvrirNeuf(sujet(ici().chemin)) ? 'Écris ta demande, puis envoie. Ton autre texte est gardé dans Brouillons' : 'Écris ta demande, puis envoie'); },
+  tache: () => { toast(ouvrirNeuf(sujet(ici().chemin), { chantier: chantierPour(E.branche) }) ? 'Écris ta demande, puis envoie. Ton autre texte est gardé dans Brouillons' : 'Écris ta demande, puis envoie'); },
   refaire: () => refaire(),
   retour
 };

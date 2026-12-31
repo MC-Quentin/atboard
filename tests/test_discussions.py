@@ -47,7 +47,7 @@ class Lecture(unittest.TestCase):
     def test_antigravity_n_a_le_droit_que_de_lire(self):
         cmd = antigravity.commande("agy", demande())
         permis = json.loads(cmd[cmd.index("--settings") + 1])["permissions"]
-        self.assertEqual(permis, {"allow": ["read_file(*)"], "deny": ["write_file(*)", "command(*)"]})
+        self.assertEqual(permis, {"allow": ["read_file(*)"], "deny": ["write_file(*)", "command(*)", "mcp(*)", "execute_url(*)"]})
         self.assertFalse({"--mode", "--dangerously-skip-permissions"} & set(cmd))
 
     def test_claude_n_a_aucun_outil_qui_ecrit_et_la_consigne_n_est_pas_prise_pour_un_outil(self):

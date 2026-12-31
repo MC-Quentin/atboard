@@ -14,8 +14,8 @@ from atboard.socle import commun, depot, reglages
 
 OUVRE, FERME = "<chantier>", "</chantier>"  # la conversation les retire (conversations/transcription.py, BLOCS)
 PLACE, AUTRES, LIGNE = 4000, 12, 140  # caractères de la fiche ; autres tâches nommées ; caractères d'une ligne
-MODE = ("Tu travailles pour le chantier « {nom} », plus grand que ta tâche. Voici ce qu'il a retenu, que toutes ses tâches reçoivent : des "
-        "renseignements et des décisions à respecter, pas une demande de plus. Ta part est dans la demande, et elle seule.")  # fmt: skip
+MODE = ("Tu travailles pour le chantier « {nom} », plus grand que ta tâche. Toutes ses tâches reçoivent ce qu'il a retenu : respecte-le, et ne fais "
+        "que ta part, celle de la demande.")  # fmt: skip
 REMONTENT = ("decision", "reste")  # ce qu'une tâche finie peut laisser à son chantier
 
 
