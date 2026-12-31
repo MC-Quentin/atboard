@@ -8,6 +8,7 @@ import { franc, GENRES } from './attente.js';
 import { coutTexte, marque, neufs, sansCout } from './conso.js';
 import { finiesHtml } from './contexte.js';
 import { reservesDe } from './controles.js';
+import { quotaChip } from './conseil.js';
 import { D } from './etat.js';
 import { refreshFiche } from './fiche.js';
 import { merging } from './fusion.js';
@@ -139,7 +140,7 @@ export function branchChips(b) {
   if (autres.length) h += `<button class="chip" data-branch="${esc(autres[0].nom)}">${plural(autres.length + 1, 'conversation')}</button>`;
   if (cible) h += `<button class="chip acc" data-branch="${esc(cible.nom)}">Pour la PR #${num(cible.pr.numero)}</button>`;
   if (isPreviewed(b.tete) && !plusieurs()) h += '<span class="chip ko">En aperçu</span>';
-  h += livraisonChip(b) + seuilChip(b) + warmChip(b);
+  h += livraisonChip(b) + seuilChip(b) + quotaChip(b) + warmChip(b);
   return h;
 }
 const auteurDe = (b) => (b.pr && b.pr.auteur && b.compte !== 'codex' && b.pr.auteur !== (D.depot || '').split('/')[3] ? b.pr.auteur : ''); // le propriétaire du dépôt : ne dit rien

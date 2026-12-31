@@ -2,6 +2,7 @@
 
 GitHub : par la commande `gh` du propriétaire, sur le dépôt des réglages (`[projet] github`)."""
 
+import contextlib
 import datetime as dt
 import os
 import subprocess
@@ -74,12 +75,12 @@ def etiqueter(n, bloque):
     commun.run(poser, check=False, quiet=True)
 
 
-def relire(pr, relecteur):
+@contextlib.contextmanager
+def au_calme(pr, relecteur):
+    """(le dossier, la base) : la tête de cette PR dans un worktree à elle, le temps de la lire."""
     if relecteur not in relecteurs.disponibles():  # avant de préparer quoi que ce soit : la demande échoue en le disant
         raise RuntimeError(f"{reglages.RELECTEURS.get(relecteur, relecteur)} ne peut pas relire ici : pas installé sur cette machine, ou plus dans les réglages")
     n, sha = pr["number"], pr["headRefOid"]
-    path = f"{reglages.RELECTURE}/{n}.json"
-    avant = commun.lire_json(path)
     commun.sh("git", "fetch", "-q", "origin", reglages.BRANCHE, f"+refs/pull/{n}/head:refs/remotes/origin/pr/{n}", timeout=180)
     base = commun.sh("git", "merge-base", reglages.ORIGINE, sha)
     # Dans le dossier des réglages (`[chemins] relectures` ; hors de /tmp, souvent en mémoire). Ce dossier et ce nom font
@@ -88,6 +89,29 @@ def relire(pr, relecteur):
     os.rmdir(dossier)
     commun.sh("git", "worktree", "add", "-q", "--detach", dossier, sha)
     try:
+        yield dossier, base
+    finally:
+        commun.sh("git", "worktree", "remove", "--force", dossier, check=False)
+
+
+def interroger(pr, relecteur, dossier, prompt, depuis, **note):
+    """Ce que répond ce relecteur, noté au journal des automatismes, échec compris. `depuis` : le commit d'où part le diff à lire."""
+    debut = time.time()
+    dite = lambda ok, **plus: noter("relecture_pr", ok=ok, pr=pr["number"], relecteur=relecteur, **plus, duree_s=round(time.time() - debut), essai=annonces.ESSAI)  # noqa: E731
+    try:
+        rel, jetons = relecteurs.lancer(relecteur, dossier, prompt, depuis)
+    except Exception:
+        dite(False)
+        raise
+    dite(True, **note, jetons=jetons)
+    return rel
+
+
+def relire(pr, relecteur):
+    n, sha = pr["number"], pr["headRefOid"]
+    path = f"{reglages.RELECTURE}/{n}.json"
+    avant = commun.lire_json(path)
+    with au_calme(pr, relecteur) as (dossier, base):
         precedentes = ""
         anciennes = avant.get("remarques") or []
         if anciennes:
@@ -104,16 +128,7 @@ def relire(pr, relecteur):
         portee = consignes.PORTEE_SUITE.format(avant=ancien[:12]) if suite else consignes.PORTEE_TOUT.format(base=base[:12])
         prompt = consignes.PROMPT.format(n=n, titre=pr["title"], sha=sha[:8], base=base[:12], portee=portee, projet=consignes.du_projet(sha, base), regles=consignes.regles(), branche=reglages.BRANCHE,
                                          corps=(pr.get("body") or "(vide)")[:3000], precedentes=precedentes)  # fmt: skip
-        debut = time.time()
-        try:
-            rel, jetons = relecteurs.lancer(relecteur, dossier, prompt, ancien if suite else base)
-        except Exception:
-            noter("relecture_pr", ok=False, pr=n, relecteur=relecteur, duree_s=round(time.time() - debut), essai=annonces.ESSAI)
-            raise
-        noter("relecture_pr", ok=True, pr=n, relecteur=relecteur, suite=suite, duree_s=round(time.time() - debut),
-              jetons=jetons, essai=annonces.ESSAI)  # fmt: skip
-    finally:
-        commun.sh("git", "worktree", "remove", "--force", dossier, check=False)
+        rel = interroger(pr, relecteur, dossier, prompt, ancien if suite else base, suite=suite)
     qui = reglages.RELECTEURS[relecteur]
     corps, compte = commentaire(rel, sha, qui)
     if annonces.ESSAI:

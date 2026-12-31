@@ -25,7 +25,7 @@ DEPEND = {
     "captures": set(),
     "discord": {"jetons", "moteurs"},
     "relecture": {"discord", "moteurs"},
-    "seuils": {"conversations", "discord", "jetons"},
+    "seuils": {"conversations", "discord", "jetons", "moteurs"},
     "pr": {"captures", "conversations", "discord", "relecture", "seuils"},
     "taches": {"apercu", "captures", "chantiers", "contexte", "conversations", "discord", "memoire", "moteurs", "pr", "seuils"},
     "livraison": {"contexte", "discord", "pr", "taches"},
@@ -34,7 +34,7 @@ DEPEND = {
     "memoire": {"contexte", "pr"},
     "impact": {"memoire"},
     "outil": {"taches"},
-    "versions": {"apercu", "captures", "chantiers", "contexte", "conversations", "impact", "jetons", "lab", "livraison", "memoire", "outil", "pr", "relecture", "seuils", "taches"},
+    "versions": {"apercu", "captures", "chantiers", "contexte", "conversations", "impact", "jetons", "lab", "livraison", "memoire", "moteurs", "outil", "pr", "relecture", "seuils", "taches"},
 }
 # Ce qui se lit : le code de l'outil, la page, l'installation, les lanceurs et les tests.
 SOURCES = ("atboard/**/*.py", "atboard/**/*.js", "page/**/*.js", "page/**/*.css", "page/*.html", "installation/**/*.py", "installation/*.conf", "installation/*.toml", "bin/*", "*.sh", "tests/*.py", "tests/*.cjs")

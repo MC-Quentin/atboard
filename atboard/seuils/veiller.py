@@ -3,7 +3,9 @@ seuil d'alerte, arrêter l'agent de celle qui passe son seuil d'arrêt.
 
 Un arrêt coupe le tour, puis les sous-agents, et n'est noté qu'une fois prouvé que plus rien ne travaille : un message en attente part
 juste après un arrêt, un sous-agent coupé peut réveiller l'agent. S'il n'a pas pris, ou si l'agent se réveille ensuite, le relevé suivant
-recommence. La session reste ouverte, les fichiers restent là. Une session qui n'est pas dans le tmux de l'outil n'est jamais arrêtée."""
+recommence. La session reste ouverte, les fichiers restent là. Une session qui n'est pas dans le tmux de l'outil n'est jamais arrêtée.
+
+Puis les quotas des comptes au travail (quota.py)."""
 
 import subprocess
 import time
@@ -12,7 +14,7 @@ import urllib.parse
 from atboard import conversations
 from atboard.discord import niveaux
 from atboard.jetons import releve
-from atboard.seuils import accord, etat, regle
+from atboard.seuils import accord, etat, quota, regle
 from atboard.socle import ajustes, commun, depot, reglages
 
 ESSAIS, PAUSE = 6, 2  # les coupures d'un même relevé, et les secondes laissées à ce qui repartirait
@@ -21,10 +23,11 @@ REPART = "l'agent se remet au travail après chaque arrêt"
 
 def cmd_jetons(argv):
     fait = releve.cmd_jetons(argv)
-    try:
-        verifier(releve.lire())
-    except (RuntimeError, OSError, subprocess.SubprocessError) as exc:  # le relevé, lui, est fait
-        commun.dire(f"seuils : {type(exc).__name__} : {str(exc)[:200]}")
+    for quoi, veille in (("seuils", lambda: verifier(releve.lire())), ("quotas", quota.verifier)):  # les seuils d'abord : ils arrêtent
+        try:
+            veille()
+        except (RuntimeError, OSError, subprocess.SubprocessError) as exc:  # le relevé, lui, est fait
+            commun.dire(f"{quoi} : {type(exc).__name__} : {str(exc)[:200]}")
     return fait
 
 

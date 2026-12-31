@@ -1,6 +1,6 @@
-"""Les quotas des comptes, lus dans ce que disent leurs outils.
+"""Les quotas des comptes, lus dans ce que disent leurs outils, et gardés pour la page comme pour le relevé des jetons.
 
-    python3 -m unittest discover -s tests -t .
+    python3 -m unittest tests.test_quotas
 """
 
 import contextlib
@@ -11,11 +11,34 @@ import time
 import unittest
 from unittest import mock
 
+from atboard.moteurs import quotas
 from atboard.socle import commun, reglages, systeme
-from atboard.versions import cartes, quotas
+from atboard.versions import cartes, gardees
+from atboard.versions import quotas as page
+
+CLAUDE_QUOTA = quotas.claude_quota
 
 
-class Quotas(unittest.TestCase):
+class AvecQuotas(unittest.TestCase):
+    """Un état à lui : aucun relevé de la machine ne se lit, ni ne s'écrit."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        for objet, nom, valeur in ((reglages, "QUOTAS", f"{tmp.name}/quotas.json"), (quotas, "claude_quota", lambda compte: None)):
+            self.poser(objet, nom, valeur)
+
+    def poser(self, objet, nom, valeur):
+        patch = mock.patch.object(objet, nom, valeur)
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def garder(self, **releves):
+        with quotas.tenir() as etat:
+            etat["releves"], etat["essais"] = releves, {}
+
+
+class Quotas(AvecQuotas):
     def test_chaque_fenetre_a_sa_duree(self):
         week = {"usedPercent": 29, "windowDurationMins": 10080, "resetsAt": 900}
         five = {"usedPercent": 3, "windowDurationMins": 300, "resetsAt": 500}
@@ -28,15 +51,23 @@ class Quotas(unittest.TestCase):
         now = time.time()
         codex = {"releve": 1, "semaine": 29, "semaine_fin": now + 99, "fenetre": 80, "fenetre_fin": now - 1}
         claude = {"principal": {"releve": 1, "semaine": 41, "semaine_fin": now - 1}, "second": None}
-        with mock.patch.dict(quotas._releves, {"codex": codex}, clear=True), mock.patch.object(quotas, "claude_quota", claude.get):
+        self.garder(codex=codex)
+        with mock.patch.object(quotas, "claude_quota", claude.get):
             self.assertEqual(quotas.quotas(), {"codex": {"releve": 1, "semaine": 29, "semaine_fin": now + 99}})
+
+    def test_le_plus_recent_de_ce_qu_on_a_demande_et_de_ce_que_claude_code_a_note(self):
+        fin = time.time() + 99
+        note = {"principal": {"releve": 5, "semaine": 50, "semaine_fin": fin}, "second": {"releve": 5, "semaine": 50, "semaine_fin": fin}}
+        self.garder(principal={"releve": 9, "semaine": 60, "semaine_fin": fin}, second={"releve": 1, "semaine": 40, "semaine_fin": fin})
+        with mock.patch.object(quotas, "claude_quota", note.get):
+            self.assertEqual({c: x["semaine"] for c, x in quotas.quotas().items()}, {"principal": 60, "second": 50})
 
     def test_seulement_les_limites_que_le_compte_a(self):
         now = time.time()
         fable = {"semaine": 29, "semaine_fin": now + 99}
-        with mock.patch.dict(quotas._releves, {"principal": {"releve": now, "semaine": 78, "semaine_fin": now + 99, "modeles": {"Fable": fable, "Vieux": {"semaine": 9, "semaine_fin": now - 1}}},
-                                               "second": {"releve": now, "fenetre": 0}, "codex": {"releve": now - 6 * 3600, "fenetre": 0}}, clear=True):  # fmt: skip
-            lues = quotas.quotas()
+        self.garder(principal={"releve": now, "semaine": 78, "semaine_fin": now + 99, "modeles": {"Fable": fable, "Vieux": {"semaine": 9, "semaine_fin": now - 1}}},
+                    second={"releve": now, "fenetre": 0}, codex={"releve": now - 6 * 3600, "fenetre": 0})  # fmt: skip
+        lues = quotas.quotas()
         self.assertEqual(lues["principal"], {"releve": now, "semaine": 78, "semaine_fin": now + 99, "modeles": {"Fable": fable}})
         self.assertEqual(lues["second"], {"releve": now, "fenetre": 0})  # une fenêtre de 5 h pas entamée n'a pas de fin
         self.assertNotIn("codex", lues)
@@ -48,11 +79,11 @@ class Quotas(unittest.TestCase):
                     "five_hour": None, "seven_day": {"utilization": 41, "resets_at": "2026-12-22T09:00:00.250000+00:00"}, "limits": [
                         {"kind": "weekly_all", "percent": 41, "resets_at": "2026-12-22T09:00:00+00:00", "scope": None},
                         {"kind": "weekly_scoped", "percent": 29, "resets_at": "2026-12-22T09:00:00+00:00", "scope": {"model": {"display_name": "Fable"}}}]}}}, f)  # fmt: skip
-            self.assertEqual(quotas.claude_quota("principal"), {"semaine": 41, "semaine_fin": 1797930000, "releve": 1797400000, "modeles": {"Fable": {"semaine": 29, "semaine_fin": 1797930000}}})
-            self.assertIsNone(quotas.claude_quota("second"))
+            self.assertEqual(CLAUDE_QUOTA("principal"), {"semaine": 41, "semaine_fin": 1797930000, "releve": 1797400000, "modeles": {"Fable": {"semaine": 29, "semaine_fin": 1797930000}}})
+            self.assertIsNone(CLAUDE_QUOTA("second"))
             with open(f"{tmp}/b", "w", encoding="utf-8") as f:
                 json.dump({"cachedUsageUtilization": {"fetchedAtMs": None}}, f)
-            self.assertIsNone(quotas.claude_quota("second"))
+            self.assertIsNone(CLAUDE_QUOTA("second"))
 
     def test_la_commande_usage_de_claude(self):
         now = 1797709000  # 19/12/2026 19:36 UTC
@@ -68,27 +99,28 @@ class Quotas(unittest.TestCase):
 
     def test_un_appel_manque_garde_le_dernier_releve_et_ne_se_repete_pas(self):
         logs, week = [], "Current week (all models): 65% used · resets Jan 15, 9am (UTC)"
-        with mock.patch.dict(quotas._releves, {"codex": {"releve": 1}}, clear=True), mock.patch.dict(quotas._essai, quand=None), \
-                mock.patch.object(commun, "dire", logs.append), mock.patch.object(quotas, "read_codex_limits", side_effect=ValueError("compte secret")) as read, \
+        self.garder(codex={"releve": 1})
+        with mock.patch.object(commun, "dire", logs.append), mock.patch.object(quotas, "read_codex_limits", side_effect=ValueError("compte secret")) as read, \
                 mock.patch.object(systeme, "codex", lambda: "/x/bin/codex"), \
                 mock.patch.object(quotas, "read_claude_usage", side_effect=lambda acc: week if acc == "second" else ""):  # fmt: skip
-            quotas.refresh_quotas()
-            quotas.refresh_quotas()
-            self.assertEqual((read.call_count, quotas._releves["codex"], quotas._releves["second"]["semaine"]), (1, {"releve": 1}, 65))
+            self.assertEqual((quotas.relever(), quotas.relever()), (["second"], []))
+            gardes = commun.lire_json(reglages.QUOTAS)["releves"]
+            self.assertEqual((read.call_count, gardes["codex"], gardes["second"]["semaine"]), (1, {"releve": 1}, 65))
         self.assertEqual(logs, ["quota codex : ValueError", "quota principal : pas de réponse"])  # jamais le contenu
 
     def releves(self, **reglages_):
-        """Ce que `refresh_quotas` demande, et à qui, sous ces réglages ; puis ce que la page en reçoit."""
+        """Ce qu'un relevé demande, et à qui, sous ces réglages ; puis ce que la page en reçoit."""
         demandes, logs, week = [], [], "Current week (all models): 65% used · resets Jan 15, 9am (UTC)"
         limites = {"primary": {"usedPercent": 29, "windowDurationMins": 10080, "resetsAt": time.time() + 99}}
-        with mock.patch.dict(quotas._releves, {}, clear=True), mock.patch.dict(quotas._essai, quand=None), mock.patch.object(commun, "dire", logs.append), \
+        self.garder()
+        with mock.patch.object(commun, "dire", logs.append), \
                 mock.patch.object(quotas, "read_codex_limits", side_effect=lambda compte: demandes.append(compte) or limites), \
                 mock.patch.object(quotas, "read_claude_usage", side_effect=lambda acc: demandes.append(acc) or week), \
-                mock.patch.object(quotas, "claude_quota", return_value=None), mock.patch.object(quotas, "claude_usage", lambda text, now: {"releve": now, "semaine": 65, "semaine_fin": now + 99}), \
+                mock.patch.object(quotas, "claude_usage", lambda text, now: {"releve": now, "semaine": 65, "semaine_fin": now + 99}), \
                 contextlib.ExitStack() as pile:  # fmt: skip
             for nom, valeur in reglages_.items():
                 pile.enter_context(mock.patch.object(reglages, nom, valeur))
-            quotas.refresh_quotas()
+            quotas.relever()
             return demandes, sorted(quotas.quotas()), logs
 
     def test_un_quota_par_compte_de_l_installation(self):
@@ -103,11 +135,44 @@ class Quotas(unittest.TestCase):
             self.assertEqual(self.releves(CODEX_ACTIF=False), (["principal", "second"], ["principal", "second"], []))
         with mock.patch.object(systeme, "codex", lambda: None):  # pas sur cette machine : rien n'est demandé, et rien n'est dit
             self.assertEqual(self.releves(), (["principal", "second"], ["principal", "second"], []))
-        with mock.patch.dict(quotas._releves, {"codex": {"releve": 1, "semaine": 29, "semaine_fin": time.time() + 99}}, clear=True), \
-                mock.patch.object(quotas, "claude_quota", return_value=None):  # fmt: skip
-            self.assertEqual(list(quotas.quotas()), ["codex"])
-            with mock.patch.object(reglages, "CODEX_ACTIF", False):  # un relevé d'avant le réglage ne se montre plus
-                self.assertEqual(quotas.quotas(), {})
+        self.garder(codex={"releve": 1, "semaine": 29, "semaine_fin": time.time() + 99})
+        self.assertEqual(list(quotas.quotas()), ["codex"])
+        with mock.patch.object(reglages, "CODEX_ACTIF", False):  # un relevé d'avant le réglage ne se montre plus
+            self.assertEqual(quotas.quotas(), {})
+
+    def test_seuls_les_comptes_voulus_et_plus_souvent_pres_de_la_limite(self):
+        demandes, now = [], time.time()
+        dit = lambda compte: demandes.append(compte) or ""  # noqa: E731
+        with mock.patch.object(quotas, "read_claude_usage", side_effect=dit), mock.patch.object(commun, "dire"), mock.patch.object(systeme, "codex", lambda: None):
+            for part, presse, attendu in ((10, True, 1), (80, True, 2), (80, False, 1)):
+                demandes.clear()
+                self.garder(principal={"releve": now, "semaine": part, "semaine_fin": now + 9999})
+                for passe in (0, quotas.PRESSE + 1):
+                    with mock.patch.object(quotas.time, "time", lambda passe=passe: now + passe):
+                        quotas.relever(["principal"], presse)
+                self.assertEqual(demandes, ["principal"] * attendu, (part, presse))
+            quotas.redemander()  # un compte vient de se connecter
+            quotas.relever(["principal"])
+            self.assertEqual(len(demandes), 2)
+
+    def test_la_limite_la_plus_serree_et_celle_d_un_modele_pour_qui_l_emploie(self):
+        lu = {"releve": 1, "fenetre": 40, "fenetre_fin": 5, "semaine": 70, "semaine_fin": 6, "modeles": {"Fable": {"semaine": 93, "semaine_fin": 7}}}
+        self.assertEqual(quotas.serree(lu, "claude-opus-5-6"), (70, 6, "semaine", "de sa semaine"))
+        self.assertEqual(quotas.serree(lu, "claude-fable-5-2"), (93, 7, "Fable", "de sa semaine avec Fable"))
+        self.assertEqual((quotas.bientot(lu, "opus"), quotas.bientot(lu, "fable").cle, quotas.serree(None), quotas.serree({"releve": 1})), (None, "Fable", None, None))
+
+    def test_la_page_ne_demande_rien_a_l_essai(self):
+        with mock.patch.object(quotas, "relever", return_value=["principal"]) as releve, mock.patch.object(gardees, "expire_payload") as neuf:
+            with mock.patch.object(reglages, "ESSAI", True):
+                page.refresh_quotas()
+            self.assertFalse(releve.called or neuf.called)
+            page.refresh_quotas()
+            self.assertTrue(releve.called and neuf.called)
+
+    def test_un_etat_illisible_est_un_etat_vide(self):
+        for contenu in ("{", "[]", '{"releves": 3, "essais": null}'):
+            commun.ecrire(reglages.QUOTAS, contenu)
+            self.assertEqual((quotas.quotas(), quotas._lire()), ({}, {"essais": {}, "releves": {}, "dits": {}}))
 
     def test_chaque_releve_dans_l_unite_et_le_dossier_de_son_compte(self):
         done = mock.Mock(returncode=0, stdout=json.dumps({"result": "Current session: 3% used"}))

@@ -64,8 +64,9 @@
   atboard valider <N° de PR> [<commit>]
                                   (le propriétaire) passe en prête la PR en brouillon qu'il a essayée, à ce commit exact ;
                                   sa CI part. Sans commit : dit lequel est à essayer
-  atboard relire <N° de PR> [--avec <compte>]
-                                  demande une relecture, sur le quota du compte choisi (sans --avec : celui des réglages)
+  atboard relire <N° de PR> [--avec <compte>] [--corriges]
+                                  demande une relecture, sur le quota du compte choisi (sans --avec : celui des réglages) ;
+                                  --corriges : seulement la vérification des points que l'agent dit corrigés
   atboard relecture-demandee <N° de PR>
                                   (l'unité que lance le suivi des PR) fait la relecture demandée de cette PR, une à la fois
   atboard avertir-ci <nom> <N° de PR> <commit> <message>
@@ -76,7 +77,8 @@
                                   y touche « Corriger ») ; --annuler les remet ouverts
   atboard jetons                  ce que chaque compte (24 h, 7 jours) et chaque tâche ont consommé, en jetons et en coût
                                   équivalent API ; relève d'abord ce qui s'est ajouté (minuteur, 2 min), puis prévient, ou
-                                  arrête l'agent, quand une tâche passe un de ses seuils de dépense
+                                  arrête l'agent, quand une tâche passe un de ses seuils de dépense, et prévient quand un
+                                  compte au travail arrive au bout de son quota
   atboard lourd [--quoi "tests : site"] <commande…>
                                   fait passer cette commande à son tour : un build, des tests… autant à la fois que le veut
                                   `[charge] lourds`, les autres attendent ; la page montre qui passe et qui attend ; --quoi : ce

@@ -4,6 +4,7 @@ import { $, busy, esc, fail, num, toast, unfail } from './base.js';
 import { branchByName, canWrite, convOf, pointsOf, sessionLive, urlOf } from './branches.js';
 import { confie, noter, sujetHtml } from './brouillons.js';
 import { citations, citationsHtml } from './citer.js';
+import { conseilHtml } from './conseil.js';
 import { loadConv } from './conversation.js';
 import { F, place, renderFiche } from './fiche.js';
 import { ICON } from './icones.js';
@@ -46,7 +47,7 @@ export function renderComposer(b, force) {
   const cmds = [...tous.filter((x) => x.nom.startsWith(mot && mot[1])), ...tous.filter((x) => !x.nom.startsWith(mot && mot[1]))];
   const cite = cmds.length ? null : arobase(draft);
   const garde = cotes[b.nom] ? `<button class="garde" data-reprend><b>Message gardé</b><span>${esc(cotes[b.nom].replace(/\s+/g, ' ').trim().slice(0, 120))}</span></button>` : '';
-  const haut = accordHtml(b) + garde + (cmds.length ? `<div class="cmds">${cmds.map((x) => `<button data-cmd="${esc(x.nom)}"><b>/${esc(x.nom)}</b><span>${esc(x.description)}</span></button>`).join('')}</div>` : cite ? citationsHtml(cite, rang) : '') + coutDe(b) +
+  const haut = accordHtml(b) + conseilHtml(b, draft) + garde + (cmds.length ? `<div class="cmds">${cmds.map((x) => `<button data-cmd="${esc(x.nom)}"><b>/${esc(x.nom)}</b><span>${esc(x.description)}</span></button>`).join('')}</div>` : cite ? citationsHtml(cite, rang) : '') + coutDe(b) +
     (b.neuve ? sujetHtml(b.nom) : '') + enPlusHtml(b) + jointesHtml(b.nom) +
     (cites.length ? `<div class="cites">${cites.map((c) => `<div><span><b>${esc(c.titre)}</b> ${esc(c.ou)}</span><button data-decite="${esc(c.id)}" aria-label="Retirer">×</button></div>`).join('')}</div>` : '') + (cmds.length || cite ? '' : quickHtml(b));
   if (haut !== renderComposer.haut) $('#c-haut').innerHTML = renderComposer.haut = haut;
@@ -219,6 +220,14 @@ function choisir(cle, valeur) { // pour le prochain message
   else choix[b.nom] = { modele: '', effort: '', ...DEFAUTS[valeur], compte: valeur };
   if (b.neuve) noter(b.nom);
   renderComposer(b, true);
+}
+
+// Suivre le conseil (conseil.js) : ce compte prendra la suite. Un message est proposé s'il n'a rien écrit ; il le relit, et c'est lui qui l'envoie.
+export function passerA(compte) {
+  const b = F && branchByName(F.nom);
+  if (!b || b.neuve) return;
+  if (compte !== compteDe(b) && !(drafts[b.nom] || '').trim()) drafts[b.nom] = "Reprends là où l'agent d'avant s'est arrêté, et finis ce qui était en cours.";
+  choisir('compte', compte);
 }
 
 document.addEventListener('change', (e) => {

@@ -67,7 +67,7 @@ class AvecDesProgrammes(unittest.TestCase):
             with open(f"{self.tmp}/{nom}", "w", encoding="utf-8") as f:
                 f.write(FAUX.format(python=sys.executable, tmp=self.tmp))
             os.chmod(f"{self.tmp}/{nom}", 0o755)
-        self.unites, self.arretees = [], []
+        self.unites, self.arretees, self.redemande = [], [], mock.Mock()
 
         def sans_systemd(unite, compte, env, commande, duree):
             self.unites.append((unite, compte, duree))
@@ -82,7 +82,7 @@ class AvecDesProgrammes(unittest.TestCase):
         for patch in (mock.patch.object(connexions, "dans_son_unite", sans_systemd), mock.patch.object(connexions, "arreter_unite", arreter),
                       mock.patch.object(reglages, "CLAUDE", f"{self.tmp}/claude"), mock.patch.object(systeme, "codex", lambda: f"{self.tmp}/codex"),
                       mock.patch.dict(os.environ, {"PATH": f"{self.tmp}:{os.environ['PATH']}"}), mock.patch.dict(connexions._etats, clear=True),
-                      mock.patch.dict(connexions._en_cours, clear=True), mock.patch.dict(quotas._essai, {"quand": 5.0}), mock.patch.object(connexions.depot, "essayer", lambda *_, **__: "git@github.com:moi/projet.git")):  # fmt: skip
+                      mock.patch.dict(connexions._en_cours, clear=True), mock.patch.object(quotas, "redemander", self.redemande), mock.patch.object(connexions.depot, "essayer", lambda *_, **__: "git@github.com:moi/projet.git")):  # fmt: skip
             patch.start()
             self.addCleanup(patch.stop)
         self.addCleanup(self.finir)
@@ -151,7 +151,7 @@ class Connecter(AvecDesProgrammes):
         self.jusqu_a("second", "faite")
         self.assertTrue(connexions.etat("second")["connecte"])  # relu, sans attendre une minute
         self.assertFalse(connexions.etat("principal")["connecte"])
-        self.assertIsNone(quotas._essai["quand"])  # ses limites se redemandent
+        self.redemande.assert_called_once_with()  # ses limites se redemandent
         self.assertIn((f"{reglages.PREFIXE}-connexion-second", "second", connexions.DUREE), self.unites)
         self.assertEqual(connexions.suivre("second")["etat"], "faite")
         self.assertIsNone(connexions.suivre("second"))  # dite une fois

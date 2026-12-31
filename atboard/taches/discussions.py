@@ -58,9 +58,10 @@ def accueil(nom, compte):
     return f"(Discussion « {nom} », ouverte par `{reglages.NOM} discuter`. {REGLES} {_lieu()} {SUITE} {regles}Les règles que le projet se donne passent avant celles-ci.)"
 
 
-def contexte(nom, titre=""):
+def contexte(nom, titre="", compte=""):
     """Ce que l'outil dit à un autre agent qui prend la suite ; un seul paragraphe, comme pour une tâche (ATBOARD_AVANT)."""
-    return f"Tu reprends la discussion « {nom} »{f', nommée « {titre} »' if titre else ''}. {REGLES} {_lieu()} {SUITE} Les règles que le projet se donne passent avant celles-ci."
+    regles = tour.regles() if compte and not comptes.est_claude(compte) else ""
+    return f"Tu reprends la discussion « {nom} »{f', nommée « {titre} »' if titre else ''}. {REGLES} {_lieu()} {SUITE} {regles}Les règles que le projet se donne passent avant celles-ci."
 
 
 def fermer_le_dossier(nom):

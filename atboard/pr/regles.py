@@ -165,8 +165,8 @@ def merge_refusal(pr, tete, accord, files, malgre=False):
         return "la PR a changé depuis : relis sa carte"
     if ci_state(pr) != "ok":
         return "CI pas verte"
-    review = points.review_of(pr)  # à la demande : seule une relecture de CETTE version demande cette confirmation
-    if review and review["a_jour"] and review["bloquantes"] and malgre is not True:
+    review = points.review_of(pr)  # à la demande : seule une relecture de CETTE version, ou de ses corrections, demande cette confirmation
+    if review and (review["bloquantes"] if review["a_jour"] else review.get("bloquantes_ici")) and malgre is not True:
         return "relecture avec des points bloquants : confirme que tu fusionnes quand même"
     risk = risk_of(pr, files)
     if not risk:

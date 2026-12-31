@@ -201,6 +201,7 @@ REGISTRE = STATE + "/taches"  # une fiche JSON par tâche
 LIVRAISONS = os.environ.get("ATBOARD_LIVRAISONS", STATE + "/livraisons.json")  # le registre des livraisons (livraison/registre.py) ; vide : aucun (les tests)
 AJUSTES = os.environ.get("ATBOARD_AJUSTES", STATE + "/ajustes.json")  # ce que la page a réglé de cette installation (socle/ajustes.py) ; vide : rien (les tests)
 SEUILS = STATE + "/seuils.json"  # par tâche : l'alerte déjà donnée, l'arrêt en cours, ce que le propriétaire a accordé (seuils/etat.py)
+QUOTAS = os.environ.get("ATBOARD_QUOTAS", STATE + "/quotas.json")  # ce qu'il reste à chaque compte, au dernier relevé (moteurs/quotas.py) ; vide : rien (les tests)
 RELECTURE = STATE + "/relecture"  # <n° de PR>.json, .etat.json, .corriges.json
 DEMANDES = RELECTURE + "/demandes"
 PAUSES = RELECTURE + "/pauses.json"

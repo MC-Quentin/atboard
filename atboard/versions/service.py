@@ -80,7 +80,7 @@ Le propriétaire seulement :
   POST /__versions/veille         {"tache", "malgre"} : l'arrête s'il travaille, puis ferme sa session, qu'un message rouvre (conversations/fermeture.py) ;
                                   « reste » et ses programmes s'ils s'arrêtaient avec elle : rien n'est fermé sans `malgre`
   POST /__versions/corriger       {"pr", "points": ["R1", …]} : ces points de la relecture sont en cours de correction
-  POST /__versions/relire         {"pr", "relecteur": l'un de `reglages.RELECTEURS`} : demande une relecture (`atboard relire`)
+  POST /__versions/relire         {"pr", "relecteur": l'un de `reglages.RELECTEURS`, "corriges"?} : demande une relecture (`atboard relire`)
   POST /__versions/classer        {"pr", "points", "annuler"} : écarte ces points, ni à corriger ni à compter, ou les rouvre
   POST /__versions/poser          {"tache", "tete"} : pose sur main, en un commit, le petit changement d'une tâche sans PR (poser.py) ; refusé si `[pr] toujours`
   POST /__versions/terminer       {"tache"} : retire une tâche qui n'a plus rien à elle (`atboard terminer`)
@@ -536,7 +536,7 @@ class Handler(serveur.Reponses):
                 number, reviewer = data.get("pr"), str(data.get("relecteur") or next(iter(reglages.RELECTEURS), ""))
                 if not isinstance(number, int) or isinstance(number, bool) or number <= 0 or reviewer not in reglages.RELECTEURS:
                     return self.send(400, {"erreur": "demande invalide"})
-                code, out, err = lancer.run_atboard("relire", str(number), "--avec", reviewer, timeout=60)
+                code, out, err = lancer.run_atboard("relire", str(number), "--avec", reviewer, *(["--corriges"] if data.get("corriges") is True else []), timeout=60)
                 return self.send(202, {"etat": "demandee", "message": out[-300:]}) if code == 0 else self.send(400, {"erreur": (err or out)[-300:]})
             if route == "valider":
                 err = valider.valider(data.get("pr"), data.get("tete"))

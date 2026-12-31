@@ -18,6 +18,7 @@
 .progres i{display:block;height:100%;border-radius:3px;background:var(--ok);transition:width .3s}
 .seg button .ok{color:var(--ok);font-weight:700}
 .seg button small{white-space:nowrap}
+.seg button.conseille{background:color-mix(in srgb,var(--accent) 14%,var(--surface))}
 .seg button[disabled]{opacity:1;cursor:default}
 .msg{white-space:pre-wrap;font-size:14px;color:var(--text);margin:14px 0 0;line-height:1.5}
 .files{margin:12px 0 0;padding:0;list-style:none;font:12px/1.5 var(--mono)}

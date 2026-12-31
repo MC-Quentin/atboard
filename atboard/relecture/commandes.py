@@ -3,7 +3,7 @@
 import argparse
 import os
 
-from atboard.relecture import demandes, relecteurs
+from atboard.relecture import demandes, relecteurs, verification
 from atboard.socle import commun, depot, reglages
 
 
@@ -38,14 +38,18 @@ def cmd_corrige(argv):
 
 
 def cmd_relire(argv):
-    """Demande la relecture d'une PR. Sans `--avec` : le premier qui peut relire ici (`relecteurs.defaut`)."""
+    """Demande la relecture d'une PR, ou la vérification de ses seules corrections. Sans `--avec` : le premier qui peut relire ici
+    (`relecteurs.defaut`)."""
     p = argparse.ArgumentParser(prog=commun.nommer("\1"))
     p.add_argument("pr")
     p.add_argument("--avec", choices=[*reglages.RELECTEURS], default=None, help="le relecteur : « codex », ou un compte de l'installation")
+    p.add_argument("--corriges", action="store_true", help="ne faire vérifier que les remarques dites corrigées")
     a = p.parse_args(argv)
     number = a.pr.lstrip("#")
     if not number.isdigit():
         commun.die("numéro de PR attendu.")
+    if a.corriges and not verification.a_verifier(int(number))[0]:
+        commun.die(f"PR #{number} : {verification.RIEN}.", 1)
     peuvent = relecteurs.disponibles()
     avec = a.avec or relecteurs.defaut()
     if not avec:
@@ -53,6 +57,6 @@ def cmd_relire(argv):
     if avec not in peuvent:  # demandé par son nom : on ne relit pas avec un autre sans le dire
         autres = f" : `{reglages.NOM} relire {number} --avec {'|'.join(peuvent)}`" if peuvent else ", ni aucun autre qui puisse relire"
         commun.die(f"{reglages.RELECTEURS[avec]} n'est pas installé sur cette machine{autres}.")
-    print(demandes.demander(int(number), avec))
+    print(demandes.demander(int(number), avec, a.corriges))
     commun.run(["systemctl", "start", "--no-block", reglages.SUIVI_UNITE], check=False, quiet=True)  # sans attendre son minuteur
     return 0

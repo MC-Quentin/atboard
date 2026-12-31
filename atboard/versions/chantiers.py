@@ -16,7 +16,7 @@ from atboard.jetons import releve
 from atboard.socle import commun, depot, modules, systeme
 from atboard.taches import discussions
 from atboard.taches import registre as fiches
-from atboard.versions import cartes, contexte, gardees
+from atboard.versions import cartes, contexte, gardees, quotas
 
 ICI = "/__versions/chantiers/"
 GESTES = {
@@ -36,13 +36,14 @@ def brancher():
 
 
 def _ouvertes():
-    vues, procs, resume = depot.discussions(), None, None
-    if vues:
-        procs, resume = systeme.processes()[0], releve.lire()
+    vues = depot.discussions()
+    if not vues:
+        return []
+    procs, resume, lus = systeme.processes()[0], releve.lire(), quotas.quotas()
     out = []
     for d in vues:
         reg = fiches.reg_read(d["nom"])
-        tache = cartes.de_base(d["nom"], d["chemin"], reg, procs, resume)
+        tache = cartes.de_base(d["nom"], d["chemin"], reg, procs, resume, lus)
         conv = tache["conversation"] or {}
         out.append({"nom": f"discussion/{d['nom']}", "discussion": True, "genre": "discussion", "compte": conv.get("compte") or tache["compte"],
                     "date": conv.get("dernier") or tache["cree"], "tache": tache})  # fmt: skip

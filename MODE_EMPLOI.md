@@ -48,7 +48,8 @@ réglages de sécurité de ton compte ChatGPT.
 
 - le titre est facultatif. Sans lui, la tâche reçoit [son nom](#le-nom-dune-tâche) : d'un petit modèle (Haiku) qui lit la consigne, en
   deux ou trois secondes et pour une fraction de centime, si le compte choisi est chez Claude ; sinon, de la consigne elle-même ;
-- avec plusieurs comptes, tu choisis celui qui travaille, quel que soit son connecteur ; la fiche dit ce qu'il lui reste de quota ;
+- avec plusieurs comptes, tu choisis celui qui travaille, quel que soit son connecteur ; la fiche dit ce qu'il lui reste de quota, et
+  t'en [propose un autre](#quel-compte-prendre) quand il y a une raison ;
 - le message est la consigne (de 10 à 12 000 caractères) ; tu peux y joindre des fichiers ;
 - le modèle et l'effort de réflexion se choisissent sous le message ; sans choix, ceux du compte, ou ceux que
   son programme prend de lui-même ;
@@ -291,10 +292,27 @@ atboard endormir tri-de-la-liste --oui   # même si un programme qu'il a lancé 
 Sous la saisie d'une tâche, la première liste est son compte. En choisir un autre, puis écrire : il prend la suite, dans le
 même worktree et sur la même branche. C'est une conversation neuve : l'outil lui donne la fiche de contexte de la tâche, l'état de Git, la
 consigne de départ, ce que tu as répondu aux questions, les derniers échanges, puis ton message. « Voir ce qu'il saura », au-dessus de la
-saisie, te montre ce texte mot pour mot avant l'envoi. Revenir au premier compte en commence une neuve aussi : son ancien fil ignore ce qui
+saisie, te montre ce texte mot pour mot avant l'envoi, avec les règles du projet. La même vue s'ouvre à tout moment par « Ce que cet agent
+sait », au bas de « Détails » : elle commence alors par ce que l'agent en place a déjà reçu. Revenir au premier compte en commence une neuve aussi : son ancien fil ignore ce qui
 s'est fait depuis. L'agent d'avant doit avoir fini son tour, ou être arrêté.
 
 Pour toi, la conversation reste un seul fil : un trait dit quel agent prend la suite, et « Plus ancien » remonte jusqu'au début.
+
+### Quel compte prendre
+
+Au lancement d'une tâche, et quand tu changes d'agent, une phrase au-dessus de la saisie peut te proposer un autre compte que celui que tu
+as choisi. Elle donne sa raison, et un bouton pour le prendre :
+
+- **son quota** : le compte choisi a utilisé 80 % ou plus d'une de ses limites, un autre en est à 60 % ou moins ;
+- **son coût** : ce genre de tâche (une réponse, un commit, une PR, d'après le départ que tu as choisi) coûte d'habitude nettement moins
+  ailleurs. Il faut quatre tâches finies de ce genre avec chacun des deux comptes.
+
+Elle dit aussi ce que l'autre compte sait faire. Sans raison ou sans assez de données, rien ne s'affiche. Ton compte par défaut ne change
+pas, et rien ne change sans toi. Un compte dont le quota ne se lit pas (Mistral, Gemini, un agent déclaré) n'est jamais proposé.
+
+**Quand un quota arrive au bout**, à 90 %, tu le sais avant l'arrêt. Discord te prévient une fois par limite, si un agent travaille avec ce
+compte. La carte de la tâche le dit, et sa saisie propose « Passer la main à… » : ce bouton choisit l'autre compte et prépare un message, tu
+relis et tu envoies. Un agent qui travaille encore doit d'abord finir son tour, ou être arrêté.
 
 ### La fiche de contexte
 
@@ -568,7 +586,8 @@ atboard livraison liste                # les livraisons notées
 
 Une relecture ne part jamais seule : elle se demande. Trois façons :
 
-- sur la page, onglet « Points » : « Relire avec », puis le relecteur ;
+- sur la page, onglet « Points » : « Relire avec », puis le relecteur. Celui qui est marqué « conseillé » n'est pas du fournisseur qui a écrit
+  le code, et il lui reste du quota ; tu peux en prendre un autre ;
 - `atboard relire <N° de PR> [--avec codex|<compte>]` ;
 - sur GitHub, l'étiquette `relire:<relecteur>` (à créer une fois à la main dans le dépôt).
 
@@ -582,6 +601,11 @@ important, mineur. Une relecture qui en suit une autre ne lit que ce qui a chang
 
 Dans l'onglet « Points », « Corriger » envoie les points choisis à l'agent ; « Citer » les joint à ton message. L'agent
 marque ce qu'il corrige (`atboard corrige <N°> R1 R2`) ; la page le montre en attendant la relecture suivante.
+
+**Ne faire vérifier que les corrections.** Quand des points sont dits corrigés, « Vérifier les corrections » les fait relire seuls, pas toute la
+PR : c'est plus court et prend moins de quota. Dans la liste de ce qui a été vérifié, ils passent de « Déclaré » à « Réussi » ; un point mal
+corrigé se rouvre, avec ce qui manque. Le reste de la PR n'est pas relu : la ligne « Relecture » reste « À refaire » si le code a changé.
+Depuis un terminal : `atboard relire <N°> --avec <relecteur> --corriges`.
 
 ### Les points ouverts
 

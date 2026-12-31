@@ -5,7 +5,9 @@ demi-heure. Une demande s'écrit dans `<n° de PR>.json` et n'en part qu'une foi
 suivant la reprend. `debuts`, l'heure de chaque départ, empêche alors de la jouer deux fois : la relecture gardée depuis est la sienne.
 
 Une étiquette que GitHub refuse de retirer se note dans `<n° de PR>.faites.json`, relecture faite : elle ne compte plus, sans quoi elle en
-serait une neuve à chaque tour. Le suivi retente son retrait (`nettoyer`). La page et la commande, elles, redemandent quand on veut."""
+serait une neuve à chaque tour. Le suivi retente son retrait (`nettoyer`). La page et la commande, elles, redemandent quand on veut.
+
+`corriges`, dans une demande : ne vérifier que les corrections de la dernière relecture (verification.py)."""
 
 import contextlib
 import datetime as dt
@@ -15,7 +17,7 @@ import subprocess
 import time
 
 from atboard.discord import annonces
-from atboard.relecture import passe, relecteurs
+from atboard.relecture import passe, relecteurs, verification
 from atboard.socle import commun, depot, reglages
 
 
@@ -144,7 +146,10 @@ def _partir(n, relecteur):
     coupée juste après ; COUPEE, elle l'a été trop de fois. Celle d'une étiquette s'écrit ici."""
     with _seul():
         demande = commun.lire_json(_fichier(n)) or _neuve(relecteur)
-        debuts, relue = demande.get("debuts") or [], commun.epoch(commun.lire_json(f"{reglages.RELECTURE}/{n}.json").get("date"))
+        faite = commun.lire_json(f"{reglages.RELECTURE}/{n}.json")
+        if demande.get("corriges"):
+            faite = (faite.get("verifications") or [{}])[-1]
+        debuts, relue = demande.get("debuts") or [], commun.epoch(faite.get("date"))
         if debuts and relue and relue >= debuts[-1]:
             return demande, FAITE
         if len(debuts) >= DEPARTS:
@@ -159,25 +164,25 @@ def relectures(prs):
     for pr, relecteur in a_faire(prs)[:1]:
         n = pr["number"]
         prise, vu = (_neuve(relecteur), None) if annonces.ESSAI else _partir(n, relecteur)
-        relecteur = prise["relecteur"]  # il a pu en choisir un autre à l'instant
+        relecteur, corriges = prise["relecteur"], bool(prise.get("corriges"))  # il a pu en choisir un autre à l'instant
         try:
             if relecteur not in reglages.RELECTEURS:
                 raise RuntimeError("ce compte n'est plus de l'installation : demande-la à un autre")
             if vu == COUPEE:
                 raise RuntimeError(f"interrompue {DEPARTS} fois avant sa fin (mémoire, durée ou redémarrage) : redemande-la")
             if vu != FAITE:
-                etape(n, "en_cours", relecteur=relecteur)
-                passe.relire(pr, relecteur)
+                etape(n, "en_cours", relecteur=relecteur, corriges=corriges)
+                (verification.verifier if corriges else passe.relire)(pr, relecteur)
             demande_traitee(pr, prise)
             etape(n)
         except relecteurs.QuotaEpuise as exc:
             _remplacer(n, prise, {k: v for k, v in prise.items() if k != "debuts"})  # pas une interruption : elle repartira comme neuve
-            etape(n, "attente", relecteur=relecteur, jusqu_a=int(exc.jusqu_a))
+            etape(n, "attente", relecteur=relecteur, corriges=corriges, jusqu_a=int(exc.jusqu_a))
             commun.ecrire_json(reglages.PAUSES, {**commun.lire_json(reglages.PAUSES), relecteur: exc.jusqu_a})
             annonces.dire("alertes", f"Relecture de la PR #{n} en attente : {exc} ; reprise seule vers {heure(exc.jusqu_a)} (heure de la machine).")
         except Exception as exc:  # une relecture ratée ne se retente pas en boucle : une alerte, demande retirée
             demande_traitee(pr, prise)
-            etape(n, "echec", relecteur=relecteur, erreur=str(exc)[:300])
+            etape(n, "echec", relecteur=relecteur, corriges=corriges, erreur=str(exc)[:300])
             annonces.dire("alertes", f"Relecture de la PR #{n} ({reglages.RELECTEURS.get(relecteur, relecteur)}) impossible : {str(exc)[:400]}")
 
 
@@ -208,14 +213,14 @@ def cmd_relecture_demandee(argv):
     return 0
 
 
-def _neuve(relecteur):
-    return {"relecteur": relecteur, "quand": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")}
+def _neuve(relecteur, corriges=False):
+    return {"relecteur": relecteur, "quand": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"), **({"corriges": True} if corriges else {})}
 
 
-def demander(n, relecteur):
-    """Note la demande, que le suivi prend à son prochain tour ; rend ce qu'on en dit à qui l'a faite."""
+def demander(n, relecteur, corriges=False):
+    """Note la demande, que le suivi prend à son prochain tour ; rend ce qu'on en dit à qui l'a faite. `corriges` : les seules corrections."""
     with _seul():
-        commun.ecrire_json(_fichier(n), _neuve(relecteur))
+        commun.ecrire_json(_fichier(n), _neuve(relecteur, corriges))
     pause = commun.lire_json(reglages.PAUSES).get(relecteur, 0)
     attente = f" (quota épuisé : reprise vers {heure(pause)}, heure de la machine)" if pause > time.time() else ""
-    return f"Relecture de la PR #{n} par {reglages.RELECTEURS[relecteur]} demandée{attente} : au prochain tour du suivi (3 min au plus)."
+    return f"{'Vérification des corrections' if corriges else 'Relecture'} de la PR #{n} par {reglages.RELECTEURS[relecteur]} demandée{attente} : au prochain tour du suivi (3 min au plus)."

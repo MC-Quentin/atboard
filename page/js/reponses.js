@@ -85,6 +85,9 @@ const DEPARTS = [
 const SANS_PR = 2; // « Simple commit », que ne propose pas un projet qui passe toujours par une PR
 export const sansDepart = (texte) => DEPARTS.reduce((t, [, phrase]) => t.replace(phrase, ''), texte || '').replace(/\n{3,}/g, '\n\n').trim(); // les mots du propriétaire
 
+const GENRES = ['', 'reponse', 'commit', 'pr']; // ce que rend une tâche partie ainsi (atboard/versions/quotas.py) ; un plan ne le dit pas encore
+export const genreDe = (texte) => GENRES[DEPARTS.findIndex(([, p]) => (texte || '').includes(p))] || '';
+
 export function avecDepart(texte) { // la phrase toujours à la fin : le titre et le nom de la tâche se tirent du début
   const [, phrase] = DEPARTS.find(([, p]) => (texte || '').includes(p)) || [];
   return phrase ? `${sansDepart(texte)}\n\n${phrase}` : (texte || '').trim();
