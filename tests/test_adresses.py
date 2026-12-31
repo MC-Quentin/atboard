@@ -17,7 +17,7 @@ from unittest import mock
 from atboard.socle import commun, reglages, voisins
 from installation import prerequis, rendre
 from installation.forme import Conf
-from tests import OUTIL, lire, test_installation
+from tests import OUTIL, test_installation
 from tests.test_reglages import APP, PROJET, RENDRE, lance
 from tests.test_voisins import ecrit
 

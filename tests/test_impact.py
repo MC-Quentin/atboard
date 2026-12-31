@@ -11,7 +11,7 @@ import time
 import unittest
 from unittest import mock
 
-from atboard.impact import calcul, graphe, imports, lieux, paquets, portee, projet, resoudre
+from atboard.impact import calcul, graphe, imports, lieux, paquets, portee, resoudre
 from atboard.memoire import arbre
 from atboard.socle import cache, commun, modules
 from tests import lire

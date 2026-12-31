@@ -6,7 +6,7 @@ import unittest
 
 from atboard.versions import acces
 from tests import NODE
-from tests.test_page_modules import PAGE, A, B, node
+from tests.test_page_modules import PAGE, B, node
 
 
 CODEX = {"nom": "ChatGPT", "sigle": "GPT", "connecteur": "chatgpt", "abonnement": "ChatGPT", "modeles": [], "defaut": {"modele": "", "effort": ""}, "capacite": 0, "pret": True}

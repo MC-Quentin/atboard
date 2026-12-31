@@ -17,7 +17,7 @@ import sys
 import time
 
 from atboard.machine import lourdes, termines
-from atboard.socle import commun, reglages
+from atboard.socle import commun
 
 PAS = 1.0  # s entre deux regards sur les places, pour celui qui cherche
 DEDANS = "ATBOARD_LOURD"  # posé pour la commande : ce qu'elle lance par `atboard lourd` a déjà sa place, et l'attendrait pour toujours

@@ -16,7 +16,6 @@ import glob
 import json
 import os
 import re
-import shutil
 import tomllib
 
 from atboard.socle import connecteurs

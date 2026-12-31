@@ -14,10 +14,10 @@ from unittest import mock
 
 from atboard.apercu import commande as voir
 from atboard.conversations import transcription
-from atboard.lab import accord, cibles, commande, demande, missions, recevoir, releves, routes, suite, visee
+from atboard.lab import accord, cibles, commande, demande, missions, releves, suite, visee
 from atboard.socle import depot, modules, reglages, systeme
 from atboard.taches import lancement
-from atboard.versions import apercus, service
+from atboard.versions import apercus
 from tests.test_lab import AvecLab
 from tests.test_lab_page import APPAREIL, PASSAGE, Service
 

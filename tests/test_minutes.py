@@ -13,7 +13,6 @@ from unittest import mock
 from atboard.ci import minutes
 from atboard.discord import annonces
 from atboard.pr import suivi
-from atboard.socle import reglages
 from tests.test_pr import regler
 
 MOIS = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m")
