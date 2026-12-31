@@ -10,6 +10,7 @@ const repondre = (url, opts) => {
   if (url.endsWith('/donnees')) return rendre(donnees);
   if (url.endsWith('/tests/reglages')) return rendre(reglages);
   if (url.includes('/tests/journal?')) { demandes.push(url.split('?')[1]); if (demandes.length > 1) Object.assign(journal, { texte: 'ligne <1>\nfin\n', passage: { ...journal.passage, etat: 'reussi', fin: 1768200300 } }); return rendre(journal); }
+  if (url.includes('/impact/resumes?')) return rendre({ resumes: { [b.pr.tete]: { directs: 2, indirects: 2, supposes: 1, tests: 3 } }, attend: [] });
   if (!opts || opts.method !== 'POST') return null;
   const route = url.split('/__versions/').pop(), corps = JSON.parse(opts.body);
   envois.push([route, corps]);
@@ -45,6 +46,7 @@ finir(async () => {
     Object.assign(b, { retard: 2 });
     Object.assign(b.pr, { risque: null, exige: { ...b.pr.exige, accord: true }, verifications: [projet.controle('ci', 'Tests, cette machine', 'reussi', 'ont réussi sur cette machine ; GitHub ne les a pas vérifiés')] });
   }
+  if (parcours === 'ensemble') Object.assign(b.pr, JSON.parse(process.argv[4])); // ce que le service dit vraiment de cette PR (test_ailleurs.py)
   const { window, $, clic } = await ouvrir(page, repondre, { donnees, installation: (I) => { I.risque_etiquete = parcours === 'fusion'; } });
   const dit = (el) => (el ? el.textContent.replace(/[\s\u00a0\u202f]+/g, ' ').trim() : null), tous = (s, el = window.document) => [...el.querySelectorAll(s)].map(dit);
   const carte = $(`.card[data-branch="tache/${B}"]`);
@@ -53,6 +55,16 @@ finir(async () => {
   const sorties = {
     fusion: async () => { const vu = surLaCarte(); await clic('[data-merge]'); return { ...vu, controles: tous('#sheet-body .checks li'), mots: tous('#sheet-body .msg'), geste: dit($('#m-go')) }; },
     casses: async () => surLaCarte(),
+    ensemble: async () => {
+      const touche = () => dit($('#sheet-body .touche')), controles = () => tous('#sheet-body .controle');
+      for (let i = 0; i < 400 && !/composant/.test(dit(carte) || ''); i++) await souffle(5);
+      const surCarte = dit($(`.card[data-branch="tache/${B}"] .touche`));
+      await clic(`.card[data-branch="tache/${B}"]`);
+      if (!$('#lieu-pr')) await clic('.seg [data-onglet="details"]');
+      const vu = { carte: surCarte, details: { controles: controles(), lieu: choix('#lieu-pr') } };
+      await clic('#sheet-root [data-merge]');
+      return { ...vu, fusion: { titre: dit($('#sheet-title')), controles: controles(), touche: touche(), geste: dit($('#m-go')) } };
+    },
     coupes: async () => { const vu = surLaCarte(); await clic('[data-tests="lancer"]'); return { ...vu, envois }; },
     refus: async () => ({ etapes: tous('.avance li', carte), dit: tous('.ask', carte), boutons: tous('.actions .btn', carte), bilan: tous('.bilan', carte), ...(await (async () => { await clic('[data-tests="lancer"][data-lieu="ici"]'); return { envois, dite: dit($('#toast')) }; })()) }),
     passage: async () => {

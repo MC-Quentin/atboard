@@ -3,7 +3,9 @@ son nom à lui.
 
     python3 -m unittest tests.test_ailleurs"""
 
+import json
 import os
+import subprocess
 import tempfile
 import time
 import unittest
@@ -12,8 +14,10 @@ from unittest import mock
 from atboard.ci import lieux, passages
 from atboard.contexte import constats
 from atboard.pr import annoncer, controles, regles
-from atboard.socle import commun, systeme
-from tests import aides
+from atboard.pr import tests as pr_tests
+from atboard.relecture import points
+from atboard.socle import commun, reglages, systeme
+from tests import NODE, OUTIL, aides
 from tests.test_pr import regler
 
 AUTRE = "b" * 40
@@ -163,6 +167,52 @@ class Dire(Ailleurs):
                                 ("tests pas passés", "Les tests n'ont pas tourné sur cette machine : une raison")])  # fmt: skip
         self.passe(passages.REUSSI)
         self.assertIn("tests de la PR #7 réussis hors de GitHub", constats.de(self.pr())[0]["dit"])
+
+
+@unittest.skipUnless(NODE, "node absent")
+class Ensemble(Ailleurs):
+    """Ce que le service dit d'une PR, montré par la page : le lieu des tests, ce que la PR touche et ses relectures, l'un à côté de l'autre."""
+
+    def setUp(self):
+        super().setUp()
+        regler(self, RELECTURE=f"{reglages.STATE}/relectures")
+        os.mkdir(reglages.RELECTURE)
+
+    def relue(self, statut):
+        """Relue sur une version d'avant ; depuis, ses seules corrections l'ont été sur celle-ci."""
+        remarque = {"id": "R1", "titre": "Cas vide", "gravite": "bloquant", "ou": "a.py:1", "texte": "t", "statut": statut}
+        commun.ecrire_json(f"{reglages.RELECTURE}/7.json", {"sha": AUTRE, "date": "2026-01-05T08:00:00Z", "relecteur": "codex", "remarques": [remarque],
+                                                             "verifications": [{"sha": aides.TETE, "points": ["R1"], "relecteur": "codex", "date": "2026-01-05T09:00:00Z"}]})  # fmt: skip
+
+    def jouer(self, pr):
+        dit = {"verifications": controles.de(pr), "relecture": points.review_of(pr), "tests": pr_tests.montrer(pr)}
+        fait = subprocess.run([NODE, "--no-warnings", f"{OUTIL}/tests/page_lieux.cjs", f"{OUTIL}/page", "ensemble", json.dumps(dit)], capture_output=True, text=True, timeout=60)
+        self.assertEqual(fait.returncode, 0, fait.stderr[-1500:])
+        return json.loads(fait.stdout)
+
+    def test_le_lieu_ce_qu_elle_touche_et_ses_relectures(self):
+        self.passe(passages.REUSSI)
+        self.relue("résolu")
+        vu = self.jouer(self.pr())
+        for ou in (vu["details"], vu["fusion"]):
+            lignes = ou["controles"]
+            self.assertRegex(lignes[0], rf"^{NOM}ont réussi sur cette machine, le .* ; commande : npm test ; GitHub ne les a pas vérifiésRéussi$")
+            self.assertEqual([x for x in lignes if x.startswith("CI")], [])
+            self.assertTrue(any("seules ses corrections ont été relues" in x and x.endswith("À refaire") for x in lignes), lignes)
+            self.assertTrue(any("le relecteur les a vérifiées sur cette version" in x and x.endswith("Réussi") for x in lignes), lignes)
+        self.assertRegex(vu["fusion"]["touche"], r"^Touche 4 composants")  # sous la liste, comme sur la carte
+        self.assertRegex(vu["carte"], r"^Touche 4 composants")
+        self.assertEqual(vu["details"]["lieu"][1], "[Cette machine]")
+        self.assertEqual((vu["fusion"]["titre"], vu["fusion"]["geste"]), ("Fusionner #43 dans main", "Fusionner"))
+
+    def test_une_correction_refusee_se_confirme_encore(self):
+        self.passe(passages.REUSSI)
+        self.relue("toujours ouvert")
+        self.assertIn("points bloquants", self.refus(self.pr()))
+        self.assertIsNone(regles.merge_refusal(self.pr(), aides.TETE, False, CODE, malgre=True))
+        vu = self.jouer(self.pr())["fusion"]
+        self.assertTrue(vu["controles"][0].startswith(NOM))
+        self.assertEqual(vu["geste"], "Fusionner malgré 1 point bloquant")
 
 
 if __name__ == "__main__":
