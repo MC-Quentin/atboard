@@ -18,8 +18,9 @@ from unittest import mock
 
 from atboard.discord import conso
 from atboard.jetons import journaux, prix, releve
+from atboard.relecture import conseil
 from atboard.socle import commun, depot, reglages
-from atboard.versions import cartes, historique
+from atboard.versions import historique
 from tests import DEPOT, NODE, OUTIL, lire
 
 OPUS, FABLE, HAIKU = "claude-opus-5-5", "claude-fable-5-2", "claude-haiku-5-5"
@@ -337,9 +338,9 @@ class Porteur(unittest.TestCase):
         tache = {"compte": "principal", "conversation": {"compte": "second"}}  # lancée sur l'un, continuée sur l'autre
         for nom, pr, t, attendu in (("tache/x", None, tache, "second"), ("tache/x", None, {"compte": "principal", "conversation": None}, "principal"), ("codex/libelles", None, None, "codex"),
                                     ("noms", {"author": {"login": "chatgpt-codex-connector"}}, None, "codex"), ("claude/x", {"author": None}, None, None)):  # fmt: skip
-            self.assertEqual(cartes.compte_de(nom, pr, t), attendu, nom)
+            self.assertEqual(conseil.compte_de(nom, pr, t), attendu, nom)
         with mock.patch.object(reglages, "CODEX_ACTIF", False):  # il ne sert pas ici : sa branche n'est à personne
-            self.assertIsNone(cartes.compte_de("codex/libelles", None, None))
+            self.assertIsNone(conseil.compte_de("codex/libelles", None, None))
 
 
 @unittest.skipUnless(NODE, "node absent")

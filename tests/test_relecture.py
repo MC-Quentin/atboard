@@ -280,7 +280,7 @@ class Demande(Projet):
         code, dit, lances = self.relire("#7")
         self.assertEqual((code, self.demande()), (0, DEFAUT))
         self.assertIn(f"Relecture de la PR #7 par {reglages.RELECTEURS[DEFAUT]} demandée", dit)
-        self.assertEqual(lances, [["systemctl", "start", "--no-block", f"{reglages.PREFIXE}-suivi-pr.service"]])  # sans attendre le minuteur
+        self.assertEqual([x for x in lances if x[0] != "gh"], [["systemctl", "start", "--no-block", f"{reglages.PREFIXE}-suivi-pr.service"]])  # sans attendre le minuteur
         self.relire("7", codex="/usr/bin/codex")
         self.assertEqual(self.demande(), "codex")
         self.relire("7", "--avec", AUTRE, codex="/usr/bin/codex")

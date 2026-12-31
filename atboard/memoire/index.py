@@ -21,7 +21,7 @@ OCTETS_TOUT = 12 << 20  # le texte gardé pour la recherche ; au-delà, les note
 LOT = 4 << 20
 CITES_MAX = 1500  # chemins introuvables cherchés dans l'histoire
 AVIS_MAX = 500
-NOTE, FICHIER, ABSENTE, ABSENT, DEHORS = "note", "fichier", "absente", "absent", "dehors"  # où mène un lien
+NOTE, FICHIER, DOSSIER, ABSENTE, ABSENT, DEHORS = "note", "fichier", "dossier", "absente", "absent", "dehors"  # où mène un lien
 RESULTATS = 60
 
 
@@ -38,6 +38,7 @@ class Index:
     def __init__(self, commit, choisis, avant=None):
         ordinaires, self.presents = arbre.fichiers(commit)
         self.commit, self.choisis = commit, choisis
+        self._dossiers = {posixpath.dirname(c) for c in self.presents}
         self.offerts = dossiers.offerts(f.chemin for f in ordinaires)
         self.deduits = dossiers.deduire(f.chemin for f in ordinaires)
         self.dossiers = self.deduits if choisis is None else choisis
@@ -93,7 +94,9 @@ class Index:
         for essai in (chemin, f"{chemin}.md"):
             if essai in self.notes:
                 return NOTE, essai
-        if chemin == "." or chemin in self.presents:
+        if chemin == "." or chemin in self._dossiers:
+            return DOSSIER, "" if chemin == "." else chemin
+        if chemin in self.presents:
             return FICHIER, chemin
         return ABSENTE if dossiers.est_note(chemin) else ABSENT, chemin
 

@@ -256,8 +256,9 @@ terminé (« done », « terminé », « livré »…), caduc (« caduc », « o
 `atboard/impact/` part des fichiers changés et remonte vers ceux qui les utilisent, de proche en proche, dans la version de la PR. Il ne fait que
 lire, et seulement git, comme la mémoire du projet : ni le disque, ni le réseau, ni rien d'exécuté.
 
-- **Un composant** est un paquet (le dossier d'un `package.json`, `pyproject.toml`, `Cargo.toml`, `go.mod`…), sinon un dossier de premier niveau.
-  Un manifeste à la racine ne découpe rien. Un module du projet peut les nommer autrement ([modules.md](modules.md)).
+- **Un composant** est un paquet (le dossier d'un `package.json`, `pyproject.toml`, `Cargo.toml`, `go.mod`…), sinon un dossier : là où
+  aucun paquet ne découpe, le premier étage où le code se partage entre plusieurs (`src/app/ventes`, `src/app/stock`), et le dossier de premier
+  niveau s'il ne se partage pas, s'il est de test, ou s'il en ferait plus de quarante. Un manifeste à la racine ne découpe rien. Un module du projet peut les nommer autrement ([modules.md](modules.md)).
 - **Lu** : un import de Python, JavaScript, TypeScript, Vue, Svelte ou Rust qui mène à un fichier du dépôt, `paths` d'un `tsconfig.json` et entrées
   d'un `package.json` compris. **Supposé** : un paquet dont l'entrée se construit, un nom trouvé à un seul endroit, un manifeste qui dit
   dépendre d'un autre paquet sans import lu. Un composant est « supposé » quand aucun chemin de liens lus n'y mène, et le détail dit pourquoi.

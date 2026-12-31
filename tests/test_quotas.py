@@ -12,6 +12,7 @@ import unittest
 from unittest import mock
 
 from atboard.moteurs import quotas
+from atboard.relecture import conseil
 from atboard.socle import commun, reglages, systeme
 from atboard.versions import cartes, gardees
 from atboard.versions import quotas as page
@@ -196,9 +197,9 @@ class Quotas(AvecQuotas):
                 "second": {"sessions": 1, "capacite": 2, "serveur": True, "conso": {"jour": 3}}, "codex": {"sessions": 0, "occupe": True, "conso": None}})  # fmt: skip
             with mock.patch.object(reglages, "CODEX_ACTIF", False):  # sans Codex : ni son carré, ni la branche qu'on lui prêterait
                 self.assertNotIn("codex", cartes.agents_info(procs, True)["comptes"])
-                self.assertIsNone(cartes.compte_de("codex/x", None, None))
-            self.assertEqual(cartes.compte_de("codex/x", None, None), "codex")
-            self.assertEqual(cartes.compte_de("tache/x", None, {"compte": "second", "conversation": {"compte": "principal"}}), "principal")
+                self.assertIsNone(conseil.compte_de("codex/x", None, None))
+            self.assertEqual(conseil.compte_de("codex/x", None, None), "codex")
+            self.assertEqual(conseil.compte_de("tache/x", None, {"compte": "second", "conversation": {"compte": "principal"}}), "principal")
 
     def test_relecture_codex_en_cours(self):
         for argv in (["node", "/x/bin/codex", "exec", "--json"], ["/x/codex/codex", "-c", "a=b", "exec"], ["codex", "exec"]):

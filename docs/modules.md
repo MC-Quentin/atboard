@@ -152,7 +152,7 @@ Ce qu'il faut savoir de chacun :
 
 #### Nommer ses composants, et dire les liens qu'aucun import ne montre
 
-Sans module, un composant est un paquet, sinon un dossier de premier niveau, et ses liens sont les imports lus. Le tien peut faire mieux :
+Sans module, un composant est un paquet, sinon un dossier (le premier étage où le code se partage entre plusieurs), et ses liens sont les imports lus. Le tien peut faire mieux :
 
 ```python
 def impact(commit, fichiers):

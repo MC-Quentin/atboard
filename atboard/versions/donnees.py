@@ -16,7 +16,7 @@ from atboard.jetons import releve
 from atboard.livraison import contenu, croiser, operations, registre
 from atboard.outil import nouveaute
 from atboard.pr import conflits, decider, github, regles, rendu
-from atboard.relecture import points
+from atboard.relecture import conseil, points
 from atboard.socle import commun, depot, modules, reglages, systeme
 from atboard.versions import cartes, gardees, historique, publication, quotas
 
@@ -170,10 +170,10 @@ def build_data():
             "avance": ahead, "retard": behind,
             "locale": bool(local), "poussee": bool(distant),
             "non_poussee": bool(a_pousser and pushed), "a_pousser": a_pousser, "a_decider": a_decider, "a_essayer": essai,
-            "pr": summary, "tache": wts.get(name), "compte": cartes.compte_de(name, pr, wts.get(name)),
+            "pr": summary, "tache": wts.get(name), "compte": conseil.compte_de(name, pr, wts.get(name)),
         }  # fmt: skip
         if summary and summary["etat"] == "OPEN":
-            summary["relecteur_conseille"] = cartes.relecteur_conseille(name, pr, wts.get(name), item["compte"])
+            summary["relecteur_conseille"] = conseil.de_la_pr(name, pr, wts.get(name))
         modules.appeler("carte", item, name, wts.get(name))
         branches.append(item)
         if ahead > 0 and kind in ("active", "dormante", "livraison", "fermee"):

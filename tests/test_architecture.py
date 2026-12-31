@@ -26,7 +26,7 @@ DEPEND = {
     "apercu": {"pr"},
     "captures": set(),
     "discord": {"jetons", "moteurs"},
-    "relecture": {"discord", "moteurs"},
+    "relecture": {"discord", "jetons", "moteurs"},
     "seuils": {"conversations", "discord", "jetons", "moteurs"},
     "pr": {"captures", "conversations", "discord", "relecture", "seuils"},
     "taches": {"apercu", "captures", "chantiers", "contexte", "conversations", "discord", "memoire", "moteurs", "pr", "seuils"},

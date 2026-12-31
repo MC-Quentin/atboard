@@ -289,11 +289,11 @@ function partir(branche, tete = '') {
   lus.clear();
 }
 
-// Depuis le détail d'une PR (impact.js) : ce fichier, à cette version ; « Retour » y ramène par `avant`.
-export function ouvrirFichier({ branche, tete, chemin, avant }) {
+// Depuis le détail d'une PR (impact.js) ou une note (memoire.js) : ce fichier, ou ce dossier, à cette version ; « Retour » y ramène par `avant`.
+export function ouvrirFichier({ branche, tete, chemin, dossier, avant }) {
   partir(branche, tete);
   pile = [{ montrer: avant, dehors: true }];
-  return fichier(chemin);
+  return dossier ? aller(() => montrerDossier(chemin)) : fichier(chemin);
 }
 
 const GESTES = {

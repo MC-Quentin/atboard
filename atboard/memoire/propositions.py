@@ -12,7 +12,7 @@ import subprocess
 import tempfile
 
 from atboard.memoire import arbre, dossiers, ecrire, etat, notes
-from atboard.memoire.index import DEHORS, FICHIER, NOTE, OCTETS_NOTE
+from atboard.memoire.index import DEHORS, DOSSIER, FICHIER, NOTE, OCTETS_NOTE
 from atboard.socle import cache, commun, depot, reglages
 
 AJOUTE, CHANGE, RETIRE = "ajoute", "change", "retire"
@@ -88,7 +88,7 @@ def arrivees(index):
 
 def _lien(genre, vers):
     """Un lien dont la cible n'est pas sur la branche principale ne se dit pas absent : cette tâche l'ajoute peut-être."""
-    return {"genre": genre, "chemin": vers} if genre in (NOTE, FICHIER, DEHORS) else {"genre": FICHIER, "chemin": ""}
+    return {"genre": genre, "chemin": vers} if genre in (NOTE, FICHIER, DOSSIER, DEHORS) else {"genre": FICHIER, "chemin": ""}
 
 
 def montrer(index, chemin, avant, apres):

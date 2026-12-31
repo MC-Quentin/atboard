@@ -1,13 +1,11 @@
 """Ce que montre la carte d'une branche : sa PR, sa tâche, sa conversation ; et l'occupation des comptes."""
 
-import time
-
 from atboard import conversations
 from atboard.captures import images
 from atboard.contexte import constats
 from atboard.jetons import releve
 from atboard.pr import decider, regles, validation
-from atboard.relecture import conseil, points
+from atboard.relecture import points
 from atboard.seuils import regle
 from atboard.socle import commun, connecteurs, depot, reglages, systeme
 from atboard.socle import comptes as socle_comptes
@@ -91,21 +89,6 @@ def tenir_corrections(summary, task):
     autre = conversations.autre_demande(path) if path else 0
     for r in remarques:
         r["en_cours"] = bool(path and r["en_cours"] and r["en_cours"] > autre)
-
-
-def compte_de(name, pr, task):
-    """Le compte qui porte une branche : celui de la conversation en cours, à défaut celui du lancement ; sans worktree ici, Codex
-    s'il l'a poussée (sa branche commence par « codex/ », ou sa PR est de son application) et s'il sert ici ; None si on ne sait pas."""
-    if task:
-        return (task.get("conversation") or {}).get("compte") or task.get("compte")
-    author = ((pr or {}).get("author") or {}).get("login") or ""
-    return "codex" if reglages.CODEX_ACTIF and (name.startswith("codex/") or "codex" in author.lower()) else None
-
-
-def relecteur_conseille(name, pr, task, compte):
-    """À qui confier de préférence la relecture de cette PR : ceux qui y ont travaillé sont ceux de sa tâche, finie ou non (relecture/conseil.py)."""
-    vues = task.get("jetons") if task else releve.de_pr(releve.lire(), name, time.time())
-    return conseil.conseiller([compte, *(x["compte"] for x in (vues or {}).get("lignes") or [])], quotas.quotas())
 
 
 def worktree_info(procs):

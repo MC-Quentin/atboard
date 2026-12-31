@@ -131,11 +131,13 @@ class Vue(unittest.TestCase):
     def test_une_note_ses_liens_et_le_retour(self):
         vu = self.voir("note")
         self.assertEqual(vu["titre"], "Le moteur <img src=x>")
-        self.assertEqual(vu["liens"], [["le carburant", "docs/carburant.md", "#"], ["la pompe", None, "https://github.com/exemple/depot/blob/" + "f" * 40 + "/outils/pompe.py"], ["un site", None, "https://example.org/x"]])
+        self.assertEqual(vu["liens"], [["le carburant", "docs/carburant.md", "#"], ["la pompe", "outils/pompe.py", "#"], ["les outils", "outils", "#"], ["un site", None, "https://example.org/x"]])
         self.assertEqual(vu["absents"], ["absente"])
         self.assertIn("La PR #42 y est dite en brouillon ; GitHub la donne fusionnée", vu["doute"])
         self.assertEqual((vu["citee"], vu["histoire"], vu["images"], vu["scripts"]), (["Plan"], 1, 0, 0))
         self.assertEqual(vu["suite"], ["Le carburant", "Le moteur <img src=x>", "Mémoire"])  # un lien, puis « Retour » deux fois
+        tete = "tete=" + "f" * 40
+        self.assertEqual(vu["explore"], [["pompe.py", f"explorateur/fichier?{tete}&chemin=outils%2Fpompe.py"], ["Explorateur", f"explorateur/dossier?{tete}&chemin=outils"], "Le moteur <img src=x>"])
 
     def test_a_verifier_ne_dit_jamais_faux(self):
         vu = self.voir("verifier")

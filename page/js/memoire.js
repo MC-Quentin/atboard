@@ -4,6 +4,7 @@
 import { $, busy, esc, fail, num, toast } from './base.js';
 import { branchByName, proprio } from './branches.js';
 import { D } from './etat.js';
+import { ouvrirFichier } from './explorateur.js';
 import { openSheet } from './fiche.js';
 import { ICON } from './icones.js';
 import { md } from './markdown.js';
@@ -191,14 +192,15 @@ function accueil() {
 
 // ── Une note ──────────────────────────────────────────────────────────────────
 
-// Un lien d'une note : vers une autre note, un fichier du dépôt (sur GitHub), un site. Ce qui n'a pas été résolu reste du texte.
+// Un lien d'une note : vers une autre note, un fichier ou un dossier du dépôt (dans l'explorateur, à la version que la note cite), un site. Ce qui n'a
+// pas été résolu reste du texte.
 export const relierPar = (liens, commit) => (cible, libelle) => {
   if (/^https?:\/\//i.test(cible)) return dehors(cible, libelle);
   const x = Object.hasOwn(liens, cible) ? liens[cible] : null;
   if (!x) return '';
   if (x.genre === 'note') return versNote(x.chemin, libelle);
-  const lien = x.chemin && github(x.chemin, commit);
-  if (x.genre === 'fichier') return lien ? dehors(lien, libelle) : `<span>${libelle}</span>`;
+  if (x.genre === 'fichier' && !x.chemin) return `<span>${libelle}</span>`; // la tâche qui propose cette note l'ajoute peut-être
+  if (['fichier', 'dossier'].includes(x.genre)) return `<a href="#" data-memoire="explorer" data-genre="${x.genre}" data-chemin="${esc(x.chemin)}" data-commit="${esc(commit)}">${libelle}</a>`;
   return x.genre === 'dehors' ? '' : `<span class="mem-absent" title="À vérifier : absent de ${esc(BRANCHE)}">${libelle}</span>`;
 };
 export const TROP = '<p class="note">Cette note est trop longue pour s\'ouvrir ici.</p>';
@@ -292,6 +294,7 @@ const GESTES = {
   onglet: (el) => { onglet = el.dataset.ongletMemoire; dessiner(); $('#sheet-body').scrollTop = 0; $('#sheet-tabs [aria-pressed="true"]')?.focus(); },
   filtre: (el) => { filtre = el.dataset.etat; dessiner(); $(`[data-memoire="filtre"][data-etat="${filtre}"]`)?.focus({ preventScroll: true }); },
   ouvrir: (el) => { const { chemin } = el.dataset; return aller(() => montrerNote(chemin)); },
+  explorer: ({ dataset: { chemin, commit, genre } }) => aller(() => ouvrirFichier({ branche: '', tete: commit, chemin, dossier: genre === 'dossier', avant: retour })),
   garder: garderDossiers, rendre: (btn) => envoyerDossiers(btn, null),
   regler: () => ouvrirReglages('projets')
 };
