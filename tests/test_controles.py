@@ -177,8 +177,8 @@ class CeQuiSeDit(DUneLivraison):
 
     def test_reussie_echouee_ou_revenue_en_arriere(self):
         self.assertEqual(self.annoncer(etats.REUSSIE, version="1.5"), [("livraison", "✅ Livraison réussie : site 1.5 (#7) ; réserves : aucun contrôle noté, pas relue, pas essayée, aucun accord noté")])
-        self.assertEqual(self.annoncer(etats.ECHOUEE, "disque plein", intacte=True), [("livraison", "⚠ Livraison échouée : site, disque plein ; la production n'a pas bougé")])
-        self.assertEqual(self.annoncer(etats.RETOUR), [("livraison", "⚠ Livraison revenue en arrière : site")])
+        self.assertEqual(self.annoncer(etats.ECHOUEE, "disque plein", intacte=True), [("echec", "⚠ Livraison échouée : site, disque plein ; la production n'a pas bougé")])
+        self.assertEqual(self.annoncer(etats.RETOUR), [("echec", "⚠ Livraison revenue en arrière : site")])
         for rien in (self.annoncer(etats.EN_COURS), self.annoncer(etats.REUSSIE, noms=()), self.annoncer(etats.REUSSIE, age=2 * 86400)):
             self.assertEqual(rien, [])
 

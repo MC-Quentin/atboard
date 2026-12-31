@@ -16,7 +16,7 @@ from atboard.discord import api
 from atboard.socle import commun, modules, reglages
 
 FILE, DERNIER = "point.jsonl", "point.json"  # ce qui attend le prochain point, une ligne par événement ; quand le dernier est parti
-SORTES = {"question": "Seuils d'alerte passés", "fusion": "PR fusionnées ou fermées", "relecture": "Relectures rendues", "livraison": "Livraisons", "tache": "Tâches lancées ou reprises", "pr": "PR ouvertes ou prêtes", "ci": "CI"}
+SORTES = {"question": "Seuils d'alerte passés", "fusion": "PR fusionnées ou fermées", "relecture": "Relectures rendues", "livraison": "Livraisons", "echec": "Livraisons manquées", "tache": "Tâches lancées ou reprises", "pr": "PR ouvertes ou prêtes", "ci": "CI"}
 PAR_SORTE, PAR_MODULE, DES_MODULES, MOTS = 12, 10, 20, 300  # lignes d'une sorte ; d'une fonction ; de toutes ; caractères d'une ligne
 OCTETS = 256 * 1024  # la file ne grandit pas sans fin si aucun point ne part
 JOUR = 86400

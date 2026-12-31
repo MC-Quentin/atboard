@@ -1,5 +1,5 @@
 """Ce que Discord dit d'une livraison, à partir de ce que le registre vient de noter et de rien d'autre : prête, réussie, échouée, revenue en
-arrière, chacune au niveau du genre « livraison » (discord/niveaux.py).
+arrière. Une réussite est du genre « livraison », le reste du genre « echec », qui sonne (discord/niveaux.py).
 
 Prête, elle attend l'accord : c'est une question, posée avec les autres (pr/questions.py), qui se rappelle et s'efface une fois répondue ;
 d'ici ne vient que ce qui lui manque (`reserves`). L'accord, lui, se donne toujours dans la page."""
@@ -42,4 +42,4 @@ def dire(op, etat, noms, message, age=0):
     else:
         intacte = " ; la production n'a pas bougé" if etat == ECHOUEE and all(op["composants"][n].get("intacte") for n in noms) else ""
         texte = f"⚠ Livraison {'échouée' if etat == ECHOUEE else 'revenue en arrière'} : {', '.join(noms)}{f', {message}' if message else ''}{intacte}"
-    niveaux.signaler("livraison", texte, detache=True)  # sans agent pour le dire, personne d'autre ne préviendrait
+    niveaux.signaler("livraison" if etat == REUSSIE else "echec", texte, detache=True)  # sans agent pour le dire, personne d'autre ne préviendrait
