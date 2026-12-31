@@ -5,7 +5,7 @@
 import json
 import time
 
-from atboard.lab import accord, cibles, missions, releves, suite, visee
+from atboard.lab import accord, cibles, missions, profils, releves, suite, visee
 from atboard.socle import commun, reglages
 
 FAIT, PROPRIETAIRE, MOINS_BIEN, INCOMPARABLES = 0, 3, 5, 6
@@ -100,18 +100,47 @@ def _attend(a, demandes, cible):
 
 def _exiger(d):
     if d["etat"] != missions.FINIE:
-        raise RuntimeError(f"pas de relevé : {d['erreur']}")
+        raise RuntimeError(f"pas de {'profil' if d.get('profil') else 'relevé'} : {d['erreur']}")
 
 
-def mesurer(a, cible, scenario, protocole):
-    """Le relevé d'un scénario ; None s'il faut le propriétaire : la réponse est alors déjà écrite."""
-    d = missions.demander(cible, [{"scenario": scenario.nom, "protocole": protocole}], vise=_visee(a), note=a.etiquette)
+def mesurer(a, cible, scenario, protocole, profil=False):
+    """Le relevé d'un scénario, ou son profil ; None s'il faut le propriétaire : la réponse est alors déjà écrite."""
+    d = missions.demander(cible, [{"scenario": scenario.nom, "protocole": protocole}], vise=_visee(a), note=a.etiquette, profil=profil)
     [d] = _suivre(a, [d], cible, time.monotonic() + a.attendre)
     if d["etat"] in missions.ACTIFS:
         _attend(a, [d], cible)
         return None
     _exiger(d)
-    return releves.trouver(d["releves"][-1])
+    return profils.trouver(d["profils"][-1]) if profil else releves.trouver(d["releves"][-1])
+
+
+def confronter(a, cible, scenario, protocole):
+    """(profil de main, profil de la tâche) du même appareil ; None s'il faut le propriétaire. Ce qui est déjà profilé se reprend."""
+    vise = _visee(a)
+    if not vise or vise["vue"] == visee.MAIN:
+        raise RuntimeError("rien à comparer : --comparer se lance depuis le worktree d'une tâche qui a au moins un commit à elle, sans --main")
+    versions, fin, etapes = [visee.de_main(visee.tache_ici()), vise], time.monotonic() + a.attendre, [{"scenario": scenario.nom, "protocole": protocole}]
+    while True:
+        deja = [_profils_de(cible, scenario, protocole, v) for v in versions]
+        if tous := sorted([*deja[0], *deja[1]], key=lambda p: p["id"]):  # l'appareil du dernier : c'est celui que le propriétaire a en main
+            ici = [next((p for p in d if p["cle"] == tous[-1]["cle"]), None) for d in deja]
+            if all(ici):
+                return tuple(profils.trouver(p["id"]) for p in ici)
+            manque = [v for v, p in zip(versions, ici, strict=True) if not p]
+        else:
+            manque = versions
+        demandes = [missions.demander(cible, etapes, vise=v, note=a.etiquette, avec=tous[-1]["nom"] or "" if tous else "", profil=True) for v in manque]
+        finies = [d for d in _suivre(a, demandes, cible, fin) if d["etat"] not in missions.ACTIFS]
+        if not finies:
+            _attend(a, demandes, cible)
+            return None
+        for d in finies:
+            _exiger(d)
+
+
+def _profils_de(cible, scenario, protocole, vise):
+    commit = vise["commit"] or releves.commit_de(reglages.MAIN)["commit"]
+    return [p for p in profils.liste(cible.nom, scenario.nom) if commit and p["version"]["commit"] == commit and p["protocole"] == protocole and p["origine"] == "mesure" and time.time() - p["t"] < suite.RECENT]
 
 
 def _rendre(a, donnees, lignes):

@@ -12,6 +12,7 @@
 
   const ICI = '/__vue/lab/', CLE = 'atboard-lab', APPAREIL = 'atboard-lab-appareil';
   const REFAITS_MAX = 3, IMAGE_LONGUE = 50, FENETRE_CLS = 5000, SILENCE_CLS = 1000, AJOUTEES_MAX = 20, VALEURS_MAX = 5000;
+  const MARQUES_MAX = 600_000, POSTES_MAX = 200; // pendant un profil : trois cases par début ou fin ; les postes de mémoire que l'app déclare
   const RYTHME = 5000, REBOURS = 5, JOUEUR = 10_000; // entre deux demandes d'un appareil prêt ; avant de commencer seul ; ce qu'on laisse à l'app pour donner son scénario
   // Pris avant que l'app ne les remplace.
   const heure = () => performance.now(), demander = fetch.bind(window), image = requestAnimationFrame.bind(window), plusTard = setTimeout.bind(window);
@@ -19,6 +20,8 @@
   const joues = new Map(); // les scénarios que joue l'app
   let passage = null; // celui en cours : tout ce qui se compte y va
   let mesure = null; // la mesure en cours : son jeton, ses passages finis
+  const memoires = new Map(); // les postes de mémoire que l'app déclare
+  let profileur = null; // profileur.js, chargé au premier profil : sans lui, la sonde ne sait que noter des heures
 
   // ── Ce que l'app voit ─────────────────────────────────────────────────────────────────────────
 
@@ -27,7 +30,24 @@
     return f(t);
   } : f);
 
+  // Hors d'un profil, nommer ne coûte qu'une question. Pendant, une heure s'écrit ; l'arbre se fait après le passage.
+  const plein = () => { passage.perdues++; passage.coupe ??= heure(); };
+  const debut = (nom, famille = '') => { const m = passage?.marques; if (m) m.length < MARQUES_MAX ? m.push(nom, famille, heure()) : plein(); };
+  const fin = (nom = null) => { const m = passage?.marques; if (m) m.length < MARQUES_MAX ? m.push(null, nom, heure()) : plein(); };
+
   globalThis.atboardLab = Object.freeze({
+    get profil() { return !!passage?.marques; },
+    debut, fin,
+    suivre(nom, f, famille = '') { debut(nom, famille); try { return f(); } finally { fin(nom); } },
+    intervalles({piste = 'fil', noms, familles = [], origine = 0, lot}) {
+      if (!passage?.lots) return;
+      if ((passage.recus += lot.length) > MARQUES_MAX) { passage.perdues++; return; }
+      passage.lots.push({piste: String(piste), noms: [...noms], familles: [...familles], origine, lot: Float64Array.from(lot)});
+    },
+    memoire(nom, octets, famille = '') {
+      if (octets === null) memoires.delete(nom);
+      else if (memoires.has(nom) || memoires.size < POSTES_MAX) memoires.set(String(nom), {octets, famille});
+    },
     mesure(nom, valeur, {unite = '', sens = ''} = {}) {
       if (!passage || !Number.isFinite(valeur)) return;
       const deja = passage.ajoutees.get(nom);
@@ -56,7 +76,7 @@
     clearTimeout(tour);
     let pret = null;
     try {
-      const r = await demander(`${ICI}mission?suite=1&page=${encodeURIComponent(location.pathname)}`, {credentials: 'same-origin', cache: 'no-store'});
+      const r = await demander(`${ICI}mission?suite=1&profil=1&page=${encodeURIComponent(location.pathname)}`, {credentials: 'same-origin', cache: 'no-store'});
       const dit = r.ok ? await r.json() : {};
       if (mesure) return;
       pret = dit.pret ?? null;
@@ -200,6 +220,7 @@
 
   // Ouvre un passage. `depuis` : l'heure d'où il compte (0 : le début de la navigation, pour un chargement).
   function ouvrir({sansGestes, chargement}) {
+    const profil = mesure?.mission.profil;
     const p = passage = {depuis: chargement ? 0 : heure(), images: 0, derniere: -1, intervalles: [], cout: 0, ajoutees: new Map(), entrees: {}, gestes: 0, pression: [], fermetures: [], gache: ''};
     const suivre = (type, options = {}) => {
       if (!connues.includes(type)) return;
@@ -207,10 +228,13 @@
       try { o.observe({type, buffered: chargement, ...options}); } catch { delete p.entrees[type]; return; }
       p.fermetures.push(() => { liste.push(...o.takeRecords()); o.disconnect(); });
     };
-    suivre('longtask'); suivre('layout-shift'); suivre('resource');
-    if (chargement) suivre('largest-contentful-paint');
-    else suivre('event', {durationThreshold: 16});
-    if (!sansGestes) {
+    if (profil) { Object.assign(p, {marques: [], lots: [], recus: 0, perdues: 0}); suivre('measure'); }
+    else {
+      suivre('longtask'); suivre('layout-shift'); suivre('resource');
+      if (chargement) suivre('largest-contentful-paint');
+      else suivre('event', {durationThreshold: 16});
+    }
+    if (!sansGestes && !profil) {
       let avant = null;
       const tour = compte(t => {
         if (passage !== p) return;
@@ -295,6 +319,7 @@
   function fermer(p, chargement) {
     const debut = heure(), duree = debut - p.depuis;
     for (const f of p.fermetures) f();
+    p.fin = debut;
     passage = null;
     if (p.gache) throw new Refaire(p.gache);
     const m = {images_app: p.images * 1000 / duree}, absents = {}, minute = 60_000 / duree;
@@ -324,6 +349,20 @@
     const ajoutees = {};
     for (const [nom, {unite, sens, valeurs}] of p.ajoutees) ajoutees[nom] = {unite, sens, valeur: mediane(valeurs)};
     return {mesures: m, absents, muettes, ajoutees, cout: 100 * (p.cout + heure() - debut) / duree};
+  }
+
+  async function charger() {
+    try { profileur ??= await import(`${ICI}profileur.js`); } catch { throw new Fin('profileur'); }
+  }
+  // Le même passage, ou l'arbre de ce qui s'y est nommé.
+  async function clore(p, chargement) {
+    if (!p.marques) return fermer(p, chargement);
+    try { fermer(p, chargement); } catch (e) { profileur.abandonner(p); throw e; }
+    return profileur.fermer(p, {memoires, noter, passages: etape().protocole.passages});
+  }
+  function noter(n) { // ce que coûte de noter, sur cet appareil : un passage pour rire
+    passage = {marques: []};
+    try { while (n--) debut('x', ''); } finally { passage = null; }
   }
 
   // ── Mener la mesure ───────────────────────────────────────────────────────────────────────────
@@ -380,6 +419,7 @@
     if (mesure) return;
     mesure = {mission: {...mission, etapes: mission.etapes ?? [mission]}};
     await mener(async () => {
+      if (mission.profil) await charger();
       entamer(0, (await poster('prendre', {id: mission.id})).jeton);
       return ouvrirEtape();
     });
@@ -416,8 +456,9 @@
       enCours();
       await tenter(() => jouer(duree, async () => {
         const p = ouvrir({sansGestes: sans_gestes, chargement: false});
+        if (p.marques) { await charger(); profileur.ouvrir(p); }
         await attendre(duree * 1000, p);
-        return fermer(p, false);
+        return clore(p, false);
       }));
     }
     return rendre();
@@ -428,12 +469,13 @@
     mesure = garde;
     await mener(async () => {
       const {recharge, protocole: {duree, passages}} = etape(), p = recharge ? ouvrir({sansGestes: true, chargement: true}) : null;
+      if (p?.marques) { await charger(); profileur.ouvrir(p); }
       if (document.readyState !== 'complete') await new Promise(f => { addEventListener('load', f, {once: true}); });
       if (!recharge) return derouler();
       await attendre(1000, p);
       enCours(); // seulement maintenant : affiché plus tôt, il compterait dans ce que la page affiche
-      if (mesure.chauffee) await tenter(async () => { await attendre(duree * 1000 - heure(), p); return fermer(p, true); });
-      else { mesure.chauffee = true; for (const f of p.fermetures) f(); passage = null; } // le premier chargement remplit le cache
+      if (mesure.chauffee) await tenter(async () => { await attendre(duree * 1000 - heure(), p); return clore(p, true); });
+      else { mesure.chauffee = true; for (const f of p.fermetures) f(); if (p.marques) profileur.abandonner(p); passage = null; } // le premier chargement remplit le cache
       return mesure.passages.length < passages ? recharger() : rendre();
     });
   }
@@ -459,7 +501,7 @@
   }
 
   const RATEE = {arriere_plan: "L'app a quitté l'écran à chaque essai.", geste: "L'écran a été touché à chaque essai.", scenario: "Le scénario de l'app a échoué.", sans_joueur: "Cette version de l'app ne joue pas ce scénario.",
-    erreur: 'La sonde a rencontré une erreur.'};
+    profileur: 'La sonde n\'a pas pu charger de quoi profiler.', erreur: 'La sonde a rencontré une erreur.'};
 
   // Fait cela, puis tout ce qui suit : une étape qui n'a pas pu se mesurer n'arrête pas les autres.
   async function enchainer(faire) {
@@ -468,6 +510,7 @@
         const raison = e instanceof Fin ? e.message : 'erreur';
         if (raison === 'erreur') console.error(e);
         for (const f of passage?.fermetures ?? []) f();
+        if (passage?.marques && profileur) profileur.abandonner(passage);
         passage = null;
         const {suivant} = raison && mesure.jeton ? await poster('renoncer', {jeton: mesure.jeton, raison}).catch(() => ({})) : {};
         if (!suivant) return raison;
@@ -520,7 +563,12 @@
   }
 
   async function rendre() {
-    const {jeton, passages, refaits} = mesure, ajoutees = {};
+    const {jeton, passages, refaits, mission: {profil}} = mesure, ajoutees = {};
+    if (profil) {
+      const {suivant} = await poster('profil', {jeton, conditions: conditions(), passages, refaits});
+      mesure.rendue = true;
+      return poursuite(suivant);
+    }
     passages.forEach((p, k) => {
       for (const [nom, {unite, sens, valeur}] of Object.entries(p.ajoutees)) (ajoutees[nom] ??= {unite, sens, valeurs: passages.map(() => null)}).valeurs[k] = valeur;
     });

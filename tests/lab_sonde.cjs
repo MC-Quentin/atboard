@@ -1,82 +1,13 @@
 // La sonde du Lab (atboard/lab/sonde.js) dans un navigateur de papier : ce qu'elle demande, ce qu'elle rend, quand elle s'arrête.
-// node tests/lab_sonde.cjs   (lancé par tests/test_lab_page.py). Un vrai navigateur s'essaie à la main.
+// node tests/lab_sonde.cjs   (lancé par tests/test_lab_page.py)
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
-const vm = require('node:vm');
-
-let CODE = fs.readFileSync(path.join(__dirname, '../atboard/lab/sonde.js'), 'utf8');
-for (const [vrai, court] of [['RYTHME = 5000', 'RYTHME = 120'], ['REBOURS = 5,', 'REBOURS = 0.15,'], ['JOUEUR = 10_000', 'JOUEUR = 300']]) { // ses attentes, en plus court
-  assert.ok(CODE.includes(vrai), vrai);
-  CODE = CODE.replace(vrai, court);
-}
-const dormir = ms => new Promise(f => { setTimeout(f, ms); });
-const MISSION = {id: 'm1', cible: "L'app", scenario: 'repos', titre: 'Au repos', consigne: "N'y touche pas.", sans_gestes: true, recharge: false, protocole: {chauffe: 0, duree: 0.1, passages: 2}};
-
-class Noeud {
-  constructor() { this.enfants = []; this.ecoute = {}; this.textContent = ''; }
-  setAttribute() {}
-  append(...l) { for (const x of l) { x.parent = this; this.enfants.push(x); } }
-  remove() { this.parent.enfants = this.parent.enfants.filter(x => x !== this); }
-  attachShadow() { return this.ombre = new Noeud(); }
-  addEventListener(type, f) { this.ecoute[type] = f; }
-  tout() { return [this, ...this.enfants.flatMap(x => x.tout()), ...(this.ombre?.tout() ?? [])]; }
-}
-
-// Un onglet. `mission` : ce qui attend ; `garde` : ce que l'onglet a retenu d'une page à l'autre ; `refus` : l'adresse à laquelle le service dit 409.
-// `pret`, `ailleurs` : ce que le service dit de cet appareil et des autres versions ; `suivants` : les jetons des étapes suivantes d'une suite.
-function onglet({pret = null, ailleurs = null, suivants = [], mission = null, garde = new Map(), refus = '', types = ['longtask', 'layout-shift', 'resource', 'event', 'largest-contentful-paint'], ressources = [], recherche = '?jeton=SECRET', visible = true} = {}) {
-  const envois = [], ecoutes = {}, racine = new Noeud(), observateurs = [];
-  const ecouter = (type, f) => { (ecoutes[type] ??= new Set()).add(f); }, taire = (type, f) => ecoutes[type]?.delete(f);
-  const page = {envois, racine, garde, recharges: 0, allees: []};
-  class PerformanceObserver {
-    static supportedEntryTypes = types;
-    constructor(f) { this.f = f; }
-    observe({type, buffered}) { this.type = type; observateurs.push(this); if (buffered) this.donner(ressources.filter(e => e.entryType === type)); }
-    donner(l) { if (l.length) this.f({getEntries: () => l}); }
-    takeRecords() { return []; }
-    disconnect() { observateurs.splice(observateurs.indexOf(this), 1); }
-  }
-  const memoire = m => ({getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), removeItem: k => m.delete(k)});
-  const document = {visibilityState: visible ? 'visible' : 'hidden', readyState: 'complete', title: 'SECRET', documentElement: racine, addEventListener: ecouter, removeEventListener: taire, getAnimations: () => [],
-    createElement: () => new Noeud(), getElementsByTagName: () => ({length: 42})};
-  const contexte = {
-    document, console: {error() {}}, URL, AbortController, setTimeout, clearTimeout, PerformanceObserver, innerWidth: 390, innerHeight: 844, devicePixelRatio: 3,
-    PerformanceEventTiming: class { get interactionId() { return 0; } },
-    performance: {now: () => performance.now(), getEntriesByType: t => ressources.filter(e => e.entryType === t), getEntriesByName: n => ressources.filter(e => e.name === n), setResourceTimingBufferSize() {}},
-    navigator: {userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.2 Mobile/15E148 Safari/604.1', maxTouchPoints: 5},
-    location: {pathname: '/clients/42', href: `https://dev.example.org:8443/clients/42${recherche}`, origin: 'https://dev.example.org:8443', reload() { page.recharges++; }, assign(x) { page.allees.push(x); }},
-    localStorage: memoire(new Map()), sessionStorage: memoire(garde), crypto: require('node:crypto').webcrypto,
-    requestAnimationFrame: f => setTimeout(() => f(performance.now()), 4), addEventListener: ecouter, removeEventListener: taire,
-    async fetch(adresse, {method = 'GET', body} = {}) {
-      const quoi = adresse.replace('/__vue/lab/', ''), corps = body && JSON.parse(body);
-      envois.push({quoi, method, corps});
-      if (quoi === refus) return {ok: false, status: 409};
-      return {ok: true, status: 200, json: async () => quoi.startsWith('mission') ? {mission: page.finie ? null : mission, pret: page.plus ? null : pret, ailleurs} : quoi === 'prendre' ? {jeton: 'J'.repeat(32)}
-        : quoi === 'fini' ? (page.plus = true, {}) : quoi === 'releve' || quoi === 'renoncer' ? (page.finie = !suivants.length, {suivant: suivants.shift() ?? null}) : {}};
-    },
-  };
-  contexte.window = contexte.top = contexte.globalThis = contexte;
-  vm.runInNewContext(CODE, contexte);
-  return Object.assign(page, {
-    contexte, lab: contexte.atboardLab,
-    evenement(type, e = {}) { for (const f of ecoutes[type] ?? []) f({type, isTrusted: true, ...e}); },
-    cacher(oui) { document.visibilityState = oui ? 'hidden' : 'visible'; page.evenement('visibilitychange'); },
-    signaler(type, ...l) { for (const o of observateurs.filter(x => x.type === type)) o.donner(l.map(e => ({entryType: type, startTime: performance.now(), duration: 0, ...e}))); },
-    bandeau: () => racine.tout().map(x => x.textContent).filter(Boolean).join(' | '),
-    toucher(texte) { const b = racine.tout().find(x => x.textContent === texte && x.ecoute.click); assert.ok(b, `pas de bouton « ${texte} » : ${page.bandeau()}`); b.ecoute.click(); },
-    recus: quoi => envois.filter(e => e.quoi === quoi).map(e => e.corps),
-    async jusque(quoi, ms = 8000) { const fin = Date.now() + ms; while (!envois.some(e => e.quoi === quoi)) { assert.ok(Date.now() < fin, `jamais de « ${quoi} » : ${JSON.stringify(envois)}`); await dormir(5); } return page.recus(quoi)[0]; },
-  });
-}
-
-async function lance(options) { const o = onglet(options); await dormir(10); o.toucher('Commencer'); return o; }
+const {MISSION, dormir, jouer, lance, onglet} = require('./lab_onglet.cjs');
 
 const CAS = {
   async 'sans mesure demandée, elle ne pose qu’une question et ne montre rien'() {
     const o = onglet();
     await dormir(400);
-    assert.deepEqual(o.envois.map(e => e.quoi), ['mission?suite=1&page=%2Fclients%2F42']);
+    assert.deepEqual(o.envois.map(e => e.quoi), ['mission?suite=1&profil=1&page=%2Fclients%2F42']);
     assert.equal(o.bandeau(), '');
     o.lab.mesure('temps_gpu', 3);
     let vue = null;
@@ -271,10 +202,4 @@ const CAS = {
   },
 };
 
-(async () => {
-  const faits = await Promise.allSettled(Object.values(CAS).map(f => f()));
-  const rates = faits.flatMap((r, k) => r.status === 'rejected' ? [`✗ ${Object.keys(CAS)[k]}\n${r.reason.stack}`] : []);
-  if (rates.length) { console.error(rates.join('\n\n')); process.exit(1); }
-  console.log(`${faits.length} cas`);
-  process.exit(0);
-})();
+jouer(CAS).then(() => { console.log(`${Object.keys(CAS).length} cas`); process.exit(0); });

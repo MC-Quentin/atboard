@@ -74,6 +74,8 @@ finir(async () => {
   const { window, $, clic, ecrire, module } = await ouvrir(page, repondre, { installation: plus, ...(parcours === 'version' ? { adresse: 'https://dev.example.org/#reglages=version' } : {}) }), { document } = window;
   const dit = (el) => (el ? el.textContent.replace(/[\s\u00a0\u202f]+/g, ' ').trim() : null), tous = (s, el = document) => [...el.querySelectorAll(s)];
   let relue = 0;
+  // Le fait attendu, pas un délai : une machine prise peut rester plus longtemps que lui sur une seule lecture.
+  const jusqua = async (vrai) => { for (let i = 0; i < 2000 && !vrai(); i++) await souffle(); await souffle(20); };
   window.location.reload = () => { relue += 1; };
   const volet = async (nom) => { if (!$('#sheet-tabs [data-volet]')) await clic('#reglages'); await clic(`[data-volet="${nom}"]`); await souffle(20); };
   if (parcours === 'comptes') {
@@ -169,7 +171,7 @@ finir(async () => {
     ecrire('#p-github', 'exemple/trois');
     await clic('[data-regler="projet-ajouter"]');
     vu.pendant = dit($('.suivi'));
-    await souffle(80);
+    await jusqua(() => relue);
     vu.apres = [envois.at(-1), relue, window.location.hash];
     return vu;
   }
@@ -181,7 +183,7 @@ finir(async () => {
     await clic('[data-regler="version-installer"]');
     vu.envoi = envois.at(-1);
     vu.pendant = [dit($('#version .suivi')), relue, publiees().map((x) => x[0]), tous('#version .btn').length];
-    await souffle(80);
+    await jusqua(() => relue);
     vu.apres = [relue, window.location.hash];
     return vu;
   }
@@ -213,7 +215,7 @@ finir(async () => {
   if (parcours === 'ratee') {
     await volet('version');
     await clic('[data-regler="version-installer"]');
-    await souffle(80);
+    await jusqua(() => $('#version .refus'));
     return { raison: dit($('#version .refus')), bouton: dit($('[data-regler="version-installer"]')), relue };
   }
   if (parcours === 'seule') { // `[outil] automatique` : ce que dit la note, selon ce qui va se passer

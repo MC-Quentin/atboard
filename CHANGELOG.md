@@ -5,6 +5,18 @@ l'étiquette `vX.Y.Z` que pose la publication d'une version ; le fichier `VERSIO
 
 ## À venir
 
+**Avant de mettre à jour.** Il n'y a rien à changer, et revenir à la 0.8.0 ne perd rien : elle garde les profils sans les montrer.
+
+- **« Où part le temps », dans le Lab** : pour l'app ou un programme de la machine, le classement des plus gros postes, puis un graphe en flammes qui se touche au
+  doigt. Processeur, carte graphique, mémoire et ce que ton projet déclare, chacun à part ; ce que l'appareil ne donne pas est « absent », avec la raison.
+- **L'app nomme ce qui prend du temps**, et cela marche partout, iPhone compris : `atboardLab.suivre`, `debut`, `fin`, `intervalles`, `memoire`, dans la page et
+  dans ses workers, ou `performance.measure` ([docs/modules.md](docs/modules.md)). Chrome et Edge ajoutent leurs échantillons si l'app l'autorise.
+- **Comparer deux profils** dit ce qui a grossi et ce qui a maigri, dans le classement et en couleur dans le graphe, avec les règles du Lab.
+- **Importer un profil** enregistré par Chrome, Firefox ou `perf`, ou des piles repliées.
+- `atboard lab profil` donne la même chose en terminal, le classement en tête. Dans la fenêtre du Lab, « Lancer » s'appelle « Mesurer ».
+
+## 0.8.0 — 2026-12-31
+
 **Avant de mettre à jour.** Il n'y a rien à changer : tes réglages, tes tâches, tes modules et tes notes restent tels quels, et revenir à la 0.7.1
 reste possible. Quatre choses à savoir :
 

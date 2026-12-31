@@ -1,0 +1,29 @@
+{
+  "_": "Des arbres dont on connaît la réponse. Le navigateur (atboard/lab/profileur.js), le service (atboard/lab/arbre.py, classer.py) et la page (page/js/labarbre.js) rendent tous la même.",
+  "intervalles": [
+    {"cas": "emboîtés", "lot": [["image", 0, 100], ["physique", 10, 40], ["contacts", 15, 25], ["dessin", 40, 90]], "chevauches": 0,
+     "propre": {"image": 20, "image/physique": 20, "image/physique/contacts": 10, "image/dessin": 50}, "appels": {"image": 1, "image/physique": 1, "image/physique/contacts": 1, "image/dessin": 1}},
+    {"cas": "dans le désordre, et deux fois le même", "lot": [["b", 60, 70], ["a", 0, 50], ["b", 10, 20], ["a", 50, 100]], "chevauches": 0,
+     "propre": {"a": 80, "a/b": 20}, "appels": {"a": 2, "a/b": 2}},
+    {"cas": "une fonction qui s'appelle elle-même", "lot": [["f", 0, 100], ["f", 20, 80], ["f", 40, 60]], "chevauches": 0,
+     "propre": {"f": 40, "f/f": 40, "f/f/f": 20}, "appels": {"f": 1, "f/f": 1, "f/f/f": 1}},
+    {"cas": "à cheval : chaque instant ne compte qu'une fois", "lot": [["a", 0, 10], ["b", 5, 15]], "chevauches": 1,
+     "propre": {"a": 5, "a/b": 5, "b": 5}, "appels": {"a": 1, "a/b": 1, "b": 0}},
+    {"cas": "mêmes bornes : le premier donné porte le second", "lot": [["a", 0, 10], ["b", 0, 10]], "chevauches": 0, "propre": {"a": 0, "a/b": 10}, "appels": {"a": 1, "a/b": 1}},
+    {"cas": "une durée nulle se compte sans rien prendre", "lot": [["a", 0, 10], ["b", 5, 5]], "chevauches": 0, "propre": {"a": 10, "a/b": 0}, "appels": {"a": 1, "a/b": 1}},
+    {"cas": "coupés aux bords du passage", "debut": 10, "fin": 50, "lot": [["a", 0, 20], ["b", 40, 90], ["c", 60, 70]], "chevauches": 0, "propre": {"a": 10, "b": 10}, "appels": {"a": 1, "b": 1}}
+  ],
+  "classement": {
+    "profil": {
+      "noms": [["image", "", "", 0, ""], ["physique", "moteur", "src/moteur/physique.js", 12, ""], ["trier", "", "src/outils.js", 3, ""], ["matrice", "", "node_modules/calcul/index.js", 5, "calcul"], ["(au repos)", "", "", 0, ""]],
+      "piste": {"id": "fil", "unite": "µs", "pas": 0, "cumule": false, "durees": [1000, 1000], "images": [10, 10],
+        "parents": [-1, 0, 1, 2, 2, 1, 3, 0], "noms": [-1, 0, 1, 2, 3, 2, 2, 4],
+        "propre": [[100, 50, 200, 100, 150, 60, 40, 300], [140, 50, 180, 100, 150, 40, 40, 300]], "appels": [0, 20, 20, 40, 20, 20, 40, 0]}
+    },
+    "reste": {"(au repos)": 300, "(non attribué)": 120},
+    "nom": [["physique", 190, 480, 10, 19], ["trier", 190, 190, 50, 19], ["matrice", 150, 150, 10, 15], ["image", 50, 580, 10, 5]],
+    "famille": [["(sans famille)", 390, 580], ["moteur", 190, 480]],
+    "module": [["src/moteur", 190, 480], ["src", 190, 190], ["node_modules/calcul", 150, 150], ["(sans fichier)", 50, 580]],
+    "bibliotheque": [["(le projet)", 430, 580], ["calcul", 150, 150]]
+  }
+}

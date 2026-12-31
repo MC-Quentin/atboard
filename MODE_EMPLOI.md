@@ -803,7 +803,7 @@ Le Lab est facultatif : « Réglages », « Projets » l'allume, ou `[lab] actif
 la page redémarre. « Lab » paraît alors dans « Plus », pour le propriétaire.
 
 1. Choisis quoi mesurer (l'app, ou un programme déclaré dans les réglages) et comment : au repos, pendant que tu t'en sers, au chargement.
-2. « Lancer ». Pour l'app, ouvre-la sur l'appareil à mesurer et touche « Commencer » dans son bandeau ; « Arrêter » coupe à tout moment.
+2. « Mesurer ». Pour l'app, ouvre-la sur l'appareil à mesurer et touche « Commencer » dans son bandeau ; « Arrêter » coupe à tout moment.
 3. Le relevé s'ouvre seul : ce qui va, ce qui est à surveiller, ce qui pèse le plus, puis l'écart avec la référence, ou avec le relevé
    d'avant. Toucher une mesure montre son évolution.
 
@@ -811,6 +811,12 @@ Pour garder le dernier relevé sous les yeux : le « + » de la bande du haut, �
 
 « Mieux » et « moins bien » ne se disent que si l'écart dépasse le bruit de la mesure. Une mesure que ton navigateur ne donne pas est
 « absente », avec la raison.
+
+**« Où part le temps »**, à côté de « Mesurer », montre ce qui prend le plus : les dix plus gros postes, ou « Graphe », le graphe en flammes. Touche un bloc pour
+l'agrandir, « Revenir » pour remonter, un poste du classement pour le voir dans le graphe. « Processeur », « Carte graphique », « Mémoire » et « Le projet »
+passent d'une ressource à l'autre ; « Comparer, chercher » dit ce qui a grossi depuis un autre profil. Un profil enregistré ailleurs (Chrome, Firefox, `perf`)
+s'importe au bas de la même fenêtre. Pour que l'app paraisse en détail, surtout sur iPhone, elle nomme ce qu'elle fait :
+[docs/modules.md](docs/modules.md), « Nommer ce qui prend du temps ».
 
 Un agent peut demander à mesurer sa version avant de te la rendre. Sa demande se voit en tête de page et dans la fenêtre du Lab :
 

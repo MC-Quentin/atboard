@@ -8,6 +8,7 @@ import { openSheet } from './fiche.js';
 import { ICON } from './icones.js';
 import { montrerPoint } from './labcourbe.js';
 import { enchainer, enFile, fileHtml, fini, installer, poserFile, pret, retirer, surChange, viser } from './labfile.js';
+import { GESTES_PROFIL, changer, chercher, importer, ouvrirProfil, profilsHtml } from './labprofil.js';
 import { comparaisonHtml, quand, releveHtml } from './labreleve.js';
 import { seul } from './machine.js';
 import { attendre, refaire } from './parametres.js';
@@ -27,6 +28,7 @@ const actives = () => (E ? [E.mission, E.machine].filter((m) => m && ACTIFS.incl
 const titreCible = (nom) => (E.cibles.find((c) => c.nom === nom) || { titre: nom }).titre;
 const titreScenario = (nom) => (E.scenarios[nom] || { titre: nom }).titre;
 const accroche = (r) => [titreCible(r.cible), titreScenario(r.scenario).toLowerCase()].join(', ');
+const titreProfil = (p) => (p.cible === 'import' ? 'Profil importé' : accroche(p));
 
 // ── Lancer et suivre ──────────────────────────────────────────────────────────
 
@@ -34,7 +36,7 @@ function enCours(m) {
   const page = m === E.mission, c = E.cibles.find((x) => x.nom === m.cible), n = m.protocole.passages;
   const dit = m.etat === 'attend' ? "Ouvre l'app sur l'appareil à mesurer, puis touche « Commencer »."
     : m.etat === 'lancee' ? 'Elle démarre.' : m.passage ? `Passage ${m.passage} sur ${n}.` : 'Chauffe : elle ne compte pas.';
-  return `<div class="card mesurant" role="status"><div class="title">${esc(accroche(m))}</div><p class="note">${dit}</p>
+  return `<div class="card mesurant" role="status"><div class="title">${m.profil ? 'Où part le temps : ' : ''}${esc(accroche(m))}</div><p class="note">${dit}</p>
     <progress max="${n + 1}" value="${m.etat === 'en_cours' ? m.passage || 0.5 : 0}" aria-label="Avancement"></progress>
     <div class="actions">${page && m.etat === 'attend' && c && c.ouvrir ? `<a class="btn" href="${esc(c.ouvrir)}" target="_blank" rel="noopener">Ouvrir l'app</a>` : ''}<button class="btn sec" data-lab="arreter">Arrêter</button></div></div>`;
 }
@@ -48,7 +50,7 @@ function choixHtml() {
   return `<div class="champs"><label>Quoi<select id="lab-cible">${E.cibles.map((x) => `<option value="${esc(x.nom)}"${x === c ? ' selected' : ''}>${esc(x.titre)} (${GENRES[x.genre].toLowerCase()})</option>`).join('')}</select></label>
     <label>Comment<select id="lab-scenario">${c.scenarios.map((s) => `<option value="${esc(s)}"${s === scenario ? ' selected' : ''}>${esc(titreScenario(s))}</option>`).join('')}</select></label></div>
     <p class="note">${esc(consigne)} ${p.chauffe && c.genre !== 'commande' ? `${p.chauffe} s de chauffe, puis ` : ''}${p.passages} × ${p.duree} s.</p>
-    <div class="actions"><button class="btn" data-lab="mesurer">Lancer</button></div>`;
+    <div class="actions"><button class="btn" data-lab="mesurer">Mesurer</button><button class="btn sec" data-lab="profiler">Où part le temps</button></div>`;
 }
 
 const versionDe = ({ version: v }) => (v && v.commit ? `${v.vue === 'apercu' ? 'aperçu' : BRANCHE} ${v.commit.slice(0, 7)}` : '');
@@ -64,8 +66,8 @@ function dessiner() {
   if (!corps) return;
   const vives = actives(), rates = [E.mission, E.machine].filter((m) => m && m.erreur && !vives.includes(m) && cleDe(m) === suivie);
   const file = E.cibles.some((c) => c.genre === 'page') ? fileHtml(vives.includes(E.mission) ? E.mission.id : '') : '', devant = enFile().some((d) => d.vise);
-  const h = `${devant ? file : ''}${vives.map(enCours).join('')}${rates.map((m) => `<p class="prudence"><b>Pas de relevé</b> : ${esc(m.erreur)}.</p>`).join('')}${vives.length ? '' : choixHtml()}${devant ? '' : file}
-    <section class="bloc"><h4>Relevés</h4>${E.releves.length ? `<ul class="passees">${E.releves.map(passeeHtml).join('')}</ul>` : '<p class="note">Aucun pour l\'instant.</p>'}</section>`;
+  const h = `${devant ? file : ''}${vives.map(enCours).join('')}${rates.map((m) => `<p class="prudence"><b>Pas de ${m.profil ? 'profil' : 'relevé'}</b> : ${esc(m.erreur)}.</p>`).join('')}${vives.length ? '' : choixHtml()}${devant ? '' : file}
+    <section class="bloc"><h4>Relevés</h4>${E.releves.length ? `<ul class="passees">${E.releves.map(passeeHtml).join('')}</ul>` : '<p class="note">Aucun pour l\'instant.</p>'}</section>${profilsHtml(E.profils || [], titreProfil)}`;
   if (h !== dessiner.html) refaire(corps, dessiner.html = h);
 }
 
@@ -92,9 +94,9 @@ async function suivre() {
     Object.assign(E, r.body);
     poserFile(r.body);
     if (avant.some((x) => !enCause().includes(x))) {
-      const rendue = [E.mission, E.machine].find((m) => m && m.releve && cleDe(m) === suivie);
+      const rendue = [E.mission, E.machine].find((m) => m && (m.releve || m.profil_rendu) && cleDe(m) === suivie);
       await charger();
-      if (rendue && ouverte('#lab-accueil')) { suivie = ''; minuteur = null; return ouvrir(rendue.releve); }
+      if (rendue && ouverte('#lab-accueil')) { suivie = ''; minuteur = null; return rendue.profil_rendu ? profil(rendue.profil_rendu) : ouvrir(rendue.releve); }
     }
     dessiner();
   }
@@ -111,8 +113,10 @@ async function montrerAccueil() {
   if (await charger()) { dessiner(); suivre(); }
 }
 
-async function mesurer(btn) {
-  const r = await busy(btn, 'Lancement', () => post('lab/mesurer', { cible, scenario }).catch(() => null));
+const profil = (id, comment) => ouvrirProfil(id, titreProfil, comment);
+
+async function mesurer(btn, quoi = 'mesurer') {
+  const r = await busy(btn, 'Lancement', () => post(`lab/${quoi}`, { cible, scenario }).catch(() => null));
   if (!r || !r.ok) return fail(`Pas lancée : ${(r && r.body.erreur) || 'service injoignable'}`);
   Object.assign(E, r.body.mission ? { mission: r.body.mission } : { machine: r.body.machine });
   suivie = cleDe(r.body.mission || r.body.machine);
@@ -187,7 +191,7 @@ function tuile() {
 
 // ── Dans la page ──────────────────────────────────────────────────────────────
 
-const GESTES = { viser, retirer, pret, fini, accueil: () => accueil(), mesurer, arreter, reference, effacer, ouvrir: (b) => ouvrir(b.dataset.id), point: montrerPoint };
+const GESTES = { viser, retirer, pret, fini, ...GESTES_PROFIL, effacerProfil: (b) => GESTES_PROFIL.effacerProfil(b, accueil), accueil: () => accueil(), mesurer: (b) => mesurer(b), profiler: (b) => mesurer(b, 'profiler'), profil: (b) => profil(b.dataset.id), arreter, reference, effacer, ouvrir: (b) => ouvrir(b.dataset.id), point: montrerPoint };
 document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-lab]');
   if (b) GESTES[b.dataset.lab](b);
@@ -197,7 +201,10 @@ document.addEventListener('change', (e) => {
   if (e.target.id === 'lab-cible') { cible = e.target.value; dessiner(); }
   if (e.target.id === 'lab-scenario') { scenario = e.target.value; dessiner(); }
   if (e.target.id === 'lab-avec') comparer();
+  if (e.target.id === 'lab-fichier') importer(e.target).then((id) => { if (id) charger().then(() => profil(id)); });
+  changer(e.target);
 });
+document.addEventListener('input', (e) => chercher(e.target));
 document.addEventListener('toggle', (e) => {
   const { mesure } = e.target.dataset || {};
   if (mesure) { if (e.target.open) ouvertes.add(mesure); else ouvertes.delete(mesure); }

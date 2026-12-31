@@ -456,7 +456,7 @@ class Handler(serveur.Reponses):
         if path in (acces.CONNEXION, acces.DECONNEXION) and reglages.ACCES_MODE == "proprietaire":
             return self.session(path)
         route = path[len("/__versions/"):] if path.startswith("/__versions/") else ""
-        if route.startswith("joindre/"):
+        if route.startswith("joindre/") and route != "joindre/~lab-profil":  # celui-là est au Lab, par la même porte de nginx
             return self.recevoir_jointe(route[8:])
         if route not in ACTIONS + DU_PROPRIETAIRE:
             trouve = modules.trouver_route("POST", path)

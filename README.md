@@ -62,7 +62,7 @@ en a été retiré, et ce que chacun fait à sa façon se règle. Ce dépôt a p
 - **La mémoire du projet** : ses notes Markdown, reliées entre elles, ce qui a peut-être vieilli, et ce que chaque tâche propose d'y changer. Tu
   les modifies, acceptes ou refuses depuis la page, et tu épingles celles que tes agents doivent connaître.
 - **Le Lab**, facultatif : de courtes mesures de ce que consomme ton logiciel, une page sur ton appareil ou un programme de la machine,
-  et ce qui a changé d'une version à l'autre ([docs/lab.md](docs/lab.md)).
+  où part le temps, et ce qui a changé d'une version à l'autre ([docs/lab.md](docs/lab.md)).
 - **Discord**, facultatif : ton téléphone sonne quand une PR ou un agent t'attend, ou qu'une livraison échoue ; le reste tient dans deux points par jour.
 
 Le détail de chaque geste : [MODE_EMPLOI.md](MODE_EMPLOI.md).
