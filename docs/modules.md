@@ -137,8 +137,10 @@ Huit points existent. Un autre nom lève `ValueError`.
 Ce qu'il faut savoir de chacun :
 
 - **`donnees`** reçoit l'objet entier que la page lira, avec les clés de l'outil : `genere`, `github`, `depot`,
-  `main`, `branches`, `passees`, `commits`, `fusions`, `agents`. La fonction y ajoute les siennes. Le service pose
-  ensuite `livraison`, `apercu`, `moi`, `modeles`, `outil` et `page`, `finies` et `tests` au même point que toi : ne prends pas ces noms. Ce que tu ajoutes doit se dire en
+  `main`, `branches`, `passees`, `commits`, `fusions`, `points`, `agents`, `nouveaute`. La fonction y ajoute les siennes. Le service
+  pose ensuite `livraison`, `publication`, `apercu`, `moi`, `modeles`, `outil`, `page`, `mise_a_jour`,
+  `version`, `finies`, `tests`, `chantiers` et
+  `discussions` : ne prends pas ces noms, il écrirait par-dessus. Ce que tu ajoutes doit se dire en
   JSON : une clé ajoutée qui ne s'y écrit pas est écartée, et le journal du service la nomme. Si tu changes une clé
   de l'outil en quelque chose qui ne s'écrit pas, les données ne se renouvellent plus et la page garde les
   dernières. Et tout cela va à **toute session admise**, pas au seul propriétaire : rien de secret.
@@ -573,8 +575,6 @@ registre.noter(commit, registre.REUSSIE, ["site"], version="1.5.0", controles=[(
   `--intacte` ;
 - `retour` sans `--vers` : la version d'avant cette livraison tourne de nouveau ;
 - un commit que ni le dépôt ni `origin` n'ont, ou un composant jamais vu (`--nouveau` s'il l'est vraiment), est refusé.
-
-Un échec et un retour en arrière se disent aussi sur Discord, au niveau du genre `livraison`.
 
 **Ce qui est en production : ton module et le registre.** Le registre est à Atboard, hors de ton dépôt. Il suffit à lui seul : `livraisons` est
 facultatif. Quand ton module en dit aussi, la livraison à la `date` la plus récente compte pour chaque composant, et ses champs facultatifs
