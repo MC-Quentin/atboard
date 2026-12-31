@@ -136,14 +136,12 @@ Huit points existent. Un autre nom lève `ValueError`.
 
 Ce qu'il faut savoir de chacun :
 
-- **`donnees`** reçoit l'objet entier que la page lira, avec les clés de l'outil : `genere`, `github`, `depot`,
-  `main`, `branches`, `passees`, `commits`, `fusions`, `points`, `agents`, `nouveaute`. La fonction y ajoute les siennes. Le service
-  pose ensuite `livraison`, `publication`, `apercu`, `moi`, `modeles`, `outil`, `page`, `mise_a_jour`,
-  `version`, `finies`, `tests`, `chantiers` et
-  `discussions` : ne prends pas ces noms, il écrirait par-dessus. Ce que tu ajoutes doit se dire en
-  JSON : une clé ajoutée qui ne s'y écrit pas est écartée, et le journal du service la nomme. Si tu changes une clé
-  de l'outil en quelque chose qui ne s'écrit pas, les données ne se renouvellent plus et la page garde les
-  dernières. Et tout cela va à **toute session admise**, pas au seul propriétaire : rien de secret.
+- **`donnees`** reçoit l'objet entier que la page lira, avec les clés de l'outil : `genere`, `github`, `depot`, `main`, `branches`,
+  `passees`, `commits`, `fusions`, `points`, `agents`, `nouveaute`. La fonction y ajoute les siennes. Le service pose ensuite `livraison`,
+  `publication`, `apercu`, `moi`, `modeles`, `outil`, `page`, `mise_a_jour`, `version`, `finies`, `tests`, `chantiers` et `discussions` : ne
+  prends pas ces noms, il écrirait par-dessus. Ce que tu ajoutes doit se dire en JSON : une clé ajoutée qui ne s'y écrit pas est écartée, et
+  le journal du service la nomme. Si tu changes une clé de l'outil en quelque chose qui ne s'écrit pas, les données ne se renouvellent plus
+  et la page garde les dernières. Et tout cela va à **toute session admise**, pas au seul propriétaire : rien de secret.
 - **`carte`** reçoit la carte d'une branche (un dictionnaire : `nom`, `tete`, `type`, `pr`, `tache`, `compte`…), le nom
   de la branche, et sa tâche (`None` si la branche n'en a pas).
 - **`worktree_cree`** tourne dans le crochet de création, que Claude Code attend : un module lent retarde le départ
