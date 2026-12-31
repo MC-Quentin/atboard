@@ -1,6 +1,6 @@
 // La fiche de contexte d'une tâche : la lire, la corriger ; ce que recevrait un autre agent ; ce qui reste d'une tâche finie.
 import { $, busy, esc, fail, num, toast, unfail } from './base.js';
-import { branchByName, proprio } from './branches.js';
+import { branchByName, finie as estFinie, proprio } from './branches.js';
 import { messageHtml, plusAncien } from './conversation.js';
 import { D } from './etat.js';
 import { F, openBranch, openSheet } from './fiche.js';
@@ -22,13 +22,15 @@ const qui = (c) => (c === 'proprietaire' ? 'toi' : NOMS[c] || 'un agent');
 
 // ── La fiche, au bas de « Détails » ────────────────────────────────────────────────────────────
 
-export const contexteHtml = (b) => (proprio() && b.tache && !b.neuve ? `<section class="bloc contexte" data-tache="${esc(b.tache.nom)}"></section>` : '');
+const sesNotes = (nom) => `<section class="bloc" id="mem-tache" data-nom="${esc(nom)}"></section>`; // ce qu'une tâche finie a changé dans la mémoire (notes.js)
+export const contexteHtml = (b) => (proprio() && b.tache && !b.neuve ? `<section class="bloc contexte" data-tache="${esc(b.tache.nom)}"></section>${estFinie(b) ? sesNotes(b.tache.nom) : ''}` : '');
 
 export async function montrerContexte() {
   const el = $('#sheet-body .contexte');
   if (!el) return;
-  const nom = el.dataset.tache;
+  const nom = el.dataset.tache, branche = F.nom;
   dessiner(nom);
+  if ($('#mem-tache')) notesDeTache(nom, () => (branchByName(branche) ? openBranch(branche, 'details') : relire(nom, 'fiche'))); // sous « Finies », son worktree encore là
   const r = await lire('fiche/' + encodeURIComponent(nom));
   if (r && r.ok && r.body.points) { lues[nom] = r.body; dessiner(nom); }
 }
@@ -131,8 +133,8 @@ async function lister() {
     ${reste > 0 ? `<p class="note">Et ${plural(reste, 'autre')}, à ouvrir depuis l'historique.</p>` : ''}`;
 }
 
-async function relire(nom) {
-  finie = { nom, volet: 'echanges' };
+async function relire(nom, dabord = 'echanges') {
+  finie = { nom, volet: dabord };
   openSheet('<h3 id="sheet-title">Chargement…</h3>', '');
   $('.sheet').classList.add('large');
   const la = finie, [f, e] = await Promise.all([lire('fiche/' + encodeURIComponent(nom)), lire('echanges/' + encodeURIComponent(nom))]);
@@ -142,15 +144,15 @@ async function relire(nom) {
   lues[nom] = f.body;
   Object.assign(finie, { messages: e.body.messages, tronque: e.body.tronque });
   $('#sheet-head').innerHTML = `<div class="kicker">${['Finie', fin.t ? rel(fin.t) : '', fin.pr ? `PR #${num(fin.pr)}` : ''].filter(Boolean).join(' · ')}</div><h3 id="sheet-title">${esc(cap(fin.titre || nom))}</h3>`;
-  volet('echanges');
+  volet(dabord);
 }
 
 function volet(lequel) {
   finie.volet = lequel;
   $('#sheet-tabs').innerHTML = `<div class="seg" role="group" aria-label="Tâche finie">${[['echanges', 'Échanges'], ['fiche', 'Contexte']].map(([k, mot]) => `<button aria-pressed="${k === lequel}" data-contexte="volet" data-volet="${k}">${mot}</button>`).join('')}</div>`;
   const box = $('#sheet-body');
-  box.innerHTML = lequel === 'fiche' ? `<section class="contexte">${pointsHtml(lues[finie.nom], false)}</section><section class="bloc" id="mem-tache" data-nom="${esc(finie.nom)}"></section>` : echangesHtml();
-  if (lequel === 'fiche') notesDeTache(finie.nom);
+  box.innerHTML = lequel === 'fiche' ? `<section class="contexte">${pointsHtml(lues[finie.nom], false)}</section>${sesNotes(finie.nom)}` : echangesHtml();
+  if (lequel === 'fiche') { const { nom } = finie; notesDeTache(nom, () => relire(nom, 'fiche')); }
   box.scrollTop = lequel === 'fiche' ? 0 : box.scrollHeight;
 }
 

@@ -84,18 +84,29 @@ def _change(i, avant, apres):
     return [c for c in arbre.changements(avant, apres, i.dossiers) if dossiers.est_note(c.chemin)] if i.dossiers else []
 
 
-def de_tache(i, nom):
-    """[{chemin, titre, geste, presente}] : ce que cette tâche finie a changé dans les notes, une fois sur la branche principale."""
+def _traces(i, nom):
+    """[("pr", numéro) ou ("commit", sha)] de ce qu'elle a amené sur la branche principale ; None : aucune tâche de ce nom. Sa trace le dit une
+    fois son worktree parti ; avant, sa fiche et sa PR fusionnée : la page la range déjà sous « Finies »."""
     fin = next((x for x in archives.lister() if x["nom"] == nom), None)
-    if not fin:
+    if fin:
+        return [(genre, fin[genre]) for genre in ("pr", "commit") if fin[genre]]
+    qui = Chercheur(i.commit)
+    return [cle for cle, x in qui.taches.items() if x["nom"] == nom and cle[1]] if nom in qui.vives else None
+
+
+def de_tache(i, nom):
+    """[{chemin, titre, geste, presente}] : ce que cette tâche a changé dans les notes, une fois sur la branche principale."""
+    traces = _traces(i, nom)
+    if traces is None:
         return None
     commits = [sha for sha, x in etat.lire("origines", dict).items() if isinstance(x, dict) and x.get("tache") == nom]
-    commits += [fin["commit"]] if fin["commit"] else []
-    pr = next((pr for pr in github.github_prs() or [] if pr["number"] == fin["pr"] and pr["state"] == "MERGED"), None) if fin["pr"] else None
-    changes, fusion = [], ((pr or {}).get("mergeCommit") or {}).get("oid") or ""
-    if fusion and depot.has_commit(fusion):
-        tete = pr.get("headRefOid") or ""  # une PR rebasée arrive en plusieurs commits : sa tête les a tous
-        changes += _change(i, f"{fusion}^1", tete if depot.has_commit(tete) else fusion)
+    commits += [sha for genre, sha in traces if genre == "commit"]
+    changes = []
+    for pr in github.github_prs() or []:
+        fusion = (pr.get("mergeCommit") or {}).get("oid") or ""
+        if pr["state"] == "MERGED" and ("pr", pr["number"]) in traces and fusion and depot.has_commit(fusion):
+            tete = pr.get("headRefOid") or ""  # une PR rebasée arrive en plusieurs commits : sa tête les a tous
+            changes += _change(i, f"{fusion}^1", tete if depot.has_commit(tete) else fusion)
     for sha in dict.fromkeys(commits):
         if arbre.SHA.fullmatch(sha or "") and depot.has_commit(sha):
             changes += _change(i, f"{sha}^1", sha)

@@ -629,8 +629,8 @@ changent avec ton accord : la page montre toujours la différence, et rien ne pa
   décisions des tâches finies : coche celles qui doivent durer, la page prépare la note.
 - **« Épingler pour les agents »** : les prochains agents reçoivent cette note en commençant une tâche ou en prenant la suite d'un autre.
   « Ce que reçoivent les agents » montre ce texte mot pour mot ; il est borné à 8 000 caractères.
-- **« Origine »** dit de quelle tâche et de quelle PR vient chaque passage. Dans l'autre sens, l'onglet « Contexte » d'une tâche finie liste les notes
-  qu'elle a changées.
+- **« Origine »** dit de quelle tâche et de quelle PR vient chaque passage. Dans l'autre sens, une tâche finie liste les notes
+  qu'elle a changées : au bas de « Détails » tant qu'elle est sous « Finies », puis dans son onglet « Contexte ».
 
 Si ton projet passe toujours par une PR (`[pr] toujours`), la page montre tout cela sans rien poser : une note s'y change par une tâche.
 

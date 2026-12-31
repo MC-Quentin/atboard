@@ -31,7 +31,7 @@ export const noteDe = (chemin) => (I && I.notes.find((n) => n.chemin === chemin)
 const dossierDe = (chemin) => chemin.split('/').slice(0, -1).join(' / ');
 const github = (chemin, commit) => (D && D.depot ? `${D.depot}/blob/${commit}/${chemin.split('/').map(encodeURIComponent).join('/')}` : '');
 export const dehors = (href, libelle, classe = '') => `<a${classe ? ` class="${classe}"` : ''} href="${esc(href)}" target="_blank" rel="noopener">${libelle}</a>`;
-export const versNote = (chemin, libelle, classe = '') => `<a${classe ? ` class="${classe}"` : ''} href="#" data-memoire="ouvrir" data-chemin="${esc(chemin)}">${libelle}</a>`;
+export const versNote = (chemin, libelle, classe = '', geste = 'ouvrir') => `<a${classe ? ` class="${classe}"` : ''} href="#" data-memoire="${geste}" data-chemin="${esc(chemin)}">${libelle}</a>`;
 
 // ── À vérifier ────────────────────────────────────────────────────────────────
 
@@ -269,9 +269,9 @@ function garderDossiers(btn) {
 
 // ── Les gestes ────────────────────────────────────────────────────────────────
 
-export function aller(suivante) { // « Retour » ramène d'où l'on vient, la liste là où elle était
+export function aller(suivante, avant = accueil) { // « Retour » ramène d'où l'on vient, la liste là où elle était ; `avant` : quand on ne vient pas d'ici
   if (ici === accueil && vue()) haut = $('#sheet-body').scrollTop;
-  if (ici && vue()) pile.push(ici); else pile = [accueil];
+  if (ici && vue()) pile.push(ici); else pile = [avant];
   ici = suivante;
   return ici();
 }

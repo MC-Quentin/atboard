@@ -8,7 +8,7 @@
     GET  /__versions/memoire/chercher?q=                 celles où sont tous ces mots
     GET  /__versions/memoire/propositions                ce que les tâches en cours y changent, et les décisions des tâches finies
     GET  /__versions/memoire/proposition?tache=&chemin=  l'une d'elles, comparée à la note d'aujourd'hui
-    GET  /__versions/memoire/tache?nom=                  les notes qu'a changées une tâche finie
+    GET  /__versions/memoire/tache?nom=                  les notes qu'a changées une tâche, une fois sur la branche principale
     GET  /__versions/memoire/transmis                    mot pour mot, ce que les notes épinglées donnent à un agent
     GET  /__versions/memoire/dossiers                    où sont les notes, et où il pourrait y en avoir
 Rien de ce qui suit ne touche au dépôt :

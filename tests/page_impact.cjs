@@ -56,14 +56,16 @@ finir(async () => {
     return { avant, apres: lignes(), demandes };
   }
   await jusqua(() => lignes().length && !/lecture/.test(lignes()[0]));
+  const controles = () => tous('#sheet-body .controle').map(dit), carte = () => $(`.card[data-branch="${NOM}"]`);
   if (parcours === 'fusionner' || parcours === 'valider') {
-    await clic(parcours === 'valider' ? '[data-valider]' : '[data-merge]');
-    const fenetre = titre(), ligne = dit($('#sheet-body .touche'));
+    const surCarte = [...carte().children].map((x) => x.className).filter((x) => ['reserves', 'touche', 'actions'].includes(x)); // l'un sous l'autre, chacun son geste
+    await clic(parcours === 'valider' ? '.card [data-valider]' : '.card [data-merge]');
+    const fenetre = titre(), ligne = dit($('#sheet-body .touche')), verifie = controles();
     await clic('#sheet-body .touche');
     await jusqua(() => $('.tou-dit'));
     const detail = titre();
     await clic('[data-impact="retour"]');
-    return { fenetre, ligne, detail, retour: titre(), demandes };
+    return { fenetre, ligne, detail, retour: titre(), demandes, verifie, garde: JSON.stringify(controles()) === JSON.stringify(verifie) && dit($('#sheet-body .touche')) === ligne, carte: surCarte };
   }
   await clic('.touche');
   if (parcours === 'panne') { await jusqua(() => $('#impact-vue .empty')); return { ligne: lignes()[0], dit: dit($('#impact-vue')) }; }

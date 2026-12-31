@@ -288,10 +288,12 @@ async function montrerOrigine(chemin) {
 
 const FAIT = { ajoute: 'ajoutée', change: 'changée', retire: 'retirée' };
 
-export async function notesDeTache(nom) { // au bas de la fiche d'une tâche finie ; rien à dire : rien ne s'ajoute
+let saFiche; // rouvre la fiche de la tâche dont on lit les notes : « Retour » y ramène
+export async function notesDeTache(nom, fiche) { // au bas de la fiche d'une tâche finie ; rien à dire : rien ne s'ajoute
+  saFiche = fiche;
   const r = await lire(`tache?nom=${encodeURIComponent(nom)}`), el = $('#mem-tache');
   if (!r.ok || !(r.body.notes || []).length || !el || el.dataset.nom !== nom) return;
-  el.innerHTML = `<h4>Mémoire<small>${plural(r.body.notes.length, 'note')}</small></h4><ul class="mem-avis">${r.body.notes.map((x) => `<li>${x.presente ? versNote(x.chemin, esc(x.titre)) : esc(x.titre)}<small>${FAIT[x.geste]}</small></li>`).join('')}</ul>`;
+  el.innerHTML = `<h4>Mémoire<small>${plural(r.body.notes.length, 'note')}</small></h4><ul class="mem-avis">${r.body.notes.map((x) => `<li>${x.presente ? versNote(x.chemin, esc(x.titre), '', 'sienne') : esc(x.titre)}<small>${FAIT[x.geste]}</small></li>`).join('')}</ul>`;
 }
 
 export const ECRITS = {
@@ -300,6 +302,7 @@ export const ECRITS = {
   comparer: (el) => { const { tache, chemin } = el.dataset; return aller(() => montrerProposition(tache, chemin)); },
   corriger: (el) => { const { chemin } = el.dataset; return aller(() => montrerCorrection(chemin)); },
   origine: (el) => { const { chemin } = el.dataset; return aller(() => montrerOrigine(chemin)); },
+  sienne: (el) => { const { chemin } = el.dataset; return aller(() => montrerNote(chemin), saFiche); },
   transmis: () => aller(montrerTransmis),
   confirmer, refuser, dire, garderQuandMeme, preparer, ecarter, epingler
 };

@@ -99,7 +99,11 @@ class Vue(unittest.TestCase):
     def test_depuis_les_deux_fenetres_et_retour(self):
         for parcours, titre in (("fusionner", "Fusionner #43 dans main"), ("valider", "Valider #43")):
             with self.subTest(parcours=parcours):
-                self.assertEqual(self.voir(parcours), {"fenetre": titre, "ligne": self.LIGNE, "detail": "Ce que touche cette PR", "retour": titre, "demandes": ["resumes", "detail"]})
+                vu = self.voir(parcours)
+                verifie, carte = vu.pop("verifie"), vu.pop("carte")
+                self.assertEqual(vu, {"fenetre": titre, "ligne": self.LIGNE, "detail": "Ce que touche cette PR", "retour": titre, "demandes": ["resumes", "detail"], "garde": True})
+                self.assertIn("Relecturepersonne ne l'a reluePas fait", verifie)  # la liste de contrôles est au-dessus de la ligne, et y reste au retour
+                self.assertEqual(carte, ["reserves", "touche", "actions"])
 
     def test_le_detail(self):
         vu = self.voir("detail")

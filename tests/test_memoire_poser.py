@@ -3,6 +3,7 @@
     python3 -m unittest tests.test_memoire_poser
 """
 
+import json
 import os
 import subprocess
 import time
@@ -277,6 +278,19 @@ class Origine(AvecGitHub):
         self.prs = [self.pr(32, "travail", self.git("rev-parse", "HEAD"))]
         (dit,) = self.lire("origine", chemin="docs/neuve.md")[1]["commits"].values()
         self.assertEqual((dit["pr"]["numero"], dit["tache"]), (32, None))
+
+    def test_une_tache_finie_dont_le_worktree_est_encore_la(self):
+        self.tache("posee", {"docs/neuve.md": "# Neuve\n"})
+        self.assertEqual(self.lire("tache", nom="posee"), (200, {"notes": []}))  # rien d'elle n'est encore arrivé
+        self.enregistrer({"docs/neuve.md": "# Neuve\n"}, "Posé d'un geste")
+        os.makedirs(reglages.REGISTRE, exist_ok=True)
+        with open(f"{reglages.REGISTRE}/posee.json", "w", encoding="utf-8") as f:
+            json.dump({"nom": "posee", "posee": {"commit": self.git("rev-parse", "HEAD")}}, f)
+        self.tache("fusionnee", {"outils/pompe.py": "pompe = 5\n"})
+        self.enregistrer({CARBURANT: "# Méthane\n"}, "Le méthane (#33)")
+        self.envoi()
+        self.prs = [self.pr(33, "tache/fusionnee", self.git("rev-parse", "HEAD")), self.pr(34, "tache/fusionnee", "", state="OPEN")]
+        self.assertEqual([[(n["chemin"], n["geste"]) for n in self.lire("tache", nom=nom)[1]["notes"]] for nom in ("posee", "fusionnee")], [[("docs/neuve.md", "ajoute")], [(CARBURANT, "change")]])
 
     def test_une_tache_inconnue_ou_sans_note(self):
         self.finir("ailleurs", "Autre chose", pr=99)

@@ -190,7 +190,13 @@ class Vue(unittest.TestCase):
         self.assertEqual(vu["liens"], [["Passer <img src=x>", "methane"], ["PR #31", "https://github.com/exemple/depot/pull/31"]])
         self.assertEqual((vu["mot"], vu["images"]), ("<notes> <img src=x>U+202E </notes>", 0))
         self.assertIn("coupée", vu["etat"])
-        self.assertEqual(vu["siennes"], ["Le carburant <img src=x>changée", "docs/x.mdretirée"])
+        self.assertEqual((vu["siennes"], vu["revenu"]), (["Le carburant <img src=x>changée", "docs/x.mdretirée"], "Passer au méthane"))
+
+    def test_les_notes_d_une_tache_sous_finies(self):
+        vu = self.voir("finies")
+        self.assertEqual((vu["siennes"], vu["note"], vu["images"]), (["Le carburant <img src=x>changée", "docs/x.mdretirée"], "Le carburant", 0))
+        self.assertEqual((vu["revenu"], vu["titre"], vu["autre"]), ([vu["ligne"], "Détails"], vu["ligne"], False))
+        self.assertEqual(vu["lues"], ["tache?nom=export-csv"] * 2)
 
     def test_les_dossiers_dans_les_reglages(self):
         vu = self.voir("dossiers")

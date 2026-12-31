@@ -51,6 +51,7 @@ async function rendu() {
 // ── La vue ────────────────────────────────────────────────────────────────────
 const donnees = projet.comptes(), demandes = [], envois = [];
 if (parcours === 'lecteur') donnees.moi.proprietaire = false;
+if (parcours === 'finies') { const [a] = donnees.branches; Object.assign(a, { avance: 0, pr: null }); Object.assign(a.tache, { session: true, conversation: { etat: 'attend', joignable: true, question: null, extrait: null } }); }
 const MOTEUR = 'docs/moteur.md', CARBURANT = 'docs/carburant.md', PLAN = 'docs/plans/plan.md';
 const note = (chemin, titre, plus = {}) => ({ chemin, titre, nom: titre, description: `Sur ${titre}`, genre: '', statut: 'actif', statut_dit: '', date: 1797600000, modifiee: null, lue: true, ...plus });
 const NOTES = [note(MOTEUR, `Le moteur ${PIEGE}`, { statut: 'termine', statut_dit: 'Terminé', genre: 'decision', date: 1797690000 }), note(CARBURANT, 'Le carburant'), note(PLAN, 'Plan')];
@@ -109,7 +110,7 @@ const repondre = (url, opts) => {
 };
 
 async function vue() {
-  const { window, $, clic, ecrire } = await ouvrir(page, repondre), { document } = window;
+  const { window, $, clic, ecrire, module } = await ouvrir(page, repondre), { document } = window;
   const dit = (el) => (el ? el.textContent.replace(/[\s\u00a0\u202f]+/g, ' ').trim() : null), tous = (s) => [...document.querySelectorAll(s)];
   const jusqua = async (vrai) => { for (let i = 0; i < 600 && !vrai(); i++) await souffle(); if (!vrai()) throw new Error(`jamais : ${vrai}\n${dit($('#sheet-body'))}`); };
   const images = () => document.querySelectorAll('#sheet-root img').length, titres = () => tous('.mem-notes b').map(dit);
@@ -242,6 +243,22 @@ async function vue() {
     await jusqua(() => posts.length && $('[data-onglet-memoire]'));
     return { boutons, avant, envoye: posts.at(-1) };
   }
+  if (parcours === 'finies') { // une tâche finie, son worktree encore là : sa ligne, « Détails », une de ses notes, et retour
+    const ligne = dit($('.finie-ici b'));
+    await clic('.finie-ici .grow');
+    await clic('#sheet-tabs [data-onglet="details"]');
+    await jusqua(() => $('#mem-tache li'));
+    const vu = { ligne, siennes: tous('#mem-tache li').map(dit), titre: dit($('#sheet-title')), images: images() };
+    await clic('#mem-tache a');
+    await jusqua(() => $('.mem-texte'));
+    vu.note = dit($('#sheet-title'));
+    await clic('[data-memoire="retour"]');
+    await jusqua(() => $('#mem-tache li'));
+    vu.revenu = [dit($('#sheet-title')), dit($('#sheet-tabs [aria-pressed="true"]'))];
+    (await module('fiche')).openBranch(donnees.branches[1].nom, 'details'); // une tâche qui n'est pas finie n'en dit rien
+    await souffle(20);
+    return { ...vu, autre: !!$('#mem-tache'), lues: demandes.filter((x) => x.startsWith('tache?')) };
+  }
   if (parcours === 'epingler') {
     await clic('[data-chemin="docs/carburant.md"]');
     await jusqua(() => $('[data-memoire="epingler"]'));
@@ -257,7 +274,11 @@ async function vue() {
     vu.siennes = tous('#mem-tache li').map(dit);
     await clic('#mem-tache a');
     await jusqua(() => $('.mem-texte'));
-    await clic('[data-memoire="retour"]');
+    await clic('[data-memoire="retour"]'); // à la tâche dont on lisait les notes
+    await jusqua(() => $('#mem-tache li'));
+    vu.revenu = dit($('#sheet-title'));
+    await clic('[data-memoire="accueil"]');
+    await jusqua(() => $('[data-memoire="transmis"]'));
     await clic('[data-memoire="transmis"]');
     await jusqua(() => $('.transmis'));
     Object.assign(vu, { etat: dit($('#mem-transmis small')), mot: dit($('.transmis')), images: images() });
