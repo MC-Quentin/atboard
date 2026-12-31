@@ -47,7 +47,7 @@ def lire():
 
 def _d_avant():
     """Pas encore de registre : la dernière mise à jour préparée par une version d'avant s'y retrouve, sa tâche comprise."""
-    fiche = commun.lire_json(f"{os.path.dirname(reglages.LIVRAISONS)}/{PREPAREE}")
+    fiche = commun.lire_json(f"{reglages.STATE}/{PREPAREE}")
     try:
         return [{**_neuve(fiche, fiche["t"]), "suite": fiche.get("suite") or {}}] if fiche else []
     except (KeyError, TypeError):

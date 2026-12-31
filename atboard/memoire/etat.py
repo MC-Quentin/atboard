@@ -15,7 +15,7 @@ REFUS, VUES, ORIGINES = 300, 500, 1000  # gardés, les plus récents
 
 
 def _fichier():
-    return f"{reglages.STATE}/memoire.json"
+    return f"{reglages.STATE}/{reglages.A_PART}/memoire.json"
 
 
 def lire(cle, genre):
@@ -28,8 +28,8 @@ def changer(geste):
     """Relit, change (`geste(état)`), réécrit d'un seul tenant. ValueError : cette page n'est qu'à l'essai."""
     if reglages.ESSAI:
         raise ValueError("cette page est à l'essai : ce choix se fait depuis celle qui est installée")
-    os.makedirs(reglages.STATE, mode=0o755, exist_ok=True)
-    with commun.verrou(reglages.STATE, ".memoire"):
+    os.makedirs(f"{reglages.STATE}/{reglages.A_PART}", mode=0o755, exist_ok=True)
+    with commun.verrou(f"{reglages.STATE}/{reglages.A_PART}", ".memoire"):
         etat = commun.lire_json(_fichier())
         geste(etat)
         commun.ecrire_json(_fichier(), {cle: dit for cle, dit in etat.items() if dit})

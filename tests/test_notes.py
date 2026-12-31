@@ -11,7 +11,7 @@ import time
 import unittest
 from unittest import mock
 
-from atboard.memoire import arbre, dossiers, index, notes, propositions
+from atboard.memoire import arbre, dossiers, etat, index, notes, propositions
 from atboard.socle import cache, commun, reglages
 
 FUSEE = """---
@@ -229,12 +229,12 @@ class Dossiers(Depot):
         for voulu in (["../ailleurs"], ["/etc"], ["docs/../../x"], ["outils"], ["absent"], [""], [3], [], "docs", ["a\nb"], ["docs\\plans"], ["d"] * 21, [":(top)docs"], ["doc*"]):
             with self.subTest(voulu=voulu), self.assertRaises(ValueError):
                 dossiers.regler(voulu, self.chemins())
-        self.assertFalse(os.path.exists(f"{reglages.STATE}/memoire.json"))
+        self.assertFalse(os.path.exists(etat._fichier()))
 
     def test_un_reglage_abime_ne_choisit_rien(self):
-        os.makedirs(reglages.STATE)
+        os.makedirs(os.path.dirname(etat._fichier()))
         for ecrit in ("{", "[]", '{"dossiers": ["../.."]}', '{"dossiers": "docs"}', json.dumps({"dossiers": []})):
-            with open(f"{reglages.STATE}/memoire.json", "w", encoding="utf-8") as f:
+            with open(etat._fichier(), "w", encoding="utf-8") as f:
                 f.write(ecrit)
             with self.subTest(ecrit=ecrit):
                 self.assertIsNone(dossiers.choisis())

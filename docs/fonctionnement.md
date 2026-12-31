@@ -354,7 +354,7 @@ propriétaire, le registre des livraisons.
 
 - `atboard/contexte/constats.py` y ajoute ce que la fiche de contexte a gardé : ses tests en nombres, jamais ses mots.
 - `atboard/livraison/controles.py` réunit les contrôles notés d'une livraison et ceux des PR qu'elle porte, une ligne par contrôle, à son pire
-  état. Une tâche finie garde la liste de sa PR (`contextes/<tâche>/`) : la livraison la relit telle qu'elle était à la fusion.
+  état. Une tâche finie garde la liste de sa PR (`atboard-etat/contextes/<tâche>/`) : la livraison la relit telle qu'elle était à la fusion.
 - Un contrôle sans objet n'y est pas : aucune remarque, pas de ligne « Corrections ».
 - `reserve` est le manque en trois mots. Les cartes, l'accueil et Discord ne montrent que cela ; les fenêtres montrent la liste entière.
 
@@ -380,7 +380,7 @@ session ouverte depuis l'app Claude.
 
 Un bloc vide n'y est pas. La fiche ne coûte que les phrases qu'un agent y note : rien n'est résumé par un autre modèle.
 
-Ce qui s'est dit se copie, à mesure, des journaux de tous les comptes vers `contextes/<tâche>/echanges.jsonl` : quand un autre agent prend la
+Ce qui s'est dit se copie, à mesure, des journaux de tous les comptes vers `atboard-etat/contextes/<tâche>/echanges.jsonl` : quand un autre agent prend la
 suite, quand la page remonte plus haut, quand le worktree s'en va, et chaque nuit. Claude Code efface ses propres journaux après quelque
 temps ; la copie, elle, n'a que les bornes dites plus bas. D'un sous-agent, elle garde la mission et la conclusion, jamais le fil. Un nom de tâche déjà pris par une copie n'est pas redonné.
 
@@ -469,7 +469,9 @@ Et dans le dépôt du projet, sans écraser ce qui s'y trouve :
 
 ### En service
 
-Presque tout est dans le dossier d'état, `/var/lib/atboard-taches/` :
+Presque tout est dans le dossier d'état, `/var/lib/atboard-taches/`. Les modules du projet peuvent y écrire aussi : ce que l'outil y ajoute depuis la
+0.7.1 va donc dans `atboard-etat/`, un dossier qui n'est qu'à lui.
+
 
 | Fichier ou dossier | Ce qu'il garde |
 | --- | --- |
@@ -482,30 +484,30 @@ Presque tout est dans le dossier d'état, `/var/lib/atboard-taches/` :
 | `mise-a-jour.json` | où en est la dernière mise à jour de l'outil |
 | `mise-a-jour-par-pr.json` | la dernière PR de mise à jour préparée, ou pourquoi elle ne l'a pas été |
 | `livraison.json` | la dernière mise à jour préparée : son commit, ce qui part, ce qui reste |
-| `livraisons.json` | le registre des livraisons : pour chacune, ses composants, version, commit réellement livré, dates, accord, contrôles, résultat, retour en arrière ; les 300 dernières, les autres dans `livraisons-anciennes.jsonl` |
+| `atboard-etat/livraisons.json` | le registre des livraisons : pour chacune, ses composants, version, commit réellement livré, dates, accord, contrôles, résultat, retour en arrière ; les 300 dernières, les autres dans `livraisons-anciennes.jsonl` |
 | `jointes/<tâche>/` | les fichiers joints aux messages |
-| `contextes/<tâche>/` (0700) | gardés après le worktree : sa fiche de contexte (`fiche.json`), la copie de ses échanges (`echanges.jsonl`), où en est cette copie (`lus.json`) ; pour une tâche archivée sans PR, ses fichiers joints et ses images (`jointes/`, `images/`), 500 Mo en tout ; fichiers en 0600. 2 Mo d'échanges par tâche, 200 Mo en tout : la première demande et les plus récents restent, puis les plus vieilles tâches finies perdent les leurs |
-| `contextes/.chantiers/<id>/fiche.json` (0700) | un chantier : son nom, ses tâches, et sa fiche, sous la même forme que celle d'une tâche |
+| `atboard-etat/contextes/<tâche>/` (0700) | gardés après le worktree : sa fiche de contexte (`fiche.json`), la copie de ses échanges (`echanges.jsonl`), où en est cette copie (`lus.json`) ; pour une tâche archivée sans PR, ses fichiers joints et ses images (`jointes/`, `images/`), 500 Mo en tout ; fichiers en 0600. 2 Mo d'échanges par tâche, 200 Mo en tout : la première demande et les plus récents restent, puis les plus vieilles tâches finies perdent les leurs |
+| `atboard-etat/contextes/.chantiers/<id>/fiche.json` (0700) | un chantier : son nom, ses tâches, et sa fiche, sous la même forme que celle d'une tâche |
 | `captures/<tâche>/` | les images d'une tâche, si un module du projet en prend |
 | `relecture/` | les relectures de chaque PR, leurs demandes, les points écartés, les relecteurs en pause |
 | `suivi.json` | où en était chaque PR au dernier tour du suivi |
-| `tests.json` | où passent les tests des PR, choisi dans la page : le lieu du projet, celui des PR qui ont le leur, et les machines associées (leur nom ssh et ce que la dernière vérification a vu, jamais une clé) |
-| `tests/` (0700) | les tests passés ailleurs que chez GitHub, un fichier par commit : le lieu, l'heure, la commande, l'issue ; et leur journal. Les 100 derniers |
-| `minutes.json` | le dernier relevé des minutes de CI du compte GitHub, et le mois où l'alerte est partie |
-| `ci-refus.json` | pour chaque contrôle en échec, si GitHub l'a vraiment lancé, et sinon pourquoi (plus de minutes, paiement refusé) ; les 1000 derniers |
+| `atboard-etat/tests.json` | où passent les tests des PR, choisi dans la page : le lieu du projet, celui des PR qui ont le leur, et les machines associées (leur nom ssh et ce que la dernière vérification a vu, jamais une clé) |
+| `atboard-etat/tests/` (0700) | les tests passés ailleurs que chez GitHub, un fichier par commit : le lieu, l'heure, la commande, l'issue ; et leur journal. Les 100 derniers |
+| `atboard-etat/minutes.json` | le dernier relevé des minutes de CI du compte GitHub, et le mois où l'alerte est partie |
+| `atboard-etat/ci-refus.json` | pour chaque contrôle en échec, si GitHub l'a vraiment lancé, et sinon pourquoi (plus de minutes, paiement refusé) ; les 1000 derniers |
 | `validees.json` | le commit validé de chaque PR et ceux qui n'y ont rien changé, si son aperçu avait été ouvert, si l'agent a été averti d'un échec de sa CI |
 | `a_decider.json` | ce qui attend le propriétaire, tel que le sert `/traitements.json` ; jamais le texte d'une question |
 | `jetons/` | le relevé de la consommation (`journaux.json`, `resume.json`) |
 | `ajustes.json` | ce que le propriétaire a réglé dans la page plutôt que dans le fichier de réglages |
-| `memoire.json` | les dossiers de notes choisis dans la page (sans eux, ceux qui portent un nom habituel), les épingles, les versions refusées, les tâches dont les décisions sont tranchées, la tâche de chaque commit posé depuis « Mémoire » |
-| `quotas.json` | ce qu'il reste à chaque compte au dernier relevé, et les limites dont le propriétaire a déjà été prévenu |
+| `atboard-etat/memoire.json` | les dossiers de notes choisis dans la page (sans eux, ceux qui portent un nom habituel), les épingles, les versions refusées, les tâches dont les décisions sont tranchées, la tâche de chaque commit posé depuis « Mémoire » |
+| `atboard-etat/quotas.json` | ce qu'il reste à chaque compte au dernier relevé, et les limites dont le propriétaire a déjà été prévenu |
 | `seuils.json` | par tâche : l'alerte déjà donnée, l'arrêt en cours, ce que le propriétaire a accordé |
 | `lab/` | si le Lab est allumé : ses relevés (`releves/`), les références choisies, la file des demandes, l'accord d'un appareil prêt (son empreinte) |
 | `traitements.jsonl` | les traitements lourds finis, une ligne chacun |
 | `charge.json` | le processeur et la mémoire de la machine sur 24 heures, un point toutes les cinq minutes |
 | `sessions.json` | les sessions ouvertes sur la page : l'empreinte de leur jeton, leur fin (celles d'un essai restent à côté de ses réglages) |
 | `apercus-durees.json` | ce qu'ont mis les dernières préparations d'aperçu, celles qui construisent à part |
-| `apercus-seuls.json` | les versions dont l'aperçu a déjà été préparé d'avance |
+| `atboard-etat/apercus-seuls.json` | les versions dont l'aperçu a déjà été préparé d'avance |
 | `apercus-ouverts.json`, `rendu-declare.json` | les commits dont le propriétaire a ouvert l'aperçu ; ce qu'un agent a déclaré « ne se voit pas » |
 | `installation*.json` | où en est l'installation que décrit le dépôt du projet (`[outil]`) |
 | `logs/<nom>.preparation.log` | le journal de la préparation d'un worktree |
@@ -657,7 +659,7 @@ son côté est croisé avec elle, et la règle est écrite dans [modules.md](mod
 - **Son rangement** : à chaque tour du suivi, `atboard livraison ranger --oui` retire la tâche d'une livraison réussie sur tous ses composants, dix
   minutes après le dernier échange. Elle reste s'il y a un fichier non commité, un commit jamais poussé, un commit poussé mais pas sur la
   branche principale, une PR ouverte ou une question sans réponse ; la fenêtre dit alors pourquoi, et propose le geste. La livraison, elle, ne
-  quitte pas le registre ; la fiche de contexte et les échanges de sa tâche restent dans `contextes/<tâche>/`, comme ceux de toute tâche finie.
+  quitte pas le registre ; la fiche de contexte et les échanges de sa tâche restent dans `atboard-etat/contextes/<tâche>/`, comme ceux de toute tâche finie.
 
 **Fusionné n'est pas livré.** La page compare chaque commit de la branche principale à ce qui tourne (`atboard/livraison/contenu.py`) et le dit là où
 se lit une PR finie : sa ligne d'historique (« #12 à livrer », « #12 livrée »), son commit, sa carte, et la liste des tâches finies. Avec plusieurs

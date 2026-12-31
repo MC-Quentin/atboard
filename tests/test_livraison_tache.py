@@ -27,7 +27,7 @@ class Tache(test_sans_pr.SansPR):
     def setUp(self):
         super().setUp()
         self.vues = {}
-        for objet, nom, valeur in ((reglages, "LIVRAISONS", f"{self.tmp}/etat/livraisons.json"), (reglages, "A_DECIDER", f"{self.tmp}/etat/a_decider.json"), (modules, "_charges", True),
+        for objet, nom, valeur in ((reglages, "STATE", f"{self.tmp}/etat"), (reglages, "LIVRAISONS", f"{self.tmp}/etat/atboard-etat/livraisons.json"), (reglages, "A_DECIDER", f"{self.tmp}/etat/a_decider.json"), (modules, "_charges", True),
                                    (decider, "taches", lambda: [(w["nom"], w["branche"], False, self.vues.get(w["nom"])) for w in depot.worktrees()])):  # fmt: skip
             self.remplacer(objet, nom, valeur)
         self.avant = self.git("rev-parse", "HEAD")

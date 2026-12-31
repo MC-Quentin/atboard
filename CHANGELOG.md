@@ -73,7 +73,7 @@ l'étiquette `vX.Y.Z` que pose la publication d'une version ; le fichier `VERSIO
   saura » montre ce texte avant l'envoi. Rien à régler.
 - **Un seul fil par tâche**, quel que soit l'agent, avec un repère à chaque changement ; « Plus ancien » remonte jusqu'au début. Les échanges
   et la fiche restent lisibles après le worktree : « Tâches finies », ou le commit de la PR dans l'historique. La copie vit dans le dossier
-  d'état (`contextes/`, 0700), sans aucune sortie d'outil : 2 Mo par tâche, 200 Mo en tout.
+  d'état (`atboard-etat/contextes/`, 0700), sans aucune sortie d'outil : 2 Mo par tâche, 200 Mo en tout.
 - **Des livraisons fiables, qui ne laissent rien traîner.** Atboard tient son propre registre des mises en production, hors du dépôt du projet : une
   note oubliée sur une branche n'affiche plus « contenu inconnu ». Chaque composant est suivi à part, et une moitié livrée se dit telle. La
   tâche d'une livraison reste visible pendant qu'elle attend ton accord, puis se range seule une fois réussie ; s'il y reste un travail à

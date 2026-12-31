@@ -28,7 +28,7 @@ class Projet(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.t, self.ici, self.date, self.prs = tmp.name, f"{tmp.name}/projet", 1_700_000_000, []
-        for objet, nom, valeur in ((reglages, "MAIN", self.ici), (livrer, "FICHE", f"{self.t}/etat/livraison.json"), (reglages, "LIVRAISONS", f"{self.t}/etat/livraisons.json"), (reglages, "A_DECIDER", f"{self.t}/etat/a_decider.json"), (modules, "_charges", True), (modules, "_livraison", []),
+        for objet, nom, valeur in ((reglages, "MAIN", self.ici), (reglages, "STATE", f"{self.t}/etat"), (livrer, "FICHE", f"{self.t}/etat/livraison.json"), (reglages, "LIVRAISONS", f"{self.t}/etat/atboard-etat/livraisons.json"), (reglages, "A_DECIDER", f"{self.t}/etat/a_decider.json"), (modules, "_charges", True), (modules, "_livraison", []),
                                    (cache, "_cache", {}), (livrer.github, "github_prs", lambda: self.prs), (livrer.github, "gh_prs", lambda *_: None), (commun, "dire", lambda x: None)):  # fmt: skip
             p = mock.patch.object(objet, nom, valeur)
             p.start()

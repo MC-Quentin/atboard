@@ -20,7 +20,7 @@ from atboard.machine import lourdes, mesure
 from atboard.pr import decider, github, rendu
 from atboard.socle import ajustes, commun, modules, reglages
 
-NOTES = reglages.STATE + "/apercus-seuls.json"  # {commit: {t, pr}} : ceux qui sont déjà partis seuls
+NOTES = f"{reglages.STATE}/{reglages.A_PART}/apercus-seuls.json"  # {commit: {t, pr}} : ceux qui sont déjà partis seuls
 GARDEES = 300
 RELEVE = 900  # s : plus vieux, le relevé des PR ne dit plus si l'agent a fini
 EN_COURS = ("preparation", "pret")

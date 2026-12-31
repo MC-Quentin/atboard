@@ -233,8 +233,8 @@ class Chargeur(unittest.TestCase):
         # Tout ce qui porte le préfixe chez l'une le porte chez l'autre : rien n'est resté écrit avec « atboard ».
         # L'outil lui-même (son dossier, sa commande par défaut, le dossier commun des réglages) n'est pas à une installation, la file des
         # traitements lourds et celle des mises à jour sont à la machine, et le fichier de réglages est là où on l'a mis (un dossier temporaire
-        # peut porter n'importe quel nom).
-        commun = {"ATBOARD", "COMMANDE", "DOSSIER_CONFIG", "CONFIG", "VERROU", "VERROU_MISE_A_JOUR", "DETENTEUR"}
+        # peut porter n'importe quel nom). Le dossier de l'outil dans l'état (A_PART) est sous STATE, qui porte déjà le préfixe.
+        commun = {"ATBOARD", "COMMANDE", "DOSSIER_CONFIG", "CONFIG", "VERROU", "VERROU_MISE_A_JOUR", "DETENTEUR", "A_PART"}
         portent = {nom for nom, valeur in a.items() if isinstance(valeur, str) and "atboard" in valeur.replace(a["OUTIL"], "")} - commun
         self.assertGreater(len(portent), 20)
         self.assertEqual({nom: b[nom] for nom in portent if "second-projet" not in b[nom]}, {})

@@ -24,7 +24,7 @@ _sus, _muets = {}, {}  # ce que ce programme a déjà lu ; quand GitHub n'a pas 
 
 
 def _fichier():
-    return f"{reglages.STATE}/ci-refus.json"
+    return f"{reglages.STATE}/{reglages.A_PART}/ci-refus.json"
 
 
 def _dire(annonce):
@@ -50,8 +50,8 @@ def _garder(cle, raison):
     if reglages.ESSAI:  # une page à l'essai n'écrit rien de durable
         return
     try:
-        os.makedirs(reglages.STATE, exist_ok=True)
-        with commun.verrou(reglages.STATE, ".ci-refus"):
+        os.makedirs(f"{reglages.STATE}/{reglages.A_PART}", exist_ok=True)
+        with commun.verrou(f"{reglages.STATE}/{reglages.A_PART}", ".ci-refus"):
             commun.ecrire_json(_fichier(), dict([*commun.lire_json(_fichier()).items(), (cle, raison)][-GARDES:]))
     except OSError as exc:  # un compte qui ne peut pas y écrire (la commande d'un agent) le redemandera
         commun.dire(f"contrôle non lancé, pas gardé : {type(exc).__name__}")

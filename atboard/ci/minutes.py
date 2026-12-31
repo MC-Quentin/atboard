@@ -33,7 +33,7 @@ DEPOT = re.compile(r"[\w.-]+/[\w.-]+")
 
 
 def _fichier():
-    return f"{reglages.STATE}/minutes.json"
+    return f"{reglages.STATE}/{reglages.A_PART}/minutes.json"
 
 
 def _mois(t=None):
@@ -218,9 +218,9 @@ def relever(force=False):
     """Relit ce qu'il faut, si le dernier relevé a une heure ; `force` : tout de suite, le propriétaire le demande."""
     if reglages.ESSAI or not DEPOT.fullmatch(reglages.DEPOT_GITHUB or ""):
         return
-    os.makedirs(reglages.STATE, exist_ok=True)
+    os.makedirs(f"{reglages.STATE}/{reglages.A_PART}", exist_ok=True)
     demande = time.time()
-    with commun.verrou(reglages.STATE, ".minutes"):
+    with commun.verrou(f"{reglages.STATE}/{reglages.A_PART}", ".minutes"):
         garde, mois = lire(), _mois()
         if garde.get("lu", 0) > demande or not force and garde.get("mois") == mois and demande - garde.get("lu", 0) < (SUITE if garde.get("reste") else CHAQUE):
             return
@@ -254,7 +254,7 @@ def a_dire():
     vu = montrer()
     if reglages.ESSAI or not vu.get("alerte"):
         return None
-    with commun.verrou(reglages.STATE, ".minutes"):
+    with commun.verrou(f"{reglages.STATE}/{reglages.A_PART}", ".minutes"):
         garde = lire()
         if garde.get("prevenu") == garde.get("mois"):
             return None

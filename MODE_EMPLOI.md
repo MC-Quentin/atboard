@@ -922,7 +922,7 @@ atboard deps            # dans un worktree : refait sa préparation, après un c
 
 **Ce qui reste d'une tâche.** Son worktree parti, sa fiche et ses échanges restent sur la machine, tous agents confondus : « Tâches finies »,
 au bas de « Travaux », ou « Échanges » sur le commit de sa PR dans l'historique. Ce sont les paroles seules, jamais ce qu'un outil a rendu ;
-les images et les fichiers joints d'une tâche sans PR y restent aussi (500 Mo en tout), ceux d'une PR partent avec elle. Tout est dans `contextes/<tâche>/`, sous le dossier d'état
+les images et les fichiers joints d'une tâche sans PR y restent aussi (500 Mo en tout), ceux d'une PR partent avec elle. Tout est dans `atboard-etat/contextes/<tâche>/`, sous le dossier d'état
 (`/var/lib/atboard-taches/`), lisible du seul compte qui fait tourner Atboard. Une tâche garde 2 Mo d'échanges au plus, sa première demande
 et les plus récents ; toutes ensemble, 200 Mo : au-delà, ceux des plus vieilles tâches finies s'effacent, jamais leur fiche. Pour en oublier
 une, efface son dossier. Les tâches retirées avant cette version n'y sont pas.

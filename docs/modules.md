@@ -23,6 +23,9 @@ Tout passe par un seul fichier de l'outil, `atboard/socle/modules.py`. Ce docume
   l'installation prévient quand ce n'est pas le cas.
 - Il s'écrit pour le Python de l'outil, `/usr/bin/python3` (3.11 ou plus). L'outil n'apporte que la bibliothèque
   standard : ce que ton module importe d'autre doit être installé pour ce Python-là.
+- Il peut garder ses fichiers dans le dossier d'état (`reglages.STATE`), à côté de ceux de l'outil, sauf sous un des noms que dit
+  [fonctionnement.md](fonctionnement.md) (« En service »). Ce que l'outil y ajoute désormais va dans `atboard-etat/`, qui n'est qu'à lui : aucune version
+  neuve ne prend un nom déjà à toi.
 - De l'outil, un module importe `atboard.socle.modules` et, pour lire les réglages de l'installation,
   `atboard.socle.reglages` (et, pour garder une réponse lente, `atboard.socle.cache`). Le reste d'`atboard/` est l'intérieur de l'outil : en v0.1, il peut changer d'une version
   à l'autre sans prévenir.

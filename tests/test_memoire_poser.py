@@ -327,4 +327,4 @@ class Epingler(AvecGitHub):
         with mock.patch.object(reglages, "ESSAI", True):
             self.assertEqual(self.envoyer("epingler", chemin=CARBURANT, voulu=True)[0], 400)
         self.assertEqual((etat.lire("epingles", list), index.courant().commit), ([], self.git("rev-parse", "HEAD")))
-        self.assertEqual(commun.lire_json(f"{reglages.STATE}/memoire.json"), {})
+        self.assertEqual(commun.lire_json(etat._fichier()), {})
