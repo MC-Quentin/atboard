@@ -19,6 +19,7 @@ Commit = namedtuple("Commit", "sha parents date sujet corps")
 ORIGINE = re.compile(r"^\(cherry picked from commit ([0-9a-f]{40})\)$", re.M)
 DEFAIT = re.compile(r"^This reverts commit ([0-9a-f]{40})", re.M)
 NUMERO = re.compile(r"\(#(\d+)\)$|^Merge pull request #(\d+) ")
+LISTE = 1000  # commits manquants : au-delà, dire lesquels alourdirait la page pour rien, et elle dit « inconnu »
 SANS_PR = "sans"  # la clé de la ligne qui réunit les commits de main sans PR
 
 
@@ -165,6 +166,34 @@ def marque(main, dernier):
     return hashlib.sha256(repr(vu).encode()).hexdigest()[:20]
 
 
+def _compare(livre, main, prs):
+    nb = len(prs) if prs is not None else -1
+    return cache.cached(f"livraison:{livre}:{main}:{nb}", 3600, lambda: comparer(livre, main, prs))
+
+
+def _arrivee(composant, livre, main, prs):
+    manque = [c.sha[:12] for c in _compare(livre, main, prs)[0]] if livre else []
+    connu = bool(livre) and len(manque) <= LISTE
+    return {"composant": composant, "connu": connu, "manque": manque if connu else []}
+
+
+def par_composant(livraisons, prs, main):
+    """[{composant, connu, manque}] : pour chacun, les commits de la branche principale que sa production n'a pas. Un composant au contenu inconnu
+    n'empêche pas de le dire des autres."""
+    return [_arrivee(composant, reel(x), main, prs) for composant, x in dernieres(livraisons).items()]
+
+
+def de_la_version(version, prs, main):
+    """Le même, pour un projet qui publie des versions sans rien livrer : ce que l'étiquette de la dernière n'a pas."""
+    return [_arrivee("", depot.brut("rev-parse", "--verify", "--quiet", f"refs/tags/v{version}^{{commit}}", check=False).strip(), main, prs)]
+
+
+def fusionnees(prs, main):
+    """{numéro de PR: son commit de la branche principale}. Sans elle : fusionnée ailleurs, ou pas encore arrivée dans le dépôt d'ici."""
+    lignee = cache.cached(f"lignee:{main}", 3600, lambda: frozenset(depot.brut("rev-list", "--first-parent", main).split()))
+    return {pr["number"]: oid[:12] for pr in prs or [] if pr["state"] == "MERGED" and (oid := (pr.get("mergeCommit") or {}).get("oid")) in lignee}
+
+
 def etat(livraisons, prs, main):
     """Tout ce que montre la fenêtre ; None si aucun module ne dit de livraison."""
     dernier = dernieres(livraisons)
@@ -176,12 +205,7 @@ def etat(livraisons, prs, main):
     if not out["connu"]:
         out["pourquoi"] = "contenu"
         return out
-    nb = len(prs) if prs is not None else -1
-
-    def compare(livre):
-        return cache.cached(f"livraison:{livre}:{main}:{nb}", 3600, lambda: comparer(livre, main, prs))
-
-    vus = {composant: compare(livre) for composant, livre in livres.items()}
+    vus = {composant: _compare(livre, main, prs) for composant, livre in livres.items()}
     # Le plus avancé des composants, s'il contient tous les autres : c'est de lui que part un choix partiel.
     base = next((c for c, sha in livres.items() if all(depot.est_ancetre(autre, sha) for autre in livres.values())), None)
     out["elements"] = _elements({c: manque for c, (manque, _) in vus.items()}, base, prs)

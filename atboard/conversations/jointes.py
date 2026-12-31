@@ -191,14 +191,13 @@ def joindre_fichier(place, chemin):
 
 
 def ouvrir_jointe(place, nom):
-    """(le fichier ouvert, sa sorte, son nom d'origine), ou None."""
-    dossier = _dossier(place)
-    if not dossier or not JOINTE_RE.match(nom or ""):
+    """(le fichier ouvert, sa sorte, son nom d'origine), ou None. Ceux d'une tâche archivée attendent avec ses échanges (taches/gardes.py)."""
+    if not _dossier(place) or not JOINTE_RE.match(nom or ""):
         return None
-    try:
-        return open(os.path.join(dossier, nom), "rb"), nom.rpartition(".")[2], origine_de(place, nom)
-    except OSError:
-        return None
+    for dossier in (_dossier(place), *([f"{reglages.CONTEXTES}/{place}/jointes"] if reglages.CONTEXTES and place != BROUILLON else [])):
+        with contextlib.suppress(OSError):
+            return open(os.path.join(dossier, nom), "rb"), nom.rpartition(".")[2], str(commun.lire_json(f"{dossier}/{NOMS}").get(nom) or nom)
+    return None
 
 
 def chemins_joints(place, noms):

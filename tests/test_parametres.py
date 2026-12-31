@@ -482,7 +482,7 @@ class DansLaPage(unittest.TestCase):
     def test_les_projets(self):
         vu = self.voir("projets")
         self.assertEqual(vu["rangs"], [["Un", "exemple/un", ["Ouvert ici"], None], ["Deux", "exemple/deux", ["Ouvrir", "Retirer"], "/__versions/?projet=deux"]])
-        self.assertEqual(vu["ajustes"], [["pr", [["Valider", "1", "Par défaut"]]], ["lab", [["Allumé", "0", "Fichier de réglages"], ["Prêt", "60", "Par défaut"]]]])
+        self.assertEqual(vu["ajustes"], [["pr", [["Valider", "1", "Par défaut"]]], ["taches", [["Archiver après", "2", "Par défaut"]]], ["lab", [["Allumé", "0", "Fichier de réglages"], ["Prêt", "60", "Par défaut"]]]])
         self.assertEqual(vu["regle"], [["ajuster", {"valeurs": {"pr.validation": False}}], 1, "#reglages=projets"])
         self.assertEqual((vu["pendant"], vu["apres"]), ("Ajout de exemple/trois : quelques minutes", [["projet", {"github": "exemple/trois", "nom": ""}], 1, "#reglages=projets"]))
 

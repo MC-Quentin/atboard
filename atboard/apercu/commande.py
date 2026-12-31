@@ -97,7 +97,8 @@ def ancienne():
 
 
 def ouvrir(cible, ancienne=None, **options):
-    voulu = trouver(cible)
+    """`cible` : ce qu'on en a tapé, ou ce que `trouver` en a déjà rendu."""
+    voulu = cible if isinstance(cible, dict) else trouver(cible)
     if reglages.APP_MAIN and voulu["sha"] == _sha(f"refs/heads/{reglages.BRANCHE}"):  # l'app du projet le sert déjà
         return {**voulu, "etat": "pret", "adresse": reglages.APP_MAIN}
     return _de_l_ancien(voulu, ancienne) if ancienne else ouverts.demander(**voulu, **options)

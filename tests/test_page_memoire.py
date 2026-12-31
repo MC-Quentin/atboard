@@ -131,11 +131,18 @@ class Vue(unittest.TestCase):
     def test_une_note_ses_liens_et_le_retour(self):
         vu = self.voir("note")
         self.assertEqual(vu["titre"], "Le moteur <img src=x>")
-        self.assertEqual(vu["liens"], [["le carburant", "docs/carburant.md", "#memoire=docs/carburant.md"], ["la pompe", None, "https://github.com/exemple/depot/blob/" + "f" * 40 + "/outils/pompe.py"], ["un site", None, "https://example.org/x"]])
+        self.assertEqual(vu["liens"], [["le carburant", "docs/carburant.md", "#memoire=docs/carburant.md"], ["la pompe", "outils/pompe.py", "#explorateur=:outils/pompe.py"],
+                                       ["les outils", "outils", "#explorateur=:outils/"], ["un site", None, "https://example.org/x"]])
         self.assertEqual(vu["absents"], ["absente"])
         self.assertIn("La PR #42 y est dite en brouillon ; GitHub la donne fusionnée", vu["doute"])
         self.assertEqual((vu["citee"], vu["histoire"], vu["images"], vu["scripts"]), (["Plan"], 1, 0, 0))
         self.assertEqual(vu["suite"], ["Le carburant", "Le moteur <img src=x>", "Mémoire"])  # un lien, puis « Retour » deux fois
+
+    def test_un_fichier_cite_s_ouvre_dans_l_explorateur_et_retour_rend_la_note(self):
+        explore, tete = self.voir("note")["explore"], "tete=" + "f" * 40  # la version que la note cite
+        self.assertEqual(explore[0], ["pompe.py", f"explorateur/fichier?{tete}&chemin=outils%2Fpompe.py", "#explorateur=:outils/pompe.py"])
+        self.assertEqual(explore[2], ["Explorateur", f"explorateur/dossier?{tete}&chemin=outils", "#explorateur=:outils/"])
+        self.assertEqual((explore[1], explore[3]), (["Le moteur <img src=x>", 310, "#memoire=docs/moteur.md"], ["Le moteur <img src=x>", 480, "#memoire=docs/moteur.md"]))
 
     def test_a_verifier_ne_dit_jamais_faux(self):
         vu = self.voir("verifier")

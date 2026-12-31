@@ -58,8 +58,8 @@ const NOTES = [note(MOTEUR, `Le moteur ${PIEGE}`, { statut: 'termine', statut_di
 const INDEX = { commit: COMMIT, dossiers: ['docs'], coupe: false, notes: NOTES, epingles: [], avis: [{ chemin: PLAN, genre: 'chemin', quoi: `outils/${PIEGE}.py` }],
   prs: [{ chemin: MOTEUR, numero: 42, dit: 'brouillon', sur: true, phrase: `La PR #42 ${PIEGE} est en brouillon.` }, { chemin: PLAN, numero: 999, dit: 'ouverte', phrase: 'La #999 est ouverte.' }] };
 const OUVERTES = {
-  [MOTEUR]: { texte: `# Moteur\n\n${PIEGE} <script>x</script>\nVoir [[carburant|le carburant]], [la pompe](../outils/pompe.py), [[absente]], [dehors](../../../etc/passwd), [non résolu](constructor) et [un site](https://example.org/x).`,
-    liens: { '[[carburant]]': { genre: 'note', chemin: CARBURANT }, '../outils/pompe.py': { genre: 'fichier', chemin: 'outils/pompe.py' }, '[[absente]]': { genre: 'absente', chemin: 'absente' }, '../../../etc/passwd': { genre: 'dehors', chemin: '' } },
+  [MOTEUR]: { texte: `# Moteur\n\n${PIEGE} <script>x</script>\nVoir [[carburant|le carburant]], [la pompe](../outils/pompe.py), [les outils](../outils/), [[absente]], [dehors](../../../etc/passwd), [non résolu](constructor) et [un site](https://example.org/x).`,
+    liens: { '[[carburant]]': { genre: 'note', chemin: CARBURANT }, '../outils/pompe.py': { genre: 'fichier', chemin: 'outils/pompe.py' }, '../outils/': { genre: 'dossier', chemin: 'outils' }, '[[absente]]': { genre: 'absente', chemin: 'absente' }, '../../../etc/passwd': { genre: 'dehors', chemin: '' } },
     citee_par: [PLAN], histoire: [{ sha: 'a'.repeat(40), date: 1797600000, auteur: PIEGE, sujet: `docs: ${PIEGE}` }] },
   [CARBURANT]: { texte: 'Du kérosène.', liens: {}, citee_par: [MOTEUR], histoire: [] }
 };
@@ -88,6 +88,7 @@ const repondre = (url, opts) => {
   if (route === 'projets') return rendre({ projets: [], geste: null });
   if (route === 'contexte/fiche/methane') return rendre({ tache: 'methane', points: [], constats: [], genres: [], fin: { t: 1797600000, titre: 'Passer au méthane', pr: 31 } });
   if (route === 'contexte/echanges/methane') return rendre({ messages: [], tronque: false });
+  if (route.startsWith('explorateur/')) { demandes.push(route); return rendre(route.startsWith('explorateur/fichier') ? { commit: COMMIT, chemin: 'outils/pompe.py', change: null, etat: 'texte', octets: 6, langue: 'Python', texte: 'x = 1\n', rognees: 0 } : { commit: COMMIT, chemin: 'outils', dossiers: [], fichiers: [{ nom: 'pompe.py' }], de_plus: 0, total: 9 }); }
   if (!route.startsWith('memoire/')) return rendre({});
   const [quoi, dit] = route.slice(8).split('?'), demande = new URLSearchParams(dit);
   if (opts && opts.body && quoi !== 'dossiers') return ecrit(quoi, JSON.parse(opts.body));
@@ -160,6 +161,19 @@ async function vue() {
     vu.suite.push(dit($('#sheet-title')));
     await retour();
     vu.suite.push(dit($('#sheet-title')));
+    await clic(`[data-chemin="${MOTEUR}"]`);
+    vu.explore = [];
+    for (const [genre, haut] of [['fichier', 310], ['dossier', 480]]) { // il s'ouvre dans l'explorateur ; « Retour » rend la note, où on la lisait
+      await jusqua(() => $('.mem-texte'));
+      $('#sheet-body').scrollTop = haut;
+      await clic(`[data-memoire="explorer"][data-genre="${genre}"]`);
+      await jusqua(() => $('.ex-code,.ex-liste'));
+      vu.explore.push([dit($('#sheet-title')), demandes.at(-1), window.location.hash]);
+      $('#sheet-body').scrollTop = 0;
+      await retour();
+      await jusqua(() => $('.mem-texte') && $('#sheet-body').scrollTop);
+      vu.explore.push([dit($('#sheet-title')), $('#sheet-body').scrollTop, window.location.hash]);
+    }
     return vu;
   }
   if (parcours === 'verifier') {

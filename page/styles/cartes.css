@@ -57,3 +57,8 @@ h2 .attend{color:color-mix(in srgb,var(--wait) 70%,var(--text));font-weight:600}
 .finie-ici b{display:block;overflow:hidden;font-weight:600;text-overflow:ellipsis;white-space:nowrap}
 .finie-ici small{color:var(--muted);font-size:13px}
 #encours>.finies-ici{grid-column:1/-1;padding:0;overflow:hidden}
+.parcours{margin-top:12px;font-size:13px;line-height:1.45;color:var(--muted);overflow-wrap:anywhere}
+.parcours b{margin-right:4px;font-weight:600;color:var(--text)}
+.parcours .etape{color:var(--text)}
+.parcours .a-toi{color:var(--text)}
+.parcours .a-toi b{color:color-mix(in srgb,var(--wait) 70%,var(--text))}

@@ -17,11 +17,14 @@ const repondre = (url, opts) => {
   const route = url.replace('/__versions/', '');
   if (route === 'donnees') return rendre(donnees);
   if (route === `conversation/${A}`) return rendre(JSON.parse(JSON.stringify(conv)));
+  if (route === 'conversation/pourquoi-ce-tri') return rendre({ tache: 'pourquoi-ce-tri', messages: [], etat: 'demarre', etape: 'worktree', t: Date.now() / 1000, joignable: false }); // rouverte à l'instant
   if (!route.startsWith('contexte/')) return null;
+  if (route === 'contexte/rouvrir') { envois.push(JSON.parse(opts.body)); if (refus) return rendre(...refus); donnees.finies.nombre = 1; return rendre({ tache: 'pourquoi-ce-tri' }); }
   if (opts && opts.method === 'POST') { envois.push(JSON.parse(opts.body)); return refus ? rendre(...refus) : rendre({ ...fiche, points: [...fiche.points, point('D3', 'decision', 'Un index', { par: 'proprietaire' })] }); }
   recus.push(route.slice(9));
   return rendre({ [`fiche/${A}`]: fiche, [`transmis/${A}/second`]: su, [`transmis/${A}`]: su, [`echanges/${A}/m3`]: { messages: [dit('m1', 'moi', T - 9000, 'Trie la liste', 'second'), dit('m2', 'agent', T - 8900, 'Deux pistes.', 'second'), dit('m3', 'moi', T - 900, 'Et sur mobile ?', 'second')], tronque: false },
     finies: { finies: [{ nom: 'panneau-filtres', titre: 'le panneau des filtres', t: T, pr: 42 }] }, 'fiche/panneau-filtres': finie, 'echanges/panneau-filtres': { messages: [{ ...dit('x1', 'moi', T - 50, 'Range le panneau', 'second'), images: ['a.png'] }, dit('x2', 'agent', T - 40, 'Rangé.', 'parti')], tronque: true },
+    'fiche/pourquoi-ce-tri': { ...fiche, tache: 'pourquoi-ce-tri', fin: { titre: 'pourquoi ce tri ?', t: T, pr: null, compte: 'second', rouvrable: true } }, 'echanges/pourquoi-ce-tri': { messages: [{ ...dit('y1', 'moi', T - 50, 'Pourquoi ce tri ?', 'second'), images: ['0123456789abcdef.png'] }, dit('y2', 'agent', T - 40, 'Parce que.', 'second')], tronque: false },
     'echanges/panneau-filtres/x1': { messages: [dit('x0', 'moi', T - 60, 'Bonjour', 'second')], tronque: false } }[route.slice(9)] || { erreur: 'inconnu' });
 };
 
@@ -103,6 +106,28 @@ finir(async () => {
       sorties.fiche = [tous('.contexte h5').length, !!$('.contexte li button'), !!$('[data-contexte="neuf"]')];
       const { L } = await module('arbre'), { openCommit } = await module('fiche');
       for (const nom of ['m14', 'm12', 'm11']) { openCommit(L.rows.findIndex((x) => x.c.s === sha(nom))); (sorties.commits ||= []).push(($('[data-contexte="finie"]') || { dataset: {} }).dataset.nom || null); }
+    },
+    rouvrir: async () => {
+      const { relire } = await module('contexte'), pied = () => [!!$('#r-mot'), tous('#sheet-foot .btn')];
+      await relire('panneau-filtres');
+      sorties.avec_pr = pied();
+      await relire('pourquoi-ce-tri');
+      Object.assign(sorties, { sans_pr: pied(), images: !!$('.conv img') });
+      while (!$('#sheet-root').classList.contains('open')) await souffle(); // personne ne touche un bouton avant que la fiche soit là
+      await clic('[data-contexte="rouvrir"]');
+      sorties.vide = nu($('#sheet-err span'));
+      ecrire('#r-mot', 'Et par nom ?');
+      await clic('[data-volet="fiche"]');
+      sorties.garde = $('#r-mot').value;
+      refus = [{ erreur: 'la tâche démarre encore : dans un instant' }, 400];
+      await clic('[data-contexte="rouvrir"]');
+      sorties.refus = [nu($('#sheet-err span')), $('#r-mot').value];
+      refus = null;
+      await clic('[data-contexte="rouvrir"]');
+      await souffle(20);
+      Object.assign(sorties, { titre: nu($('#sheet-title')), puce: tous('#sheet-head .chip'), dit: fil().filter((x) => x.includes('Et par nom ?')).length, finies: nu($('.finies')) });
+      const garde = JSON.parse(window.localStorage.getItem(Object.keys(window.localStorage).find((k) => k.endsWith('versions-departs'))));
+      sorties.depart = garde.map((d) => [d.tache, d.rouverte, d.texte]);
     },
     autre: async () => { // un autre compte admis sur la page
       sorties.bouton = !!$('.finies');

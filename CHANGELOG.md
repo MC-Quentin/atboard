@@ -5,6 +5,17 @@ l'étiquette `vX.Y.Z` que pose la publication d'une version ; le fichier `VERSIO
 
 ## À venir
 
+- **Une version à essayer est prête sans attendre.** L'aperçu d'une PR se prépare de lui-même quand son agent a fini, si la machine est calme, une fois par
+  version et seulement pour ce qui se voit. Il cède toujours sa place à celui que tu demandes. « Réglages », « Projets » l'éteint. Un module dont les
+  aperçus passent par un service payant ou compté le déclare par `limite`, et rien ne part alors sans toi.
+- **Chaque tâche dit son parcours**, déduit de ce que l'agent produit : question ou analyse, petit changement, développement. Sa carte montre l'étape en
+  cours, la suivante, et ce qui est attendu de toi. Rien à choisir au départ.
+- **Une question répondue s'archive seule**, deux jours après le dernier message ; ce délai se règle dans la page. Ses échanges et ses fichiers joints
+  restent, et **un message la rouvre**, là où elle en était.
+- **Fusionné n'est pas livré.** Chaque PR et chaque tâche finie disent si leur contenu est en production, composant par composant quand la livraison le
+  sait, ou s'il reste à livrer. Un projet qui publie des versions lit « publiée » ou « à publier ».
+- **Restes des vagues d'avant.** La tâche d'une livraison préparée puis remplacée se range seule. `atboard relire` sans `--avec` suit le conseil de la
+  page. Un lien d'une note vers un fichier ouvre l'explorateur. Un projet sans paquets a des composants plus fins que ses dossiers de premier niveau.
 - **Plus de minutes de CI n'est plus un échec du code.** Quand GitHub refuse de lancer les tests (minutes épuisées, paiement refusé), la carte, la
   fusion, Discord et `atboard pr-attendre` le disent pour ce que c'est, et personne n'est envoyé corriger un code qui n'a rien.
 - **Où passent les tests d'une PR** se choisit dans « Réglages », « Tests » : GitHub, comme avant, ou cette machine. La fiche d'une PR permet un autre

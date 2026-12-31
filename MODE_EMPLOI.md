@@ -128,10 +128,12 @@ mots : `[taches] consignes`.
 
 | Ce que tu demandes | Ce que fait l'agent | Comment cela finit |
 | --- | --- | --- |
-| une question, une analyse, un avis | il répond dans la conversation, sans commit ni PR | « Terminer » |
+| une question, une analyse, un avis | il répond dans la conversation, sans commit ni PR | elle s'archive seule, ou « Terminer » |
 | un petit changement sûr | un commit poussé sur sa branche, sans PR | « Poser sur main » |
 | un changement plus gros, ou risqué | une PR, avec sa CI et son aperçu | « Fusionner » |
 | la suite d'une PR déjà ouverte | il rejoint cette PR et y pousse ses commits | « Fusionner », une fois pour tous |
+
+Chaque carte dit lequel de ces parcours suit la tâche, l'étape où elle en est, la suivante, et ce qui est attendu de toi.
 
 **« Poser sur main »** est ton geste, comme la fusion. L'outil fait de la branche **un** commit sur la version actuelle de `main` et le
 pousse, sans toucher à ton dossier ; la branche de GitHub part avec. Un seul commit garde son message et son auteur ; plusieurs
@@ -143,8 +145,8 @@ passe après.
 changement, passe par une PR, et l'agent le sait. Une question se répond toujours sans commit.
 
 **« Terminer »** ferme la conversation d'une tâche qui n'a rien à livrer et retire son worktree. Il refuse s'il y reste une
-modification ou un commit à elle. Sans ce geste, le ménage de la nuit s'en charge deux jours après le dernier message
-(`[taches] menage`).
+modification ou un commit à elle. Sans ce geste, une question à laquelle il a répondu s'archive seule deux jours après le dernier message ; ce délai
+se règle dans « Réglages », « Projets ». Rien ne se perd : elle se relit dans « Tâches finies », et **un message la rouvre**, avec ses fichiers joints.
 
 **Plusieurs conversations pour une PR.** L'agent lance `atboard rejoindre <N° de PR>` avant de rien changer : son worktree part de la
 tête de cette PR, et il pousse sur sa branche. Sa carte dit « Pour la PR #12 », et celle de la PR combien de conversations y
@@ -152,6 +154,7 @@ travaillent. Dis-le dans ta consigne en [citant la PR](#lui-écrire) avec « @ �
 
 ```bash
 atboard terminer tri-de-la-liste   # la même chose que le bouton
+atboard rouvrir tri-de-la-liste --consigne "Et par nom ?"
 atboard rejoindre 12               # par l'agent, dans son worktree neuf
 ```
 
@@ -161,7 +164,7 @@ La page s'ouvre sur l'accueil, qui répond à cinq questions. Toucher une ligne 
 
 | Réponse | Ce qui y est |
 | --- | --- |
-| « Ta décision » | une question ou une autorisation d'un agent, une PR à fusionner, un petit changement à poser, une livraison qui attend ton accord |
+| « Ta décision » | une question ou une autorisation d'un agent, une PR à fusionner, un petit changement à poser, une livraison qui attend ton accord, ou ce que la carte dit « À toi » |
 | « En cours » | les tâches qui avancent sans toi |
 | « À essayer » | une PR en brouillon à essayer puis à valider ; une PR prête dont tu n'as pas ouvert l'aperçu |
 | « Prêt à livrer » | ce que `main` a de plus que la production, ou que la dernière version publiée ; la livraison en route |
@@ -402,7 +405,7 @@ la fiche de la discussion a retenu et son chantier. Relis, retire ce qui ne sert
 est coupée, tes dernières demandes gardées d'abord ; « Écris la consigne », avant, demande à l'agent un texte complet. Les fichiers joints ne
 suivent pas.
 
-**« Archiver »** la ferme. Ses échanges et sa fiche se relisent dans « Tâches finies », d'où elle peut encore devenir une tâche. Une
+**« Archiver »** la ferme. Ses échanges et sa fiche se relisent dans « Tâches finies », où un message la rouvre, et d'où elle peut encore devenir une tâche. Une
 discussion où rien ne s'est dit depuis quatorze jours s'archive au ménage de la nuit.
 
 ## Avec un autre agent que Claude Code
@@ -508,6 +511,9 @@ et le risque, puis revérifie tout sur GitHub à l'instant. Elle refuse si :
 - ton accord explicite manque : risque élevé, ou risque moyen pour ce que l'aperçu ne montre pas
   (`[pr] hors_apercu`). Le bouton devient alors « Donner mon accord et fusionner ».
 
+**Fusionné n'est pas livré.** L'historique, le commit et « Tâches finies » disent de chaque PR si elle est en production, sur quels composants, ou si elle
+reste à livrer ; dans un projet qui publie des versions, si elle est publiée.
+
 **L'aperçu se conseille, il ne s'exige pas.** Quand le code du site change (`[pr] site`) et que tu n'as pas ouvert l'aperçu de cette
 version, la carte dit « Aperçu : Conseillé » et la fiche « Changements visibles : regarde l'aperçu », avec « Voir ». « Valider » et
 « Fusionner » restent à côté, en un toucher. L'agent peut déclarer que rien ne se voit (`atboard se-voit non "<raison>"`) : rien n'est alors
@@ -525,7 +531,8 @@ les fichiers en cause. S'il n'apparaît qu'au moment de fusionner, rien ne part,
 message part alors, et seulement alors.
 
 L'aperçu d'un commit n'existe que si un module de ton projet le fournit ([docs/modules.md](docs/modules.md)) : sans
-lui, rien n'en dépend. Pendant qu'il se prépare, la carte « Aperçu » dit l'étape, le temps passé et celui que cela prend d'habitude, et
+lui, rien n'en dépend. Celui d'une PR se prépare d'avance, quand son agent a fini et
+que la machine est calme : « Voir » dit alors « prête ». Cela s'éteint dans « Réglages », « Projets ». Pendant qu'il se prépare, la carte « Aperçu » dit l'étape, le temps passé et celui que cela prend d'habitude, et
 le reste de la page continue. Si tu n'as rien touché depuis « Voir », il s'ouvre dès qu'il est prêt ; sinon un avis reste en haut de la page,
 même si tu l'as quittée entre-temps, avec « Ouvrir ». Une préparation bien plus longue que d'habitude le dit, et propose « Recommencer ».
 
@@ -914,7 +921,7 @@ atboard deps            # dans un worktree : refait sa préparation, après un c
 
 **Ce qui reste d'une tâche.** Son worktree parti, sa fiche et ses échanges restent sur la machine, tous agents confondus : « Tâches finies »,
 au bas de « Travaux », ou « Échanges » sur le commit de sa PR dans l'historique. Ce sont les paroles seules, jamais ce qu'un outil a rendu ;
-les images et les fichiers joints partent avec la tâche. Tout est dans `contextes/<tâche>/`, sous le dossier d'état
+les images et les fichiers joints d'une tâche sans PR y restent aussi (500 Mo en tout), ceux d'une PR partent avec elle. Tout est dans `contextes/<tâche>/`, sous le dossier d'état
 (`/var/lib/atboard-taches/`), lisible du seul compte qui fait tourner Atboard. Une tâche garde 2 Mo d'échanges au plus, sa première demande
 et les plus récents ; toutes ensemble, 200 Mo : au-delà, ceux des plus vieilles tâches finies s'effacent, jamais leur fiche. Pour en oublier
 une, efface son dossier. Les tâches retirées avant cette version n'y sont pas.

@@ -76,6 +76,43 @@ class Chemin(unittest.TestCase):
 
 
 @unittest.skipUnless(NODE, "node absent")
+class Ensemble(unittest.TestCase):
+    """Le parcours d'une tâche, les archives et les livraisons, chacun dans sa vue."""
+
+    def test_a_toi_se_lit_a_l_accueil_et_sur_la_carte_sans_se_repeter(self):
+        vu, tri = jouer("etapes"), "tache/tri-colonnes"
+        self.assertEqual({x[0]: x[1:] for x in vu["decision"]}, {"Demande": ["Attend ta réponse · Rouge ou bleu ?", "Répondre"], AUTRE: ["Demande-lui de commiter ce qu'il a changé", "Voir"]})
+        dits = {x[0]: x[1] for x in vu["encours"]}
+        self.assertEqual(set(dits), {TACHE, "Travaille"})  # une tâche, une seule réponse
+        self.assertTrue(dits[TACHE].startswith("#43 · CI · Agent disponible"), dits[TACHE])
+        self.assertTrue(dits["Travaille"].startswith("Agent au travail"), dits["Travaille"])  # l'étape dirait la même chose
+        # Autant de décisions à l'accueil que de tâches qui « t'attendent » dans Travaux.
+        self.assertEqual((vu["onglet"], vu["titre"]), ("Accueil, 2 décisions à prendre", "En cours 4 · 2 t'attendent"))
+        self.assertEqual(sorted(vu["devant"]), sorted(["tache/demande", f"tache/{A}"]))
+        self.assertEqual(vu["cartes"][f"tache/{A}"], ["Petit changement Travail à commiter · ensuite, poser sur main", "À toi demande-lui de commiter ce qu'il a changé"])
+        self.assertEqual(vu["cartes"]["tache/demande"], ["Petit changement Travail à commiter · ensuite, poser sur main"])  # sa question est dessous
+        self.assertEqual(vu["cartes"][tri], ["Développement CI · ensuite, fusion", "Rien à faire de ton côté pour l'instant"])
+
+    def test_une_question_archivee_se_rouvre_et_retour_rend_travaux(self):
+        vu = jouer("archivee")
+        self.assertEqual(vu["liste"], [ou("#finies", "travaux", "Tâches finies", haut=500), ["Pourquoi ce tri ?", "Autre question"]])
+        self.assertEqual(vu["archive"], ou("#finie=pourquoi", "travaux", "Pourquoi ce tri ?", True, 500))
+        self.assertEqual((vu["rouverte"][0]["fenetre"], vu["rouverte"][0]["retour"], vu["rouverte"][1]), ("Pourquoi ce tri ?", True, True))
+        self.assertEqual(vu["revient"], [ou("#finies", "travaux", "Tâches finies", haut=500), ["Autre question"]])  # elle n'est plus finie
+        self.assertEqual(vu["fin"], ou("#travaux", "travaux", haut=500))
+
+    def test_livre_ou_a_livrer_se_lit_dans_versions(self):
+        vu = jouer("livrees")
+        self.assertEqual((vu["ici"], vu["cases"], vu["dites"][:2]), (ou("#versions", "versions"), ["main", "historique"], ["#42 à livrer", "#41 livrée"]))
+
+    def test_les_reglages_du_projet_sont_sous_plus(self):
+        vu = jouer("reglages")
+        self.assertEqual(vu["ici"], ou("#reglages=projets", "plus", "Réglages"))
+        self.assertEqual(vu["blocs"], [["pr", "Valider"], ["taches", "Archiver après"], ["apercu", "Préparer d'avance l'aperçu d'une PR"], ["lab", "Allumé"]])
+        self.assertEqual(vu["revient"], ou("#plus", "plus"))
+
+
+@unittest.skipUnless(NODE, "node absent")
 class Adresses(unittest.TestCase):
     def test_une_adresse_ouvre_sa_vue_ou_sa_fenetre_et_reste(self):
         for adresse, vue, fenetre in (("#travaux", "travaux", None), ("#plus", "plus", None), ("#ouvrir=tri-colonnes", "accueil", TACHE), ("#livraison", "accueil", "Livraison"),

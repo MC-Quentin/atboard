@@ -245,8 +245,8 @@ mémoire et du processeur de la machine.
   travaille dans son worktree, sur sa branche, et c'est toi qui fusionnes. Pour n'accepter que des PR, ne l'écris pas ici mais dans
   `[pr] toujours` : la page le sait alors, et l'agent le lit à la suite de ton texte. Il y lit aussi que c'est toi qui valides le brouillon,
   tant que `[pr] validation` est vrai. Les règles de ton dépôt (`[projet] regles`) passent avant.
-- `menage` (défaut `2`) : après combien de jours sans un message la nuit retire une tâche qui n'a rien à livrer. `0` : jamais. Une
-  tâche dont la PR est fusionnée ou fermée est retirée la nuit suivante ; un fichier modifié ou un commit jamais poussé garde toujours la sienne.
+- `menage` (défaut `2`) : après combien de jours sans un message s'archive seule une question à laquelle l'agent a répondu, et ce qui n'a rien
+  à livrer. `0` : jamais. Se règle aussi dans la page (« Réglages », « Projets »). Rien ne s'y perd, et un message la rouvre. Une tâche dont la PR est fusionnée ou fermée est retirée la nuit suivante ; un fichier modifié ou un commit jamais poussé garde toujours la sienne.
 
 ## `[horaires]`
 
@@ -338,7 +338,10 @@ Le reste ne sert qu'au mode « delegue ». Ce que l'outil demande au serveur du 
 - `max` (défaut `3`) : combien d'aperçus restent ouverts à la fois, si le module du projet en sert plusieurs. Au-delà,
   celui qui n'a pas été regardé depuis le plus longtemps s'éteint. Ne cèdent jamais : `main`, un aperçu en préparation, et
   celui qu'une personne a ouvert dans l'heure ; si aucun ne peut céder, la demande est refusée et le dit. Chaque aperçu
-  occupe la mémoire d'un serveur.
+  occupe la mémoire d'un serveur. Un aperçu préparé d'avance cède sa place le premier, même en préparation, et n'éteint personne.
+- `seul` (défaut `true`) : l'aperçu d'une PR se prépare d'avance, dès que son agent a fini, si la machine est calme (`[charge]`) et sans traitement
+  lourd en route ; une fois par version, et seulement si la PR change ce qui se voit (`[pr] site`). Jamais pour la PR d'un fork, ni pour un module
+  qui se dit payant ou limité ([modules.md](modules.md)). Se règle aussi dans la page (« Réglages », « Projets »).
 
 Avec une app servie et l'accès par mot de passe, nginx garde l'app par la session de la page : il lui faut son module
 `auth_request`, et l'installation le vérifie. L'aperçu d'un commit (« Voir ») demande en plus un module du projet :

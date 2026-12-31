@@ -2,9 +2,10 @@
 // tourne en production. Une ligne par réponse, et la toucher mène au geste ; le détail reste dans les cases d'en dessous.
 // Rien n'est jugé ici : les règles sont dans branches.js et dans le service (atboard/pr/decider.py, atboard/livraison/).
 import { $, esc, num } from './base.js';
-import { agentDe, apercuConseille, attendMoi, attentesDe, auTravail, convOf, decidable, essayable, finie, posable, proprio } from './branches.js';
+import { agentDe, apercuConseille, attendMoi, attentesDe, auTravail, convOf, decidable, essayable, finie, gesteDe, posable, proprio } from './branches.js';
 import { reservesDe } from './controles.js';
 import { D } from './etat.js';
+import { etapeDite } from './etapes.js';
 import { ICON } from './icones.js';
 import { minutesDites } from './lieux.js';
 import { etatDe } from './livraison.js';
@@ -41,6 +42,7 @@ function aDecider(actives) {
         geste: { onglet: 'conversation', nom: b.nom }, mot: d.genre === 'autorisation' ? 'Lire' : 'Répondre', cls: 'wait' });
     } else if (decidable(b)) out.push({ titre: titleOf(b), dit: [numero(b), reserves(reservesDe(b.pr.verifications))].filter(Boolean).join(' · '), geste: { merge: b.nom, tete: b.pr.tete }, mot: 'Fusionner', cls: 'wait' });
     else if (posable(b)) out.push({ titre: titleOf(b), dit: `${plural(num(b.avance), 'commit')}, sans PR`, geste: { poser: b.nom, tete: b.tete }, mot: 'Poser', cls: 'wait' });
+    else if (gesteDe(b) && !essayable(b)) out.push({ titre: titleOf(b), dit: [numero(b), gesteDe(b)].filter(Boolean).join(' · '), geste: { branch: b.nom }, mot: 'Voir', cls: 'wait' }); // « À toi », sur sa carte
   }
   if (op.etat === 'accord' && !dite) out.unshift({ titre: 'Livraison prête', dit: ['Attend ton accord', reserves(op.reserves || [])].filter(Boolean).join(' · '), geste: { livrer: 'ouvrir' }, mot: 'Lire', cls: 'wait' });
   if (minutesDites() && proprio()) out.push({ titre: minutesDites(), dit: `Remises à zéro le ${dayMonth(D.tests.minutes.remise)} ; les tests peuvent passer ailleurs`, geste: { tests: 'ouvrir' }, mot: 'Voir', cls: 'wait' });
@@ -48,9 +50,9 @@ function aDecider(actives) {
 }
 
 function enCours(actives) {
-  return actives.filter((b) => !attendMoi(b) && !decidable(b) && !essayable(b) && !posable(b)).sort((a, b) => auTravail(b) - auTravail(a) || b.date - a.date).map((b) => {
+  return actives.filter((b) => !attendMoi(b) && !decidable(b) && !essayable(b) && !posable(b) && !gesteDe(b)).sort((a, b) => auTravail(b) - auTravail(a) || b.date - a.date).map((b) => {
     const [cls, , quoi] = agentDe(b), depuis = b.tache && b.tache.cree;
-    return { titre: titleOf(b), dit: [numero(b), quoi, depuis && age(depuis)].filter(Boolean).join(' · '), geste: { branch: b.nom }, cls: cls === 'now' ? 'now' : '' };
+    return { titre: titleOf(b), dit: [numero(b), etapeDite(b), quoi, depuis && age(depuis)].filter(Boolean).join(' · '), geste: { branch: b.nom }, cls: cls === 'now' ? 'now' : '' };
   });
 }
 

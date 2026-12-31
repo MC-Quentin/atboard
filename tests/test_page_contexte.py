@@ -65,6 +65,15 @@ class Contexte(unittest.TestCase):
         self.assertEqual(vu["fiche"], [3, False, False])  # elle se lit, elle ne se récrit plus
         self.assertEqual(vu["commits"], ["panneau-filtres", "onglet-semaine", None])
 
+    def test_un_message_rouvre_une_question_archivee(self):
+        vu = self.jouer("rouvrir")
+        self.assertEqual((vu["avec_pr"], vu["sans_pr"], vu["images"]), ([False, []], [True, ["Rouvrir"]], True))  # celle d'une PR a fait son chemin
+        self.assertEqual((vu["vide"], vu["garde"]), ("Écris-lui quoi faire : ce message la rouvre", "Et par nom ?"))
+        self.assertEqual(vu["refus"], ["Pas rouverte : la tâche démarre encore : dans un instant", "Et par nom ?"])
+        self.assertEqual((vu["titre"], vu["puce"], vu["dit"], vu["finies"]), ("Pourquoi ce tri ?", ["Démarre"], 1, "Tâches finies (1)"))
+        self.assertEqual(vu["depart"], [["pourquoi-ce-tri", True, "Et par nom ?"]])  # suivie comme un départ : la page rechargée la retrouve
+        self.assertEqual(vu["envois"], [{"tache": "pourquoi-ce-tri", "message": "Et par nom ?"}] * 2)
+
     def test_rien_de_tout_cela_pour_un_autre_compte(self):
         vu = self.jouer("autre")
         self.assertEqual((vu["bouton"], vu["fiche"], vu["recus"]), (False, False, []))

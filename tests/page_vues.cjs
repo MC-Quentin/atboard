@@ -7,8 +7,31 @@ Object.assign(donnees, projet.ajouts(), { finies: { nombre: 1, pr: {}, commits: 
 if (parcours === 'lecteur') donnees.moi = { proprietaire: false };
 if (parcours === 'attendent') donnees.outil = { etat: 'attente', date: donnees.genere, fusions: [{ numero: 12, titre: 'fix: le tri' }] };
 
-const repondre = (url) => {
+if (parcours === 'etapes') { // un travail à commiter, une PR en CI, un agent qui demande, un autre au travail
+  const [a, b] = donnees.branches, repos = (x, plus) => { x.tache.session = true; x.tache.conversation = { etat: 'attend', joignable: true, question: null, extrait: null, ...plus }; return x; };
+  const autre = (nom, plus) => { const x = { ...structuredClone(a), nom: `tache/${nom}`, ...plus }; Object.assign(x.tache, { nom, titre: nom }); donnees.branches.push(x); return x; };
+  const pas = (genre, nom, etape, suite, geste = null) => ({ genre, nom, etape, suite, geste, part: null });
+  repos(autre('demande', { parcours: pas('changement', 'Petit changement', 'Travail à commiter', 'Poser sur main', 'Réponds à sa question') }), { question: 'Rouge ou bleu ?' });
+  autre('travaille', { parcours: pas(null, null, "Travail de l'agent", 'Une réponse, un commit ou une PR') });
+  Object.assign(repos(a), { avance: 0, parcours: pas('changement', 'Petit changement', 'Travail à commiter', 'Poser sur main', "Demande-lui de commiter ce qu'il a changé") });
+  Object.assign(repos(b), { parcours: pas('developpement', 'Développement', 'CI', 'Fusion') });
+  Object.assign(b.pr, { ci: 'en_cours', fusionnable: false });
+}
+const { T, sha } = projet, archivee = { nom: 'pourquoi', titre: 'Pourquoi ce tri ?', t: T - 900, compte: 'principal', rouvrable: true };
+let rouverte = false;
+if (parcours === 'archivee') donnees.finies = { nombre: 2, pr: {}, commits: {} };
+if (parcours === 'livrees') { donnees.fusions[42].commit = sha('m14'); donnees.fusions[41].commit = sha('m13'); donnees.livraison.contenu = [{ composant: 'site', connu: true, manque: [sha('m14')] }]; }
+const AJUSTES = [['pr.validation', 'Valider', true], ['taches.menage', 'Archiver après', 2], ['apercu.seul', "Préparer d'avance l'aperçu d'une PR", true], ['lab.actif', 'Allumé', false]];
+
+const repondre = (url, opts) => {
   if (url.endsWith('/donnees')) return rendre(donnees);
+  if (url.endsWith('/contexte/finies')) return rendre({ finies: [...(rouverte ? [] : [archivee]), { nom: 'autre', titre: 'Autre question', t: T - 1800 }] });
+  if (url.endsWith('/contexte/fiche/pourquoi')) return rendre({ tache: 'pourquoi', genres: [], points: [], constats: [], fin: archivee });
+  if (url.endsWith('/contexte/echanges/pourquoi')) return rendre({ messages: [], tronque: false });
+  if (url.endsWith('/contexte/rouvrir') && opts) { rouverte = true; return rendre({ etat: 'rouverte' }); }
+  if (url.endsWith('/conversation/pourquoi')) return rendre({ tache: 'pourquoi', etat: 'demarre', etape: 'worktree', messages: [] });
+  if (url.endsWith('/projets')) return rendre({ projets: [], geste: null });
+  if (url.endsWith('/ajustes')) return rendre({ ajustes: AJUSTES.map(([cle, nom, valeur]) => ({ cle, nom, valeur, source: 'defaut' })) });
   if (url === '/traitements.json') return rendre(projet.traitements());
   if (url.includes('/conversation/')) return rendre(projet.echanges());
   if (url.endsWith('/connexions')) return rendre({ comptes: [] });
@@ -19,7 +42,7 @@ const PASSE = [{ etat: { rang: 0, vue: 'accueil', fond: 0, fenetre: false }, url
   { etat: { rang: 2, vue: 'travaux', fond: 1, fenetre: true, hauts: [640] }, url: `${RACINE}#ouvrir=${B}` }];
 
 finir(async () => {
-  const { window, $, clic, retour, module } = await ouvrir(page, repondre, { donnees, adresse: RACINE + fragment, ...(parcours === 'recharge' ? { passe: PASSE } : {}) }), { document, history } = window;
+  const { window, $, clic, retour, module } = await ouvrir(page, repondre, { donnees, adresse: RACINE + fragment, installation: (I) => { if (parcours === 'reglages') I.modules.apercu = true; }, ...(parcours === 'recharge' ? { passe: PASSE } : {}) }), { document, history } = window;
   const calme = async () => { for (let i = 0; i < 10; i++) await souffle(2); }; // des tours, pas une durée : une étape sautée en demande deux, la machine chargée ou non
   await calme();
   const dit = (el) => (el ? el.textContent.replace(/[\s\u00a0\u202f]+/g, ' ').trim() : null), tous = (s) => [...document.querySelectorAll(s)];
@@ -73,6 +96,44 @@ finir(async () => {
     await clic('#refresh');
     await calme();
     return { revenu: await reculer() };
+  }
+  if (parcours === 'etapes') { // la même tâche, dans l'accueil puis sur sa carte
+    const lignes = (cle) => tous(`[data-reponse="${cle}"] .rep`).map((x) => [dit(x.querySelector('b')), dit(x.querySelector('small')), dit(x.querySelector('.mot'))]);
+    const vu = { decision: lignes('decision'), encours: lignes('encours'), essai: lignes('essai'), onglet: onglets()[0][0] };
+    await aller('travaux');
+    vu.titre = dit($('#encours h2'));
+    vu.cartes = Object.fromEntries(tous('#encours .card[data-branch]').map((c) => [c.dataset.branch, [...c.querySelectorAll('.parcours > div')].map(dit)]));
+    vu.devant = tous('#encours .card.attend').map((c) => c.dataset.branch);
+    return vu;
+  }
+  if (parcours === 'archivee') { // relue depuis « Travaux », un message la rouvre ; « Retour » rend la liste, puis la vue
+    const vu = {}, liste = () => tous('.finie b').map(dit);
+    await aller('travaux');
+    window.scrollTo(0, 500);
+    await clic('.finies');
+    await calme();
+    vu.liste = [ou(), liste()];
+    await clic('[data-contexte="finie"][data-nom="pourquoi"]');
+    await calme();
+    vu.archive = ou();
+    Object.assign($('#r-mot'), { value: 'Et par nom ?' }).dispatchEvent(new window.Event('input', { bubbles: true }));
+    await clic('[data-contexte="rouvrir"]');
+    await calme();
+    vu.rouverte = [ou(), tous('.conv').map(dit).join().includes('Et par nom ?')];
+    vu.revient = [await reculer(), liste()];
+    vu.fin = await reculer();
+    return vu;
+  }
+  if (parcours === 'livrees') { // ce qui est livré ou non se lit là où sont les PR passées
+    await aller('versions');
+    return { ici: ou(), dites: tous('[data-widget="historique"] .row.fusion .quoi').map(dit), cases: cases() };
+  }
+  if (parcours === 'reglages') { // de « Plus » aux réglages du projet, et retour
+    await aller('plus');
+    await clic('#reglages');
+    await clic('[data-regler="volet"][data-volet="projets"]');
+    await calme();
+    return { ici: ou(), blocs: tous('#sheet-body [data-ajustes]').map((x) => [x.dataset.ajustes, dit(x.querySelector('label'))]), revient: await reculer() };
   }
   if (parcours === 'adresse') return { ...ou(), toast: dit($('#toast')) };
   if (parcours === 'lien') { // une adresse touchée ou tapée, la page déjà ouverte

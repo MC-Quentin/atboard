@@ -63,7 +63,7 @@ tournent en root.
 | Minuteur | Rythme | Ce qu'il lance |
 | --- | --- | --- |
 | `atboard-sync-main.timer` | 2 min | `atboard sync-main` : l'arbre principal du projet suit `origin/main` |
-| `atboard-suivi-pr.timer` | 3 min | le suivi des PR : leurs événements, une relecture demandée, les fermetures, la mise en veille, le rangement d'une livraison réussie |
+| `atboard-suivi-pr.timer` | 3 min | le suivi des PR : leurs événements, une relecture demandée, les fermetures, la mise en veille, l'archivage d'une question répondue, le rangement d'une livraison réussie, un aperçu préparé d'avance |
 | `atboard-jetons.timer` | 2 min | `atboard jetons` : ce que chaque compte et chaque tâche ont consommé ; puis les seuils de dépense d'une tâche, et le quota des comptes au travail |
 | `atboard-menage.timer` | 04:30, ou `[horaires] menage` | `atboard menage --oui` : retire les worktrees devenus inutiles |
 
@@ -136,6 +136,11 @@ où elle en est. `atboard apercu` seul les liste, `atboard apercu stop <version>
 - **Le conseil** (« regarde l'aperçu ») porte sur le commit exact : ouvrir une version voisine, ou une plus ancienne de la même branche, ne
   l'éteint pas. Un aperçu ouvert par un agent non plus : seule compte l'ouverture par le propriétaire, depuis la page. Rien ne l'exige.
 - **Ouvrir et fermer depuis la page** restent au propriétaire, sauf `[acces] role` réglé autrement.
+- **D'avance.** À chaque tour, le suivi des PR peut en préparer un, et un seul (`atboard apercu-seul --oui`, `atboard/taches/apercus_seuls.py`) : celui
+  d'une PR que son agent a finie et qui change ce qui se voit, si la machine est calme, sans traitement lourd ni autre préparation, et s'il
+  reste une place. Chaque version n'y a droit qu'une fois, retenue dans `apercus-seuls.json` : échouée, fermée ou évincée, elle ne revient pas
+  seule. Il cède sa place à toute demande, tant que personne ne l'a demandé ni ouvert, et s'éteint quand sa PR avance ou se termine. La page ne
+  prévient pas : le bouton « Voir » dit « prête ». `[apercu] seul` l'éteint ; le module d'un service payant ou compté l'interdit par `limite`.
 
 ### Plusieurs projets
 
@@ -271,8 +276,9 @@ terminé (« done », « terminé », « livré »…), caduc (« caduc », « o
 `atboard/impact/` part des fichiers changés et remonte vers ceux qui les utilisent, de proche en proche, dans la version de la PR. Il ne fait que
 lire, et seulement git, comme la mémoire du projet : ni le disque, ni le réseau, ni rien d'exécuté.
 
-- **Un composant** est un paquet (le dossier d'un `package.json`, `pyproject.toml`, `Cargo.toml`, `go.mod`…), sinon un dossier de premier niveau.
-  Un manifeste à la racine ne découpe rien. Un module du projet peut les nommer autrement ([modules.md](modules.md)).
+- **Un composant** est un paquet (le dossier d'un `package.json`, `pyproject.toml`, `Cargo.toml`, `go.mod`…), sinon un dossier : là où
+  aucun paquet ne découpe, le premier étage où le code se partage entre plusieurs (`src/app/ventes`, `src/app/stock`), et le dossier de premier
+  niveau s'il ne se partage pas, s'il est de test, ou s'il en ferait plus de quarante. Un manifeste à la racine ne découpe rien. Un module du projet peut les nommer autrement ([modules.md](modules.md)).
 - **Lu** : un import de Python, JavaScript, TypeScript, Vue, Svelte ou Rust qui mène à un fichier du dépôt, `paths` d'un `tsconfig.json` et entrées
   d'un `package.json` compris. **Supposé** : un paquet dont l'entrée se construit, un nom trouvé à un seul endroit, un manifeste qui dit
   dépendre d'un autre paquet sans import lu. Un composant est « supposé » quand aucun chemin de liens lus n'y mène, et le détail dit pourquoi.
@@ -377,6 +383,28 @@ Ce qui s'est dit se copie, à mesure, des journaux de tous les comptes vers `con
 suite, quand la page remonte plus haut, quand le worktree s'en va, et chaque nuit. Claude Code efface ses propres journaux après quelque
 temps ; la copie, elle, n'a que les bornes dites plus bas. D'un sous-agent, elle garde la mission et la conclusion, jamais le fil. Un nom de tâche déjà pris par une copie n'est pas redonné.
 
+### Le parcours d'une tâche
+
+Rien ne se choisit au départ : `atboard/taches/parcours.py` déduit le parcours de ce que l'agent a produit, chaque fois que la page le demande.
+
+| Parcours | À quoi il se reconnaît | Ses étapes |
+| --- | --- | --- |
+| Question ou analyse | l'agent a rendu la main, sans commit, sans PR et sans fichier changé | réponse rendue → archivage |
+| Petit changement | des fichiers changés ou des commits, sans PR | travail à commiter → changement prêt → posé sur la branche principale |
+| Développement | une PR ouverte, ou des commits dans un projet qui passe toujours par une PR (`[pr] toujours`) | essai → validation → CI (ou tests) → fusion → livraison |
+
+Au travail et sans rien de produit, une tâche n'a pas encore de parcours, et la carte le dit. Chaque tâche porte l'étape en cours, la suivante et
+le geste attendu du propriétaire ; une question ou une autorisation que demande l'agent passe avant l'étape.
+
+**Une question répondue s'archive seule**, `[taches] menage` jours après le dernier mot (`atboard archiver`, à chaque tour du suivi ;
+`atboard/taches/repondues.py`). Elle reste au moindre doute : agent au travail, question posée au propriétaire, fichier modifié, commit à elle,
+échanges pas encore copiés. Avant de retirer son worktree, l'outil range ses fichiers joints et ses images à côté de sa fiche.
+
+**Un message la rouvre** (`atboard rouvrir <tâche> --consigne "…"`, ou la page) : son worktree repart de la branche principale, au même endroit et
+sous le même nom, ses fichiers joints reviennent, et l'agent reprend sa conversation si son programme l'a gardée, sinon ses échanges lui sont
+transmis comme à un autre agent. Si la réouverture échoue, elle reste archivée. Une tâche finie par sa PR ne se rouvre pas : sa suite est
+une tâche neuve.
+
 ### Une discussion, en lecture seule
 
 `atboard discuter`, ou « Discuter » dans la page, ouvre une session d'agent sans branche ni worktree. Elle a un dossier vide,
@@ -395,7 +423,8 @@ que les mêmes outils. Ceux de Codex restent dans le bac à sable, même quand l
 d'Antigravity ont les droits de l'agent qui les lance, d'après sa documentation. « Passer la main à… », le conseil de compte et le message sur un
 quota qui s'épuise n'y proposent qu'un compte que l'outil sait tenir en lecture seule.
 
-Son nom, son compte, sa copie et sa fiche sont ceux d'une tâche, au même endroit. L'archiver ferme sa session, marque sa fiche et retire le dossier vide.
+Son nom, son compte, sa copie et sa fiche sont ceux d'une tâche, au même endroit. L'archiver ferme sa session, marque sa fiche et retire le dossier vide. Un message la rouvre, comme une
+question répondue (« Le parcours d'une tâche »).
 
 ### nginx
 
@@ -454,7 +483,7 @@ Presque tout est dans le dossier d'état, `/var/lib/atboard-taches/` :
 | `livraison.json` | la dernière mise à jour préparée : son commit, ce qui part, ce qui reste |
 | `livraisons.json` | le registre des livraisons : pour chacune, ses composants, version, commit réellement livré, dates, accord, contrôles, résultat, retour en arrière ; les 300 dernières, les autres dans `livraisons-anciennes.jsonl` |
 | `jointes/<tâche>/` | les fichiers joints aux messages |
-| `contextes/<tâche>/` (0700) | gardés après le worktree : sa fiche de contexte (`fiche.json`), la copie de ses échanges (`echanges.jsonl`), où en est cette copie (`lus.json`) ; fichiers en 0600. 2 Mo d'échanges par tâche, 200 Mo en tout : la première demande et les plus récents restent, puis les plus vieilles tâches finies perdent les leurs |
+| `contextes/<tâche>/` (0700) | gardés après le worktree : sa fiche de contexte (`fiche.json`), la copie de ses échanges (`echanges.jsonl`), où en est cette copie (`lus.json`) ; pour une tâche archivée sans PR, ses fichiers joints et ses images (`jointes/`, `images/`), 500 Mo en tout ; fichiers en 0600. 2 Mo d'échanges par tâche, 200 Mo en tout : la première demande et les plus récents restent, puis les plus vieilles tâches finies perdent les leurs |
 | `contextes/.chantiers/<id>/fiche.json` (0700) | un chantier : son nom, ses tâches, et sa fiche, sous la même forme que celle d'une tâche |
 | `captures/<tâche>/` | les images d'une tâche, si un module du projet en prend |
 | `relecture/` | les relectures de chaque PR, leurs demandes, les points écartés, les relecteurs en pause |
@@ -475,6 +504,7 @@ Presque tout est dans le dossier d'état, `/var/lib/atboard-taches/` :
 | `charge.json` | le processeur et la mémoire de la machine sur 24 heures, un point toutes les cinq minutes |
 | `sessions.json` | les sessions ouvertes sur la page : l'empreinte de leur jeton, leur fin (celles d'un essai restent à côté de ses réglages) |
 | `apercus-durees.json` | ce qu'ont mis les dernières préparations d'aperçu, celles qui construisent à part |
+| `apercus-seuls.json` | les versions dont l'aperçu a déjà été préparé d'avance |
 | `apercus-ouverts.json`, `rendu-declare.json` | les commits dont le propriétaire a ouvert l'aperçu ; ce qu'un agent a déclaré « ne se voit pas » |
 | `installation*.json` | où en est l'installation que décrit le dépôt du projet (`[outil]`) |
 | `logs/<nom>.preparation.log` | le journal de la préparation d'un worktree |
@@ -627,6 +657,12 @@ son côté est croisé avec elle, et la règle est écrite dans [modules.md](mod
   minutes après le dernier échange. Elle reste s'il y a un fichier non commité, un commit jamais poussé, un commit poussé mais pas sur la
   branche principale, une PR ouverte ou une question sans réponse ; la fenêtre dit alors pourquoi, et propose le geste. La livraison, elle, ne
   quitte pas le registre ; la fiche de contexte et les échanges de sa tâche restent dans `contextes/<tâche>/`, comme ceux de toute tâche finie.
+
+**Fusionné n'est pas livré.** La page compare chaque commit de la branche principale à ce qui tourne (`atboard/livraison/contenu.py`) et le dit là où
+se lit une PR finie : sa ligne d'historique (« #12 à livrer », « #12 livrée »), son commit, sa carte, et la liste des tâches finies. Avec plusieurs
+composants, chacun est nommé : « En production sur api ; pas encore sur site ». Un composant dont le commit livré n'est pas connu se dit inconnu,
+sans taire les autres. Un projet qui publie des versions au lieu de livrer lit « publié » ou « pas encore publié », d'après l'étiquette de la
+dernière. Une PR que le dépôt d'ici n'a pas encore reçue ne dit rien.
 
 ## Défaire une installation
 

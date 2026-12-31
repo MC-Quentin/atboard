@@ -284,9 +284,10 @@ export function ouvrirExplorateur(adresse = '') { // « branche:fichier », « b
   return tous || !chemin ? racine(tous) : chemin.endsWith('/') ? voirDossier(chemin.slice(0, -1)) : fichier(chemin);
 }
 
-export function ouvrirFichier({ branche, tete, chemin }) { // depuis le détail d'une PR (impact.js) : ce fichier, à cette version
+// Depuis le détail d'une PR (impact.js) ou une note (memoire.js) : ce fichier, ou ce dossier, à cette version.
+export function ouvrirFichier({ branche = '', tete, chemin, dossier }) {
   partir(branche, tete);
-  return fichier(chemin);
+  return dossier ? voirDossier(chemin) : fichier(chemin);
 }
 
 const GESTES = {

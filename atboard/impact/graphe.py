@@ -1,6 +1,7 @@
 """Qui utilise quoi, à un commit : ses fichiers, leurs liens dans les deux sens, le composant de chacun.
 
-Un composant est un paquet (le dossier d'un manifeste), sinon un dossier de premier niveau ; le module du projet peut les nommer (projet.py).
+Un composant est un paquet (le dossier d'un manifeste) ; là où il n'y en a pas, un dossier, au premier étage où le code se partage (paquets.py,
+`decouper`) ; le module du projet peut les nommer (projet.py).
 
 L'index d'un commit se garde. Pour le suivant, un fichier inchangé ne se relit pas (son numéro d'objet dit qu'il est le même), et un import ne se
 cherche de nouveau que si un fichier arrivé ou parti peut changer sa réponse. Tout vient de git, par lots, et des bornes tiennent un dépôt démesuré : passé l'une d'elles, l'index le dit (`coupe`) au lieu de se taire."""
@@ -37,7 +38,7 @@ class Index:
             self.carte.reprendre(avant.carte)
         dit = projet.demander(commit, self.fichiers, presents)
         self._noms, self.raisons, self._calcules, self._source = dit.noms, dit.raisons, dit.calcules, dit.source
-        self._composants, self._ensemble = {}, None
+        self._composants, self._ensemble, self._etages = {}, None, None
         self.liens = {chemin: liens for chemin, lu in self.lus.items() if lu.cites and chemin not in self._calcules and (liens := self.carte.liens(chemin, lu))}
         self._du_projet(dit)
         self.carte.repris = {}
@@ -146,8 +147,11 @@ class Index:
         if chemin in self._noms:
             return self._noms[chemin]
         if dossier not in self._composants:
+            if self._etages is None:
+                self._etages = paquets.decouper(self.lus, self.carte.paquets)
             nomme = next((self._noms[f"{d}/"] for d in au_dessus(dossier) if f"{d}/" in self._noms), None) if self._noms else None
-            self._composants[dossier] = nomme or self.carte.paquet_de(dossier) or dossier.partition("/")[0]
+            etage = self.carte.paquet_de(dossier) or next((d for d in au_dessus(dossier) if d in self._etages), None)
+            self._composants[dossier] = nomme or etage or dossier.partition("/")[0]
         return self._composants[dossier]
 
     def paquet(self, composant):

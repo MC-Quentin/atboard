@@ -1,6 +1,7 @@
-"""`atboard livraison ranger` : la tâche d'une livraison réussie n'a plus d'objet, elle s'en va seule ; la livraison, elle, reste au registre.
+"""`atboard livraison ranger` : la tâche d'une livraison réussie, ou préparée puis remplacée par une autre, n'a plus d'objet : elle s'en va seule ;
+la livraison, elle, reste au registre.
 
-Lancé à chaque tour du suivi (pr/suivi.py). Rien ne part si la livraison n'est pas réussie sur TOUS ses composants, si l'agent travaille, attend une
+Lancé à chaque tour du suivi (pr/suivi.py). Rien ne part si un composant n'est ni livré ni repris par une autre, si l'agent travaille, attend une
 réponse ou vient de parler, ni s'il reste quoi que ce soit que la branche principale n'ait pas : un fichier non commité, un commit non
 poussé, un commit poussé mais jamais posé. La page dit alors ce qui la retient, et le geste qui convient (`reste` : {pourquoi, geste})."""
 
@@ -33,7 +34,8 @@ def _retient(op, wt, session, vue):
     """Ce qui retient cette tâche : {pourquoi, geste} ; None : rien. Un agent encore à l'œuvre se redemande au tour suivant : `False`."""
     if decider.au_travail(session, vue) or time.time() - max(op["maj"], (vue or {}).get("dernier") or 0) < SILENCE:
         return False
-    if decider.questions_de(wt["nom"], vue):
+    remplacee = registre.etat_de(op) == registre.ABANDONNEE  # l'accord qu'elle demandait n'a plus rien à mettre en production
+    if any(not (remplacee and q["livraison"]) for q in decider.questions_de(wt["nom"], vue)):
         return {"pourquoi": "l'agent attend une réponse", "geste": VOIR}
     if n := len(worktrees.dirty_files(wt["chemin"])):
         return {"pourquoi": f"{n} fichier{'s' if n > 1 else ''} modifié{'s' if n > 1 else ''}, pas commité{'s' if n > 1 else ''}", "geste": VOIR}
@@ -47,7 +49,7 @@ def _retient(op, wt, session, vue):
 
 def ranger(vraiment):
     """[ce qui a été rangé, ou retenu, en une ligne]."""
-    finies = [op for op in registre.toutes() if registre.tache_de(op) and not op.get("rangee") and registre.etat_de(op) == registre.REUSSIE]
+    finies = [op for op in registre.toutes() if registre.tache_de(op) and not op.get("rangee") and registre.etat_de(op) in (registre.REUSSIE, registre.ABANDONNEE)]
     if not finies:
         return []
     chemins, vues, dits = {w["nom"]: w for w in depot.worktrees()}, {nom: (session, vue) for nom, _, session, vue in decider.taches()}, []

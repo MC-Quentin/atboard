@@ -13,7 +13,8 @@ Le protocole d'un module qui sert PLUSIEURS commits (celui qui n'en sert qu'un :
 
 L'état d'un aperçu : `etat` (« preparation », « pret », « echec »), `etape`, `sha`, `libelle`, `branche`, `pr`, `adresse` (« a.b.c »),
 `servi`, `message`, `debut` et `pret` (heures ISO), `regarde` (secondes) ; `habituel`, pendant qu'il se prépare : combien de secondes
-cela prend d'ordinaire (apercu/durees.py). Deux unités de systemd par commit font foi, comme pour un seul.
+cela prend d'ordinaire (apercu/durees.py) ; `seul` : l'outil l'a préparé d'avance (taches/apercus_seuls.py), et personne ne l'a
+demandé ni ouvert depuis. Deux unités de systemd par commit font foi, comme pour un seul.
 
 Ce qui ne se négocie pas. Une adresse est à UN commit : elle n'en sert jamais un autre, même fermé puis rouvert. Son témoin, que lit
 nginx, n'existe que si le serveur de CET aperçu écoute lui-même à cette adresse : le code d'un autre aperçu, qui écouterait partout, ne
@@ -42,8 +43,12 @@ ECHEC_GARDE = 86400  # s : un échec que personne n'a fermé s'oublie
 MEMOIRE = 500  # adresses et constructions retenues
 ETATS = ("preparation", "pret", "echec")
 CHAMPS = ("etat", "etape", "servi", "message", "libelle", "branche", "pr")  # ce que le module dit ; le reste est à l'outil
-PUBLICS = ("etat", "etape", "sha", "libelle", "branche", "pr", "adresse", "servi", "message", "debut", "pret", "regarde", "maj", "habituel")
+PUBLICS = ("etat", "etape", "sha", "libelle", "branche", "pr", "adresse", "servi", "message", "debut", "pret", "regarde", "maj", "habituel", "seul")
 UNITE_RE = re.compile(rf"/{re.escape(reglages.APERCU_PREP.removesuffix('-prep'))}(-prep)?-[0-9a-f]{{12}}\.service")
+
+
+class PasDePlace(RuntimeError):
+    """Aucun aperçu ouvert ne peut céder la sienne."""
 
 
 def unites(sha):
@@ -155,7 +160,7 @@ def constater():
                     (_allumer if vu["servi"] else _souffler)(x["adresse"])
     vus = sorted((v for v in vus if v["etat"] != "arrete"), key=lambda v: -(v.get("regarde") or 0))
     for v in vus:
-        v["habituel"] = durees.habituel(v) if v["etat"] == "preparation" else None
+        v.update(habituel=durees.habituel(v) if v["etat"] == "preparation" else None, seul=bool(v.get("seul")))
     return {"apercus": [{k: v.get(k) for k in PUBLICS} for v in vus], "construits": list(construits_), "max": maximum()}
 
 
@@ -292,11 +297,13 @@ def _eteindre(sha):
         state["apercus"].pop(sha, None)
 
 
-def fermer(sha):
-    """Éteint cet aperçu, et lui seul. Faux s'il n'était pas ouvert."""
+def fermer(sha, seul=False):
+    """Éteint cet aperçu, et lui seul. Faux s'il n'était pas ouvert. `seul` : à condition que personne ne l'ait demandé ni ouvert entre-temps."""
     with _gestes():
-        la = sha in _lire()["apercus"]
-        _eteindre(sha)
+        x = _lire()["apercus"].get(sha)
+        la = bool(x) and (not seul or bool(x.get("seul")))
+        if la:
+            _eteindre(sha)
     return la
 
 
@@ -308,8 +315,9 @@ def tetes_de_main():
     return {depot.git("rev-parse", "--verify", "--quiet", ref, check=False, timeout=10) for ref in (f"refs/heads/{reglages.BRANCHE}", f"refs/remotes/{reglages.ORIGINE}")} - {""}
 
 
-def _faire_place():
-    """Sous `_gestes`. Oublie ce qui ne tourne plus, puis éteint, s'il le faut, celui qui n'a pas été regardé depuis le plus longtemps."""
+def _faire_place(seul=False):
+    """Sous `_gestes`. Oublie ce qui ne tourne plus, puis éteint, s'il le faut, celui qui n'a pas été regardé depuis le plus longtemps. Un aperçu préparé
+    d'avance cède le premier, même en préparation, et n'en éteint aucun pour lui (`seul`)."""
     for unite in (f"{reglages.APERCU_PREP}.service", reglages.APERCU_UNIT):  # ce qu'a laissé un module qui n'en servait qu'un
         _arreter(unite)
     with _changer() as state:  # un témoin sans aperçu ne relaie plus rien
@@ -323,10 +331,12 @@ def _faire_place():
             _eteindre(vu["sha"])
     ouverts = [vu for vu in vus if _occupe(vu)]
     while len(ouverts) >= maximum():
+        if seul:
+            raise PasDePlace(f"{len(ouverts)} aperçus déjà ouverts")
         mains = tetes_de_main()
-        libres = [vu for vu in ouverts if vu["etat"] != "preparation" and vu["sha"] not in mains and now - (vu.get("personne") or 0) >= RECENT]
+        libres = [vu for vu in ouverts if vu.get("seul")] or [vu for vu in ouverts if vu["etat"] != "preparation" and vu["sha"] not in mains and now - (vu.get("personne") or 0) >= RECENT]
         if not libres:
-            raise RuntimeError(f"{len(ouverts)} aperçus déjà ouverts, aucun ne peut céder sa place : fermes-en un")
+            raise PasDePlace(f"{len(ouverts)} aperçus déjà ouverts, aucun ne peut céder sa place : fermes-en un")
         cede = min(libres, key=lambda vu: vu.get("regarde") or 0)
         _eteindre(cede["sha"])
         ouverts.remove(cede)
@@ -334,6 +344,7 @@ def _faire_place():
 
 def _regarde(x, personne, pendant=RECENT):
     x["regarde"] = time.time()
+    x.pop("seul", None)  # quelqu'un s'en sert : il compte désormais comme les autres
     if personne:
         x["personne"] = max(x.get("personne") or 0, x["regarde"] - RECENT + pendant)
 
@@ -347,9 +358,10 @@ def regarder(sha, personne=False, pendant=RECENT):
         return bool(x)
 
 
-def demander(sha, libelle=None, branche=None, pr=None, personne=False, refaire=False):
+def demander(sha, libelle=None, branche=None, pr=None, personne=False, refaire=False, seul=False):
     """L'aperçu de ce commit (sha complet) : le même s'il est servi, se prépare ou a échoué (`refaire` : le retente) ; sinon le
-    prépare. `personne` : la demande vient de quelqu'un devant la page, pas d'un agent."""
+    prépare. `personne` : la demande vient de quelqu'un devant la page, pas d'un agent.
+    `seul` : de personne, l'outil le prépare d'avance."""
     declare = modules.plusieurs_apercus()
     if not declare:
         raise RuntimeError("aucun module du projet ne sert plusieurs aperçus")
@@ -358,17 +370,20 @@ def demander(sha, libelle=None, branche=None, pr=None, personne=False, refaire=F
             x = state["apercus"].get(sha)
             vu = _constater(x, geste=True) if x else None
             if vu and (vu["etat"] in ("pret", "preparation") or vu["etat"] == "echec" and not refaire):
-                _regarde(x, personne)
+                if not seul:
+                    _regarde(x, personne)
                 return vu
         if vu:
             _eteindre(sha)
-        _faire_place()
+        _faire_place(seul)
         with _changer() as state:
             adresse = _adresse(state, sha)
             x = state["apercus"][sha] = {"etat": "preparation", "etape": "version", "sha": sha, "libelle": libelle or sha[:7], "branche": branche, "pr": pr, "adresse": adresse,
                                          "servi": False, "debut": commun.now_iso(), "maj": commun.now_iso(), "depart": time.time(),
                                          "avance": sha in state["construits"] if state["construits"] else None}  # fmt: skip
             _regarde(x, personne)
+            if seul:
+                x["seul"] = True
         erreur = None
         try:
             _appeler(declare[0], sha, adresse)

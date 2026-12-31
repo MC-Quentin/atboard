@@ -7,13 +7,11 @@ import subprocess
 import sys
 import time
 
-from atboard import conversations
-from atboard.captures import images
 from atboard.contexte import archives
 from atboard.pr import github
 from atboard.socle import commun, depot, modules, reglages, systeme
 from atboard.socle.depot import dirty_files, liens
-from atboard.taches import depart, registre, trouver
+from atboard.taches import depart, gardes, registre, trouver
 
 # La préparation d'un worktree (`reglages.WT_PREPARER`) : son enveloppe mémoire dans la tranche des agents, et sa durée.
 CROCHET = "hook-create"  # la commande que Claude Code lance pour avoir un worktree (`cmd_hook_create`, installation/crochets.py)
@@ -177,13 +175,13 @@ def unpushed_work(path):
 
 def remove_worktree(path, force_branch=False):
     branch, name = tetes(path)[0], os.path.basename(path)
-    archives.clore(name, path, branch, trouver.pr_de(name, branch))  # avant : sa fiche et ses échanges lui survivent
+    pr = trouver.pr_de(name, branch)
+    archives.clore(name, path, branch, pr)  # avant : sa fiche et ses échanges lui survivent
     depot.git("worktree", "remove", "--force", path)
     if branch and branch.startswith("tache/") and (force_branch or github.pr_state(branch) in ("MERGED", "CLOSED")):
         depot.git("branch", "-D", branch, check=False)
     registre.reg_effacer(name)
-    images.effacer(name)
-    conversations.effacer_jointes(name)
+    gardes.ranger(name, garder=not pr)
     depart.effacer(name)
     modules.appeler("worktree_retire", name)
 
