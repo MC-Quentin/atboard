@@ -8,7 +8,7 @@ from atboard.socle import commun, depot, reglages
 
 
 def cmd_corrige(argv):
-    p = argparse.ArgumentParser(prog=commun.nommer("\1"))
+    p = argparse.ArgumentParser(prog=commun.nommer("atboard corrige"))
     p.add_argument("pr")
     p.add_argument("points", nargs="+")
     p.add_argument("--annuler", action="store_true")
@@ -40,7 +40,7 @@ def cmd_corrige(argv):
 def cmd_relire(argv):
     """Demande la relecture d'une PR, ou la vérification de ses seules corrections. Sans `--avec` : le premier qui peut relire ici
     (`relecteurs.defaut`)."""
-    p = argparse.ArgumentParser(prog=commun.nommer("\1"))
+    p = argparse.ArgumentParser(prog=commun.nommer("atboard relire"))
     p.add_argument("pr")
     p.add_argument("--avec", choices=[*reglages.RELECTEURS], default=None, help="le relecteur : « codex », ou un compte de l'installation")
     p.add_argument("--corriges", action="store_true", help="ne faire vérifier que les remarques dites corrigées")

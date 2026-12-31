@@ -59,7 +59,7 @@ def cmd_demander(argv):
 
 
 def cmd_noter(argv):
-    p = argparse.ArgumentParser(prog=commun.nommer("\1"))
+    p = argparse.ArgumentParser(prog=commun.nommer("atboard noter"))
     p.add_argument("mots", nargs="*", metavar="genre phrase", help=f"genres : {', '.join(fiche.GENRES)}")
     p.add_argument("--regler", nargs="+", default=[], metavar="RÉF")
     p.add_argument("--tache")

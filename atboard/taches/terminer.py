@@ -26,7 +26,7 @@ def retirer(wt):
 
 
 def cmd_terminer(argv):
-    p = argparse.ArgumentParser(prog=commun.nommer("\1"))
+    p = argparse.ArgumentParser(prog=commun.nommer("atboard terminer"))
     p.add_argument("nom")
     wt = trouver.find_conversation(p.parse_args(argv).nom)
     if "chemin" not in wt:

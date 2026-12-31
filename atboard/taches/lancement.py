@@ -353,7 +353,7 @@ def cmd_discuter(argv):
 
 
 def cmd_tache(argv):
-    p = argparse.ArgumentParser(prog=commun.nommer("\1"))
+    p = argparse.ArgumentParser(prog=commun.nommer("atboard discuter" if argv[:1] == ["--discussion"] else "atboard tache"))
     p.add_argument("consigne", nargs="+")
     p.add_argument("--titre")
     p.add_argument("--description")
@@ -407,7 +407,7 @@ def cmd_tache(argv):
 
 
 def cmd_reprendre(argv):
-    p = argparse.ArgumentParser(prog=commun.nommer("\1"))
+    p = argparse.ArgumentParser(prog=commun.nommer("atboard reprendre"))
     p.add_argument("nom")
     p.add_argument("--compte", help=f"un de : {', '.join(comptes.tous())} ; sinon celui de sa dernière conversation")
     p.add_argument("--consigne")
@@ -477,7 +477,7 @@ def cmd_reprendre(argv):
 
 
 def cmd_ecrire(argv):
-    p = argparse.ArgumentParser(prog=commun.nommer("\1"))
+    p = argparse.ArgumentParser(prog=commun.nommer("atboard ecrire"))
     p.add_argument("nom")
     p.add_argument("--consigne", default="")
     reglage_args(p, fichiers=True)
@@ -525,7 +525,7 @@ def cmd_avertir_ci(argv):
 
 
 def cmd_interrompre(argv):
-    p = argparse.ArgumentParser(prog=commun.nommer("\1"))
+    p = argparse.ArgumentParser(prog=commun.nommer("atboard interrompre"))
     p.add_argument("nom")
     wt = trouver.find_conversation(p.parse_args(argv).nom)
     if "chemin" not in wt:
@@ -539,7 +539,7 @@ def cmd_interrompre(argv):
 
 
 def cmd_clore(argv):
-    p = argparse.ArgumentParser(prog=commun.nommer("\1"))
+    p = argparse.ArgumentParser(prog=commun.nommer("atboard clore"))
     p.add_argument("nom")
     p.add_argument("--attendre", type=int, default=0)
     a = p.parse_args(argv)

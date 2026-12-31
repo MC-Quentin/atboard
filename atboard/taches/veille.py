@@ -46,7 +46,7 @@ def endormir(nom, chemin, malgre=False):
 
 
 def cmd_endormir(argv):
-    p = argparse.ArgumentParser(prog=commun.nommer("\1"))
+    p = argparse.ArgumentParser(prog=commun.nommer("atboard endormir"))
     p.add_argument("nom")
     p.add_argument("--oui", action="store_true")
     a = p.parse_args(argv)
