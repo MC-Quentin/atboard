@@ -3,9 +3,9 @@ import { $, esc, num, toast } from './base.js';
 import { apercus, isPreviewed } from './branches.js';
 import { coutTexte } from './conso.js';
 import { D } from './etat.js';
-import { closeSheet } from './fiche.js';
 import { emplacement } from './grille.js';
 import { ICON } from './icones.js';
+import { allerVue } from './parcours.js';
 import { BRANCHE } from './reglages.js';
 import { lastSeen } from './reseau.js';
 import { cap, dayKey, dayLabel, dayMonth, hhmm, parseSubj, plural, short, titleOf } from './textes.js';
@@ -146,8 +146,8 @@ export function mettreEnAvant(cle, ligne, clavier) { // ligne : la ligne d'une P
   if (mise && mise.cle === cle) return quitterMise(ancre);
   const m = miseDe(cle);
   if (!m) return toast('Commits introuvables');
+  allerVue('versions'); // d'une fiche, ou d'une autre vue
   const retour = mise ? mise.retour : { y: vue().scrollTop, x: $('#arbre').scrollLeft, n: query ? 160 : rendered };
-  closeSheet();
   if (query) { query = $('#q').value = ''; $('#q-clear').hidden = true; }
   mise = { ...m, ouverts: new Set(), retour };
   drawGraph();
@@ -232,7 +232,6 @@ function cadrer() {
   $('.hist').style.setProperty('--arbre', `${cadre}px`);
   $('#frise').style.setProperty('--haut', `${bas}px`);
   $('#arbre .dessin').style.width = `${entier}px`;
-  $('#grille').style.setProperty('--titre', `${$('.hist h2').offsetTop}px`); // celui des tâches se met sur la même ligne (grille.css)
 }
 
 function montrerVoie(i) { // la branche mise en avant entre dans le cadre ; déjà vue, rien ne bouge
@@ -309,6 +308,7 @@ let repereVu = '', repereFrame = 0;
 
 function moveRepere() {
   repereFrame = 0;
+  if ($('[data-widget="historique"]').hidden) return; // une autre vue défile : rien ne se mesure, et la fin de la liste n'approche pas
   const bar = $('#repere');
   const v = caseDe();
   if (v && v.scrollHeight - v.scrollTop - v.clientHeight < 1200) renderMore(); // la marge de l'observateur, plus bas, ne vaut que pour la page

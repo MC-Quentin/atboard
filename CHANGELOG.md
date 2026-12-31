@@ -39,8 +39,14 @@ l'étiquette `vX.Y.Z` que pose la publication d'une version ; le fichier `VERSIO
 - **« Ce que cet agent sait »**, au bas de « Détails » : le texte exact qu'il a reçu, les règles du projet, et ce que recevrait un autre. C'est la
   vue de « Voir ce qu'il saura », ouverte à tout moment. Un agent autre que Claude qui prend la suite est maintenant prié de lire ces règles.
 - **La page s'ouvre sur ce qui t'attend.** L'accueil répond à cinq questions : ta décision, ce qui est en cours, ce que tu peux essayer, ce qui est
-  prêt à livrer, ce qui tourne en production ; toucher une ligne mène au geste. Les comptes et la machine sont juste dessous, et une tâche finie
-  ne traîne plus dans « En cours ». Un rangement déjà choisi le reçoit en tête, et se change comme avant.
+  prêt à livrer, ce qui tourne en production ; toucher une ligne mène au geste. Une tâche finie ne traîne plus dans « En cours ».
+- **Une page rangée autour du projet.** Cinq vues : « Accueil », « Travaux », « Projet », « Versions », et « Plus » pour le reste. Sur un téléphone,
+  leur barre est sous le pouce. « Retour », le bouton comme le geste, ramène d'où tu viens, à la même hauteur. Chaque vue et chaque fenêtre
+  importante a son adresse, qui se partage ; les anciens liens marchent encore.
+- **À savoir : des boutons ont changé de place.** « Réglages », la consommation (elle n'est plus dans « Réglages »), le Lab, « Organiser la page » et
+  « Se déconnecter » sont dans « Plus ». « Livraison » n'a plus son bouton : « Mise à jour », dans « Versions », y mène. L'ancien rangement de la
+  page unique ne se reprend pas : chaque vue a le sien, à refaire si tu l'avais changé.
+- Tout ce qui se touche fait 44 px ou presque, et les étiquettes se lisent mieux en thème clair.
 - **Ce qui a été vérifié, et ce qui ne l'a pas été.** Chaque PR et chaque livraison a sa liste : CI, relecture, corrections, relecture de ces
   corrections, ton essai. Chaque contrôle dit s'il est réussi, échoué, seulement déclaré par l'agent, pas fait, ou à refaire parce que le code a
   changé. Une remarque que l'agent dit corrigée ne passe plus pour vérifiée. Rien ne bloque, tu décides en le sachant.
@@ -77,7 +83,7 @@ l'étiquette `vX.Y.Z` que pose la publication d'une version ; le fichier `VERSIO
 - **La mémoire du projet se lit dans la page** : ses notes Markdown telles qu'elles sont sur la branche principale, leur
   recherche, leurs liens, leur historique, ce qui est à vérifier, et ce que chaque tâche propose d'y changer. Rien à régler : les dossiers qui
   portent un nom habituel (`docs`, `memory`, `notes`…) sont pris d'eux-mêmes, et se changent dans « Réglages », « Projets ».
-- **Explorer le projet et ses dépendances**, sans éditeur : « Explorer », sur la carte de la branche principale. Les fichiers de cette branche ou de celle
+- **Explorer le projet et ses dépendances**, sans éditeur : « Projet », « Fichiers ». Les fichiers de la branche principale ou de celle
   d'une tâche, ce qu'elle y change, leurs derniers commits, qui utilise quoi, et les notes qui les citent. D'un fichier, « Ajouter à la conversation » ou
   « Créer une tâche » préparent la saisie sans rien envoyer. Un dessin montre les composants les plus reliés, puis les voisins d'un fichier. Un secret
   probable ne s'affiche qu'avec ton accord. Rien à régler.

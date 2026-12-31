@@ -1,9 +1,11 @@
 // Les chantiers : un objectif plus grand qu'une tâche. Leur liste, sous les tâches en cours ; leur fiche, la même que celle d'une tâche
 // (contexte.js), et leurs tâches, vives et finies ; celui d'une tâche se choisit dans la saisie d'une neuve, ou dans ses « Détails ».
+import { lienDe } from './adresse.js';
 import { $, busy, esc, fail, num, toast } from './base.js';
 import { branchByName, proprio, tacheNommee } from './branches.js';
 import { D } from './etat.js';
 import { closeSheet, F, openSheet, renderFiche } from './fiche.js';
+import { aller } from './parcours.js';
 import { api, post, schedule } from './reseau.js';
 import { cap, plural, rel, titleOf } from './textes.js';
 import { fiches, laissee, noter, ouvrirNeuf } from './brouillons.js';
@@ -105,7 +107,9 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComp
 
 // ── Sa fiche ───────────────────────────────────────────────────────────────────────────────────
 
-async function ouvrir(id) {
+export function ouvrirChantier(id) { return aller(() => charger(id), lienDe('chantier', id)); }
+
+async function charger(id) {
   const connu = tous().find((c) => c.id === id);
   openSheet(`<div class="kicker">Chantier</div><h3 id="sheet-title">${esc(cap((connu || {}).nom || ''))}</h3>`, `<div id="chantier" data-id="${esc(id)}"><p class="note">Chargement…</p></div>`);
   const r = await lire(id), el = $('#chantier');
@@ -151,7 +155,7 @@ async function faire(btn, geste, data, mot) {
 
 const lancer = (plus) => { const { nom } = vu; closeSheet(); ouvrirNeuf('', { chantier: nom, ...plus }); };
 const GESTES = {
-  ouvrir: (el) => ouvrir(el.dataset.id), tache: () => lancer({}), discuter: () => lancer({ discuter: true }),
+  ouvrir: (el) => ouvrirChantier(el.dataset.id), tache: () => lancer({}), discuter: () => lancer({ discuter: true }),
   remonter: (el) => faire(el, 'remonter', { tache: el.dataset.tache, ref: el.dataset.ref }, 'Gardé dans le chantier'),
   ranger: (el) => faire(el, 'ranger', {}, 'Rangé'), rouvrir: (el) => faire(el, 'rouvrir', {}, 'Ressorti'),
   renommer: () => {

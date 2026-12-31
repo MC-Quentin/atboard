@@ -39,7 +39,7 @@ class Contexte(unittest.TestCase):
         self.assertEqual((su["titre"], su["volets"], su["ouverts"]), ("Ce que cet agent sait", [recu, "Règles du projet", "Ce que recevrait un autre agent"], [recu]))
         self.assertEqual((su["textes"], su["gras"]), (["Trie la liste\n\n(Tâche <b>)", "Teste <avant>", "Tu reprends la tâche\n<fiche>\nD1 <b>"], False))  # mot pour mot
         self.assertIn("Un lien vers AGENTS.md", su["notes"])
-        self.assertEqual((su["boutons"], vu["retour"]), (["Retour"], True))
+        self.assertEqual((su["boutons"], vu["retour"]), ([], True))
         self.assertIn("Rien : sa conversation n'a pas commencé, ou son journal n'est plus là.", rien["notes"])
         self.assertIn("Ce dépôt n'en a pas à sa racine.", rien["notes"])
 

@@ -7,6 +7,7 @@ import { D } from './etat.js';
 import { closeSheet, F, openSheet, renderFiche } from './fiche.js';
 import { ICON } from './icones.js';
 import { compteDe, reglageDe } from './modele.js';
+import { aller } from './parcours.js';
 import { api, post, schedule } from './reseau.js';
 import { departDe } from './taches.js';
 import { cap, rel, titleOf } from './textes.js';
@@ -69,7 +70,9 @@ export function detailsDiscussion(b) { // ses « Détails » : ni commit, ni PR,
   montrerContexte();
 }
 
-function archiver(nom) {
+const archiver = (nom) => aller(() => demander(nom));
+
+function demander(nom) {
   const b = branchByName(nom);
   if (!b) return;
   openSheet(`<div class="kicker">Discussion</div><h3 id="sheet-title">Archiver cette discussion</h3>`, `<div class="msg" style="margin-top:6px">${esc(titleOf(b))}</div>

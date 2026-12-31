@@ -47,7 +47,7 @@ class Vue(unittest.TestCase):
         self.assertEqual(vu["texte"], f'# une remarque "{PIEGE}\ndef f(x):\n    return \'a\' + 12  # U+202Efin')  # du texte, et rien de caché
         self.assertEqual([c for c, _ in vu["couleurs"]], ["r", "m", "m", "t", "n", "r"])
         self.assertRegex(vu["github"], r"^https://github\.com/exemple/depot/blob/A/api/base\.py$")
-        self.assertEqual(vu["pied"], ["Retour", "Créer une tâche", "Ajouter à la conversation"])
+        self.assertEqual(vu["pied"], ["Créer une tâche", "Ajouter à la conversation"])
         self.assertEqual(vu["liens"], [f"Utilisé par3{PIEGE}.pyapi/a.pyseul/supposé trouvé par son nom seulementfile.godit par le projet : lit {PIEGE}", "Utilise1ui/paquets/supposé importe ce paquet, sans qu'on sache quel fichier", f"Notes qui le citent1Le plan {PIEGE}docs/plan.md"])
         self.assertEqual((vu["noeuds"], vu["traits"]), ([[f"{PIEGE}.pyapi", "a.pyseul", "file.go"], ["base.py"], ["uipaquets"]], ["", "doute", "", "doute"]))
         self.assertEqual((vu["puces"], vu["note"], vu["retour"]), (["api", "Python"], "Le plan", ["base.py", "Liens"]))

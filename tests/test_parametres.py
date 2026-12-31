@@ -458,7 +458,7 @@ class DansLaPage(unittest.TestCase):
                                        ["Gemini", ["Gemini <b>"], "Ajouter un compte"], ["GitHub", ["GitHub"], None]])  # fmt: skip
         self.assertEqual((vu["commande"], vu["propose"], vu["garde"]), ("VIBE_HOME=/h/.vibe-mis vibe --setup", "Cp3", "Pri"))
         self.assertEqual(vu["refus"], ["« Pri » est déjà le sigle de Principal", "Compte perso 4", 0])  # ce qui est tapé reste
-        self.assertEqual((vu["envois"][1], vu["relue"], vu["retire"]), ({"nom": "Compte perso 4", "sigle": "Cp4", "connecteur": "claude"}, [1, "comptes"], {"retirer": "gem"}))
+        self.assertEqual((vu["envois"][1], vu["relue"], vu["retire"]), ({"nom": "Compte perso 4", "sigle": "Cp4", "connecteur": "claude"}, [1, "#reglages=comptes"], {"retirer": "gem"}))
 
     def test_le_modele_et_la_reflexion_par_defaut_d_un_compte(self):
         vu, efforts = self.voir("defaut"), ["Faible", "Moyenne", "Élevée", "Très élevée", "Max"]
@@ -469,7 +469,7 @@ class DansLaPage(unittest.TestCase):
         self.assertEqual((vu["garde"], vu["envoi"]), ([True, "haiku", "low"], ["compte", {"id": "principal", "nom": "Principal", "sigle": "Pri", "modele": "haiku", "effort": "low"}]))
         self.assertEqual((vu["tache"], vu["choisi"]), (["GPT-6 Sol", "GPT-6 Luna"], "gpt-6-sol"))
 
-    def test_l_utilisation_jour_par_jour(self):
+    def test_la_consommation_jour_par_jour(self):
         vu = self.voir("usage")
         self.assertFalse(vu["pastille"])
         self.assertEqual(vu["trente"][:2], [["Principal", "> 11 $5,5 M jetons", 30, 2], ["Second", None, 0, 0]])
@@ -483,17 +483,17 @@ class DansLaPage(unittest.TestCase):
         vu = self.voir("projets")
         self.assertEqual(vu["rangs"], [["Un", "exemple/un", ["Ouvert ici"], None], ["Deux", "exemple/deux", ["Ouvrir", "Retirer"], "/__versions/?projet=deux"]])
         self.assertEqual(vu["ajustes"], [["pr", [["Valider", "1", "Par défaut"]]], ["lab", [["Allumé", "0", "Fichier de réglages"], ["Prêt", "60", "Par défaut"]]]])
-        self.assertEqual(vu["regle"], [["ajuster", {"valeurs": {"pr.validation": False}}], 1, "projets"])
-        self.assertEqual((vu["pendant"], vu["apres"]), ("Ajout de exemple/trois : quelques minutes", [["projet", {"github": "exemple/trois", "nom": ""}], 1, "projets"]))
+        self.assertEqual(vu["regle"], [["ajuster", {"valeurs": {"pr.validation": False}}], 1, "#reglages=projets"])
+        self.assertEqual((vu["pendant"], vu["apres"]), ("Ajout de exemple/trois : quelques minutes", [["projet", {"github": "exemple/trois", "nom": ""}], 1, "#reglages=projets"]))
 
     def test_toutes_les_versions_se_deroulent_et_se_mettre_a_la_derniere_recharge_la_page(self):
         vu = self.voir("version")
         self.assertEqual(vu["publiees"], [[True, "0.3.0", ["12 janv. · 2 nouveautés", "Nouvelle"], ["Neuf <i> (#3)", "Autre"]], [False, "0.2.0", ["1 janv. · 1 nouveauté", "En service"], ["Un seul"]],
                                           [False, "0.1.1", [], ["Cette version n'a pas de notes."]], [False, "0.1.0", [], ["La première version publiée."]]])  # fmt: skip
-        self.assertEqual((vu["lien"], vu["boutons"], vu["onglet"], vu["reste"]), ("https://github.com/exemple/atboard/pull/3", ["Mettre à jour"], True, None))
+        self.assertEqual((vu["lien"], vu["boutons"], vu["onglet"], vu["reste"]), ("https://github.com/exemple/atboard/pull/3", ["Mettre à jour"], True, ["Version"]))
         self.assertEqual([s.split(" depuis")[0] for s in vu["services"]], ["PageEn marche", "MénageEn échec"])
         self.assertEqual((vu["envoi"], vu["pendant"]), (["mettre-a-jour", {"version": "0.3.0"}], ["Mise à jour vers la 0.3.0 : quelques minutes", 0, [True, True, False, False], 0]))
-        self.assertEqual(vu["apres"], [1, "version"])  # le service s'est tu en route : pas une erreur ; puis la page neuve, sur le même volet
+        self.assertEqual(vu["apres"], [1, "#reglages=version"])  # le service s'est tu en route : pas une erreur ; puis la page neuve, sur le même volet
 
     def test_une_mise_a_jour_ratee_dit_pourquoi_et_se_relance(self):
         vu = self.voir("ratee")

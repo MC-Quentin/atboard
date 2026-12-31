@@ -20,7 +20,7 @@
 /* Réponses rapides : une ligne qui défile */
 .quick{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin-top:10px;overscroll-behavior-x:contain}
 .quick::-webkit-scrollbar{display:none}
-.quick button{flex:none;border:0;cursor:pointer;min-height:36px;padding:0 13px;border-radius:999px;font-size:13px;font-weight:600;
+.quick button{flex:none;border:0;cursor:pointer;min-height:44px;padding:0 14px;border-radius:999px;font-size:13px;font-weight:600;
   background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--accent-ink);white-space:nowrap}
 .quick button:active{filter:brightness(.94)}
 .dot{width:7px;height:7px;border-radius:50%;background:currentColor;flex:none}
@@ -32,21 +32,22 @@
 .btn:active{filter:brightness(.94)}
 .btn.sec{background:transparent;color:var(--text);box-shadow:inset 0 0 0 1px var(--line)}
 .btn.ko{background:var(--ko);color:#fff}
-.btn.sm{min-height:36px;padding:0 12px;font-size:14px;border-radius:10px}
+.btn.sm{position:relative;min-height:36px;padding:0 12px;font-size:14px;border-radius:10px}
+.btn.sm::before{content:"";position:absolute;inset:-4px 0} /* au doigt : 44 px */
 .btn.more{width:44px;padding:0;margin-left:auto}
 .btn svg{width:17px;height:17px;flex:none}
 .btn[disabled]{opacity:.45;pointer-events:none}
 .btn small{font-weight:500;font-size:12px;opacity:.8}
 .btn[data-etat="pret"] small{opacity:1}
-.top .btn{min-height:36px;padding:0 12px;font-size:14px;border-radius:10px}
+.top .btn{padding:0 14px;font-size:14px}
 @media (max-width:430px){.top #new-task{padding:0;width:44px}.top #new-task span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}} /* la place va au nom du projet */
 /* Une tâche qui attend le propriétaire se voit avant les autres : en tête, et cernée */
 .card.attend{box-shadow:var(--shadow),inset 0 0 0 2px color-mix(in srgb,var(--wait) 70%,transparent)}
-h2 .attend{color:color-mix(in srgb,var(--wait) 80%,var(--text));font-weight:600}
+h2 .attend{color:color-mix(in srgb,var(--wait) 70%,var(--text));font-weight:600}
 /* Ce que personne n'a vérifié, au moment de valider ou de fusionner */
 .reserves{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;margin:4px 0 -8px;padding:6px 0;border:0;background:none;text-align:left;font-size:13px;line-height:1.35;cursor:pointer}
 .reserves span{flex:1;min-width:0}
-.reserves b{font-weight:600;color:color-mix(in srgb,var(--wait) 80%,var(--text))}
+.reserves b{font-weight:600;color:color-mix(in srgb,var(--wait) 70%,var(--text))}
 .reserves svg{flex:none;width:12px;height:12px;color:var(--muted)}
 .reserves:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
 /* Les tâches finies, mais encore là : une ligne chacune */
@@ -56,4 +57,3 @@ h2 .attend{color:color-mix(in srgb,var(--wait) 80%,var(--text));font-weight:600}
 .finie-ici b{display:block;overflow:hidden;font-weight:600;text-overflow:ellipsis;white-space:nowrap}
 .finie-ici small{color:var(--muted);font-size:13px}
 #encours>.finies-ici{grid-column:1/-1;padding:0;overflow:hidden}
-[data-ecran]>.boite>#encours>h2~h2{margin:14px 4px 0}

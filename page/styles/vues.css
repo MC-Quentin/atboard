@@ -1,0 +1,42 @@
+/* Les cinq vues (js/vues.js) : leur barre, --barre de haut, sous le pouce ; sur un ordinateur, au milieu de la ligne de l'en-tête. */
+#barre{position:fixed;left:0;right:0;bottom:0;z-index:6;display:flex;height:calc(var(--barre) + env(safe-area-inset-bottom));
+  padding:0 max(4px,env(safe-area-inset-right)) env(safe-area-inset-bottom) max(4px,env(safe-area-inset-left));
+  background:color-mix(in srgb,var(--bg) 92%,transparent);-webkit-backdrop-filter:saturate(180%) blur(18px);backdrop-filter:saturate(180%) blur(18px);border-top:1px solid var(--line)}
+#barre a{position:relative;display:flex;flex:1 1 0;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:44px;min-height:44px;color:var(--muted);font-size:11px;font-weight:600;text-decoration:none;-webkit-tap-highlight-color:transparent}
+#barre svg{box-sizing:content-box;width:20px;height:20px;padding:3px 12px;border-radius:999px}
+#barre a[href="#plus"] svg{stroke-width:3.4}
+#barre a[aria-current]{color:var(--accent-ink)}
+#barre a[aria-current] svg{background:color-mix(in srgb,var(--accent) 26%,transparent)}
+#barre a:focus-visible{outline:2px solid var(--accent-ink);outline-offset:-3px;border-radius:12px}
+/* Ce qui attend, sur l'onglet : un nombre, ou un point ; le lien le dit en toutes lettres */
+#barre i{position:absolute;top:4px;left:calc(50% + 7px);min-width:18px;padding:0 5px;border-radius:999px;background:var(--ko);color:var(--bg);font-size:11px;font-style:normal;font-weight:700;line-height:18px;text-align:center}
+#barre i:empty{top:7px;left:calc(50% + 9px);min-width:9px;height:9px;padding:0}
+@media (min-width:1024px){
+  :root{--barre:0px}
+  .top .brand{max-width:calc(50vw - 330px);margin-right:auto}
+  #barre{top:env(safe-area-inset-top);right:auto;bottom:auto;left:50%;align-items:center;gap:2px;height:var(--top);padding:0;border:0;background:none;-webkit-backdrop-filter:none;backdrop-filter:none;transform:translateX(-50%)}
+  #barre a{flex:none;flex-direction:row;gap:8px;padding:0 14px;border-radius:12px;font-size:14px}
+  #barre svg{padding:0}
+  #barre a[aria-current]{background:color-mix(in srgb,var(--accent) 22%,transparent)}
+  #barre a[aria-current] svg{background:none}
+  #barre i,#barre i:empty{position:static;margin-left:-2px}
+}
+/* « Retour », dans la tête d'une fenêtre qu'une autre a ouverte */
+#sheet-retour{margin:0 -4px 0 -12px}
+#sheet-retour:focus-visible{outline:2px solid var(--accent-ink);outline-offset:-2px}
+/* Une entrée : ce qu'elle ouvre, et ce qu'on y trouve. Dans « Projet » et dans « Plus ». */
+.entree{display:flex;align-items:center;gap:14px;width:100%;min-height:60px;padding:8px 14px 8px 16px;border:0;background:none;text-align:left;cursor:pointer}
+.entree:not([hidden])~.entree{border-top:1px solid var(--line)}
+.entree:active{background:var(--surface-2)}
+.entree:focus-visible{outline:2px solid var(--accent-ink);outline-offset:-2px;border-radius:var(--r)}
+.entree>svg{flex:none;width:22px;height:22px;color:var(--accent-ink)}
+.entree>svg:last-child{width:12px;height:12px;color:var(--muted)}
+.entree .grow{flex:1;min-width:0}
+.entree b{display:block;font-size:15px;font-weight:600}
+.entree small{display:block;color:var(--muted);font-size:13px;line-height:1.35}
+[data-widget="menu"]{overflow:hidden}
+#portes{display:grid;gap:var(--ecart);align-items:start}
+#portes:empty{display:none}
+#portes section{border-radius:var(--r);background:var(--surface);box-shadow:var(--shadow);overflow:hidden}
+#portes h2{margin:14px 16px 4px}
+@container widget (min-width:600px){#portes{grid-template-columns:repeat(2,minmax(0,1fr))}}

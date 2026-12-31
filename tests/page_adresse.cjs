@@ -33,7 +33,6 @@ finir(async () => {
   }
   if (parcours === 'touche') { // un second lien, la page ouverte ; puis il écrit : le brouillon s'enregistre comme un autre
     window.location.hash = '#tache=Un%20second%20lien';
-    window.dispatchEvent(new window.Event('hashchange'));
     await souffle(30);
     vu.apres = voir();
   }

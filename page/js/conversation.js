@@ -93,7 +93,7 @@ export function messageHtml(m, avant, { faites = '', tache = '', replie = false,
 export function renderConv() {
   if (!F || F.onglet !== 'conversation') return; // une réponse du service arrivée après un changement d'onglet
   const c = F.sous ? F.sous.conv : F.conv, box = $('#sheet-body'), b = branchByName(F.nom);
-  if (!c) { box.innerHTML = `${F.sous ? teteSousHtml(b) : ''}<div class="conv"><div class="note">Chargement…</div></div>`; return; }
+  if (!c) { box.innerHTML = `${F.sous ? teteSousHtml() : ''}<div class="conv"><div class="note">Chargement…</div></div>`; return; }
   const msgs = c.messages || [], last = msgs[msgs.length - 1];
   const lots = F.sous ? [] : lotsOf(b).filter((x) => !msgs.length || x.t >= msgs[0].t);
   const neuve = c.etat === 'neuve' && !F.envoi ? brouillonsHtml() + occupation() : ''; // rien d'envoyé encore : les autres brouillons
@@ -118,6 +118,6 @@ export function renderConv() {
   }
   const mien = msgs.filter((m) => m.qui !== 'agent' && m.qui !== 'note').pop();
   if (c.etat !== 'demarre' && !(F.envoi && !F.sous && c.etat !== 'travaille')) h += enCoursHtml(c, mien && mien.t);
-  box.innerHTML = `${F.sous ? teteSousHtml(b) : ''}<div class="conv">${h}</div>`;
+  box.innerHTML = `${F.sous ? teteSousHtml() : ''}<div class="conv">${h}</div>`;
   box.scrollTop = bottom && !neuve ? box.scrollHeight : top;
 }

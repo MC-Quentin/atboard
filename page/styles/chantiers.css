@@ -1,5 +1,5 @@
 /* Les chantiers et les discussions : ce qu'ils ajoutent à la saisie, à la conversation et à leur fiche. */
-.quick select{flex:none;max-width:160px;min-height:36px;padding:0 10px;border:0;border-radius:999px;background:var(--surface-2);color:var(--muted);font-size:13px;font-weight:600;text-overflow:ellipsis;cursor:pointer}
+.quick select{flex:none;max-width:160px;min-height:44px;padding:0 12px;border:0;border-radius:999px;background:var(--surface-2);color:var(--muted);font-size:13px;font-weight:600;text-overflow:ellipsis;cursor:pointer}
 .quick select.mis{background:var(--accent);color:var(--on-accent)}
 .quick select:focus-visible,.nommer input:focus-visible,.recrire input:focus-visible,.choisir select:focus-visible,.vers-tache:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .nommer{display:flex;align-items:center;gap:8px;margin-bottom:8px}
@@ -24,6 +24,6 @@
 @container fiche (max-height:560px){.clavier .lecture{display:none}}
 /* Une tâche neuve peut porter à la fois un conseil de compte, une fiche et un chantier : sur un téléphone, la saisie garde sa place. */
 .neuve .conseil{padding:8px 10px;font-size:13px}
-.neuve .conseil .btn{min-height:40px;margin-top:6px}
+.neuve .conseil .btn{margin-top:6px}
 #c-haut:has(.nommer) .conseil{display:none}
 #c-haut:has(.conseil) .cites{max-height:46px}

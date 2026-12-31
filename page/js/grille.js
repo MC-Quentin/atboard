@@ -1,59 +1,59 @@
-// La grille de la page : ses widgets, la taille et la place de chacun sur cet écran, et les ranger soi-même.
+// La grille de la page : ses widgets, la vue où chacun se trouve, sa taille et sa place sur cet écran, et les ranger soi-même.
 //
 // Ajouter un widget : sa <section class="widget"> dans index.html et sa ligne dans WIDGETS. Il écrit dans son `.corps` ; vide, sa
 // case disparaît. Il s'adapte à la largeur de SA case (`@container widget`), jamais à celle de l'écran.
 import { $, esc, toast } from './base.js';
-import { OUTIL, cle } from './reglages.js';
+import { cle } from './reglages.js';
 
 // Une taille est un nombre de colonnes. La hauteur suit le contenu, arrondie aux lignes de la grille.
-const TAILLES = { p: [1, 'P', 'Petit'], m: [2, 'M', 'Moyen'], g: [4, 'G', 'Grand'], x: [8, 'XL', 'Très grand'], t: [12, 'XXL', 'Toute la largeur'] };
+const TAILLES = { g: [4, 'G', 'Grand'], x: [8, 'XL', 'Très grand'], t: [12, 'XXL', 'Toute la largeur'] };
 const ECRANS = { telephone: 4, tablette: 8, ordinateur: 12 }; // leurs colonnes, par blocs de quatre
 const BLOC = 4;
 
-// Dans l'ordre d'origine : son nom, les tailles où il se lit, et celle qu'il prend d'abord sur chacun des trois écrans.
+// Dans l'ordre d'origine : son nom, les tailles où il se lit, celle qu'il prend d'abord sur chacun des trois écrans, et sa vue (vues.js).
 const WIDGETS = {
-  accueil: ['Accueil', 'gxt', 'gxt'], // ce qui attend une décision, avant tout le reste : js/accueil.js
-  bandeau: ['Visualisations', 'gxt', 'gxx'], // les comptes, la machine, leurs graphiques : js/bandeau.js
-  main: ['main', 'mgx', OUTIL ? 'mgm' : 'gxg'], // l'outil partage sa ligne ; sans lui, main la prend
-  outil: ['Atboard', 'mgx', 'mgm'],
-  apercu: ['Aperçu', 'gxt', 'gxt'],
-  encours: ['En cours', 'gx', 'gxg'],
-  historique: ['Historique', 'gx', 'gxx'] // avec l'arbre à sa gauche : à côté des tâches, sur un ordinateur, il lui faut deux blocs
+  accueil: ['Accueil', 'gxt', 'gxt', 'accueil'], // ce qui attend une décision, avant tout le reste : js/accueil.js
+  apercu: ['Aperçu', 'gxt', 'gxt', 'accueil'],
+  encours: ['En cours', 'gxt', 'gxt', 'travaux'],
+  portes: ['Projet', 'gxt', 'gxt', 'projet'], // l'explorateur et la mémoire : js/vues.js
+  main: ['main', 'gxt', 'gxt', 'versions'],
+  historique: ['Historique', 'gxt', 'gxt', 'versions'], // avec l'arbre à sa gauche
+  bandeau: ['Visualisations', 'gxt', 'gxt', 'plus'], // les comptes, la machine, leurs graphiques : js/bandeau.js
+  menu: ['Outils', 'gxt', 'gxx', 'plus'],
+  outil: ['Atboard', 'gxt', 'gxg', 'plus']
 };
-const LONGS = ['encours', 'historique']; // des listes, qui défilent dans leur case quand l'écran est grand
-const AVANT = { apercu: 'x', encours: 'x' }; // leur taille d'origine sur un ordinateur, dans les premières versions
+const LONG = 'historique'; // une liste sans fin, qui défile dans sa case quand l'écran est grand
 const LIGNE = 36, ECART = 12, MINI = 8, BANDE = 2; // celles de grille.css, en pixels ; sous MINI lignes, une liste ne se lit plus ; ce que prend la bande
 const MARGE = 20; // sous la dernière case, quand la page tient dans l'écran
 
 const ecran = () => (window.innerWidth >= 1024 ? 'ordinateur' : window.innerWidth >= 640 ? 'tablette' : 'telephone');
 const caseDe = (id) => $(`[data-widget="${id}"]`);
 const montree = (w) => !!$('.corps', w).firstChild;
+let vue = 'accueil';
+const dedans = (id) => WIDGETS[id][3] === vue;
+export const habitees = () => new Set(Object.keys(WIDGETS).filter((id) => montree(caseDe(id))).map((id) => WIDGETS[id][3])); // les vues qui ont quelque chose à montrer
 export const emplacement = () => Math.floor((($('#grille').clientWidth + ECART) * BLOC) / ECRANS[ici]) - ECART; // la largeur d'un bloc, en pixels
 const taillesDe = (id, e) => [...WIDGETS[id][1]].filter((t) => TAILLES[t][0] <= ECRANS[e]); // celles qui tiennent sur cet écran
 
 // ── Le rangement : [[widget, taille], …] dans l'ordre, un par écran, gardé dans ce navigateur ─────────────────────────────────
-const gardes = () => { try { return JSON.parse(localStorage.getItem(cle('widgets'))) || {}; } catch { return {}; } };
+const GARDE = cle('rangement'); // `widgets`, d'avant les vues, mêlait tout dans une seule page : il ne se lit plus
+const gardes = () => { try { return JSON.parse(localStorage.getItem(GARDE)) || {}; } catch { return {}; } };
 
 function planDe(e) {
-  const plan = [], lu = gardes()[e], garde = Array.isArray(lu) ? lu : [], noms = Object.keys(WIDGETS), a = (id) => plan.find((x) => x[0] === id);
-  for (const x of garde) { // un widget retiré depuis, une taille qu'il n'a plus : écartés
+  const plan = [], lu = gardes()[e], noms = Object.keys(WIDGETS);
+  for (const x of Array.isArray(lu) ? lu : []) { // un widget retiré depuis, une taille qu'il n'a plus : écartés
     if (Array.isArray(x) && Object.hasOwn(WIDGETS, x[0]) && taillesDe(x[0], e).includes(x[1]) && !plan.some(([id]) => id === x[0])) plan.push([x[0], x[1]]);
   }
-  // Un rangement d'avant : l'arbre y avait sa case ou, plus tôt (pas de bande), les tâches deux tiers de l'écran.
-  const aPart = garde.some((x) => Array.isArray(x) && x[0] === 'arbre'), ancien = e === 'ordinateur' && plan.length && (aPart || !a('bandeau'));
-  if (ancien && !aPart) plan.forEach((x) => { if (AVANT[x[0]] === x[1]) x[1] = WIDGETS[x[0]][2][2]; });
   noms.forEach((id, i) => { // un widget plus récent que ce rangement : après celui qui le précède d'origine
-    if (!a(id)) plan.splice(i ? plan.findIndex((x) => x[0] === noms[i - 1]) + 1 : 0, 0, [id, WIDGETS[id][2][Object.keys(ECRANS).indexOf(e)]]);
+    if (!plan.some((x) => x[0] === id)) plan.splice(i ? plan.findIndex((x) => x[0] === noms[i - 1]) + 1 : 0, 0, [id, WIDGETS[id][2][Object.keys(ECRANS).indexOf(e)]]);
   });
-  // L'arbre a eu sa case, et l'historique une taille sans lui : il prend ce que les tâches laissent, jamais dessous, jamais de trou.
-  if (ancien) a('historique')[1] = a('encours')[1] === 'x' ? 'g' : 'x';
   return plan;
 }
 
 let ici = ecran(), plan = planDe(ici);
 
 function garder() {
-  localStorage.setItem(cle('widgets'), JSON.stringify({ ...gardes(), [ici]: plan }));
+  localStorage.setItem(GARDE, JSON.stringify({ ...gardes(), [ici]: plan }));
 }
 
 function poser() { // l'ordre du document est celui qu'on voit : le clavier et un lecteur d'écran le suivent
@@ -61,15 +61,24 @@ function poser() { // l'ordre du document est celui qu'on voit : le clavier et u
   const grille = $('#grille'), la = [...grille.children].filter((x) => x.dataset.widget);
   if (plan.some(([id], i) => la[i] !== caseDe(id))) grille.append(...plan.map(([id]) => caseDe(id)));
   grille.dataset.ecran = ici;
+  grille.dataset.vue = vue;
   grille.style.setProperty('--cols', ECRANS[ici]);
-  for (const [id, taille] of plan) { caseDe(id).dataset.taille = taille; caseDe(id).style.order = ''; }
+  for (const [id, taille] of plan) { const w = caseDe(id); w.dataset.taille = taille; w.style.order = ''; w.hidden = !dedans(id); }
+  $('#deroule').hidden = !dedans('bandeau');
   caler();
+}
+
+export function poserVue(nom) { // les cases d'une vue, et elles seules ; à chaque lecture aussi, `caler` ne coûte rien si rien n'a bougé
+  if (vue === nom && $('#grille').dataset.vue === nom) return;
+  vue = nom;
+  poser();
+  if (organise) regler();
 }
 
 // Sans les données, la bande se montre seule au-dessus, avec la machine et ce qu'elle déroule ; dès qu'elles arrivent, elle prend sa case.
 export function loger() {
   const seule = $('#content').hidden;
-  if (seule) $('#avant').append(caseDe('bandeau'), $('#deroule'));
+  if (seule) { caseDe('bandeau').hidden = $('#deroule').hidden = false; $('#avant').append(caseDe('bandeau'), $('#deroule')); }
   else if ($('#avant').firstChild) { $('#grille').append(...$('#avant').children); poser(); }
   $('#avant').hidden = !seule;
 }
@@ -78,30 +87,23 @@ export function loger() {
 const lignes = (px) => Math.ceil((px + ECART) / (LIGNE + ECART)); // ce qu'il en faut pour contenir
 const entieres = (px) => Math.floor((px + ECART) / (LIGNE + ECART)); // ce qui en tient dedans
 const noter = (w, nom, n) => { if (w.style.getPropertyValue(nom) !== String(n)) w.style.setProperty(nom, n); };
-const deborde = (w) => !!$('.card.outil', w); // plus à montrer que sa taille : l'outil à installer
 
 // Le côté de chaque case, à la première place libre. Compté sur des hauteurs de principe : ce qui s'allonge pousse vers le bas ce
-// qui est dessous, et rien ne change de côté. Rend, de chaque case, sa colonne, sa rangée de principe et sa largeur.
+// qui est dessous, et rien ne change de côté. Rend, de chaque case, sa rangée de principe.
 function placer(vues) {
-  let sol = 0; // sous tout ce qui n'est pas une liste : sur un ordinateur, aucune liste ne se glisse dans un trou, loin des autres
-  const n = ECRANS[ici], pris = new Set(), places = vues.map((w) => {
-    const longue = LONGS.includes(w.dataset.widget), l = TAILLES[w.dataset.taille][0], h = longue ? 12 : 2, pas = Math.min(l, BLOC); // un grand commence un bloc
+  let sol = 0; // sous tout ce qui n'est pas cette liste : sur un ordinateur, elle ne se glisse pas dans un trou
+  const n = ECRANS[ici], pris = new Set();
+  return vues.map((w) => {
+    const longue = w.dataset.widget === LONG, l = $('.card.outil', w) ? n : TAILLES[w.dataset.taille][0], h = longue ? 12 : 2; // l'outil à installer en dit plus que sa taille
     const cases = () => Array.from({ length: l * h }, (_, k) => `${y + Math.floor(k / l)}:${x + (k % l)}`);
     let x = 0, y = longue && ici === 'ordinateur' ? sol : 0;
-    while (cases().some((c) => pris.has(c))) if (x + pas + l <= n) x += pas; else { x = 0; y++; }
+    while (cases().some((c) => pris.has(c))) if (x + BLOC + l <= n) x += BLOC; else { x = 0; y++; }
     cases().forEach((c) => pris.add(c));
     if (!longue) sol = Math.max(sol, y + h);
-    return { w, x, y, l };
+    noter(w, '--col', x + 1);
+    noter(w, '--large', l);
+    return { w, y };
   });
-  // Débordé, il prend tout son bloc, et ceux qui l'y touchent aussi : pas de trou à côté. Sur un ordinateur, il prend sa propre rangée.
-  const bloc = (p) => `${p.y}:${Math.floor(p.x / BLOC)}`, pleins = places.filter((p) => p.l < BLOC && deborde(p.w)).map(bloc);
-  for (const p of places) {
-    if (pleins.includes(bloc(p))) { p.x -= p.x % BLOC; p.l = BLOC; }
-    if (ici === 'ordinateur' && deborde(p.w)) { p.x = 0; p.l = n; }
-    noter(p.w, '--col', p.x + 1);
-    noter(p.w, '--large', p.l);
-  }
-  return places;
 }
 
 // Le détail qu'une tuile déroule, sous la rangée de la bande et de toute la largeur : ce qui suit descend d'un bloc.
@@ -114,35 +116,24 @@ function derouler(places) {
   noter(d, '--lignes', lignes($('.corps', d).offsetHeight));
 }
 
-// Les listes d'une même bande commencent à la même hauteur, quoi qu'il y ait au-dessus : leurs titres sont sur une ligne.
-function aligner(listes) {
-  for (const id of LONGS) caseDe(id).style.removeProperty('--rang');
-  const hauts = listes.map((p) => p.w.offsetTop);
-  for (const p of listes) {
-    const bande = hauts.filter((_, i) => listes[i].y === p.y), plus = Math.max(...bande);
-    if (bande.some((h) => h < plus)) noter(p.w, '--rang', entieres(plus) + 1);
-  }
-}
-
 export function caler() {
   if ($('#content').hidden) return;
-  const vues = plan.map(([id]) => caseDe(id)).filter(montree), large = ici === 'ordinateur', range = !!organise, places = placer(vues);
+  const vues = plan.filter(([id]) => dedans(id)).map(([id]) => caseDe(id)).filter(montree), large = ici === 'ordinateur', range = !!organise, places = placer(vues);
   derouler(places);
-  // Une longue liste a sa propre case, où elle défile : sur ordinateur, jusqu'au bas de l'écran. Ailleurs c'est la page qui
-  // défile ; l'historique, sans fin, garde sa case s'il n'est pas le dernier : on n'atteindrait jamais ce qui le suit.
-  for (const w of vues) w.classList.toggle('boite', LONGS.includes(w.dataset.widget) && (large || (w.dataset.widget === 'historique' && w !== vues.at(-1))));
+  // L'historique a sa propre case, où il défile : sur ordinateur, jusqu'au bas de l'écran. Ailleurs c'est la page qui défile, sauf s'il
+  // n'est pas le dernier : sans fin, on n'atteindrait jamais ce qui le suit.
+  for (const w of vues) w.classList.toggle('boite', w.dataset.widget === LONG && (large || w !== vues.at(-1)));
   if (ici === 'telephone') return; // la hauteur de chaque rangée suffit
   const libres = places.filter((p) => !p.w.classList.contains('boite')), rangees = {};
   for (const p of libres) { // celles d'une même rangée ont la même hauteur : pas de trou sous l'une d'elles
-    p.haut = p.w.dataset.widget === 'bandeau' ? BANDE : lignes($('.corps', p.w).offsetHeight); // ses tuiles prennent la hauteur de leur rangée : la mesurer la figerait
-    if (!deborde(p.w)) rangees[p.y] = Math.max(p.haut, rangees[p.y] || 2);
+    const haut = p.w.dataset.widget === 'bandeau' ? BANDE : lignes($('.corps', p.w).offsetHeight); // ses tuiles prennent la hauteur de leur rangée : la mesurer la figerait
+    rangees[p.y] = Math.max(haut, rangees[p.y] || 2);
   }
-  for (const p of libres) { const n = deborde(p.w) ? p.haut : rangees[p.y]; noter(p.w, '--lignes', range ? Math.min(4, Math.max(3, n)) : n); }
-  aligner(large ? places.filter((p) => p.w.classList.contains('boite')) : []);
+  for (const p of libres) noter(p.w, '--lignes', range ? Math.min(4, Math.max(3, rangees[p.y])) : rangees[p.y]);
   const haut = $('#grille').getBoundingClientRect().top + window.scrollY, place = window.innerHeight - haut - MARGE;
   for (const w of vues.filter((x) => x.classList.contains('boite'))) { // dans l'ordre : la place d'une case dépend de celles d'avant
     const libre = entieres(place - w.offsetTop), n = libre >= MINI ? libre : Math.max(MINI, entieres(place));
-    noter(w, '--lignes', range && !large ? 4 : w.dataset.widget === 'encours' ? Math.min(n, Math.max(2, lignes($('.corps', w).offsetHeight))) : n);
+    noter(w, '--lignes', range && !large ? 4 : n);
   }
 }
 
@@ -162,7 +153,7 @@ window.addEventListener('resize', () => {
 let organise = false, tenu = null; // tenu : { w, sur } la case qu'on tire, et celle qui était sous le doigt au dernier regard
 
 function regler() { // sur chaque case, son nom et ses tailles ; ce qu'elle contient ne se touche plus
-  for (const [id, taille] of plan) {
+  for (const [id, taille] of plan.filter((x) => dedans(x[0]))) {
     const w = caseDe(id), offertes = taillesDe(id, ici), nom = esc(WIDGETS[id][0]);
     $('.reglage', w)?.remove();
     w.insertAdjacentHTML('beforeend', `<div class="reglage"><button class="prise" data-prise="${id}" aria-label="Déplacer ${nom}" title="Tirer, ou les flèches du clavier"><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg><b>${nom}</b></button>` +
@@ -197,7 +188,7 @@ export function tailler(id, taille) {
 
 export function reprendreOrigine() { // cet écran seulement
   const { [ici]: _, ...autres } = gardes();
-  localStorage.setItem(cle('widgets'), JSON.stringify(autres));
+  localStorage.setItem(GARDE, JSON.stringify(autres));
   plan = planDe(ici);
   poser();
   regler();
@@ -211,7 +202,7 @@ document.addEventListener('keydown', (e) => {
   if (organise && e.key === 'Escape') return rangerFini();
   if (!id || !sens) return;
   e.preventDefault();
-  const vues = plan.map((x) => x[0]).filter((x) => montree(caseDe(x))), cible = vues[vues.indexOf(id) + sens]; // par-dessus les cases vides
+  const vues = plan.map((x) => x[0]).filter((x) => dedans(x) && montree(caseDe(x))), cible = vues[vues.indexOf(id) + sens]; // par-dessus les cases vides
   if (!cible) return;
   bouger(id, rang(cible));
   garder();

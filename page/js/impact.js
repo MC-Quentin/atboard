@@ -3,22 +3,21 @@
 import { $, esc, num } from './base.js';
 import { branchByName, proprio } from './branches.js';
 import { ouvrirFichier } from './explorateur.js';
-import { openBranch, openSheet } from './fiche.js';
-import { openMerge } from './fusion.js';
+import { openSheet } from './fiche.js';
 import { ICON } from './icones.js';
 import { SUPPOSE, ditDe } from './liens.js';
 import { attendre } from './parametres.js';
+import { aller, refaire } from './parcours.js';
 import { BRANCHE } from './reglages.js';
 import { api } from './reseau.js';
 import { plural, titleOf } from './textes.js';
-import { ouvrirValider } from './valider.js';
 
 const PAUSE = 2000; // ms avant de redemander ce qui se calcule encore
 const REESSAI = 60000; // ms avant de redemander ce qui n'a pas pu se lire
 const sus = new Map(); // tête d'une PR → ses comptes, ou { rate: quand }
 const voulues = new Set();
 let demande = null; // la prochaine demande de comptes
-let T = null, pile = [], tour = 0; // la PR ouverte : { nom, tete, de, vu } ; les vues d'avant ; la dernière chose demandée
+let T = null, tour = 0; // la PR ouverte : { nom, tete, vu } ; la dernière chose demandée
 
 // ── La ligne ──────────────────────────────────────────────────────────────────
 
@@ -32,12 +31,12 @@ function phrase(x) {
 }
 
 // `de` : la fenêtre où « Retour » ramène ; vide depuis une carte.
-export function toucheHtml(b, de = '') {
+export function toucheHtml(b) {
   const p = b.pr;
   if (!proprio() || !p || p.etat !== 'OPEN' || !p.tete) return '';
   const x = sus.get(p.tete);
   if (!x || x.rate && Date.now() - x.rate > REESSAI) vouloir(p.tete);
-  return `<button class="touche" data-impact="ouvrir" data-nom="${esc(b.nom)}" data-tete="${esc(p.tete)}" data-de="${de}"><span>${phrase(x)}</span>${ICON.suite}</button>`;
+  return `<button class="touche" data-impact="ouvrir" data-nom="${esc(b.nom)}" data-tete="${esc(p.tete)}"><span>${phrase(x)}</span>${ICON.suite}</button>`;
 }
 
 function vouloir(tete, dans = 0) { // toutes les cartes d'un coup, une fois la page écrite
@@ -118,7 +117,7 @@ function detailHtml(vu) {
 function ouvrirVue(petit, titre, corps, lien = '') {
   openSheet(`<div class="kicker">${petit}</div><h3 id="sheet-title">${titre}</h3>`, `<div id="impact-vue">${corps}</div>`);
   $('.sheet').classList.add('large'); // la même hauteur d'une vue à l'autre
-  $('#sheet-foot').innerHTML = `<div class="actions"><button class="btn sec" data-impact="retour">${ICON.retour}Retour</button>${lien}</div>`;
+  if (lien) $('#sheet-foot').innerHTML = `<div class="actions">${lien}</div>`;
 }
 const illisible = (raison) => `<p class="empty">${raison}</p><div class="actions"><button class="btn sec" data-impact="refaire">Réessayer</button></div>`;
 
@@ -141,28 +140,9 @@ async function montrerDetail() {
 
 // ── Les gestes ────────────────────────────────────────────────────────────────
 
-const VERS = { fusion: openMerge, validation: ouvrirValider };
-
-function retour() { // d'où l'on vient : la vue d'avant là où elle en était, sinon la fenêtre ou la fiche de la PR
-  pile.pop();
-  const avant = pile.at(-1);
-  if (!avant) { tour++; return (VERS[T.de] || ((nom) => openBranch(nom, 'details')))(T.nom, T.tete); }
-  avant.montrer();
-  for (const x of document.querySelectorAll('.tou-pli')) if (avant.ouverts?.includes(x.querySelector('b').textContent)) x.open = true;
-  $('#sheet-body').scrollTop = avant.haut || 0;
-}
-
-function aller(montrer) {
-  const ici = pile.at(-1);
-  if (ici) Object.assign(ici, { haut: $('#sheet-body').scrollTop, ouverts: [...document.querySelectorAll('.tou-pli')].filter((x) => x.open).map((x) => x.querySelector('b').textContent) });
-  pile.push({ montrer });
-  return montrer();
-}
-
 const GESTES = {
-  ouvrir: ({ nom, tete, de }) => { T = { nom, tete, de, vu: null }; pile = []; return aller(montrerDetail); },
-  fichier: ({ chemin }) => aller(() => ouvrirFichier({ branche: T.nom, tete: T.tete, chemin, avant: retour })),
-  refaire: () => pile.at(-1).montrer(),
-  retour
+  ouvrir: ({ nom, tete }) => { const elle = { nom, tete, vu: null }; return aller(() => { T = elle; return montrerDetail(); }); }, // chaque étape garde sa PR
+  fichier: ({ chemin }) => ouvrirFichier({ branche: T.nom, tete: T.tete, chemin }),
+  refaire: () => refaire()
 };
 export const gererImpact = (el) => GESTES[el.dataset.impact](el.dataset);

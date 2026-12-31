@@ -66,6 +66,7 @@
 <link rel="stylesheet" href="styles/parametres.css">
 <link rel="stylesheet" href="styles/seuils.css">
 <link rel="stylesheet" href="styles/grille.css">
+<link rel="stylesheet" href="styles/vues.css">
 <link rel="stylesheet" href="styles/accueil.css">
 <link rel="stylesheet" href="styles/livraison.css">
 <link rel="stylesheet" href="styles/miseajour.css">
@@ -121,6 +122,7 @@
 <link rel="modulepreload" href="js/outil.js">
 <link rel="modulepreload" href="js/ouverts.js">
 <link rel="modulepreload" href="js/parametres.js">
+<link rel="modulepreload" href="js/parcours.js">
 <link rel="modulepreload" href="js/points.js">
 <link rel="modulepreload" href="js/projets.js">
 <link rel="modulepreload" href="js/reglages.js">
@@ -136,16 +138,23 @@
 <link rel="modulepreload" href="js/valider.js">
 <link rel="modulepreload" href="js/veille.js">
 <link rel="modulepreload" href="js/version.js">
+<link rel="modulepreload" href="js/vues.js">
 <script type="module" src="js/main.js"></script>
 </head>
 <body>
 <header class="top">
   <h1 class="brand" aria-label="DEV"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="var(--dev)"/><g fill="var(--bg)"><rect x="7" y="8" width="5" height="16" rx="1.5"/><rect x="13.5" y="8" width="5" height="11" rx="1.5"/><rect x="20" y="8" width="5" height="7" rx="1.5"/></g></svg><span aria-hidden="true"><i>DEV</i><span id="projet"></span></span></h1>
   <button class="btn" id="new-task" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg><span>Tâche</span></button>
-  <button class="icon-btn" id="reglages" aria-label="Réglages" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7h-9"/><path d="M14 17H5"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/></svg></button>
-  <button class="icon-btn" id="memoire" data-memoire="accueil" aria-label="Mémoire du projet" title="Mémoire"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/></svg></button>
   <button class="icon-btn" id="refresh" aria-label="Actualiser"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg></button>
 </header>
+<!-- Les cinq vues (js/vues.js) : de vrais liens, chacun son adresse. Sous le pouce sur un téléphone, dans la ligne de l'en-tête sur un ordinateur. -->
+<nav id="barre" aria-label="Vues" hidden>
+  <a href="#accueil" data-aller="accueil"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.2 12 3l9 7.2V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Accueil</span><i hidden></i></a>
+  <a href="#travaux" data-aller="travaux"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 6 1.5 1.5L7 5"/><path d="m3 12 1.5 1.5L7 11"/><path d="m3 18 1.5 1.5L7 17"/><path d="M11 6h10"/><path d="M11 12h10"/><path d="M11 18h10"/></svg><span>Travaux</span><i hidden></i></a>
+  <a href="#projet" data-aller="projet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h16a1 1 0 0 0 1-1V8a1 1 0 0 0-1-1h-8L10 4H4a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1z"/></svg><span>Projet</span><i hidden></i></a>
+  <a href="#versions" data-aller="versions"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="9" r="2.5"/><path d="M6 8.5v7"/><path d="M18 11.5c0 3-3 3.5-6 3.5-3 0-6 .5-6 .5"/></svg><span>Versions</span><i hidden></i></a>
+  <a href="#plus" data-aller="plus"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h.01"/><path d="M12 12h.01"/><path d="M19 12h.01"/></svg><span>Plus</span><i hidden></i></a>
+</nav>
 <!-- La bande des visualisations (js/bandeau.js) et ce que déroule une tuile : seuls ici tant que les données manquent, puis dans la
      grille (js/grille.js, `loger`). La case du « + » reste la dernière. -->
 <div id="avant">
@@ -162,12 +171,12 @@
        bande y vient en tête. -->
   <div class="grille" id="grille">
     <section class="widget" data-widget="accueil" aria-label="Accueil"><div class="corps" id="accueil"></div></section>
-    <section class="widget plein" data-widget="main" aria-label="main"><div class="corps" id="main-card"></div></section>
-    <section class="widget plein" data-widget="outil" aria-label="Atboard"><div class="corps" id="outil"></div></section>
     <section class="widget plein" data-widget="apercu" aria-label="Aperçu"><div class="corps" id="apercu"></div></section>
     <section class="widget" data-widget="encours" aria-label="En cours"><div class="corps" id="encours"></div></section>
+    <section class="widget" data-widget="portes" aria-label="Projet"><div class="corps" id="portes"></div></section>
+    <section class="widget plein" data-widget="main" aria-label="main"><div class="corps" id="main-card"></div></section>
     <section class="widget plein" data-widget="historique" aria-label="Historique"><div class="corps hist">
-      <div class="tete"><h2>Historique <small id="hist-count"></small></h2><button class="btn sec" id="livrer" data-livrer="ouvrir" hidden></button>
+      <div class="tete"><h2>Historique <small id="hist-count"></small></h2>
         <div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
           <input id="q" type="search" placeholder="Rechercher" autocomplete="off" enterkeyhint="search" aria-label="Rechercher dans l'historique">
           <button class="icon-btn" id="q-clear" aria-label="Effacer" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div></div>
@@ -177,10 +186,17 @@
         <div id="frise"><div id="arbre" role="group" aria-label="Arbre des branches"><div class="dessin" aria-hidden="true"></div></div>
           <div id="graph" role="list"></div></div>
         <div id="more"></div>
-        <!-- Sortir : un vrai formulaire. Le service ferme la session, efface le cookie et renvoie à sa porte ; montré par main.js
-             si la page a sa propre porte (ailleurs, cette adresse n'existe pas). -->
-        <form class="pied" id="pied" method="post" action="/__vue/deconnexion" hidden><button type="submit">Se déconnecter</button></form>
       </div></div></section>
+    <!-- Ce qui n'est à aucune autre vue. Les réglages et la consommation sont au propriétaire seul (js/reseau.js) ; le Lab, s'il est allumé, vient
+         après eux (js/lab.js). Sortir : un vrai formulaire. Le service ferme la session, efface le cookie et renvoie à sa porte ; montré par
+         main.js si la page a sa propre porte (ailleurs, cette adresse n'existe pas). -->
+    <section class="widget plein" data-widget="menu" aria-label="Outils"><div class="corps">
+      <button class="entree" id="reglages" hidden><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7h-9"/><path d="M14 17H5"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/></svg><span class="grow"><b>Réglages</b><small>Comptes, projets, tests, version</small></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+      <button class="entree" id="conso" data-act="usage" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10"/><path d="M10 20V4"/><path d="M16 20v-7"/><path d="M21 20H3"/></svg><span class="grow"><b>Consommation</b><small>Jetons par jour, seuils de dépense</small></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+      <button class="entree" data-act="organiser"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="3" y="14" width="8" height="7" rx="1.5"/><rect x="14" y="11" width="7" height="10" rx="1.5"/></svg><span class="grow"><b>Organiser la page</b><small>Taille et place des blocs, sur cet écran</small></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+      <form class="pied" id="pied" method="post" action="/__vue/deconnexion" hidden><button type="submit">Se déconnecter</button></form>
+    </div></section>
+    <section class="widget plein" data-widget="outil" aria-label="Atboard"><div class="corps" id="outil"></div></section>
   </div>
   <div id="rangement" role="toolbar" aria-label="Organiser la page" hidden><button class="btn sec" data-act="origine">Par défaut</button><button class="btn" data-act="range">Terminé</button></div>
 </div>
@@ -188,7 +204,7 @@
   <div class="backdrop" data-close></div>
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title" tabindex="-1">
     <div class="handle" data-close></div>
-    <div class="sheet-head"><div class="grow" id="sheet-head"></div>
+    <div class="sheet-head"><button class="icon-btn" id="sheet-retour" data-act="retour" aria-label="Retour" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button><div class="grow" id="sheet-head"></div>
       <button class="icon-btn" data-close aria-label="Fermer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
     <div class="tabs" id="sheet-tabs"></div>
     <div class="sheet-body" id="sheet-body"></div>

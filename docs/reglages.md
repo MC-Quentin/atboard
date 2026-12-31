@@ -529,7 +529,7 @@ fiche de la tâche le dit.
 
 Quelques réglages se changent dans la page, par son propriétaire, sans toucher à ce fichier ni relancer l'installation :
 
-- `[seuils] alerte` et `arret` : « Réglages », « Utilisation » ;
+- `[seuils] alerte` et `arret` : « Plus », « Consommation » ;
 - `[pr] validation`, `[lab] actif` et `[lab] accord` : « Réglages », « Projets » ;
 - `[tests] lieu` et `delai`, `[minutes] alerte` et `incluses` : « Réglages », « Tests ».
 

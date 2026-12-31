@@ -31,7 +31,7 @@ export function poserAjustes(el, liste) { // `el` porte data-ajustes="<section>"
   dessiner(el);
 }
 
-// Ceux du projet, au bas du volet « Projets ». Les seuils de dépense ont leur bloc, dans « Utilisation » (seuils.js).
+// Ceux du projet, au bas du volet « Projets ». Les seuils de dépense ont leur bloc, dans « Consommation » (seuils.js).
 export async function montrerAjustes(el) {
   const r = await api('ajustes').catch(() => null);
   if (!r || !r.ok || !r.body.ajustes || !el.isConnected) return;

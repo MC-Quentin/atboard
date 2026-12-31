@@ -2,9 +2,8 @@
 .ex-outils{display:grid;gap:8px;margin:12px 0}
 #ex-branche{width:100%;min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--text);font-size:16px;text-overflow:ellipsis} /* 16 px : en dessous, un iPhone agrandit la page */
 #explorer-vue code{font:.9em var(--mono)}
-#explorer-vue button.chip{border:0;cursor:pointer}
 .ex-fil{display:flex;flex-wrap:wrap;align-items:center;margin:8px 0 2px -6px;font-size:14px}
-.ex-fil button,.ex-fil b{min-height:40px;padding:0 6px;border:0;background:none;font-weight:600;overflow-wrap:anywhere;text-align:left}
+.ex-fil button,.ex-fil b{min-height:44px;padding:0 6px;border:0;background:none;font-weight:600;overflow-wrap:anywhere;text-align:left}
 .ex-fil b{display:inline-flex;align-items:center}
 .ex-fil button{color:var(--accent-ink);cursor:pointer}
 .ex-fil i{color:var(--muted);font-style:normal}
@@ -23,11 +22,11 @@
 .ex-code.prose .ex-texte{min-width:0;white-space:pre-wrap;overflow-wrap:anywhere}
 .ex-texte .r{color:var(--muted)}
 .ex-texte .t{color:color-mix(in srgb,var(--ok) 78%,var(--text))}
-.ex-texte .n{color:color-mix(in srgb,var(--wait) 80%,var(--text))}
+.ex-texte .n{color:color-mix(in srgb,var(--wait) 70%,var(--text))}
 .ex-texte .m{color:var(--accent-ink)}
 .ex-code .cache,.ex-diff .cache,.tou-ligne .cache,.ex-rang .cache{padding:0 3px;border-radius:4px;background:var(--ko);color:#fff;font-style:normal;font-size:11px}
 .ex-diff{font:12.5px/1.55 var(--mono)}
-.ex-github a{display:inline-flex;align-items:center;gap:6px;min-height:40px;color:var(--accent-ink);font-weight:600;text-decoration:none}
+.ex-github a{display:inline-flex;align-items:center;gap:6px;min-height:44px;color:var(--accent-ink);font-weight:600;text-decoration:none}
 .ex-github svg{width:13px;height:13px}
 /* Le dessin : des étages de même hauteur (HAUT, ECART dans js/liens.js), les traits dessous, à la largeur de la fiche */
 .ex-dessin{position:relative;margin:16px 0 0}
@@ -46,5 +45,3 @@ button.ex-noeud:active{filter:brightness(.96)}
 .ex-noeud b{font-size:13px;font-weight:600}
 .ex-noeud small{font-size:11px;color:var(--muted)}
 .ex-fil button:focus-visible,.ex-rang:focus-visible,.ex-noeud:focus-visible,.ex-texte:focus-visible,#explorer-vue .chip:focus-visible,#ex-branche:focus-visible{outline:2px solid var(--accent);outline-offset:1px;border-radius:8px}
-/* La carte de la branche principale : dans une petite case, ses boutons passent sous son nom */
-@container widget (max-width:260px){.main-card:has([data-explorer]){flex-wrap:wrap}.main-card:has([data-explorer]) .grow{flex-basis:100%}.main-card:has([data-explorer]) .btn{flex:1}}

@@ -254,7 +254,7 @@ finir(async () => {
     },
     explorateur: async () => {
       const voir = async (branche) => {
-        await clic('#main-card [data-explorer="ouvrir"]');
+        await clic('#portes [data-explorer="ouvrir"]');
         await souffle(30);
         if (branche) { $('#ex-branche').value = branche; $('#ex-branche').dispatchEvent(new window.Event('change', { bubbles: true })); await souffle(30); }
         window.document.body.insertAdjacentHTML('beforeend', '<button id="essai" data-explorer="fichier"></button>');

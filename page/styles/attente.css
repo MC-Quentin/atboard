@@ -9,7 +9,7 @@
 .sheet-foot:has(.demande)>.write{margin-top:12px}
 .demande{display:flex;flex-direction:column;gap:10px;min-width:0}
 .demande .tete{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;font-size:13px;color:var(--muted)}
-.demande .tete b{font-size:15px;color:color-mix(in srgb,var(--wait) 80%,var(--text))}
+.demande .tete b{font-size:15px;color:color-mix(in srgb,var(--wait) 70%,var(--text))}
 .demande p{margin:0;font-size:15px;line-height:1.4;overflow-wrap:anywhere}
 .demande .kicker{margin-bottom:-6px}
 .demande pre{margin:0;padding:10px 12px;border-radius:12px;background:var(--surface-2);font:13px/1.5 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;tab-size:4}
@@ -34,5 +34,5 @@
 .demande textarea{display:block;flex:1;width:100%;min-width:0;min-height:44px;max-height:30cqh;padding:11px 14px;border:0;border-radius:12px;background:var(--surface-2);font-size:16px;line-height:22px;resize:none;outline:none}
 .demande>textarea{flex:none}
 .demande>textarea:focus{box-shadow:inset 0 0 0 2px var(--accent)}
-.demande .opt textarea{min-height:32px;padding:5px 0;border-radius:0;background:none}
+.demande .opt textarea{padding:11px 0;border-radius:0;background:none}
 .demande .actions{margin:2px 0 0}

@@ -37,7 +37,7 @@ export function ouvrirValider(nom, tete) {
       ${APERCU && (need.hors || []).length ? ligne("Hors de l'aperçu", need.hors.join(', '), 'wait') : ''}
       ${controlesHtml(p.verifications, ['essai', 'ci'])}
       ${p.conflit ? ligne(`Conflit avec ${BRANCHE}`, "à régler par l'agent, avant sa CI", 'wait') : ''}
-    </ul>${toucheHtml(b, 'validation')}
+    </ul>${toucheHtml(b)}
     <div class="msg">Cette version passe en prête : ${suiteCi(p)}. Il te restera à fusionner.</div>
     ${minutesDites() && !ailleurs(p) ? `<div class="msg">${esc(minutesDites())} : ses tests peuvent passer ailleurs, dans « Détails ».</div>` : ''}
     ${conseil ? `<div class="msg">${CONSEIL}.</div>` : ''}

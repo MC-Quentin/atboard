@@ -88,7 +88,7 @@ class Modules(unittest.TestCase):
         self.assertRegex(html, r'<h1 class="brand"[^>]*><svg viewBox="0 0 32 32"')
         self.assertIn('<span id="projet"></span>', html)
         self.assertLess(max(map(len, html.splitlines())), 1000)  # une petite marque dessinée, pas un logo collé
-        self.assertNotIn(reglages.PROJET, html)
+        self.assertNotIn(reglages.PROJET, re.sub(r'<nav id="barre".*?</nav>|aria-label="Projet"', "", html, flags=re.S))  # une vue s'appelle « Projet », comme celui des tests
 
     def test_aucun_compte_n_est_nomme_dans_la_page(self):
         """Les comptes sont ceux de l'installation : ni leur identifiant ni leur nom ne s'écrit dans un module ou une feuille."""

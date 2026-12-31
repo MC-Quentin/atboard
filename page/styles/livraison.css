@@ -1,9 +1,4 @@
-/* « Livraison » : son entrée dans l'en-tête de l'historique, et ce qui part ou reste. */
-#livrer{min-height:36px;padding:0 12px;border-radius:10px;font-size:14px;white-space:nowrap}
-#livrer b{min-width:20px;padding:1px 6px;border-radius:999px;background:var(--accent);color:var(--on-accent);font-size:12px;font-variant-numeric:tabular-nums;text-align:center}
-.tete:has(#livrer:not([hidden])){grid-template-columns:minmax(0,1fr) auto;align-items:center}
-.tete:has(#livrer:not([hidden])) .search{grid-column:1/-1}
-@container widget (min-width:600px){.tete:has(#livrer:not([hidden])){grid-template-columns:minmax(0,1fr) auto 300px}.tete:has(#livrer:not([hidden])) .search{grid-column:auto}}
+/* « Livraison » : ce qui part ou reste. */
 #livraison h4{display:flex;align-items:baseline;gap:8px;margin:18px 0 6px;font-size:15px}
 #livraison h4 small{color:var(--muted);font-weight:500}
 #livraison .note{margin:4px 0 0}
@@ -35,7 +30,7 @@
 .composants li.ok{--c:var(--ok)}.composants li.ko{--c:var(--ko)}.composants li.wait{--c:var(--wait)}.composants li.acc{--c:var(--accent)}
 .composants .dot{flex:none;width:8px;height:8px;margin-top:6px;border-radius:50%;background:var(--c)}
 .composants small{display:block}
-.verifie summary{min-height:36px;padding:8px 0;color:var(--muted);font-size:13px;cursor:pointer}
+.verifie summary{min-height:44px;padding:12px 0;color:var(--muted);font-size:13px;cursor:pointer}
 .verifie .checks{margin:0}
 #livraison .others{margin-top:12px}
 .bloque{display:grid;gap:3px;padding:2px 4px;font-size:15px}

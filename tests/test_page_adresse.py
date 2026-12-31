@@ -54,7 +54,7 @@ class Adresse(unittest.TestCase):
 
     def test_le_lien_d_une_tache_mene_a_sa_conversation(self):
         vu = self.voir("ouvrir")
-        self.assertEqual((vu["fiche"], vu["avant"]["adresse"]), (f"tache/{A}", "https://dev.example.org/?projet=x"))
+        self.assertEqual((vu["fiche"], vu["avant"]["adresse"]), (f"tache/{A}", f"https://dev.example.org/?projet=x#ouvrir={A}"))  # la sienne : elle se partage
 
 
 if __name__ == "__main__":

@@ -1,8 +1,7 @@
-/* Les réglages : leurs volets, les fiches des comptes et des projets, l'utilisation jour par jour, la version. */
+/* Les réglages : leurs volets, les fiches des comptes et des projets, la version ; et la consommation jour par jour. */
 :root{--p1:#3d7dd8;--p2:#b5891a;--p3:var(--grey)} /* les parts d'une journée : tâches, relectures ; le reste, hors de l'outil, s'efface en gris */
 .pastille{display:inline-block;flex:none;width:8px;height:8px;border-radius:50%;background:var(--ko)}
-#reglages{position:relative}
-#reglages.neuf::after{content:"";position:absolute;top:8px;right:8px;width:10px;height:10px;border-radius:50%;background:var(--ko);box-shadow:0 0 0 2px var(--bg)}
+#reglages.neuf b::after{content:"";display:inline-block;width:8px;height:8px;margin-left:8px;border-radius:50%;background:var(--ko)}
 /* Au-delà de trois comptes, deux rangées plutôt que des boutons illisibles */
 .seg.rangees{flex-wrap:wrap}
 .seg.rangees button{flex:1 1 22%}
@@ -25,9 +24,8 @@
 .pas .court code{flex:1;min-width:0;font:13px/1.45 var(--mono);overflow-wrap:anywhere;user-select:all}
 .retirer{display:block;min-height:44px;margin:4px 0 -8px;padding:0;border:0;background:none;color:var(--ko);font-size:14px;font-weight:600;cursor:pointer}
 .sheet-body>div>.suivi,.bloc>.suivi{display:flex;align-items:center;gap:9px;padding:14px 0;color:var(--muted);font-size:14px}
-/* L'utilisation */
+/* La consommation */
 .filtres .seg{margin-top:10px}
-.filtres .seg button{min-height:36px}
 .legende{display:flex;flex-wrap:wrap;gap:4px 14px;margin:12px 0 0;padding:0;list-style:none;font-size:12px;color:var(--muted)}
 .legende li{display:inline-flex;align-items:center;gap:6px}
 .legende i,.infobulle i{flex:none;width:9px;height:9px;border-radius:3px}
@@ -49,7 +47,7 @@
 .infobulle span small{font-weight:400}
 .bornes{display:flex;justify-content:space-between;margin-top:4px;font-size:11px;color:var(--muted)}
 .conso-jours details{margin-top:6px}
-.conso-jours summary{min-height:36px;display:flex;align-items:center;color:var(--muted);font-size:13px;cursor:pointer}
+.conso-jours summary{min-height:44px;display:flex;align-items:center;color:var(--muted);font-size:13px;cursor:pointer}
 .conso-jours .conso-table{font-size:13px}
 .conso-jours .conso-table thead th{white-space:normal}
 .releve{margin:18px 0 0;font-size:12px;color:var(--muted)}

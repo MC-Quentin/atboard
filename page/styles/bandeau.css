@@ -59,13 +59,13 @@
 .plan .infobulle{bottom:auto;top:4px;min-width:0;pointer-events:none}
 .plan .infobulle i{width:12px;height:3px}
 #charge details{margin-top:6px}
-#charge summary{display:flex;align-items:center;min-height:36px;font-size:13px;color:var(--muted);cursor:pointer}
+#charge summary{display:flex;align-items:center;min-height:44px;font-size:13px;color:var(--muted);cursor:pointer}
 #charge .conso-table{margin-bottom:10px;font-size:13px}
 /* La fiche du « + » */
 .qui-visu{flex:none;display:grid;place-items:center;width:40px;color:var(--muted)}
 .qui-visu svg{width:20px;height:20px}
 .rang .gestes{flex:none;display:flex;margin-right:-10px}
-.rang .gestes .icon-btn{width:40px;color:var(--muted)}
+.rang .gestes .icon-btn{color:var(--muted)}
 .rang .gestes .icon-btn:disabled{opacity:.3;cursor:default}
 .rang .gestes svg,.rang[data-bande] .fin svg{width:18px;height:18px}
 .rang[data-bande] .fin{display:grid;color:var(--accent-ink)}

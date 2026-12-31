@@ -1,4 +1,5 @@
 // La fiche qui monte du bas : celle d'un commit, celle d'une branche et ses onglets.
+import { lienDe } from './adresse.js';
 import { voirButton } from './apercu.js';
 import { L, mise, quitterMise } from './arbre.js';
 import { $, esc, num, unfail } from './base.js';
@@ -12,6 +13,7 @@ import { D } from './etat.js';
 import { ICON } from './icones.js';
 import { capturesOf, renderCaptures } from './images.js';
 import { modelChip } from './modele.js';
+import { aller, refermee, remplacer, seMontre } from './parcours.js';
 import { renderPoints } from './points.js';
 import { BRANCHE } from './reglages.js';
 import { api } from './reseau.js';
@@ -24,8 +26,9 @@ import { lieuHtml } from './lieux.js';
 import { detailsDiscussion } from './discussions.js'; // en dernier : les modules s'importent en rond
 
 export let F = null; // la fiche de branche ouverte : { nom, tache, onglet, sel, cites, conv, envoi }
-let backTo = null, closing = null, figee = 0; // figee : où en était la page, que le clavier de l'iPhone fait parfois défiler
+let backTo = null, closing = null, levee = false, figee = 0; // figee : où en était la page, que le clavier de l'iPhone fait parfois défiler
 
+// Toujours depuis `aller` (parcours.js), qui sait la rouvrir : « Retour » y ramène.
 export function openSheet(head, body) {
   F = null;
   delete $('.sheet').dataset.vue;
@@ -34,7 +37,7 @@ export function openSheet(head, body) {
 }
 
 function showSheet(head, body, large) {
-  const root = $('#sheet-root'), opening = root.hidden || !root.classList.contains('open');
+  const root = $('#sheet-root'), opening = !levee;
   $('#sheet-head').innerHTML = head;
   $('#sheet-tabs').innerHTML = '';
   $('#sheet-foot').innerHTML = '';
@@ -44,6 +47,8 @@ function showSheet(head, body, large) {
   unfail();
   clearTimeout(closing);
   root.hidden = false;
+  levee = true;
+  seMontre();
   requestAnimationFrame(() => requestAnimationFrame(() => root.classList.add('open')));
   $('#sheet-body').scrollTop = 0;
   if (!opening) return;
@@ -54,10 +59,16 @@ function showSheet(head, body, large) {
 }
 
 export function closeSheet() {
+  baisser();
+  refermee();
+}
+
+export function baisser() { // l'historique du navigateur en est là où il doit (parcours.js)
   const root = $('#sheet-root');
   F = null;
   clearTimeout(convTimer);
-  if (root.hidden) return;
+  if (!levee) return;
+  levee = false;
   root.classList.remove('open');
   closing = setTimeout(() => { root.hidden = true; }, 280);
   document.documentElement.classList.remove('fige');
@@ -110,7 +121,12 @@ document.addEventListener('keydown', (e) => {
 $('#sheet-root').addEventListener('click', (e) => { if (e.target.closest('[data-close]')) closeSheet(); });
 const extLink = (href, label, icon) => `<a class="btn sec" href="${esc(href)}" target="_blank" rel="noopener">${icon || ''}${label} ${icon ? '' : ICON.ext}</a>`;
 
-export async function openCommit(i) {
+export function openCommit(i) {
+  const { s } = L.rows[i].c;
+  return aller(() => { const la = L.rows.findIndex((x) => x.c.s === s); return la < 0 ? false : montrerCommit(la); });
+}
+
+async function montrerCommit(i) {
   const r = L.rows[i], c = r.c, sj = parseSubj(c.m);
   const old = L.passees.get(r.owner);
   const q = L.fusions.get(c.s);
@@ -135,7 +151,7 @@ export async function openCommit(i) {
   const x = d.body;
   const files = (x.fichiers || []).map((f) => `<li><span>${esc(f.chemin)}</span><span class="plus">+${esc(f.plus)}</span><span class="moins">−${esc(f.moins)}</span></li>`).join('');
   box.innerHTML = `${x.message ? `<div class="msg">${esc(unwrap(x.message))}</div>` : ''}
-    <details style="margin-top:14px"><summary style="cursor:pointer;color:var(--muted);font-size:14px;min-height:36px;display:flex;align-items:center">${plural(num(x.nb_fichiers), 'fichier')}${x.claude ? ' · écrit par une session Claude' : ''}</summary>
+    <details style="margin-top:14px"><summary style="cursor:pointer;color:var(--muted);font-size:14px;min-height:44px;display:flex;align-items:center">${plural(num(x.nb_fichiers), 'fichier')}${x.claude ? ' · écrit par une session Claude' : ''}</summary>
     <ul class="files">${files}</ul></details><div class="fullsha">${esc(x.sha)}</div>`;
 }
 
@@ -151,12 +167,22 @@ function tabsOf(b) {
 
 export function openBranch(name, onglet) {
   const b = branchByName(name);
-  if (!b) return;
+  if (!b) return false;
   const tabs = tabsOf(b).map((t) => t[0]), c = convOf(b);
   if (!onglet) onglet = [c && (c.question || attentesDe(b).length) ? 'conversation' : '', aFaire(b).length ? 'points' : '', 'conversation'].find((x) => tabs.includes(x));
-  F = { nom: name, tache: b.tache && b.tache.nom, onglet: tabs.includes(onglet) ? onglet : 'details', sel: new Set(), cites: new Set(), conv: null, envoi: envoiDe(b), sig: '', cmds: null, grandes: new Set() };
+  const x = { nom: name, tache: b.tache && b.tache.nom, onglet: tabs.includes(onglet) ? onglet : 'details', sel: new Set(), cites: new Set(), conv: null, sig: '', cmds: null, grandes: new Set() };
+  const adresse = () => (branchByName(x.nom) === provisoires[x.nom] ? '' : lienDe('ouvrir', x.tache || x.nom));
+  return (F && F.nom === name ? remplacer : aller)(() => rouvrir(x), adresse); // un autre onglet de la même : pas une étape de plus
+}
+
+export function rouvrir(x, sous = null) { // telle qu'on l'avait laissée : son onglet, ce qui y était cité ou coché
+  const la = x.tache && tacheNommee(x.tache); // l'agent a pu renommer sa branche
+  if (la) x.nom = la.nom;
+  const b = branchByName(x.nom);
+  if (!b) return false;
+  F = Object.assign(x, { envoi: envoiDe(b), sous });
   showSheet('', '', true);
-  renderFiche();
+  return renderFiche();
 }
 
 const A_ESSAYER = '<span class="chip wait">À essayer</span>';

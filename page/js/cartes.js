@@ -27,6 +27,7 @@ import { age, descOf, fullDate, hhmm, jetons, parseSubj, plural, rel, short, tit
 import { renderAccueil } from './accueil.js'; // en dernier : les modules s'importent en rond, et l'ordre de ceux d'avant compte
 import { chantierDit, chantiersHtml } from './chantiers.js';
 import { discussionsHtml } from './discussions.js';
+import { renderVues } from './vues.js';
 
 export function render() {
   renderAvis();
@@ -39,6 +40,7 @@ export function render() {
   renderPastille();
   renderGraph();
   renderBranches();
+  renderVues(); // ce que chacune a à montrer est écrit
   refreshFiche();
 }
 
@@ -59,7 +61,7 @@ function renderMain() {
   $('#main-card').innerHTML = `<div class="card main-card lane" style="--lane:var(--accent)">
     <div class="grow"><div class="title">${BRANCHE}${late ? ' <span class="chip wait" style="vertical-align:2px">synchro en cours</span>' : ''}</div>
     <div class="meta">${head ? rel(head.t) : ''}<span class="reste"> · ${esc(s.text)}${here ? ' · ouvert ici' : ''}</span></div></div>
-    ${proprio() ? '<button class="btn sec" data-explorer="ouvrir">Explorer</button>' : ''}${APP ? `<a class="btn" href="${esc(APP)}/__vue/main">Ouvrir</a>` : ''}</div>`;
+    ${APP ? `<a class="btn" href="${esc(APP)}/__vue/main">Ouvrir</a>` : ''}</div>`;
 }
 
 // Où en est une tâche, de son lancement à sa fusion. D'abord le travail (agent, commits, PR), puis la validation de la PR.

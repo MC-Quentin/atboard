@@ -144,8 +144,7 @@ async function lire() {
 
 export function montrerComptes(corps) { // le volet s'ouvre (parametres.js)
   demande = fiche = aFermer = rendre.html = '';
-  corps.innerHTML = `<div id="connexions"></div>
-    <section class="bloc"><h4>Affichage</h4><div class="rang"><span class="grow"><b>Organiser la page</b><small>Taille et place des blocs, sur cet écran</small></span><button class="btn sec sm" data-act="organiser">Organiser</button></div></section>`;
+  corps.innerHTML = `<div id="connexions"></div>`;
   rendre();
   lire();
 }

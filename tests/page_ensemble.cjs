@@ -26,11 +26,11 @@ finir(async () => {
   const dit = (el) => (el ? el.textContent.replace(/[\s\u00a0\u202f]+/g, ' ').trim() : null), tous = (s) => [...document.querySelectorAll(s)].map(dit), vu = {};
   const jusqua = async (vrai) => { for (let i = 0; i < 600 && !vrai(); i++) await souffle(); if (!vrai()) throw new Error(`jamais : ${vrai}\n${dit($('#sheet-body'))}`); };
   await jusqua(() => !$('#content').hidden && $('.finies'));
-  Object.assign(vu, { entrees: [!!$('#memoire'), dit($('#livrer')), dit($('.finies'))], carte: tous('#encours .chip[data-livrer]') });
+  Object.assign(vu, { entrees: [!!$('#memoire'), dit($('#maj')), dit($('.finies'))], carte: tous('#encours .chip[data-livrer]') });
   await clic('#memoire');
   await jusqua(() => $('.mem-notes b'));
   vu.memoire = tous('.mem-notes b');
-  await clic('#livrer');
+  await clic('#maj [data-livrer="ouvrir"]');
   await jusqua(() => $('.op'));
   vu.livraison = [dit($('#sheet-title')), !!$('#memoire-vue')];
   await clic('.finies');

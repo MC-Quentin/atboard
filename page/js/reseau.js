@@ -8,11 +8,11 @@ import { render } from './cartes.js';
 import { AP, asked, askedMin, D, poserAP, poserAsked, poserAskedMin, poserD } from './etat.js';
 import { closeSheet } from './fiche.js';
 import { loger } from './grille.js';
-import { renderLivraison } from './livraison.js';
 import { refreshTraitements } from './machine.js';
 import { enInstallation } from './outil.js';
 import { ACCES, APP, BRANCHE, cle, vers } from './reglages.js';
 import { tenirVeille } from './veille.js';
+import { renderVues } from './vues.js';
 
 let loading = false;
 let timer = null, guet = null, lues = 0; // timer : les données ; guet : l'aperçu qui se prépare ; lues : la dernière réponse entière
@@ -45,10 +45,9 @@ async function refreshData() {
     $('#state').innerHTML = '';
     $('#content').hidden = false;
     $('#new-task').hidden = false;
-    $('#reglages').hidden = !(D.moi && D.moi.proprietaire);
+    $('#reglages').hidden = $('#conso').hidden = !(D.moi && D.moi.proprietaire);
     loger();
     render();
-    renderLivraison();
     checkPending();
     suivreAdresse();
   } catch {
@@ -123,8 +122,9 @@ const versMain = (cls = '') => (APP ? `<a class="btn ${cls}" href="${esc(APP)}/_
 export function showState(status) {
   if (status === 401 || status === 403) closeSheet();
   $('#content').hidden = true;
-  $('#new-task').hidden = $('#reglages').hidden = true;
+  $('#new-task').hidden = true;
   loger();
+  renderVues();
   renderAgents();
   $('#avant').hidden = status === 401 || status === 403;
   const retry = `<button class="btn" data-act="recharger">Réessayer</button> ${versMain('sec')}`;

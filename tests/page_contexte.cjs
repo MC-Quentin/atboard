@@ -26,7 +26,7 @@ const repondre = (url, opts) => {
 };
 
 finir(async () => {
-  const { window, $, clic, ecrire, module } = await ouvrir(page, repondre), { openBranch } = await module('fiche'), { loadConv } = await module('conversation'), sorties = {};
+  const { window, $, clic, ecrire, retour, module } = await ouvrir(page, repondre), { openBranch } = await module('fiche'), { loadConv } = await module('conversation'), sorties = {};
   const nu = (x) => (x ? x.textContent.replace(/\s+/g, ' ').trim() : null), tous = (s) => [...window.document.querySelectorAll(s)].map(nu), fil = () => [...window.document.querySelectorAll('.conv > *')].filter((x) => !x.classList.contains('when')).map(nu);
   await ({
     fil: async () => {
@@ -50,7 +50,7 @@ finir(async () => {
       await clic('[data-contexte="transmis"]');
       await souffle(20);
       Object.assign(sorties, { titre: nu($('#sheet-title')), texte: $('.transmis').textContent, gras: !!$('.transmis b'), volets: tous('#transmis summary') });
-      await clic('[data-contexte="revenir"]');
+      await retour();
       await souffle(20);
       sorties.retour = [$('#c-msg').value, $('[data-choix="compte"]').value, nu($('.cout'))];
     },
@@ -59,7 +59,7 @@ finir(async () => {
       await souffle(20);
       const voir = async () => { await clic('[data-contexte="sait"]'); await souffle(20); return { titre: nu($('#sheet-title')), volets: tous('#transmis summary'), ouverts: tous('#transmis details[open] summary'), textes: [...window.document.querySelectorAll('.transmis')].map((x) => x.textContent), notes: tous('#transmis .note'), boutons: tous('#transmis .btn'), gras: !!$('.transmis b') }; };
       sorties.su = await voir();
-      await clic('#transmis [data-onglet="details"]');
+      await retour();
       await souffle(20);
       sorties.retour = !!$('[data-contexte="sait"]');
       Object.assign(su, { recu: null, regles: [] });

@@ -17,7 +17,7 @@ from tests.test_page_modules import PAGE, node
 class Ensemble(unittest.TestCase):
     def test_chacune_s_ouvre_sans_prendre_le_geste_d_une_autre(self):
         vu = node("page_ensemble.cjs", PAGE)
-        self.assertEqual(vu["entrees"], [True, "Livraison ton accord", "Tâches finies (1)"])
+        self.assertEqual(vu["entrees"], [True, "Livraison · ton accord", "Tâches finies (1)"])
         self.assertEqual(len(vu["carte"]), 1)  # la tâche de livraison dit la sienne sur sa carte
         self.assertEqual((vu["memoire"], vu["retour"]), (["Le moteur"], True))
         self.assertEqual((vu["livraison"], vu["finie"]), (["Livraison", False], ["Une livraison rangée", True]))

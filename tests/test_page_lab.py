@@ -18,7 +18,7 @@ class FenetreDuLab(unittest.TestCase):
         self.assertEqual(self.voir("eteint"), {"charge": [], "bouton": False})
 
     def test_un_autre_compte_n_en_voit_pas_le_bouton(self):
-        self.assertEqual(self.voir("lecteur"), {"charge": ["js/lab.js"], "apres": "reglages", "cache": True, "offre": None})  # styles/lab.css le cache avec les réglages
+        self.assertEqual(self.voir("lecteur"), {"charge": ["js/lab.js"], "apres": "conso", "cache": True, "offre": None})  # styles/lab.css le cache avec les réglages
 
     def test_sans_cible_elle_dit_quoi_faire(self):
         self.assertIn("déclare une cible", self.voir("vide")["dit"])

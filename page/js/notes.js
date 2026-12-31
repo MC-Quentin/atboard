@@ -1,6 +1,7 @@
 // Changer la mémoire du projet depuis la page : retoucher une note, trancher ce que proposent les tâches, garder leurs décisions, épingler ;
 // et d'où vient chaque passage (atboard/memoire/ ; les lire : memoire.js). Rien ne part sans que la différence ait été montrée, puis
 // confirmée. Si la branche a bougé entre-temps, rien ne part, on le dit, et la différence se refait.
+import { lienDe } from './adresse.js';
 import { CACHES, franc } from './attente.js';
 import { $, busy, esc, fail, num, toast } from './base.js';
 import { branchByName } from './branches.js';
@@ -8,8 +9,9 @@ import { lu } from './brouillons.js';
 import { D } from './etat.js';
 import { openBranch } from './fiche.js';
 import { md } from './markdown.js';
-import { I, P, TROP, aller, arriver, charger, commitHtml, dehors, encore, lire, nomDeTache, noteDe, montrerNote, ouvrirVue, pied, raison, refaire, relierPar, retour, tourner, versNote, vue } from './memoire.js';
+import { I, P, TROP, charger, commitHtml, dehors, encore, lire, nomDeTache, noteDe, montrerNote, ouvrirVue, pied, raison, refaire, relierPar, tourner, versNote, vue } from './memoire.js';
 import { attendre } from './parametres.js';
+import { aller, remplacer, retour } from './parcours.js';
 import { BRANCHE, TOUJOURS_PR, cle } from './reglages.js';
 import { post } from './reseau.js';
 import { drafts } from './saisie.js';
@@ -39,6 +41,7 @@ function garder(x, oublie) {
 // ── Écrire ────────────────────────────────────────────────────────────────────
 
 function ecrire() {
+  if (!E) return false; // posé ou abandonné : « Retour » passe par-dessus
   const neuve = !E.chemin, repris = !!commence(cleDe(E));
   ouvrirVue(`<div class="kicker">${neuve ? 'Nouvelle note' : esc(E.chemin)}</div><h3 id="sheet-title">${esc(neuve ? 'Décisions à garder' : noteDe(E.chemin).titre)}</h3>`,
     `${E.tache ? `<p class="note">Cette note ira dans le dépôt : tous ceux qui le lisent la liront.</p>` : ''}
@@ -47,6 +50,7 @@ function ecrire() {
     <textarea class="mem-ecrire" data-note="texte" aria-label="Texte de la note" spellcheck="true"></textarea>${repris ? `<div class="actions">${bouton('abandonner', 'Abandonner ce texte')}</div>` : ''}`);
   $('.mem-ecrire').value = E.texte;
   pied(bouton('voir', 'Voir la différence', {}, 'btn'));
+  return undefined;
 }
 
 document.addEventListener('input', (e) => {
@@ -119,8 +123,9 @@ function dessinerChange() {
 }
 
 function montrerChange() { // déjà comparé
+  if (!E) return false;
   ouvrirVue(`<div class="kicker">${C.geste === 'ajoute' ? 'Nouvelle note' : 'Ce qui changerait'}</div><h3 id="sheet-title">${esc(C.titre)}</h3>`, '');
-  dessinerChange();
+  return dessinerChange();
 }
 
 async function chercherChange(route, sorte, surtitre, chemin, plus = {}) { // demandé au service, puis montré
@@ -161,7 +166,7 @@ async function confirmer(btn) {
   if (x.sorte !== 'texte') return retour();
   garder(E, true);
   E = null;
-  return arriver(() => montrerNote(chemin));
+  return remplacer(() => montrerNote(chemin), lienDe('memoire', chemin));
 }
 
 async function refuser(btn) {
@@ -288,12 +293,10 @@ async function montrerOrigine(chemin) {
 
 const FAIT = { ajoute: 'ajoutée', change: 'changée', retire: 'retirée' };
 
-let saFiche; // rouvre la fiche de la tâche dont on lit les notes : « Retour » y ramène
-export async function notesDeTache(nom, fiche) { // au bas de la fiche d'une tâche finie ; rien à dire : rien ne s'ajoute
-  saFiche = fiche;
+export async function notesDeTache(nom) { // au bas de la fiche d'une tâche finie ; rien à dire : rien ne s'ajoute
   const r = await lire(`tache?nom=${encodeURIComponent(nom)}`), el = $('#mem-tache');
   if (!r.ok || !(r.body.notes || []).length || !el || el.dataset.nom !== nom) return;
-  el.innerHTML = `<h4>Mémoire<small>${plural(r.body.notes.length, 'note')}</small></h4><ul class="mem-avis">${r.body.notes.map((x) => `<li>${x.presente ? versNote(x.chemin, esc(x.titre), '', 'sienne') : esc(x.titre)}<small>${FAIT[x.geste]}</small></li>`).join('')}</ul>`;
+  el.innerHTML = `<h4>Mémoire<small>${plural(r.body.notes.length, 'note')}</small></h4><ul class="mem-avis">${r.body.notes.map((x) => `<li>${x.presente ? versNote(x.chemin, esc(x.titre)) : esc(x.titre)}<small>${FAIT[x.geste]}</small></li>`).join('')}</ul>`;
 }
 
 export const ECRITS = {
@@ -302,7 +305,6 @@ export const ECRITS = {
   comparer: (el) => { const { tache, chemin } = el.dataset; return aller(() => montrerProposition(tache, chemin)); },
   corriger: (el) => { const { chemin } = el.dataset; return aller(() => montrerCorrection(chemin)); },
   origine: (el) => { const { chemin } = el.dataset; return aller(() => montrerOrigine(chemin)); },
-  sienne: (el) => { const { chemin } = el.dataset; return aller(() => montrerNote(chemin), saFiche); },
   transmis: () => aller(montrerTransmis),
   confirmer, refuser, dire, garderQuandMeme, preparer, ecarter, epingler
 };

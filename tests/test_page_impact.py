@@ -114,7 +114,7 @@ class Vue(unittest.TestCase):
 
     def test_un_fichier_s_ouvre_dans_l_explorateur_et_le_retour(self):
         vu = self.voir("fichier")
-        self.assertEqual(vu["suite"], ["<img src=x>.py", "Ce que touche cette PR", "Un clic sur l'en-tête trie la colonne"])
+        self.assertEqual((vu["suite"], vu["premiere"]), (["<img src=x>.py", "Ce que touche cette PR"], True))  # ouverte depuis la carte : rien avant elle
         self.assertEqual((vu["demande"], vu["images"], vu["ouvert"]), ([vu["tete"], "api/<img src=x>.py"], 0, True))  # à la version de la PR ; le retour rend le détail comme on l'a laissé
 
 

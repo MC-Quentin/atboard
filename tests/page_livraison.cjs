@@ -58,17 +58,17 @@ finir(async () => {
   const cocher = async (cle, mis) => { const x = $(`[data-part="${cle}"]`); x.checked = mis; x.dispatchEvent(new window.Event('change', { bubbles: true })); await souffle(); };
   const pied = () => tous('#sheet-foot button');
   await souffle(20);
-  const vu = { entree: [dit($('#livrer')), $('#livrer').getAttribute('aria-label')] };
+  const vu = { entree: [dit($('#maj')), $('#maj .chip').getAttribute('aria-label')] };
   if (parcours === 'branches') {
     const { livraisonDite } = await module('livraison');
     return [tous('.line-item .m'), [{ type: 'dormante' }, { type: 'livraison' }, { type: 'livraison', livraison: { etat: null, prs: [1, 2, 3, 4, 5, 6], autres: 1 } }].map(livraisonDite)];
   }
   if (parcours === 'autre') {
-    const { D } = await module('etat'), { renderLivraison } = await module('livraison'), caches = [];
-    for (const change of [() => { D.moi.proprietaire = false; }, () => { D.moi.proprietaire = true; delete D.livraison; }]) { change(); renderLivraison(); caches.push($('#livrer').hidden); }
-    return caches;
+    const { D } = await module('etat'), { renderMiseAJour } = await module('miseajour'), offertes = [];
+    for (const change of [() => { D.moi.proprietaire = false; }, () => { D.moi.proprietaire = true; delete D.livraison; }]) { change(); renderMiseAJour(); offertes.push(!!$('#maj [data-livrer]')); }
+    return offertes;
   }
-  await clic('#livrer');
+  await clic('#maj [data-livrer="ouvrir"]');
   await souffle(20);
   if (parcours === 'inconnu') {
     Object.assign(vu, { alerte: dit($('.alerte')), cases: tous('.part input').length, pied: pied() });

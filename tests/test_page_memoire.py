@@ -116,7 +116,7 @@ class Vue(unittest.TestCase):
     def test_la_liste_ses_dossiers_et_ses_etats(self):
         vu = self.voir("liste")
         self.assertEqual(vu["dossiers"], ["docs3", "plans1"])
-        self.assertEqual(vu["onglets"], ["Notes", "À vérifier2", "Tâches1"])
+        self.assertEqual(vu["onglets"], ["Notes", "À vérifier2", "Propositions1"])
         self.assertEqual(vu["etats"], ["Toutes", "Actives2", "Terminées1", "Caduques0"])
         self.assertEqual(vu["terminees"], ["Le moteur <img src=x>"])
         self.assertEqual((vu["images"], vu["douteuses"]), (0, ["Le moteur <img src=x>", "Plan"]))
@@ -131,7 +131,7 @@ class Vue(unittest.TestCase):
     def test_une_note_ses_liens_et_le_retour(self):
         vu = self.voir("note")
         self.assertEqual(vu["titre"], "Le moteur <img src=x>")
-        self.assertEqual(vu["liens"], [["le carburant", "docs/carburant.md", "#"], ["la pompe", None, "https://github.com/exemple/depot/blob/" + "f" * 40 + "/outils/pompe.py"], ["un site", None, "https://example.org/x"]])
+        self.assertEqual(vu["liens"], [["le carburant", "docs/carburant.md", "#memoire=docs/carburant.md"], ["la pompe", None, "https://github.com/exemple/depot/blob/" + "f" * 40 + "/outils/pompe.py"], ["un site", None, "https://example.org/x"]])
         self.assertEqual(vu["absents"], ["absente"])
         self.assertIn("La PR #42 y est dite en brouillon ; GitHub la donne fusionnée", vu["doute"])
         self.assertEqual((vu["citee"], vu["histoire"], vu["images"], vu["scripts"]), (["Plan"], 1, 0, 0))
@@ -153,14 +153,14 @@ class Vue(unittest.TestCase):
         self.assertEqual((vu["depart"], vu["reprise"], vu["garde"]), ("\nDu kérosène.", "Reprendre ton texte", "Du méthane <img src=x>\u202e"))
         self.assertEqual((vu["lignes"], vu["images"], vu["avant"]), ("Du méthane <img src=x>U+202E", 0, ["comparer"]))  # ce qui ne se voit pas se dit ; rien n'est parti
         self.assertIn("Rien n'est encore écrit", vu["note"])
-        self.assertEqual(vu["pied"], ["Retour", "Poser sur main"])
+        self.assertEqual(vu["pied"], ["Poser sur main"])
         self.assertEqual(vu["envoye"], ["poser", {"commit": "f" * 40, "chemin": "docs/carburant.md", "texte": "Du méthane <img src=x>\u202e", "avant": "a" * 40}])
         self.assertEqual(vu["apres"], "Modifier")  # posé : le texte gardé ici s'en va
 
     def test_la_branche_a_bouge_la_difference_se_refait(self):
         vu = self.voir("bouge")
         self.assertEqual(vu["refus"], "Main a avancé depuis : rien n'est parti. Relis la différence avant de confirmer")
-        self.assertEqual((vu["envois"], vu["encore"]), (["preparer", "comparer", "poser", "comparer"], ["Retour", "Poser sur main"]))
+        self.assertEqual((vu["envois"], vu["encore"]), (["preparer", "comparer", "poser", "comparer"], ["Poser sur main"]))
         self.assertEqual((vu["tache"], vu["titre"]), ("tri", "Trier"))
 
     def test_les_decisions_d_une_tache_finie(self):
@@ -172,7 +172,7 @@ class Vue(unittest.TestCase):
 
     def test_accepter_ou_refuser(self):
         vu, b = self.voir("trancher"), "b" * 40
-        self.assertEqual((vu["pied"], vu["refusee"], vu["dire"]), (["Retour", "Refuser", "Accepter"], ["Retour", "Ne plus refuser", "Accepter"], True))
+        self.assertEqual((vu["pied"], vu["refusee"], vu["dire"]), (["Refuser", "Accepter"], ["Ne plus refuser", "Accepter"], True))
         self.assertEqual(vu["refuse"], ["refuser", {"tache": "export-csv", "chemin": "docs/carburant.md", "apres": b, "annuler": False}])
         self.assertEqual(vu["accepte"], ["accepter", {"commit": "f" * 40, "tache": "export-csv", "chemin": "docs/carburant.md", "apres": b}])
         self.assertIn("docs/carburant.md", vu["saisie"])
@@ -204,7 +204,7 @@ class Vue(unittest.TestCase):
         self.assertEqual(vu["envois"], [["docs", "outils/notes", "ailleurs"], None])
 
     def test_un_autre_compte_n_ouvre_rien(self):
-        self.assertEqual(self.voir("lecteur"), {"demandes": [], "ouverte": False})
+        self.assertEqual(self.voir("lecteur"), {"demandes": [], "porte": False, "dit": "Réservé au compte du propriétaire", "ouverte": False})
 
     def test_un_refus_se_lit(self):
         self.assertEqual(self.voir("panne")["erreur"], "La mémoire ne se lit pas : le dépôt ne se lit pas pour l'instantRéessayer")

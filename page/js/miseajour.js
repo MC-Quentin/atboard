@@ -1,12 +1,15 @@
 // « Mise à jour », dans le repère collé au-dessus de l'historique, à côté des versions de ce qu'on lit : main a au moins une PR de plus que
-// ce que le projet a livré ou publié. Un module du projet dit ses livraisons : la toucher ouvre leur fenêtre (livraison.js). Sinon, le
+// ce que le projet a livré ou publié. Un module du projet dit ses livraisons : la toucher ouvre leur fenêtre, dont c'est la seule entrée, là
+// même quand rien n'attend (livraison.js). Sinon, le
 // projet publie des versions : celle d'ici choisit le numéro et publie la suivante (atboard/versions/publication.py). Rien à voir avec les
 // versions de l'outil, qui sont dans les réglages (version.js).
 import { $, busy, esc, fail, num, toast } from './base.js';
 import { proprio } from './branches.js';
 import { D } from './etat.js';
 import { closeSheet, openSheet } from './fiche.js';
+import { livraisonHtml } from './livraison.js';
 import { attendre, refaire } from './parametres.js';
+import { aller } from './parcours.js';
 import { BRANCHE } from './reglages.js';
 import { post, schedule } from './reseau.js';
 import { cap, parseSubj, plural } from './textes.js';
@@ -31,7 +34,7 @@ function indication(nombre, prs, que, geste, [cls, dit, signe] = ['acc', '', '']
 function indicationHtml() {
   const l = D.livraison, p = aPublier();
   if (!proprio()) return '';
-  if (l) return l.attente ? indication(l.attente, l.prs, `qu'en production (${(l.production || []).join(', ')})`, 'data-livrer="ouvrir"') : '';
+  if (l) return livraisonHtml(l) || indication(l.attente, l.prs, `qu'en production${(l.production || []).length ? ` (${l.production.join(', ')})` : ''}`, 'data-livrer="ouvrir"');
   return p ? indication(p.nombre, p.branches, `que la ${p.derniere}`, 'data-maj="choisir"', TESTS[p.tests]) : '';
 }
 
@@ -54,14 +57,20 @@ function dessiner() {
   if (h !== dessiner.html) refaire(corps, dessiner.html = h);
 }
 
+function ouvrir() {
+  const p = aPublier();
+  if (!p) return false;
+  dessiner.html = '';
+  openSheet(`<div class="kicker">Dernière version : ${esc(p.derniere)}</div><h3 id="sheet-title">Mise à jour</h3>`, '<div id="montee"></div>');
+  return dessiner();
+}
+
 export async function majProjet(btn) {
   const p = aPublier();
   if (!p) return schedule(0);
   if (btn.dataset.maj === 'choisir') {
     niveau = 'classique';
-    dessiner.html = '';
-    openSheet(`<div class="kicker">Dernière version : ${esc(p.derniere)}</div><h3 id="sheet-title">Mise à jour</h3>`, '<div id="montee"></div>');
-    return dessiner();
+    return aller(ouvrir);
   }
   const r = await busy(btn, 'Publication', () => post('publier', { niveau, version: p.choix[niveau], commit: p.commit }).catch(() => null));
   schedule(0); // publiée ou refusée, ce que montre la page a changé

@@ -1,5 +1,6 @@
 // L'explorateur : les fichiers d'une branche, un dossier à la fois, ce qu'il y a autour d'un fichier, et les composants avec leurs liens
 // (atboard/impact/explorer.py). En lecture seule. Noms et contenus viennent du dépôt : tout passe par `esc`, `franc` ou `colorer`.
+import { lienDe } from './adresse.js';
 import { CACHES, franc } from './attente.js';
 import { $, esc, num, toast } from './base.js';
 import { branchByName, canWrite, proprio, suivies } from './branches.js';
@@ -9,8 +10,9 @@ import { D } from './etat.js';
 import { openBranch, openSheet } from './fiche.js';
 import { ICON } from './icones.js';
 import { SUPPOSE, VOISINS, ditDe, ensemble, sur, voisinage } from './liens.js';
-import { aller as allerMemoire, commitHtml, montrerNote } from './memoire.js';
+import { commitHtml, ouvrirMemoire } from './memoire.js';
 import { attendre } from './parametres.js';
+import { aller, garderPlace, refaire, remplacer } from './parcours.js';
 import { BRANCHE, PROJET } from './reglages.js';
 import { api } from './reseau.js';
 import { drafts, ecrireDans } from './saisie.js';
@@ -21,7 +23,7 @@ const PAUSE = 2000, FRAPPE = 250; // ms avant de redemander ce qui se prépare ;
 const LIGNES = 1500; // montrées d'un coup : au-delà, un téléphone peine
 const GARDES = 40; // réponses gardées, le temps de revenir sur ses pas
 let E = { branche: '', commit: '' }; // la version regardée : la branche demandée, et son commit dès que le service l'a dit
-let pile = [], tour = 0; // les vues, la dernière est à l'écran ; la dernière chose demandée
+let ouvert = null, dossier = null, tour = 0; // ce qui est à l'écran, un fichier ou un dossier ; la dernière chose demandée
 let demande = '', trouve = null, frappe = null; // la recherche
 const lus = new Map();
 
@@ -60,31 +62,16 @@ const illisible = (r) => `${vide(esc(r.erreur))}<div class="actions"><button cla
 function ouvrirVue(petit, titre, corps, gestes = '') {
   openSheet(`<div class="kicker">${petit}</div><h3 id="sheet-title">${titre}</h3>`, `<div id="explorer-vue">${corps}</div>`);
   $('.sheet').classList.add('large'); // la même hauteur d'une vue à l'autre
-  const retour = pile.length > 1 ? `<button class="btn sec"${geste('retour')}>${ICON.retour}Retour</button>` : '';
-  if (retour || gestes) $('#sheet-foot').innerHTML = `<div class="actions">${retour}${gestes}</div>`;
+  $('#sheet-foot').innerHTML = gestes && `<div class="actions">${gestes}</div>`;
 }
 const onglets = (cle, noms, choisi) => { $('#sheet-tabs').innerHTML = `<div class="seg" role="group" aria-label="Vues">${Object.entries(noms).map(([k, nom]) => `<button aria-pressed="${k === choisi}"${geste(cle, { vue: k })}>${nom}</button>`).join('')}</div>`; };
 
-function aller(montrer) { // « Retour » rend la vue d'avant là où elle en était
-  if (pile.length && vue()) pile.at(-1).haut = $('#sheet-body').scrollTop;
-  pile.push({ montrer });
-  return refaire();
+// Une étape du chemin (parcours.js) garde sa version : « Retour » rend la vue d'avant, à la branche et au commit d'alors.
+function voir(montrer, adresse, geste_ = aller) {
+  const version = E;
+  return geste_(() => { E = version; tour++; ouvert = dossier = null; return montrer(); }, lienDe('explorateur', adresse));
 }
-
-async function refaire(haut = 0) {
-  const n = ++tour;
-  await pile.at(-1).montrer();
-  if (n === tour && vue()) $('#sheet-body').scrollTop = haut;
-}
-
-function retour() {
-  pile.pop();
-  const avant = pile.at(-1);
-  if (!avant.dehors) return refaire(avant.haut);
-  tour++;
-  pile = [];
-  return avant.montrer();
-}
+const adresseDe = (chemin) => (E.branche || chemin ? `${E.branche}:${chemin}` : '');
 
 // ── Les fichiers ──────────────────────────────────────────────────────────────
 
@@ -126,13 +113,13 @@ async function montrerDossier(chemin) {
   onglets('accueil', VUES, 'fichiers');
   const d = await lire('dossier', { chemin });
   if (!d) return;
-  pile.at(-1).dossier = d;
+  dossier = d;
   dessinerListe();
   if (demande.trim() && (!trouve || trouve.erreur)) await chercher();
 }
 
 function dessinerListe() {
-  const ou = $('#ex-liste'), d = pile.length && pile.at(-1).dossier;
+  const ou = $('#ex-liste'), d = dossier;
   if (!ou || !d) return;
   ou.innerHTML = demande.trim() ? (!trouve ? attendre('Recherche') : trouve.erreur ? illisible(trouve) : trouvesHtml(trouve)) : d.erreur ? illisible(d) : dossierHtml(d);
 }
@@ -197,7 +184,8 @@ const VOLETS = {
   histoire: ['Commits', 'histoire', (x) => (x.commits.length ? `<ul class="mem-histoire">${x.commits.map((c) => commitHtml(c)).join('')}</ul>` : vide('Aucun commit'))]
 };
 
-async function montrerFichier(v) { // v : { chemin, volet, lignes, montrer }, gardé avec la vue
+async function montrerFichier(v) { // v : { chemin, volet, lignes, montrer }, gardé avec l'étape
+  ouvert = v;
   const nom = v.chemin.split('/').pop(), dossier = v.chemin.slice(0, -nom.length - 1);
   ouvrirVue(dossier ? franc(dossier) : 'Racine du dépôt', franc(nom), attendre('Lecture du fichier'), `<button class="btn sec"${geste('tache')}>Créer une tâche</button><button class="btn long"${geste('conversation')}>Ajouter à la conversation</button>`);
   const x = await lire('fichier', { chemin: v.chemin, montrer: v.montrer });
@@ -213,7 +201,7 @@ async function montrerFichier(v) { // v : { chemin, volet, lignes, montrer }, ga
   const github = D.depot && x.etat !== 'parti' ? `<a href="${esc(`${D.depot}/blob/${E.commit}/${v.chemin.split('/').map(encodeURIComponent).join('/')}`)}" target="_blank" rel="noopener">GitHub ${ICON.ext}</a>` : '';
   vue().innerHTML = `${r.erreur ? illisible(r) : html(r, v)}<div class="fullsha">${franc(v.chemin)}</div>${github ? `<p class="note ex-github">${github}</p>` : ''}`;
 }
-const fichier = (chemin, volet = '') => { const v = { chemin, volet, lignes: LIGNES, montrer: '' }; return aller(Object.assign(() => montrerFichier(v), { v })); };
+const fichier = (chemin, volet = '') => { const v = { chemin, volet, lignes: LIGNES, montrer: '' }; return voir(() => montrerFichier(v), adresseDe(chemin)); };
 
 // ── Les composants ────────────────────────────────────────────────────────────
 
@@ -248,7 +236,7 @@ async function montrerComposant(nom) {
   vue().innerHTML = `<div class="chips">${[x.paquet !== nom && x.paquet, x.langue, plural(num(x.fichiers), 'fichier')].filter(Boolean).map((c) => `<span class="chip">${esc(c)}</span>`).join('')}${x.touches ? `<span class="chip acc">${num(x.touches)} dans cette branche</span>` : ''}</div>
     ${voisinage({ nom: nom ? franc(nom.split('/').pop()) : 'Racine' }, par.map((l) => noeud(l, l.de)), siens.map((l) => noeud(l, l.vers)))}
     ${bloc('Utilisé par', par.length, par.length ? liste(par.map((l) => rang(l, l.de))) : vide('Aucun autre composant ne s\'en sert'))}${bloc('Utilise', siens.length, siens.length ? liste(siens.map((l) => rang(l, l.vers))) : vide('Aucun autre composant'))}${nonLus(r)}`;
-  $('#sheet-foot .actions').insertAdjacentHTML('beforeend', x.dossier || !nom ? `<button class="btn sec"${geste('dossier', { chemin: x.dossier })}>Ses fichiers</button>` : '');
+  if (x.dossier || !nom) $('#sheet-foot').innerHTML = `<div class="actions"><button class="btn sec"${geste('dossier', { chemin: x.dossier })}>Ses fichiers</button></div>`;
 }
 
 async function montrerEntre(de, vers) {
@@ -275,43 +263,47 @@ function choisirConversation(chemin) {
   const siennes = suivies().filter(canWrite); // les discussions aussi : elles lisent ce fichier
   if (siennes.some((b) => b.nom === E.branche)) return ajouter(E.branche, chemin);
   if (!siennes.length) return toast('Aucune conversation ouverte : crée une tâche');
-  return aller(() => ouvrirVue(franc(chemin), 'À quelle conversation ?', `<p class="note">Son nom s'ajoute à ce que tu écris. Rien ne part tout seul.</p>${liste(siennes.map((b) => `<button class="tou-ligne"${geste('confier', { nom: b.nom, chemin })}><b>${esc(titleOf(b))}</b><small>${esc(b.nom)}</small></button>`))}`));
+  return voir(() => ouvrirVue(franc(chemin), 'À quelle conversation ?', `<p class="note">Son nom s'ajoute à ce que tu écris. Rien ne part tout seul.</p>${liste(siennes.map((b) => `<button class="tou-ligne"${geste('confier', { nom: b.nom, chemin })}><b>${esc(titleOf(b))}</b><small>${esc(b.nom)}</small></button>`))}`));
 }
 
 // ── Les gestes ────────────────────────────────────────────────────────────────
 
-const ici = () => pile.at(-1).montrer.v;
-const garderPlace = () => refaire($('#sheet-body').scrollTop);
-
 function partir(branche, tete = '') {
   E = { branche: branche === BRANCHE ? '' : branche, commit: tete };
-  [pile, demande, trouve] = [[], '', null];
+  [demande, trouve] = ['', null];
   lus.clear();
 }
 
-// Depuis le détail d'une PR (impact.js) : ce fichier, à cette version ; « Retour » y ramène par `avant`.
-export function ouvrirFichier({ branche, tete, chemin, avant }) {
+const voirDossier = (chemin, comment) => voir(() => montrerDossier(chemin), adresseDe(chemin && `${chemin}/`), comment);
+const voirComposants = (comment) => voir(montrerComposants, `composants${E.branche && `@${E.branche}`}`, comment);
+const racine = (composants, comment) => (composants ? voirComposants(comment) : voirDossier('', comment));
+
+export function ouvrirExplorateur(adresse = '') { // « branche:fichier », « branche:dossier/», « composants », « composants@branche » ; vide : la racine
+  const [, tous, une] = /^(composants)(?:@([^]*))?$/.exec(adresse) || [], [, branche = '', chemin = ''] = /^([^:]*):([^]*)$/.exec(adresse) || [];
+  partir(une || branche);
+  return tous || !chemin ? racine(tous) : chemin.endsWith('/') ? voirDossier(chemin.slice(0, -1)) : fichier(chemin);
+}
+
+export function ouvrirFichier({ branche, tete, chemin }) { // depuis le détail d'une PR (impact.js) : ce fichier, à cette version
   partir(branche, tete);
-  pile = [{ montrer: avant, dehors: true }];
   return fichier(chemin);
 }
 
 const GESTES = {
-  ouvrir: ({ branche = '' }) => { if (!proprio()) return undefined; partir(branche); return aller(() => montrerDossier('')); },
-  accueil: ({ vue: quoi }) => { pile.pop(); return aller(quoi === 'composants' ? montrerComposants : () => montrerDossier('')); },
-  dossier: ({ chemin }) => { demande = ''; trouve = null; const ou = chemin.replace(/\/$/, ''); return aller(() => montrerDossier(ou)); },
+  ouvrir: ({ branche = '', vue: quoi }) => { if (!proprio()) return undefined; partir(branche); return racine(quoi === 'composants'); },
+  accueil: ({ vue: quoi }) => racine(quoi === 'composants', remplacer),
+  dossier: ({ chemin }) => { demande = ''; trouve = null; return voirDossier(chemin.replace(/\/$/, '')); },
   fichier: ({ chemin, volet }) => fichier(chemin, volet),
-  volet: ({ vue: quoi }) => { ici().volet = quoi; return refaire(); },
-  montrer: () => { ici().montrer = '1'; return refaire(); },
-  suite: () => { ici().lignes += LIGNES; return garderPlace(); },
-  composant: ({ nom }) => aller(() => montrerComposant(nom)),
-  entre: ({ de, vers }) => aller(() => montrerEntre(de, vers)),
-  note: ({ chemin }) => { const haut = $('#sheet-body').scrollTop; tour++; return allerMemoire(() => montrerNote(chemin), () => refaire(haut)); },
-  conversation: () => choisirConversation(ici().chemin),
+  volet: ({ vue: quoi }) => { ouvert.volet = quoi; return refaire(); },
+  montrer: () => { ouvert.montrer = '1'; return refaire(); },
+  suite: () => { ouvert.lignes += LIGNES; return garderPlace(); },
+  composant: ({ nom }) => voir(() => montrerComposant(nom), 'composants'),
+  entre: ({ de, vers }) => voir(() => montrerEntre(de, vers), 'composants'),
+  note: ({ chemin }) => ouvrirMemoire(chemin),
+  conversation: () => choisirConversation(ouvert.chemin),
   confier: ({ nom, chemin }) => ajouter(nom, chemin),
-  tache: () => { toast(ouvrirNeuf(sujet(ici().chemin), { chantier: chantierPour(E.branche) }) ? 'Écris ta demande, puis envoie. Ton autre texte est gardé dans Brouillons' : 'Écris ta demande, puis envoie'); },
-  refaire: () => refaire(),
-  retour
+  tache: () => { toast(ouvrirNeuf(sujet(ouvert.chemin), { chantier: chantierPour(E.branche) }) ? 'Écris ta demande, puis envoie. Ton autre texte est gardé dans Brouillons' : 'Écris ta demande, puis envoie'); },
+  refaire: () => refaire()
 };
 export const gererExplorateur = (el) => GESTES[el.dataset.explorer](el.dataset);
 
@@ -327,5 +319,5 @@ document.addEventListener('change', (e) => { // une autre branche : la même vue
   if (e.target.id !== 'ex-branche') return;
   const composants = !!$('#ex-ensemble');
   partir(e.target.value);
-  aller(composants ? montrerComposants : () => montrerDossier(''));
+  racine(composants, remplacer);
 });

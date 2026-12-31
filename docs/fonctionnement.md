@@ -180,9 +180,23 @@ le sien. Un dépôt dont `.claude` est un lien versionné vers le reste de la ma
 page à l'essai. Les comptes ajoutés dans la page (`comptes.json`) valent pour tous ses projets ; celui qui la quitte pour sa propre adresse
 en emporte une copie.
 
-### La page, une grille de widgets
+### La page, cinq vues et un chemin
 
-Tout ce que la page montre hors des fiches tient dans des widgets, rangés par `page/js/grille.js` et `page/styles/grille.css`.
+Tout ce que la page montre hors des fenêtres tient dans des widgets, et chaque widget est dans une vue, une seule : `accueil`, `travaux`, `projet`,
+`versions` ou `plus` (`page/js/vues.js`). Une vue sans rien à montrer n'a pas son onglet : un compte qui ne fait que lire n'a ni « Accueil » ni
+« Projet ».
+
+- **Une étape de l'historique du navigateur par vue et par fenêtre** (`page/js/parcours.js`). Une fenêtre s'ouvre par `aller(montrer, adresse)` :
+  `montrer` la dessine, et la redessine au retour, avec ce qui est vrai à ce moment-là. S'il rend `false`, il n'y a plus rien à montrer, et
+  l'étape se saute. Un autre volet de la même fenêtre passe par `remplacer`.
+- **La hauteur** se note en quittant une étape et se rend en y revenant : celle de la page, d'une liste qui défile dans sa case, et de la fenêtre.
+- **Les adresses** sont dans `FENETRES` (`page/js/adresse.js`). Une adresse ouvre et n'agit jamais ; hors `#ouvrir=`, au propriétaire seul. Un
+  fragment n'arrive à aucun serveur.
+- **La croix** ferme tout le chemin et rend la vue ; « Retour » ne remonte que d'une étape.
+
+### Les vues, des grilles de widgets
+
+Les widgets sont rangés par `page/js/grille.js` et `page/styles/grille.css`.
 
 | Écran | Largeur | Colonnes |
 | --- | --- | --- |
@@ -190,26 +204,26 @@ Tout ce que la page montre hors des fiches tient dans des widgets, rangés par `
 | tablette | de 640 à 1023 px | 8 |
 | ordinateur | 1024 px et plus | 12 |
 
-- Une taille est un nombre de colonnes : petit 1, moyen 2, grand 4, très grand 8, toute la largeur 12. La hauteur est celle du contenu, arrondie à un nombre
+- Une taille est un nombre de colonnes : grand 4, très grand 8, toute la largeur 12. La hauteur est celle du contenu, arrondie à un nombre
   entier de lignes ; sur un téléphone, elle reste celle du contenu.
-- Sur un ordinateur, deux listes défilent dans leur case, qui s'arrête au bas de l'écran : les tâches et l'historique. Elles se
-  placent sous tout le reste et commencent à la même hauteur (`placer`, `aligner`). Ailleurs, la page défile.
+- Sur un ordinateur, l'historique défile dans sa case, qui s'arrête au bas de l'écran et se place sous tout le reste (`placer`). Ailleurs, la
+  page défile.
 - L'arbre est dans l'historique, sur tous les écrans : une colonne (`#arbre`) devant la marge gauche des lignes, aux mêmes hauteurs,
   seule à glisser de côté. Sa largeur est celle du dessin, bornée par `cadrer` (`page/js/arbre.js`) : sur un ordinateur, un bloc de
   quatre colonnes, tant que la liste garde 320 px.
 - L'accueil, `accueil` (`page/js/accueil.js`), est le premier : cinq réponses, une ligne chacune, au propriétaire seul. Il ne juge rien : ses règles sont
-  celles des cartes (`page/js/branches.js`) et du service. Un rangement déjà gardé le reçoit en tête.
+  celles des cartes (`page/js/branches.js`) et du service.
 - La bande des visualisations est un seul widget, `bandeau` (`page/js/bandeau.js`, `page/styles/bandeau.css`) : ses tuiles défilent de côté, et la
   dernière case, « + », en ajoute. Elle prend toujours deux lignes de la grille. Ce qu'une tuile déroule s'ouvre sous sa rangée, sur
   toute la largeur, et pousse la suite vers le bas. Sans les données, elle ne montre que la machine.
 - Le rangement choisi reste dans le navigateur ; le service n'en sait rien. Une entrée qui n'existe plus est écartée à la lecture
-  (`planDe`). S'il date d'une version où l'arbre avait sa case, l'historique y prend ce que les tâches laissent de la largeur.
+  (`planDe`). Celui d'avant les vues, quand tout était sur une page, ne se lit plus.
 
 Ajouter un widget à l'outil :
 
 1. dans `page/index.html`, sa `<section class="widget" data-widget="…" aria-label="…">` avec un `<div class="corps">`, au rang
    qu'il prend d'origine (`plein` en plus, si sa case est une seule carte) ;
-2. dans `page/js/grille.js`, sa ligne dans `WIDGETS`, au même rang : son nom, ses tailles, celle d'origine sur chaque écran ;
+2. dans `page/js/grille.js`, sa ligne dans `WIDGETS`, au même rang : son nom, ses tailles, celle d'origine sur chaque écran, et sa vue ;
 3. ce qui écrit dans son `.corps`. Vide, sa case disparaît.
 
 Son contenu se règle sur la largeur de sa case (`@container widget (…)`), jamais sur celle de l'écran : le même widget est petit
@@ -224,7 +238,7 @@ La charge vient du service de la machine, qui note le processeur et la mémoire 
 
 ### La mémoire du projet
 
-La vue « Mémoire » lit les notes Markdown de la branche principale, telle que GitHub l'a (`atboard/memoire/`), et y pose ce que le propriétaire
+La fenêtre « Mémoire » lit les notes Markdown de la branche principale, telle que GitHub l'a (`atboard/memoire/`), et y pose ce que le propriétaire
 confirme.
 
 - **Tout vient de git, rien du disque.** Le service demande la liste des fichiers du commit, puis leur contenu par numéro d'objet. Un chemin reçu
@@ -589,8 +603,8 @@ Plusieurs installations d'une même machine la voient donc ensemble : elles s'in
 ## La mise à jour du projet
 
 « Mise à jour », dans le repère collé au-dessus de l'historique, compare `main` à ce que le projet a en service. S'il a un module qui dit ses `livraisons`,
-c'est le commit en production, et la suite est la fenêtre « Livraison » (`atboard/versions/livrer.py`). Sinon, c'est sa dernière étiquette
-`vX.Y.Z`, demandée à GitHub toutes les cinq minutes tant qu'une page est ouverte, si le compte de la machine peut pousser dans le dépôt.
+c'est le commit en production, et la suite est la fenêtre « Livraison » (`atboard/versions/livrer.py`) ; une livraison en route
+s'y dit à la place du compte. Sinon, c'est sa dernière étiquette `vX.Y.Z`, demandée à GitHub toutes les cinq minutes tant qu'une page est ouverte, si le compte de la machine peut pousser dans le dépôt.
 
 **« Publier »** (`atboard/versions/publication.py`) crée alors une « release » de GitHub par `gh`, avec le compte de la machine : l'étiquette,
 sur le commit de `main` que la page a montré, et les titres de ce qu'elle emporte, relus d'abord par `[pr] controle`. Tout est redemandé à

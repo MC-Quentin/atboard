@@ -7,6 +7,7 @@ import { render } from './cartes.js';
 import { AP, asked, D, poserAP, poserAskedMin } from './etat.js';
 import { closeSheet } from './fiche.js';
 import { ICON } from './icones.js';
+import { allerVue } from './parcours.js';
 import { APERCU, APP, BRANCHE, cle, STEPS } from './reglages.js';
 import { post, schedule } from './reseau.js';
 import { rel, short } from './textes.js';
@@ -30,10 +31,12 @@ function annoncer(texte, geste = '') { // reste jusqu'à ce qu'on y touche
   el.dataset.dit = el.innerHTML = html;
   el.hidden = !texte;
 }
-const montrer = () => $('[data-widget="apercu"]').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); // où que cet écran le range
+function montrer() { // il est dans « Accueil », où que cet écran l'y range
+  allerVue('accueil');
+  $('[data-widget="apercu"]').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
 export function montrerApercu() {
   oublierVoir();
-  closeSheet();
   montrer();
 }
 
