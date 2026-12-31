@@ -43,7 +43,9 @@ def _ouvertes():
     for d in vues:
         reg = fiches.reg_read(d["nom"])
         tache = cartes.de_base(d["nom"], d["chemin"], reg, procs, resume)
-        out.append({"nom": f"discussion/{d['nom']}", "discussion": True, "genre": "discussion", "date": (tache["conversation"] or {}).get("dernier") or tache["cree"], "tache": tache})
+        conv = tache["conversation"] or {}
+        out.append({"nom": f"discussion/{d['nom']}", "discussion": True, "genre": "discussion", "compte": conv.get("compte") or tache["compte"],
+                    "date": conv.get("dernier") or tache["cree"], "tache": tache})  # fmt: skip
     return sorted(out, key=lambda x: -(x["date"] or 0))
 
 

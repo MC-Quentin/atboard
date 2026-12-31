@@ -52,7 +52,9 @@ réglages de sécurité de ton compte ChatGPT.
 - le message est la consigne (de 10 à 12 000 caractères) ; tu peux y joindre des fichiers ;
 - le modèle et l'effort de réflexion se choisissent sous le message ; sans choix, ceux du compte, ou ceux que
   son programme prend de lui-même ;
-- trois départs rapides ajoutent une phrase à la consigne : « Plan d'abord », « Enquête », « Retouches ».
+- trois départs rapides ajoutent une phrase à la consigne : « Plan d'abord », « Enquête », « Retouches » ;
+- devant eux, « Discuter » ouvre [une discussion](#discuter-sans-créer-de-branche) au lieu d'une tâche, et une liste choisit son
+  [chantier](#mener-un-objectif-plus-grand-quune-tâche), si elle en a un.
 
 Si ce que tu écris ressemble à une tâche ou à une PR déjà ouverte, la fiche propose de lui écrire plutôt. Une fiche
 commencée est gardée en brouillon sur la machine : tu la retrouves depuis un autre appareil.
@@ -63,7 +65,7 @@ commencée est gardée en brouillon sur la machine : tu la retrouves depuis un a
 atboard tache "Corrige le tri de la liste des clients" --titre "Tri de la liste des clients"
 ```
 
-Les options : `--titre`, `--description`, `--nom`, `--compte`, `--modele`, `--effort`, et `--joindre <fichier>`, qui se
+Les options : `--titre`, `--description`, `--nom`, `--chantier`, `--compte`, `--modele`, `--effort`, et `--joindre <fichier>`, qui se
 répète.
 
 ### Préparer une tâche depuis un lien
@@ -306,6 +308,55 @@ atboard noter --test npm test                          # lance le test, et note 
 ```
 
 Une fiche vide ne gêne rien : la passation donne alors l'état de Git et les échanges.
+
+## Mener un objectif plus grand qu'une tâche
+
+Un **chantier** réunit des tâches qui vont au même but. C'est un nom, une fiche (la même que celle d'une tâche) et la liste de ses tâches, en
+cours et finies, avec leurs PR. Rien d'autre : ni étapes, ni dates, ni pourcentage. Une tâche sans chantier reste le cas normal, et la page
+ne montre rien des chantiers tant que tu n'en as pas.
+
+- **Le choisir** : dans la liste sous la saisie d'une nouvelle tâche, ou plus tard, dans « Détails », « Chantier ». « Nouveau chantier… » en
+  nomme un ; depuis la saisie, il n'est créé qu'à l'envoi.
+- **Sa fiche** : touche-le, sous les tâches en cours. Tu y écris l'objectif, ce qui est décidé, ce qu'il ne faut pas toucher. Chaque tâche la
+  reçoit avec sa première consigne, et de nouveau quand un autre agent prend la suite, avec le nom des autres tâches du chantier. Une
+  conversation déjà ouverte n'apprend pas un changement d'elle-même : écris-lui, ou l'agent lance `atboard chantier`.
+- **Ce qu'une tâche finie laisse** : ses décisions et ce qui reste à vérifier se proposent dans le chantier. « Garder » en ajoute un à la
+  fiche ; rien n'y monte tout seul.
+- **Le ranger** : il ne se propose plus et passe dans « Chantiers rangés » ; « Ressortir » le ramène. Ranger un chantier qui n'a ni tâche ni
+  rien dans sa fiche le retire pour de bon.
+
+```bash
+atboard tache "Écris la page de recherche" --chantier "Refonte de la recherche"
+atboard chantier                                       # dans une tâche : son chantier ; ailleurs, la liste
+atboard chantier "Refonte de la recherche" --tache tri-de-la-liste
+atboard chantier --tache tri-de-la-liste --sortir
+```
+
+## Discuter sans créer de branche
+
+Pour réfléchir, comprendre le code, préparer une tâche : « Tâche », puis « Discuter ». L'agent lit la branche principale telle qu'elle est sur
+la machine et te répond ; il n'a ni branche, ni worktree, et ne peut rien écrire. Tu lui écris, l'interromps, le mets en veille et changes d'agent
+comme pour une tâche. Les discussions ouvertes sont sous les tâches en cours. En ligne de commande : `atboard discuter "<question>"`.
+
+**La lecture seule tient au programme, pas à la consigne.** La page dit ce qu'elle vaut pour le compte choisi :
+
+| Agent | Ce qui l'empêche d'écrire | Vérifié |
+| --- | --- | --- |
+| Claude Code | seuls ses outils de lecture existent, sans commande ni connecteur | oui, conversation reprise comprise |
+| Codex | son bac à sable en lecture seule, sans connecteur | oui, conversation reprise comprise |
+| Vibe | seuls ses deux outils de lecture sont donnés | non : d'après sa documentation |
+| Antigravity | seule la lecture d'un fichier est permise | non : d'après sa documentation |
+| un agent déclaré | rien que l'outil connaisse | il ne peut pas ouvrir de discussion |
+
+Lire, c'est tout lire : l'agent voit ce que voit le compte qui fait tourner Atboard, comme dans une tâche.
+
+**« Transformer en tâche »**, sous un message ou pour toute la discussion : la saisie d'une nouvelle tâche s'ouvre remplie, avec la consigne, ce que
+la fiche de la discussion a retenu et son chantier. Relis, retire ce qui ne sert pas, puis envoie : rien ne part avant. Une longue discussion
+est coupée, tes dernières demandes gardées d'abord ; « Écris la consigne », avant, demande à l'agent un texte complet. Les fichiers joints ne
+suivent pas.
+
+**« Archiver »** la ferme. Ses échanges et sa fiche se relisent dans « Tâches finies », d'où elle peut encore devenir une tâche. Une
+discussion où rien ne s'est dit depuis quatorze jours s'archive au ménage de la nuit.
 
 ## Avec un autre agent que Claude Code
 

@@ -318,13 +318,14 @@ Un agent d'un autre compte ne lit pas la conversation du précédent : la sienne
 (`atboard/contexte/passation.py`), et que la page montre mot pour mot avant l'envoi. Dans l'ordre :
 
 1. la tâche, sa branche, sa PR, et les règles de l'outil ;
-2. `<notes>` : les notes que le propriétaire a épinglées dans « Mémoire », telles qu'elles sont sur la branche principale : 4 000 caractères au plus
+2. `<chantier>`, si elle en a un : la fiche de son chantier, 4 000 caractères au plus, et le nom de douze autres de ses tâches ;
+3. `<notes>` : les notes que le propriétaire a épinglées dans « Mémoire », telles qu'elles sont sur la branche principale : 4 000 caractères au plus
    par note, 8 000 en tout. Ce qui ne tient pas est coupé, avec le chemin où lire la suite ;
-3. `<fiche>` : sa fiche de contexte, 6 000 caractères au plus ; les décisions et les contraintes cèdent leur place en dernier ;
-4. `<git>` : les commits de la branche, ce qui n'est pas poussé, ce qui n'est pas commité ;
-5. `<echanges>` : la consigne de départ, les réponses du propriétaire aux questions à choix, les douze derniers échanges.
+4. `<fiche>` : sa fiche de contexte, 6 000 caractères au plus ; les décisions et les contraintes cèdent leur place en dernier ;
+5. `<git>` : les commits de la branche, ce qui n'est pas poussé, ce qui n'est pas commité (rien pour une discussion) ;
+6. `<echanges>` : la consigne de départ, les réponses du propriétaire aux questions à choix, les douze derniers échanges.
 
-Un agent qui commence une tâche reçoit aussi `<notes>`, après sa consigne. Une conversation qui continue ne les reçoit pas de nouveau, ni une
+Un agent qui commence une tâche reçoit aussi `<chantier>` et `<notes>`, après sa consigne. Une conversation qui continue ne les reçoit pas de nouveau, ni une
 session ouverte depuis l'app Claude.
 
 Un bloc vide n'y est pas. La fiche ne coûte que les phrases qu'un agent y note : rien n'est résumé par un autre modèle.
@@ -332,6 +333,20 @@ Un bloc vide n'y est pas. La fiche ne coûte que les phrases qu'un agent y note 
 Ce qui s'est dit se copie, à mesure, des journaux de tous les comptes vers `contextes/<tâche>/echanges.jsonl` : quand un autre agent prend la
 suite, quand la page remonte plus haut, quand le worktree s'en va, et chaque nuit. Claude Code efface ses propres journaux après quelque
 temps ; la copie, elle, n'a que les bornes dites plus bas. Un nom de tâche déjà pris par une copie n'est pas redonné.
+
+### Une discussion, en lecture seule
+
+`atboard discuter`, ou « Discuter » dans la page, ouvre une session d'agent sans branche ni worktree. Elle a un dossier vide,
+`.claude/discussions/<nom>/`, dans la copie principale du projet : c'est lui qui la distingue. Toute session qui s'y lance, la première comme une
+reprise ou un changement d'agent, reçoit les options de lecture seule de son programme (`atboard/moteurs/lecture.py`) :
+
+- **Claude Code** : `--tools Read,Grep,Glob,AskUserQuestion`, `--disallowedTools "mcp__*"`, `--strict-mcp-config`. Aucun outil n'écrit ni ne lance
+  de commande ; il n'y a donc rien à autoriser par erreur ;
+- **Codex** : `--sandbox read-only`, et ses connecteurs retirés, car ils tournent hors de ce bac à sable ;
+- **Vibe** : `--enabled-tools read_file` et `grep` ; **Antigravity** : la seule permission `read_file(*)`. D'après leur documentation ;
+- **un agent déclaré** : refusé avant de commencer.
+
+Son nom, son compte, sa copie et sa fiche sont ceux d'une tâche, au même endroit. L'archiver ferme sa session, marque sa fiche et retire le dossier vide.
 
 ### nginx
 
@@ -391,6 +406,7 @@ Presque tout est dans le dossier d'état, `/var/lib/atboard-taches/` :
 | `livraisons.json` | le registre des livraisons : pour chacune, ses composants, version, commit réellement livré, dates, accord, contrôles, résultat, retour en arrière ; les 300 dernières, les autres dans `livraisons-anciennes.jsonl` |
 | `jointes/<tâche>/` | les fichiers joints aux messages |
 | `contextes/<tâche>/` (0700) | gardés après le worktree : sa fiche de contexte (`fiche.json`), la copie de ses échanges (`echanges.jsonl`), où en est cette copie (`lus.json`) ; fichiers en 0600. 2 Mo d'échanges par tâche, 200 Mo en tout : la première demande et les plus récents restent, puis les plus vieilles tâches finies perdent les leurs |
+| `contextes/.chantiers/<id>/fiche.json` (0700) | un chantier : son nom, ses tâches, et sa fiche, sous la même forme que celle d'une tâche |
 | `captures/<tâche>/` | les images d'une tâche, si un module du projet en prend |
 | `relecture/` | les relectures de chaque PR, leurs demandes, les points écartés, les relecteurs en pause |
 | `suivi.json` | où en était chaque PR au dernier tour du suivi |

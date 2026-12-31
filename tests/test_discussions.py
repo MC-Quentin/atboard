@@ -229,6 +229,7 @@ class Routes(AvecDiscussion, test_page.AvecService):
         modules.appeler("donnees", donnees)
         (d,) = donnees["discussions"]["ouvertes"]
         self.assertEqual((d["nom"], d["discussion"], d["tache"]["nom"], d["tache"]["titre"], d["tache"]["session"]), ("discussion/d", True, "d", "Le bon index", False))
+        self.assertTrue(d["compte"] and d["compte"] == d["tache"]["compte"])  # la marque de l'agent, sur sa fiche
         self.assertEqual(set(donnees["discussions"]["lecture"]["gem"]), {"tenue", "dit"})
         self.assertEqual(self.ask("GET", "contexte/fiche/d")[1]["constats"], [])
 

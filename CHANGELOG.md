@@ -5,6 +5,14 @@ l'étiquette `vX.Y.Z` que pose la publication d'une version ; le fichier `VERSIO
 
 ## À venir
 
+- **Mener un objectif plus grand qu'une tâche.** Un chantier a un nom, une fiche et ses tâches, en cours et finies, avec leurs PR ; ni étapes, ni
+  dates. Il se choisit au lancement ou après, dans « Détails ». Chaque tâche reçoit sa fiche, dans une taille bornée, au départ et quand un autre
+  agent prend la suite. Ce qu'une tâche finie a décidé ou laissé à vérifier y monte si tu le gardes. Sans chantier, rien ne change.
+- **Discuter sans créer de branche.** « Discuter », dans la saisie d'une nouvelle tâche, ou `atboard discuter` : l'agent lit la branche principale et
+  ne peut rien écrire. C'est son programme qui l'en empêche, pas la consigne ; la page dit si c'est vérifié (Claude Code, Codex) ou seulement
+  promis par sa documentation (Vibe, Antigravity). Un agent déclaré ne peut pas discuter. Une discussion finie s'archive, et se relit.
+- **« Transformer en tâche »**, depuis un message ou toute la discussion : la saisie s'ouvre remplie, consigne, fiche et chantier. Rien ne part
+  avant ton envoi.
 - **La page s'ouvre sur ce qui t'attend.** L'accueil répond à cinq questions : ta décision, ce qui est en cours, ce que tu peux essayer, ce qui est
   prêt à livrer, ce qui tourne en production ; toucher une ligne mène au geste. Les comptes et la machine sont juste dessous, et une tâche finie
   ne traîne plus dans « En cours ». Un rangement déjà choisi le reçoit en tête, et se change comme avant.
