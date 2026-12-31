@@ -297,6 +297,15 @@ def archiver_les_reponses():
         print(f"questions à archiver : {exc}", file=sys.stderr)
 
 
+def preparer_un_apercu():
+    """Celui d'une PR que son agent a finie, si la machine est calme (taches/apercus_seuls.py) ; après `ce_qui_attend`, dont il lit le relevé."""
+    try:
+        if dit := commun.sh(sys.executable, ATBOARD, "apercu-seul", *([] if annonces.ESSAI else ["--oui"])):
+            print(dit)
+    except Exception as exc:  # noqa: BLE001  la suite du tour n'en dépend pas
+        print(f"aperçu à préparer d'avance : {exc}", file=sys.stderr)
+
+
 def main():
     if "--bilan" in sys.argv:  # il ne fait que lire : le tour en cours ne le retient pas
         if annonces.ESSAI or api.pret("taches"):  # il ne sert qu'à Discord : sans salon, on ne demande rien à GitHub
@@ -324,6 +333,7 @@ def main():
     mettre_en_veille()
     archiver_les_reponses()
     faire_relire(prs)
+    preparer_un_apercu()
     relever_les_minutes()  # en dernier : GitHub peut y prendre son temps
 
 

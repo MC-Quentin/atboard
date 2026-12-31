@@ -5,6 +5,9 @@ l'étiquette `vX.Y.Z` que pose la publication d'une version ; le fichier `VERSIO
 
 ## À venir
 
+- **Une version à essayer est prête sans attendre.** L'aperçu d'une PR se prépare de lui-même quand son agent a fini, si la machine est calme, une fois par
+  version et seulement pour ce qui se voit. Il cède toujours sa place à celui que tu demandes. « Réglages », « Projets » l'éteint. Un module dont les
+  aperçus passent par un service payant ou compté le déclare par `limite`, et rien ne part alors sans toi.
 - **Chaque tâche dit son parcours**, déduit de ce que l'agent produit : question ou analyse, petit changement, développement. Sa carte montre l'étape en
   cours, la suivante, et ce qui est attendu de toi. Rien à choisir au départ.
 - **Une question répondue s'archive seule**, deux jours après le dernier message ; ce délai se règle dans la page. Ses échanges et ses fichiers joints

@@ -359,7 +359,7 @@ def lire(ligne):
 
 Une exception de cette fonction n'arrête pas l'agent : elle est dite au journal, et la ligne se lit comme sans module.
 
-### Plusieurs aperçus : `modules.apercus(preparer, ranger)`
+### Plusieurs aperçus : `modules.apercus(preparer, ranger, limite="")`
 
 Déclare la capacité `"apercu"` et dit, par leur chemin `"module:fonction"`, comment servir **un** commit. L'outil tient le
 reste : la commande `atboard apercu`, la liste et sa fermeture dans la page, une adresse par commit, le nombre maximal
@@ -369,6 +369,10 @@ reste : la commande `atboard apercu`, la liste et sa fermeture dans la page, une
   travail dans son unité et **rend la main tout de suite**. `adresse` vaut `"a.b.c"` : le serveur écoute sur `127.a.b.c`,
   au port `ouverts.port()`.
 - `ranger(sha)`, facultative, est appelée après que cet aperçu s'est éteint.
+- `limite`, facultative : pourquoi un aperçu ne doit jamais se préparer sans qu'on le demande, en quelques mots
+  (`limite="chaque version consomme une construction chez l'hébergeur"`). **Dis-la si ta préparation passe par un service payant ou compté.**
+  Sans elle, l'outil tient l'aperçu pour local et gratuit : il prépare d'avance celui d'une PR finie (`[apercu] seul`). Il ne peut pas le deviner.
+  Avec un seul aperçu : `modules.declarer("apercu", limite="…")`.
 
 Le module se sert de `atboard.apercu.ouverts` :
 
@@ -399,7 +403,7 @@ L'état que rend `/__versions/etat` (et `apercu`, dans les données de la page) 
       "etat": "pret", "etape": "demarrage", "sha": "<40 caractères>", "libelle": "#12 · tri", "branche": "tache/tri", "pr": 12,
       "adresse": "83.201.7", "servi": true, "message": null,
       "debut": "2026-01-05T09:00:00+00:00", "pret": "2026-01-05T09:01:10+00:00", "maj": "2026-01-05T09:01:10+00:00", "regarde": 1767603670.0,
-      "habituel": null
+      "habituel": null, "seul": false
     }
   ],
   "construits": ["<40 caractères>"],

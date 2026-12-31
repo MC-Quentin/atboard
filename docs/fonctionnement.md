@@ -63,7 +63,7 @@ tournent en root.
 | Minuteur | Rythme | Ce qu'il lance |
 | --- | --- | --- |
 | `atboard-sync-main.timer` | 2 min | `atboard sync-main` : l'arbre principal du projet suit `origin/main` |
-| `atboard-suivi-pr.timer` | 3 min | le suivi des PR : leurs événements, une relecture demandée, les fermetures, la mise en veille, le rangement d'une livraison réussie |
+| `atboard-suivi-pr.timer` | 3 min | le suivi des PR : leurs événements, une relecture demandée, les fermetures, la mise en veille, l'archivage d'une question répondue, le rangement d'une livraison réussie, un aperçu préparé d'avance |
 | `atboard-jetons.timer` | 2 min | `atboard jetons` : ce que chaque compte et chaque tâche ont consommé ; puis les seuils de dépense d'une tâche, et le quota des comptes au travail |
 | `atboard-menage.timer` | 04:30, ou `[horaires] menage` | `atboard menage --oui` : retire les worktrees devenus inutiles |
 
@@ -136,6 +136,11 @@ où elle en est. `atboard apercu` seul les liste, `atboard apercu stop <version>
 - **Le conseil** (« regarde l'aperçu ») porte sur le commit exact : ouvrir une version voisine, ou une plus ancienne de la même branche, ne
   l'éteint pas. Un aperçu ouvert par un agent non plus : seule compte l'ouverture par le propriétaire, depuis la page. Rien ne l'exige.
 - **Ouvrir et fermer depuis la page** restent au propriétaire, sauf `[acces] role` réglé autrement.
+- **D'avance.** À chaque tour, le suivi des PR peut en préparer un, et un seul (`atboard apercu-seul --oui`, `atboard/taches/apercus_seuls.py`) : celui
+  d'une PR que son agent a finie et qui change ce qui se voit, si la machine est calme, sans traitement lourd ni autre préparation, et s'il
+  reste une place. Chaque version n'y a droit qu'une fois, retenue dans `apercus-seuls.json` : échouée, fermée ou évincée, elle ne revient pas
+  seule. Il cède sa place à toute demande, tant que personne ne l'a demandé ni ouvert, et s'éteint quand sa PR avance ou se termine. La page ne
+  prévient pas : le bouton « Voir » dit « prête ». `[apercu] seul` l'éteint ; le module d'un service payant ou compté l'interdit par `limite`.
 
 ### Plusieurs projets
 
@@ -485,6 +490,7 @@ Presque tout est dans le dossier d'état, `/var/lib/atboard-taches/` :
 | `charge.json` | le processeur et la mémoire de la machine sur 24 heures, un point toutes les cinq minutes |
 | `sessions.json` | les sessions ouvertes sur la page : l'empreinte de leur jeton, leur fin (celles d'un essai restent à côté de ses réglages) |
 | `apercus-durees.json` | ce qu'ont mis les dernières préparations d'aperçu, celles qui construisent à part |
+| `apercus-seuls.json` | les versions dont l'aperçu a déjà été préparé d'avance |
 | `apercus-ouverts.json`, `rendu-declare.json` | les commits dont le propriétaire a ouvert l'aperçu ; ce qu'un agent a déclaré « ne se voit pas » |
 | `installation*.json` | où en est l'installation que décrit le dépôt du projet (`[outil]`) |
 | `logs/<nom>.preparation.log` | le journal de la préparation d'un worktree |

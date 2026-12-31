@@ -42,7 +42,7 @@ export async function montrerAjustes(el) {
     <p class="note">Une question à laquelle l'agent a répondu quitte « En cours », puis s'archive seule après ce délai. Rien ne se perd : elle se relit dans « Tâches finies », où un message la rouvre.</p>
     <div data-ajustes="taches"></div></section>${APERCU ? `
     <section class="bloc"><h4>Aperçus de ${esc(PROJET)}</h4>
-    <p class="note">Oui : quand un agent a fini une PR qui change ce qui se voit, son aperçu se prépare seul, une fois par version, si la machine est calme. Il cède sa place à ceux que tu demandes.</p>
+    <p class="note">Oui : quand un agent a fini une PR qui change ce qui se voit, son aperçu se prépare seul, une fois par version, si la machine est calme. Il cède sa place à ceux que tu demandes. Celui que ton projet dit payant ou limité ne part jamais seul.</p>
     <div data-ajustes="apercu"></div></section>` : ''}
     <section class="bloc"><h4>Lab de ${esc(PROJET)}</h4>
     <p class="note">Il mesure ce que consomme une page ou un programme du projet. Un appareil dit prêt enchaîne les mesures sans rien redemander, le temps choisi ici.</p>

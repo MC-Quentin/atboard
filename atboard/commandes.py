@@ -65,6 +65,8 @@
                                   blanc sans --oui) ; un message les rouvre
   atboard archiver [--oui]        (minuteur) archive les questions répondues depuis `[taches] menage` jours, si rien ne s'y perd (à
                                   blanc sans --oui) ; un message les rouvre
+  atboard apercu-seul [--oui]     (minuteur) prépare d'avance l'aperçu d'une PR que son agent a finie, si la machine est calme (à blanc
+                                  sans --oui)
   atboard pr-attendre [N° de PR]  (agents) attend la CI de la PR, puis la résume avec la dernière relecture
   atboard valider <N° de PR> [<commit>]
                                   (le propriétaire) passe en prête la PR en brouillon qu'il a essayée, à ce commit exact ;
@@ -160,6 +162,7 @@ COMMANDES = {
     "terminer": "taches.terminer:cmd_terminer",
     "rouvrir": "taches.rouvrir:cmd_rouvrir",
     "archiver": "taches.repondues:cmd_archiver",
+    "apercu-seul": "taches.apercus_seuls:cmd_apercu_seul",
     "rejoindre": "taches.rejoindre:cmd_rejoindre",
     "veille": "taches.veille:cmd_veille",
     "apercu": "apercu.commande:cmd_apercu",

@@ -69,9 +69,10 @@ export async function voir(sha) {
   if (isPreviewed(sha)) return ouvrirApercu(apercuDe(sha).sha);
   closeSheet();
   devant = true;
-  if ((apercuDe(sha) || {}).etat === 'preparation') { attendre(sha); return montrer(); } // déjà en route : la même, sans rien reprendre
+  const route = apercuDe(sha) || {};
+  if (route.etat === 'preparation' && !route.seul) { attendre(sha); return montrer(); } // déjà en route : la même, sans rien reprendre
   if (partent.has(sha)) return;
-  partent.add(sha);
+  partent.add(sha); // en route d'avance : le dire au service, elle ne cède plus sa place
   const r = await post('voir', { cible: sha }).catch(() => null);
   partent.delete(sha);
   if (!r || !r.ok) return toast(refus(r));
@@ -127,7 +128,7 @@ const refaireHtml = (x, cls) => `<button class="btn sm ${cls}" data-refaire="${e
 function ligneHtml(x) {
   const b = x.branche && branchByName(x.branche), lib = nomDe(x), prete = x.etat === 'pret';
   const [bars, dit, tard] = x.etat === 'preparation' ? avancement(x) : ['', '', ''], ici = D && D.moi && x.adresse && D.moi.vue === 'apercu.' + x.adresse;
-  const quoi = dit || [prete ? x.sha.slice(0, 7) : 'Échec', prete && x.pret ? rel(Date.parse(x.pret) / 1000) : '', prete && b && b.type === 'active' && !b.perimee && !x.sha.startsWith(b.tete) ? 'version précédente' : '', ici ? 'ouvert ici' : ''].filter(Boolean).join(' · ');
+  const quoi = dit || [prete ? x.sha.slice(0, 7) : 'Échec', prete && x.pret ? rel(Date.parse(x.pret) / 1000) : '', prete && b && b.type === 'active' && !b.perimee && !x.sha.startsWith(b.tete) ? 'version précédente' : '', prete && x.seul ? "préparé d'avance" : '', ici ? 'ouvert ici' : ''].filter(Boolean).join(' · ');
   const ouvrir = prete || x.etat === 'echec' && x.servi ? `<button class="btn sm ${prete ? '' : 'sec'}" data-ouvrir="${esc(x.sha)}">${ICON.eye}Ouvrir</button>` : '';
   return `<div class="ouvert ${esc(x.etat)}"><div class="grow"><div class="n">${esc(lib)}</div><div class="m">${esc(quoi)}</div>${bars ? `<div class="steps">${bars}</div>` : ''}</div>
     ${ouvrir}${x.etat === 'echec' ? `<button class="btn sec sm" data-voir="${esc(x.sha)}">Réessayer</button>` : ''}<button class="btn sec sm more" data-fermer="${esc(x.sha)}" aria-label="Fermer l'aperçu ${esc(lib)}">${CROIX}</button>

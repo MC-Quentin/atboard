@@ -34,6 +34,7 @@ LISTE = {
     "seuils.alerte": Ajuste("SEUIL_ALERTE", "Alerte", 0, 10_000, "$", eteint=True, propose=50),
     "seuils.arret": Ajuste("SEUIL_ARRET", "Arrêt", 0, 10_000, "$", eteint=True, propose=100, pas_sous="seuils.alerte"),
     "pr.validation": Ajuste("VALIDATION", "Essayer et valider avant la CI"),
+    "apercu.seul": Ajuste("APERCU_SEUL", "Préparer d'avance l'aperçu d'une PR"),
     "tests.delai": Ajuste("TESTS_DELAI", "Durée au plus", 1, 360, "min"),
     "minutes.alerte": Ajuste("MINUTES_ALERTE", "Prévenir à", 0, 100, "%", eteint=True, propose=80),
     "minutes.incluses": Ajuste("MINUTES_INCLUSES", "Forfait, si GitHub ne le dit pas", 1, 1_000_000, "min"),

@@ -393,6 +393,8 @@ APERCU_DUREES = STATE + "/apercus-durees.json"  # ce qu'ont mis les dernières p
 APERCU_ACTIF = _lu("chemins", "apercu_actif", f"/run/{PREFIXE}-apercu-actif")
 # Combien d'aperçus s'ouvrent à la fois, quand le module du projet en sert plusieurs (apercu/ouverts.py).
 APERCU_MAX = _lu("apercu", "max", 3)
+# L'aperçu d'une PR que l'agent a finie se prépare sans qu'on le demande, machine calme (taches/apercus_seuls.py).
+APERCU_SEUL = _lu("apercu", "seul", True)
 # Chaque préparation sert à SON adresse locale, 127.a.b.c, que retient le cookie du navigateur (`apercu.a.b.c`,
 # nginx) : un aperçu remplacé devient « éteint », jamais un autre commit sous le même choix.
 ADRESSE_RE = re.compile(r"^\d{1,3}\.\d{1,3}\.\d{1,3}$")

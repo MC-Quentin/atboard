@@ -95,6 +95,17 @@ finir(async () => {
       await pause(100);
       return { carte, demandes, envois: envois.map((x) => x[0]), avis: avis(), retenu: retenu() };
     },
+    davance: async () => { // préparée sans qu'il la demande : aucun avis, rien ne s'ouvre. « Voir » dit au service qu'il l'attend, et elle ne cède plus sa place
+      const seul = { seul: true, adresse: '1.2.3', servi: true };
+      const montrer = async (x) => { apercu = { apercus: [x], construits: [], max: 3 }; await toucher('#refresh'); await pause(15); };
+      await montrer(prepare({ ...seul, servi: false }));
+      const avant = [avis(), retenu(), envois.length];
+      await montrer({ etat: 'pret', sha: tete, libelle: 'Tri', branche: B, ...seul });
+      const prete = [avis(), dit('#apercu .m'), dit(voir), envois.length];
+      await montrer(prepare({ ...seul, servi: false }));
+      await toucher(voir);
+      return { avant, prete, envois: envois.map((x) => x[0]), retenu: !!retenu() };
+    },
     prevenir: async () => { // il fait autre chose : la page ne lui est pas prise, un avis le dit et reste
       await toucher(voir);
       await ouverte(A, 'conversation');
