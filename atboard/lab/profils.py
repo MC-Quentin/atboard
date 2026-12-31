@@ -112,7 +112,9 @@ def effacer(ident):
 
 
 def _identifiants():
-    return sorted((nom[:-5] for nom in os.listdir(dossier()) if nom.endswith(".json") and releves.ID_RE.match(nom[:-5])), reverse=True)
+    """Le plus récent en tête. Un identifiant finit au hasard : dans la même seconde, l'heure du fichier départage."""
+    vus = [e for e in os.scandir(dossier()) if e.name.endswith(".json") and releves.ID_RE.match(e.name[:-5])]
+    return [e.name[:-5] for e in sorted(vus, key=lambda e: (e.name[:15], e.stat().st_mtime_ns), reverse=True)]
 
 
 def lire(ident):
@@ -140,7 +142,7 @@ def trouver(dit, contre=None):
     if dit == "dernier":
         idents = idents[:1]
     elif dit == "precedent":
-        idents = [next((p["id"] for p in liste() if contre and p["id"] < contre["id"] and p["cle"] == releves.cle(contre)), "")]
+        idents = [next((p["id"] for p in liste() if contre and p["id"] in idents[idents.index(contre["id"]) + 1:] and p["cle"] == releves.cle(contre)), "")]
     else:
         idents = [x for x in idents if dit and x.startswith(dit)]
     if len(idents) != 1 or not (p := lire(idents[0])):

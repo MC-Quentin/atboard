@@ -35,7 +35,7 @@ class Refaire(unittest.TestCase):
         dit = refaire()
         self.assertEqual([(p.id, p.declare) for p in dit["pistes"]], [("fil", False), ("gpu", True), ("memoire-app", True)])
         raisons = {titre: raison for _, titre, raison in dit["absents"]}
-        self.assertEqual(set(raisons), {"Fil principal, fonction par fonction", "Workers", "Mémoire, vue du navigateur"})
+        self.assertEqual(set(raisons), {"Fil principal, fonction par fonction", "Workers", "Mémoire, vue du navigateur", "Ce que le projet déclare"})
         self.assertIn("Document-Policy", raisons["Fil principal, fonction par fonction"])
         [(a, duree, images)] = dit["pistes"][0].passages
         self.assertEqual((a.propre, a.somme(), duree, images), ([3_000_000, 2_000_000, 5_000_000], duree, 10_000_000, 600))  # le reste est « non attribué »

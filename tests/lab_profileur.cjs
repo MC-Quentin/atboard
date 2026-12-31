@@ -2,13 +2,17 @@
 // node --experimental-vm-modules tests/lab_profileur.cjs   (lancé par tests/test_profils_page.py). Écrit ce que la page aurait envoyé.
 const assert = require('node:assert/strict');
 const path = require('node:path');
+const fs = require('node:fs');
+const vm = require('node:vm');
 const {Worker} = require('node:worker_threads');
 const {MISSION, dormir, jouer, lance, onglet} = require('./lab_onglet.cjs');
 const PROFILEUR = path.join(__dirname, '../atboard/lab/profileur.js'), CAS_CONNUS = require('./profils.json');
 const PROFIL = {...MISSION, profil: true, scenario: 'usage', sans_gestes: false, protocole: {chauffe: 0, duree: 0.4, passages: 2}};
 const occuper = ms => { const fin = performance.now() + ms; while (performance.now() < fin); };
 const somme = a => a.propre.reduce((x, y) => x + y, 0);
-let envoye = null;
+let envoye = null, tour = Promise.resolve();
+// L'un après l'autre : un worker ne note que pour un passage à la fois, et ici tous les onglets sont de la même origine.
+const chacunSonTour = cas => () => { const suivant = tour.then(cas); tour = suivant.catch(() => {}); return suivant; };
 
 // {« a/b »: [propre, appels]} d'un arbre, ou de l'arbre à plat d'un envoi.
 function chemins(a, nommer) {
@@ -71,13 +75,15 @@ const CAS = {
     await o.jusque('releve');
     assert.equal(o.recus('profil').length, 0);
   },
-  async 'une app qui nomme : son fil, son worker, sa carte graphique, sa mémoire'() {
+  'une app qui nomme : son fil, son worker, sa carte graphique, sa mémoire': chacunSonTour(async () => {
     const worker = new Worker(`
       const {performance} = require('node:perf_hooks');
       globalThis.name = 'calcul';
       require(${JSON.stringify(path.join(__dirname, '../atboard/lab/ouvrier.js'))});
       const occuper = ms => { const fin = performance.now() + ms; while (performance.now() < fin); };
-      setInterval(() => atboardLab.suivre('trier', () => occuper(4), 'calcul'), 15);`, {eval: true});
+      setInterval(() => atboardLab.suivre('trier', () => occuper(4), 'calcul'), 15);
+      require('node:worker_threads').parentPort.postMessage('pret');`, {eval: true});
+    await new Promise(f => { worker.once('message', f); });
     try {
       const o = await lance({mission: PROFIL});
       o.lab.memoire('textures/ciel', 4_000_000, 'rendu');
@@ -116,8 +122,37 @@ const CAS = {
         assert.ok(p.cout >= 0 && p.cout < 20 && p.images > 0 && p.perdues > 0 && p.muets === 0);
       }
     } finally { await worker.terminate(); }
-  },
-  async 'une app qui note sans fin est coupée, pas la page'() {
+  }),
+  'l’exemple du dépôt : une page, son worker, son attente': chacunSonTour(async () => {
+    const ici = path.join(__dirname, '../exemples/module_lab/page'), ouverts = [];
+    const o = await lance({mission: {...PROFIL, protocole: {chauffe: 0.3, duree: 0.6, passages: 2}}}); // la chauffe laisse au worker le temps d'arriver
+    Object.assign(o.contexte, {
+      Float32Array, Float64Array,
+      Worker: class { // celui du navigateur, sur celui de Node
+        constructor(fichier, {name}) {
+          this.vrai = new Worker(`const {parentPort} = require('node:worker_threads'), vm = require('node:vm'), fs = require('node:fs');
+            Object.assign(globalThis, {name: ${JSON.stringify(name)}, postMessage: m => parentPort.postMessage(m), importScripts: () => require(${JSON.stringify(path.join(__dirname, '../atboard/lab/ouvrier.js'))})});
+            vm.runInThisContext(fs.readFileSync(${JSON.stringify(path.join(ici, fichier))}, 'utf8'));
+            parentPort.on('message', data => globalThis.onmessage({data}));`, {eval: true});
+          ouverts.push(this.vrai);
+          this.vrai.on('message', data => this.onmessage({data}));
+        }
+        postMessage(x) { this.vrai.postMessage(x); }
+      },
+    });
+    o.contexte.document.getElementById = () => ({getContext: () => ({clearRect() {}, fillRect() {}})});
+    try {
+      vm.runInContext(fs.readFileSync(path.join(ici, 'billes.js'), 'utf8'), o.contexte);
+      const r = await o.jusque('profil', 20_000), p = r.passages[1];
+      const fil = recu(p, 'fil'), calcul = recu(p, 'worker:calcul');
+      for (const nom of ['image', 'image/physique', 'image/physique/avancer', 'image/physique/cogner', 'image/dessiner']) assert.ok(fil[nom][1] > 0, nom);
+      assert.ok(fil['image/physique/cogner'][0] > fil['image/physique/avancer'][0]); // toutes les paires, contre une fois chacune
+      assert.ok(calcul.trier[1] > 0 && calcul['trier/fusionner'][1] > 0, JSON.stringify(calcul));
+      assert.ok(recu(p, 'attente')['le tri du worker'][0] > 0);
+      assert.deepEqual(recu(p, 'memoire-app'), {billes: [14_400, 0]});
+    } finally { for (const w of ouverts) w.terminate(); }
+  }),
+  'une app qui note sans fin est coupée, pas la page': chacunSonTour(async () => {
     const o = await lance({mission: {...PROFIL, protocole: {chauffe: 0, duree: 0.6, passages: 1}}});
     await o.jusque('etape');
     while (!o.lab.profil) await dormir(2);
@@ -126,7 +161,7 @@ const CAS = {
     assert.ok(p.perdues > 0);
     assert.ok(JSON.stringify(p).length < 900_000);
     assert.ok(p.noms.length <= 1500);
-  },
+  }),
 };
 
 jouer(CAS).then(() => { console.log(JSON.stringify(envoye)); process.exit(0); });

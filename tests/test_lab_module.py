@@ -37,6 +37,9 @@ serveur.serve_forever()
 MESURER = ("import json; from atboard.lab import cibles, comparer, programme; "
            "r = programme.mesurer(*cibles.choisir('atelier', 'rafale'), {'chauffe': 0, 'duree': 0.5, 'passages': 2}); "
            "print(json.dumps([r, comparer.synthese(r)]))")  # fmt: skip
+PROFILER = ("import json; from atboard.lab import cibles, classer, profiler, programme; "
+            "p = programme.mesurer(*cibles.choisir('atelier', 'rafale'), {'chauffe': 0, 'duree': 0.5, 'passages': 2}, faire=profiler.faire); "
+            "print(json.dumps([p['absents'], {x['id']: classer.postes(p, x) for x in p['pistes']}]))")  # fmt: skip
 
 
 class ModuleLab(unittest.TestCase):
@@ -73,6 +76,14 @@ class ModuleLab(unittest.TestCase):
         self.assertGreater(releve["mesures"]["processeur"]["valeur"], 0)
         self.assertEqual(releve["mesures"]["processus"]["valeur"], 1)
         self.assertEqual([x["mesure"] for x in synthese["va"]], ["memoire"])  # le budget du module
+
+    def test_ou_part_son_temps_sans_rien_installer(self):
+        """Avec ou sans `perf` sur la machine qui teste : le processeur et la mémoire par programme sont toujours là."""
+        absents, pistes = self.lancer("-c", PROFILER)
+        self.assertEqual(pistes["programmes"][0]["nom"], "python3")
+        self.assertGreater(pistes["programmes"][0]["propre"], 0)
+        self.assertGreater(pistes["memoire"][0]["propre"], 1 << 20)
+        self.assertTrue(len(pistes) > 2 or any("perf" in x["raison"] for x in absents), absents)
 
 
 if __name__ == "__main__":

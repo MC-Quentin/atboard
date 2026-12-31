@@ -63,7 +63,7 @@ scripts :
 <script src="/__vue/lab/sonde.js" defer></script>
 ```
 
-Ensuite, dans la page d'Atboard, touche « Plus », « Lab », choisis l'app et un scénario, « Lancer », puis « Ouvrir l'app ». L'app
+Ensuite, dans la page d'Atboard, touche « Plus », « Lab », choisis l'app et un scénario, « Mesurer », puis « Ouvrir l'app ». L'app
 montre un petit bandeau ; « Commencer » lance la mesure, « Arrêter » (ou la touche Échap) la coupe à tout moment.
 
 - La sonde ne fait rien sans mesure demandée : une seule question au service quand la page s'ouvre ou redevient visible, aucun
@@ -124,7 +124,7 @@ commit remplacé par un plus récent, d'un aperçu qui n'a pas pu se préparer. 
 
 ### Un programme de la machine
 
-« Lancer » dans la page, ou `atboard lab mesurer <cible>`. Une seule mesure à la fois sur la machine. Si elle est déjà chargée au
+« Mesurer » dans la page, ou `atboard lab mesurer <cible>`. Une seule mesure à la fois sur la machine. Si elle est déjà chargée au
 départ, le relevé le dit : ses chiffres valent moins.
 
 Une commande est relancée jusqu'à la fin du passage, qui rend la médiane de ses exécutions : lancée trois fois de suite, une commande
@@ -142,6 +142,7 @@ atboard lab liste [--cible C]
 atboard lab voir <relevé>
 atboard lab reference <relevé>             celui auquel comparer les suivants (même cible, même scénario, même appareil)
 atboard lab arreter
+atboard lab profil <cible> …                où part le temps : voir plus bas
 ```
 
 `--json` sur chacune. Les codes de sortie :
@@ -204,6 +205,124 @@ Ces repères se lisent d'ordinaire sur trois quarts des visites réelles ; ici, 
 
 Un budget l'emporte sur un repère. Il s'écrit `"<mesure>"`, `"<cible>.<mesure>"` ou `"<cible>.<scénario>.<mesure>"` : le plus précis
 gagne. C'est un maximum, ou un minimum pour ce qui est mieux quand c'est haut (la cadence).
+
+## Où part le temps
+
+Un relevé dit **combien** ; un **profil** dit **où** : le classement des plus gros postes, puis leur graphe en flammes. « Plus », « Lab », une cible,
+un scénario, « Où part le temps ». Fini, le profil s'ouvre seul ; les 40 derniers sont gardés.
+
+- **Le classement** : dix postes, puis les autres. Par temps propre (ce qu'un poste prend lui-même), temps total (avec ce qu'il appelle), nombre
+  d'appels ou coût par image ; regroupé par famille (ce que ton projet nomme), fichier, module (son dossier) ou bibliothèque ; avec une recherche.
+- **Le graphe** : la racine en haut, ce qu'elle appelle dessous, chaque bloc large comme son temps total. Un toucher agrandit un bloc et dit tout de
+  lui ; ceux d'où il vient restent au-dessus. Les flèches du clavier y vont aussi. Les postes trop fins pour le doigt sont réunis en un bloc hachuré.
+- **« Non attribué »** est toujours montré : le temps écoulé que rien ne nomme. Le temps propre de tous les postes, le repos et le non attribué font
+  cent pour cent, à la microseconde près.
+- **Une piste est un seul fil** : le fil principal, un worker, une carte graphique, une mémoire. Deux fils qui travaillent en même temps ne
+  s'additionnent pas. Passé douze fils, les autres se réunissent en une piste, qui dit que sa somme n'est pas du temps écoulé.
+- **Ce que l'appareil ne donne pas est « absent »**, avec la raison, jamais zéro. **Ce que l'app déclare** (sa carte graphique, sa mémoire, ses pistes à
+  elle) est montré comme déclaré, pas comme mesuré.
+- **Comparer** : choisis un autre profil sous « Comparer avec ». Le classement dit ce qui a grossi et maigri, le graphe le montre en couleur. Les
+  règles sont celles de « Comparer » : même cible, scénario, durée, appareil. Les valeurs sont en part du temps écoulé ; un écart compte s'il dépasse
+  le bruit des passages, un cinquième de pour cent du temps et un dixième de ce que le poste prenait (pour la mémoire : 1 Mio et un vingtième).
+  Pour des échantillons, il doit dépasser aussi deux fois la racine de leur nombre, le hasard du comptage.
+
+**Un profil ralentit ce qu'il regarde.** Il dit combien (`cout`), et ses chiffres ne servent pas de mesure de vitesse : pour cela, `mesurer`. Il ne
+se range donc pas avec les relevés, et une version de l'outil qui ne connaît pas les profils ne les voit pas.
+
+### Dans un navigateur
+
+| Piste | Source | Chrome, Edge | Firefox | Safari, iPhone |
+| --- | --- | --- | --- | --- |
+| Fil principal | ce que l'app nomme : `atboardLab` | oui | oui | oui |
+| Fil principal | `performance.measure` | 28 | 38 | 11 |
+| Fil principal, fonction par fonction | JS Self-Profiling, une pile toutes les 10 ms | 94, avec son en-tête | non | non |
+| Workers | ce qu'ils nomment, avec `/__vue/lab/ouvrier.js` | oui | oui | oui |
+| Carte graphique | ce que l'app chronomètre et envoie | selon l'app | selon l'app | selon l'app |
+| Mémoire, vue du navigateur | `measureUserAgentSpecificMemory`, sinon `performance.memory` | oui | non | non |
+| Mémoire, déclarée par l'app | `atboardLab.memoire` | oui | oui | oui |
+
+- **Nommer** ce qui prend du temps marche partout, iPhone compris : c'est ce que ton app a de mieux à faire ([modules.md](modules.md), « Nommer ce qui
+  prend du temps »). Sans rien nommer, il ne reste que les piles, et seulement dans Chrome et Edge.
+- **Les piles** demandent que l'app réponde avec l'en-tête `Document-Policy: js-profiling`, en développement. Les scripts d'un autre site n'y
+  paraissent pas ([MDN](https://developer.mozilla.org/en-US/docs/Web/API/JS_Self-Profiling_API), [la proposition](https://wicg.github.io/js-self-profiling/)).
+- **La carte graphique** : en WebGL, une page la chronomètre par `EXT_disjoint_timer_query`, dans Chrome et Firefox, là où l'appareil le permet ;
+  Safari n'a pas cette extension. Le résultat arrive quelques images plus tard : envoie-le alors.
+- **La mémoire** a deux arbres, jamais additionnés : ce que voit le navigateur, et ce que déclare l'app. `performance.memory` compte aussi ce que le
+  JavaScript retient ailleurs, la mémoire de WebAssembly par exemple ; `measureUserAgentSpecificMemory`, plus fine, demande une page isolée
+  (`crossOriginIsolated`).
+- **Une app ouverte dans deux onglets** : les workers de l'autre onglet répondent aussi. Ferme-le.
+
+D'après MDN et ses tables de compatibilité, lues en décembre 2026.
+
+### Sur la machine
+
+Rien ne s'installe : le Lab se sert de ce qui est là.
+
+| Cible | Avec | Ce que ça donne |
+| --- | --- | --- |
+| une commande qui lance Node | `--cpu-prof` ([Node](https://nodejs.org/api/cli.html#--cpu-prof)), par `NODE_OPTIONS` : un `npm run` y passe aussi | une piste par processus ou worker, fonction par fonction |
+| une autre commande | `perf record -e cpu-clock -F 99 -g` | une piste par fil, fonction par fonction |
+| un service, un conteneur, des processus | `perf`, sur leurs processus, sans les redémarrer | de même, le temps hors du processeur « au repos » |
+| les mêmes, sans `perf` | `/proc` | le processeur par programme et par fil, la mémoire par programme |
+
+- **`perf` absent** : le profil le dit. Le paquet s'appelle `linux-perf` (Debian) ou `linux-tools` (Ubuntu) ; l'installer est ton choix, pas celui
+  de l'outil. Sinon, enregistre ailleurs et importe.
+- **`perf` refuse** : `kernel.perf_event_paranoid` borne ce qu'un compte ordinaire peut regarder, et certaines distributions le ferment
+  tout à fait ([documentation du noyau](https://docs.kernel.org/admin-guide/perf-security.html)).
+- **Des noms « (inconnue) »** : le programme est compilé sans ses symboles, ou sans pointeur de cadre (`-fno-omit-frame-pointer`).
+- **Le coût** : pour une commande, le temps qu'elle prend en plus, comparé à une exécution sans rien ; pour un service, ce que prend `perf` à côté.
+  Une commande se joue donc deux fois avant le premier passage.
+
+### Un profil enregistré ailleurs
+
+« Importer un profil enregistré ailleurs », dans la fenêtre du Lab (24 Mo au plus), ou `atboard lab profil importer <fichier>`. Compressé (gzip) ou non :
+
+| Fichier | D'où il vient |
+| --- | --- |
+| `.cpuprofile` | Node, ou l'onglet Performances ([`Profiler.Profile`](https://chromedevtools.github.io/devtools-protocol/tot/Profiler/#type-Profile)) |
+| trace de Chrome, `.json` ou `.json.gz` | l'onglet Performances, « Save profile » ; sans échantillon de JavaScript, ses intervalles |
+| profil de Firefox | enregistré depuis [profiler.firefox.com](https://profiler.firefox.com), pas le fichier brut ; [formats](https://github.com/firefox-devtools/profiler/blob/main/docs-developer/CHANGELOG-formats.md) jusqu'à 79, sauf le binaire `.jslb` |
+| sortie de `perf script` | `perf record -e cpu-clock -g …`, puis `perf script -F comm,pid,tid,time,period,event,ip,sym,dso` |
+| piles repliées, `a;b;c 12` | [FlameGraph](https://github.com/brendangregg/FlameGraph), et la plupart des profileurs d'autres langages |
+
+Un import se compare à un autre import du même outil, sans verdict : il n'a qu'un passage, donc pas de bruit connu.
+
+### Au terminal
+
+```text
+atboard lab profil <cible> [--scenario S] [--duree s] [--passages N] [--etiquette T] [--attendre s] [--main] [--comparer]
+atboard lab profil voir [profil]                  « dernier » si on ne dit rien
+atboard lab profil comparer [avant] [après]       « precedent » et « dernier » si on ne dit rien
+atboard lab profil importer <fichier> [--cible C] [--etiquette T]
+atboard lab profil liste
+atboard lab profil effacer <profil>
+```
+
+Le classement vient en tête, `--json` compris (`classement`). Pour lire : `--piste`, `--tri propre|total|appels|image`, `--par nom|famille|fichier|module|bibliotheque`,
+`--chercher`, `--nombre`, et `--arbre` pour les appels. Les codes de sortie sont ceux de `lab`. `--comparer` : pour une page, de main à la tâche, sur
+le même appareil ; pour un programme, depuis son profil d'avant.
+
+### Le fichier d'un profil
+
+Dans `lab/profils/`, un fichier JSON par profil. `v` est le numéro du format.
+
+```json
+{
+  "v": 1, "id": "20260105-090000-3fa9", "t": 1767603600, "origine": "mesure",
+  "cible": "app", "genre": "page", "scenario": "usage", "protocole": {"chauffe": 5, "duree": 15, "passages": 2},
+  "noms": [["image", "", "", 0, ""], ["physique", "moteur", "src/moteur.js", 12, ""]],
+  "pistes": [{"id": "fil", "titre": "Fil principal", "ressource": "processeur", "source": "…", "unite": "µs", "declare": false, "pas": 0, "cumule": false,
+              "durees": [15000000, 15000000], "images": [900, 899], "reunis": 0,
+              "parents": [-1, 0, 1], "noms": [-1, 0, 1], "propre": [[9000000, 2000000, 4000000], [9100000, 1900000, 4000000]], "appels": [0, 1799, 1799]}],
+  "absents": [{"ressource": "carte_graphique", "titre": "Carte graphique", "raison": "…"}],
+  "cout": {"valeur": 0.2, "unite": "% du fil principal, pour noter les noms"}, "avertissements": []
+}
+```
+
+- `noms` : le nom, la famille, le fichier, la ligne, la bibliothèque. Les pistes y renvoient par leur rang.
+- Un arbre tient en colonnes : `parents` (un parent vient avant ses enfants ; le nœud 0 est la racine), `noms`, `propre` (une colonne par passage, en
+  microsecondes entières, ou en octets), `appels` (tous passages réunis). Le temps propre de la racine est le « non attribué ». Le total se calcule.
+- Il est borné : 20 000 nœuds par piste, 6 000 noms, 120 niveaux. Le reste se réunit en « (petits postes) », sans perdre une microseconde.
 
 ## D'où vient chaque chiffre
 
@@ -307,10 +426,14 @@ références. `v` est le numéro du format : un lecteur qui ne le connaît pas n
 
 ## Ce qui protège
 
-La page mesurée et le code mesuré ne sont pas de confiance.
+La page mesurée et le code mesuré ne sont pas de confiance. Un fichier importé non plus.
 
 - **Un relevé reçu est refait clé par clé** : des mesures connues, des nombres dans leurs bornes, des raisons prises dans une liste.
   Aucun texte de la page, aucune adresse avec ses paramètres, aucun compte, aucune position n'y entre. Le reste est écarté.
+- **Un profil, reçu ou importé, est refait de même** : des nombres entiers dans leurs bornes, et des noms nettoyés. Un nom perd ses adresses, ses
+  paramètres, ses comptes et ses longs numéros ; un fichier perd son hôte et son dossier personnel. Ils se montrent comme du texte, jamais comme du HTML.
+- **Un import de la page se lit dans un programme à part**, à la mémoire et au temps bornés : 24 Mo reçus, 64 Mo décompressés, 90 secondes. Rien de ce
+  qu'il contient ne s'exécute, et le fichier d'origine n'est pas gardé.
 - **La page ne lance jamais une commande** : elle nomme une cible déclarée dans les réglages ou par un module du projet, et rien
   d'autre.
 - **Une mesure, un jeton** : tiré au hasard, donné à l'appareil qui commence, valable le temps de la mesure et pour un seul relevé.

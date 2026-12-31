@@ -20,6 +20,7 @@ CE_QUI_MANQUE = (  # (piste, ressource, titre, pourquoi elle manque d'ordinaire)
     ("gpu", CARTE, "Carte graphique", "aucun navigateur ne dit son usage à une page : l'app peut la chronométrer et envoyer ses intervalles (docs/modules.md)"),
     ("memoire", MEMOIRE, "Mémoire, vue du navigateur", "seuls Chrome et Edge la donnent"),
     ("memoire-app", MEMOIRE, "Mémoire, déclarée par l'app", "l'app n'en déclare aucun poste : `atboardLab.memoire` (docs/modules.md)"),
+    ("projet:", PROJET, "Ce que le projet déclare", "l'app n'a envoyé aucune piste à elle : le réseau, le disque, une attente (docs/modules.md)"),
 )  # fmt: skip
 ABSENCES = {("piles", "navigateur"): "ce navigateur ne sait pas échantillonner les piles : Chrome et Edge seulement",
             ("piles", "en_tete"): "l'app ne l'autorise pas : il lui faut répondre avec l'en-tête `Document-Policy: js-profiling` (docs/lab.md)"}  # fmt: skip
@@ -109,7 +110,7 @@ def refaire(envoi, protocole):
             pistes.append(Piste(passages=faits, **quoi))
     if not pistes:
         raise ValueError("rien à montrer : l'app n'a rien nommé, et ce navigateur ne donne pas les piles (docs/modules.md, « Nommer ce qui prend du temps »)")
-    rang = [*(x[0] for x in CE_QUI_MANQUE), "projet:"]
+    rang = [x[0] for x in CE_QUI_MANQUE]
     pistes.sort(key=lambda x: (next(k for k, debut in enumerate(rang) if x.id == debut or debut.endswith(":") and x.id.startswith(debut) or x.id.startswith(debut + ":")), x.id))
     codes = passages[-1].get("absents") if isinstance(passages[-1].get("absents"), dict) else {}
     vues = [x.id for x in pistes]

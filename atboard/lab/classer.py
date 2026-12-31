@@ -87,6 +87,8 @@ def dire(valeur, unite):
         return metriques.dire(valeur, "éch.", 0)
     if valeur < 1000:
         return metriques.dire(valeur, "µs", 0 if valeur >= 10 else 1)
+    if valeur >= 1_000_000:
+        return metriques.dire(valeur / 1_000_000, "s", 1 if valeur >= 10_000_000 else 2)
     return metriques.dire(valeur / 1000, "ms", 0 if valeur >= 100_000 else 1)
 
 

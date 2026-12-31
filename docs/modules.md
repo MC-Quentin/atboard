@@ -732,6 +732,62 @@ globalThis.atboardLab?.scenario('defilement', async ({secondes, signal}) => {
 Dans une suite, personne n'est là pour faire les gestes : un scénario que la version ouverte ne joue pas dix secondes après son chargement
 est laissé de côté, et le bilan le dit. C'est ce qui arrive à main tant que le scénario n'est que dans la branche de la tâche.
 
+### Nommer ce qui prend du temps
+
+« Où part le temps » ([lab.md](lab.md)) montre ce que ton app nomme, dans tous les navigateurs, iPhone compris. Hors d'un profil, nommer ne coûte
+qu'une question (« profile-t-on ? ») ; en production, la sonde n'est pas chargée. Ces fonctions ne changeront pas de sens : une version suivante peut en ajouter.
+
+| `atboardLab.` | Ce qu'elle fait |
+| --- | --- |
+| `suivre(nom, f, famille)` | appelle `f`, rend ce qu'elle rend, et note le temps qu'elle a pris ; pour du code synchrone |
+| `debut(nom, famille)`, `fin(nom)` | la même chose en deux moitiés. `fin` ferme aussi ce qui était resté ouvert dedans |
+| `intervalles({noms, lot, familles, piste, origine})` | beaucoup d'intervalles d'un coup. `lot` : `[rang du nom, début, durée, …]` à la suite, en millisecondes |
+| `memoire(nom, octets, famille)` | un poste de mémoire ; `octets` est un nombre, ou une fonction lue à la fin du passage. `a/b` le range sous `a` ; `null` le retire |
+| `profil` | vrai pendant un passage : ce qui coûte à noter ne se note qu'alors |
+
+- **Emboîtés, les noms font le graphe** : ce qui se passe entre `debut('physique')` et `fin('physique')` est dessous. La `famille` (« moteur », « rendu »)
+  regroupe et colore. Un nom désigne un morceau de code, pas une donnée : `charger une fiche`, jamais son numéro.
+- **`performance.measure`** compte aussi, sans rien changer à ton code.
+- **`piste`** : `fil` si tu ne dis rien. `worker:<nom>` pour un worker qui passe par la page, `gpu` ou `gpu:<nom>` pour la carte graphique, ou un nom à
+  toi, en minuscules (`attente`, `reseau`), montré sous « Le projet ». Rien ne s'additionne d'une piste à l'autre.
+- **Ce qui attend n'occupe pas le fil** : une requête, un message, un `await` vont dans une piste à eux, jamais dans `fil`.
+- **L'horloge** est `performance.now()` là où l'intervalle est pris ; s'il vient d'un autre fil, `origine` est son `performance.timeOrigin`. Un début négatif
+  veut dire « heure inconnue » : l'intervalle se met à la suite des autres. C'est le cas d'ordinaire d'une carte graphique, qui ne rend que des durées.
+- **WebAssembly** écrit ses triplets de `f64` dans sa mémoire, et l'app les envoie une fois par image : `new Float64Array(memory.buffer, adresse, 3 * combien)`.
+  Le lot est copié, la mémoire peut resservir aussitôt.
+- **Les bornes** : 200 000 marques et 200 000 intervalles par passage et par fil, 200 postes de mémoire, 24 pistes. Au-delà, le profil dit ce qu'il manque.
+
+**Dans un worker**, la même chose, avec un fichier à charger en tête, en développement seulement. Il a aussi `nommer(nom)`, s'il n'a pas reçu de nom :
+
+```js
+importScripts('/__vue/lab/ouvrier.js'); // dans un worker « module » : import '/__vue/lab/ouvrier.js'
+```
+
+Un exemple complet est dans `exemples/module_lab/page/` (une page, son worker) ; les tests le font tourner. L'essentiel :
+
+```js
+// La seule ligne à ajouter pour que l'app s'en passe, en production.
+const lab = globalThis.atboardLab ?? {debut() {}, fin() {}, suivre: (nom, f) => f(), intervalles() {}, memoire() {}};
+
+lab.memoire('billes', () => billes.byteLength, 'physique');
+
+function image() {
+  lab.debut('image');
+  lab.debut('physique', 'physique');
+  lab.suivre('avancer', avancer, 'physique');
+  lab.suivre('cogner', cogner, 'physique');
+  lab.fin('physique');
+  lab.suivre('dessiner', dessiner, 'rendu');
+  lab.fin('image');
+  requestAnimationFrame(image);
+}
+
+// Le temps de la carte graphique, quand sa réponse arrive, quelques images plus tard : une durée, sans heure.
+function chronometree(millisecondes) {
+  lab.intervalles({piste: 'gpu', noms: ['scène'], familles: ['rendu'], lot: [0, -1, millisecondes]});
+}
+```
+
 ## Ce que la page montre de ce qu'un module ajoute
 
 C'est la limite la plus nette de la v0.1. La page ne lit que deux clés ajoutées par un module au point `donnees` :
