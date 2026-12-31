@@ -434,6 +434,11 @@ Une CI se paie en temps de calcul : une fois par version d'une PR prête, puis u
 `push` à `branches: [main]` (sinon chaque poussée sur une PR la lance deux fois) et saute les brouillons
 (`if: github.event_name == 'push' || !github.event.pull_request.draft`).
 
+**Ailleurs que chez GitHub.** « Réglages », « Tests » fait passer les tests sur cette machine, ou sur une autre que tu y associes par
+son nom ssh, pour tout le projet ; la fiche d'une PR, « Détails », pour elle seule. Il y faut la commande de ton projet, que la page aide à
+écrire. Leur résultat vaut pour un seul commit et tient alors lieu de CI : la carte dit « Tests », jamais « CI », et « Fusionner » redit où, quand
+et avec quelle commande ils ont tourné. Au bas du même volet, les minutes de CI qu'il reste au compte GitHub. Ce que cela isole, et ce que cela n'isole pas : [docs/tests.md](docs/tests.md).
+
 **Essayer avant la CI.** Tu essaies, tu valides, la CI passe une fois, tu fusionnes. Une version que tu fais reprendre ne coûte alors
 aucune CI. C'est l'ordre ordinaire, sans rien régler ; sans CI, ou si la tienne tourne aussi sur les brouillons, rien n'attend et tu fusionnes
 aussitôt. Pour t'en passer : `[pr] validation = false` ([docs/reglages.md](docs/reglages.md)) ; l'agent passe alors sa PR prête lui-même
@@ -452,6 +457,7 @@ Après ta validation :
 
 | Ce qui arrive | Ce que devient la PR |
 | --- | --- |
+| GitHub ne lance pas la CI (plus de minutes, paiement refusé) | la carte dit « CI : Pas lancée » et pourquoi ; ce n'est pas un échec du code, et l'agent n'est pas averti |
 | la CI échoue | l'agent en est averti une fois et corrige sur la PR prête ; elle ne revient à toi que si le code du site change |
 | tu demandes un changement | elle revient en brouillon juste avant que l'agent le pousse : aucune CI ne part, et tu l'essaies de nouveau. Si le dépôt garde son propre crochet `pre-push`, elle y revient quelques minutes après |
 | tu poses une question | rien : l'agent répond, la PR reste prête |
@@ -459,6 +465,7 @@ Après ta validation :
 
 **Le risque.** Si ta CI pose une étiquette `risque:faible`, `risque:moyen` ou `risque:eleve` (`[pr] risque_etiquete`),
 la carte la montre et la fusion l'attend. Sinon toute PR vaut `[pr] risque_defaut`.
+Quand ses tests passent ailleurs, c'est leur commande ou ton module qui dit ce niveau ; s'ils n'en disent rien, la fusion demande ton accord.
 
 **Ce qui a été vérifié.** « Détails », « Valider » et « Fusionner » montrent la même liste : la CI, la relecture, la correction de ses remarques, la
 relecture de ces corrections, ton essai, et les tests que la fiche de contexte a gardés. Chacun a son état :
@@ -479,7 +486,7 @@ et le risque, puis revérifie tout sur GitHub à l'instant. Elle refuse si :
 
 - la PR est fermée, en brouillon, ou ne vise pas `main` ;
 - la PR a changé depuis que tu l'as regardée ;
-- la CI n'est pas verte ;
+- la CI n'est pas verte, ou les tests n'ont pas réussi là où tu les fais passer ;
 - le niveau de risque est inconnu ;
 - ton accord explicite manque : risque élevé, ou risque moyen pour ce que l'aperçu ne montre pas
   (`[pr] hors_apercu`). Le bouton devient alors « Donner mon accord et fusionner ».
@@ -517,7 +524,7 @@ atboard apercu stop tri       # en éteint un ; `stop --tout` : tous
 ```
 
 Pour les agents, `atboard pr-attendre [N°]` attend la CI (25 minutes au plus), puis la résume avec la dernière
-relecture. Il rend 0 si la CI est verte et sans point bloquant, 1 sinon, 2 sans PR prête, 3 si le délai est dépassé.
+relecture. Il rend 0 si la CI est verte et sans point bloquant, 1 sinon, 2 sans PR prête, 3 si le délai est dépassé ou si GitHub ne l'a pas lancée.
 
 ## Mettre à jour ton projet
 

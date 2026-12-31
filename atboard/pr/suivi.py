@@ -20,6 +20,7 @@
    Elle tourne dans son unité, une à la fois : le tour suivant ne l'attend pas.
 3. Les PR que le propriétaire a validées (`[pr] validation`, validation.py). L'une a changé sans que le crochet `pre-push` la remette en
    brouillon : c'est fait ici (pousser.py). La CI d'une autre échoue : son agent en est averti, une fois.
+   Et les tests que le propriétaire fait passer ailleurs que chez GitHub partent pour toute PR prête qui n'en a pas (tests.py).
 4. Conversation d'une tâche dont la PR est fusionnée : fermée dès que son agent attend (`atboard clore`). Celles où rien ne se
    passe depuis des heures sont mises en veille (`atboard veille`), et la tâche d'une livraison réussie est rangée
   (`atboard livraison ranger`).
@@ -33,8 +34,9 @@ import subprocess
 import sys
 import time
 
+from atboard.ci import lieux, minutes
 from atboard.discord import annonces, api, niveaux
-from atboard.pr import annoncer, bilan, decider, pousser, questions, regles, validation
+from atboard.pr import annoncer, bilan, decider, pousser, questions, regles, tests, validation
 from atboard.relecture import demandes
 from atboard.seuils import regle as seuils
 from atboard.socle import ajustes, commun, depot, reglages
@@ -93,11 +95,14 @@ def evenements(prs, suivi):
                 relire = f" ; relecture sur demande (`{reglages.NOM} relire {n}`, ou l'étiquette relire:{'|'.join(reglages.RELECTEURS)})" if reglages.RELECTEURS else ""
                 niveaux.signaler("pr", f"📝 PR {lien} prête{relire} — {pr['url']}")
             change = pr["headRefOid"] != avant.get("sha") or avant.get("juge") == JUGE and ci != avant.get("ci")
-            if change and ci in ("ok", "echec") and pr.get("statusCheckRollup"):  # sans contrôle, elle est verte et rien n'a réussi
-                if ci == "ok":
-                    niveaux.signaler("ci", f"🟢 PR {lien} : CI réussie.")
+            if change and ci in ("ok", "echec", "refusee") and (pr.get("statusCheckRollup") or regles.hors_de_github(pr)):  # sans contrôle, elle est verte et rien n'a réussi
+                quoi, ou = ("tests", "") if regles.hors_de_github(pr) else ("CI", f" — {pr['url']}/checks")
+                if ci == "refusee":
+                    niveaux.signaler("ci", f"🟡 PR {lien} : {regles.dire_refus(pr)}. Le code n'y est pour rien{ou}")
+                elif ci == "ok":
+                    niveaux.signaler("ci", f"🟢 PR {lien} : {f'tests réussis sur {lieux.nom(lieux.de(pr))}' if quoi == 'tests' else 'CI réussie'}.")
                 else:
-                    niveaux.signaler("ci", f"🔴 PR {lien} : CI en échec ({', '.join(c['nom'] or '?' for c in regles.failed_checks(pr))}) — {pr['url']}/checks")
+                    niveaux.signaler("ci", f"🔴 PR {lien} : {quoi} en échec ({', '.join(c['nom'] or '?' for c in regles.failed_checks(pr))}){ou}")
     return deja_la
 
 
@@ -198,7 +203,8 @@ def avertir_des_echecs(prs):
             n, (nom, session, vue) = pr["number"], siennes.get(pr["headRefName"], (None, False, None))
             if not nom or decider.au_travail(session, vue) or seuils.arret_de(nom):  # arrêté par son seuil : une fois la suite accordée
                 continue
-            mots = (f"La CI de la PR #{n}, que le propriétaire a essayée et validée, a échoué : {', '.join(c['nom'] or '?' for c in regles.failed_checks(pr))}. "
+            journal = f" (le journal : `{commun.commande()} tests {n} --journal`)" if regles.hors_de_github(pr) else ""
+            mots = (f"La CI de la PR #{n}, que le propriétaire a essayée et validée, a échoué : {', '.join(c['nom'] or '?' for c in regles.failed_checks(pr))}{journal}. "
                     f"Corrige-la sur cette PR, qui reste prête, pousse et attends sa CI ({commun.commande()} pr-attendre {n}) : il n'a pas à la valider de nouveau. "
                     f"Seulement si ta correction change ce qu'il a essayé : `gh pr ready {n} --undo` avant de pousser, puis dis-lui quoi essayer.")  # fmt: skip
             if annonces.ESSAI:
@@ -209,6 +215,25 @@ def avertir_des_echecs(prs):
                 en_unite(unite, "avertir-ci", nom, str(n), pr["headRefOid"], mots)
     except Exception as exc:  # noqa: BLE001  la suite du tour n'en dépend pas
         print(f"CI en échec à dire à l'agent : {type(exc).__name__} : {exc}", file=sys.stderr)
+
+
+def tenir_les_tests(prs, lues):
+    """Ceux que le propriétaire fait passer ailleurs que chez GitHub (pr/tests.py)."""
+    try:
+        lieux.oublier_closes([pr["number"] for pr in prs if pr["state"] != "OPEN"])
+        tests.tenir(prs, lues)
+    except Exception as exc:  # noqa: BLE001  la suite du tour n'en dépend pas
+        print(f"tests hors de GitHub : {type(exc).__name__} : {exc}", file=sys.stderr)
+
+
+def relever_les_minutes():
+    """Celles du compte GitHub (ci/minutes.py) ; au seuil réglé, Discord le dit une fois par mois."""
+    try:
+        minutes.relever()
+        if dit := minutes.a_dire():
+            annonces.dire("alertes", dit, sonne=True)
+    except Exception as exc:  # noqa: BLE001  la suite du tour n'en dépend pas
+        print(f"minutes de CI : {type(exc).__name__} : {exc}", file=sys.stderr)
 
 
 def clore_fusionnees(prs):
@@ -274,6 +299,7 @@ def main():
         fcntl.flock(verrou, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except OSError:
         return  # le tour précédent n'a pas fini
+    lues = time.time()
     prs = lister()
     suivi = commun.lire_json(reglages.SUIVI)
     tenir_le_crochet()
@@ -281,12 +307,14 @@ def main():
         pousser.rattraper(prs, suivi)  # avant tout le reste : une PR qui revient en brouillon n'est plus « prête à décider »
     ce_qui_attend(prs, suivi, evenements(prs, suivi))
     if not annonces.ESSAI:
+        tenir_les_tests(prs, lues)
         commun.ecrire_json(reglages.SUIVI, suivi)
     avertir_des_echecs(prs)
     clore_fusionnees(prs)
     ranger_les_livraisons()
     mettre_en_veille()
     faire_relire(prs)
+    relever_les_minutes()  # en dernier : GitHub peut y prendre son temps
 
 
 if __name__ == "__main__":

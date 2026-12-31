@@ -61,7 +61,7 @@ import threading
 
 from atboard.socle import commun, reglages
 
-POINTS = ("donnees", "carte", "menage", "worktree_cree", "worktree_retire", "brief", "impact")
+POINTS = ("donnees", "carte", "menage", "worktree_cree", "worktree_retire", "brief", "impact", "tests")
 _branches = {point: [] for point in POINTS}
 _commandes = {}  # nom → (« module:fonction », aide)
 _routes = []  # (méthode, adresse, fonction, origine)

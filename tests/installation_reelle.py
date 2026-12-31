@@ -3,7 +3,7 @@
 
 Les autres tests ne touchent à rien. Celui-ci installe l'outil sur une machine qui n'a que Mistral, puis que Gemini, que ChatGPT, qu'un agent
 déclaré, que Claude : la vérification, l'installation, le mot de passe, une tâche menée de la page jusqu'à la branche principale, les
-minuteurs, une mise à jour, une version cassée, le retrait ; puis deux projets côte à côte. systemd, nginx, tmux, git, le certificat et la
+minuteurs, les tests d'une PR passés sur la machine, une mise à jour, une version cassée, le retrait ; puis deux projets côte à côte. systemd, nginx, tmux, git, le certificat et la
 page y sont vrais. Les programmes d'agents et `gh` sont faux (faux_agents.py) : aucun compte, aucun jeton.
 
 Il ne part que sur la machine d'une CI, sans aucune trace de l'outil. Chez toi, `install.sh --verifier` dit si ta machine convient, et ne pose rien."""
@@ -29,6 +29,7 @@ TRACES = (REGLAGES, "/usr/local/lib/atboard-dev", "/usr/local/bin/atboard", "/va
 # Le terminal de qui installe, et rien de celui de la CI.
 ENV = {"HOME": "/root", "PATH": "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin", "LANG": "C.UTF-8", "TERM": "dumb"}
 MOT = "un mot de passe d'essai"
+FAUSSE_PR = "/root/.faux-pr.json"  # celle que montre le faux `gh` (faux_agents.py)
 MINUTEURS, A_LA_DEMANDE = ("sync-main", "suivi-pr", "jetons", "menage"), ("brief", "bilan", "relecture")
 CONNU = re.compile(r"a été essayée avec \S+ — ce qu'elle lit de lui peut avoir changé")  # la version d'un programme : la CI n'a pas celles du dépôt
 DECLARE = """[connecteurs.interne]
@@ -54,7 +55,7 @@ class Cas(NamedTuple):
 CAS = (
     Cas("vibe", "mistral", "[charge]\nsessions = 1\n"),
     Cas("agy", "gemini", '[page]\nhote = "agents.example.com"\n', branche="trunk", hote="agents.example.com"),
-    Cas("codex", "chatgpt"),
+    Cas("codex", "chatgpt", '[tests]\ncommande = ["sh", "verifier.sh"]\nmemoire = "200M"\ndelai = 1\n'),
     Cas("mon-agent", "interne", DECLARE),
     Cas("claude", "claude", '[charge]\nmemoire = "50%"\n'),
 )
@@ -344,7 +345,52 @@ def deux_projets(page, cas):
     egal("le premier répond encore", page.demander("/__versions/donnees")[0], 200)
 
 
-A_LUI = {"vibe": (une_session_a_la_fois, mises_a_jour), "claude": (plafond, serveur_de_l_app, compte_renomme, deux_projets)}
+CURIEUX = """set -e
+test "$(id -u)" != 0
+for x in /root/.codex /etc/atboard/essai.toml /var/lib/atboard-taches/ajustes.json /srv/essai/AGENTS.md; do if cat "$x" 2>/dev/null || ls "$x" 2>/dev/null; then echo "$x se lit"; exit 9; fi; done
+if touch /srv/la /etc/la /usr/la 2>/dev/null; then echo "la machine s'écrit"; exit 8; fi
+env | grep -i -e token -e atboard_config && exit 7
+test "$(git log --oneline | wc -l)" = 1
+touch /tmp/la /var/tmp/la ici
+echo faible > "$ATBOARD_RISQUE"
+"""
+
+
+def tests_d_une_pr(page, cas):
+    """Les tests d'une PR sur cette machine, dans leur enveloppe : ce qu'elle cache, sa mémoire, sa durée, et son arrêt."""
+    ici = f"/srv/{cas.nom}"
+    page.faire("tests/lieu", 200, lieu="ici")
+
+    def passer(script):
+        ecrire(f"{ici}-pr/verifier.sh", script)
+        for args in (("add", "-A"), ("commit", "-q", "-m", "Une PR")):
+            sh("git", "-C", f"{ici}-pr", *args)
+        tete = sh("git", "-C", f"{ici}-pr", "rev-parse", "HEAD")
+        ecrire(FAUSSE_PR, json.dumps({"number": 7, "state": "OPEN", "isDraft": False, "headRefOid": tete, "headRefName": "pr", "baseRefName": cas.branche, "isCrossRepository": False, "title": "Une PR", "url": "https://example.org/7"}))
+        page.faire("tests/lancer", 200, pr=7, tete=tete)
+        return tete
+
+    def attendu(tete, etat):
+        vu = attendre(f"l'issue est « {etat} »", lambda: (x := page.lire(f"tests/journal?tete={tete}")) and x["passage"]["etat"] not in ("attend", "en_cours") and x, 150)
+        egal(f"son issue ({vu['passage']['dit'] or 'rien à en dire'})", (vu["passage"]["etat"], vu["texte"].strip()[-300:] if vu["passage"]["etat"] != etat else ""), (etat, ""))
+        return vu["passage"]
+
+    sh("git", "-C", ici, "worktree", "add", "-q", "-b", "pr", f"{ici}-pr")
+    attendu(passer(CURIEUX), "reussi")
+    attendu(passer("exit 3\n"), "echoue")
+    egal("trop de mémoire l'arrête, et se dit", "mémoire" in attendu(passer("python3 -c 'x = bytearray(600 << 20)'\n"), "echoue")["dit"])
+    attendu(passer("sleep 300\n"), "delai")
+    tete = passer("sleep 301\n")
+    attendre("il tourne", lambda: page.lire(f"tests/journal?tete={tete}")["passage"]["phase"] == "tests")
+    page.faire("tests/arreter", 200, tete=tete)
+    attendu(tete, "arrete")
+    attendre("rien ne tourne plus", lambda: not sh("pgrep", "-f", "^sleep 30", code=None))
+    os.unlink(FAUSSE_PR)
+    page.faire("tests/lieu", 200, lieu=None)
+    sh("git", "-C", ici, "worktree", "remove", "--force", f"{ici}-pr")
+
+
+A_LUI = {"vibe": (une_session_a_la_fois, mises_a_jour), "codex": (tests_d_une_pr,), "claude": (plafond, serveur_de_l_app, compte_renomme, deux_projets)}
 
 
 def monter(cas):

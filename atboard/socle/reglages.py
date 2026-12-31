@@ -200,6 +200,7 @@ STATE = _lu("chemins", "etat", A_LUI[1].format(PREFIXE))
 REGISTRE = STATE + "/taches"  # une fiche JSON par tâche
 LIVRAISONS = os.environ.get("ATBOARD_LIVRAISONS", STATE + "/livraisons.json")  # le registre des livraisons (livraison/registre.py) ; vide : aucun (les tests)
 AJUSTES = os.environ.get("ATBOARD_AJUSTES", STATE + "/ajustes.json")  # ce que la page a réglé de cette installation (socle/ajustes.py) ; vide : rien (les tests)
+TESTS = os.environ.get("ATBOARD_TESTS", STATE + "/tests.json")  # où passent les tests, choisi dans la page (ci/lieux.py) ; vide : rien (les tests)
 SEUILS = STATE + "/seuils.json"  # par tâche : l'alerte déjà donnée, l'arrêt en cours, ce que le propriétaire a accordé (seuils/etat.py)
 QUOTAS = os.environ.get("ATBOARD_QUOTAS", STATE + "/quotas.json")  # ce qu'il reste à chaque compte, au dernier relevé (moteurs/quotas.py) ; vide : rien (les tests)
 RELECTURE = STATE + "/relecture"  # <n° de PR>.json, .etat.json, .corriges.json
@@ -357,6 +358,18 @@ SANS_RENDU = re.compile(_lu("pr", "sans_rendu", r"(\.md$|\.(test|spec)\.[cm]?[jt
 # que 0, ou pas de commande du tout, et rien n'est publié. Vide : aucun contrôle.
 CONTROLE = tuple(x for x in _lu("pr", "controle", []) if isinstance(x, str))
 HORS_APERCU = {str(k): str(v) for k, v in _lu("pr", "hors_apercu", {}).items()}
+
+# ── Où passent les tests d'une PR (ci/) ────────────────────────────────────────────────────────
+
+TESTS_LIEU = _lu("tests", "lieu", "github")  # « github » ou « ici », cette machine ; la page passe devant (ci/lieux.py)
+# Ailleurs que chez GitHub : la commande qui les lance (un module du projet peut la donner aussi), sans shell, après `[worktree] preparer`.
+TESTS_COMMANDE = tuple(x for x in _lu("tests", "commande", []) if isinstance(x, str))
+TESTS_MEMOIRE = _lu("tests", "memoire", "2G")  # leur enveloppe, et leur durée au plus, en minutes (la page l'ajuste)
+TESTS_DELAI = _lu("tests", "delai", 30)
+TESTS_RESEAU = _lu("tests", "reseau", True)  # faux : ni Internet, ni les services de la machine
+# Les minutes de CI du compte GitHub (ci/minutes.py) : prévenir à ce pourcentage du mois (0 : jamais), et le forfait si GitHub ne dit pas la formule.
+MINUTES_ALERTE = _lu("minutes", "alerte", 80)
+MINUTES_INCLUSES = _lu("minutes", "incluses", 2000)
 
 # ── Les worktrees des tâches ───────────────────────────────────────────────────────────────────
 

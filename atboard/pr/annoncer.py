@@ -8,14 +8,17 @@ from atboard.socle import reglages
 def _etape(pr, prete):
     if pr["isDraft"]:
         return "À essayer" if prete else "Brouillon"
-    ci = regles.ci_state(pr)
+    ci, quoi = regles.ci_state(pr), "Tests" if regles.hors_de_github(pr) else "CI"
     if ci == "echec":
-        return f"CI en échec : {', '.join(c['nom'] or '?' for c in regles.failed_checks(pr))}"
+        return f"{quoi} en échec : {', '.join(c['nom'] or '?' for c in regles.failed_checks(pr))}"
+    if ci == "refusee":
+        dit = regles.dire_refus(pr)
+        return dit[:1].upper() + dit[1:]
     if ci != "ok":
-        return "CI en cours" if ci == "en_cours" else "CI attendue"
+        return f"{quoi} en cours" if ci == "en_cours" else "Tests attendus" if quoi == "Tests" else "CI attendue"
     if pr.get("mergeable") == "CONFLICTING":
         return f"En conflit avec {reglages.BRANCHE}"
-    return "Prête à décider" if prete else "CI réussie" if pr.get("statusCheckRollup") else "Pas de CI"  # sans contrôle, rien n'a réussi
+    return "Prête à décider" if prete else "Tests réussis" if quoi == "Tests" else "CI réussie" if pr.get("statusCheckRollup") else "Pas de CI"  # sans contrôle, rien n'a réussi
 
 
 def _relue(pr):

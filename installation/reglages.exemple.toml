@@ -266,6 +266,21 @@ connecteur = "claude"
 # Un autre code que 0, ou une commande qui ne se lance pas, et rien n'est publié. Vide : aucun contrôle.
 #controle = []
 
+[tests]
+# Où passent les tests d'une PR : « github », sa CI ; « ici », cette machine. La page le change aussi (« Réglages », « Tests »), et passe devant.
+#lieu = "github"
+# Ailleurs que chez GitHub, la commande qui les lance : ["npm", "test"]. Sans shell, sur une copie propre du commit, après `[worktree] preparer`,
+# à son tour derrière les traitements lourds. Vide : la page dit laquelle écrire. Un module du projet peut la donner aussi (docs/modules.md).
+#commande = []
+#memoire = "2G"               # leur mémoire au plus (une taille de systemd)
+#delai = 30                   # minutes ; au-delà, ils sont arrêtés. La page l'ajuste aussi
+#reseau = true                # faux : ni Internet, ni les services de cette machine ; la préparation n'y télécharge donc plus rien
+
+[minutes]
+# Les minutes de CI du compte GitHub qui porte le projet (« Réglages », « Tests »). La page ajuste les deux.
+#alerte = 80                  # prévient une fois par mois à ce pourcentage ; 0 : jamais
+#incluses = 2000              # le forfait du mois, si GitHub ne dit pas la formule du compte (Free : 2000 ; Pro et Team : 3000)
+
 [worktree]
 # Les fichiers locaux du dépôt principal, jamais versionnés, reliés dans chaque worktree neuf : [".env"].
 #liens = []

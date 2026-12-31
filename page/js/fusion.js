@@ -1,7 +1,7 @@
 // Fusionner une PR.
 import { voirHtml } from './apercu.js';
 import { busy, esc, fail, num, toast } from './base.js';
-import { apercuConseille, bloquants, branchByName, canWrite, CONSEIL, mergeable, pointsOf, voitDe } from './branches.js';
+import { ailleurs, apercuConseille, bloquants, branchByName, canWrite, CONSEIL, mergeable, pointsOf, voitDe } from './branches.js';
 import { branchMeta, render } from './cartes.js';
 import { controlesHtml } from './controles.js';
 import { D } from './etat.js';
@@ -37,9 +37,17 @@ export function openMerge(name, tete) {
       ${RISQUE || p.fichiers != null ? `<li>${RISQUE ? `<span class="chip ${risk[0]}">${risk[1]}</span>` : 'Changement'}<b>${p.fichiers != null ? plural(num(p.fichiers), 'fichier') : ''}</b></li>` : ''}
     </ul>${toucheHtml(b, 'fusion')}
     ${bloquants(b) ? '<div class="msg">Ses points encore ouverts restent dans « Points ouverts », pour être confiés plus tard.</div>' : ''}
-    ${conseil ? `<div class="msg">${CONSEIL}.</div>` : ''}
+    ${testsHtml(b)}${conseil ? `<div class="msg">${CONSEIL}.</div>` : ''}
     <div class="actions">${conseil ? voirHtml(b.tete, '', 'Voir') : ''}<button class="btn ${need.accord ? 'ko' : conseil ? 'sec' : ''} ${geste.length > 14 ? 'long' : ''}" id="m-go" data-pr="${num(p.numero)}" data-tete="${esc(p.tete)}" data-accord="${need.accord ? 1 : ''}" data-installer="${OUTIL && need.installe ? 1 : ''}" data-malgre="${bloquants(b) || ''}">${ICON.merge}${geste}</button>
     ${APERCU && b.avance && need.site && !prev && !conseil ? voirHtml(b.tete, 'sec', 'Voir') : ''}</div>`);
+}
+
+// Des tests passés hors de GitHub tiennent lieu de sa CI parce que le propriétaire l'a choisi : ce qu'ils ne disent pas se dit ici.
+function testsHtml(b) {
+  if (!ailleurs(b.pr)) return '';
+  const dits = [num(b.retard) && `Ses tests ont tourné sur cette version, pas sur sa fusion avec ${BRANCHE}, qui a avancé depuis.`,
+    RISQUE && !b.pr.risque && "Ses tests n'ont pas dit le niveau de risque, que ton projet attend de sa CI : à toi d'en juger."].filter(Boolean);
+  return dits.map((x) => `<div class="msg">${esc(x)}</div>`).join('');
 }
 
 // Le bouton dit exactement ce que le propriétaire fait. Du rendu, il ne dit rien : la page sait qu'un aperçu a été ouvert, pas qu'il a été vérifié.

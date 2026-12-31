@@ -159,7 +159,7 @@ def a_faire(pr):
     except (RuntimeError, OSError, subprocess.SubprocessError) as exc:
         commun.dire(f"PR #{pr.get('number')} : {type(exc).__name__}")
         fichiers = vu = None
-    return en_mots(regles.merge_requirements(regles.risk_of(pr, fichiers), fichiers, vu), pr.get("headRefOid"))
+    return en_mots(regles.merge_requirements(regles.risk_of(pr, fichiers), fichiers, vu, regles.hors_de_github(pr)), pr.get("headRefOid"))
 
 
 def en_mots(need, commit):

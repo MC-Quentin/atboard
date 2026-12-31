@@ -1,16 +1,17 @@
-// Les réglages : quatre volets dans une même fiche, un module par volet, et les gestes qu'on y fait.
+// Les réglages : cinq volets dans une même fiche, un module par volet, et les gestes qu'on y fait.
 import { garderAjustes, proposerAjuste, rendreAjuste } from './ajustes.js';
 import { $, esc } from './base.js';
 import { fermerCompte, garderCompte, garderServeur, montrerComptes, ouvrirCompte, reglerServeur, retirerCompte } from './connexions.js';
 import { D } from './etat.js';
 import { openSheet } from './fiche.js';
+import { montrerTests } from './lieux.js';
 import { depassee } from './outil.js';
 import { ajouterProjet, demanderRetrait, montrerProjets, retirerProjet } from './projets.js';
 import { cle } from './reglages.js';
 import { changerDuree, montrerUsage } from './usage.js';
 import { corrigerMiseAJour, mettreAJour, montrerVersion, poserVersion } from './version.js';
 
-const VOLETS = { comptes: ['Comptes', montrerComptes], usage: ['Utilisation', montrerUsage], projets: ['Projets', montrerProjets], version: ['Version', montrerVersion] };
+const VOLETS = { comptes: ['Comptes', montrerComptes], usage: ['Utilisation', montrerUsage], projets: ['Projets', montrerProjets], tests: ['Tests', montrerTests], version: ['Version', montrerVersion] };
 const REPRISE = cle('reglages'); // le volet à rouvrir une fois la page rechargée
 
 // Une version plus récente existe, celle du projet attend d'être installée, ou cette page date d'avant la dernière : le bouton le dit, et

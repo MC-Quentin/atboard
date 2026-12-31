@@ -38,6 +38,11 @@ def _liste(numeros):
     return ", ".join(f"#{n}" for n in numeros[:CITEES]) + (f" et {len(numeros) - CITEES} de plus" if len(numeros) > CITEES else "")
 
 
+def _nom(cle, noms):
+    """Des tests passés chez GitHub pour l'une, ailleurs pour l'autre, ne portent pas le nom d'un seul des deux."""
+    return next(iter(noms)) if len(noms) == 1 else "CI, ou tests hors de GitHub" if cle == de_pr.CI else de_pr.NOMS.get(cle, cle)
+
+
 def _des_prs(numeros, prs):
     """Une ligne par contrôle, toutes PR ensemble : son pire état, et lesquelles n'y sont pas."""
     connues = {pr["number"]: pr for pr in prs or [] if pr["number"] in numeros}
@@ -57,7 +62,7 @@ def _des_prs(numeros, prs):
         manquent = [n for n, c in vus.items() if c.get("reserve")]
         dit = " ; ".join(f"{MOTS[etat]} : {_liste(ns) if etat != de_pr.REUSSI else de_pr.nombre(len(ns), 'PR').removesuffix('s')}" for etat, ns in par_etat.items() if ns)
         out.append(de_pr.controle(cle, next(etat for etat, ns in par_etat.items() if ns), dit, f"{len(manquent)} PR sur {len(numeros)} {MANQUES[cle]}" if manquent and cle in MANQUES else "",
-                                  next(iter(vus.values()))["nom"]))  # fmt: skip
+                                  _nom(cle, {c["nom"] for c in vus.values()})))  # fmt: skip
     return out
 
 

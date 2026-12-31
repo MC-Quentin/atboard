@@ -1,11 +1,12 @@
 // Valider une PR en brouillon que le propriétaire a essayée : elle passe en prête, et sa CI part (`[pr] validation`).
 import { voirHtml } from './apercu.js';
 import { busy, esc, fail, num, toast } from './base.js';
-import { apercuConseille, branchByName, CONSEIL, essayable } from './branches.js';
+import { ailleurs, apercuConseille, branchByName, CONSEIL, essayable } from './branches.js';
 import { branchMeta } from './cartes.js';
 import { controlesHtml } from './controles.js';
 import { closeSheet, openBranch, openSheet } from './fiche.js';
 import { ICON } from './icones.js';
+import { minutesDites, ouDit } from './lieux.js';
 import { toucheHtml } from './impact.js';
 import { APERCU, BRANCHE } from './reglages.js';
 import { post, schedule } from './reseau.js';
@@ -13,10 +14,12 @@ import { parseSubj } from './textes.js';
 
 // Ce que devient sa CI. Elle a pu tourner sur le brouillon, et un projet peut n'en avoir aucune : la fusion reste alors possible aussitôt.
 function suiteCi(p) {
+  if (ailleurs(p)) return p.ci === 'ok' ? 'ses tests ont déjà réussi' : p.ci === 'en_cours' ? 'ses tests tournent déjà' : p.ci === 'echec' ? "ses tests ont échoué, l'agent en sera averti" : `ses tests partent sur ${ouDit(p)}`;
   if (p.conflit) return 'sa CI partira une fois le conflit réglé';
   if (p.ci === 'ok') return 'sa CI a déjà réussi';
   if (p.ci === 'en_cours') return 'sa CI tourne déjà';
   if (p.ci === 'echec') return "sa CI a échoué, l'agent en sera averti";
+  if (p.ci === 'refusee') return "GitHub n'a pas voulu lancer ses tests";
   return (p.controles || []).length ? 'sa CI part' : 'sa CI part, si le projet en a une';
 }
 
@@ -36,6 +39,7 @@ export function ouvrirValider(nom, tete) {
       ${p.conflit ? ligne(`Conflit avec ${BRANCHE}`, "à régler par l'agent, avant sa CI", 'wait') : ''}
     </ul>${toucheHtml(b, 'validation')}
     <div class="msg">Cette version passe en prête : ${suiteCi(p)}. Il te restera à fusionner.</div>
+    ${minutesDites() && !ailleurs(p) ? `<div class="msg">${esc(minutesDites())} : ses tests peuvent passer ailleurs, dans « Détails ».</div>` : ''}
     ${conseil ? `<div class="msg">${CONSEIL}.</div>` : ''}
     <div class="actions">${conseil ? voirHtml(b.tete, '', 'Voir') : ''}<button class="btn ${conseil ? 'sec' : ''}" id="v-go" data-pr="${num(p.numero)}" data-tete="${esc(tete)}" data-ensuite="${esc(suiteCi(p))}">${ICON.check}Valider</button></div>`);
 }

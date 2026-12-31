@@ -47,3 +47,5 @@
 }
 /* Téléphone : la fiche prend l'écran, rien de la page ne se voit derrière */
 @media (max-width:640px),(max-height:500px){#sheet-root:has(.large) .backdrop,#sheet-root.clavier .backdrop{background:color-mix(in srgb,#000 38%,var(--bg))}}
+#journal-tests{max-height:62vh}
+#lieu-pr .chip{margin:8px 0 0}#lieu-pr .chip+.note{margin-top:6px}

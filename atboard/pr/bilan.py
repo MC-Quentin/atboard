@@ -12,7 +12,7 @@ from atboard.pr import decider, regles
 from atboard.socle import commun, reglages
 
 
-MOTS_CI = {"ok": " (CI réussie)", "en_cours": " (CI en cours)", "attente": " (CI en attente)"}
+MOTS_CI = {"ok": " (CI réussie)", "en_cours": " (CI en cours)", "attente": " (CI en attente)", "refusee": " (tests pas lancés par GitHub)"}
 
 
 def _agents(prs, attendent):
@@ -27,7 +27,8 @@ def _agents(prs, attendent):
         elif ci == "echec" or "relecture:bloquant" in labels:
             a_corriger.append(ligne + (" — CI en échec" if ci == "echec" else " — relecture bloquante"))
         else:
-            en_cours.append(ligne + (MOTS_CI[ci] if p.get("statusCheckRollup") or ci != "ok" else ""))  # sans CI, rien n'a réussi
+            joue = p.get("statusCheckRollup") or ci != "ok"  # sans CI, rien n'a réussi
+            en_cours.append(ligne + (f" ({regles.ci_summary(p)})" if regles.hors_de_github(p) else MOTS_CI[ci] if joue else ""))
     return a_corriger, en_cours
 
 

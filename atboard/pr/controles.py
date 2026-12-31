@@ -16,7 +16,7 @@ propriétaire décide en connaissance de cause. La page, Discord et les livraiso
 
 `reserve` : le manque en trois mots, là où la liste entière ne tient pas. Un contrôle sans objet (aucune remarque à corriger) n'y est pas."""
 
-from atboard.pr import regles, rendu, validation
+from atboard.pr import regles, rendu, tests, validation
 from atboard.relecture import points
 from atboard.socle import ajustes, reglages
 
@@ -37,9 +37,13 @@ def nombre(n, mot):
 def _ci(pr):
     if pr["state"] != "OPEN" and "statusCheckRollup" not in pr:  # close, GitHub ne la redit pas ici (github.github_prs) : on n'en sait rien
         return []
+    if regles.hors_de_github(pr):
+        return [_ailleurs(pr)]
     etat, vus = regles.ci_state(pr), regles.latest_checks(pr)
     if etat == "echec":
         return [controle(CI, ECHOUE, ", ".join(c["nom"] or "?" for c in regles.failed_checks(pr)), "CI en échec")]
+    if etat == "refusee":
+        return [controle(CI, NON_FAIT, f"{regles.dire_refus(pr)}. Le code n'y est pour rien", "tests pas lancés par GitHub")]
     if etat == "ok" and any(x == "SUCCESS" for x, _, _ in vus):
         return [controle(CI, REUSSI, "réussie sur cette version")]
     if etat == "en_cours":
@@ -50,6 +54,22 @@ def _ci(pr):
     apres = pr["isDraft"] and ajustes.valeur("pr.validation")
     return [controle(CI, NON_FAIT, "elle passera une fois la PR validée" if apres else "aucun contrôle n'a tourné sur cette version",
                      "" if apres or not regles.attendus() else "CI pas passée")]  # fmt: skip
+
+
+def _ailleurs(pr):
+    """Les tests que le propriétaire fait passer hors de GitHub : où, quand, avec quelle commande. Jamais sous le nom de la CI."""
+    etat, nom, dit = regles.ci_state(pr), tests.nom(pr), tests.detail(pr)
+    chez_github = [c["nom"] or "?" for c in regles.failed_checks(pr) if c["nom"] != nom]
+    if chez_github:
+        return controle(CI, ECHOUE, f"chez GitHub, en échec sur cette version : {', '.join(chez_github)}" + (f" ; et {dit}" if dit else ""), "CI en échec", nom)
+    if etat == "ok":
+        return controle(CI, REUSSI, f"{dit} ; GitHub ne les a pas vérifiés", nom=nom)
+    if etat in ("echec", "refusee"):
+        return controle(CI, ECHOUE if etat == "echec" else NON_FAIT, dit, "tests en échec" if etat == "echec" else "tests pas passés", nom)
+    if tests.etat(pr):
+        return controle(CI, EN_COURS, dit, "tests en cours", nom)
+    apres = pr["isDraft"] and ajustes.valeur("pr.validation")
+    return controle(CI, NON_FAIT, "ils passeront une fois la PR validée" if apres else "aucun n'a tourné sur cette version", "" if apres else "tests pas passés", nom)
 
 
 def _relecture(pr, vue, demande):

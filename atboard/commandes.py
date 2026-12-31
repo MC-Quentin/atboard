@@ -64,6 +64,11 @@
   atboard valider <N° de PR> [<commit>]
                                   (le propriétaire) passe en prête la PR en brouillon qu'il a essayée, à ce commit exact ;
                                   sa CI part. Sans commit : dit lequel est à essayer
+  atboard tests <N° de PR> [--lancer | --arreter | --journal]
+                                  où passent ses tests, et ce qu'ils ont dit de sa version ; ailleurs que chez GitHub, si le
+                                  propriétaire l'a choisi dans la page : les lance de nouveau, les arrête, montre leur journal
+  atboard tests-passer <N° de PR> <commit>
+                                  (l'unité que lance l'outil) fait passer les tests de ce commit, une fois
   atboard relire <N° de PR> [--avec <compte>] [--corriges]
                                   demande une relecture, sur le quota du compte choisi (sans --avec : celui des réglages) ;
                                   --corriges : seulement la vérification des points que l'agent dit corrigés
@@ -175,6 +180,8 @@ COMMANDES = {
     "session-agent": "moteurs.tour:cmd_session_agent",
     "pr-attendre": "pr.attendre:cmd_pr_attendre",
     "valider": "versions.valider:cmd_valider",
+    "tests": "pr.tests:cmd_tests",
+    "tests-passer": "pr.tests:cmd_tests_passer",
     "relire": "relecture.commandes:cmd_relire",
     "relecture-demandee": "relecture.demandes:cmd_relecture_demandee",
     "avertir-ci": "taches.lancement:cmd_avertir_ci",
