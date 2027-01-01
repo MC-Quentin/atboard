@@ -38,7 +38,7 @@
     intervalles({piste = 'fil', noms, familles = [], origine = 0, lot}) {
       if (!p) return;
       if ((p.recus += lot.length) > MARQUES_MAX) { p.perdues++; return; }
-      p.lots.push({piste: String(piste), noms: [...noms], familles: [...familles], origine, lot: Float64Array.from(lot)});
+      p.lots.push({piste: String(piste), noms: [...noms], familles: [...familles], origine, lot: Float64Array.from(lot), quand: heure()});
     },
     nommer(dit) { nom = String(dit); },
   });

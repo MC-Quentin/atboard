@@ -23,7 +23,8 @@ class Reponses(BaseHTTPRequestHandler):
         try:
             self.send_response(status)
             for key, value in headers.items():
-                self.send_header(key, value)
+                for un in value if isinstance(value, tuple) else (value,):  # plusieurs cookies : plusieurs en-têtes du même nom
+                    self.send_header(key, un)
             self.end_headers()
             if self.command != "HEAD":
                 self.wfile.write(body)

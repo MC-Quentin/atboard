@@ -140,7 +140,7 @@ const CAS = {
         postMessage(x) { this.vrai.postMessage(x); }
       },
     });
-    o.contexte.document.getElementById = () => ({getContext: () => ({clearRect() {}, fillRect() {}})});
+    o.contexte.document.getElementById = () => ({getContext: () => ({clearRect() {}, fillRect() {}}), addEventListener() {}});
     try {
       vm.runInContext(fs.readFileSync(path.join(ici, 'billes.js'), 'utf8'), o.contexte);
       const r = await o.jusque('profil', 20_000), p = r.passages[1];

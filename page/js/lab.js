@@ -9,6 +9,7 @@ import { ICON } from './icones.js';
 import { montrerPoint } from './labcourbe.js';
 import { enchainer, enFile, fileHtml, fini, installer, poserFile, pret, retirer, surChange, viser } from './labfile.js';
 import { GESTES_PROFIL, changer, chercher, importer, ouvrirProfil, profilsHtml } from './labprofil.js';
+import { GESTES_SESSION, deplier, enCoursHtml, glisser, lancerHtml, ouvrirSession, sessionsHtml, utiliser } from './labsession.js';
 import { comparaisonHtml, quand, releveHtml } from './labreleve.js';
 import { seul } from './machine.js';
 import { attendre, refaire } from './parametres.js';
@@ -34,6 +35,7 @@ const titreProfil = (p) => (p.cible === 'import' ? 'Profil importé' : accroche(
 
 function enCours(m) {
   const page = m === E.mission, c = E.cibles.find((x) => x.nom === m.cible), n = m.protocole.passages;
+  if (m.session) return enCoursHtml(m, c && c.ouvrir);
   const dit = m.etat === 'attend' ? "Ouvre l'app sur l'appareil à mesurer, puis touche « Commencer »."
     : m.etat === 'lancee' ? 'Elle démarre.' : m.passage ? `Passage ${m.passage} sur ${n}.` : 'Chauffe : elle ne compte pas.';
   return `<div class="card mesurant" role="status"><div class="title">${m.profil ? 'Où part le temps : ' : ''}${esc(accroche(m))}</div><p class="note">${dit}</p>
@@ -66,7 +68,7 @@ function dessiner() {
   if (!corps) return;
   const vives = actives(), rates = [E.mission, E.machine].filter((m) => m && m.erreur && !vives.includes(m) && cleDe(m) === suivie);
   const file = E.cibles.some((c) => c.genre === 'page') ? fileHtml(vives.includes(E.mission) ? E.mission.id : '') : '', devant = enFile().some((d) => d.vise);
-  const h = `${devant ? file : ''}${vives.map(enCours).join('')}${rates.map((m) => `<p class="prudence"><b>Pas de ${m.profil ? 'profil' : 'relevé'}</b> : ${esc(m.erreur)}.</p>`).join('')}${vives.length ? '' : choixHtml()}${devant ? '' : file}
+  const h = `${devant ? file : ''}${vives.map(enCours).join('')}${rates.map((m) => `<p class="prudence"><b>Pas de ${m.session ? 'session' : m.profil ? 'profil' : 'relevé'}</b> : ${esc(m.erreur)}.</p>`).join('')}${vives.length ? '' : `${lancerHtml(E.cibles.filter((c) => c.genre === 'page'))}${choixHtml()}`}${devant ? '' : file}${sessionsHtml(E.sessions || [])}
     <section class="bloc"><h4>Relevés</h4>${E.releves.length ? `<ul class="passees">${E.releves.map(passeeHtml).join('')}</ul>` : '<p class="note">Aucun pour l\'instant.</p>'}</section>${profilsHtml(E.profils || [], titreProfil)}`;
   if (h !== dessiner.html) refaire(corps, dessiner.html = h);
 }
@@ -94,9 +96,9 @@ async function suivre() {
     Object.assign(E, r.body);
     poserFile(r.body);
     if (avant.some((x) => !enCause().includes(x))) {
-      const rendue = [E.mission, E.machine].find((m) => m && (m.releve || m.profil_rendu) && cleDe(m) === suivie);
+      const rendue = [E.mission, E.machine].find((m) => m && (m.releve || m.profil_rendu || m.session_rendue) && !ACTIFS.includes(m.etat) && cleDe(m) === suivie);
       await charger();
-      if (rendue && ouverte('#lab-accueil')) { suivie = ''; minuteur = null; return rendue.profil_rendu ? profil(rendue.profil_rendu) : ouvrir(rendue.releve); }
+      if (rendue && ouverte('#lab-accueil')) { suivie = ''; minuteur = null; return rendue.session_rendue ? ouvrirSession(rendue.session_rendue) : rendue.profil_rendu ? profil(rendue.profil_rendu) : ouvrir(rendue.releve); }
     }
     dessiner();
   }
@@ -120,6 +122,15 @@ async function mesurer(btn, quoi = 'mesurer') {
   if (!r || !r.ok) return fail(`Pas lancée : ${(r && r.body.erreur) || 'service injoignable'}`);
   Object.assign(E, r.body.mission ? { mission: r.body.mission } : { machine: r.body.machine });
   suivie = cleDe(r.body.mission || r.body.machine);
+  dessiner();
+  suivre();
+}
+
+async function servir(btn) {
+  const m = await utiliser(btn);
+  if (!m) return;
+  E.mission = m;
+  suivie = cleDe(m);
   dessiner();
   suivre();
 }
@@ -191,7 +202,7 @@ function tuile() {
 
 // ── Dans la page ──────────────────────────────────────────────────────────────
 
-const GESTES = { viser, retirer, pret, fini, ...GESTES_PROFIL, effacerProfil: (b) => GESTES_PROFIL.effacerProfil(b, accueil), accueil: () => accueil(), mesurer: (b) => mesurer(b), profiler: (b) => mesurer(b, 'profiler'), profil: (b) => profil(b.dataset.id), arreter, reference, effacer, ouvrir: (b) => ouvrir(b.dataset.id), point: montrerPoint };
+const GESTES = { viser, retirer, pret, fini, ...GESTES_PROFIL, ...GESTES_SESSION, utiliser: servir, effacerSession: (b) => GESTES_SESSION.effacerSession(b, accueil), effacerProfil: (b) => GESTES_PROFIL.effacerProfil(b, accueil), accueil: () => accueil(), mesurer: (b) => mesurer(b), profiler: (b) => mesurer(b, 'profiler'), profil: (b) => profil(b.dataset.id), arreter, reference, effacer, ouvrir: (b) => ouvrir(b.dataset.id), point: montrerPoint };
 document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-lab]');
   if (b) GESTES[b.dataset.lab](b);
@@ -204,8 +215,9 @@ document.addEventListener('change', (e) => {
   if (e.target.id === 'lab-fichier') importer(e.target).then((id) => { if (id) charger().then(() => profil(id)); });
   changer(e.target);
 });
-document.addEventListener('input', (e) => chercher(e.target));
+document.addEventListener('input', (e) => { chercher(e.target); glisser(e.target); });
 document.addEventListener('toggle', (e) => {
+  deplier(e.target);
   const { mesure } = e.target.dataset || {};
   if (mesure) { if (e.target.open) ouvertes.add(mesure); else ouvertes.delete(mesure); }
 }, true);
@@ -219,6 +231,12 @@ document.head.append(styles);
 installer();
 surChange(() => { if (E && ouverte('#lab-accueil')) { dessiner(); if (!minuteur) suivre(); } });
 
-// `#lab` ouvre la fenêtre : l'adresse que donne un agent. `#lab=suite` : un appareil prêt revient de l'app, la demande suivante s'ouvre.
-nommer('lab', async (suite) => { await accueil(); if (suite) enchainer(); });
+// `#lab` ouvre la fenêtre : l'adresse que donne un agent. `#lab=suite` : un appareil prêt revient de l'app, la demande suivante
+// s'ouvre. `#lab=session-…` : la session qui vient de finir dans l'app.
+nommer('lab', async (suite) => {
+  await accueil();
+  const [, session] = /^session-([\w-]+)$/.exec(suite || '') || [];
+  if (session) ouvrirSession(session);
+  else if (suite) enchainer();
+});
 proposer('lab', { de: 'Lab', nom: 'Dernier relevé', large: true, reservee: true, icone: FIOLE, tuile, relire });

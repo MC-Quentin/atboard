@@ -157,15 +157,15 @@ function montrer(lu, titre) {
     ${x.avertissements.map((a) => `<p class="prudence"><b>Attention</b> : ${esc(a)}.</p>`).join('')}
     <p class="note">${esc([quand(x.t), x.conditions.nom, versionDe(x), x.protocole.duree ? `${x.protocole.passages} × ${x.protocole.duree} s` : ''].filter(Boolean).join(' · '))}</p>
     <p class="note">${x.cout ? `Profiler a coûté ${esc(String(x.cout.valeur).replace('.', ','))} ${esc(x.cout.unite)}. ` : ''}Un profil ralentit ce qu'il regarde : il dit où part le temps, pas à quelle vitesse va le logiciel.</p>
-    <button class="retirer" data-lab="effacerProfil">Effacer ce profil</button></div>`);
+    ${x.session ? '' : '<button class="retirer" data-lab="effacerProfil">Effacer ce profil</button>'}</div>`);
   $('.sheet').classList.add('large');
-  $('#sheet-foot').innerHTML = '<div class="actions"><button class="btn sec" data-lab="accueil">Tous les profils</button></div>';
+  $('#sheet-foot').innerHTML = `<div class="actions"><button class="btn sec" ${x.session ? `data-lab="session" data-id="${esc(x.session)}">Retour à la session` : 'data-lab="accueil">Tous les profils'}</button></div>`;
   dessiner();
 }
 
-// `titre` : ce que lab.js sait dire de la cible et du scénario.
-export async function ouvrirProfil(id, titre, comment = aller) {
-  const r = await api(`lab/profil/${id}`).catch(() => null);
+// `titre` : ce que lab.js sait dire de la cible et du scénario. `quoi` : `session`, pour un moment d'une session (labsession.js).
+export async function ouvrirProfil(id, titre, comment = aller, quoi = 'profil') {
+  const r = await api(`lab/${quoi}/${id}`).catch(() => null);
   if (!r || !r.ok) return fail(`Profil illisible : ${(r && r.body.erreur) || 'service injoignable'}`);
   return comment(() => (r.body.efface ? false : montrer(r.body, titre)));
 }

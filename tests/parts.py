@@ -16,7 +16,7 @@ DUREES = {
     "page_arbre": 6, "installation": 5, "page_bandeau": 5, "sans_pr": 5, "page_vivante": 5, "acces": 5, "installer": 5,
     "contexte": 5, "page_livraison": 14, "livraison_tache": 4, "page_impact": 8, "impact": 4, "page_explorateur": 11, "explorateur": 11, "rust": 5, "notes": 3, "memoire_poser": 20, "memoire_regles": 4,
     "chantiers": 6, "discussions": 4, "page_chantiers": 9, "page_conseil": 5, "ensemble": 3,
-    "profils": 2, "profils_page": 6, "profils_import": 6, "page_profil": 2, "finies": 14, "bornes": 3, "passages": 5, "page_lieux": 5, "machines": 4, "page_vues": 9,
+    "sessions": 22, "profils": 2, "profils_page": 6, "profils_import": 6, "page_profil": 2, "finies": 14, "bornes": 3, "passages": 5, "page_lieux": 5, "machines": 4, "page_vues": 9,
 }  # fmt: skip
 AUTRE = 1.5
 

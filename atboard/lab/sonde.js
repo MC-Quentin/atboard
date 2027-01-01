@@ -6,11 +6,13 @@
 // visible, et se tenir entre l'app et requestAnimationFrame, sans rien y compter. Sur un appareil que son propriétaire a dit prêt à
 // mesurer (depuis la page d'Atboard, jamais d'ici), elle redemande toutes les cinq secondes et commence seule. Elle ne lit ni texte, ni
 // champ, ni adresse entière : ce qu'elle rend, ce sont des nombres, et le service refait son relevé clé par clé (lab/recevoir.py).
+//
+// Une session en direct, où l'on se sert de l'app pendant qu'elle enregistre, est dans direct.js : elle ne se charge qu'alors.
 (() => {
   'use strict';
   if (globalThis.atboardLab || window !== window.top) return;
 
-  const ICI = '/__vue/lab/', CLE = 'atboard-lab', APPAREIL = 'atboard-lab-appareil';
+  const ICI = '/__vue/lab/', CLE = 'atboard-lab', CLE_DIRECT = 'atboard-lab-direct';
   const REFAITS_MAX = 3, IMAGE_LONGUE = 50, FENETRE_CLS = 5000, SILENCE_CLS = 1000, AJOUTEES_MAX = 20, VALEURS_MAX = 5000;
   const MARQUES_MAX = 600_000, POSTES_MAX = 200; // pendant un profil : trois cases par début ou fin ; les postes de mémoire que l'app déclare
   const RYTHME = 5000, REBOURS = 5, JOUEUR = 10_000; // entre deux demandes d'un appareil prêt ; avant de commencer seul ; ce qu'on laisse à l'app pour donner son scénario
@@ -21,6 +23,7 @@
   let passage = null; // celui en cours : tout ce qui se compte y va
   let mesure = null; // la mesure en cours : son jeton, ses passages finis
   const memoires = new Map(); // les postes de mémoire que l'app déclare
+  let lieu = ''; // l'écran où l'app dit être
   let profileur = null; // profileur.js, chargé au premier profil : sans lui, la sonde ne sait que noter des heures
 
   // ── Ce que l'app voit ─────────────────────────────────────────────────────────────────────────
@@ -42,7 +45,7 @@
     intervalles({piste = 'fil', noms, familles = [], origine = 0, lot}) {
       if (!passage?.lots) return;
       if ((passage.recus += lot.length) > MARQUES_MAX) { passage.perdues++; return; }
-      passage.lots.push({piste: String(piste), noms: [...noms], familles: [...familles], origine, lot: Float64Array.from(lot)});
+      passage.lots.push({piste: String(piste), noms: [...noms], familles: [...familles], origine, lot: Float64Array.from(lot), quand: heure()});
     },
     memoire(nom, octets, famille = '') {
       if (octets === null) memoires.delete(nom);
@@ -55,6 +58,8 @@
       else if (passage.ajoutees.size < AJOUTEES_MAX) passage.ajoutees.set(String(nom).slice(0, 60), {unite, sens, valeurs: [valeur]});
     },
     scenario(nom, jouer) { joues.set(nom, jouer); },
+    ecran(nom) { lieu = String(nom).slice(0, 80); passage?.dire?.('ecran', lieu); },
+    geste(nom) { passage?.dire?.('geste', String(nom).slice(0, 80)); },
   });
 
   // ── Parler au service ─────────────────────────────────────────────────────────────────────────
@@ -76,11 +81,11 @@
     clearTimeout(tour);
     let pret = null;
     try {
-      const r = await demander(`${ICI}mission?suite=1&profil=1&page=${encodeURIComponent(location.pathname)}`, {credentials: 'same-origin', cache: 'no-store'});
+      const r = await demander(`${ICI}mission?suite=1&profil=1&session=1&page=${encodeURIComponent(location.pathname)}`, {credentials: 'same-origin', cache: 'no-store'});
       const dit = r.ok ? await r.json() : {};
       if (mesure) return;
       pret = dit.pret ?? null;
-      if (dit.mission) { if (dit.mission.id !== propose) (pret ? rebours : proposer)(dit.mission); }
+      if (dit.mission) { if (dit.mission.id !== propose) (pret && !dit.mission.session ? rebours : proposer)(dit.mission); }
       else suite(pret, dit.ailleurs);
     } catch { /* le service ne répond pas : l'app n'a pas à le savoir */ } finally {
       demande = false;
@@ -171,8 +176,9 @@
   };
 
   const minuscule = titre => titre.charAt(0).toLowerCase() + titre.slice(1);
-  const nommer = m => `Lab : ${m.pour ?? m.cible}, ${m.suite ? 'suite rapide' : minuscule(m.titre)}`;
+  const nommer = m => m.session ? `Lab : ${m.pour ?? m.cible}, sers-toi de l'app` : `Lab : ${m.pour ?? m.cible}, ${m.suite ? 'suite rapide' : minuscule(m.titre)}`;
   function detailler(m) {
+    if (m.session) return `${m.session.consignes.length ? `${m.session.consignes.length} étape${m.session.consignes.length > 1 ? 's' : ''} à suivre` : 'Comme d\'habitude'} : il enregistre ce que chaque geste coûte, jamais un texte.`;
     if (!m.suite) return `${m.consigne} ${m.protocole.passages} × ${m.protocole.duree} s.`.trim();
     return `${m.etapes.map((e, k) => k ? minuscule(e.titre) : e.titre).join(', ')} : ${Math.max(1, Math.round(m.secondes / 60))} min environ. Ne touche plus à l'écran.`;
   }
@@ -181,6 +187,7 @@
     propose = mission.id;
     attente = '';
     depart = null;
+    if (mission.session?.accord) return commencer(mission); // ouverte d'un toucher depuis la page d'Atboard : c'était dire oui
     bandeau.dire(nommer(mission), detailler(mission),
       ['Refuser', () => { propose = ''; bandeau.fermer(); poster('renoncer', {id: mission.id, raison: 'refus'}).catch(() => {}).finally(chercher); }], ['Commencer', () => commencer(mission), true]);
   }
@@ -361,8 +368,9 @@
     return profileur.fermer(p, {memoires, noter, passages: etape().protocole.passages});
   }
   function noter(n) { // ce que coûte de noter, sur cet appareil : un passage pour rire
+    const avant = passage;
     passage = {marques: []};
-    try { while (n--) debut('x', ''); } finally { passage = null; }
+    try { while (n--) debut('x', ''); } finally { passage = avant; }
   }
 
   // ── Mener la mesure ───────────────────────────────────────────────────────────────────────────
@@ -416,9 +424,10 @@
   }
 
   async function commencer(mission) {
-    if (mesure) return;
+    if (mesure) return undefined;
+    if (mission.session) return enDirect(mission);
     mesure = {mission: {...mission, etapes: mission.etapes ?? [mission]}};
-    await mener(async () => {
+    return mener(async () => {
       if (mission.profil) await charger();
       entamer(0, (await poster('prendre', {id: mission.id})).jeton);
       return ouvrirEtape();
@@ -540,39 +549,33 @@
     plusTard(chercher, 1500); // le temps de lire comment elle a fini
   }
 
+  // Une session en direct : direct.js la mène, d'une page à l'autre de l'app. `garde` : ce que la page d'avant a laissé. Ce que celle-ci nomme en se
+  // chargeant se note déjà.
+  const vierge = () => ({marques: [], lots: [], recus: 0, perdues: 0, ajoutees: new Map(), images: 0, derniere: -1, cout: 0, depuis: heure()});
+  async function enDirect(mission, garde = null) {
+    mesure = {mission};
+    bandeau.fermer();
+    if (garde) passage = vierge();
+    try {
+      const {mener: suivre} = await import(`${ICI}direct.js`);
+      await suivre({fenetre: window, cle: CLE_DIRECT, poster, heure, image, plusTard, memoires, noter, vierge, connues, Fin, lieu: () => lieu, ici: () => passage, poser: p => { passage = p; }}, mission, garde);
+    } catch (e) { console.error(e); sessionStorage.removeItem(CLE_DIRECT); } finally { passage = mesure = null; propose = attente = ''; }
+    plusTard(chercher, 1500);
+  }
+
   // ── Rendre le relevé ──────────────────────────────────────────────────────────────────────────
 
-  function appareil() {
-    try {
-      const deja = localStorage.getItem(APPAREIL);
-      if (/^[0-9a-f]{16}$/.test(deja ?? '')) return deja;
-    } catch { /* pas de mémoire : un appareil neuf à chaque fois, qui ne se compare à aucun autre */ }
-    const neuf = [...crypto.getRandomValues(new Uint8Array(8))].map(x => x.toString(16).padStart(2, '0')).join('');
-    try { localStorage.setItem(APPAREIL, neuf); } catch { /* de même */ }
-    return neuf;
-  }
-
-  function conditions() {
-    const ua = navigator.userAgent, version = motif => Number(ua.match(motif)?.[1]);
-    const systeme = /iPhone/.test(ua) ? 'iphone' : /iPad/.test(ua) || /Macintosh/.test(ua) && navigator.maxTouchPoints > 1 ? 'ipad' : /Android/.test(ua) ? 'android'
-      : /CrOS/.test(ua) ? 'chromeos' : /Macintosh/.test(ua) ? 'mac' : /Windows/.test(ua) ? 'windows' : /Linux/.test(ua) ? 'linux' : 'autre';
-    const vus = [['edge', /Edg(?:A|iOS)?\/(\d+)/], ['opera', /OPR\/(\d+)/], ['samsung', /SamsungBrowser\/(\d+)/], ['firefox', /(?:Firefox|FxiOS)\/(\d+)/], ['chrome', /(?:Chrome|CriOS)\/(\d+)/], ['safari', /Version\/(\d+).*Safari/]];
-    const [navigateur, motif] = vus.find(([, m]) => m.test(ua)) ?? ['autre', /$^/];
-    return {appareil: appareil(), systeme, navigateur, version: version(motif) || null, largeur: innerWidth, hauteur: innerHeight, densite: devicePixelRatio, coeurs: navigator.hardwareConcurrency ?? null,
-      page: location.pathname};
-  }
-
   async function rendre() {
-    const {jeton, passages, refaits, mission: {profil}} = mesure, ajoutees = {};
+    const {jeton, passages, refaits, mission: {profil}} = mesure, ajoutees = {}, {conditions} = await import(`${ICI}appareil.js`);
     if (profil) {
-      const {suivant} = await poster('profil', {jeton, conditions: conditions(), passages, refaits});
+      const {suivant} = await poster('profil', {jeton, conditions: conditions(window), passages, refaits});
       mesure.rendue = true;
       return poursuite(suivant);
     }
     passages.forEach((p, k) => {
       for (const [nom, {unite, sens, valeur}] of Object.entries(p.ajoutees)) (ajoutees[nom] ??= {unite, sens, valeurs: passages.map(() => null)}).valeurs[k] = valeur;
     });
-    const {suivant} = await poster('releve', {jeton, conditions: conditions(), passages: passages.map(({mesures, absents, muettes}) => ({mesures, absents, muettes})), ajoutees, refaits, cout: mediane(passages.map(p => p.cout))});
+    const {suivant} = await poster('releve', {jeton, conditions: conditions(window), passages: passages.map(({mesures, absents, muettes}) => ({mesures, absents, muettes})), ajoutees, refaits, cout: mediane(passages.map(p => p.cout))});
     mesure.rendue = true;
     return poursuite(suivant);
   }
@@ -581,7 +584,10 @@
 
   performance.setResourceTimingBufferSize?.(2000); // 250 d'ordinaire : une app en développement en demande bien plus
   const garde = reprendre();
-  if (garde) poursuivre(garde);
+  let direct = null;
+  try { direct = JSON.parse(sessionStorage.getItem(CLE_DIRECT)); } catch { /* rien à reprendre */ }
+  if (direct) enDirect(null, direct);
+  else if (garde) poursuivre(garde);
   else chercher();
   document.addEventListener('visibilitychange', chercher);
   addEventListener('focus', chercher);

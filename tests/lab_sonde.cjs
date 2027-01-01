@@ -7,7 +7,7 @@ const CAS = {
   async 'sans mesure demandée, elle ne pose qu’une question et ne montre rien'() {
     const o = onglet();
     await dormir(400);
-    assert.deepEqual(o.envois.map(e => e.quoi), ['mission?suite=1&profil=1&page=%2Fclients%2F42']);
+    assert.deepEqual(o.envois.map(e => e.quoi), ['mission?suite=1&profil=1&session=1&page=%2Fclients%2F42']);
     assert.equal(o.bandeau(), '');
     o.lab.mesure('temps_gpu', 3);
     let vue = null;

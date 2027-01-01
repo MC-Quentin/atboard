@@ -42,7 +42,7 @@ def conditions(dit):
             "densite": round(densite, 2) if densite else None, "coeurs": _entier(dit.get("coeurs"), 1024), "page": chemin(dit.get("page"))}  # fmt: skip
 
 
-def _ajoutees(dit, passages):
+def ajoutees_de(dit, passages):
     """({nom: mesure}, celles qu'on a dû écarter) de ce que l'app ajoute par `atboardLab.mesure`."""
     faites, ecartees = {}, 0
     for nom, x in (list(dit.items()) if isinstance(dit, dict) else [])[:200]:
@@ -78,7 +78,7 @@ def refaire(envoi, scenario, protocole):
         absents[nom] = ABSENCES[code] if isinstance(code, str) and code in ABSENCES else m.absente or ABSENCES["rien"]
     if not mesures:
         raise ValueError("aucune mesure")
-    ajoutees, ecartees = _ajoutees(envoi.get("ajoutees"), protocole["passages"])
+    ajoutees, ecartees = ajoutees_de(envoi.get("ajoutees"), protocole["passages"])
     avertissements = []
     if refaits := _entier(envoi.get("refaits"), REFAITS_MAX):
         avertissements.append(f"{refaits} passage{'s refaits' if refaits > 1 else ' refait'} : l'app avait quitté l'écran, ou l'écran avait été touché")
