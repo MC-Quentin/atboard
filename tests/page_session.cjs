@@ -61,7 +61,7 @@ finir(async () => {
     Object.assign(vu, { ouverte: [fenetre.opener, fenetre.location.href], encours: dit($('.mesurant')) });
   }
   await jusqua(() => $('#lab-moment') && dit($('#lab-moment'))); // finie, ou nommée par l'adresse : elle s'ouvre seule
-  Object.assign(vu, { titre: dit($('#sheet-title')), couteux: tous('#lab-session .bloc .moments li'), moment: dit($('#lab-moment')), etapes: tous('.consignes li'), barres: document.querySelectorAll('.bd-trace rect').length,
+  Object.assign(vu, { titre: dit($('#sheet-title')), verdict: dit($('.verdict')), problemes: tous('.probleme'), parts: tous('.occupation-dite li'), depenses: tous('.depenses li'), moment: dit($('#lab-moment')), etapes: tous('.consignes li'), barres: document.querySelectorAll('.bd-trace rect').length,
     images: document.querySelectorAll('#sheet-root img').length, hauteurs: [...document.querySelectorAll('.bd-trace rect')].every((r) => Number(r.getAttribute('height')) <= 60), absents: tous('.absente b') });
   $('#lab-tous').open = true;
   $('#lab-tous').dispatchEvent(new window.Event('toggle'));
@@ -71,7 +71,7 @@ finir(async () => {
   vu.premier = dit($('#lab-moment h4'));
   await clic('[data-lab="suivant"]');
   vu.second = dit($('#lab-moment h4'));
-  await clic('#lab-session .bloc .moments button');
+  await clic('.probleme button'); // mène à son pire moment
   await clic('#lab-moment [data-lab="arbre"]');
   await jusqua(() => $('#lab-profil'));
   Object.assign(vu, { arbre: dit($('.postes li')), sans_effacer: $('[data-lab="effacerProfil"]') === null, retour: dit($('#sheet-foot')) });

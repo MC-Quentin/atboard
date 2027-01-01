@@ -15,6 +15,7 @@ MORCEAU_RE = re.compile(r"^[a-z0-9-]{6,40}$")
 MOMENTS_MAX = 200  # par morceau
 DUREE_MAX = 2 * 3_600_000  # ms : bien au-delà de ce que dure une session, pauses comprises
 LENT = 60_000  # ms : une image, une réponse
+TRANCHE, TRAME = 1000, 5  # ms : le pas de la trame (lab/direct.js) ; ce que dit chacun
 
 
 def _mot(x):
@@ -57,6 +58,20 @@ def _causes(x):
     return {"source": x["source"], "nomme": round((metriques.nombre(x.get("nomme"), LENT * 1000) or 0) / 1000, 1), "postes": faits} if faits else None
 
 
+def _trame(x, duree):
+    """Seconde par seconde : [[images, la plus longue, leur retard, fil occupé, fil libre]], en ms ; None : une sonde d'avant ne l'envoie pas."""
+    if not isinstance(x, list) or not x or len(x) % TRAME or len(x) > TRAME * (duree // TRANCHE + 2):
+        return None
+    dits = [_entier(v, LENT) for v in x]
+    return None if None in dits else [dits[k:k + TRAME] for k in range(0, len(dits), TRAME)]
+
+
+def _paire(x):
+    """[fil occupé, fil libre] pendant l'image la plus longue, en ms, ou None."""
+    dits = [_entier(v, LENT) for v in x] if isinstance(x, list) and len(x) == 2 else [None]
+    return None if None in dits else dits
+
+
 def _profil(x):
     """Ce que `profils.construire` attend de l'arbre d'un moment, ou None."""
     if not isinstance(x, dict):
@@ -82,7 +97,7 @@ def _moment(x, consignes):
         "debut": debut, "fin": fin, "genre": x["genre"], "sorte": _mot(x.get("sorte")), "id": _identifiant(x.get("id")), "nom": noms.nettoyer(x.get("nom"), 60), "dit": noms.nettoyer(x.get("dit"), 60),
         "vers": recevoir.chemin(vers) if vers.startswith("/") else noms.nettoyer(vers, 60), "page": recevoir.chemin(x.get("page")), "lieu": noms.nettoyer(x.get("lieu"), 60),
         "etape": etape if type(etape) is int and 0 <= etape < consignes else None, "fois": max(1, _entier(x.get("fois"), 10_000) or 1), "suite": x.get("suite") is True,
-        "fluidite": _fluidite(x.get("fluidite")), "causes": _causes(x.get("causes")), "demandees": _entier(x.get("demandees"), 1_000_000), "erreurs": _entier(x.get("erreurs"), 1_000_000) or 0,
+        "fluidite": _fluidite(x.get("fluidite")), "causes": _causes(x.get("causes")), "pire_fil": _paire(x.get("pire_fil")), "trame": _trame(x.get("trame"), fin - debut), "demandees": _entier(x.get("demandees"), 1_000_000), "erreurs": _entier(x.get("erreurs"), 1_000_000) or 0,
         "reponse": _entier(x.get("reponse"), LENT), "signale": x.get("signale") is True, "bloque": _entier(x.get("bloque"), DUREE_MAX), "memoire": memoire("memoire"), "memoire_app": memoire("memoire_app"),
         "requetes": _entier(x.get("requetes"), 1_000_000), "octets": _entier(x.get("octets"), 1e12), "app": {nom: {"valeur": m["valeur"], "unite": m["unite"], "titre": m["titre"]} for nom, m in ajoutees.items()},
     }, _profil(x.get("profil"))  # fmt: skip

@@ -54,7 +54,9 @@ export function fileHtml(sauf) {
   const l = F.demandes.filter((d) => d.id !== sauf), pret = F.pret
     ? `<div class="pret"><p><b>Cet appareil est prêt à mesurer jusqu'à ${hhmm(F.pret)}.</b> Laisse cette page ou l'app à l'écran : les demandes s'y enchaînent.</p><button class="btn sec" data-lab="fini">Arrêter</button></div>`
     : `<div class="pret"><p>Pendant ${num(F.minutes)} min, les demandes s'enchaînent sur cet appareil sans autre toucher, tant que l'app reste à l'écran.${F.autre ? ' Un autre appareil est prêt en ce moment : celui-ci le remplacerait.' : ''}</p><button class="btn sec" data-lab="pret">Cet appareil est prêt à mesurer</button></div>`;
-  return `${ennui ? `<p class="prudence"><b>Pas ouverte</b> : ${esc(ennui)}.</p>` : ''}${l.length ? `<section class="bloc"><h4>Demandes en attente</h4><ul class="attendues">${l.map(carte).join('')}</ul></section>` : ''}${pret}`;
+  const dite = ennui ? `<p class="prudence"><b>Pas ouverte</b> : ${esc(ennui)}.</p>` : '';
+  if (!l.length && !F.pret) return `${dite}<details class="repli" id="lab-agents"><summary><span>Mesurer pour les agents</span></summary>${pret}</details>`; // rien n'attend : elle ne prend pas de place
+  return `${dite}${l.length ? `<section class="bloc"><h4>Demandé par les agents</h4><ul class="attendues">${l.map(carte).join('')}</ul></section>` : ''}${pret}`;
 }
 
 // Hors de la fenêtre : une ligne en tête de page, comme ce qui attend le propriétaire.

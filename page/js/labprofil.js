@@ -9,7 +9,6 @@ import { quand } from './labreleve.js';
 import { attendre } from './parametres.js';
 import { aller, remplacer } from './parcours.js';
 import { api, post } from './reseau.js';
-import { plural } from './textes.js';
 
 const DIX = 10, PLUS = 100;
 const RESSOURCES = { processeur: 'Processeur', carte_graphique: 'Carte graphique', memoire: 'Mémoire', projet: 'Le projet' };
@@ -38,11 +37,13 @@ function posteHtml(x, k, p, plus) {
 
 const suiteHtml = (reste) => (reste > 0 ? `<button class="voir-suite" data-lab="postes">Voir plus (${reste} de plus)</button>` : '');
 
+const SANS_NOM = { '(au repos)': 'Au repos : ce fil n\'avait rien à faire', '(occupé, sans nom)': 'Occupé, sans nom : ce fil était pris, rien ne dit par quoi' };
+
 function classementHtml(p) {
   const l = postes(P.profil, p, P), vus = l.slice(0, P.combien), plus = l.length ? l[0][P.tri] : 0;
   return `${vus.length ? `<ol class="postes">${vus.map((x, k) => posteHtml(x, k, p, plus)).join('')}</ol>` : `<p class="note">${P.cherche ? 'Aucun poste de ce nom.' : 'Rien n\'y est nommé.'}</p>`}
     ${suiteHtml(l.length - vus.length)}
-    ${reste(P.profil, p).map((x) => `<p class="sans-nom"><span>${x.nom === '(au repos)' ? 'Au repos : ce fil n\'avait rien à faire' : 'Non attribué : du temps écoulé que rien ne nomme'}</span><b>${part(x.part)}</b><small>${dire(x.propre, p.unite)}</small></p>`).join('')}`;
+    ${reste(P.profil, p).map((x) => `<p class="sans-nom"><span>${SANS_NOM[x.nom] || 'Non attribué : du temps écoulé que rien ne nomme'}</span><b>${part(x.part)}</b><small>${dire(x.propre, p.unite)}</small></p>`).join('')}`;
 }
 
 // ── L'écart avec un autre ─────────────────────────────────────────────────────
@@ -205,9 +206,9 @@ export function chercher({ id, value }) { if (id === 'lab-cherche') { P.cherche 
 
 // ── Dans l'accueil du Lab ─────────────────────────────────────────────────────
 
-export const profilsHtml = (l, titre) => `<section class="bloc"><h4>Où part le temps</h4>${l.length ? `<ul class="passees">${l.map((p) =>
-  `<li><button data-lab="profil" data-id="${esc(p.id)}"><b>${esc(titre(p))}</b><small>${esc([quand(p.t), p.nom, versionDe(p), p.etiquette, plural(p.pistes.length, 'piste')].filter(Boolean).join(' · '))}</small></button></li>`).join('')}</ul>` : '<p class="note">Aucun profil pour l\'instant.</p>'}
-  <label class="importer">Importer un profil enregistré ailleurs<input type="file" id="lab-fichier"></label><p class="note">Chrome (trace, .cpuprofile), Firefox Profiler, perf, piles repliées ; compressé ou non, 24 Mo au plus.</p></section>`;
+// Un profil dans la liste de ce qui est gardé : [titre, détail].
+export const direProfil = (p, titre) => [`Où part le temps : ${titre}`, [quand(p.t), p.nom, versionDe(p), p.etiquette].filter(Boolean).join(' · ')];
+export const IMPORTER = `<label class="importer">Importer un profil enregistré ailleurs<input type="file" id="lab-fichier"></label><p class="note">Chrome (trace, .cpuprofile), Firefox Profiler, perf, piles repliées ; compressé ou non, 24 Mo au plus.</p>`;
 
 // L'identifiant du profil, ou rien : la page a dit pourquoi.
 export async function importer(champ) {

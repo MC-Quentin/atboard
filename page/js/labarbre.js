@@ -1,7 +1,7 @@
 // Les calculs d'un profil (docs/lab.md, « Où part le temps »), sans rien dessiner. Les mêmes que atboard/lab/classer.py : tests/profils.json
 // tient les deux à la même réponse. `p` : une piste, UN fil ou UNE mémoire ; rien ne s'additionne d'une piste à l'autre.
 
-const REPOS = '(au repos)', RIEN = '(non attribué)';
+const REPOS = '(au repos)', OCCUPE = '(occupé, sans nom)', HORS = [OCCUPE, REPOS], RIEN = '(non attribué)';
 export const GROUPES = { nom: 'Fonction ou nom', famille: 'Famille', fichier: 'Fichier', module: 'Module', bibliotheque: 'Bibliothèque' };
 export const TRIS = { propre: 'Temps propre', total: 'Temps total', appels: 'Nombre d\'appels', image: 'Coût par image' };
 const NOM = 0, FAMILLE = 1, FICHIER = 2, LIGNE = 3, BIBLIOTHEQUE = 4; // les colonnes de `profil.noms`
@@ -26,7 +26,7 @@ const base = (p) => (p.cumule ? totaux(p)[0] : Math.max(somme(p.durees), totaux(
 export const nomDe = (profil, p, k) => profil.noms[p.noms[k]] || [RIEN, '', '', 0, ''];
 
 function groupe(n, par) {
-  if (n[NOM] === REPOS) return REPOS;
+  if (HORS.includes(n[NOM])) return n[NOM];
   if (par === 'module') return n[FICHIER].split('/').slice(0, -1).join('/') || (n[FICHIER] ? '(racine du projet)' : '(sans fichier)');
   return { famille: n[FAMILLE] || '(sans famille)', fichier: n[FICHIER] || '(sans fichier)', bibliotheque: n[BIBLIOTHEQUE] || '(le projet)' }[par];
 }
@@ -50,7 +50,7 @@ export function postes(profil, p, { par = 'nom', tri = 'propre', cherche = '' } 
   const mot = cherche.trim().toLowerCase(), seul = par === 'nom', dits = [];
   for (const x of vus.values()) {
     const { de } = x, nom = x.cle.split('\n')[0];
-    if (nom === REPOS) continue;
+    if (HORS.includes(nom)) continue;
     const y = { cle: x.cle, noeud: x.noeud, nom, famille: seul ? de[FAMILLE] : '', fichier: seul ? de[FICHIER] : '', ligne: seul ? de[LIGNE] : 0, propre: x.propre / n, total: x.total / n,
       appels: p.appels ? x.appels / n : null, image: images ? x.propre / images : null, part: x.propre / tout, partTotal: x.total / tout };
     if (!mot || `${y.nom} ${y.famille} ${y.fichier}`.toLowerCase().includes(mot)) dits.push(y);
@@ -59,11 +59,11 @@ export function postes(profil, p, { par = 'nom', tri = 'propre', cherche = '' } 
   return dits.sort((a, b) => (b[tri] || 0) - (a[tri] || 0) || b.total - a.total || ordre(a.nom, b.nom) || ordre(a.fichier, b.fichier));
 }
 
-// Ce qui n'est à aucun poste : le repos, et ce que rien ne nomme. Toujours montré.
+// Ce qui n'est à aucun poste : le fil pris sans qu'on sache par quoi, le repos, et ce dont on ne sait rien. Toujours montré.
 export function reste(profil, p) {
   const { propre } = sommes(p), n = p.durees.length, tout = base(p);
-  const repos = propre.reduce((s, v, k) => s + (k && nomDe(profil, p, k)[NOM] === REPOS ? v : 0), 0);
-  return [[REPOS, repos], [RIEN, propre[0]]].filter(([, v]) => v).map(([nom, v]) => ({ nom, propre: v / n, part: v / tout }));
+  const de = (nom) => [nom, propre.reduce((s, v, k) => s + (k && nomDe(profil, p, k)[NOM] === nom ? v : 0), 0)];
+  return [...HORS.map(de), [RIEN, propre[0]]].filter(([, v]) => v).map(([nom, v]) => ({ nom, propre: v / n, part: v / tout }));
 }
 
 function nombre(v, decimales, unite) {

@@ -36,8 +36,13 @@ class Refus(RuntimeError):
 # ── La file ────────────────────────────────────────────────────────────────────────────────────
 
 
-def _fichier():
-    return releves.dossier() + "/demandes.json"
+def _fichier(finies=False):
+    """Celles qui vivent se réécrivent à chaque nouvelle de l'appareil, toutes les quelques secondes ; les finies, à part, quand l'une finit."""
+    return releves.dossier() + ("/demandes-finies.json" if finies else "/demandes.json")
+
+
+def _lues(finies=False):
+    return commun.lire_json(_fichier(finies)).get("demandes") or []
 
 
 def _actuelle(d, frais=False):
@@ -56,7 +61,8 @@ def _actuelle(d, frais=False):
 
 def toutes():
     """Les demandes, dans l'ordre où elles ont été faites : celles qui attendent, celle qui se mesure, les dernières finies."""
-    return [_actuelle(d) for d in commun.lire_json(_fichier()).get("demandes") or []]
+    vues = {d["id"]: d for d in (*_lues(), *_lues(finies=True))}  # coupé entre les deux écritures, l'une est dans les deux fichiers
+    return [_actuelle(d) for d in sorted(vues.values(), key=lambda d: d["demande"])]
 
 
 @contextlib.contextmanager
@@ -65,8 +71,10 @@ def _tenir():
     with commun.verrou(releves.dossier(), ".demandes"):
         file = toutes()
         yield file
-        finies = sorted((d for d in file if d["etat"] not in ACTIFS), key=lambda d: d["maj"])[:-GARDEES]
-        commun.ecrire_json(_fichier(), {"demandes": [d for d in file if d not in finies]})
+        finies = sorted((d for d in file if d["etat"] not in ACTIFS), key=lambda d: d["maj"])[-GARDEES:]
+        for dites, a_part in ((finies, True), ([d for d in file if d["etat"] in ACTIFS], False)):
+            if dites != _lues(a_part):
+                commun.ecrire_json(_fichier(a_part), {"demandes": dites})
 
 
 def _changer(d, **change):
@@ -302,8 +310,8 @@ def suivre(jeton, vue, envoi):
             raise Refus("cette cible n'est plus déclarée")
         s, version = d["session"], visee.version(vue)
         rangee = sessions.ajouter((d["sessions"] or [None])[-1], envoi, cible=cible, consignes=s["consignes"], version=d["version"], change=version["commit"] != d["version"]["commit"], note=d["note"], quand=d["debut"])
-        s.update(etape=rangee["etape"], moments=len(rangee["moments"]), duree=rangee["duree"], cachee=envoi.get("cachee") is True)
-        if rangee["moments"] or d["sessions"]:
+        s.update(etape=rangee["etape"], moments=rangee["combien"], duree=rangee["duree"], cachee=envoi.get("cachee") is True)
+        if rangee["combien"] or d["sessions"]:
             d["sessions"] = [rangee["id"]]
         fin = {"finir": True, "voir": f"{page_du_lab()}=session-{rangee['id']}" if d["sessions"] else None}
         if d["etat"] == FINIE:

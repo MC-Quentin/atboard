@@ -1,9 +1,24 @@
 // La sonde du Lab (atboard/lab/sonde.js) dans un navigateur de papier : ce qu'elle demande, ce qu'elle rend, quand elle s'arrête.
 // node tests/lab_sonde.cjs   (lancé par tests/test_lab_page.py)
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 const {MISSION, dormir, jouer, lance, onglet} = require('./lab_onglet.cjs');
 
 const CAS = {
+  async 'au repos, elle ne pèse presque rien : ni minuteur, ni observateur, ni fichier de plus'() {
+    assert.ok(fs.statSync(path.join(__dirname, '../atboard/lab/sonde.js')).size < 8000); // avant compression ; c'est tout ce que l'app charge
+    const o = onglet();
+    await dormir(200);
+    assert.deepEqual([o.charges, o.minuteurs, o.observateurs.length, o.ecoutes(), o.envois.length], [[], 0, 0, ['focus', 'visibilitychange'], 1]);
+    const f = () => {}, debut = performance.now();
+    for (let k = 0; k < 200_000; k++) { o.lab.debut('image'); o.lab.fin('image'); }
+    const unite = (performance.now() - debut) / 200_000; // ms pour un début et une fin
+    assert.ok(unite < 0.002, `${unite} ms`); // mille noms par image n'en prendraient pas le dixième
+    o.contexte.requestAnimationFrame(f);
+    o.lab.attente('réseau')();
+    assert.deepEqual([o.charges, o.minuteurs, o.envois.length], [[], 0, 1]);
+  },
   async 'sans mesure demandée, elle ne pose qu’une question et ne montre rien'() {
     const o = onglet();
     await dormir(400);

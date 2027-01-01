@@ -3,13 +3,13 @@
   À l'adresse de l'app :
     POST /__vue/lab/direct          {"jeton", "morceau", "moments", …} : un morceau de la session ; 409 si elle n'est plus attendue
   À l'adresse de la page :
-    GET  /__versions/lab/session/<session>              sa ligne de temps, ses moments et ce que l'appareil n'a pas donné
+    GET  /__versions/lab/session/<session>              sa synthèse, ses gestes, ses moments et ce que l'appareil n'a pas donné
     GET  /__versions/lab/session/<session>/<n>          où part le temps pendant ce moment, au format d'un profil ; 0 : toute la session
     POST /__versions/lab/utiliser         {"cible"} : une session libre ; ce navigateur la commence en ouvrant l'app, sans rien redemander
     POST /__versions/lab/session-effacer  {"session"}
 """
 
-from atboard.lab import cibles, missions, sessions
+from atboard.lab import cibles, missions, sessions, synthese_session
 from atboard.lab.metriques import PAGE
 
 OCTETS_ENVOI = 1 << 20  # ce que laisse passer nginx à l'adresse de l'app
@@ -27,7 +27,7 @@ def lire(handler, quoi):
     try:
         s = sessions.trouver(ident)
         if not reste:
-            return handler.send(200, {"session": sessions.montree(s)})
+            return handler.send(200, {"session": synthese_session.montree(s)})
         if len(reste) == 1 and reste[0].isdecimal() and len(reste[0]) < 6:
             return handler.send(200, {"profil": sessions.arbre(s, int(reste[0])), "autres": []})
     except RuntimeError as exc:

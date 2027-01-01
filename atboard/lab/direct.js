@@ -1,27 +1,32 @@
 // Une session en direct (docs/lab.md, « Se servir de l'app ») : on se sert de l'app, et ce que chaque geste coûte s'enregistre à mesure. Chargé
 // par la sonde quand une session commence, et par chaque page de l'app tant qu'elle dure.
 //
-// L'enregistrement est une suite de moments : un geste et ce qui le suit, un changement d'écran, une étape, ou rien. Chacun a ses chiffres et son
-// arbre (profileur.js). Ils partent par morceaux, toutes les quelques secondes : une app qui se ferme n'en perd que le dernier. D'un geste, rien
+// L'enregistrement est une suite de moments : un geste et ce qui le suit, un changement d'écran, une étape, ou rien. Chacun a ses chiffres, seconde
+// par seconde, et son arbre (profileur.js). Ils partent par morceaux, toutes les quelques secondes, et quand personne ne touche l'écran : une app qui
+// se ferme n'en perd que le dernier, et l'envoi ne tombe pas au milieu d'un geste. D'un geste, rien
 // ne se lit que sa sorte et le nom que le code de l'app donne à l'élément : ni texte, ni touche, ni position, ni nombre de frappes.
 import { conditions } from './appareil.js';
+import { dans, veiller } from './fil.js';
 import { abandonner, arbresDe, calibrer, declaree, desIntervalles, desPiles, ouvrir, plier, ranger, recolter, us } from './profileur.js';
 
 const MOMENT = 10_000, CALME = 2000, SUITE = 1000; // ms : un moment au plus ; sans geste, il finit ; le même geste repris avant ne fait qu'un
 const MORCEAU = 5000, TARD = 300; // ms : un morceau part à la fin du moment qui passe cet âge ; ce que le navigateur met à signaler ce qui vient d'avoir lieu
+const PATIENCE = 4000, REPIT = 400, TRANCHE = 1000; // ms : ce qu'un morceau attend au plus la fin d'un geste ; sans rien toucher, elle est là ; le pas de la trame
 const BORNE = 30 * 60_000; // ms : au-delà, la session s'arrête d'elle-même
 const LONGUE = 50, LENTE = 25, ECRAN = 1000 / 60; // ms : une image longue ; une image en retard ; ce qu'elle aurait pris à 60 par seconde
 const NOEUDS = 250, NOEUDS_VITE = 60, VITE = 40_000; // par moment ; quand la page s'en va, où un envoi est borné par le navigateur
 const ESSAIS = 4, EN_ATTENTE = 6, CAUSES = 3, GLISSE = 10;
 const MOI = 'La sonde du Lab', CONTINUS = ['toucher', 'defiler', 'glisser', 'pincer', 'saisir', 'clavier'];
+const DOIGTS = ['toucher', 'defiler', 'glisser', 'pincer']; // sur le même élément, ce sont les temps d'un même geste
 
 const somme = l => l.reduce((a, b) => a + b, 0);
 
 // De l'élément touché, ce que le code de l'app en dit, et rien de ce qu'il affiche. `data-atboard-muet` : rien du tout.
 function designer(cible) {
-  const e = cible?.closest?.('button,a,input,select,textarea,summary,label,canvas,[role],[data-atboard-nom]') ?? cible;
+  const connu = cible?.closest?.('button,a,input,select,textarea,summary,label,canvas,[role],[data-atboard-nom]'), e = connu ?? cible;
   if (!e?.tagName || e.closest?.('[data-atboard-muet]')) return {sorte: '', id: '', nom: ''};
-  return {sorte: (e.getAttribute?.('role') || e.tagName).toLowerCase().slice(0, 40), id: String(e.id ?? '').slice(0, 60), nom: (e.getAttribute?.('data-atboard-nom') ?? '').slice(0, 80)};
+  return {sorte: connu ? (e.getAttribute?.('role') || e.tagName).toLowerCase().slice(0, 40) : '', // « div » ne dit rien à personne
+     id: String(e.id ?? '').slice(0, 60), nom: (e.getAttribute?.('data-atboard-nom') ?? '').slice(0, 80)};
 }
 
 // ── Le bandeau : il reste petit, se déplace, et ne bouge pas de lui-même ──────────────────────
@@ -78,7 +83,7 @@ export async function mener(o, mission, garde) {
     if (mission.chemin) { f.location.assign(mission.chemin); return new Promise(() => {}); } // une version visée : la page ouverte a pu l'être avant elle
   }
 
-  let p = null, m = null, activite = 0, avant = null, fini = '', conclue = false, endormie = false, page = '', lieu = o.lieu(), conclure = null, perdus = 0;
+  let p = null, m = null, activite = 0, touche = -Infinity, avant = null, fini = '', conclue = false, endormie = false, page = '', lieu = o.lieu(), conclure = null, perdus = 0, veille = null;
   const entrees = {event: [], longtask: [], resource: [], measure: [], 'long-animation-frame': []}, observes = new Set(), observateurs = [], travail = [];
   const pointeurs = new Map(), enRoute = new Set(), aEnvoyer = []; // enRoute : les morceaux qui se calculent ; aEnvoyer : ceux que le service n'a pas encore pris
   const fin = new Promise(x => { conclure = x; });
@@ -97,7 +102,7 @@ export async function mener(o, mission, garde) {
   function commencer(t, genre, ou = {}, plus = {}) {
     activite = t;
     page = ouCela();
-    m = {t, genre, ...ou, page, lieu, etape: s.etape < s.consignes.length ? s.etape : null, fois: 1, images: [], pire: null, demandees: p.images, erreurs: 0, vers: '', dit: '', ...plus};
+    m = {t, genre, ...ou, page, lieu, etape: s.etape < s.consignes.length ? s.etape : null, fois: 1, images: [], quand: [], pire: null, demandees: p.images, erreurs: 0, vers: '', dit: '', ...plus};
   }
   function couper(t, genre, ou, plus) {
     if (!m) return;
@@ -115,12 +120,15 @@ export async function mener(o, mission, garde) {
     commencer(t, genre, ou, plus);
   }
 
-  const memeGenre = (genre, ou) => m.genre === genre && m.sorte === ou.sorte && m.id === ou.id && m.nom === ou.nom && heure() - activite < SUITE;
+  const meme = (genre, ou, t) => t - activite < SUITE && (m.genre === genre || DOIGTS.includes(genre) && DOIGTS.includes(m.genre)) && (genre === 'pincer' || m.sorte === ou.sorte && m.id === ou.id && m.nom === ou.nom);
+  const devenir = genre => { m.genre = genre; m.fois = 1; };
   function geste(genre, e) {
     if (!m || !e.isTrusted || e.target === banniere.hote) return;
     const t = heure(), ou = designer(e.target);
-    if (genre === 'pincer' && ['toucher', 'glisser', 'pincer'].includes(m.genre) && t - activite < SUITE) m.genre = 'pincer';
-    else if (memeGenre(genre, ou)) { if (genre === 'toucher') m.fois++; } else couper(t, genre, ou);
+    p.veille.entrer();
+    if (!meme(genre, ou, t)) couper(t, genre, ou);
+    else if (genre === 'pincer') devenir('pincer');
+    else if (genre === 'toucher' && m.genre === 'toucher') m.fois++;
     activite = t;
   }
   // Ce que l'app dit d'elle-même, et un changement de page : la suite du geste qui vient d'avoir lieu, sinon un moment à part.
@@ -140,23 +148,28 @@ export async function mener(o, mission, garde) {
   }
   function tour(t) {
     if (!m) return;
+    const ici = heure(), sien = p;
+    p.veille.entrer();
     if (avant !== null && t > avant) {
       const duree = sansMoi(avant, t);
       m.images.push(duree);
+      m.quand.push(t);
       if (!m.pire || duree > m.pire.duree) m.pire = {duree, de: avant, a: t};
     }
     avant = t;
-    verifier(heure());
+    verifier(ici);
     o.image(tour);
+    sien.cout += heure() - ici;
   }
 
   // ── Les morceaux ──
 
   function neuf(t) {
     p = Object.assign(o.vierge(), {depuis: t, moments: [], entrees: {measure: []}, dire});
-    ouvrir(p);
+    ouvrir(p, veille ??= veiller({heure, plusTard: o.plusTard}));
     o.poser(p);
   }
+  function lacher() { if (p) abandonner(p); o.poser(p = veille = null); }
   // Ce qui s'est noté part, et un autre morceau s'ouvre aussitôt. Ce qui était ouvert (une attente, d'ordinaire) le reste dans le suivant.
   function tourner(t) {
     const ancien = p, ouverts = [];
@@ -191,18 +204,38 @@ export async function mener(o, mission, garde) {
     return {source, nomme, postes: [...sommes].sort((x, y) => y[1] - x[1]).slice(0, CAUSES).map(([[nom, famille, fichier], v]) => [nom, famille, fichier, v])};
   }
 
+  // Ce que le navigateur montre de lui-même sur le fil principal, en plus de ce que l'app nomme : il y était pris, à coup sûr.
+  const prouves = () => [...entrees.longtask, ...entrees['long-animation-frame'].flatMap(e => [...e.scripts ?? []])].map(e => [e.startTime, e.startTime + e.duration])
+    .concat(entrees.event.filter(e => e.processingEnd > e.processingStart).map(e => [e.processingStart, e.processingEnd]));
+  const filDe = (r, a, b) => [dans(r.occupation.pris, us(a), us(b)), dans(r.occupation.libre, us(a), us(b))].map(v => Math.round(v / 1000));
+
+  // Seconde par seconde, à plat : [images, la plus longue, leur retard, fil occupé, fil libre, …], en ms. Une baisse de plusieurs secondes se lit
+  // là, quels que soient les gestes qui la coupent.
+  function tramer(x, r) {
+    const faite = [];
+    for (let a = x.t; a < x.fin; a += TRANCHE) faite.push([0, 0, 0, ...filDe(r, a, Math.min(a + TRANCHE, x.fin))]);
+    x.images.forEach((duree, k) => {
+      const ici = faite[Math.min(faite.length - 1, Math.max(0, Math.floor((x.quand[k] - x.t) / TRANCHE)))];
+      if (!ici) return;
+      ici[0]++;
+      ici[1] = Math.max(ici[1], Math.round(duree));
+      if (duree > LENTE) ici[2] += duree - ECRAN;
+    });
+    return faite.flatMap(l => l.map(Math.round));
+  }
+
   // Un moment tel qu'il part : ses chiffres, et son arbre en `limite` nœuds. Ce que ce navigateur ne donne pas est `null`.
   function resumer(x, r, ancien, limite) {
     const {t: a, fin: b} = x, rang = [...x.images].sort((u, v) => u - v), retard = somme(rang.filter(v => v > LENTE).map(v => v - ECRAN));
     const reponses = entrees.event.filter(e => e.interactionId && e.startTime >= a && e.startTime < b).map(e => e.duration);
     const requetes = entrees.resource.filter(e => e.startTime >= a && e.startTime < b && !new URL(e.name, f.location.href).pathname.startsWith('/__vue/lab/'));
-    const [arbres, chevauches] = arbresDe(r, a, b, true), dite = declaree(x.declaree, r.table);
+    const [arbres, chevauches] = arbresDe(r, a, b, true), dite = declaree(new Map([...x.declaree, ...r.memoires]), r.table);
     if (x.tas !== null) arbres.push(['memoire', declaree(new Map([["JavaScript, et ce qu'il retient", {octets: x.tas, famille: ''}]]), r.table)]);
     if (dite) arbres.push(['memoire-app', dite]);
     return {
       debut: relatif(a), fin: relatif(b), genre: x.genre, sorte: x.sorte ?? '', id: x.id ?? '', nom: x.nom ?? '', dit: x.dit, vers: x.vers, page: x.page, lieu: x.lieu, etape: x.etape, fois: x.fois, suite: !!x.suite,
       fluidite: rang.length ? {nombre: rang.length, duree: somme(rang), p95: rang[Math.floor(rang.length * 0.95)], pire: x.pire.duree, longues: rang.filter(v => v > LONGUE).length, retard} : null,
-      causes: x.pire?.duree > LENTE ? causesDe(x.pire, r) : null, demandees: x.demandees, erreurs: x.erreurs,
+      causes: x.pire?.duree > LENTE ? causesDe(x.pire, r) : null, pire_fil: x.pire ? filDe(r, x.pire.de, x.pire.a) : null, trame: tramer(x, r), demandees: x.demandees, erreurs: x.erreurs,
       reponse: reponses.length ? Math.max(...reponses) : null, signale: observes.has('event') && 'interactionId' in (f.PerformanceEventTiming?.prototype ?? {}),
       bloque: observes.has('longtask') ? somme(entre('longtask', a, b).map(e => Math.min(b, e.startTime + e.duration) - Math.max(a, e.startTime))) : null,
       memoire: x.tas, memoire_app: dite ? somme(dite.propre) : null, requetes: observes.has('resource') ? requetes.length : null,
@@ -217,17 +250,18 @@ export async function mener(o, mission, garde) {
   async function traiter(ancien) {
     enRoute.add(ancien);
     const [brut] = await Promise.all([ancien.recolte, pause(TARD)]);
+    for (const bout = heure() + PATIENCE; !fini && enRoute.has(ancien) && heure() < bout && (pointeurs.size || heure() - touche < REPIT);) await pause(100);
     if (!enRoute.has(ancien)) return; // la page s'en est allée : il est déjà parti, en plus court
     relever();
     ancien.entrees.measure = entrees.measure;
-    const r = travailler(() => ranger(ancien, brut)), faits = [], notes = ancien.marques.length / 3;
+    const r = travailler(() => ranger(ancien, brut, prouves())), faits = [], notes = ancien.marques.length / 3;
     for (const x of ancien.moments) {
       faits.push(travailler(() => resumer(x, r, ancien, NOEUDS)));
       await pause(0); // l'app passe entre deux
       if (!enRoute.has(ancien)) return;
     }
     enRoute.delete(ancien);
-    const cout = 100 * (calibrer(o.noter) * notes + somme(travail.filter(([t]) => t >= ancien.fin).map(([a, b]) => b - a))) / Math.max(1, ancien.fin - ancien.depuis);
+    const cout = 100 * (calibrer(o.noter) * notes + ancien.cout + ancien.veille.cout() + somme(travail.filter(([t]) => t >= ancien.fin).map(([a, b]) => b - a))) / Math.max(1, ancien.fin - ancien.depuis);
     for (const type of Object.keys(entrees)) entrees[type] = entrees[type].filter(e => e.startTime + e.duration >= ancien.fin); // le suivant en a sa part
     deposer(corpsDe(faits, {cout}));
   }
@@ -267,12 +301,11 @@ export async function mener(o, mission, garde) {
     for (const ancien of enRoute) {
       ancien.entrees.measure = entrees.measure;
       if (!ancien.moments.length) continue;
-      const r = ranger(ancien), faits = ancien.moments.map(x => resumer(x, r, ancien, NOEUDS_VITE));
+      const r = ranger(ancien, {}, prouves()), faits = ancien.moments.map(x => resumer(x, r, ancien, NOEUDS_VITE));
       aEnvoyer.push(corpsDe(faits, {vite: true}));
     }
     enRoute.clear();
-    if (p) abandonner(p);
-    o.poser(p = null);
+    lacher();
     if (!aEnvoyer.length || fini) aEnvoyer.push(corpsDe([], fini ? {raison: fini} : {}));
     conclue = !!fini;
     const place = VITE / aEnvoyer.length;
@@ -321,8 +354,7 @@ export async function mener(o, mission, garde) {
     const t = heure();
     couper(t, null);
     tourner(t);
-    abandonner(p);
-    o.poser(p = null);
+    lacher();
     while (enRoute.size) await pause(50);
     await vider();
     if (conclue) return; // la page s'est cachée entre-temps : la fin est déjà partie
@@ -340,9 +372,8 @@ export async function mener(o, mission, garde) {
     fini ||= 'ailleurs';
     oublier();
     m = null;
-    if (p) abandonner(p);
+    lacher();
     enRoute.clear();
-    o.poser(p = null);
     banniere.dire({titre: 'Lab : session arrêtée', detail: 'Ce qui était enregistré est gardé.', boutons: [['Fermer', () => banniere.fermer()]]});
     conclure();
   }
@@ -351,18 +382,20 @@ export async function mener(o, mission, garde) {
 
   const ecoutes = [];
   const ecouter = (ou, type, faire) => { const options = {capture: true, passive: true}; ou.addEventListener(type, faire, options); ecoutes.push(() => ou.removeEventListener(type, faire, options)); };
-  ecouter(f, 'pointerdown', e => { if (e.target === banniere.hote) return; pointeurs.set(e.pointerId, [e.clientX, e.clientY]); geste(pointeurs.size > 1 ? 'pincer' : 'toucher', e); });
+  ecouter(f, 'pointerdown', e => { if (e.target === banniere.hote) return; touche = heure(); pointeurs.set(e.pointerId, [e.clientX, e.clientY]); geste(pointeurs.size > 1 ? 'pincer' : 'toucher', e); });
   ecouter(f, 'pointermove', e => {
     const vu = pointeurs.get(e.pointerId);
     if (!vu || !m) return;
-    if (m.genre === 'toucher' && Math.hypot(e.clientX - vu[0], e.clientY - vu[1]) > GLISSE) m.genre = 'glisser';
+    touche = heure();
+    if (m.genre === 'toucher' && Math.hypot(e.clientX - vu[0], e.clientY - vu[1]) > GLISSE) devenir('glisser');
     if (['glisser', 'pincer'].includes(m.genre)) activite = heure();
   });
   let lache = -Infinity; // quand le navigateur a pris le doigt pour faire défiler
-  ecouter(f, 'pointerup', e => pointeurs.delete(e.pointerId));
+  ecouter(f, 'pointerup', e => { pointeurs.delete(e.pointerId); touche = heure(); });
   ecouter(f, 'pointercancel', e => { pointeurs.delete(e.pointerId); lache = heure(); });
   ecouter(f, 'scroll', () => {
-    if (m && ['toucher', 'glisser'].includes(m.genre) && lache >= m.t) m.genre = 'defiler';
+    if (m && ['toucher', 'glisser'].includes(m.genre) && lache >= m.t) devenir('defiler');
+    touche = heure();
     if (m?.genre === 'defiler' && heure() - activite < SUITE) activite = heure();
   });
   ecouter(f, 'wheel', e => geste('defiler', e));

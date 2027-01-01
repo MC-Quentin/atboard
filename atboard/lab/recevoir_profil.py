@@ -13,6 +13,8 @@ MICROSECONDES, APPELS = 3_600_000_000, 1_000_000_000
 PILES_PAS = 10_000  # µs : celui que demande profileur.js
 
 INTERVALLES = "ce que l'app nomme : atboardLab et performance.measure"
+FIL = INTERVALLES + " ; occupé et au repos estimés par un battement toutes les 8 ms (docs/lab.md)"
+NOMME, SANS_NOM = "Ce que l'app nomme", "l'app n'a rien nommé : `atboardLab.debut` et `fin`, ou `performance.measure` (docs/modules.md)"
 CE_QUI_MANQUE = (  # (piste, ressource, titre, pourquoi elle manque d'ordinaire)
     ("fil", PROCESSEUR, "Fil principal", "l'app n'a rien nommé pendant le passage : `atboardLab.debut` et `fin`, ou `performance.measure` (docs/modules.md)"),
     ("piles", PROCESSEUR, "Fil principal, fonction par fonction", "le navigateur n'a rien rendu"),
@@ -26,6 +28,9 @@ ABSENCES = {("piles", "navigateur"): "ce navigateur ne sait pas échantillonner 
             ("piles", "en_tete"): "l'app ne l'autorise pas : il lui faut répondre avec l'en-tête `Document-Policy: js-profiling` (docs/lab.md)"}  # fmt: skip
 
 
+MUETS = (noms.SONDE, noms.OCCUPE, noms.REPOS, noms.PETITS, noms.NON_ATTRIBUE)
+
+
 def _entier(x, haut):
     return x if type(x) is int and 0 <= x <= haut else None
 
@@ -35,7 +40,7 @@ def _decrire(ident):
     sorte, _, reste = ident.partition(":")
     nom = noms.nettoyer(reste, 30)
     if ident == "fil":
-        return {"id": "fil", "titre": "Fil principal", "ressource": PROCESSEUR, "source": INTERVALLES}
+        return {"id": "fil", "titre": "Fil principal", "ressource": PROCESSEUR, "source": FIL}
     if ident == "piles":
         return {"id": "piles", "titre": "Fil principal, fonction par fonction", "ressource": PROCESSEUR, "source": "JS Self-Profiling : une pile toutes les 10 ms environ", "pas": PILES_PAS}
     if ident == "memoire":
@@ -77,6 +82,26 @@ def _noms(dits):
     return faits
 
 
+def parle(pistes):
+    """L'app, ou les piles du navigateur, nomment-elles quelque chose dans ces pistes d'un profil [(identifiant, les noms de ses nœuds)] ? Ce que prend la
+    sonde, le temps sans nom et la mémoire totale n'expliquent rien."""
+    return any(n not in MUETS for ident, dits in pistes if ident != "memoire" for n in dits)
+
+
+def occupation(piste, duree):
+    """{occupe, libre, inconnu, nomme, sonde}, en ms, du fil principal d'après son arbre (`Piste`) ; None s'il ne le dit pas : une sonde d'avant."""
+    a = piste.passages[0][0]
+    sommes = {}
+    for n, v in zip(a.noms[1:], a.propre[1:], strict=True):
+        sommes[n.nom if n.nom in MUETS else ""] = sommes.get(n.nom if n.nom in MUETS else "", 0) + v
+    if noms.OCCUPE not in sommes and noms.REPOS not in sommes:
+        return None
+    sonde, libre = sommes.get(noms.SONDE, 0), sommes.get(noms.REPOS, 0)
+    nomme = sommes.get("", 0) + sommes.get(noms.PETITS, 0)
+    pris = nomme + sonde + sommes.get(noms.OCCUPE, 0)
+    return {cle: round(v / 1000) for cle, v in (("occupe", pris), ("libre", libre), ("inconnu", max(0, duree - pris - libre)), ("nomme", nomme), ("sonde", sonde))}
+
+
 def refaire(envoi, protocole):
     """Ce que `profils.construire` attend de cet envoi, ou ValueError : il ne vaut pas un profil."""
     passages = envoi.get("passages") if isinstance(envoi, dict) else None
@@ -115,6 +140,10 @@ def refaire(envoi, protocole):
     codes = passages[-1].get("absents") if isinstance(passages[-1].get("absents"), dict) else {}
     vues = [x.id for x in pistes]
     absents = [(r, titre, ABSENCES.get((ident, str(codes.get(ident))), raison)) for ident, r, titre, raison in CE_QUI_MANQUE if not any(v == ident or v.startswith(ident.rstrip(":") + ":") for v in vues)]
+    if "fil" in vues and not parle([("fil", [n.nom for a, _, _ in next(x for x in pistes if x.id == "fil").passages for n in a.noms[1:]])]):
+        absents.insert(0, (PROCESSEUR, NOMME, SANS_NOM))
+    if codes.get("battement") == "bride":
+        avertissements.append("cet appareil freine ses minuteurs (économie d'énergie) : ce que le fil principal avait de libre n'est pas connu")
     somme = lambda cle: sum(_entier(p.get(cle), 10 ** 9) or 0 for p in passages)  # noqa: E731
     if n := somme("chevauches"):
         avertissements.append(f"{n} intervalle{'s' if n > 1 else ''} se chevauche{'nt' if n > 1 else ''} sans s'emboîter : sans doute une attente, qui n'occupe pas le fil (docs/modules.md, la piste « attente »)")

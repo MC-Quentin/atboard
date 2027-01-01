@@ -112,11 +112,12 @@
                                   en-cours, reussie, echouee, retour, contrôles) ; journal : ses étapes et ce qu'ont écrit ses commandes, ou
                                   y ajouter (`journal -h`) ; liste : celles qui sont notées ; ranger : (minuteur)
                                   retire la tâche d'une livraison réussie, si rien ne s'y perdrait
-  atboard lab <cibles | mesurer | suite | profil | comparer | liste | voir | reference | arreter> [--json]
+  atboard lab <cibles | mesurer | suite | profil | session | comparer | liste | voir | place | reference | arreter> [--json]
                                   si `[lab] actif` : mesure ce que consomme une page ou un programme du projet, compare deux relevés,
                                   dit ce qui est mieux ou moins bien (docs/lab.md). suite --comparer : (agents) la branche principale puis la version de
                                   la tâche, sur l'appareil du propriétaire, une fois le travail fini ; profil <cible> : où part le temps, les plus gros
-                                  postes en tête, et ce qui a grossi (`lab profil -h`)
+                                  postes en tête, et ce qui a grossi (`lab profil -h`) ; session : le propriétaire se sert de l'app, le Lab dit ce qui
+                                  ralentit (`lab session -h`) ; voir : n'importe quel résultat, par son numéro ; place : ce qu'il garde, et l'effacer
   atboard verifier                essaie pour de vrai ce que l'outil demande à cette machine (tmux, systemd, git, GitHub, les
                                   programmes d'agents), puis ses comptes, ses services et sa page ; ne change rien
   atboard sync-main               (minuteur) ramène le dépôt principal sur sa branche d'origin sans toucher au travail en cours

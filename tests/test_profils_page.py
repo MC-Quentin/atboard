@@ -165,7 +165,7 @@ class Sonde(unittest.TestCase):
                 self.assertTrue(piste["unite"] == profils.OCTETS or sum(propre) >= duree, piste["id"])
         fil = rangee["pistes"][0]
         self.assertEqual({x["nom"] for x in classer.postes(rangee, fil)}, {"image", "physique", "contacts", "dessin", "trier en wasm"})
-        self.assertEqual([x["nom"] for x in classer.reste(rangee, fil)], ["(non attribué)"])
+        self.assertEqual([x["nom"] for x in classer.reste(rangee, fil)], ["(occupé, sans nom)", "(au repos)", "(non attribué)"])
         self.assertIn(list(Nom("contacts", "moteur")), rangee["noms"])
 
 

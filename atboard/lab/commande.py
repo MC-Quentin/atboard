@@ -9,7 +9,7 @@ import argparse
 import json
 import sys
 
-from atboard.lab import cibles, commande_profil, commande_session, comparer, demande, metriques, missions, programme, releves, visee
+from atboard.lab import cibles, commande_profil, commande_session, comparer, demande, menage, metriques, missions, profils, programme, releves, sessions, visee
 from atboard.lab.metriques import PAGE
 from atboard.socle import ajustes, commun, reglages
 
@@ -108,8 +108,25 @@ def cmd_liste(a):
 
 
 def cmd_voir(a):
-    releve = releves.trouver(a.releve)
+    """N'importe quel résultat par son numéro : un relevé, un profil ou une session."""
+    vus = [(x, module) for idents, module in ((releves.identifiants(), None), (profils.identifiants(), commande_profil), (sessions.identifiants(), commande_session)) for x in idents]
+    vus = sorted(vus, key=lambda x: x[0])[-1:] if a.resultat == releves.DERNIER else [x for x in vus if a.resultat and x[0].startswith(a.resultat)]
+    if len(vus) != 1:
+        raise RuntimeError("rien de mesuré pour l'instant" if a.resultat == releves.DERNIER else f"{'plusieurs résultats commencent ainsi' if vus else 'aucun relevé, profil ni session de ce numéro'} : {a.resultat[:40]!r}")
+    [(ident, module)] = vus
+    if module:
+        b = module.analyser().parse_args(["voir", ident, *(["--json"] if a.json else [])])
+        return b.faire(b)
+    releve = releves.trouver(ident)
     _sortir(a, {"releve": releve, "synthese": comparer.synthese(releve)}, _montrer(releve))
+    return FAIT
+
+
+def cmd_place(a):
+    effaces = menage.vider(a.effacer == "tout", [x for d in missions.actives() for x in d.get("sessions") or ()]) if a.effacer else None
+    vue = menage.place()
+    dits = [] if effaces is None else [f"Effacés : {effaces}."]
+    _sortir(a, {"place": vue, "effaces": effaces}, [*dits, f"Le Lab garde {vue['sessions']} sessions, {vue['profils']} profils et {vue['releves']} relevés, références à part : {vue['dit']}."])
 
 
 def cmd_reference(a):
@@ -154,7 +171,8 @@ def analyser():
     s.add_argument("avant")
     s.add_argument("apres")
     geste("liste", cmd_liste, "les relevés gardés, le plus récent en tête").add_argument("--cible", default="")
-    geste("voir", cmd_voir, "un relevé").add_argument("releve")
+    geste("voir", cmd_voir, "un relevé, un profil ou une session : son numéro (ou son début), ou « dernier »").add_argument("resultat", nargs="?", default=releves.DERNIER)
+    geste("place", cmd_place, "ce que le Lab garde, et la place que ça prend").add_argument("--effacer", choices=("vieux", "tout"), help=f"vieux : ce qui a plus de {menage.VIEUX} jours ; les références restent toujours")
     s = geste("reference", cmd_reference, "celui auquel comparer les suivants : même cible, même scénario, même appareil")
     s.add_argument("releve")
     s.add_argument("--retirer", action="store_true")

@@ -60,7 +60,7 @@ async function fenetre() {
   const vite = globalThis.setTimeout;
   globalThis.setTimeout = (f, ms, ...a) => vite(f, Math.min(ms || 0, 10), ...a);
   const resume = (p) => ({ ...p, noms: undefined, nom: p.conditions.nom, pistes: p.pistes.map((x) => x.titre) }), protocole = { chauffe: 0, duree: 10, passages: 2 };
-  const etat = { cibles: [{ nom: 'app', titre: "L'app", genre: 'page', scenarios: ['usage'], ouvrir: 'https://dev.example.org:8443/' }], scenarios: { usage: { titre: 'Pendant que je m\'en sers', consigne: 'Sers-toi de l\'app.', protocole } },
+  const etat = { cibles: [{ nom: 'app', titre: "L'app", genre: 'service', scenarios: ['usage'], ouvrir: 'https://dev.example.org:8443/' }], scenarios: { usage: { titre: 'Pendant que je m\'en sers', consigne: 'Sers-toi de l\'app.', protocole } },
     releves: [], references: {}, profils: [resume(apres), resume(avant)], machine: {}, mission: {} };
   let tours = 0;
   const repondre = (url, opts) => {

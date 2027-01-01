@@ -6,7 +6,8 @@
                                     mesurer ; où aller si une demande attend une autre version
     POST /__vue/lab/prendre         {"id"} : cet appareil la commence ; rend son jeton
     POST /__vue/lab/etape           {"jeton", "passage"} : où il en est ; 409 si elle a été arrêtée
-    GET  /__vue/lab/profileur.js, ouvrier.js    ce qu'il faut en plus pour dire où part le temps ; le second se charge dans un worker de l'app
+    GET  /__vue/lab/mesure.js, direct.js, profileur.js, fil.js, appareil.js    ce qu'elle charge quand une mesure commence, et pas avant
+    GET  /__vue/lab/ouvrier.js      de quoi nommer ce que fait un worker de l'app : il le charge lui-même
     POST /__vue/lab/profil          {"jeton", …} : comme `releve`, pour un profil (lab/recevoir_profil.py)
     POST /__vue/lab/releve          {"jeton", …} : le relevé, une fois ; rend le jeton de l'étape suivante d'une suite, ou null
     POST /__vue/lab/renoncer        {"id" ou "jeton", "raison"} : de même
@@ -23,6 +24,7 @@
     POST /__versions/lab/ouvrir     {"id"} : ce navigateur regarde la version de cette demande (sans `id`, de la première) ; 202 tant qu'elle se prépare
     POST /__versions/lab/reference  {"releve", "retirer"}
     POST /__versions/lab/effacer    {"releve"}
+    POST /__versions/lab/vider      {"tout"} : ce qui a plus de trente jours, ou tout ; jamais une référence
   Les profils ont les leurs : lab/routes_profil.py ; les sessions en direct aussi : lab/routes_session.py.
 """
 
@@ -30,13 +32,13 @@ import json
 import os
 import urllib.parse
 
-from atboard.lab import accord, cibles, comparer, metriques, missions, profils, programme, recevoir, recevoir_profil, releves, routes_profil, routes_session, sessions, visee
+from atboard.lab import accord, cibles, comparer, menage, metriques, missions, profils, programme, recevoir, recevoir_profil, releves, routes_profil, routes_session, sessions, visee
 from atboard.lab.metriques import PAGE
 from atboard.socle import modules, reglages
 
 APP, ICI = "/__vue/lab/", "/__versions/lab/"
 ICI_MEME = os.path.dirname(os.path.abspath(__file__))
-SCRIPTS = ("sonde.js", "profileur.js", "ouvrier.js", "direct.js", "appareil.js")
+SCRIPTS = ("sonde.js", "mesure.js", "fil.js", "profileur.js", "ouvrier.js", "direct.js", "appareil.js")
 RESERVE = (403, {"erreur": "réservé au compte du propriétaire"})
 INCONNU = (404, {"erreur": "inconnu"})
 MONTRES, SERIE = 60, 20  # les relevés de la liste ; ceux d'une courbe
@@ -151,12 +153,13 @@ def resume(releve):
             "nom": releve["conditions"].get("nom"), "va": len(dit["va"]), "surveiller": len(dit["surveiller"])}  # fmt: skip
 
 
-def etat():
+def etat(agent=""):
     connues, connus = cibles.toutes(), cibles.scenarios()
     return {
         "cibles": [{"nom": c.nom, "titre": c.titre, "genre": c.genre, "scenarios": list(cibles.scenarios(c.genre)), "ouvrir": missions.adresse(c) if c.genre == PAGE else ""} for c in connues.values()],
         "scenarios": {s.nom: {"titre": s.titre, "consigne": s.consigne, "protocole": cibles.protocole(s)} for s in connus.values()},
-        "releves": [resume(r) for r in releves.liste(combien=MONTRES)], "references": releves.references(), "profils": profils.liste(), "sessions": sessions.liste(), **suivi(),
+        "releves": [resume(r) for r in releves.liste(combien=MONTRES)], "references": releves.references(), "profils": profils.liste(), "sessions": sessions.liste(), "place": menage.place(),
+        "prevoir": {c.nom: sessions.prevoir(agent, c.nom) for c in connues.values() if c.genre == PAGE}, **suivi(),
     }  # fmt: skip
 
 
@@ -196,7 +199,7 @@ def lire(handler, adresse):
     if quoi.startswith("profil"):
         return routes_profil.lire(handler, quoi)
     if quoi in ("etat", "suivi"):
-        return handler.send(200, {**(etat() if quoi == "etat" else suivi()), **demandes(handler)})
+        return handler.send(200, {**(etat(handler.headers.get("User-Agent")) if quoi == "etat" else suivi()), **demandes(handler)})
     genre, *noms = quoi.split("/")
     try:
         if genre == "releve" and len(noms) == 1:
@@ -260,6 +263,9 @@ def ecrire(handler, adresse):
             return routes_session.utiliser(handler, mot("cible"))
         if quoi == "session-effacer":
             return routes_session.effacer(handler, mot("session"))
+        if quoi == "vider":
+            combien = menage.vider(data.get("tout") is True, [x for d in missions.actives() for x in d.get("sessions") or ()])
+            return handler.send(200, {"effaces": combien, "place": menage.place()})
         if quoi == "profil-effacer":
             profils.effacer(profils.trouver(mot("profil"))["id"])
             return handler.send(200, {"etat": "efface"})

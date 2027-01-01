@@ -21,6 +21,15 @@ l'étiquette `vX.Y.Z` que pose la publication d'une version ; le fichier `VERSIO
 - **Se servir de l'app pendant que le Lab enregistre** : un geste l'ouvre, tu t'en sers, tu termines quand tu veux, 30 minutes au plus. La session montre ce qui a fait
   attendre, quand et pourquoi, puis le graphe en flammes de chaque moment. Rien de ce qui s'affiche ou se tape n'est enregistré
   ([docs/lab.md](docs/lab.md), « Se servir de l'app »).
+- **Elle dit d'abord l'essentiel** : un verdict en deux phrases, puis cinq problèmes au plus, une période lente n'en faisant qu'un. Sans cause connue, elle dit ce qui
+  manque et comment l'obtenir, au lieu d'un graphe vide. Le terminal dit la même chose.
+- **Occupé, libre, inconnu** : le fil principal ne mélange plus le calcul, le repos et ce qu'on ne sait pas, iPhone compris ; c'est une estimation, et sa méthode
+  est écrite ([docs/lab.md](docs/lab.md), « Occupé, libre, inconnu »).
+- **La fenêtre du Lab n'a plus qu'une action principale.** Parcours, durées et passages se choisissent au terminal ; tout ce qui est gardé tient dans une liste.
+- **Le Lab pèse moins** : au repos, l'app charge moins de 8 Ko au lieu de 33 ; tout ce qu'il garde tient en 60 Mo, et s'efface de la page. **Au-delà de 60 Mo, les
+  plus vieux résultats partent seuls**, sauf les références.
+- **`atboard lab voir`** ouvre un relevé, un profil ou une session par son numéro ; `atboard lab place` dit la place prise.
+- **`atboardLab.attente`**, et `memoire` dans un worker ([docs/modules.md](docs/modules.md), « Nommer ce qui prend du temps »).
 - **Un agent peut demander des étapes**, affichées une par une dans l'app : `atboard lab session`. C'est toi qui les fais.
 - **L'app peut nommer ses écrans et ses gestes** : `atboardLab.ecran`, `atboardLab.geste` ([docs/modules.md](docs/modules.md), « Dire ce qu'on fait »).
 

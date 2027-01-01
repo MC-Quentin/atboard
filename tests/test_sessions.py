@@ -13,7 +13,7 @@ import tempfile
 import unittest
 from unittest import mock
 
-from atboard.lab import accord, commande, missions, recevoir_session, releves, sessions, visee
+from atboard.lab import accord, commande, missions, recevoir_session, releves, sessions, synthese_session, visee
 from tests import NODE, OUTIL
 from tests.test_lab_page import APPAREIL, Service
 from tests.test_page_modules import PAGE, node
@@ -193,13 +193,13 @@ class Ranger(AvecSession):
         s = self.faire(moment(genre="debut", sorte="", id=""), moment(1000, 2000, **LENT, vers="/fin", reponse=416, signale=True, erreurs=2), moment(2000, 9000, "calme", sorte="", id="", etape=1), consignes=("Joue", "Attends"), etapes=[[0, "faite", 2000], [1, "passee", 9000]])
         code, dit = self.commande("session", "voir")
         self.assertEqual(code, 0)
-        for attendu in ("1. Joue : faite, en 0:02", "2. Attends : passée", "#2    Toucher button #jouer → /fin", "réponse au geste 416\u00a0ms", "l'image la plus longue : calculer 390\u00a0ms", "Mémoire de JavaScript", "Erreurs de l'app : 2, aux moments #2", "iPhone", s["id"]):
+        for attendu in ("1. Joue : faite, en 0:02", "2. Attends : passée", "#2           Toucher button #jouer → /fin", "1. Un à-coup de 400\u00a0ms : 380\u00a0ms d'attente", "Cause : calculer (moteur), 97\u00a0% de ce temps", "à cause de calculer", "Mémoire de JavaScript", "Erreurs de l'app : 2, aux moments #2", "iPhone", s["id"]):
             self.assertIn(attendu, dit)
         self.assertNotIn("Sans geste", dit)
-        self.assertLess(len(dit), 2600, dit)
+        self.assertLess(len(dit), 3000, dit)
         self.assertIn("Sans geste", self.commande("session", "voir", "--tout")[1])
         code, dit = self.commande("session", "voir", s["id"], "--moment", "2")
-        self.assertEqual((code, "calculer" in dit and "Moment #2 à 0:01" in dit), (0, True), dit)
+        self.assertEqual((code, "calculer" in dit and "Moment #2 à 0:01" in dit and "Réponse au geste : 416\u00a0ms" in dit), (0, True), dit)
         self.assertEqual(json.loads(self.commande("session", "voir", "--json")[1])["session"]["couteux"], [2])
         self.assertIn(s["id"], self.commande("session", "liste")[1])
         self.assertEqual(self.commande("session", "effacer", s["id"])[0], 0)
@@ -221,7 +221,7 @@ class Ranger(AvecSession):
             for k in range(3):
                 with mock.patch.object(missions.time, "time", lambda vrai=missions.time.time, k=k: vrai() + 10 * k):
                     s = self.faire(*(moment(1000 * n, 1000 * n + 900) for n in range(3)))
-        self.assertEqual((len(s["moments"]), s["pleine"], len(sessions.liste()), len(os.listdir(sessions.dossier()))), (2, True, 2, 4))
+        self.assertEqual((len(s["moments"]), s["pleine"], len(sessions.liste()), len(os.listdir(sessions.dossier()))), (2, True, 2, 6))
 
 
 @unittest.skipUnless(NODE, "node absent")
@@ -238,10 +238,12 @@ class DeBoutEnBout(AvecSession):
             self.assertEqual(code, 200, dit)
         s = sessions.trouver("dernier")
         dit = self.commande("session", "voir")[1]
-        self.assertRegex(dit, r"Toucher button #secouer : secouer.*les billes")
-        self.assertIn("l'image la plus longue : tout secouer", dit)
+        self.assertRegex(dit, r"Toucher button #secouer : secouer")
+        self.assertIn("« les billes »", dit)
+        self.assertRegex(dit, "Un à-coup de .*\n     Cause : tout secouer")
+        self.assertRegex(dit, "Le fil principal : occupé .*, libre, estimé .* ; expliqué : ")
         with tempfile.NamedTemporaryFile("w", suffix=".json", encoding="utf-8") as f:
-            json.dump({"session": sessions.montree(s), "resume": sessions.resume(s), "arbre": sessions.arbre(s, sessions.couteux(s)[0]["n"])}, f)
+            json.dump({"session": synthese_session.montree(s), "resume": sessions.resume(s), "arbre": sessions.arbre(s, sessions.couteux(s)[0]["n"])}, f)
             f.flush()
             libre, adresse, demandee = (node("page_session.cjs", PAGE, parcours, f.name) for parcours in ("libre", "adresse", "demandee"))
         self.assertEqual(libre["ouverte"], [None, "https://dev.example.org:8443/"])
@@ -249,7 +251,10 @@ class DeBoutEnBout(AvecSession):
         self.assertIn("1:01 enregistrées, 4 moments", libre["encours"])
         self.assertEqual(adresse["titre"], "Étapes demandées")
         for vu in (libre, adresse):
-            self.assertIn("secouer", vu["couteux"][0])
+            self.assertRegex(vu["verdict"], r"^Fluide .* à cause de tout secouer")
+            self.assertRegex(vu["problemes"][0], r"^Un à-coup de .*Cause : tout secouer")
+            self.assertEqual([x.split(" ")[0] for x in vu["parts"]], ["Occupé", "Libre,", "Inconnu"])
+            self.assertTrue(any("secouer" in x for x in vu["depenses"]), vu["depenses"])
             self.assertIn("tout secouer", vu["moment"])
             self.assertEqual((vu["images"], vu["hauteurs"], vu["sans_effacer"], vu["demande"]), (0, True, True, "Effacer pour de bon"))
             self.assertEqual((len(vu["liste"]), vu["premier"]), (len(s["moments"]), "Début"))

@@ -4,11 +4,15 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
-let CODE = fs.readFileSync(path.join(__dirname, '../atboard/lab/sonde.js'), 'utf8');
-for (const [vrai, court] of [['RYTHME = 5000', 'RYTHME = 120'], ['REBOURS = 5,', 'REBOURS = 0.15,'], ['JOUEUR = 10_000', 'JOUEUR = 300']]) { // ses attentes, en plus court
-  assert.ok(CODE.includes(vrai), vrai);
-  CODE = CODE.replace(vrai, court);
+const LAB = path.join(__dirname, '../atboard/lab'), CODE = fs.readFileSync(path.join(LAB, 'sonde.js'), 'utf8');
+// mesure.js, ses attentes en plus court.
+let mesure = fs.readFileSync(path.join(LAB, 'mesure.js'), 'utf8');
+for (const [vrai, court] of [['RYTHME = 5000', 'RYTHME = 120'], ['REBOURS = 5,', 'REBOURS = 0.15,'], ['JOUEUR = 10_000', 'JOUEUR = 300']]) {
+  assert.ok(mesure.includes(vrai), vrai);
+  mesure = mesure.replace(vrai, court);
 }
+mesure = mesure.replaceAll("import('./", `import('file://${LAB}/`);
+const MESURE = `data:text/javascript;base64,${Buffer.from(mesure).toString('base64')}`;
 const dormir = ms => new Promise(f => { setTimeout(f, ms); });
 const MISSION = {id: 'm1', cible: "L'app", scenario: 'repos', titre: 'Au repos', consigne: "N'y touche pas.", sans_gestes: true, recharge: false, protocole: {chauffe: 0, duree: 0.1, passages: 2}};
 
@@ -29,7 +33,7 @@ class Noeud {
 function onglet({direct = () => ({finir: false}), pret = null, ailleurs = null, suivants = [], mission = null, garde = new Map(), refus = '', types = ['longtask', 'layout-shift', 'resource', 'event', 'largest-contentful-paint'], ressources = [], recherche = '?jeton=SECRET', memoireVue = undefined, visible = true} = {}) {
   const envois = [], ecoutes = {}, racine = new Noeud(), observateurs = [];
   const ecouter = (type, f) => { (ecoutes[type] ??= new Set()).add(f); }, taire = (type, f) => ecoutes[type]?.delete(f);
-  const page = {envois, racine, garde, recharges: 0, allees: []};
+  const page = {envois, racine, garde, recharges: 0, allees: [], charges: [], cadence: 4, minuteurs: 0};
   class PerformanceObserver {
     static supportedEntryTypes = types;
     constructor(f) { this.f = f; }
@@ -42,13 +46,13 @@ function onglet({direct = () => ({finir: false}), pret = null, ailleurs = null, 
   const document = {visibilityState: visible ? 'visible' : 'hidden', readyState: 'complete', title: 'SECRET', documentElement: racine, addEventListener: ecouter, removeEventListener: taire, getAnimations: () => [],
     createElement: () => new Noeud(), getElementsByTagName: () => ({length: 42})};
   const contexte = {
-    document, console: {error() {}}, URL, AbortController, setTimeout, clearTimeout, PerformanceObserver, innerWidth: 390, innerHeight: 844, devicePixelRatio: 3,
+    document, console: {error() {}}, URL, AbortController, setTimeout: (...a) => { page.minuteurs++; return setTimeout(...a); }, clearTimeout, PerformanceObserver, innerWidth: 390, innerHeight: 844, devicePixelRatio: 3,
     PerformanceEventTiming: class { get interactionId() { return 0; } },
     performance: {memory: memoireVue, now: () => performance.now(), getEntriesByType: t => ressources.filter(e => e.entryType === t), getEntriesByName: n => ressources.filter(e => e.name === n), setResourceTimingBufferSize() {}},
     navigator: {userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.2 Mobile/15E148 Safari/604.1', maxTouchPoints: 5},
     location: {pathname: '/clients/42', href: `https://dev.example.org:8443/clients/42${recherche}`, origin: 'https://dev.example.org:8443', reload() { page.recharges++; }, assign(x) { page.allees.push(x); }},
     localStorage: memoire(new Map()), sessionStorage: memoire(garde), crypto: require('node:crypto').webcrypto,
-    requestAnimationFrame: f => setTimeout(() => f(performance.now()), 4), addEventListener: ecouter, removeEventListener: taire,
+    requestAnimationFrame: f => setTimeout(() => f(performance.now()), page.cadence), addEventListener: ecouter, removeEventListener: taire,
     async fetch(adresse, {method = 'GET', body, keepalive = false} = {}) {
       const quoi = adresse.replace('/__vue/lab/', ''), corps = body && JSON.parse(body);
       envois.push({quoi, method, corps, keepalive});
@@ -59,8 +63,9 @@ function onglet({direct = () => ({finir: false}), pret = null, ailleurs = null, 
     },
   };
   contexte.window = contexte.top = contexte.globalThis = contexte;
-  vm.runInNewContext(CODE, contexte, {importModuleDynamically: adresse => import(path.join(__dirname, '../atboard/lab', path.basename(adresse)))});
+  vm.runInNewContext(CODE, contexte, {importModuleDynamically: adresse => { page.charges.push(path.basename(adresse)); return path.basename(adresse) === 'mesure.js' ? import(MESURE) : import(path.join(LAB, path.basename(adresse))); }});
   return Object.assign(page, {
+    ecoutes: () => Object.keys(ecoutes).filter(type => ecoutes[type].size).sort(), observateurs,
     contexte, lab: contexte.atboardLab,
     evenement(type, e = {}) { for (const f of ecoutes[type] ?? []) f({type, isTrusted: true, ...e}); },
     cacher(oui) { document.visibilityState = oui ? 'hidden' : 'visible'; page.evenement('visibilitychange'); },

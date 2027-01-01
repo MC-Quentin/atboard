@@ -57,23 +57,28 @@ atboard lab session --etape "Ouvre la carte" --etape "Zoome deux fois" --attendr
 **Ce qui s'enregistre** est une suite de moments : un geste et ce qui le suit, un changement d'écran, une étape, ou rien. De chacun, la session dit les
 images par seconde, l'image la plus longue et **ce qui l'a occupée**, la réponse au geste, la mémoire, les requêtes, les erreurs, et où est parti le temps.
 
-- **« Ce qui a fait attendre »**, en tête : les moments les plus coûteux, le pire d'abord. Le coût est le retard des images de plus de 25 ms, et ce qu'une
-  réponse prend au-delà de 200 ms. Un moment fluide n'y est jamais, même s'il est le moins fluide de tous.
-- **La ligne de temps** : glisse le doigt dessus, ou passe d'un moment à l'autre. « Où part le temps » ouvre son classement et son graphe en flammes ;
-  « Toute la session » les réunit.
+- **Le verdict**, en tête, en deux phrases : la part du temps où l'app était fluide, l'attente en tout, et le plus gros problème.
+- **« Ce qui a fait attendre »** : cinq problèmes au plus, le plus coûteux d'abord. Une période lente est **un** problème, même coupée en quinze gestes.
+  L'ouverture, une cadence qui reste basse, des à-coups isolés et des réponses lentes sont quatre choses différentes. Chacun dit quand, combien
+  d'attente, sa cause si l'app la nomme, sinon sa nature probable, ce qui manque pour la savoir et comment l'obtenir. Le coût est le retard des images de
+  plus de 25 ms, et ce qu'une réponse prend au-delà de 200 ms.
+- **« Où est passé le temps »** : le fil principal, occupé, libre ou inconnu (plus bas), et la part **expliquée**, celle que l'app nomme dans ce qui n'est
+  pas libre. Puis les plus gros postes de chaque piste. Le graphe ne se propose que si quelque chose y est nommé.
+- **« Au fil du temps »** : glisse le doigt dessus, ou passe d'un moment à l'autre.
+- **« Ce qui a été fait »** : les gestes voisins de même sorte n'y font qu'une ligne.
 - **La cause** vient de ce que l'app nomme, sinon des piles (Chrome et Edge, avec l'en-tête), sinon de ce que Chrome dit des images longues
-  ([Long Animation Frames](https://developer.mozilla.org/en-US/docs/Web/API/Performance_API/Long_animation_frame_timing), 123). Sinon, elle est « absente ».
-  Sur iPhone, seul ce que l'app nomme donne une cause.
+  ([Long Animation Frames](https://developer.mozilla.org/en-US/docs/Web/API/Performance_API/Long_animation_frame_timing), 123). Sinon, elle est « probable »,
+  et la phrase dit sur quoi elle s'appuie. Sur iPhone, seul ce que l'app nomme donne une cause.
 - **Changer de page** ne l'arrête pas : la suivante reprend. **Quitter l'app** la met en pause, et la ligne de temps le montre. Après cinq minutes sans
   nouvelles, elle est finie. Ce qui était enregistré est toujours gardé.
-- **Pas de verdict** : deux usages libres ne sont jamais les mêmes. Pour dire « mieux » ou « moins bien », les passages courts et répétés de « Mesurer ».
+- **Pas de verdict** : deux usages libres ne sont jamais les mêmes. Pour dire « mieux » ou « moins bien », les passages courts et répétés de `atboard lab suite`.
 
 Pour que les moments portent des noms qui te parlent, surtout dans un canvas où le navigateur ne voit qu'un doigt :
 [modules.md](modules.md), « Dire ce qu'on fait ».
 
 ```text
 atboard lab session [cible] [--etape "…"]… [--etiquette T] [--attendre s] [--main]
-atboard lab session voir [session] [--tout]            ce qui a été fait, les moments coûteux et leurs causes, ce qui est absent
+atboard lab session voir [session] [--tout]            la même synthèse ; `--json` : en entier, pour un agent
 atboard lab session voir [session] --moment N          ce moment, et où part son temps ; 0 : toute la session. Mêmes options de lecture que `profil`
 atboard lab session liste
 atboard lab session effacer <session>
@@ -83,8 +88,32 @@ atboard lab session effacer <session>
 sa sorte (`button`), l'`id` que ton code lui donne s'il n'est fait que de mots, et `data-atboard-nom`. Un `id` qui a un chiffre ou une lettre seule est
 écarté : il désignerait une fiche, ou une touche. `data-atboard-muet` tait tout un morceau de page. Les adresses perdent leurs numéros et ce qui suit « ? ».
 
-**Dans l'état de l'installation**, `lab/sessions/` : `<session>.json`, la ligne de temps, juste à tout moment, et `<session>.arbres.jsonl`, une ligne par
-moment, l'arbre au format d'un profil ou `null`. Les 20 dernières sont gardées ; 1 500 moments et 12 Mo au plus chacune.
+**Dans l'état de l'installation**, `lab/sessions/`, trois fichiers par session : `<session>.json`, sa tête ; `<session>.moments.jsonl`, une ligne par moment ;
+`<session>.arbres.jsonl`, l'arbre des seuls moments où quelque chose est nommé, au format d'un profil. Les 20 dernières sont gardées ; 1 500 moments et
+12 Mo au plus chacune. Celles de l'ancien format se lisent toujours, sans l'occupation du fil, qu'elles n'ont pas.
+
+### Occupé, libre, inconnu
+
+Aucun navigateur ne dit à une page quand son fil principal travaille. Le Lab le déduit, de la même façon partout, Safari sur iPhone compris, et le dit estimé :
+
+| Ce qui le dit | Navigateurs | Ce que ça donne |
+| --- | --- | --- |
+| ce que l'app nomme | tous | occupé, et par quoi |
+| un message posté en tête d'une image ou d'un geste | tous | occupé jusqu'à son retour : il ne revient que quand le fil se libère |
+| un minuteur de 8 ms | tous | à l'heure, le fil était libre ; en retard, il était pris |
+| les tâches longues, les scripts des images longues | Chrome, Edge | occupé, à la milliseconde |
+
+- **Les trois parts font la durée entière**, et un même instant n'est compté qu'une fois. Ce qui tombe entre deux battements sans preuve reste **inconnu**.
+  Un worker ou la carte graphique a sa piste, jamais ajoutée au fil principal.
+- **« Occupé » ne veut pas dire « calcule »** : un fil qui attend la carte graphique au milieu d'un dessin est occupé aussi.
+- **Une tâche sans nom de moins de 8 ms** peut passer pour du temps libre.
+- **Des minuteurs bridés** (économie d'énergie, onglet caché) : rien n'est dit libre, et le profil le signale.
+- **Un intervalle nommé pendant lequel le fil a rendu la main** est une attente : il va dans la piste `attente`, pas dans le fil.
+- **Une cadence basse, le fil libre** désigne ce qui vient après lui : la carte graphique, l'affichage, ou un appareil qui se bride. Aucune page ne sait
+  lequel ; le Lab le dit « probable ». Une cadence qui revient d'un coup plaide plutôt pour ce qui était à l'écran.
+
+Des cas dont la réponse est connue d'avance le vérifient (`tests/lab_fil.cjs` : un calcul nommé ou non, une attente, un worker chargé…), à 13 ms près
+par moment et 10 % d'inconnu au plus. Ils tournent dans Node : sur un vrai téléphone, la marge n'a pas été mesurée.
 
 ## Mesurer
 
@@ -108,8 +137,9 @@ scripts :
 <script src="/__vue/lab/sonde.js" defer></script>
 ```
 
-Ensuite, dans la page d'Atboard, touche « Plus », « Lab », choisis l'app et un scénario, « Mesurer », puis « Ouvrir l'app ». L'app
-montre un petit bandeau ; « Commencer » lance la mesure, « Arrêter » (ou la touche Échap) la coupe à tout moment.
+Une mesure se demande au terminal (`atboard lab mesurer app`, ou `suite`) : c'est là que se choisissent le scénario, la durée et les passages. La demande
+se voit dans la page d'Atboard, « Plus », « Lab » ; « Ouvrir » y mène. L'app montre un petit bandeau ; « Commencer » lance la mesure, « Arrêter » (ou la
+touche Échap) la coupe à tout moment.
 
 - La sonde ne fait rien sans mesure demandée : une seule question au service quand la page s'ouvre ou redevient visible, aucun
   minuteur. Sur un appareil que tu as dit prêt à mesurer (plus bas), elle redemande toutes les cinq secondes, jamais pendant une mesure.
@@ -169,7 +199,7 @@ commit remplacé par un plus récent, d'un aperçu qui n'a pas pu se préparer. 
 
 ### Un programme de la machine
 
-« Mesurer » dans la page, ou `atboard lab mesurer <cible>`. Une seule mesure à la fois sur la machine. Si elle est déjà chargée au
+« Mesurer la machine », au bas de la fenêtre du Lab, ou `atboard lab mesurer <cible>`, qui choisit aussi le scénario et la durée. Une seule mesure à la fois sur la machine. Si elle est déjà chargée au
 départ, le relevé le dit : ses chiffres valent moins.
 
 Une commande est relancée jusqu'à la fin du passage, qui rend la médiane de ses exécutions : lancée trois fois de suite, une commande
@@ -184,7 +214,8 @@ atboard lab mesurer <cible> [--scenario S] [--duree s] [--passages N] [--etiquet
 atboard lab suite [cible] [--main] [--comparer] [--refaire] [--etiquette T] [--attendre s]
 atboard lab comparer <avant> <après>       un relevé se dit par son identifiant, « dernier », ou « reference »
 atboard lab liste [--cible C]
-atboard lab voir <relevé>
+atboard lab voir [résultat]                un relevé, un profil ou une session : son numéro, son début, ou « dernier »
+atboard lab place [--effacer vieux|tout]   la place que prend le Lab ; vieux : plus de 30 jours ; jamais une référence
 atboard lab reference <relevé>             celui auquel comparer les suivants (même cible, même scénario, même appareil)
 atboard lab arreter
 atboard lab profil <cible> …                où part le temps : voir plus bas
@@ -254,8 +285,8 @@ gagne. C'est un maximum, ou un minimum pour ce qui est mieux quand c'est haut (l
 
 ## Où part le temps
 
-Un relevé dit **combien** ; un **profil** dit **où** : le classement des plus gros postes, puis leur graphe en flammes. « Plus », « Lab », une cible,
-un scénario, « Où part le temps ». Fini, le profil s'ouvre seul ; les 40 derniers sont gardés.
+Un relevé dit **combien** ; un **profil** dit **où** : le classement des plus gros postes, puis leur graphe en flammes. Pour l'app, `atboard lab profil app` le
+demande ; pour un programme, aussi « Mesurer la machine », « Où part le temps ». Fini, le profil s'ouvre seul ; les 40 derniers sont gardés.
 
 - **« Classement » ou « Graphe »** : un choix en haut de la fenêtre. Le profil s'ouvre sur le classement ; toucher un poste le montre dans le graphe,
   et « Classement » ramène où tu en étais. « Comparer, chercher » se déplie dessous, et dit, replié, ce qui est comparé ou cherché.
@@ -264,8 +295,8 @@ un scénario, « Où part le temps ». Fini, le profil s'ouvre seul ; les 40 der
 - **Le graphe** : la racine en haut, ce qu'elle appelle dessous, chaque bloc large comme son temps total. Un toucher agrandit un bloc et dit tout de
   lui ; ceux d'où il vient restent au-dessus. Les flèches du clavier y vont aussi. Un bloc trop étroit pour trois lettres ne montre que sa
   couleur ; ceux trop fins pour le doigt sont réunis en un bloc hachuré.
-- **« Non attribué »** est toujours montré : le temps écoulé que rien ne nomme. Le temps propre de tous les postes, le repos et le non attribué font
-  cent pour cent, à la microseconde près.
+- **Ce qui n'a pas de nom** est toujours montré : « occupé, sans nom », « au repos », et « non attribué », ce qu'on ne sait pas. Avec le temps propre de
+  tous les postes, cela fait cent pour cent, à la microseconde près.
 - **Une piste est un seul fil** : le fil principal, un worker, une carte graphique, une mémoire. Deux fils qui travaillent en même temps ne
   s'additionnent pas. Passé douze fils, les autres se réunissent en une piste, qui dit que sa somme n'est pas du temps écoulé.
 - **Ce que l'appareil ne donne pas est « absent »**, avec la raison, jamais zéro. **Ce que l'app déclare** (sa carte graphique, sa mémoire, ses pistes à
@@ -324,7 +355,7 @@ Rien ne s'installe : le Lab se sert de ce qui est là.
 
 ### Un profil enregistré ailleurs
 
-« Importer un profil enregistré ailleurs », dans la fenêtre du Lab (24 Mo au plus), ou `atboard lab profil importer <fichier>`. Compressé (gzip) ou non :
+« Place et import », dans la fenêtre du Lab (24 Mo au plus), ou `atboard lab profil importer <fichier>`. Compressé (gzip) ou non :
 
 | Fichier | D'où il vient |
 | --- | --- |
@@ -440,6 +471,19 @@ Le relevé porte le coût de la mesure elle-même (`cout`) :
 - **un programme** : le temps processeur que prend le Lab, en part d'un cœur ;
 - **une page** : le temps passé dans le code de la sonde, en part du fil principal. Hors du repos, compter les images oblige en plus le
   navigateur à en préparer une à chaque rafraîchissement ; ce coût-là, une page ne sait pas le mesurer.
+
+Le chiffre d'une page vient de la sonde elle-même : c'est un minimum. Ce qu'elle pèse, et ce qui le borne :
+
+| Quand | Ce qui se passe |
+| --- | --- |
+| Lab éteint | aucune adresse servie, aucun fichier |
+| Lab allumé, rien à mesurer | un fichier de moins de 8 Ko, une question au service quand la page s'ouvre ou redevient visible ; ni minuteur, ni observateur |
+| pendant une session | le reste du code se charge ; un minuteur de 8 ms et une boucle d'images. Dans Node, 1,5 à 2 % d'un cœur, réveils compris |
+| l'envoi | quelques Ko toutes les cinq secondes environ, et jamais au milieu d'un geste, sauf s'il dure plus de quatre secondes |
+| sur le disque du serveur | à chaque envoi, deux lignes ajoutées et deux petits fichiers réécrits, quelle que soit la longueur de la session |
+
+**Tout ce que garde le Lab tient en 60 Mo.** Au-delà, les plus vieux résultats s'effacent seuls, d'où qu'ils viennent ; une référence reste toujours.
+« Place et import », au bas de la fenêtre, dit la place prise et permet d'effacer.
 
 ## Le relevé
 

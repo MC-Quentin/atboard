@@ -7,8 +7,9 @@ import math
 
 from atboard.lab import comparer, metriques, profils
 from atboard.lab.arbre import totaux
-from atboard.lab.noms import GROUPES, NON_ATTRIBUE, REPOS, groupe
+from atboard.lab.noms import GROUPES, NON_ATTRIBUE, OCCUPE, REPOS, groupe
 
+HORS = (OCCUPE, REPOS)  # ce qui se sait du fil sans qu'un nom le dise : ce ne sont pas des postes
 TRIS = ("propre", "total", "appels", "image")
 DIX = 10
 PLANCHER_TEMPS, RELATIF_TEMPS = 0.002, 0.1  # en part du temps écoulé ; en part de la valeur d'avant
@@ -31,7 +32,7 @@ def _cles(profil, piste, par):
     dits = {}
     for x in set(piste["noms"]) - {-1}:
         n = profils.nom_de(profil, x)
-        dits[x] = (n.nom, n.fichier) if par == "nom" else (REPOS, "") if n.nom == REPOS else (groupe(n, par), "")
+        dits[x] = (n.nom, n.fichier) if par == "nom" else (n.nom, "") if n.nom in HORS else (groupe(n, par), "")
     return [None] + [dits[x] for x in piste["noms"][1:]]
 
 
@@ -59,7 +60,7 @@ def postes(profil, piste, par="nom", tri="propre", cherche=""):
     n, tout, images = len(piste["durees"]), base(piste), sum(piste["images"] or ())
     dits = []
     for cle, x in details.items():
-        if cle[0] == REPOS:
+        if cle[0] in HORS:
             continue
         nom = profils.nom_de(profil, x)
         dits.append({"nom": cle[0], "famille": nom.famille if par == "nom" else "", "fichier": nom.fichier if par == "nom" else "", "ligne": nom.ligne if par == "nom" else 0,
@@ -71,10 +72,14 @@ def postes(profil, piste, par="nom", tri="propre", cherche=""):
 
 
 def reste(profil, piste):
-    """[{nom, propre, part}] de ce qui n'est à aucun poste : le temps que rien ne nomme, et celui où le fil n'avait rien à faire."""
+    """[{nom, propre, part}] de ce qui n'est à aucun poste : le fil pris sans qu'on sache par quoi, celui où il n'avait rien à faire, et le reste,
+    dont on ne sait rien."""
     propre, n, tout = _propres(piste), len(piste["durees"]), base(piste)
-    repos = sum(v for v, x in zip(propre[1:], piste["noms"][1:], strict=True) if profils.nom_de(profil, x).nom == REPOS)
-    return [{"nom": nom, "propre": v / n, "part": v / tout} for nom, v in ((REPOS, repos), (NON_ATTRIBUE, propre[0])) if v]
+    dits = dict.fromkeys(HORS, 0)
+    for v, x in zip(propre[1:], piste["noms"][1:], strict=True):
+        if (nom := profils.nom_de(profil, x).nom) in dits:
+            dits[nom] += v
+    return [{"nom": nom, "propre": v / n, "part": v / tout} for nom, v in (*dits.items(), (NON_ATTRIBUE, propre[0])) if v]
 
 
 def dire(valeur, unite):

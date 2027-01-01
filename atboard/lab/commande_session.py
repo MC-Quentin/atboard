@@ -1,11 +1,11 @@
-"""`atboard lab session` : demander au propriétaire de se servir de l'app, puis lire ce que ça a coûté. Court et exact : ce qui a été fait, les moments
-les plus coûteux et leurs causes, ce que l'appareil n'a pas donné. Codes de sortie : ceux de lab/commande.py."""
+"""`atboard lab session` : demander au propriétaire de se servir de l'app, puis lire ce que ça a coûté. Court et exact : le verdict, les problèmes
+et leur cause, les postes de dépense, ce qui a été fait, ce que l'appareil n'a pas donné. Codes de sortie : ceux de lab/commande.py."""
 
 import argparse
 import json
 import sys
 
-from atboard.lab import cibles, classer, commande_profil, demande, profils, sessions
+from atboard.lab import cibles, classer, commande_profil, demande, profils, sessions, synthese_session
 from atboard.lab.metriques import PAGE
 from atboard.lab.noms import GROUPES
 from atboard.socle import commun, reglages
@@ -20,31 +20,50 @@ def _sortir(a, donnees, lignes):
 
 
 def _faits(vue, tout):
-    """Ce qui a été fait, dans l'ordre. Sans `tout`, le repos ne s'y lit pas, ni les suites d'un même geste."""
-    lus = vue["moments"] if tout else [m for m in vue["moments"] if not m["calme"] and not m["dit"].endswith("(suite)")]
+    """Ce qui a été fait, dans l'ordre : les gestes réunis ; avec `tout`, moment par moment, repos compris."""
+    if tout:
+        lus = [(m["heure"], [m["n"]], m["dit"], m["ou"]) for m in vue["moments"]]
+    else:
+        lus = [(g["heure"], g["moments"], g["dit"], g["ou"]) for g in vue["gestes"] if not g["calme"]]
     vus, lignes, page = lus if tout else lus[:LIGNES], [], ""
-    for m in vus:
-        lignes.append(f"  {m['heure']:>5}  #{m['n']:<4} {m['dit']}" + (f"   ({m['ou']})" if m["ou"] != page else ""))
-        page = m["ou"]
+    for heure, l, dit, ou in vus:
+        lignes.append(f"  {heure:>5}  {'#' + str(l[0]) + (f' à #{l[-1]}' if len(l) > 1 else ''):<12} {dit}" + (f"   ({ou})" if ou != page else ""))
+        page = ou
     return lignes + ([f"  et {len(lus) - len(vus)} autres (--tout)"] if len(lus) > len(vus) else [])
+
+
+def _probleme(k, p):
+    yield f"  {k}. {p['titre']} : {p['perdu_dit']} d'attente, {p['quand']}" + (f", pendant {p['pendant']}" if p["pendant"] else "")
+    yield f"     {'Cause : ' + p['cause_dit'] + '. ' if p['cause_dit'] else ''}{p['appui']}"
+    if p["indice"]:
+        yield f"     {p['indice']}"
+    if p["manque"]:
+        yield f"     Il manque {p['manque']} : {p['comment']}."
+    yield f"     Le pire moment : --moment {p['pire']}"
+
+
+def _depenses(d):
+    if fil := d["fil"]:
+        yield "Le fil principal : " + ", ".join(f"{titre.lower()} {part}" for titre, _, part in fil["parts"]) + (f" ; expliqué : {fil['expliquee_dit']} de ce qui n'est pas libre" if fil["expliquee_dit"] else "") + "."
+    for p in d["pistes"]:
+        yield f"{p['titre']}{' (déclaré par l’app)' if p['declare'] else ''} : ".replace("’", "'") + ", ".join(f"{x['nom']} {x['dit']}" for x in p["postes"]) + "."
 
 
 def _montrer(s, vue, tout):
     etapes = [f"  {k}. {c['texte']} : {ETATS[c['etat']]}" + (f", en {sessions.heure(c['duree'])}" if c["duree"] is not None else "") for k, c in enumerate(vue["consignes"], 1)]
-    lignes = [f"Session : {sessions.en_clair(s)}" + (f" · {vue['finie']}" if vue["finie"] else " · finie sans au revoir : l'app s'est fermée"), *(["Les étapes :", *etapes] if etapes else []), "Ce qui a été fait :", *_faits(vue, tout)]
+    dit = vue["synthese"]
+    lignes = [f"Session : {sessions.en_clair(s)}" + (f" · {vue['finie']}" if vue["finie"] else " · finie sans au revoir : l'app s'est fermée"), dit["verdict"]]
+    lignes += ["Les problèmes, le plus coûteux en tête :", *(x for k, p in enumerate(dit["problemes"], 1) for x in _probleme(k, p))] if dit["problemes"] else []
+    lignes += [f"  et {dit['autres']} plus petits (--json)"] if dit["autres"] else []
+    lignes += _depenses(dit["depenses"])
+    lignes += [*(["Les étapes :", *etapes] if etapes else []), "Ce qui a été fait :", *_faits(vue, tout)]
     lignes += [f"  {sessions.heure(a)} à {sessions.heure(b)} : {quoi}" for a, b, quoi in vue["pauses"] if tout or b - a >= 2000]
-    lignes.append("Les moments les plus coûteux :" if vue["couteux"] else "Aucun moment n'a fait attendre l'écran.")
-    for n in vue["couteux"]:
-        m = vue["moments"][n - 1]
-        quoi = ", ".join(f"{titre.lower()} {valeur}" for titre, valeur in m["chiffres"])
-        lignes.append(f"  #{n} à {m['heure']}, {m['dit']} ({m['ou']}" + (f", étape {m['etape'] + 1}" if m["etape"] is not None else "") + f") : {quoi}")
-        if m["pourquoi"]:
-            lignes.append(f"      l'image la plus longue : {m['pourquoi']}")
     if erreurs := sum(m["erreurs"] for m in vue["moments"]):
         lignes.append(f"Erreurs de l'app : {erreurs}, aux moments {', '.join('#' + str(m['n']) for m in vue['moments'] if m['erreurs'])[:120]}.")
     lignes += ["Absent, l'appareil ne l'a pas donné :", *(f"  {titre} : {raison}" for titre, raison in vue["manque"])] if vue["manque"] else []
     lignes += [f"Attention : {x}." for x in vue["avertissements"]]
-    return [*lignes, f"Un moment : {reglages.NOM} lab session voir {s['id']} --moment {vue['couteux'][0] if vue['couteux'] else 1}   (--moment 0 : toute la session ; --arbre : les appels)", f"Session {s['id']}"]
+    pire = dit["problemes"][0]["pire"] if dit["problemes"] else 1
+    return [*lignes, f"Un moment : {reglages.NOM} lab session voir {s['id']} --moment {pire}   (--moment 0 : toute la session ; --arbre : les appels)", f"Session {s['id']}"]
 
 
 def _un_moment(a, s, vue):
@@ -64,7 +83,7 @@ def _un_moment(a, s, vue):
 
 
 def _rendre(a, s):
-    vue = sessions.montree(s)
+    vue = synthese_session.montree(s)
     if a.moment is not None:
         return _un_moment(a, s, vue)
     _sortir(a, {"session": vue}, _montrer(s, vue, a.tout))

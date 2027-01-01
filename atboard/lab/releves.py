@@ -6,7 +6,7 @@ import re
 import secrets
 import time
 
-from atboard.lab import cibles
+from atboard.lab import cibles, menage
 from atboard.socle import commun, depot, reglages
 
 VERSION = 1
@@ -56,9 +56,10 @@ def construire(cible, scenario, protocole, *, conditions, mesures, absents, quan
 
 def ranger(releve):
     commun.ecrire_json(_chemin(releve["id"]), releve)
-    gardes, tous = set(references().values()), _identifiants()
+    gardes, tous = set(references().values()), identifiants()
     for ancien in [x for x in tous if x not in gardes][max(1, reglages.LAB_GARDER):]:
         effacer(ancien)
+    menage.tenir(releve["id"])
     return releve
 
 
@@ -68,7 +69,7 @@ def effacer(ident):
             os.unlink(_chemin(ident))
 
 
-def _identifiants():
+def identifiants():
     """Les identifiants, le plus récent en tête : ils commencent par leur date."""
     return sorted((nom[:-5] for nom in os.listdir(dossier() + "/releves") if ID_RE.match(nom[:-5]) and nom.endswith(".json")), reverse=True)
 
@@ -82,7 +83,7 @@ def lire(ident):
 def liste(cible="", combien=0):
     """Les relevés, le plus récent en tête."""
     trouves = []
-    for ident in _identifiants():
+    for ident in identifiants():
         if (r := lire(ident)) and (not cible or r["cible"] == cible):
             trouves.append(r)
             if combien and len(trouves) >= combien:
@@ -127,7 +128,7 @@ def trouver(dit, contre=None):
         if contre and (r := reference_de(contre)):
             return r
         raise RuntimeError("pas de relevé auquel le comparer : même cible, même scénario, même appareil")
-    vus = [x for x in _identifiants() if x.startswith(dit)] if re.fullmatch(r"[0-9a-f-]{4,20}", dit or "") else []
+    vus = [x for x in identifiants() if x.startswith(dit)] if re.fullmatch(r"[0-9a-f-]{4,20}", dit or "") else []
     if len(vus) != 1 or not (r := lire(vus[0])):
         raise RuntimeError(f"relevé {'ambigu' if len(vus) > 1 else 'inconnu'} : {str(dit)[:40]!r}")
     return r

@@ -25,10 +25,13 @@ class FenetreDuLab(unittest.TestCase):
 
     def test_lancer_suivre_lire_comparer(self):
         vu = self.voir("programme")
-        self.assertEqual(vu["cibles"], ["L'app (page web)", "API <img src=x> (service)"])
-        self.assertEqual((vu["scenarios"], vu["repos"]), (["Au repos", "Au chargement"], 0))  # rien en cours : rien ne se demande
-        self.assertIn("2 à surveiller", vu["releves"][0])
-        self.assertIn("référence", vu["releves"][1])
+        self.assertEqual((vu["choix"], vu["repos"]), (0, 0))  # aucun parcours ni durée à choisir ; rien en cours : rien ne se demande
+        self.assertRegex(vu["servir"], r"Ouvrir l'app et enregistrer Ici, tu sauras quand\.$")
+        self.assertEqual(vu["machines"], ["API <img src=x>service, au repos MesurerOù part le temps"])
+        self.assertEqual(vu["replies"], [["Mesurer pour les agents", False], ["Mesurer la machine (1)", False], ["Place et import : 0,7 Mo sur 60 au plus", False]])
+        self.assertEqual([x[:16] for x in vu["gardes"]], ["API <img src=x>,", "Session dans l'a", "API <img src=x>,", "API <img src=x>,"])  # une seule liste, par date
+        self.assertIn("2 à surveiller", vu["gardes"][2])
+        self.assertIn("référence", vu["gardes"][3])
         self.assertEqual(vu["envois"], [["lab/mesurer", {"cible": "api", "scenario": "repos"}]])
         self.assertEqual(vu["images"], 0)  # ce qu'écrit un agent reste du texte
         self.assertIn("<img src=x>", vu["entete"])
@@ -47,8 +50,11 @@ class FenetreDuLab(unittest.TestCase):
     def test_une_page_propose_d_ouvrir_l_app_et_s_arrete(self):
         vu = self.voir("page")
         self.assertEqual(vu["lien"], "https://dev.example.org:8443/")
-        self.assertEqual([x[0] for x in vu["envois"]], ["lab/mesurer", "lab/arreter"])
-        self.assertEqual(vu["raison"], "Pas de relevé : arrêtée.")
+        self.assertEqual([x[0] for x in vu["envois"]], ["lab/arreter"])
+
+    def test_effacer_demande_une_fois_puis_efface(self):
+        vu = self.voir("vider")
+        self.assertEqual((vu["demande"], vu["envois"]), (["Tout effacer pour de bon", 0], [["lab/vider", {"tout": True}]]))
 
     def test_ce_que_demandent_les_agents_se_voit_et_s_ouvre_d_un_toucher(self):
         vu = self.voir("agents")
@@ -63,7 +69,7 @@ class FenetreDuLab(unittest.TestCase):
 
     def test_le_dernier_releve_s_ajoute_a_la_bande(self):
         vu = self.voir("bande")
-        self.assertEqual((vu["offre"], vu["avant"]), ("Dernier relevéLab", [False, 0]))  # proposé derrière le « + » : rien ne se demande avant
+        self.assertEqual((vu["offre"], vu["avant"]), ("Dernière mesureLab", [False, 0]))  # proposé derrière le « + » : rien ne se demande avant
         self.assertRegex(vu["tuile"], r"^API <img src=x>, au repos2 à surveiller5 janv\. .* · <img src=x>$")
         self.assertEqual((vu["lus"], vu["images"]), (1, 0))
         self.assertIn("API <img src=x> · au repos", vu["ouvert"])

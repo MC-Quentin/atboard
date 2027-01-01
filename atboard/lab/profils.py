@@ -7,7 +7,7 @@ import contextlib
 import os
 import typing
 
-from atboard.lab import arbre, cibles, releves
+from atboard.lab import arbre, cibles, menage, releves
 from atboard.lab.noms import REPOS, Nom
 from atboard.socle import commun
 
@@ -112,8 +112,9 @@ def construire(cible, scenario, protocole, *, pistes, absents, conditions, quand
 def ranger(profil):
     commun.ecrire_json(_chemin(profil["id"]), profil, indent=None, mode=0o600)
     commun.ecrire_json(_chemin(profil["id"] + RESUME), resume(profil), mode=0o600)
-    for ancien in _identifiants()[GARDES:]:
+    for ancien in identifiants()[GARDES:]:
         effacer(ancien)
+    menage.tenir(profil["id"])
     return profil
 
 
@@ -124,7 +125,7 @@ def effacer(ident):
                 os.unlink(_chemin(nom))
 
 
-def _identifiants():
+def identifiants():
     """Le plus récent en tête. Un identifiant finit au hasard : dans la même seconde, l'heure du fichier départage."""
     vus = [e for e in os.scandir(dossier()) if e.name.endswith(".json") and releves.ID_RE.match(e.name[:-5])]
     return [e.name[:-5] for e in sorted(vus, key=lambda e: (e.name[:15], e.stat().st_mtime_ns), reverse=True)]
@@ -144,14 +145,14 @@ def resume(profil):
 
 def liste(cible="", scenario="", combien=GARDES):
     """Les profils, le plus récent en tête, sans leurs arbres : la page redemande cette liste, elle ne relit pas chaque arbre."""
-    vus = (p for ident in _identifiants() if (p := commun.lire_json(_chemin(ident + RESUME))).get("v") == VERSION)
+    vus = (p for ident in identifiants() if (p := commun.lire_json(_chemin(ident + RESUME))).get("v") == VERSION)
     return [p for p in vus if (not cible or p["cible"] == cible) and (not scenario or p["scenario"] == scenario)][:combien]
 
 
 def trouver(dit, contre=None):
     """Le profil que nomme ce mot : son identifiant (ou son début), « dernier », ou « precedent » : celui d'avant `contre`, même cible, même
     scénario, même appareil. RuntimeError sinon."""
-    idents = _identifiants()
+    idents = identifiants()
     if dit == "dernier":
         idents = idents[:1]
     elif dit == "precedent":

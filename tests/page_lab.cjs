@@ -11,9 +11,11 @@ const resume = (id, plus = {}) => ({ id, t: 1767603600, cible: 'api', genre: 'se
 const etat = {
   cibles: [{ nom: 'app', titre: "L'app", genre: 'page', scenarios: ['repos', 'chargement'], ouvrir: 'https://dev.example.org:8443/' }, { nom: 'api', titre: `API ${PIEGE}`, genre: 'service', scenarios: ['repos'], ouvrir: '' }],
   scenarios: { repos: { titre: 'Au repos', consigne: "N'y touche pas.", protocole }, chargement: { titre: 'Au chargement', consigne: '', protocole: { ...protocole, chauffe: 0 } } },
+  place: { dit: '0,7 Mo sur 60 au plus', effacables: 3 }, prevoir: { app: 'Ici, tu sauras quand.' }, sessions: [{ id: '20260107-080000-dddd', t: 1767603600, cible: 'app', etiquette: '', version: {}, duree: 61000, moments: 4, etapes: 0, nom: 'iPhone' }],
   releves: [resume(B, { surveiller: 2, etiquette: PIEGE }), resume(A), resume(C, { appareil: 'autre' })], references: { 'api/repos/machine': A }, machine: {}, mission: {},
 };
-if (parcours === 'vide') Object.assign(etat, { cibles: [], releves: [] });
+if (parcours === 'vide') Object.assign(etat, { cibles: [], releves: [], sessions: [] });
+if (['bande', 'retenue'].includes(parcours)) etat.sessions = [];
 const mesure = (titre, valeur) => ({ titre, valeur, min: valeur, max: valeur, passages: [valeur, valeur, valeur], unite: 'Mo', sens: 'moins', source: 'cgroup' });
 const ligne = (nom, verdict, plus) => ({ mesure: nom, titre: nom, unite: 'Mo', verdict, pourcent: 50, raison: '', dits: ['100 Mo', '150 Mo'], ...plus });
 const detail = (id) => ({
@@ -23,6 +25,7 @@ const detail = (id) => ({
   dits: { memoire: ['150 Mo', '150 Mo', '150 Mo'], processus: ['3', '3', '3'] }, titres_absents: { reseau_recu: 'Réseau reçu' }, reference: false,
   serie: [[A, 100], [id, 150]].map(([x, v]) => ({ id: x, t: 1767603600, etiquette: PIEGE, commit: null, valeurs: { memoire: [v, `${v} Mo`] } })),
 });
+if (parcours === 'page') etat.mission = { id: 'm1', etat: 'attend', cible: 'app', scenario: 'repos', protocole, passage: 0, debut: 0, releve: null, erreur: null }; // demandée d'un terminal
 let tours = 0, lus = 0;
 // Deux agents attendent leur mesure ; l'aperçu du second se prépare quand on l'ouvre.
 const demande = (id, rang, vue, plus = {}) => ({ id, rang, etat: 'attend', suite: true, secondes: 131, etape: 0, passage: 0, protocole, etapes: [{}, {}], vise: { vue, commit: vue === 'main' ? null : '1a2b3c4d'.repeat(5), taches: [`tache-${PIEGE}`] }, avec: '', apercu: vue === 'main' ? null : 'absent', ...plus });
@@ -44,7 +47,6 @@ const repondre = (url, opts) => {
   if (route === 'lab/etat') { lus++; return rendre(etat); }
   if (route === 'lab/mesurer') {
     if (parcours === 'occupee') return rendre({ erreur: 'une autre mesure est en cours' }, 409);
-    if (corps.cible === 'app') { etat.mission = { id: 'm1', etat: 'attend', ...corps, protocole, passage: 0, debut: 0, releve: null, erreur: null }; return rendre({ mission: etat.mission }, 202); }
     etat.machine = { etat: 'lancee', ...corps, protocole, passage: 0, debut: 1, releve: null, erreur: null };
     return rendre({ machine: etat.machine }, 202);
   }
@@ -111,17 +113,23 @@ finir(async () => {
   await clic('#lab');
   if (parcours === 'vide') { await jusqua(() => $('#lab-accueil .bloc')); return { ...vu, dit: dit($('#lab-accueil')) }; }
   await jusqua(() => $('.passees') && $('#sheet-root').classList.contains('open'));
-  Object.assign(vu, { titre: dit($('#sheet-title')), cibles: tous('#lab-cible option'), scenarios: tous('#lab-scenario option'), releves: tous('.passees li'), repos: tours });
+  Object.assign(vu, { titre: dit($('#sheet-title')), choix: document.querySelectorAll('#lab-accueil select').length, servir: dit($('.servir')), machines: tous('.machines li'), replies: [...document.querySelectorAll('#lab-accueil details')].map((x) => [dit(x.querySelector('summary')), x.open]), gardes: tous('.passees li'), repos: tours });
   if (parcours === 'page') {
-    await clic('[data-lab="mesurer"]');
     await jusqua(() => $('.mesurant a'));
     vu.lien = $('.mesurant a').getAttribute('href');
     await clic('[data-lab="arreter"]');
     await jusqua(() => !$('.mesurant'));
     return { ...vu, envois, raison: dit($('.prudence')) };
   }
-  ecrire('#lab-cible', 'api', 'change');
-  await clic('[data-lab="mesurer"]');
+  if (parcours === 'vider') {
+    $('#lab-place').open = true;
+    await clic('[data-lab="vider"][data-tout]');
+    vu.demande = [dit($('[data-lab="vider"][data-tout]')), envois.length];
+    await clic('[data-lab="vider"][data-tout]');
+    await jusqua(() => envois.length);
+    return { ...vu, envois };
+  }
+  await clic('.machines [data-lab="mesurer"]');
   if (parcours === 'occupee') { await jusqua(() => !$('#sheet-err').hidden); return { ...vu, envois, erreur: dit($('#sheet-err span')) }; }
   await jusqua(() => /Passage 2 sur 3/.test(dit($('.mesurant')) || ''));
   if (parcours === 'rate') { await jusqua(() => $('.prudence')); return { ...vu, raison: dit($('.prudence')), relancer: $('[data-lab="mesurer"]') !== null }; }

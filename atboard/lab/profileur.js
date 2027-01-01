@@ -1,9 +1,12 @@
 // Où part le temps (docs/lab.md) : ce que la sonde charge en plus pour un profil, et seulement alors. Pendant le passage, l'app et la sonde ne
 // font qu'écrire des heures ; tout le calcul est ici, une fois le passage fini. L'arbre suit les mêmes règles que lab/arbre.py, et
 // tests/profils.json tient les deux à la même réponse. Ce qui part au service, ce sont des noms et des nombres entiers : il refait tout.
+import { dans, etablir, rendEntre, rendu, veiller } from './fil.js';
+
 const NOEUDS = 4000, NOMS_MAX = 1500, PROFONDEUR = 120, EN_COURS = 256, OCTETS = 800_000;
 const PAS = 10, ECHANTILLONS = 30_000; // ms entre deux échantillons de piles : Chromium n'en promet pas moins
 const ATTENTE = 2000; // ms laissées à un worker occupé pour rendre ce qu'il a noté
+const OCCUPE = '(occupé, sans nom)', REPOS = '(au repos)'; // lab/noms.py : ce que fil.js sait du fil principal, au-delà de ce que l'app nomme
 const PETITS = '(petits postes)', RESERVEES = ['piles', 'memoire', 'memoire-app']; // celles que ce fichier remplit lui-même
 
 // ── L'arbre ───────────────────────────────────────────────────────────────────────────────────
@@ -105,8 +108,10 @@ export function paires(marques, table, bout) {
 
 // ── Pendant le passage ────────────────────────────────────────────────────────────────────────
 
-export function ouvrir(p) {
+// `veille` : celle qui regarde déjà le fil (une session, morceau après morceau).
+export function ouvrir(p, veille = veiller()) {
   p.absents = {};
+  p.veille = veille;
   p.ouvriers = new Map(); // ceux qui se sont annoncés, et ce qu'ils ont rendu
   if (globalThis.BroadcastChannel) {
     const passage = `${Date.now()}-${Math.random()}`, canal = new BroadcastChannel('atboard-lab');
@@ -122,6 +127,7 @@ export function ouvrir(p) {
 }
 
 export function abandonner(p) {
+  p.veille?.arreter();
   p.canal?.canal.postMessage({passage: p.canal.passage, ouvrir: false});
   p.canal?.canal.close();
   p.profiler?.stop().catch(() => {});
@@ -187,15 +193,25 @@ export function calibrer(noter) {
   return unitaire = (performance.now() - debut) / 2000;
 }
 
+// Ce qui doit se lire à l'instant où le passage finit : le fil, et ce que l'app attend encore.
+function finir(p) {
+  if (p.notes) return;
+  p.notes = p.veille?.prendre(p.fin) ?? {taches: [], battements: []};
+  p.attendues = [...p.attentes ?? []].map(x => ({...x}));
+}
+
 // Ce que d'autres ont à rendre d'un passage fini : les piles, et ce qu'ont noté les workers. Ils l'apprennent avant le premier `await` : un autre
 // passage peut s'ouvrir aussitôt.
 export async function recolter(p) {
+  finir(p);
   const rendus = ouvriers(p), trace = await p.profiler?.stop().catch(() => null);
   return { trace, rendus: await rendus };
 }
 
 // Tout ce qui s'est noté pendant ce passage, par piste : [nom, début, fin, arrivée], en µs. `brut` : ce qu'a rendu `recolter`, s'il en a eu le temps.
-export function ranger(p, brut = {}) {
+// `prouves` : [[début, fin]], en ms, de ce que le navigateur montre de lui-même sur le fil principal (ses tâches longues).
+export function ranger(p, brut = {}, prouves = []) {
+  finir(p);
   const {depuis, fin} = p, table = new Table(), petits = table.numero(PETITS), lots = new Map();
   const ajouter = (piste, l) => { const deja = lots.get(piste); if (deja) for (const x of l) deja.push(x); else lots.set(piste, [...l]); };
   let muets = 0, coupees = p.perdues;
@@ -222,7 +238,8 @@ export function ranger(p, brut = {}) {
   ajouter('fil', paires(p.marques, table, p.coupe ?? fin));
   mesures((p.entrees.measure ?? []).map(e => [e.name, e.startTime, e.startTime + e.duration, typeof e.detail?.piste === 'string' ? e.detail.piste : '']), 'fil', 0);
   recus(p.lots, 0);
-  const pris = new Set();
+  for (const {nom, famille, debut} of p.attendues) ajouter('attente', [[table.numero(nom, famille), us(Math.max(debut, depuis)), us(fin)]]);
+  const pris = new Set(), memoires = new Map();
   for (const x of brut.rendus ?? []) {
     if (!x) { muets++; continue; }
     let nom = `worker:${String(x.nom || 'worker').slice(0, 30)}`;
@@ -232,24 +249,35 @@ export function ranger(p, brut = {}) {
     ajouter(nom, paires(x.marques, table, x.coupe ?? fin - decalage).map(([n, d, f]) => [n, d + us(decalage), f + us(decalage)]));
     mesures(x.mesures, nom, decalage);
     recus(x.lots.map(l => l.piste === 'fil' ? {...l, piste: nom} : l), decalage);
+    for (const [poste, octets, famille] of x.memoires ?? []) memoires.set(`Worker ${nom.slice(7)}/${poste}`, {octets, famille});
     coupees += x.perdues;
   }
-  return {table, petits, lots, trace: brut.trace, muets, coupees};
+  // Nommé, mais le fil a rendu la main au milieu : c'était une attente, pas un calcul.
+  const heures = rendu(p.notes), [calculs, attentes] = [[], []];
+  for (const x of lots.get('fil')) (rendEntre(heures, x[1], x[2]) ? attentes : calculs).push(x);
+  lots.set('fil', calculs);
+  if (attentes.length) ajouter('attente', attentes);
+  const occupation = etablir(p.notes, [...calculs.map(([, d, f]) => [d, f]), ...prouves.map(([d, f]) => [us(d), us(f)])]);
+  if (occupation.brides) (p.absents ??= {}).battement = 'bride';
+  return {table, petits, lots, trace: brut.trace, muets, coupees, occupation, memoires};
 }
 
 const aHeure = id => id === 'fil' || id.startsWith('worker:'); // un fil : ses intervalles ont une heure, et se coupent au bord
 
 // [[[piste, arbre], …], chevauchements] de ce qui s'est passé de `depuis` à `fin`. `moment` : une partie seulement du passage.
-export function arbresDe({table, lots, trace}, depuis, fin, moment = false) {
+export function arbresDe({table, lots, trace, occupation}, depuis, fin, moment = false) {
   const arbres = [], debut = us(depuis), bout = us(fin);
   let chevauches = 0;
   for (const [id, lot] of lots) {
-    if (id === 'fil' && !lot.length) continue;
     const horloge = aHeure(id), ici = horloge || !moment ? lot
       : lot.flatMap(([nom, d, f, arrivee]) => d < 0 ? (arrivee >= debut && arrivee < bout ? [[nom, d, f]] : []) : f > debut && d < bout ? [[nom, Math.max(d, debut), Math.min(f, bout)]] : []);
     const [a, n] = horloge ? desIntervalles(ici, debut, bout) : desIntervalles(ici);
     if (horloge) chevauches += n;
-    if (!moment || a.parents.length > 1) arbres.push([id, a]);
+    if (id === 'fil') { // ce qu'aucun des deux ne dit reste à la racine : inconnu
+      const nomme = a.propre.reduce((x, y) => x + y, 0);
+      for (const [nom, v] of [[OCCUPE, dans(occupation.pris, debut, bout) - nomme], [REPOS, dans(occupation.libre, debut, bout)]]) if (v > 0) a.propre[a.enfant(0, table.numero(nom))] += v;
+    }
+    if (a.parents.length > 1) arbres.push([id, a]);
   }
   if (trace) arbres.push(['piles', desPiles(trace, table, depuis, fin)]);
   return [arbres, chevauches];
@@ -272,10 +300,11 @@ export function plier({table, petits}, arbres, limite) {
 // Ce que le passage a donné : {duree, images, cout, noms, pistes, absents, chevauches, perdues, muets}.
 export async function fermer(p, {memoires, noter, passages = 1}) {
   const {depuis, fin} = p, absents = p.absents ?? {}, r = ranger(p, await recolter(p));
-  const [arbres, chevauches] = arbresDe(r, depuis, fin), vue = await memoire(r.table, absents), dite = declaree(memoires, r.table);
+  const [arbres, chevauches] = arbresDe(r, depuis, fin), vue = await memoire(r.table, absents), dite = declaree(new Map([...memoires, ...r.memoires]), r.table);
   if (vue) arbres.push(['memoire', vue]);
   if (dite) arbres.push(['memoire-app', dite]);
-  const cout = calibrer(noter) * p.marques.length / 3;
+  p.veille?.arreter();
+  const cout = calibrer(noter) * p.marques.length / 3 + (p.veille?.cout() ?? 0);
   for (let limite = NOEUDS; ; limite >>= 1) {
     const dit = {duree: us(fin) - us(depuis), images: p.images, cout: 100 * cout / (fin - depuis), ...plier(r, arbres, limite), absents, chevauches, perdues: r.coupees, muets: r.muets};
     if (limite < 100 || JSON.stringify(dit).length < OCTETS / passages) return dit;

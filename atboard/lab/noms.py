@@ -11,6 +11,8 @@ LONG = 120
 SANS_NOM = "(anonyme)"
 REPOS = "(au repos)"  # le fil n'avait rien à faire, d'après l'outil qui a enregistré
 NON_ATTRIBUE = "(non attribué)"  # du temps écoulé que rien ne nomme : c'est le temps propre de la racine d'un arbre
+OCCUPE = "(occupé, sans nom)"  # le fil était pris, et rien ne dit par quoi (lab/fil.js)
+SONDE = "La sonde du Lab"  # ce que la sonde prend elle-même (lab/direct.js)
 PETITS = "(petits postes)"  # ce que le bornage a réuni : son temps reste compté, son détail non
 GROUPES = ("nom", "famille", "fichier", "module", "bibliotheque")
 

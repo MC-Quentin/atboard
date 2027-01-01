@@ -6,7 +6,6 @@
 .mesurant progress::-webkit-progress-value{background:var(--p1);border-radius:3px}
 .mesurant progress::-moz-progress-bar{background:var(--p1)}
 #lab-accueil select,#lab-contre select{display:block;width:100%;min-height:44px;margin-top:4px;padding:0 10px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2);color:var(--text);font-size:16px;font-weight:400}
-#lab-accueil>.champs{margin-top:14px}
 .prudence{margin:12px 0 0;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--wait) 14%,transparent);font-size:14px;line-height:1.4}
 .passees{margin:0;padding:0;list-style:none}
 .passees li+li{border-top:1px solid var(--line)}
@@ -166,3 +165,42 @@
 .consignes{margin:0;padding:0 0 0 22px;font-size:15px}
 .consignes li{padding:6px 0}
 .consignes li>span:first-child{margin-right:8px;overflow-wrap:anywhere}
+
+/* Ce qu'une session apprend : le verdict, les problèmes, les postes de dépense */
+.verdict{margin:12px 0 0;font-size:17px;line-height:1.45;font-weight:600;overflow-wrap:anywhere}
+.problemes{margin:0;padding:0;list-style:none}
+.probleme{padding:12px 0}
+.probleme+.probleme{border-top:1px solid var(--line)}
+.probleme button{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;width:100%;min-height:44px;padding:0;border:0;background:none;text-align:left;cursor:pointer}
+.probleme button:focus-visible{outline:2px solid var(--accent);outline-offset:4px;border-radius:6px}
+.probleme button b,.probleme button strong{font-size:16px;font-weight:600;overflow-wrap:anywhere}
+.probleme button strong{white-space:nowrap;font-variant-numeric:tabular-nums}
+.probleme button small{grid-column:1/-1;font-size:13px;color:var(--muted);overflow-wrap:anywhere}
+.probleme p{margin:6px 0 0;font-size:14px;line-height:1.45;overflow-wrap:anywhere}
+.probleme p b{font-weight:600}
+.probleme .repli{margin-top:2px}
+/* Trois parts d'un même temps : plein, vide, hachuré ; les mots en dessous les nomment */
+.occupation{display:flex;height:16px;border-radius:5px;overflow:hidden;background:var(--surface-2)}
+.occupation i{display:block;height:100%}
+.occupation .p0,.occupation-dite .p0::before{background:var(--p1)}
+.occupation .p1,.occupation-dite .p1::before{background:color-mix(in srgb,var(--p1) 24%,var(--surface))}
+.occupation .p2,.occupation-dite .p2::before{background:repeating-linear-gradient(135deg,var(--muted) 0 2px,var(--surface-2) 2px 5px)}
+.occupation-dite{display:flex;flex-wrap:wrap;gap:4px 16px;margin:8px 0 0;padding:0;list-style:none;font-size:14px;color:var(--muted)}
+.occupation-dite li{display:inline-flex;align-items:center;gap:6px}
+.occupation-dite li::before{content:"";width:12px;height:12px;border-radius:3px}
+.occupation-dite b{color:var(--text);font-variant-numeric:tabular-nums}
+#lab-session h5{margin:14px 0 0;font-size:13px;font-weight:600;color:var(--muted)}
+.depenses,.machines{margin:0;padding:0;list-style:none}
+.depenses li{display:grid;grid-template-columns:minmax(0,1fr) auto 64px;gap:10px;align-items:baseline;padding:7px 0;font-size:15px}
+.depenses li+li,.machines li+li{border-top:1px solid var(--line)}
+.depenses span{overflow-wrap:anywhere}
+.depenses small{color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}
+.depenses li>small{text-align:right}
+.depenses b{font-weight:600;font-variant-numeric:tabular-nums}
+.machines li{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 0}
+.machines li>span{flex:1 1 180px;min-width:0;overflow-wrap:anywhere}
+.machines b,.machines small{display:block}
+.machines b{font-size:15px;font-weight:600}
+.machines small{font-size:13px;color:var(--muted)}
+/* Hors écran, une longue liste ne se calcule pas */
+.passees li,.moments li{content-visibility:auto;contain-intrinsic-size:auto 56px}

@@ -748,6 +748,9 @@ globalThis.atboardLab?.geste?.('poser un repère'); // ce que le geste vient de 
 <section data-atboard-muet>…</section>             <!-- rien de ce qu'on y touche ne se nomme -->
 ```
 
+**Une grande surface** (une carte, un dessin, un jeu) gagne le plus à ces noms : sans eux, la session ne voit que des doigts. `data-atboard-nom` nomme la
+surface, `geste` ce qu'on y fait. Les glissements et pincements voisins sur une même surface se réunissent seuls.
+
 Un nom désigne un endroit ou un geste de ton app, jamais une donnée ni une personne : il est écrit tel quel dans la session. Hors d'une session, ces
 fonctions ne font rien.
 
@@ -762,6 +765,7 @@ qu'une question (« profile-t-on ? ») ; en production, la sonde n'est pas charg
 | `debut(nom, famille)`, `fin(nom)` | la même chose en deux moitiés. `fin` ferme aussi ce qui était resté ouvert dedans |
 | `intervalles({noms, lot, familles, piste, origine})` | beaucoup d'intervalles d'un coup. `lot` : `[rang du nom, début, durée, …]` à la suite, en millisecondes |
 | `memoire(nom, octets, famille)` | un poste de mémoire ; `octets` est un nombre, ou une fonction lue à la fin du passage. `a/b` le range sous `a` ; `null` le retire |
+| `attente(nom, famille)` | commence une attente (une requête, un worker) et rend la fonction qui la clôt. Elle n'occupe pas le fil. Encore ouverte à la fin du passage, elle compte jusque-là |
 | `profil` | vrai pendant un passage : ce qui coûte à noter ne se note qu'alors |
 
 - **Emboîtés, les noms font le graphe** : ce qui se passe entre `debut('physique')` et `fin('physique')` est dessous. La `famille` (« moteur », « rendu »)
@@ -769,14 +773,14 @@ qu'une question (« profile-t-on ? ») ; en production, la sonde n'est pas charg
 - **`performance.measure`** compte aussi, sans rien changer à ton code.
 - **`piste`** : `fil` si tu ne dis rien. `worker:<nom>` pour un worker qui passe par la page, `gpu` ou `gpu:<nom>` pour la carte graphique, ou un nom à
   toi, en minuscules (`attente`, `reseau`), montré sous « Le projet ». Rien ne s'additionne d'une piste à l'autre.
-- **Ce qui attend n'occupe pas le fil** : une requête, un message, un `await` vont dans une piste à eux, jamais dans `fil`.
+- **Ce qui attend n'occupe pas le fil** : une requête, un message, un `await` vont dans une piste à eux, jamais dans `fil` : `attente` s'en charge.
 - **L'horloge** est `performance.now()` là où l'intervalle est pris ; s'il vient d'un autre fil, `origine` est son `performance.timeOrigin`. Un début négatif
   veut dire « heure inconnue » : l'intervalle se met à la suite des autres. C'est le cas d'ordinaire d'une carte graphique, qui ne rend que des durées.
 - **WebAssembly** écrit ses triplets de `f64` dans sa mémoire, et l'app les envoie une fois par image : `new Float64Array(memory.buffer, adresse, 3 * combien)`.
   Le lot est copié, la mémoire peut resservir aussitôt.
 - **Les bornes** : 200 000 marques et 200 000 intervalles par passage et par fil, 200 postes de mémoire, 24 pistes. Au-delà, le profil dit ce qu'il manque.
 
-**Dans un worker**, la même chose, avec un fichier à charger en tête, en développement seulement. Il a aussi `nommer(nom)`, s'il n'a pas reçu de nom :
+**Dans un worker**, la même chose, `memoire` et `attente` comprises, avec un fichier à charger en tête, en développement seulement. Sa mémoire se range sous « Worker <nom> ». Il a aussi `nommer(nom)`, s'il n'a pas reçu de nom :
 
 ```js
 importScripts('/__vue/lab/ouvrier.js'); // dans un worker « module » : import '/__vue/lab/ouvrier.js'
@@ -786,9 +790,14 @@ Un exemple complet est dans `exemples/module_lab/page/` (une page, son worker) ;
 
 ```js
 // La seule ligne à ajouter pour que l'app s'en passe, en production.
-const lab = globalThis.atboardLab ?? {debut() {}, fin() {}, suivre: (nom, f) => f(), intervalles() {}, memoire() {}, ecran() {}, geste() {}};
+const lab = globalThis.atboardLab ?? {debut() {}, fin() {}, suivre: (nom, f) => f(), intervalles() {}, memoire() {}, attente: () => () => {}, ecran() {}, geste() {}};
 
 lab.memoire('billes', () => billes.byteLength, 'physique');
+
+async function charger() {
+  const finie = lab.attente('charger le décor', 'réseau');
+  try { return await fetch('decor.json'); } finally { finie(); }
+}
 
 function image() {
   lab.debut('image');

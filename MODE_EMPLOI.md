@@ -802,24 +802,27 @@ Les dossiers qui portent un nom habituel (`docs`, `memory`, `notes`, `wiki`, `ad
 Le Lab est facultatif : « Réglages », « Projets » l'allume, ou `[lab] actif = true` dans les réglages de l'installation, puis le service de
 la page redémarre. « Lab » paraît alors dans « Plus », pour le propriétaire.
 
-1. Choisis quoi mesurer (l'app, ou un programme déclaré dans les réglages) et comment : au repos, pendant que tu t'en sers, au chargement.
-2. « Mesurer ». Pour l'app, ouvre-la sur l'appareil à mesurer et touche « Commencer » dans son bandeau ; « Arrêter » coupe à tout moment.
-3. Le relevé s'ouvre seul : ce qui va, ce qui est à surveiller, ce qui pèse le plus, puis l'écart avec la référence, ou avec le relevé
-   d'avant. Toucher une mesure montre son évolution.
+1. « Ouvrir l'app et enregistrer » : sers-t'en comme d'habitude, sur l'appareil qui t'intéresse. Une ligne dit d'avance ce qu'il permettra d'expliquer.
+2. « Terminer » dans son bandeau, puis « Voir ».
+3. La session s'ouvre sur un verdict en deux phrases, puis les problèmes, le plus coûteux d'abord : quand, combien d'attente, la cause, ou ce qui manque pour
+   la savoir. Dessous : où est passé le temps, la ligne de temps, et le détail de chaque moment.
 
-Pour garder le dernier relevé sous les yeux : le « + » de la bande du haut, « Dernier relevé ».
+« Ce qui est gardé » réunit sessions, relevés et profils, par date. « Mesurer la machine » lance la mesure d'un service ou d'une commande déclarés dans les
+réglages. « Place et import » dit la place prise, 60 Mo au plus, et permet d'effacer.
 
+Pour garder la dernière mesure sous les yeux : le « + » de la bande du haut, « Dernière mesure ».
+
+Choisir un parcours, une durée ou des passages se fait au terminal : c'est ainsi qu'un agent compare deux versions.
 « Mieux » et « moins bien » ne se disent que si l'écart dépasse le bruit de la mesure. Une mesure que ton navigateur ne donne pas est
 « absente », avec la raison.
 
-**« Où part le temps »**, à côté de « Mesurer », montre ce qui prend le plus : les dix plus gros postes, ou « Graphe », le graphe en flammes. Touche un bloc pour
+**« Où part le temps »**, le profil que demande un agent ou que tu lances sur un programme, montre ce qui prend le plus : les dix plus gros postes, ou « Graphe », le graphe en flammes. Touche un bloc pour
 l'agrandir, « Revenir » pour remonter, un poste du classement pour le voir dans le graphe. « Processeur », « Carte graphique », « Mémoire » et « Le projet »
 passent d'une ressource à l'autre ; « Comparer, chercher » dit ce qui a grossi depuis un autre profil. Un profil enregistré ailleurs (Chrome, Firefox, `perf`)
-s'importe au bas de la même fenêtre. Pour que l'app paraisse en détail, surtout sur iPhone, elle nomme ce qu'elle fait :
+s'importe dans « Place et import ». Pour que l'app paraisse en détail, surtout sur iPhone, elle nomme ce qu'elle fait :
 [docs/modules.md](docs/modules.md), « Nommer ce qui prend du temps ».
 
-**« Ouvrir l'app et enregistrer »** : sers-t'en comme d'habitude, puis « Terminer » dans son bandeau, et « Voir ». La session dit ce qui a fait attendre et pourquoi,
-moment par moment ; elle ne rend pas de verdict. Un agent peut y demander des étapes, que tu fais toi-même.
+Une session ne rend pas de verdict d'une version à l'autre : deux usages ne sont jamais les mêmes. Un agent peut y demander des étapes, que tu fais toi-même.
 
 Un agent peut demander à mesurer sa version avant de te la rendre. Sa demande se voit en tête de page et dans la fenêtre du Lab :
 
