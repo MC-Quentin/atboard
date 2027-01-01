@@ -5,8 +5,11 @@ l'étiquette `vX.Y.Z` que pose la publication d'une version ; le fichier `VERSIO
 
 ## À venir
 
-**Avant de mettre à jour.** Il n'y a rien à changer, et revenir à la 0.8.0 ne perd rien : elle garde les profils sans les montrer.
+**Avant de mettre à jour.** Il n'y a rien à changer, et revenir à la 0.8.0 ne perd rien : elle garde les profils et les sessions sans les montrer.
 
+- **Se servir de l'app pendant que le Lab enregistre** : un geste l'ouvre, tu t'en sers, tu termines quand tu veux. La session montre ce qui a fait attendre,
+  quand et pourquoi, puis le graphe en flammes de chaque moment. Un agent peut demander des étapes, affichées une par une dans l'app : `atboard lab session`.
+  Rien de ce qui s'affiche ou se tape n'est enregistré ([docs/lab.md](docs/lab.md), « Se servir de l'app »).
 - **« Où part le temps », dans le Lab** : pour l'app ou un programme de la machine, le classement des plus gros postes, puis un graphe en flammes qui se touche au
   doigt. Processeur, carte graphique, mémoire et ce que ton projet déclare, chacun à part ; ce que l'appareil ne donne pas est « absent », avec la raison.
 - **L'app nomme ce qui prend du temps**, et cela marche partout, iPhone compris : `atboardLab.suivre`, `debut`, `fin`, `intervalles`, `memoire`, dans la page et
