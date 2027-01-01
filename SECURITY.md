@@ -38,6 +38,8 @@ Seule la dernière version publiée reçoit des corrections.
 - Par le Lab, s'il est allumé : lancer **autre chose qu'une cible déclarée** ; faire entrer dans un relevé un texte de la page mesurée, une
   adresse avec ses paramètres ou de quoi reconnaître quelqu'un ; rendre un relevé sans le jeton de sa mesure, ou deux fois ; lire un relevé
   sans être le propriétaire.
+- Par le jumelage, s'il est allumé : entrer sans la confirmation du propriétaire ; se servir d'un code expiré ou déjà utilisé, ou d'un jeton retiré ; lire
+  avec un jeton autre chose que l'état de sa machine ; **faire exécuter quoi que ce soit** au compagnon. Éteint : atteindre l'une de ses adresses.
 
 ## Ce qui n'en est pas une
 
@@ -58,6 +60,9 @@ Ces points sont voulus, et dits dans la documentation. Ils restent des limites �
   son code. Elle ne peut fausser que son relevé, qui dit si c'était un aperçu et de quel commit, d'après nginx.
 - **Une cible du Lab de genre « commande »** s'exécute avec les droits de l'outil, dans le worktree d'où un agent l'appelle : c'est une
   commande que le propriétaire a écrite dans ses réglages, sur un code qu'un agent a pu changer.
+- **Le compagnon d'une machine jumelée vient d'Atboard** : qui tient le serveur peut changer le fichier que tu télécharges en jumelant. Il ne peut
+  pas changer celui qui tourne déjà. Jumelage allumé, son programme se lit et un code s'essaie sans session, depuis les réseaux autorisés
+  ([docs/jumelage.md](docs/jumelage.md)).
 - **Ce que fait un agent** dans son worktree (ce qu'il lit, écrit, pousse sur GitHub) relève de son programme, des autorisations que ce
   programme lui laisse et du compte connecté par `gh`, pas d'Atboard. Un agent que tu déclares a celles que tu écris dans ses arguments.
 

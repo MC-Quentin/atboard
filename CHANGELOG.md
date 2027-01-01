@@ -7,6 +7,10 @@ l'étiquette `vX.Y.Z` que pose la publication d'une version ; le fichier `VERSIO
 
 **Avant de mettre à jour.** Il n'y a rien à changer, et revenir à la 0.8.0 ne perd rien : elle garde les profils sans les montrer.
 
+- **Jumeler une machine** ([docs/jumelage.md](docs/jumelage.md)), facultatif et éteint par défaut : ton Mac, ton PC ou un Linux, par une ligne à coller, un accord
+  là-bas et une confirmation dans la page. Pour une heure, un jour, une semaine ou sans limite ; « Retirer » coupe tout de suite, des deux côtés. **Rien ne s'y
+  exécute encore.** Pas encore essayé sur un vrai Mac ni un vrai PC.
+- **« Machines », dans les réglages** : les jumelées et celles que tu joins par ssh, au même endroit. Ces dernières marchent comme avant ; elles étaient dans « Tests ».
 - **« Où part le temps », dans le Lab** : pour l'app ou un programme de la machine, le classement des plus gros postes, puis un graphe en flammes qui se touche au
   doigt. Processeur, carte graphique, mémoire et ce que ton projet déclare, chacun à part ; ce que l'appareil ne donne pas est « absent », avec la raison.
 - **L'app nomme ce qui prend du temps**, et cela marche partout, iPhone compris : `atboardLab.suivre`, `debut`, `fin`, `intervalles`, `memoire`, dans la page et

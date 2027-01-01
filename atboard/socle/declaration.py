@@ -51,7 +51,7 @@ def pour_la_page():
         "lourds": reglages.LOURDS,  # à une seule place, la mémoire à laisser libre ne se règle pas
         "acces": {"mode": reglages.ACCES_MODE, "connexion": reglages.ACCES_CONNEXION},
         # Ce que le projet a branché : la page ne montre rien de ce qui manque.
-        "modules": {"apercu": "apercu" in capacites, "apercu_gratuit": modules.gratuite("apercu"), "captures": "captures" in capacites, "outil": bool(reglages.OUTIL_INSTALLE), "discord": bool(reglages.DISCORD["salons"]), "lab": ajustes.valeur("lab.actif")},
+        "modules": {"apercu": "apercu" in capacites, "apercu_gratuit": modules.gratuite("apercu"), "captures": "captures" in capacites, "outil": bool(reglages.OUTIL_INSTALLE), "discord": bool(reglages.DISCORD["salons"]), "lab": ajustes.valeur("lab.actif"), "jumelage": ajustes.valeur("jumelage.actif")},
     }
 
 

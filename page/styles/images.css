@@ -51,5 +51,7 @@
 .visio-bas .seg button{min-height:44px}
 @media (prefers-color-scheme:dark){.visio-bas .seg button[aria-pressed="true"]{background:color-mix(in srgb,var(--text) 20%,var(--surface-2))}}
 @media (max-width:374px){.tabs .seg button{font-size:13px;padding:0 3px;gap:3px}} /* quatre onglets à 320 points */
+@media (max-width:430px){.tabs .seg:has(button:nth-child(5)) button{font-size:13px;padding:0 3px;gap:3px}}
+@media (max-width:359px){.tabs .seg:has(button:nth-child(5)){flex-wrap:wrap}} /* cinq : deux rangées */
 #avis{grid-column:1/-1}
 #avis:empty{display:none}

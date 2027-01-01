@@ -130,6 +130,8 @@ def _faire(numero, sha, lieu):
     if not voulue.commande:
         raise ValueError(SANS_COMMANDE)
     passages.noter(sha, commande=commande.en_mots(voulue.commande), preparer=commande.en_mots(voulue.preparer))
+    if lieu.startswith(lieux.JUMELEE):  # sinon ils tourneraient ici, où le propriétaire n'a pas dit de les faire passer
+        raise ValueError("rien ne s'exécute encore sur une machine jumelée")
     if lieu.startswith(lieux.MACHINE):
         return machines.passer_sur(lieu.removeprefix(lieux.MACHINE), sha, voulue)
     return passer.ici(sha, voulue, f"tests : PR #{int(numero)}")

@@ -301,6 +301,8 @@ modules.route("POST", "/__vue/photo", recevoir, origine="app")
 | `"page"` | en lecture : une session. En écriture : l'origine de la page, une session, et le propriétaire |
 | `"app"` | l'app du projet, à son origine à elle, et une session ; pas forcément le propriétaire |
 
+Une troisième, `"machine"`, est à l'outil seul : elle n'exige **aucune session** ([jumelage.md](jumelage.md)). N'en fais pas une route de ton module.
+
 Une route `"app"` n'existe que si le projet sert une app (`[apercu] main`) : sinon elle répond 404. Depuis l'app,
 nginx ne relaie au service que les adresses qui commencent par `/__vue/` : une route `"app"` s'y range. nginx y pose
 l'en-tête `X-Atboard-Vue`, que lui seul peut dire : ce que ce navigateur regarde. Le service refuse une route

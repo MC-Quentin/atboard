@@ -65,8 +65,9 @@ function rendre() {
     ${choixHtml(lu.lieux, lu.lieu)}
     <p class="note">Vaut pour toutes ses PR ; la fiche d'une PR peut en choisir un autre, pour elle seule. Celle d'un fork reste toujours chez GitHub.</p></section>
     <section class="bloc"><h4>Ailleurs que chez GitHub</h4>${commandeHtml()}<div data-ajustes="tests"></div>
-    <p class="note">Ils tournent sur une copie propre du commit, à leur tour derrière les traitements lourds, avec ${esc(lu.memoire)} de mémoire au plus${lu.reseau ? '' : ', sans réseau'}. Leur code ne voit ni les jetons ni les fichiers d'Atboard.</p></section>
-    ${machinesHtml()}${minutesHtml(lu.minutes)}`;
+    <p class="note">Ils tournent sur une copie propre du commit, à leur tour derrière les traitements lourds, avec ${esc(lu.memoire)} de mémoire au plus${lu.reseau ? '' : ', sans réseau'}. Leur code ne voit ni les jetons ni les fichiers d'Atboard.</p>
+    <button class="relier" data-regler="volet" data-volet="machines">Ajouter une machine où les faire passer</button></section>
+    ${minutesHtml(lu.minutes)}`;
   if (lu) corps.querySelectorAll('[data-ajustes]').forEach((el) => poserAjustes(el, el.dataset.ajustes === 'tests' ? lu.ajustes : lu.minutes.ajustes));
 }
 
@@ -91,21 +92,6 @@ function compteHtml(m) {
 
 // Le seuil est passé : dit là où une CI va partir, et sur l'accueil.
 export const minutesDites = () => { const m = D.tests && D.tests.minutes; return m ? `${m.source === 'estimation' ? 'Environ ' : ''}${num(m.part)} % des minutes de CI du mois utilisées` : ''; };
-
-// Les machines associées : ce que la dernière vérification en a vu, et ce qui leur manque. Rien ne s'y installe d'ici.
-function machinesHtml() {
-  const go = (n) => `${Math.round(num(n) / 2 ** 30)} Go`;
-  const une = (m) => {
-    const pret = !m.manque.length, vu = [m.coeurs && plural(num(m.coeurs), 'cœur'), m.memoire && `${go(m.memoire)} de mémoire`, m.place && `${go(m.place)} libres`, m.verifiee && `vérifiée ${rel(m.verifiee)}`].filter(Boolean).join(' · ');
-    return `<div class="pas" data-machine="${esc(m.nom)}"><p><b>${esc(m.nom)}</b> <span class="chip ${pret ? 'ok' : 'wait'}">${pret ? 'Prête' : 'Pas prête'}</span></p><p class="note">${esc(vu)}</p>
-      ${pret ? '' : `<p>Il lui manque, à toi de l'y mettre :</p><ul>${m.manque.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`}
-      <div class="actions"><button class="btn sec sm" data-tests="machine" data-nom="${esc(m.nom)}">Vérifier</button><button class="btn sec sm" data-tests="machine" data-nom="${esc(m.nom)}" data-retirer="1">Retirer</button></div></div>`;
-  };
-  return `<section class="bloc"><h4>Machines associées</h4>${lu.machines.map(une).join('')}
-    <div class="pas"><div class="champs"><label>Nom ssh<input id="machine-nom" maxlength="61" placeholder="celui de ta configuration ssh" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done"></label></div>
-    <div class="actions"><button class="btn sec" id="machine-ajouter" data-tests="machine">Ajouter</button></div></div>
-    <p class="note">Cette machine doit déjà savoir s'y connecter seule, par <code>ssh &lt;nom&gt;</code>. Atboard ne lit pas ta clé, vérifie ce qu'il y faut et n'y installe rien.</p></section>`;
-}
 
 const ligneHtml = (code) => `<div class="court"><code>${esc(code)}</code><button class="btn sec sm" data-copier="${esc(code)}">Copier</button></div>`;
 function commandeHtml() {
@@ -184,19 +170,6 @@ async function lireJournal(tete) {
   if (enRoute(r.body.passage)) relecture = setTimeout(lireJournal, SUIVI, tete);
 }
 
-async function machine(btn) {
-  const { retirer } = btn.dataset, nom = btn.dataset.nom || $('#machine-nom').value.trim();
-  if (!nom) return $('#machine-nom').focus();
-  const r = await busy(btn, retirer ? 'Retrait' : 'Vérification', () => post('tests/machine', { nom, ...(retirer ? { retirer: true } : {}) }).catch(() => null));
-  if (!r || !r.ok) return fail(`${nom} : ${(r && r.body.erreur) || 'service injoignable'}`);
-  lu = r.body;
-  D.tests = { lieu: lu.lieu, lieux: lu.lieux };
-  rendre();
-  const elle = lu.machines.find((m) => m.nom === nom);
-  toast(retirer ? `${nom} retirée` : elle && elle.manque.length ? `${nom} n'est pas encore prête` : `${nom} est prête`);
-  schedule(2500);
-}
-
 async function minutes(btn) {
   const r = await busy(btn, 'Relevé', () => post('tests/minutes').catch(() => null));
   if (!r || !r.ok) return fail(`Pas relevées : ${(r && r.body.erreur) || 'service injoignable'}`);
@@ -204,5 +177,5 @@ async function minutes(btn) {
   rendre();
 }
 
-const GESTES = { minutes, ouvrir: () => ouvrirReglages('tests'), machine, lieu: choisir, lancer, arreter, journal: ouvrirJournal };
+const GESTES = { minutes, ouvrir: () => ouvrirReglages('tests'), lieu: choisir, lancer, arreter, journal: ouvrirJournal };
 export const gererTests = (el) => GESTES[el.dataset.tests](el);

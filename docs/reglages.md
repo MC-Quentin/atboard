@@ -493,6 +493,14 @@ Ce que le projet ajoute à l'outil : voir [modules.md](modules.md). Ce code tour
 - `chemins` (défaut `[]`) : des dossiers à ajouter au chemin de Python.
 - `noms` (défaut `[]`) : les paquets à y charger au démarrage.
 
+## `[jumelage]`
+
+Facultatif : relier tes ordinateurs à la page ([jumelage.md](jumelage.md)). Les machines jumelées servent à tous les projets d'une page ; seul
+compte le réglage du projet qui a l'adresse.
+
+- `actif` (défaut `false`) : éteint, aucune adresse n'en est servie et aucune machine ne joint la page. L'éteindre ne retire pas les machines : elles
+  reviennent quand tu le rallumes, sauf celles dont la durée est passée.
+
 ## `[lab]`
 
 Facultatif. De courtes mesures de ce que consomme le logiciel du projet : [lab.md](lab.md). Le service de la page lit cette section à
@@ -544,6 +552,7 @@ Quelques réglages se changent dans la page, par son propriétaire, sans toucher
 
 - `[seuils] alerte` et `arret` : « Plus », « Consommation » ;
 - `[pr] validation`, `[lab] actif` et `[lab] accord` : « Réglages », « Projets » ;
+- `[jumelage] actif` : « Réglages », « Machines » ;
 - `[tests] lieu` et `delai`, `[minutes] alerte` et `incluses` : « Réglages », « Tests ».
 
 Les dossiers de la mémoire du projet se choisissent au même endroit, et là seulement : ils n'ont pas de clé dans ce fichier.

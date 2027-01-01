@@ -101,6 +101,7 @@ Le propriétaire seulement :
   POST /__versions/ajuster        {"valeurs": {"section.clé": valeur, ou null pour revenir au fichier de réglages}} (socle/ajustes.py)
   …    /__versions/memoire/…      les notes du projet : les lire, et y poser ce qu'il confirme (memoire/routes.py)
   …    /__versions/{chantiers,tests,contexte}/…   un chantier ; les tests hors de GitHub ; la fiche d'une tâche (ces trois fichiers, ici)
+  …    /__versions/jumelage/… et /__machine/…   les machines jumelées, et ce que demande leur compagnon (atboard/jumelage/)
   …    /__versions/impact/…       ce que touche une PR : composants, dépendances, tests, contrôles à la main ; et /__versions/explorateur/… (impact/routes.py)
   GET  /__versions/projets        les projets de la page, et où en est le dernier geste (outil/projets.py)
   POST /__versions/projet         {"github", "nom"} : ajoute ce dépôt aux projets de la page ; {"retirer": préfixe} : en retire un
@@ -132,8 +133,6 @@ ICI, selon l'origine qu'elles déclarent, avant que leur fonction soit appelée 
   `handler.proprietaire` ; elle lit le corps par `handler.read_body(limite)` (entier, ou None : trop long, déjà refusé) ou
   `handler.corps()` (au fil de l'eau), jamais autrement, et répond par `handler.send(code, corps)`. Ce qu'elle laisse sans
   le lire, le service le lit après elle ; ce qui lui échappe devient un 500 qui ne dit rien.
-
-Mode d'emploi : MODE_EMPLOI.md.
 """
 
 import contextlib
@@ -152,7 +151,7 @@ from atboard.memoire import routes as memoire
 from atboard.outil import miseajour, version
 from atboard.relecture import points as relectures
 from atboard.socle import commun, comptes, modules, reglages, serveur, voisins
-from atboard.versions import acces, apercus, automatique, chantiers, connexions, contexte, donnees, echanges, fusion, gardees, historique, installation, lab, lancer, livrer, maj_par_pr, page, parametres, poser, publication, revenir, tests, tranche, valider
+from atboard.versions import acces, apercus, automatique, chantiers, connexions, contexte, donnees, echanges, fusion, gardees, historique, installation, jumelage, lab, lancer, livrer, maj_par_pr, page, parametres, poser, publication, revenir, tests, tranche, valider
 
 SOCKET = reglages.SOCKET_PAGE
 PARAMETRES = {"usage": parametres.usage, "seuils": parametres.seuils, "ajustes": parametres.ajustables, "projets": parametres.les_projets, "outil": parametres.outil}  # ce que lisent les réglages de la page
@@ -267,6 +266,8 @@ class Handler(serveur.Reponses):
             # Et passée par l'adresse de l'app : nginx y dit ce que ce navigateur regarde, et l'efface partout ailleurs.
             if not get(VUE):
                 return (403, {"erreur": REFUS_APP[403]}), None
+        elif origine == modules.MACHINE:  # aucune session : jamais l'écriture d'un navigateur, et sa fonction vérifie le jeton
+            return (403, {"erreur": "origine"}) if ecriture and (get("Origin") or get("Sec-Fetch-Site")) else None, ""
         elif ecriture:
             return self.refus(True)
         if compte is not None:
@@ -588,7 +589,7 @@ class Handler(serveur.Reponses):
 
 def main():
     modules.charger()  # au démarrage : un module qui ne se charge pas le dit ici, pas à la première demande
-    for sujet in (lab, contexte, tests, chantiers, revenir):
+    for sujet in (lab, jumelage, contexte, tests, chantiers, revenir):
         sujet.brancher()
     memoire.brancher(poser.pousser)
     impact.brancher(gardees.expire_payload)

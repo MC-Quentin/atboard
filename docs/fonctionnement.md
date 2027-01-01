@@ -118,6 +118,8 @@ Ces unités naissent d'un geste et disparaissent quand elles ont fini.
 - Une mesure du Lab, si `[lab] actif` : celle d'un programme, lancée depuis la page, tourne dans l'unité `atboard-lab`, quelques minutes au
   plus. Celle d'une page se fait dans le navigateur : ici, rien ne tourne, sauf l'aperçu de la version d'une tâche, préparé comme par « Voir »
   ([lab.md](lab.md)).
+- Le compagnon d'une machine jumelée, si `[jumelage] actif` : il tourne là-bas, dans une fenêtre, et appelle la page. Ici, rien de plus que le
+  service de la page ([jumelage.md](jumelage.md)).
 - Un aperçu, si un module du projet en sert : deux unités par commit, celle qui le prépare et celle qui le sert, nommées
   d'après ses douze premiers caractères. Un module qui n'en sert qu'un à la fois lance `atboard-apercu-prep` et
   `atboard-apercu.service`.
@@ -510,6 +512,7 @@ Presque tout est dans le dossier d'état, `/var/lib/atboard-taches/`. Les module
 | `suivi.json` | où en était chaque PR au dernier tour du suivi |
 | `atboard-etat/tests.json` | où passent les tests des PR, choisi dans la page : le lieu du projet, celui des PR qui ont le leur, et les machines associées (leur nom ssh et ce que la dernière vérification a vu, jamais une clé) |
 | `atboard-etat/tests/` (0700) | les tests passés ailleurs que chez GitHub, un fichier par commit : le lieu, l'heure, la commande, l'issue ; et leur journal. Les 100 derniers |
+| `atboard-etat/jumelage.json` (0600) | si le jumelage a servi : les machines jumelées, ce qu'elles disent d'elles, leur journal, l'empreinte de leur jeton et celle du code ouvert, jamais l'un ni l'autre ; dans l'état du projet qui a l'adresse |
 | `atboard-etat/minutes.json` | le dernier relevé des minutes de CI du compte GitHub, et le mois où l'alerte est partie |
 | `atboard-etat/ci-refus.json` | pour chaque contrôle en échec, si GitHub l'a vraiment lancé, et sinon pourquoi (plus de minutes, paiement refusé) ; les 1000 derniers |
 | `validees.json` | le commit validé de chaque PR et ceux qui n'y ont rien changé, si son aperçu avait été ouvert, si l'agent a été averti d'un échec de sa CI |
