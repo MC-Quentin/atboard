@@ -23,20 +23,20 @@
     POST /__versions/lab/ouvrir     {"id"} : ce navigateur regarde la version de cette demande (sans `id`, de la première) ; 202 tant qu'elle se prépare
     POST /__versions/lab/reference  {"releve", "retirer"}
     POST /__versions/lab/effacer    {"releve"}
-  Les profils ont les leurs : lab/routes_profil.py.
+  Les profils ont les leurs : lab/routes_profil.py ; les sessions en direct aussi : lab/routes_session.py.
 """
 
 import json
 import os
 import urllib.parse
 
-from atboard.lab import accord, cibles, comparer, metriques, missions, profils, programme, recevoir, recevoir_profil, releves, routes_profil, visee
+from atboard.lab import accord, cibles, comparer, metriques, missions, profils, programme, recevoir, recevoir_profil, releves, routes_profil, routes_session, sessions, visee
 from atboard.lab.metriques import PAGE
 from atboard.socle import modules, reglages
 
 APP, ICI = "/__vue/lab/", "/__versions/lab/"
 ICI_MEME = os.path.dirname(os.path.abspath(__file__))
-SCRIPTS = ("sonde.js", "profileur.js", "ouvrier.js")
+SCRIPTS = ("sonde.js", "profileur.js", "ouvrier.js", "direct.js", "appareil.js")
 RESERVE = (403, {"erreur": "réservé au compte du propriétaire"})
 INCONNU = (404, {"erreur": "inconnu"})
 MONTRES, SERIE = 60, 20  # les relevés de la liste ; ceux d'une courbe
@@ -70,7 +70,7 @@ def app_lire(handler, adresse):
         page, neuve = (dit.get("page") or ["/"])[0][:400], "suite" in dit
         if not handler.proprietaire:
             return handler.send(200, {"mission": None})
-        mission = missions.proposer(page, handler.vue, neuve, "profil" in dit)
+        mission = missions.proposer(page, handler.vue, neuve, "profil" in dit, "session" in dit, handler.headers.get("Cookie"))
         if not neuve:  # la sonde d'une version d'avant, dans une page restée ouverte
             return handler.send(200, {"mission": mission})
         ailleurs = missions.page_du_lab(suite=True) if not mission and missions.ailleurs(handler.vue) else None
@@ -97,7 +97,7 @@ def app_ecrire(handler, adresse):
     if not handler.proprietaire:
         return handler.send(*RESERVE)
     quoi = adresse[len(APP):]
-    data = _corps(handler, recevoir_profil.OCTETS_ENVOI if quoi == "profil" else recevoir.OCTETS_ENVOI)
+    data = _corps(handler, {"profil": recevoir_profil.OCTETS_ENVOI, "direct": routes_session.OCTETS_ENVOI}.get(quoi, recevoir.OCTETS_ENVOI))
     if data is None:
         return None
     mot = lambda cle: str(data.get(cle) or "")[:80]  # noqa: E731
@@ -107,6 +107,8 @@ def app_ecrire(handler, adresse):
         if quoi == "etape":
             missions.avancer(mot("jeton"), handler.vue, data.get("passage"))
             return handler.send(200, {"continuer": True})
+        if quoi == "direct":
+            return routes_session.recevoir(handler, mot("jeton"), data)
         if quoi in ("releve", "profil"):
             releve, suivant = missions.rendre(mot("jeton"), handler.vue, data, profil=quoi == "profil")
             return handler.send(200, {"releve": releve and releve["id"], "suivant": suivant})
@@ -154,7 +156,7 @@ def etat():
     return {
         "cibles": [{"nom": c.nom, "titre": c.titre, "genre": c.genre, "scenarios": list(cibles.scenarios(c.genre)), "ouvrir": missions.adresse(c) if c.genre == PAGE else ""} for c in connues.values()],
         "scenarios": {s.nom: {"titre": s.titre, "consigne": s.consigne, "protocole": cibles.protocole(s)} for s in connus.values()},
-        "releves": [resume(r) for r in releves.liste(combien=MONTRES)], "references": releves.references(), "profils": profils.liste(), **suivi(),
+        "releves": [resume(r) for r in releves.liste(combien=MONTRES)], "references": releves.references(), "profils": profils.liste(), "sessions": sessions.liste(), **suivi(),
     }  # fmt: skip
 
 
@@ -189,6 +191,8 @@ def lire(handler, adresse):
     quoi = adresse[len(ICI):]
     if quoi == "demandes":
         return handler.send(200, demandes(handler))
+    if quoi.startswith("session/"):
+        return routes_session.lire(handler, quoi)
     if quoi.startswith("profil"):
         return routes_profil.lire(handler, quoi)
     if quoi in ("etat", "suivi"):
@@ -222,17 +226,19 @@ def ouvrir(handler, ident):
     """Mène ce navigateur à la version d'une demande, comme « Voir » : le même choix, les mêmes limites. Rien d'autre qu'une demande de la file
     ne s'ouvre d'ici."""
     d, cible = missions.a_ouvrir(ident)
+    accorde = missions.consentir(d["id"]) if d.get("session") else None  # « Ouvrir », ici, c'est dire oui à cette session
+    cookies = lambda *l: {"Set-Cookie": tuple(c for c in (*l, accorde) if c)}  # noqa: E731
     if not d["vise"]:
-        return handler.send(200, {"id": d["id"], "ouvrir": missions.adresse(cible)})
+        return handler.send(200, {"id": d["id"], "ouvrir": missions.adresse(cible)}, extra=cookies())
     if d["vise"]["vue"] == visee.MAIN:
-        return handler.send(200, {"id": d["id"], "ouvrir": f"{reglages.APP_SERVIE}/__vue/main"})
+        return handler.send(200, {"id": d["id"], "ouvrir": f"{reglages.APP_SERVIE}/__vue/main"}, extra=cookies())
     commit = d["vise"]["commit"]
     vu = visee.apercu(commit)
     if vu["etat"] == "pret":
         cookie, erreur = _choisir(commit)
         if erreur:
             raise RuntimeError(erreur)
-        return handler.send(200, {"id": d["id"], "ouvrir": missions.adresse(cible)}, extra={"Set-Cookie": cookie})
+        return handler.send(200, {"id": d["id"], "ouvrir": missions.adresse(cible)}, extra=cookies(cookie))
     if vu["etat"] != "preparation":
         _, erreur = _preparer(commit)
         if erreur:
@@ -250,6 +256,10 @@ def ecrire(handler, adresse):
             return handler.send(202, demarrer(mot("cible"), mot("scenario")))
         if quoi == "profiler":
             return handler.send(202, demarrer(mot("cible"), mot("scenario"), profil=True))
+        if quoi == "utiliser":
+            return routes_session.utiliser(handler, mot("cible"))
+        if quoi == "session-effacer":
+            return routes_session.effacer(handler, mot("session"))
         if quoi == "profil-effacer":
             profils.effacer(profils.trouver(mot("profil"))["id"])
             return handler.send(200, {"etat": "efface"})

@@ -252,7 +252,7 @@ class Refaire(unittest.TestCase):
 @unittest.skipUnless(NODE, "Node absent")
 class Sonde(unittest.TestCase):
     def test_dans_un_navigateur_de_papier(self):
-        fait = subprocess.run([NODE, os.path.join(OUTIL, "tests", "lab_sonde.cjs")], capture_output=True, text=True, timeout=60)
+        fait = subprocess.run([NODE, "--experimental-vm-modules", "--no-warnings", os.path.join(OUTIL, "tests", "lab_sonde.cjs")], capture_output=True, text=True, timeout=60)
         self.assertEqual(fait.returncode, 0, fait.stderr or fait.stdout)
 
 

@@ -41,6 +41,51 @@ commande = ["python3", "outil/tri.py", "--tout"]
 La page web du projet est une cible toute faite, `app`, dès qu'Atboard la sert (`[apercu] main`). Une page précise en est une
 autre : `genre = "page"`, `chemin = "/recherche"`.
 
+## Se servir de l'app
+
+Une mesure chronomètre quelques secondes ; une **session** suit un vrai usage. « Plus », « Lab », « Ouvrir l'app et enregistrer » : l'app s'ouvre, tu
+t'en sers aussi longtemps que tu veux (30 minutes au plus), et tu touches « Terminer » dans son bandeau, ou depuis le Lab. Il faut la même sonde que
+pour mesurer (plus bas).
+
+Un agent peut te demander des étapes précises. L'app les affiche une par une : « Fait » passe à la suivante, « Passer » la saute, et l'avancement se voit
+dans l'app, dans la page d'Atboard et dans son terminal.
+
+```bash
+atboard lab session --etape "Ouvre la carte" --etape "Zoome deux fois" --attendre 1800   # en tâche de fond ; sans --etape : un usage libre
+```
+
+**Ce qui s'enregistre** est une suite de moments : un geste et ce qui le suit, un changement d'écran, une étape, ou rien. De chacun, la session dit les
+images par seconde, l'image la plus longue et **ce qui l'a occupée**, la réponse au geste, la mémoire, les requêtes, les erreurs, et où est parti le temps.
+
+- **« Ce qui a fait attendre »**, en tête : les moments les plus coûteux, le pire d'abord. Le coût est le retard des images de plus de 25 ms, et ce qu'une
+  réponse prend au-delà de 200 ms. Un moment fluide n'y est jamais, même s'il est le moins fluide de tous.
+- **La ligne de temps** : glisse le doigt dessus, ou passe d'un moment à l'autre. « Où part le temps » ouvre son classement et son graphe en flammes ;
+  « Toute la session » les réunit.
+- **La cause** vient de ce que l'app nomme, sinon des piles (Chrome et Edge, avec l'en-tête), sinon de ce que Chrome dit des images longues
+  ([Long Animation Frames](https://developer.mozilla.org/en-US/docs/Web/API/Performance_API/Long_animation_frame_timing), 123). Sinon, elle est « absente ».
+  Sur iPhone, seul ce que l'app nomme donne une cause.
+- **Changer de page** ne l'arrête pas : la suivante reprend. **Quitter l'app** la met en pause, et la ligne de temps le montre. Après cinq minutes sans
+  nouvelles, elle est finie. Ce qui était enregistré est toujours gardé.
+- **Pas de verdict** : deux usages libres ne sont jamais les mêmes. Pour dire « mieux » ou « moins bien », les passages courts et répétés de « Mesurer ».
+
+Pour que les moments portent des noms qui te parlent, surtout dans un canvas où le navigateur ne voit qu'un doigt :
+[modules.md](modules.md), « Dire ce qu'on fait ».
+
+```text
+atboard lab session [cible] [--etape "…"]… [--etiquette T] [--attendre s] [--main]
+atboard lab session voir [session] [--tout]            ce qui a été fait, les moments coûteux et leurs causes, ce qui est absent
+atboard lab session voir [session] --moment N          ce moment, et où part son temps ; 0 : toute la session. Mêmes options de lecture que `profil`
+atboard lab session liste
+atboard lab session effacer <session>
+```
+
+**Ce qui n'est jamais enregistré** : ce qui s'affiche, ce qui se tape, quelle touche, combien de frappes, où est le doigt. D'un élément touché, seulement
+sa sorte (`button`), l'`id` que ton code lui donne s'il n'est fait que de mots, et `data-atboard-nom`. Un `id` qui a un chiffre ou une lettre seule est
+écarté : il désignerait une fiche, ou une touche. `data-atboard-muet` tait tout un morceau de page. Les adresses perdent leurs numéros et ce qui suit « ? ».
+
+**Dans l'état de l'installation**, `lab/sessions/` : `<session>.json`, la ligne de temps, juste à tout moment, et `<session>.arbres.jsonl`, une ligne par
+moment, l'arbre au format d'un profil ou `null`. Les 20 dernières sont gardées ; 1 500 moments et 12 Mo au plus chacune.
+
 ## Mesurer
 
 Une mesure est courte : une chauffe qui ne compte pas, puis quelques passages de 10 à 60 secondes. Le relevé garde chaque passage,
@@ -143,6 +188,7 @@ atboard lab voir <relevé>
 atboard lab reference <relevé>             celui auquel comparer les suivants (même cible, même scénario, même appareil)
 atboard lab arreter
 atboard lab profil <cible> …                où part le temps : voir plus bas
+atboard lab session …                       le propriétaire se sert de l'app pendant que le Lab enregistre : voir plus haut
 ```
 
 `--json` sur chacune. Les codes de sortie :
@@ -435,6 +481,9 @@ La page mesurée et le code mesuré ne sont pas de confiance. Un fichier import�
   Aucun texte de la page, aucune adresse avec ses paramètres, aucun compte, aucune position n'y entre. Le reste est écarté.
 - **Un profil, reçu ou importé, est refait de même** : des nombres entiers dans leurs bornes, et des noms nettoyés. Un nom perd ses adresses, ses
   paramètres, ses comptes et ses longs numéros ; un fichier perd son hôte et son dossier personnel. Ils se montrent comme du texte, jamais comme du HTML.
+- **Une session est refaite de même**, morceau par morceau : des sortes de gestes prises dans une liste, des nombres bornés, des noms nettoyés. Elle ne
+  commence seule que dans le navigateur d'où tu l'as ouverte, par un cookie qui ne vaut que pour elle ; ailleurs, l'app demande « Commencer ». Un appareil
+  « prêt à mesurer » n'en ouvre aucune. Tu l'arrêtes de l'app ou de la page, et tu l'effaces quand tu veux.
 - **Un import de la page se lit dans un programme à part**, à la mémoire et au temps bornés : 24 Mo reçus, 64 Mo décompressés, 90 secondes. Rien de ce
   qu'il contient ne s'exécute, et le fichier d'origine n'est pas gardé.
 - **La page ne lance jamais une commande** : elle nomme une cible déclarée dans les réglages ou par un module du projet, et rien

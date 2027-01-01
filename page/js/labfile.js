@@ -6,6 +6,7 @@
 import { $, busy, esc, fail, go, num, toast } from './base.js';
 import { proprio } from './branches.js';
 import { D } from './etat.js';
+import { etapeDe } from './labsession.js';
 import { BRANCHE, STEPS } from './reglages.js';
 import { api, post } from './reseau.js';
 import { cap, hhmm, plural, titleOf } from './textes.js';
@@ -29,21 +30,23 @@ export function poserFile(x) {
 const tacheDe = (nom) => D && D.branches.find((b) => b.tache && b.tache.nom === nom);
 const titreTache = (nom) => { const b = tacheDe(nom); return b ? titleOf(b) : nom; };
 const minutes = (d) => `${Math.max(1, Math.round(num(d.secondes) / 60))} min environ`;
+const combien = (d) => (d.session ? (d.session.consignes.length ? `${plural(d.session.consignes.length, 'étape')} à suivre dans l'app` : 'usage libre de l\'app') : d.suite ? `${plural(d.etapes.length, 'scénario')}, ${minutes(d)}` : minutes(d)); // une session n'a pas de durée prévue
 const version = (d) => (!d.vise ? 'la version ouverte sur l\'appareil' : d.vise.vue === 'main' ? BRANCHE : `sa version, ${d.vise.commit.slice(0, 7)}`);
 const qui = (d) => (d.vise && d.vise.taches.length ? d.vise.taches.map(titreTache).join(' et ') : 'Demandée d\'un terminal');
 
 function etatDe(d) {
+  if (d.etat === 'en_cours' && d.session) return etapeDe(d);
   if (d.etat === 'en_cours') return d.passage ? `Passage ${num(d.passage)} sur ${num(d.protocole.passages)}` : 'Démarre';
   if (d.id === menee) return `Se prépare${etape ? ` : ${etape.toLowerCase()}` : ''}. Elle s'ouvrira seule`;
   return { preparation: 'Son aperçu se prépare', pret: 'Prête à s\'ouvrir', echec: 'Son aperçu n\'a pas pu se préparer' }[d.apercu] || '';
 }
 
 function carte(d, k) {
-  const n = d.etapes.length, faites = d.etat === 'en_cours' ? num(d.etape) : 0, occupe = F.demandes.some((x) => x.etat === 'en_cours');
-  const details = [version(d), d.suite ? `${plural(n, 'scénario')}, ${minutes(d)}` : minutes(d), d.avec ? `sur le même appareil que l'autre version : ${d.avec}` : '', etatDe(d)].filter(Boolean);
+  const n = d.session ? Math.max(1, d.session.consignes.length) : d.etapes.length, faites = d.etat !== 'en_cours' ? 0 : d.session ? num(d.session.etape) : num(d.etape), occupe = F.demandes.some((x) => x.etat === 'en_cours');
+  const details = [version(d), combien(d), d.avec ? `sur le même appareil que l'autre version : ${d.avec}` : '', etatDe(d)].filter(Boolean);
   return `<li class="attendue"><b>${num(d.rang)}. ${esc(qui(d))}</b><small>${esc(cap(details.join(' · ')))}</small>
     ${d.etat === 'en_cours' ? `<progress max="${n}" value="${faites + Math.min(0.9, num(d.passage) / (num(d.protocole.passages) + 1))}" aria-label="Avancement"></progress>` : ''}
-    <div class="actions">${occupe || d.id === menee ? '' : `<button class="btn${k ? ' sec' : ''}" data-lab="viser" data-id="${esc(d.id)}">Ouvrir</button>`}<button class="btn sec" data-lab="retirer" data-id="${esc(d.id)}">${d.etat === 'en_cours' ? 'Arrêter' : 'Retirer'}</button></div></li>`;
+    <div class="actions">${occupe || d.id === menee ? '' : `<button class="btn${k ? ' sec' : ''}" data-lab="viser" data-id="${esc(d.id)}">Ouvrir</button>`}<button class="btn sec" data-lab="retirer" data-id="${esc(d.id)}">${d.etat !== 'en_cours' ? 'Retirer' : d.session ? 'Terminer' : 'Arrêter'}</button></div></li>`;
 }
 
 // `sauf` : la demande que la fenêtre montre déjà à sa façon.
@@ -59,7 +62,7 @@ function avertir() {
   const place = $('#lab-avis');
   if (!place) return;
   const l = F.demandes.filter((d) => d.vise && d.etat === 'attend'), [d] = l;
-  const h = !d || !proprio() || F.pret ? '' : `<div class="card attendue-avis"><button class="grow" data-lab="accueil"><b>Mesure demandée : ${esc(qui(d))}</b><small>${esc([version(d), minutes(d), d.id === menee ? etatDe(d) : '', l.length > 1 ? `${plural(l.length - 1, 'autre')} en attente` : ''].filter(Boolean).join(' · '))}</small></button>
+  const h = !d || !proprio() || F.pret ? '' : `<div class="card attendue-avis"><button class="grow" data-lab="accueil"><b>${d.session ? 'Session' : 'Mesure'} demandée : ${esc(qui(d))}</b><small>${esc([version(d), d.session ? combien(d) : minutes(d), d.id === menee ? etatDe(d) : '', l.length > 1 ? `${plural(l.length - 1, 'autre')} en attente` : ''].filter(Boolean).join(' · '))}</small></button>
     ${d.id === menee ? '' : `<button class="btn sm" data-lab="viser" data-id="${esc(d.id)}">Ouvrir</button>`}</div>`;
   if (h !== avertir.html) place.innerHTML = avertir.html = h;
 }
@@ -136,7 +139,7 @@ export async function enchainer() {
   if (!document.hidden && (await relireFile())) {
     if (!F.pret) { suite = false; eveiller(false); return; }
     eveiller(true);
-    const d = F.demandes.some((x) => x.etat === 'en_cours') ? null : F.demandes.find((x) => x.etat === 'attend');
+    const d = F.demandes.some((x) => x.etat === 'en_cours') ? null : F.demandes.find((x) => x.etat === 'attend' && !x.session); // une session veut quelqu'un devant l'app
     if (d && !menee && (await mener(d.id))) return;
   }
   if (suite) tour = setTimeout(enchainer, SUITE);

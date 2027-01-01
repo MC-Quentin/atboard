@@ -170,7 +170,7 @@ class AvecService(unittest.TestCase):
         self.path = f"{self.tmp.name}/page.sock"
         with mock.patch.object(shutil, "chown"):
             self.server = service.serveur.ServeurUnix(self.path, service.Handler)
-        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        threading.Thread(target=self.server.serve_forever, args=(0.02,), daemon=True).start()  # l'arrêter n'attend pas une demi-seconde
         self.addCleanup(self.server.server_close)
         self.addCleanup(self.server.shutdown)
 

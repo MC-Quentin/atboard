@@ -109,13 +109,19 @@ finir(async () => {
     machines: async () => {
       await clic('#reglages');
       await clic('[data-volet="tests"]');
+      await clic('#tests-regles [data-volet="machines"]');
       await clic('#machine-ajouter'); // sans nom : rien ne part
-      const vu = { vide: envois.length };
+      const vu = { vide: envois.length, jumelage: dit($('#jumeler')) };
       $('#machine-nom').value = ' grange ';
       await clic('#machine-ajouter');
-      Object.assign(vu, { ligne: dit($('[data-machine="grange"]')), choix: choix('#tests-regles'), dit: dit($('#toast')) });
+      Object.assign(vu, { ligne: dit($('[data-machine="grange"]')), dit: dit($('#toast')) });
+      await clic('#sheet-tabs [data-volet="tests"]');
+      vu.choix = choix('#tests-regles');
+      await clic('#sheet-tabs [data-volet="machines"]');
       await clic('[data-machine="grange"] [data-retirer]');
-      return { ...vu, apres: [!!$('[data-machine]'), choix('#tests-regles')], envois };
+      vu.reste = !!$('[data-machine]');
+      await clic('#sheet-tabs [data-volet="tests"]');
+      return { ...vu, apres: [vu.reste, choix('#tests-regles')], envois };
     },
     pr: async () => {
       await clic(`.card[data-branch="tache/${B}"]`);

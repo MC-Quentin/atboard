@@ -301,6 +301,8 @@ modules.route("POST", "/__vue/photo", recevoir, origine="app")
 | `"page"` | en lecture : une session. En écriture : l'origine de la page, une session, et le propriétaire |
 | `"app"` | l'app du projet, à son origine à elle, et une session ; pas forcément le propriétaire |
 
+Une troisième, `"machine"`, est à l'outil seul : elle n'exige **aucune session** ([jumelage.md](jumelage.md)). N'en fais pas une route de ton module.
+
 Une route `"app"` n'existe que si le projet sert une app (`[apercu] main`) : sinon elle répond 404. Depuis l'app,
 nginx ne relaie au service que les adresses qui commencent par `/__vue/` : une route `"app"` s'y range. nginx y pose
 l'en-tête `X-Atboard-Vue`, que lui seul peut dire : ce que ce navigateur regarde. Le service refuse une route
@@ -732,6 +734,23 @@ globalThis.atboardLab?.scenario('defilement', async ({secondes, signal}) => {
 Dans une suite, personne n'est là pour faire les gestes : un scénario que la version ouverte ne joue pas dix secondes après son chargement
 est laissé de côté, et le bilan le dit. C'est ce qui arrive à main tant que le scénario n'est que dans la branche de la tâche.
 
+### Dire ce qu'on fait
+
+Une session ([lab.md](lab.md), « Se servir de l'app ») découpe l'usage en moments. Le navigateur ne voit qu'un toucher ; ton app sait ce qu'il veut dire :
+
+```js
+globalThis.atboardLab?.ecran?.('la carte');       // où l'on est
+globalThis.atboardLab?.geste?.('poser un repère'); // ce que le geste vient de faire
+```
+
+```html
+<canvas data-atboard-nom="la carte"></canvas>      <!-- le nom de ce qu'on touche -->
+<section data-atboard-muet>…</section>             <!-- rien de ce qu'on y touche ne se nomme -->
+```
+
+Un nom désigne un endroit ou un geste de ton app, jamais une donnée ni une personne : il est écrit tel quel dans la session. Hors d'une session, ces
+fonctions ne font rien.
+
 ### Nommer ce qui prend du temps
 
 « Où part le temps » ([lab.md](lab.md)) montre ce que ton app nomme, dans tous les navigateurs, iPhone compris. Hors d'un profil, nommer ne coûte
@@ -767,7 +786,7 @@ Un exemple complet est dans `exemples/module_lab/page/` (une page, son worker) ;
 
 ```js
 // La seule ligne à ajouter pour que l'app s'en passe, en production.
-const lab = globalThis.atboardLab ?? {debut() {}, fin() {}, suivre: (nom, f) => f(), intervalles() {}, memoire() {}};
+const lab = globalThis.atboardLab ?? {debut() {}, fin() {}, suivre: (nom, f) => f(), intervalles() {}, memoire() {}, ecran() {}, geste() {}};
 
 lab.memoire('billes', () => billes.byteLength, 'physique');
 

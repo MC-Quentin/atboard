@@ -75,6 +75,7 @@ class Lieux(unittest.TestCase):
     def test_une_machine_s_ajoute_dit_ce_qui_lui_manque_et_se_retire(self):
         vu = self.jouer("machines")
         self.assertEqual(vu["vide"], 0)
+        self.assertIn("Allumer le jumelage", vu["jumelage"])  # éteint par défaut : la page ne demande rien à une adresse qui n'existe pas
         for attendu in ("grange Pas prête", "4 cœurs · 8 Go de mémoire · 40 Go libres · vérifiée", "git n'y est pas <installé>", "Vérifier", "Retirer"):
             self.assertIn(attendu, vu["ligne"])
         self.assertEqual((vu["choix"], vu["dit"]), (["[GitHub]", "Cette machine", "grange"], "grange n'est pas encore prête"))

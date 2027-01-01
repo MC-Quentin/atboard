@@ -1,6 +1,6 @@
 """`atboard lab` : la même chose que la fenêtre de la page, pour un agent ou un terminal. Sorties courtes, `--json` partout.
 
-`atboard lab profil` : lab/commande_profil.py.
+`atboard lab session` : lab/commande_session.py. `atboard lab profil` : lab/commande_profil.py.
 
 Codes de sortie : 0 fait (comparer : rien de moins bien) ; 1 échec ; 2 mauvais usage ; 3 il faut le propriétaire, pour ouvrir l'app ;
 4 un autre programme se mesure (les pages, elles, font la queue) ; 5 comparer : au moins une mesure est moins bien ; 6 ces deux relevés ne se comparent pas."""
@@ -9,7 +9,7 @@ import argparse
 import json
 import sys
 
-from atboard.lab import cibles, commande_profil, comparer, demande, metriques, missions, programme, releves, visee
+from atboard.lab import cibles, commande_profil, commande_session, comparer, demande, metriques, missions, programme, releves, visee
 from atboard.lab.metriques import PAGE
 from atboard.socle import ajustes, commun, reglages
 
@@ -159,13 +159,15 @@ def analyser():
     s.add_argument("releve")
     s.add_argument("--retirer", action="store_true")
     sous.add_parser("profil", help="où part le temps : le classement des plus gros postes, et ce qui a grossi", add_help=False)  # lab/commande_profil.py
+    sous.add_parser("session", help="le propriétaire se sert de l'app pendant que le Lab enregistre : ce que chaque geste a coûté", add_help=False)  # lab/commande_session.py
     geste("arreter", cmd_arreter, "coupe la mesure en cours")
     return p
 
 
 def cmd_lab(argv):
-    p = commande_profil.analyser() if argv[:1] == ["profil"] else analyser()
-    a = p.parse_args(argv[1:] if argv[:1] == ["profil"] else argv)
+    a_part = {"profil": commande_profil, "session": commande_session}.get(argv[0] if argv else "")
+    p = (a_part or sys.modules[__name__]).analyser()
+    a = p.parse_args(argv[1:] if a_part else argv)
     if not a.geste:
         p.print_help()
         return 0 if ajustes.valeur("lab.actif") else ECHEC

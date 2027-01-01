@@ -355,6 +355,11 @@ connecteur = "claude"
 # Ce que le projet ne veut pas dépasser : { "memoire" = 500, "api.repos.processeur" = 5 }.
 #budgets = {}
 
+[jumelage]
+# Facultatif (docs/jumelage.md) : relier tes ordinateurs (Mac, PC, Linux) à cette page. Éteint, aucune adresse n'en est servie. S'allume aussi
+# dans la page (Réglages, « Machines »).
+#actif = false
+
 [seuils]
 # Ce que dépense UNE tâche, sous-agents compris, en dollars entiers d'équivalent API (ce que ses jetons coûteraient par l'API, pas une facture).
 # 0 : éteint. Ils s'ajustent dans la page (Réglages, « Utilisation »), qui passe avant ce fichier.

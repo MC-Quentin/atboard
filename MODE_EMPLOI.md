@@ -456,7 +456,7 @@ Une CI se paie en temps de calcul : une fois par version d'une PR prête, puis u
 `push` à `branches: [main]` (sinon chaque poussée sur une PR la lance deux fois) et saute les brouillons
 (`if: github.event_name == 'push' || !github.event.pull_request.draft`).
 
-**Ailleurs que chez GitHub.** « Réglages », « Tests » fait passer les tests sur cette machine, ou sur une autre que tu y associes par
+**Ailleurs que chez GitHub.** « Réglages », « Tests » fait passer les tests sur cette machine, ou sur une autre que tu ajoutes dans « Machines » par
 son nom ssh, pour tout le projet ; la fiche d'une PR, « Détails », pour elle seule. Il y faut la commande de ton projet, que la page aide à
 écrire. Leur résultat vaut pour un seul commit et tient alors lieu de CI : la carte dit « Tests », jamais « CI », et « Fusionner » redit où, quand
 et avec quelle commande ils ont tourné. Au bas du même volet, les minutes de CI qu'il reste au compte GitHub. Ce que cela isole, et ce que cela n'isole pas : [docs/tests.md](docs/tests.md).
@@ -818,6 +818,9 @@ passent d'une ressource à l'autre ; « Comparer, chercher » dit ce qui a gross
 s'importe au bas de la même fenêtre. Pour que l'app paraisse en détail, surtout sur iPhone, elle nomme ce qu'elle fait :
 [docs/modules.md](docs/modules.md), « Nommer ce qui prend du temps ».
 
+**« Ouvrir l'app et enregistrer »** : sers-t'en comme d'habitude, puis « Terminer » dans son bandeau, et « Voir ». La session dit ce qui a fait attendre et pourquoi,
+moment par moment ; elle ne rend pas de verdict. Un agent peut y demander des étapes, que tu fais toi-même.
+
 Un agent peut demander à mesurer sa version avant de te la rendre. Sa demande se voit en tête de page et dans la fenêtre du Lab :
 
 1. Sur l'appareil à mesurer, « Ouvrir » mène à la bonne version (main, ou celle de la tâche), comme « Voir ». « Commencer » lance la suite, trois
@@ -827,6 +830,17 @@ Un agent peut demander à mesurer sa version avant de te la rendre. Sa demande s
 3. L'agent lit le verdict, et te le rapporte. « Retirer » efface une demande dont tu ne veux pas.
 
 Un agent s'en sert par `atboard lab`. Le guide, avec ce qu'il faut ajouter à ton app : [docs/lab.md](docs/lab.md).
+
+## Jumeler une machine
+
+Facultatif. « Réglages », « Machines », « Allumer le jumelage » relie ton Mac, ton PC ou un autre Linux à Atboard. Aucun agent ne peut encore rien y
+exécuter : tu vois son état, et c'est tout.
+
+1. « Jumeler » : choisis pour combien de temps, copie la ligne de ta machine, colle-la dans son terminal.
+2. Elle montre ce qu'elle va dire d'elle et demande ton accord.
+3. La page et la machine affichent le même nombre : « Confirmer ».
+
+« Retirer » coupe tout de suite. Sur la machine, Ctrl+C arrête. Le guide : [docs/jumelage.md](docs/jumelage.md).
 
 ## Les projets de la page
 

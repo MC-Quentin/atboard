@@ -1,4 +1,4 @@
-// Les réglages : quatre volets dans une même fiche, un module par volet, et les gestes qu'on y fait. Et « Consommation », qui n'en est pas un :
+// Les réglages : cinq volets dans une même fiche, un module par volet, et les gestes qu'on y fait. Et « Consommation », qui n'en est pas un :
 // elle a sa fenêtre, avec les seuils de dépense qui la bornent.
 import { lienDe } from './adresse.js';
 import { garderAjustes, proposerAjuste, rendreAjuste } from './ajustes.js';
@@ -7,13 +7,14 @@ import { fermerCompte, garderCompte, garderServeur, montrerComptes, ouvrirCompte
 import { D } from './etat.js';
 import { openSheet } from './fiche.js';
 import { montrerTests } from './lieux.js';
+import { gererMachine, montrerMachines } from './machines.js';
 import { depassee } from './outil.js';
 import { aller, remplacer } from './parcours.js';
 import { ajouterProjet, demanderRetrait, montrerProjets, retirerProjet } from './projets.js';
 import { changerDuree, montrerUsage } from './usage.js';
 import { corrigerMiseAJour, mettreAJour, montrerVersion, poserVersion } from './version.js';
 
-const VOLETS = { comptes: ['Comptes', montrerComptes], projets: ['Projets', montrerProjets], tests: ['Tests', montrerTests], version: ['Version', montrerVersion] };
+const VOLETS = { comptes: ['Comptes', montrerComptes], projets: ['Projets', montrerProjets], tests: ['Tests', montrerTests], machines: ['Machines', montrerMachines], version: ['Version', montrerVersion] };
 
 // Une version plus récente existe, celle du projet attend d'être installée, ou cette page date d'avant la dernière : le bouton le dit, et
 // le volet qui l'explique.
@@ -47,7 +48,7 @@ export function ouvrirConsommation() {
 const GESTES = {
   volet: (el) => { versVolet(remplacer, el.dataset.volet); $('#sheet-tabs [aria-pressed="true"]')?.focus(); },
   'compte-ouvrir': ouvrirCompte, 'compte-fermer': fermerCompte, 'compte-garder': garderCompte, 'compte-retirer': retirerCompte,
-  serveur: reglerServeur, 'serveur-garder': garderServeur,
+  machine: gererMachine, serveur: reglerServeur, 'serveur-garder': garderServeur,
   duree: changerDuree, 'projet-ajouter': ajouterProjet, 'projet-demander': demanderRetrait, 'projet-retirer': retirerProjet, 'version-installer': mettreAJour,
   'ajuste-garder': garderAjustes, 'ajuste-proposer': proposerAjuste, 'ajuste-rendre': rendreAjuste, 'version-corriger': corrigerMiseAJour, 'version-poser': poserVersion
 };

@@ -42,6 +42,7 @@ LISTE = {
     "minutes.alerte": Ajuste("MINUTES_ALERTE", "Prévenir à", 0, 100, "%", eteint=True, propose=80),
     "minutes.incluses": Ajuste("MINUTES_INCLUSES", "Forfait, si GitHub ne le dit pas", 1, 1_000_000, "min"),
     "lab.actif": Ajuste("LAB", "Allumé"),
+    "jumelage.actif": Ajuste("JUMELAGE_ACTIF", "Jumeler des machines"),
     "lab.accord": Ajuste("LAB_ACCORD", "Un appareil reste prêt", 5, 480, "min"),
 }
 

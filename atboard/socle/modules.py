@@ -70,6 +70,7 @@ _branches = {point: [] for point in POINTS}
 _commandes = {}  # nom → (« module:fonction », aide)
 _routes = []  # (méthode, adresse, fonction, origine)
 ORIGINES = ("page", "app")
+MACHINE = "machine"  # à l'outil seul, pas aux modules d'un projet : le compagnon d'une machine jumelée, sans session (jumelage/porte.py)
 _capacites = set()
 CAPACITES = ("apercu", "captures")
 _gratuites = set()  # celles que leur module déclare sans rien de payant ni de limité : l'outil peut s'en servir sans qu'on le demande
@@ -175,7 +176,7 @@ def capacites():
 
 
 def route(methode, adresse, fonction, origine="page"):
-    if origine not in ORIGINES:
+    if origine not in (*ORIGINES, MACHINE):
         raise ValueError(f"origine inconnue : {origine}")
     _routes.append((methode.upper(), adresse, fonction, origine))
 

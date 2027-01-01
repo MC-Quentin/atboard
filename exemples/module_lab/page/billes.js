@@ -2,7 +2,7 @@
 // part (docs/modules.md, « Nommer ce qui prend du temps »).
 //
 // Sans la sonde (en production, chez un visiteur), ces fonctions ne font rien. C'est la seule ligne à ajouter pour que l'app s'en passe.
-const lab = globalThis.atboardLab ?? {debut() {}, fin() {}, suivre: (nom, f) => f(), intervalles() {}, memoire() {}};
+const lab = globalThis.atboardLab ?? {debut() {}, fin() {}, suivre: (nom, f) => f(), intervalles() {}, memoire() {}, ecran() {}, geste() {}};
 
 const N = 900, billes = new Float32Array(N * 4); // x, y, vitesse en x, vitesse en y
 for (let k = 0; k < billes.length; k++) billes[k] = Math.random() * (k % 4 < 2 ? 360 : 2);
@@ -49,3 +49,12 @@ function image() {
   requestAnimationFrame(image);
 }
 requestAnimationFrame(image);
+
+// Pour une session en direct (docs/lab.md, « Se servir de l'app ») : où l'on est, et ce qu'un geste veut dire. Dans un canvas, le navigateur ne voit
+// qu'un toucher ; l'app, elle, sait ce qu'on y fait.
+lab.ecran?.('les billes');
+document.getElementById('secouer').addEventListener('click', () => {
+  lab.geste?.('secouer');
+  // Exprès trop lourd, et dans l'image même : c'est ce que la session doit montrer, avec son nom.
+  lab.suivre('tout secouer', () => { for (let k = 0; k < 60; k++) { avancer(); cogner(); } }, 'physique');
+});

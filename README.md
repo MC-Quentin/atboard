@@ -62,7 +62,8 @@ en a été retiré, et ce que chacun fait à sa façon se règle. Ce dépôt a p
 - **La mémoire du projet** : ses notes Markdown, reliées entre elles, ce qui a peut-être vieilli, et ce que chaque tâche propose d'y changer. Tu
   les modifies, acceptes ou refuses depuis la page, et tu épingles celles que tes agents doivent connaître.
 - **Le Lab**, facultatif : de courtes mesures de ce que consomme ton logiciel, une page sur ton appareil ou un programme de la machine,
-  où part le temps, et ce qui a changé d'une version à l'autre ([docs/lab.md](docs/lab.md)).
+  où part le temps, et ce qui a changé d'une version à l'autre. Ou tu te sers de ton app, et il dit ce qui a fait attendre ([docs/lab.md](docs/lab.md)).
+- **Tes machines**, facultatif : jumelle ton Mac ou ton PC et vois son état. Rien ne s'y exécute encore ([docs/jumelage.md](docs/jumelage.md)).
 - **Discord**, facultatif : ton téléphone sonne quand une PR ou un agent t'attend, ou qu'une livraison échoue ; le reste tient dans deux points par jour.
 
 Le détail de chaque geste : [MODE_EMPLOI.md](MODE_EMPLOI.md).
@@ -141,6 +142,7 @@ Ce qui se lit **sans session**, depuis les réseaux autorisés seulement :
   titre des PR à décider et des tâches dont l'agent a une question, jamais la question.
   Le texte des consignes et des conversations n'y est pas. Mais le nom d'une tâche lancée sans
   titre résume sa consigne, ou en reprend les premiers mots : donne un titre quand son sujet ne doit pas se lire ainsi.
+- si tu allumes le jumelage, le programme à lancer sur une machine ; un code de jumelage s'y essaie aussi ([docs/jumelage.md](docs/jumelage.md)).
 
 Les données du projet, les conversations et toutes les actions exigent une session.
 
@@ -321,6 +323,7 @@ qui fait foi est dans `tests/test_architecture.py`.
 | `atboard/versions/` | le service de la page : ce qu'elle lit, ce qu'elle fait faire |
 | `atboard/machine/` | ce qui tourne sur la machine (`/traitements.json`) |
 | `atboard/lab/` | le Lab, facultatif : mesurer ce que consomme le logiciel du projet, comparer deux versions |
+| `atboard/jumelage/` | les machines jumelées, facultatif : le code, le jeton, leur état, le programme qui y tourne |
 | `atboard/memoire/` | la mémoire du projet : ses notes Markdown, lues dans git, et changées par un commit que le propriétaire confirme |
 | `atboard/impact/` | ce que touche une PR, et l'explorateur : fichiers, composants, dépendances et tests, lus dans git, en lecture seule |
 | `atboard/jetons/` | ce que consomment les comptes : le prix des modèles, la lecture des journaux, le relevé |

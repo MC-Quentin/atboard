@@ -13,6 +13,8 @@
 .pas input,.pas select{width:100%;min-height:46px;margin:12px 0 0;padding:0 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--text);font-size:16px}
 .pas input:focus-visible,.pas select:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .pas .actions{margin-top:12px}
+.pas .nombre{margin:14px 0;text-align:center}
+.pas .nombre b{font:600 30px/1.2 var(--mono);letter-spacing:.06em}
 .pas .suivi{display:flex;align-items:center;gap:9px;margin:12px 0 0;color:var(--muted)}
 .pas.refus{color:var(--ko)}
 /* Les sessions de l'app : oui ou non, et ce qu'il en est dessous, en entier. */

@@ -37,7 +37,7 @@ def _choisies(a, pistes):
 # ── Un profil ──────────────────────────────────────────────────────────────────────────────────
 
 
-def _classement(a, profil):
+def classement(a, profil):
     """[{piste, titre, …, postes, reste}] : ce que la page montre d'abord."""
     dits = []
     for p in _choisies(a, profil["pistes"]):
@@ -67,9 +67,9 @@ def _ou(x):
     return " · ".join(y for y in (x["famille"], f"{x['fichier']}:{x['ligne']}" if x["ligne"] and x["fichier"] else x["fichier"]) if y)
 
 
-def _montrer(a, profil, classement):
+def montrer(a, profil, vus):
     lignes = [f"Où part le temps : {profils.en_clair(profil)}"]
-    for c in classement:
+    for c in vus:
         piste, dire = next(p for p in profil["pistes"] if p["id"] == c["piste"]), lambda v, u=c["unite"]: classer.dire(v, u)  # noqa: E731
         quoi = "déclaré, pas mesuré" if c["declare"] else c["source"]
         sur = "" if not c["duree"] or c["unite"] != profils.TEMPS else f", sur {dire(c['duree'])} par passage"
@@ -103,9 +103,9 @@ def _montrer(a, profil, classement):
 
 def _rendre(a, profil):
     classer.verifier(a.par, a.tri)
-    classement = _classement(a, profil)
-    _sortir(a, {"classement": classement, "profil": {**{k: profil[k] for k in ("id", "t", "origine", "cible", "scenario", "etiquette", "version", "protocole", "conditions", "avertissements", "cout", "absents")}}},
-            _montrer(a, profil, classement))  # fmt: skip
+    vus = classement(a, profil)
+    _sortir(a, {"classement": vus, "profil": {**{k: profil[k] for k in ("id", "t", "origine", "cible", "scenario", "etiquette", "version", "protocole", "conditions", "avertissements", "cout", "absents")}}},
+            montrer(a, profil, vus))  # fmt: skip
     return FAIT
 
 
