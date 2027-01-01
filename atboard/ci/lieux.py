@@ -1,4 +1,5 @@
-"""Où passent les tests d'une PR : chez GitHub (le défaut), sur cette machine, ou sur une machine associée au projet.
+"""Où passent les tests d'une PR : chez GitHub (le défaut), sur cette machine, ou sur une machine associée au projet par ssh.
+Une machine jumelée a déjà son nom de lieu, mais rien ne s'y exécute encore : aucune ne se propose.
 
 Le projet a un lieu, que le propriétaire choisit dans la page (« Réglages », « Tests ») ; sinon celui de `[tests] lieu`, sinon GitHub. Une PR
 peut avoir le sien, jusqu'à ce qu'elle se ferme. Un lieu disparu (une machine retirée) ne compte plus : c'est GitHub, la règle la plus stricte.
@@ -8,9 +9,11 @@ un agent, et un réglage du dépôt n'y peut rien. Il est gardé dans `tests.jso
 
 import os
 
+from atboard.jumelage import capacites, registre
 from atboard.socle import commun, reglages
 
 GITHUB, ICI, MACHINE = "github", "ici", "ssh:"  # une machine associée : « ssh:<son nom> » (ci/machines.py)
+JUMELEE = "jumelee:"  # une machine jumelée : « jumelee:<son identifiant> » (jumelage/registre.py). Aucune ne se propose tant que la capacité « tests » n'est pas branchée
 PAGE, FICHIER, DEFAUT = "page", "fichier", "defaut"  # d'où vient le lieu du projet, comme pour les autres réglages (socle/ajustes.py)
 GARDES = 200  # PR qui ont leur propre lieu, au plus
 
@@ -43,18 +46,29 @@ def de_machine(nom):
     return f"{MACHINE}{nom}"
 
 
+def jumelees():
+    """{lieu: (nom, ce qui manque)} des machines jumelées où des tests pourraient passer."""
+    return {JUMELEE + ident: dit for ident, dit in capacites.lieux("tests").items()}
+
+
 def manques(lieu):
-    """Ce qui manque à cette machine associée, selon sa dernière vérification ; vide : rien, ou ce n'en est pas une."""
+    """Ce qui manque à cette machine, à l'instant si elle est jumelée, sinon selon sa dernière vérification ; vide : rien, ou ce n'en est pas une."""
+    if lieu.startswith(JUMELEE):
+        manque = jumelees().get(lieu, ("", ""))[1]
+        return [manque] if manque else []
     return (machines().get(lieu.removeprefix(MACHINE)) or {}).get("manque") or [] if lieu.startswith(MACHINE) else []
 
 
 def connus():
     """{lieu: son nom} de ceux qu'on peut choisir, dans l'ordre où la page les montre."""
-    return {GITHUB: "GitHub", ICI: "Cette machine", **{de_machine(n): n for n in machines()}}
+    return {GITHUB: "GitHub", ICI: "Cette machine", **{de_machine(n): n for n in machines()}, **{lieu: dit[0] for lieu, dit in jumelees().items()}}
 
 
 def nom(lieu):
     """Comme il se dit dans une phrase : « sur … »."""
+    if lieu.startswith(JUMELEE):
+        machine = registre.machines().get(lieu.removeprefix(JUMELEE))
+        return machine["infos"]["nom"] if machine else "une machine retirée"
     return {GITHUB: "GitHub", ICI: "cette machine"}.get(lieu, lieu.removeprefix(MACHINE))
 
 

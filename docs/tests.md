@@ -45,7 +45,7 @@ Ce qui se passe, dans l'ordre :
 
 ## Sur une machine associée
 
-Une autre machine que celle d'Atboard, qui a plus de mémoire ou rien à cacher. « Réglages », « Tests », « Machines associées » : écris le nom que
+Une autre machine que celle d'Atboard, qui a plus de mémoire ou rien à cacher. « Réglages », « Machines », « Ajouter un serveur Linux par ssh » : écris le nom que
 `ssh` connaît déjà ici (`Host atelier` dans la configuration ssh du compte de l'outil). Pas d'adresse avec un compte ni d'option : tout cela est
 dans ta configuration.
 
@@ -61,6 +61,8 @@ ses propres variables. Il vérifie, et dit ce qui manque :
 **Rien n'y est installé** : ce qui manque, tu l'y mets. Un passage y laisse une unité le temps de tourner, sous le même isolement qu'ici, puis plus rien.
 Un seul à la fois par machine. « Arrêter » l'arrête là-bas aussi ; si elle ne répond plus, sa durée au plus (`[tests] delai`) s'en charge. Retirée de
 la liste, elle rend au réglage du projet les PR qui y passaient.
+
+Une machine jumelée ([jumelage.md](jumelage.md)) ne reçoit pas encore de tests.
 
 Une clé qui ouvre root ailleurs a de la valeur : une machine faite pour cela, sans rien d'autre dessus, est le meilleur choix.
 

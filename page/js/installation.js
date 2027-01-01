@@ -124,6 +124,7 @@ export const INSTALLATION = {
     "captures": false,
     "outil": true,
     "discord": false,
-    "lab": false
+    "lab": false,
+    "jumelage": false
   }
 };

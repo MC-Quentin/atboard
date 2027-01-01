@@ -5,11 +5,36 @@ l'étiquette `vX.Y.Z` que pose la publication d'une version ; le fichier `VERSIO
 
 ## À venir
 
-**Avant de mettre à jour.** Il n'y a rien à changer, et revenir à la 0.8.0 ne perd rien : elle garde les profils et les sessions sans les montrer.
+**Avant de mettre à jour.** Il n'y a rien à changer. Quatre choses à savoir :
 
-- **Se servir de l'app pendant que le Lab enregistre** : un geste l'ouvre, tu t'en sers, tu termines quand tu veux. La session montre ce qui a fait attendre,
-  quand et pourquoi, puis le graphe en flammes de chaque moment. Un agent peut demander des étapes, affichées une par une dans l'app : `atboard lab session`.
-  Rien de ce qui s'affiche ou se tape n'est enregistré ([docs/lab.md](docs/lab.md), « Se servir de l'app »).
+- **Les machines jointes par ssh changent de place** : elles étaient dans « Réglages », « Tests », elles sont dans « Réglages », « Machines ». Elles marchent comme
+  avant, et le lieu des tests se choisit toujours dans « Tests ».
+- **Le jumelage est éteint par défaut, comme le Lab.** Éteint, aucune adresse n'en est servie. Allumé, le programme à lancer sur une machine se lit sans session, et
+  un code s'y essaie, depuis tes réseaux autorisés seulement.
+- **Rien de neuf ici n'a été essayé sur un vrai appareil** : ni les sessions du Lab dans un vrai navigateur ou sur un téléphone, ni le jumelage sur un vrai Mac ou un
+  vrai PC, ni à travers nginx et https.
+- **Revenir à la 0.8.1 ne perd rien**, mais elle ne montre ni les sessions ni les machines jumelées. Celles-ci attendent ton retour ; une durée
+  continue de courir. Si tu as changé un autre réglage dans la page entre-temps, le jumelage est à rallumer.
+
+**Le Lab**
+
+- **Se servir de l'app pendant que le Lab enregistre** : un geste l'ouvre, tu t'en sers, tu termines quand tu veux, 30 minutes au plus. La session montre ce qui a fait
+  attendre, quand et pourquoi, puis le graphe en flammes de chaque moment. Rien de ce qui s'affiche ou se tape n'est enregistré
+  ([docs/lab.md](docs/lab.md), « Se servir de l'app »).
+- **Un agent peut demander des étapes**, affichées une par une dans l'app : `atboard lab session`. C'est toi qui les fais.
+- **L'app peut nommer ses écrans et ses gestes** : `atboardLab.ecran`, `atboardLab.geste` ([docs/modules.md](docs/modules.md), « Dire ce qu'on fait »).
+
+**Les machines**
+
+- **Jumeler une machine** ([docs/jumelage.md](docs/jumelage.md)) : ton Mac, ton PC ou un Linux, par une ligne à coller, un accord là-bas et une confirmation dans la
+  page. Pour une heure, un jour, une semaine ou sans limite ; « Retirer » coupe tout de suite, des deux côtés. **Tu vois son état, et c'est tout** : ni test, ni
+  navigateur, ni commande ne s'y exécute.
+- **« Machines », dans les réglages** : les jumelées et celles que tu joins par ssh, au même endroit.
+
+## 0.8.1 — 2026-12-31
+
+**Avant de mettre à jour.** Il n'y a rien à changer, et revenir à la 0.8.0 ne perd rien : elle garde les profils sans les montrer.
+
 - **« Où part le temps », dans le Lab** : pour l'app ou un programme de la machine, le classement des plus gros postes, puis un graphe en flammes qui se touche au
   doigt. Processeur, carte graphique, mémoire et ce que ton projet déclare, chacun à part ; ce que l'appareil ne donne pas est « absent », avec la raison.
 - **L'app nomme ce qui prend du temps**, et cela marche partout, iPhone compris : `atboardLab.suivre`, `debut`, `fin`, `intervalles`, `memoire`, dans la page et
