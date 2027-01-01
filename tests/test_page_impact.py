@@ -57,6 +57,8 @@ class Adresses(AvecService):
     def test_pas_encore_pret_se_dit(self):
         with mock.patch.object(routes, "PATIENCE", 0), mock.patch.object(calcul, "_mesurer", lambda *_: time.sleep(.2)):
             self.assertEqual(self.lire("detail", tete=self.tete), (202, {"etat": "en_cours"}))
+            with calcul._signal:  # né dans la même seconde, le dépôt du test suivant a les mêmes commits : il attendrait ce faux calcul
+                self.assertTrue(calcul._signal.wait_for(lambda: not calcul._file, 10))
 
     def test_un_controle_a_la_main_se_coche_pour_une_version(self):
         dits, prevenus = {"composants": {"API": "api"}, "controles": {"API": ["Essai  sur un vrai téléphone"], "Autre": ["Jamais touché"]}}, []
