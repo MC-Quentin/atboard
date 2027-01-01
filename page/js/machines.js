@@ -3,7 +3,7 @@
 import { $, busy, esc, fail, num, toast } from './base.js';
 import { D } from './etat.js';
 import { attendre, recharger, refaire } from './parametres.js';
-import { CHEZ, JUMELAGE } from './reglages.js';
+import { CHEZ, JUMELAGE, vers } from './reglages.js';
 import { api, post, schedule } from './reseau.js';
 import { fullDate, hhmm, plural, rel } from './textes.js';
 
@@ -32,7 +32,23 @@ function jumelleHtml(m) {
   return `<div class="pas" data-machine="${esc(m.id)}"><p><b>${esc(m.infos.nom)}</b> <span class="chip ${cls}">${mot}</span></p>${infosHtml(m.infos)}
     <p class="note">${esc(ici)} ${m.fin ? `Jumelée jusqu'au ${esc(fullDate(m.fin))}.` : 'Jumelée sans limite de temps.'}</p>
     ${m.capacites.map((c) => `<p>${esc(c.nom)} : ${esc(c.dit)}. ${esc(c.manque || 'Prête')}. ${bouton('accorder', c.accordee ? 'Reprendre' : 'Accorder', 'sec sm', ` data-id="${esc(m.id)}" data-capacite="${esc(c.id)}"${c.accordee ? '' : ' data-oui="1"'}`)}</p>`).join('')}
-    ${journalHtml(m)}<div class="actions">${bouton('retirer', 'Retirer', 'sec sm', ` data-id="${esc(m.id)}"`)}</div></div>`;
+    ${navigateurHtml(m)}${journalHtml(m)}<div class="actions">${bouton('retirer', 'Retirer', 'sec sm', ` data-id="${esc(m.id)}"`)}</div></div>`;
+}
+
+// Le navigateur des agents sur cette machine : qui s'en sert, où, ce qu'on y a vu en dernier, et de quoi l'arrêter.
+function navigateurHtml(m) {
+  const n = m.navigateur, c = m.capacites.find((x) => x.id === 'navigateur');
+  if (!n || !c || !c.accordee) return '';
+  const o = n.ouverture, id = ` data-id="${esc(m.id)}"`, windows = m.infos.famille === 'windows';
+  const compagnon = windows ? 'py "$HOME\\.atboard\\compagnon.py"' : 'python3 ~/.atboard/compagnon.py';
+  const dit = n.arretee === 'page' ? `<p>Navigateur arrêté : aucun agent ne peut le rouvrir.</p>${bouton('arreter', 'Laisser reprendre', 'sec sm', id)}`
+    : n.arretee ? '<p>Navigateur fermé sur la machine. Pour laisser les agents reprendre, relance le compagnon là-bas.</p>'
+      : o ? `<p><b>${esc(o.tache || 'Quelqu\'un, en terminal')}</b> se sert du navigateur${o.version ? `, version ${esc(o.version)}` : ''}, sur ${esc(o.adresse)}. Dernier geste ${rel(o.vu)}.</p>${bouton('arreter', 'Arrêter le navigateur', 'sm', `${id} data-oui="1"`)}`
+        : n.ligne ? `<p>Il reste ton accord sur la machine. Arrête le compagnon qui y tourne (Ctrl+C), puis colle :</p>${ligneHtml(windows ? 'Dans PowerShell' : 'Dans Terminal', n.ligne)}` : '<p class="note">Aucun agent ne se sert du navigateur.</p>';
+  const image = n.image ? `<details class="others" id="vu-${esc(m.id)}"><summary>Dernière image, ${rel(n.image.t)}</summary><img src="${esc(vers(`/__versions/jumelage/image/${m.id}/${n.image.id}`))}" alt="Ce que montrait le navigateur" loading="lazy" style="max-width:100%"></details>` : '';
+  const entrer = n.ligne ? '' : `<details class="others" id="entrer-${esc(m.id)}"><summary>Si l'app demande une connexion</summary><p class="note">Connecte-toi toi-même, une fois, dans ce navigateur à part. Aucun agent ne le voit pendant ce temps. Sur la machine :</p>
+    ${ligneHtml('Se connecter', `${compagnon} connexion`)}${ligneHtml('Effacer ce profil', `${compagnon} effacer`)}</details>`;
+  return `<div data-navigateur="${esc(m.id)}">${dit}${image}${entrer}</div>`;
 }
 
 const journalHtml = (m) => `<details class="others" id="journal-${esc(m.id)}"><summary>Journal</summary>${[...m.journal].reverse().map(([t, mot]) => `<p class="note">${esc(fullDate(t))} : ${esc(mot)}</p>`).join('')}</details>`;
@@ -47,10 +63,10 @@ const sshHtml = (m) => {
 function jumelerHtml() {
   const titre = '<h4>Jumeler un ordinateur</h4>', bloc = (corps) => `<section class="bloc" id="jumeler">${titre}${corps}</section>`;
   if (CHEZ) return bloc('<p class="note">Cela se fait depuis le premier projet de cette page : ses machines servent à tous.</p>');
-  if (!JUMELAGE) return bloc(`<p class="note">Ton Mac, ton PC : Atboard en montre l'état ici. Aucun agent ne peut encore rien y exécuter. Éteint pour l'instant : aucune machine ne peut joindre Atboard.</p>
+  if (!JUMELAGE) return bloc(`<p class="note">Ton Mac, ton PC : Atboard en montre l'état ici, et un agent peut y ouvrir un vrai navigateur si tu l'accordes. Éteint pour l'instant : aucune machine ne peut joindre Atboard.</p>
     <div class="actions">${bouton('allumer', 'Allumer le jumelage', '')}</div>`);
   const ouverte = jumelles.invitation;
-  if (ouverte && neuve) return bloc(`<div class="pas"><p>Colle la ligne de ta machine dans son terminal, avant ${esc(hhmm(ouverte.fin))}. Elle te demandera ton accord, puis tu confirmeras ici.</p>
+  if (ouverte && neuve) return bloc(`<div class="pas"><p>Colle la ligne de ta machine dans son terminal, avant ${esc(hhmm(ouverte.fin))}. Elle te demandera ton accord, pour la jumeler puis pour le navigateur des agents, et tu confirmeras ici.</p>
     ${ligneHtml('Mac ou Linux, dans Terminal', neuve.lignes.unix)}${ligneHtml('Windows, dans PowerShell', neuve.lignes.windows)}
     <p class="note">Il y faut Python 3.9 et le réseau privé d'où tu ouvres cette page. Un Mac récent peut te demander si tu veux vraiment coller. Aucun mot de passe d'administrateur n'est demandé. Code : ${esc(neuve.code)}.</p>
     ${attendre('En attente de la machine')}<div class="actions">${bouton('annuler', 'Annuler')}</div></div>`);
@@ -86,7 +102,7 @@ async function lire() {
   if (r && r.ok) { jumelles = r.body; if (!jumelles.invitation) neuve = null; }
   else if (!jumelles) return fail((r && r.body.erreur) || 'Service injoignable');
   rendre();
-  suivi = setTimeout(lire, jumelles.invitation || jumelles.machines.some((m) => m.etat === 'attente') ? VITE : CALME);
+  suivi = setTimeout(lire, jumelles.invitation || jumelles.machines.some((m) => m.etat === 'attente' || (m.navigateur && m.navigateur.ouverture)) ? VITE : CALME);
 }
 
 export async function montrerMachines(el) {
@@ -137,6 +153,7 @@ const GESTES = {
   annuler: (btn) => envoyer(btn, 'Annulation', 'annuler', {}, 'Ce code ne vaut plus rien'),
   confirmer: (btn) => envoyer(btn, 'Jumelage', 'confirmer', { id: btn.dataset.id }, 'Jumelée'),
   retirer: (btn) => envoyer(btn, 'Retrait', 'retirer', { id: btn.dataset.id }, 'Son jeton ne vaut plus rien'),
+  arreter: (btn) => envoyer(btn, 'Un instant', 'arreter', { id: btn.dataset.id, oui: !!btn.dataset.oui }, btn.dataset.oui ? 'Navigateur arrêté' : 'Les agents peuvent reprendre'),
   accorder: (btn) => envoyer(btn, 'Un instant', 'accorder', { id: btn.dataset.id, capacite: btn.dataset.capacite, oui: !!btn.dataset.oui })
 };
 export const gererMachine = (btn) => GESTES[btn.dataset.geste](btn);

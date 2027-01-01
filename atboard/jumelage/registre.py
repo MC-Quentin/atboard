@@ -168,6 +168,11 @@ def retirer(ident):
         _finir(machine, "refus" if machine["etat"] == ATTENTE else "page", time.time())
 
 
+def noter(ident, mot):
+    with _changer() as garde:
+        _dire(_trouver(garde, ident, JUMELEE), mot, time.time())
+
+
 def accorder(ident, capacite, oui):
     """Une capacité de la liste, accordée ou reprise. Ce que vaut cet accord se juge à chaque travail (capacites.controler)."""
     with _changer() as garde:
@@ -230,6 +235,13 @@ def _pour_elle(machine):
 def suivre(jeton):
     """Où en est le jumelage de ce jeton, sans rien noter."""
     return _pour_elle(_du_jeton(lire(), jeton))
+
+
+def identifiant(jeton):
+    """Celui de la machine qui porte ce jeton."""
+    garde = lire()
+    elle = _du_jeton(garde, jeton)
+    return next(ident for ident, m in garde["machines"].items() if m is elle)
 
 
 def contact(jeton, dit=None, accepte=(), en_cours=(), arret=False, tour=""):

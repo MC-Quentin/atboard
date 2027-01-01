@@ -511,6 +511,7 @@ LAB_ACCORD = _lu("lab", "accord", 60)  # minutes : combien de temps dure « cet 
 
 # ── Jumeler une machine (facultatif : atboard/jumelage/) ───────────────────────────────────────
 
+JUMELAGE_ADRESSES = _lu("jumelage", "adresses", [])  # celles qu'un agent ouvre sur une machine jumelée, en plus de l'app
 JUMELAGE_ACTIF = _lu("jumelage", "actif", False)  # faux : aucune adresse n'en est servie, et aucune machine ne joint le service
 # Les machines jumelées servent à tous les projets d'une page : un seul fichier, dans l'état de l'installation qui l'a. Vide : aucune (les tests).
 JUMELAGE = os.environ.get("ATBOARD_JUMELAGE", _lu("chemins", "etat", A_LUI[1].format(PREFIXE_PORTE), _PORTE) + f"/{A_PART}/jumelage.json")

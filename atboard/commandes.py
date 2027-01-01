@@ -117,6 +117,10 @@
                                   dit ce qui est mieux ou moins bien (docs/lab.md). suite --comparer : (agents) la branche principale puis la version de
                                   la tâche, sur l'appareil du propriétaire, une fois le travail fini ; profil <cible> : où part le temps, les plus gros
                                   postes en tête, et ce qui a grossi (`lab profil -h`)
+  atboard navigateur <ouvrir | agir | voir | tracer | fermer> [--json]
+                                  (agents) l'app dans un vrai navigateur, avec sa carte graphique, sur une machine que le propriétaire a
+                                  jumelée : l'ouvrir, y toucher, glisser, pincer, défiler, saisir, la voir, et mesurer ce que cela coûte ;
+                                  `agir -h` dit les gestes, `-h` les codes de sortie (docs/navigateur.md)
   atboard verifier                essaie pour de vrai ce que l'outil demande à cette machine (tmux, systemd, git, GitHub, les
                                   programmes d'agents), puis ses comptes, ses services et sa page ; ne change rien
   atboard sync-main               (minuteur) ramène le dépôt principal sur sa branche d'origin sans toucher au travail en cours
@@ -184,6 +188,7 @@ COMMANDES = {
     "installer": "outil.installer:cmd_installer",
     "livraison": "versions.livrer:cmd_livraison",
     "lab": "lab.commande:cmd_lab",
+    "navigateur": "navigateur.commande:cmd_navigateur",
     "acces": "versions.mot_de_passe:cmd_acces",
     "projet": "outil.projets:cmd_projet",
     "mettre-a-jour": "outil.miseajour:cmd_mettre_a_jour",

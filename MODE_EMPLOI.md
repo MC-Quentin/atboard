@@ -833,14 +833,16 @@ Un agent s'en sert par `atboard lab`. Le guide, avec ce qu'il faut ajouter à to
 
 ## Jumeler une machine
 
-Facultatif. « Réglages », « Machines », « Allumer le jumelage » relie ton Mac, ton PC ou un autre Linux à Atboard. Aucun agent ne peut encore rien y
-exécuter : tu vois son état, et c'est tout.
+Facultatif. « Réglages », « Machines », « Allumer le jumelage » relie ton Mac, ton PC ou un autre Linux à Atboard. Tu vois son
+état ; si tu l'accordes, un agent peut y ouvrir l'app dans un vrai navigateur.
 
 1. « Jumeler » : choisis pour combien de temps, copie la ligne de ta machine, colle-la dans son terminal.
-2. Elle montre ce qu'elle va dire d'elle et demande ton accord.
+2. Elle montre ce qu'elle va dire d'elle et demande ton accord, puis un second pour le navigateur des agents.
 3. La page et la machine affichent le même nombre : « Confirmer ».
+4. Pour le navigateur : « Accorder ». Si l'app demande une connexion, fais-la toi-même là-bas, une fois (`compagnon.py connexion`).
 
-« Retirer » coupe tout de suite. Sur la machine, Ctrl+C arrête. Le guide : [docs/jumelage.md](docs/jumelage.md).
+La page montre quelle tâche s'en sert et la dernière image ; « Arrêter le navigateur » le ferme. « Retirer » coupe tout. Sur la machine, Ctrl+C arrête. Les
+guides : [docs/jumelage.md](docs/jumelage.md), [docs/navigateur.md](docs/navigateur.md).
 
 ## Les projets de la page
 

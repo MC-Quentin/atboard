@@ -41,6 +41,19 @@ def lire(handler, quoi):
     return handler.send(404, {"erreur": "inconnu"})
 
 
+def lire_a_part(ici, nom, cible=""):
+    """(le profil rangé, pourquoi il ne l'est pas) de ce fichier, lu dans un programme à la mémoire bornée."""
+    argv = [sys.executable, LANCEUR, "lab", "profil", "importer", ici, "--borne", "--json", f"--etiquette={nom}", *([f"--cible={cible}"] if cible else [])]
+    env = {**os.environ, **({"ATBOARD_CONFIG": reglages.CONFIG} if reglages.CONFIG else {})}
+    try:
+        fait = subprocess.run(argv, capture_output=True, text=True, timeout=PATIENCE, stdin=subprocess.DEVNULL, env=env)
+        dit = json.loads(fait.stdout)
+    except (subprocess.TimeoutExpired, ValueError):
+        commun.dire("Lab, profil importé : illisible, trop long ou trop gros à lire")
+        return None, "ce fichier est trop gros, ou illisible"
+    return (dit["profil"]["id"], "") if fait.returncode == 0 else (None, str(dit.get("message"))[:300])
+
+
 def recevoir(handler, _adresse):
     """Un fichier que le propriétaire importe. Il se lit dans un programme à part, à la mémoire bornée : un gros fichier, ou un fichier fait
     pour nuire, ne prend ni le service de la page ni la machine."""
@@ -57,16 +70,8 @@ def recevoir(handler, _adresse):
                 if not (lu := corps.read(min(1 << 20, corps.reste))):
                     return handler.send(400, {"erreur": "fichier coupé en route"})
                 f.write(lu)
-        nom = urllib.parse.unquote(handler.headers.get("X-atboard-Nom") or "")[:200]
-        argv = [sys.executable, LANCEUR, "lab", "profil", "importer", ici, "--borne", "--json", f"--etiquette={nom}", *([f"--cible={c}"] if (c := _question(handler, "cible")) else [])]
-        env = {**os.environ, **({"ATBOARD_CONFIG": reglages.CONFIG} if reglages.CONFIG else {})}
-        try:
-            fait = subprocess.run(argv, capture_output=True, text=True, timeout=PATIENCE, stdin=subprocess.DEVNULL, env=env)
-            dit = json.loads(fait.stdout)
-        except (subprocess.TimeoutExpired, ValueError):
-            commun.dire("Lab, profil importé : illisible, trop long ou trop gros à lire")
-            return handler.send(400, {"erreur": "ce fichier est trop gros, ou illisible"})
-        return handler.send(200, {"profil": dit["profil"]["id"]}) if fait.returncode == 0 else handler.send(400, {"erreur": str(dit.get("message"))[:300]})
+        profil, erreur = lire_a_part(ici, urllib.parse.unquote(handler.headers.get("X-atboard-Nom") or "")[:200], _question(handler, "cible"))
+        return handler.send(400, {"erreur": erreur}) if erreur else handler.send(200, {"profil": profil})
     finally:
         if os.path.exists(ici):
             os.unlink(ici)
