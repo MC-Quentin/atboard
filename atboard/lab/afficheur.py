@@ -56,9 +56,9 @@ def _archive(ou, empreinte, _signature):
 def _ouverte():
     """L'archive attendue, d'ici ou d'une version publiée ; None : elle n'est pas là, ou ce n'est pas elle."""
     if empreinte := attendue():
-        for ou in (ARCHIVE, gardee()):
+        for place in (lambda: ARCHIVE, gardee):  # l'état ne se cherche que s'il le faut, et peut ne pas se lire
             with contextlib.suppress(OSError, zipfile.BadZipFile):
-                vue = os.stat(ou)
+                vue = os.stat(ou := place())
                 if archive := _archive(ou, empreinte, (vue.st_mtime_ns, vue.st_size)):
                     return archive
     return None

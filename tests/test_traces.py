@@ -272,6 +272,11 @@ class Prendre(AvecArchive):
         self.assertEqual((len(self.demandes), self.prises), (combien, []))  # pas une demande à chaque regard
         self.assertEqual(self.importer(TRACE)[0], 200)
 
+    def test_un_etat_qui_ne_se_lit_pas_ne_le_fait_pas_tomber(self):
+        with mock.patch.object(afficheur.releves, "dossier", side_effect=PermissionError(13, "interdit")):
+            self.assertFalse(afficheur.present())
+            self.assertEqual(self.servi("")[0], 503)
+
     def test_un_clone_ne_demande_rien(self):
         with mock.patch.object(reglages, "INSTALLE", False):
             self.assertIn("ce clone ne l'a pas", prendre_afficheur.veiller())
@@ -291,7 +296,7 @@ class Archive(unittest.TestCase):
     def test_le_depot_en_porte_l_empreinte(self):
         self.assertRegex(afficheur.attendue(), r"^[0-9a-f]{64}$")
 
-    @unittest.skipUnless(afficheur.present(), "afficheur pas construit ici (atboard/lab/firefox-profiler/construire.sh)")
+    @unittest.skipUnless(os.path.exists(afficheur.ARCHIVE), "afficheur pas construit ici (atboard/lab/firefox-profiler/construire.sh)")
     def test_elle_dit_sa_licence_sa_source_et_ce_qui_a_ete_change(self):
         archive = afficheur._ouverte()
         with open(os.path.join(os.path.dirname(afficheur.ARCHIVE), "atboard.patch"), "rb") as f:
@@ -384,7 +389,7 @@ class Temoin(unittest.TestCase):
         self.proche(fonctions.autour(vue, fonctions.trouver([vue], "voisine"))["total"], 100, "voisine")
         self.assertRaises(RuntimeError, fonctions.trouver, [vue], "racine")
 
-    @unittest.skipUnless(afficheur.present(), "afficheur pas construit ici (atboard/lab/firefox-profiler/construire.sh)")
+    @unittest.skipUnless(os.path.exists(afficheur.ARCHIVE), "afficheur pas construit ici (atboard/lab/firefox-profiler/construire.sh)")
     def test_l_afficheur_lit_la_meme_chose(self):
         importeur = f"{self.tmp.name}/import-node.cjs"
         with zipfile.ZipFile(afficheur.ARCHIVE) as z, open(importeur, "wb") as f:
