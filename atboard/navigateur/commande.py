@@ -13,7 +13,7 @@ import unicodedata
 from atboard.apercu import bornes
 from atboard.jumelage import capacites, gestes, registre, travaux
 from atboard.lab import visee
-from atboard.navigateur import trace
+from atboard.navigateur import profil, trace
 from atboard.socle import commun, reglages
 
 FAIT, ECHEC, USAGE, AUCUNE, PAS_ACCORDE, ABSENTE, OCCUPEE, ARRETEE, CONNEXION, LOGICIEL = range(10)
@@ -217,6 +217,11 @@ def cmd_tracer(a, tache):
     _sortir(a, vu, trace.en_clair(vu))
 
 
+def cmd_profiler(a, tache):
+    vu = profil.prendre(_ouverte(tache), tache, suite(a.gestes), a.nom)
+    _sortir(a, vu, profil.en_clair(vu))
+
+
 def cmd_fermer(a, tache):
     travaux.demander(_ouverte(tache), tache, "fermer", {})
     _sortir(a, {}, ["Fermé."])
@@ -246,6 +251,9 @@ def analyser():
     geste("voir", cmd_voir, "l'image de l'écran, et ce que dit la page").add_argument("--image", default="", help="où copier l'image")
     s = geste("tracer", cmd_tracer, "fait ces gestes pendant une session du Lab et une trace du navigateur, et dit ce qu'ils ont coûté", epilog=AIDE_GESTES)
     s.add_argument("--cible", default="app", help="la page déclarée au Lab")
+    s.add_argument("gestes", nargs=argparse.REMAINDER, metavar="geste…")
+    s = geste("profiler", cmd_profiler, "fait ces gestes pendant que Chrome enregistre tout : chaque fonction, son appelant, son fil, quand ; à ouvrir dans la page (docs/profileur.md)", epilog=AIDE_GESTES)
+    s.add_argument("--nom", default="", help="comment le retrouver")
     s.add_argument("gestes", nargs=argparse.REMAINDER, metavar="geste…")
     geste("fermer", cmd_fermer, "ferme le navigateur")
     return p

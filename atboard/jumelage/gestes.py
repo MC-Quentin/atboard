@@ -128,6 +128,8 @@ def _agir(dit, _adresses):
 def _tracer(dit, _adresses):
     if dit.get("etape") not in ("commencer", "finir"):
         raise ValueError("tracer : commencer ou finir")
+    if dit["etape"] == "commencer" and dit.get("complet") is True:  # tout ce que le navigateur sait enregistrer de lui-même ; aucune session du Lab
+        return {"etape": "commencer", "complet": True, "lab": None}
     return {"etape": dit["etape"], "lab": temoin_refait("lab", dit["lab"]) if dit["etape"] == "commencer" and dit.get("lab") else None}
 
 

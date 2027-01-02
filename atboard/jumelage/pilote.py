@@ -19,7 +19,12 @@ CHARGER, DUREE_GESTE = 30, 50  # secondes : une page ; une suite de gestes, sous
 TEXTE_LU, A_TOUCHER = 4000, 60
 IMAGE_MAX, TRACE_MAX, TRACER = 2 << 20, 24 << 20, 60  # octets, octets, secondes
 LOGICIEL = re.compile(r"swiftshader|llvmpipe|softpipe|lavapipe|basic render|microsoft basic|software|\bwarp\b", re.I)
+TAMPON = 1_200_000  # Ko : ce que l'onglet Performances demande à Chrome. Plein, la fin manque, et il le dit
 TRACES = ("devtools.timeline", "disabled-by-default-devtools.timeline", "v8.execute", "blink.user_timing", "disabled-by-default-v8.cpu_profiler")
+# Un profil entier : ce que demande l'onglet Performances, et les tâches de tous les processus (`toplevel`). V8 prend lui-même une pile toutes les 100 µs, sur
+# chaque fil qui a du JavaScript ; cela ne se règle pas d'ici. Ni `netlog`, qui écrirait les cookies, ni le texte des scripts.
+COMPLET = (*TRACES, "toplevel", "v8", "v8.wasm", "cppgc", "disabled-by-default-v8.gc", "loading", "navigation", "rail", "blink.console", "disabled-by-default-v8.cpu_profiler.hires",
+           "disabled-by-default-devtools.timeline.frame", "disabled-by-default-devtools.timeline.stack", "disabled-by-default-devtools.v8-source-rundown")  # fmt: skip
 
 
 class Empeche(RuntimeError):
@@ -367,13 +372,18 @@ class Navigateur:
     # ── Tracer ─────────────────────────────────────────────────────────────────────────────────
 
     def tracer(self, demande):
-        return self._commencer(demande["lab"]) if demande["etape"] == "commencer" else self._finir()
+        if demande["etape"] == "finir":
+            return self._finir()
+        return self._enregistrer(COMPLET, TAMPON) if demande.get("complet") else self._commencer(demande["lab"])
 
-    def _commencer(self, lab):
+    def _materiel(self):
         self._prouver()
         if self.carte["logiciel"]:
             raise Empeche("logiciel", f"le rendu se fait sans carte graphique ({self.carte['moteur'] or 'moteur inconnu'}) : une mesure n'y vaudrait rien")
         self.tuyau.appeler("Page.bringToFront", session=self._ici())
+
+    def _commencer(self, lab):
+        self._materiel()
         self._temoin(lab, origine_de(self.pages[self._ici()]["adresse"]) or self.adresses[0])
         self._arriver(lambda ici: self.tuyau.appeler("Page.reload", session=ici))
         vue = {}
@@ -385,10 +395,15 @@ class Navigateur:
 
         if lab and not self._attendre(partie, 20, ""):
             raise Empeche("lab", "la session du Lab n'a pas commencé : l'app charge-t-elle la sonde (docs/lab.md) ?")
+        return self._enregistrer(TRACES, prouvee=True)
+
+    def _enregistrer(self, categories, tampon=0, prouvee=False):
+        if not prouvee:
+            self._materiel()
         self.trace = None
         self.trace_prete.clear()
         self.tuyau.appeler("Tracing.start", {"transferMode": "ReturnAsStream", "streamCompression": "gzip",
-                                             "traceConfig": {"recordMode": "recordUntilFull", "includedCategories": list(TRACES), "excludedCategories": ["*"]}})  # fmt: skip
+                                             "traceConfig": {"recordMode": "recordUntilFull", "includedCategories": list(categories), "excludedCategories": ["*"], **({"traceBufferSizeInKb": tampon} if tampon else {})}})  # fmt: skip
         vue = self._jouer("horloge")
         if not vue.get("visible"):
             self._jeter()
@@ -405,7 +420,7 @@ class Navigateur:
     def _finir(self):
         vue = self._jouer("horloge")
         self.tuyau.appeler("Tracing.end")
-        self._attendre(self.trace_prete.is_set, 30, "la trace ne vient pas")
+        self._attendre(self.trace_prete.is_set, 60, "la trace ne vient pas")
         flux, lots, poids = self.trace["stream"], [], 0
         while True:
             dit = self.tuyau.appeler("IO.read", {"handle": flux, "size": 1 << 20}, delai=30)
@@ -415,7 +430,7 @@ class Navigateur:
                 break
         self.tuyau.appeler("IO.close", {"handle": flux})
         if poids > TRACE_MAX:
-            raise Empeche("trace", f"trace de plus de {TRACE_MAX >> 20} Mo : fais moins de gestes, ou plus courts")
+            raise Empeche("trace", f"trace de plus de {TRACE_MAX >> 20} Mo compressée, rien n'en est gardé : fais moins de gestes, ou plus courts")
         return {"horloge": vue, "perdue": self.trace.get("dataLossOccurred") is True}, b"".join(lots)
 
 

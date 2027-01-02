@@ -23,14 +23,14 @@
     POST /__versions/lab/ouvrir     {"id"} : ce navigateur regarde la version de cette demande (sans `id`, de la première) ; 202 tant qu'elle se prépare
     POST /__versions/lab/reference  {"releve", "retirer"}
     POST /__versions/lab/effacer    {"releve"}
-  Les profils ont les leurs : lab/routes_profil.py ; les sessions en direct aussi : lab/routes_session.py.
+  Les profils ont les leurs : lab/routes_profil.py ; les sessions en direct aussi : lab/routes_session.py ; les traces entières : lab/routes_trace.py.
 """
 
 import json
 import os
 import urllib.parse
 
-from atboard.lab import accord, cibles, comparer, metriques, missions, profils, programme, recevoir, recevoir_profil, releves, routes_profil, routes_session, sessions, visee
+from atboard.lab import accord, cibles, comparer, metriques, missions, profils, programme, recevoir, recevoir_profil, releves, routes_profil, routes_session, routes_trace, sessions, traces, visee
 from atboard.lab.metriques import PAGE
 from atboard.socle import modules, reglages
 
@@ -52,6 +52,7 @@ def brancher(lancer, choisir=None, preparer=None):
         modules.route(methode, APP, app, origine="app")
         modules.route(methode, ICI, ici)
     modules.route("POST", routes_profil.ENVOI, routes_profil.recevoir)
+    modules.route("POST", routes_trace.ENVOI, routes_trace.recevoir)
 
 
 # ── Depuis l'app ───────────────────────────────────────────────────────────────────────────────
@@ -65,6 +66,8 @@ def app_lire(handler, adresse):
             with open(f"{ICI_MEME}/{quoi}", encoding="utf-8") as f:
                 texte = f.read()
         return handler.send(200, texte, "text/javascript; charset=utf-8")
+    if quoi.startswith("temoin/") and handler.proprietaire:  # à l'adresse de l'app aussi : un navigateur piloté ne va nulle part ailleurs
+        return routes_trace.lire(handler, quoi)
     if quoi == "mission":
         dit = urllib.parse.parse_qs(handler.path.partition("?")[2])
         page, neuve = (dit.get("page") or ["/"])[0][:400], "suite" in dit
@@ -156,7 +159,7 @@ def etat():
     return {
         "cibles": [{"nom": c.nom, "titre": c.titre, "genre": c.genre, "scenarios": list(cibles.scenarios(c.genre)), "ouvrir": missions.adresse(c) if c.genre == PAGE else ""} for c in connues.values()],
         "scenarios": {s.nom: {"titre": s.titre, "consigne": s.consigne, "protocole": cibles.protocole(s)} for s in connus.values()},
-        "releves": [resume(r) for r in releves.liste(combien=MONTRES)], "references": releves.references(), "profils": profils.liste(), "sessions": sessions.liste(), **suivi(),
+        "releves": [resume(r) for r in releves.liste(combien=MONTRES)], "references": releves.references(), "profils": profils.liste(), "sessions": sessions.liste(), **routes_trace.etat(), **suivi(),
     }  # fmt: skip
 
 
@@ -195,6 +198,8 @@ def lire(handler, adresse):
         return routes_session.lire(handler, quoi)
     if quoi.startswith("profil"):
         return routes_profil.lire(handler, quoi)
+    if quoi.startswith(("trace/", "afficheur/", "temoin/")):
+        return routes_trace.lire(handler, quoi)
     if quoi in ("etat", "suivi"):
         return handler.send(200, {**(etat() if quoi == "etat" else suivi()), **demandes(handler)})
     genre, *noms = quoi.split("/")
@@ -262,6 +267,9 @@ def ecrire(handler, adresse):
             return routes_session.effacer(handler, mot("session"))
         if quoi == "profil-effacer":
             profils.effacer(profils.trouver(mot("profil"))["id"])
+            return handler.send(200, {"etat": "efface"})
+        if quoi == "trace-effacer":
+            traces.effacer(traces.trouver(mot("trace"))["id"])
             return handler.send(200, {"etat": "efface"})
         if quoi == "arreter":
             faits = [missions.arreter(mot("id"))] if mot("id") else [missions.arreter(), programme.arreter()]

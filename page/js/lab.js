@@ -11,6 +11,7 @@ import { enchainer, enFile, fileHtml, fini, installer, poserFile, pret, retirer,
 import { GESTES_PROFIL, changer, chercher, importer, ouvrirProfil, profilsHtml } from './labprofil.js';
 import { GESTES_SESSION, deplier, enCoursHtml, glisser, lancerHtml, ouvrirSession, sessionsHtml, utiliser } from './labsession.js';
 import { comparaisonHtml, quand, releveHtml } from './labreleve.js';
+import { effacerTrace, importerTrace, tracesHtml } from './labtrace.js';
 import { seul } from './machine.js';
 import { attendre, refaire } from './parametres.js';
 import { aller, remplacer } from './parcours.js';
@@ -68,7 +69,7 @@ function dessiner() {
   if (!corps) return;
   const vives = actives(), rates = [E.mission, E.machine].filter((m) => m && m.erreur && !vives.includes(m) && cleDe(m) === suivie);
   const file = E.cibles.some((c) => c.genre === 'page') ? fileHtml(vives.includes(E.mission) ? E.mission.id : '') : '', devant = enFile().some((d) => d.vise);
-  const h = `${devant ? file : ''}${vives.map(enCours).join('')}${rates.map((m) => `<p class="prudence"><b>Pas de ${m.session ? 'session' : m.profil ? 'profil' : 'relevé'}</b> : ${esc(m.erreur)}.</p>`).join('')}${vives.length ? '' : `${lancerHtml(E.cibles.filter((c) => c.genre === 'page'))}${choixHtml()}`}${devant ? '' : file}${sessionsHtml(E.sessions || [])}
+  const h = `${devant ? file : ''}${vives.map(enCours).join('')}${rates.map((m) => `<p class="prudence"><b>Pas de ${m.session ? 'session' : m.profil ? 'profil' : 'relevé'}</b> : ${esc(m.erreur)}.</p>`).join('')}${vives.length ? '' : `${lancerHtml(E.cibles.filter((c) => c.genre === 'page'))}${choixHtml()}`}${devant ? '' : file}${tracesHtml(E)}${sessionsHtml(E.sessions || [])}
     <section class="bloc"><h4>Relevés</h4>${E.releves.length ? `<ul class="passees">${E.releves.map(passeeHtml).join('')}</ul>` : '<p class="note">Aucun pour l\'instant.</p>'}</section>${profilsHtml(E.profils || [], titreProfil)}`;
   if (h !== dessiner.html) refaire(corps, dessiner.html = h);
 }
@@ -115,6 +116,7 @@ async function montrerAccueil() {
   if (await charger()) { dessiner(); suivre(); }
 }
 
+const relireAccueil = () => charger().then((lu) => { if (lu && ouverte('#lab-accueil')) dessiner(); });
 const profil = (id, comment) => ouvrirProfil(id, titreProfil, comment);
 
 async function mesurer(btn, quoi = 'mesurer') {
@@ -202,7 +204,7 @@ function tuile() {
 
 // ── Dans la page ──────────────────────────────────────────────────────────────
 
-const GESTES = { viser, retirer, pret, fini, ...GESTES_PROFIL, ...GESTES_SESSION, utiliser: servir, effacerSession: (b) => GESTES_SESSION.effacerSession(b, accueil), effacerProfil: (b) => GESTES_PROFIL.effacerProfil(b, accueil), accueil: () => accueil(), mesurer: (b) => mesurer(b), profiler: (b) => mesurer(b, 'profiler'), profil: (b) => profil(b.dataset.id), arreter, reference, effacer, ouvrir: (b) => ouvrir(b.dataset.id), point: montrerPoint };
+const GESTES = { viser, retirer, pret, fini, ...GESTES_PROFIL, ...GESTES_SESSION, utiliser: servir, effacerSession: (b) => GESTES_SESSION.effacerSession(b, accueil), effacerTrace: (b) => effacerTrace(b, relireAccueil), effacerProfil: (b) => GESTES_PROFIL.effacerProfil(b, accueil), accueil: () => accueil(), mesurer: (b) => mesurer(b), profiler: (b) => mesurer(b, 'profiler'), profil: (b) => profil(b.dataset.id), arreter, reference, effacer, ouvrir: (b) => ouvrir(b.dataset.id), point: montrerPoint };
 document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-lab]');
   if (b) GESTES[b.dataset.lab](b);
@@ -213,6 +215,7 @@ document.addEventListener('change', (e) => {
   if (e.target.id === 'lab-scenario') { scenario = e.target.value; dessiner(); }
   if (e.target.id === 'lab-avec') comparer();
   if (e.target.id === 'lab-fichier') importer(e.target).then((id) => { if (id) charger().then(() => profil(id)); });
+  if (e.target.id === 'lab-trace') importerTrace(e.target).then((faite) => faite && relireAccueil());
   changer(e.target);
 });
 document.addEventListener('input', (e) => { chercher(e.target); glisser(e.target); });

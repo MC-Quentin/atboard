@@ -195,6 +195,23 @@ class Pilote(AvecFaux):
         fin, octets = nav.tracer({"etape": "finir"})
         self.assertEqual((debut["horloge"]["depart"], fin["perdue"], octets[:2]), (1_000_000, False, b"\x1f\x8b"))
 
+    def test_un_profil_entier_sans_session_ni_rechargement(self):
+        nav = self.lancer()
+        self.ouvrir(nav)
+        demande = gestes.geste_refait("tracer", {"etape": "commencer", "complet": True, "lab": {"nom": "x", "valeur": "y"}, "categories": ["netlog"]}, ())
+        self.assertEqual(demande, {"etape": "commencer", "complet": True, "lab": None})  # rien d'autre ne se choisit de loin
+        debut, _ = nav.tracer(demande)
+        reglage = self.recu("Tracing.start")[0][1]["traceConfig"]
+        self.assertEqual((reglage["recordMode"], reglage["traceBufferSizeInKb"], reglage["excludedCategories"]), ("recordUntilFull", pilote.TAMPON, ["*"]))
+        self.assertTrue({"toplevel", "disabled-by-default-v8.cpu_profiler", "disabled-by-default-v8.gc", "loading"} <= set(reglage["includedCategories"]))
+        self.assertFalse([x for x in reglage["includedCategories"] if "netlog" in x or "sources" in x])  # ni cookies, ni texte des scripts
+        self.assertEqual((self.recu("Page.reload"), debut["carte"]["logiciel"]), ([], False))
+        self.assertEqual(nav.tracer({"etape": "finir"})[0]["perdue"], False)
+        self.environ(FAUX_MOTEUR="llvmpipe (LLVM 15)")
+        autre = self.lancer()
+        self.ouvrir(autre)
+        self.assertRaises(pilote.Empeche, autre.tracer, demande)
+
     def test_un_navigateur_qui_meurt_en_s_ouvrant(self):
         self.environ(FAUX_MORT="1")
         self.assertRaises(tuyau.Coupe, self.lancer)
