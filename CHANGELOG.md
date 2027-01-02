@@ -5,15 +5,21 @@ l'étiquette `vX.Y.Z` que pose la publication d'une version ; le fichier `VERSIO
 
 ## À venir
 
-**Avant de mettre à jour.** Il n'y a rien à changer. Quatre choses à savoir :
+## 0.10.0 — 2027-01-02
 
-- **La fenêtre du Lab change** : elle n'enregistre plus de session et ne montre plus les anciens profils. Ceux que tu as restent sur la machine, et se relisent au
-  terminal : `atboard lab session`, `atboard lab profil`.
-- **Le navigateur des agents est refusé par défaut.** Une machine déjà jumelée ne gagne rien : il y faut une nouvelle ligne à coller, ton accord là-bas, puis « Accorder » dans
-  la page.
+**Avant de mettre à jour.** Il n'y a rien à changer. Six choses à savoir :
+
+- **Rien de neuf ici n'a tourné dans un vrai Chrome**, ni sur un vrai Mac ou un vrai PC : ni l'enregistrement d'un profil, ni l'afficheur et la comparaison à l'écran, ni le
+  navigateur des agents. Les tests parlent à un faux navigateur. Un essai de cinq minutes est écrit dans [docs/navigateur.md](docs/navigateur.md).
+- **Des choses disparaissent de la fenêtre du Lab** : les sessions, leur ligne de temps et leurs causes, le classement et le graphe en flammes. Ce que tu as enregistré reste
+  sur la machine, et se relit au terminal : `atboard lab session`, `atboard lab profil`.
+- **Le navigateur des agents est éteint par défaut.** Une machine déjà jumelée ne gagne rien : il y faut une nouvelle ligne à coller, ton accord là-bas, puis « Accorder »
+  dans la page.
+- **L'afficheur des profils se prend seul**, une fois le Lab allumé : 1,8 Mo, joints à cette version sur GitHub, et posés seulement si leur empreinte est la bonne. S'ils
+  manquent, tout le reste marche et le Lab dit quoi faire.
 - **Une adresse de plus s'ouvre aux machines jumelées**, jumelage allumé : celle où elles rendent une image ou une trace. Elle exige leur jeton.
-- **Rien n'en a été essayé sur un vrai Mac ni un vrai PC** : les tests parlent à un faux navigateur. Un essai de cinq minutes est écrit dans
-  [docs/navigateur.md](docs/navigateur.md).
+- **Revenir à la 0.9.0 ne perd rien.** Sa fenêtre montre de nouveau les sessions et les anciens profils, pas les profils entiers, qui restent sur la machine. Les machines restent
+  jumelées, mais aucun agent n'y ouvre plus de navigateur. L'accord donné reste noté : il vaudra de nouveau à ton retour ; « Reprendre », avant de partir, l'enlève.
 
 **Le Lab devient un profileur, à l'essai**
 
@@ -23,7 +29,7 @@ l'étiquette `vX.Y.Z` que pose la publication d'une version ; le fichier `VERSIO
 - **Un agent l'enregistre et le lit aussi** : `atboard navigateur profiler`, puis `atboard lab trace fonctions`, `appels` et `nommes`, sur l'intervalle et le fil voulus.
 - **Ce que l'app nomme par `atboardLab` paraît dans le profil**, workers compris. Rien à changer dans son code.
 - **« Mesure rapide »** garde la question « cette version est-elle plus lente que main ? », sur tout appareil. La sonde ne pèse plus que 9 Ko tant que rien ne se mesure.
-- **Retirés** : les sessions, leur ligne de temps et leurs causes, le graphe en flammes et le classement dans la page, `atboard navigateur tracer`.
+- **Retirés** : les sessions, leur ligne de temps et leurs causes, le graphe en flammes et le classement dans la page.
 - **Une page témoin**, dont les réponses sont connues, dit de combien le profil se trompe : `atboard lab trace temoin`.
 - **Tu choisis la version à enregistrer** : main, ou celle d'une tâche. Chaque profil dit son commit, sa machine, son navigateur, sa durée et ses gestes.
 - **Deux profils se comparent** : `atboard lab trace comparer`, fonction par fonction, et seulement ce qui sort du bruit ; dans la page, un lien. Un agent mesure main puis
