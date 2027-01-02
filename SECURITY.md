@@ -39,7 +39,11 @@ Seule la dernière version publiée reçoit des corrections.
   adresse avec ses paramètres ou de quoi reconnaître quelqu'un ; rendre un relevé sans le jeton de sa mesure, ou deux fois ; faire entrer dans une session ce qui se
   tape ou s'affiche, ou l'ouvrir sans l'accord du propriétaire ; lire un relevé ou une session sans être le propriétaire.
 - Par le jumelage, s'il est allumé : entrer sans la confirmation du propriétaire ; se servir d'un code expiré ou déjà utilisé, ou d'un jeton retiré ; lire
-  avec un jeton autre chose que l'état de sa machine ; **faire exécuter quoi que ce soit** au compagnon. Éteint : atteindre l'une de ses adresses.
+  avec un jeton autre chose que l'état de sa machine et le travail qui lui est donné ; **faire exécuter au compagnon autre chose que les gestes écrits dans son
+  fichier**, ou ces gestes sans les deux accords. Éteint : atteindre l'une de ses adresses.
+- Par le navigateur des agents : le faire aller hors des adresses acceptées sur la machine, sauf ce que dit [docs/navigateur.md](docs/navigateur.md), « Ce qui n'est pas
+  tenu » ; y ouvrir la page d'Atboard ; lire ou toucher au profil personnel de la machine ; retrouver un texte saisi dans un journal ; en voir une image
+  sans être le propriétaire ; le rouvrir après « Arrêter ».
 
 ## Ce qui n'en est pas une
 
@@ -63,6 +67,8 @@ Ces points sont voulus, et dits dans la documentation. Ils restent des limites �
 - **Le compagnon d'une machine jumelée vient d'Atboard** : qui tient le serveur peut changer le fichier que tu télécharges en jumelant. Il ne peut
   pas changer celui qui tourne déjà. Jumelage allumé, son programme se lit et un code s'essaie sans session, depuis les réseaux autorisés
   ([docs/jumelage.md](docs/jumelage.md)).
+- **Dans le navigateur des agents, l'app voit la session que le propriétaire y a ouverte** : un agent y agit donc avec ses droits dans l'app, jamais dans la
+  page d'Atboard.
 - **Ce que fait un agent** dans son worktree (ce qu'il lit, écrit, pousse sur GitHub) relève de son programme, des autorisations que ce
   programme lui laisse et du compte connecté par `gh`, pas d'Atboard. Un agent que tu déclares a celles que tu écris dans ses arguments.
 

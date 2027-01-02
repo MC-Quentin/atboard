@@ -359,6 +359,7 @@ connecteur = "claude"
 # Facultatif (docs/jumelage.md) : relier tes ordinateurs (Mac, PC, Linux) à cette page. Éteint, aucune adresse n'en est servie. S'allume aussi
 # dans la page (Réglages, « Machines »).
 #actif = false
+#adresses = []                # ce qu'un agent peut ouvrir dans le navigateur d'une machine jumelée, en plus de l'app servie par Atboard
 
 [seuils]
 # Ce que dépense UNE tâche, sous-agents compris, en dollars entiers d'équivalent API (ce que ses jetons coûteraient par l'API, pas une facture).

@@ -18,6 +18,7 @@ from atboard.chantiers import registre as chantiers
 from atboard.chantiers import transmettre
 from atboard.contexte import archives, constats, fiche, passation
 from atboard.discord import annonces, niveaux
+from atboard.jumelage import registre as jumelees
 from atboard.memoire import epingles
 from atboard.moteurs import ecriture, lecture, tour
 from atboard.pr import github, validation
@@ -289,6 +290,12 @@ def _lab():
     return quand + f"{commande()} lab cibles dit ce qui se mesure, {commande()} lab mesurer <cible> le mesure, avant et après. "
 
 
+def _navigateur():
+    """Le navigateur d'une machine jumelée, si le propriétaire l'a accordé à l'une d'elles."""
+    accorde = any("navigateur" in m["capacites"] for m in jumelees.machines(jumelees.JUMELEE).values())
+    return f"Pour voir l'app dans un vrai navigateur, avec sa carte graphique, et t'en servir : {commande()} navigateur -h. " if accorde else ""
+
+
 def accueil(name, account=reglages.COMPTE_DEFAUT, titre=""):
     """Ce que l'outil ajoute à la consigne d'une tâche neuve : ses règles à lui (répondre, un commit ou une PR, selon le travail),
     rien du projet, dont il ne suppose ni les règles ni les commandes. Son nom est donné (`titre`), ou à donner une fois. Son
@@ -299,7 +306,7 @@ def accueil(name, account=reglages.COMPTE_DEFAUT, titre=""):
     decrire = '"<une phrase>"' if titre else '"<titre précis, qui ne changera plus>" "<une phrase>"'
     return (
         f"(Tâche « {name} », lancée par `{reglages.NOM} tache`. Tu travailles dans ton worktree, sur la branche tache/{name} du projet, "
-        f"jamais sur {reglages.BRANCHE}. {_niveaux()} {'' if reglages.CONSIGNES else ESSAIS + ' '}{_lab()}{_noter()}Le propriétaire fusionne, jamais toi.{nom} {regles}Les règles que le projet se donne "
+        f"jamais sur {reglages.BRANCHE}. {_niveaux()} {'' if reglages.CONSIGNES else ESSAIS + ' '}{_lab()}{_navigateur()}{_noter()}Le propriétaire fusionne, jamais toi.{nom} {regles}Les règles que le projet se donne "
         f"passent avant celles-ci. Pour commencer, dis ce que tu fais : {commande()} decrire {decrire}.)"
     )
 
@@ -321,7 +328,7 @@ def contexte(name, branch, pr, path, titre="", rejointe=None, account=""):
     if numero and ajustes.valeur("pr.validation"):
         suite = f"{BROUILLON} {suite}"
     lire = tour.regles() if account and not comptes.est_claude(account) else ""
-    return (f"Tu reprends la tâche « {name} » ({where}), dans son worktree {path}. {lire}Commence par voir où elle en est : {look}. {_lab()}{_noter()}"
+    return (f"Tu reprends la tâche « {name} » ({where}), dans son worktree {path}. {lire}Commence par voir où elle en est : {look}. {_lab()}{_navigateur()}{_noter()}"
             f"{suite} ; le propriétaire fusionne, et les règles que le projet se donne passent avant celles-ci.")  # fmt: skip
 
 

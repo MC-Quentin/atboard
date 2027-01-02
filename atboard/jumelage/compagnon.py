@@ -1,19 +1,25 @@
 #!/usr/bin/env python3
 """Le compagnon : ce programme jumelle CETTE machine avec un Atboard, et la tient jumelée tant qu'il tourne.
 
-    python3 compagnon.py jumeler <adresse> <code>   la jumelle : il montre ce qu'il va dire d'elle, et demande
-    python3 compagnon.py                            reprend, après un redémarrage ou un arrêt
-    python3 compagnon.py infos                      montre ce qu'il dirait d'elle, sans rien envoyer
-    python3 compagnon.py quitter                    la retire d'Atboard et oublie tout
+    python3 compagnon.py jumeler <adresse> <code> [<adresse de l'app>…]
+                                          la jumelle : il montre ce qu'il va dire d'elle, et demande
+    python3 compagnon.py                  reprend, après un redémarrage ou un arrêt
+    python3 compagnon.py infos            montre ce qu'il dirait d'elle, sans rien envoyer
+    python3 compagnon.py navigateur <adresse de l'app>…
+                                          laisse un agent ouvrir ici un navigateur à part, sur ces adresses seulement ;
+                                          « navigateur non » le reprend
+    python3 compagnon.py connexion        ouvre ce navigateur à part, pour t'y connecter toi-même : aucun agent ne le voit
+    python3 compagnon.py effacer          efface le profil de ce navigateur
+    python3 compagnon.py quitter          la retire d'Atboard et oublie tout
 
-Ctrl+C, ou fermer sa fenêtre, arrête tout. Il se lit en entier : c'est un seul fichier, sans rien à installer que Python 3.9.
+Ctrl+C, ou fermer sa fenêtre, arrête tout, navigateur compris. Il se lit en entier : c'est un seul fichier, sans rien à installer que Python 3.9.
 
-Ce qu'il ne fait pas : ouvrir un port, demander des droits, se lancer seul, se mettre à jour, exécuter ce qu'on lui enverrait. Il appelle l'adresse
-que tu lui as donnée, en https, et elle seule. Ce qu'il sait faire pour un agent est dans CAPACITES, ici, et vide : un serveur, même détourné, ne
-peut pas en ajouter.
+Ce qu'il ne fait pas : ouvrir un port, demander des droits, se lancer seul, se mettre à jour, exécuter une commande ou un script qu'on lui enverrait,
+toucher à ton navigateur à toi. Il appelle l'adresse que tu lui as donnée, en https, et elle seule. Ce qu'il sait faire pour un agent est dans
+CAPACITES et GESTES, ici, et n'est permis que si tu l'acceptes ici aussi : un serveur, même détourné, ne peut rien y ajouter.
 
-Il garde dans `~/.atboard` : `compagnon.json` (l'adresse et le jeton de cette machine : qui le lit peut se faire passer pour elle, rien de plus) et
-`journal.txt`, ce qui s'est passé ici."""
+Il garde dans `~/.atboard` : `compagnon.json` (l'adresse, le jeton de cette machine et les adresses que tu as acceptées : qui le lit peut se faire
+passer pour elle, rien de plus), `journal.txt`, ce qui s'est passé ici, et `navigateur`, le profil du navigateur à part."""
 
 import contextlib
 import ctypes
@@ -37,10 +43,15 @@ import unicodedata
 import urllib.error
 import urllib.request
 
+from atboard.jumelage.gestes import adresses_refaites
+from atboard.jumelage.poste import Poste, profil_de, verrou_de
+from atboard.jumelage.tuyau import preparer_profil
+
 DOSSIER = os.environ.get("ATBOARD_COMPAGNON") or os.path.join(os.path.expanduser("~"), ".atboard")
 GARDE, JOURNAL = os.path.join(DOSSIER, "compagnon.json"), os.path.join(DOSSIER, "journal.txt")
 ADRESSE = re.compile(r"https://[A-Za-z0-9.-]+(:\d{1,5})?|http://127\.0\.0\.1:\d{1,5}")  # en clair : cette machine elle-même, et c'est tout
-CAPACITES = ()  # ce que CETTE version sait faire pour un agent : rien
+CAPACITES = ("navigateur",)  # ce que CETTE version sait faire pour un agent, si tu l'acceptes
+PILOTES = ("Chrome", "Edge", "Chromium")  # ceux qui se pilotent par un tuyau, sans ouvrir de port
 REPONSE = 45  # secondes ; le service garde la question 25 s au plus
 REPRISE = 60  # secondes, au plus, entre deux essais quand il ne répond pas
 OCTETS = 64 << 10
@@ -100,8 +111,15 @@ class MacOS:
         vues = json.loads(_sortie("/usr/sbin/system_profiler", "SPDisplaysDataType", "-json"))["SPDisplaysDataType"]
         return ", ".join(v.get("sppci_model") or v["_name"] for v in vues)
 
+    def _dossiers(self, nom):
+        app = self.APPLIS[nom]
+        return [f"{d}/{app}.app" for d in ("/Applications", os.path.expanduser("~/Applications")) if os.path.isdir(f"{d}/{app}.app")]
+
     def navigateurs(self):
-        return [nom for nom, app in self.APPLIS.items() if any(os.path.isdir(f"{d}/{app}.app") for d in ("/Applications", os.path.expanduser("~/Applications")))]
+        return [nom for nom in self.APPLIS if self._dossiers(nom)]
+
+    def programme(self, nom):
+        return next((f"{d}/Contents/MacOS/{self.APPLIS[nom]}" for d in self._dossiers(nom)), None)
 
 
 class Windows:
@@ -133,14 +151,14 @@ class Windows:
                 vues.append(_registre(rf"{self.CARTES}\{n:04d}", "DriverDesc"))
         return ", ".join(dict.fromkeys(vues))
 
-    def navigateurs(self):
-        def present(programme):
-            for racine in ("HKEY_LOCAL_MACHINE", "HKEY_CURRENT_USER"):
-                with contextlib.suppress(OSError):
-                    return bool(_registre(rf"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\{programme}", "", racine))
-            return False
+    def programme(self, nom):
+        for racine in ("HKEY_LOCAL_MACHINE", "HKEY_CURRENT_USER") if nom in self.PROGRAMMES else ():
+            with contextlib.suppress(OSError):
+                return _registre(rf"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\{self.PROGRAMMES[nom]}", "", racine).strip('"') or None
+        return None
 
-        return [nom for nom, programme in self.PROGRAMMES.items() if present(programme)]
+    def navigateurs(self):
+        return [nom for nom in self.PROGRAMMES if self.programme(nom)]
 
 
 class Linux:
@@ -164,13 +182,25 @@ class Linux:
             return "présente, modèle inconnu" if glob.glob("/dev/dri/renderD*") else ""
         return ", ".join(re.findall(r"(?:VGA compatible|3D|Display) controller: (.+)", _sortie("lspci")))
 
+    def programme(self, nom):
+        return next(filter(None, map(shutil.which, self.PROGRAMMES[nom])), None)
+
     def navigateurs(self):
-        return [nom for nom, noms in self.PROGRAMMES.items() if any(map(shutil.which, noms))]
+        return [nom for nom in self.PROGRAMMES if self.programme(nom)]
+
+
+def _systeme():
+    return {"Darwin": MacOS, "Windows": Windows}.get(platform.system(), Linux)()
+
+
+def programme():
+    """Le navigateur que les agents piloteraient, déjà installé ; `ATBOARD_NAVIGATEUR` : un autre, rangé ailleurs."""
+    return os.environ.get("ATBOARD_NAVIGATEUR") or next(filter(None, map(_systeme().programme, PILOTES)), None)
 
 
 def infos():
     """Ce qui ne se lit pas est laissé vide : une machine inattendue se jumelle quand même."""
-    ici = {"Darwin": MacOS, "Windows": Windows}.get(platform.system(), Linux)()
+    ici = _systeme()
     dit = {"nom": platform.node().split(".")[0], "famille": ici.famille, "coeurs": os.cpu_count()}
     for cle, vide in (("systeme", platform.system()), ("processeur", platform.machine()), ("memoire", None), ("carte", ""), ("navigateurs", [])):
         try:
@@ -204,8 +234,27 @@ def _ouvreur():
 
 def appeler(adresse, geste, demande, jeton="", delai=REPONSE):
     """La réponse du service. Refus : il a dit non. OSError : il n'a pas répondu, ou ce n'est pas lui."""
-    entetes = {"Content-Type": "application/json", "User-Agent": "atboard-compagnon", **({"Authorization": f"Bearer {jeton}"} if jeton else {})}
-    requete = urllib.request.Request(f"{adresse}/__machine/{geste}", json.dumps(demande).encode(), entetes, method="POST")
+    return _envoyer(f"{adresse}/__machine/{geste}", json.dumps(demande).encode(), "application/json", jeton, delai)
+
+
+def rendre(adresse, jeton, travail, dit, octets):
+    """Ce qu'un travail a donné : une ligne de JSON, puis l'image ou la trace. Perdu en route, il n'est pas refait : l'agent redemandera."""
+    corps = json.dumps({"id": travail, **dit}).encode() + b"\n" + octets
+    for attente in (1, 3, 0):
+        try:
+            return _envoyer(f"{adresse}/__versions/joindre/~machine", corps, "application/octet-stream", jeton, 60)
+        except Refus:
+            return None
+        except OSError as exc:
+            if not attente:
+                noter(f"travail pas rendu : {_pourquoi(exc)}")
+            time.sleep(attente)
+    return None
+
+
+def _envoyer(ou, corps, sorte, jeton, delai):
+    entetes = {"Content-Type": sorte, "User-Agent": "atboard-compagnon", **({"Authorization": f"Bearer {jeton}"} if jeton else {})}
+    requete = urllib.request.Request(ou, corps, entetes, method="POST")
     try:
         with _ouvreur().open(requete, timeout=delai) as reponse:
             return _lu(reponse)
@@ -299,7 +348,23 @@ def _duree(secondes):
     return "jusqu'à ce que tu la retires" if secondes is None else f"pour {secondes // 86400} jours" if secondes > 86400 else f"pour {max(1, secondes // 3600)} h"
 
 
-def jumeler(adresse, code):
+def _oui(question):
+    try:
+        return input(f"{question} [o/N] ").strip().lower() in ("o", "oui", "y", "yes")
+    except EOFError:
+        return False
+
+
+def _accepter(adresses):
+    """Les adresses que tu acceptes ici, ou None : aucun agent n'ouvrira rien."""
+    dire("\nNavigateur des agents : un agent pourra ouvrir ici un navigateur à part, et s'en servir, sur ces adresses seulement :\n")
+    for a in adresses:
+        dire(f"  {a}")
+    dire("\nSon profil est vide : ni tes cookies, ni tes mots de passe, ni tes extensions. Sa fenêtre se voit ; la fermer l'arrête.\n")
+    return adresses if _oui("Le permettre sur cette machine ?") else None
+
+
+def jumeler(adresse, code, *app):
     adresse = adresse.rstrip("/")
     if not ADRESSE.fullmatch(adresse):
         dire("L'adresse d'Atboard commence par https:// et ne dit que son nom.")
@@ -307,17 +372,19 @@ def jumeler(adresse, code):
     if garde := lire():
         dire(f"Cette machine est déjà jumelée avec {garde['adresse']}. Pour en changer : « {sys.argv[0]} quitter », puis recommence.")
         return 1
+    try:
+        app = adresses_refaites(app, jamais=adresse)
+    except ValueError as exc:
+        dire(f"{exc}.")
+        return 2
     dit = infos()
     dire(f"\nAtboard, à {adresse}, saura de cette machine :\n")
     montrer(dit)
-    dire("\nAucun agent ne peut rien y exécuter avec cette version. Ctrl+C arrête tout, à tout moment.\n")
-    try:
-        oui = input("Jumeler cette machine ? [o/N] ").strip().lower() in ("o", "oui", "y", "yes")
-    except EOFError:
-        oui = False
-    if not oui:
+    dire("\nCtrl+C arrête tout, à tout moment.\n")
+    if not _oui("Jumeler cette machine ?"):
         dire("Rien n'est parti.")
         return 1
+    accord = _accepter(app) if app else None
     jeton = secrets.token_urlsafe(32)
     try:
         duree = appeler(adresse, "jumeler", {"code": code, "empreinte": _empreinte(jeton), "infos": dit}).get("duree")
@@ -325,7 +392,7 @@ def jumeler(adresse, code):
         dire(f"Pas jumelée : {_pourquoi(exc)}.")
         return 1
     duree = duree if type(duree) is int and duree > 0 else None
-    garder({"adresse": adresse, "jeton": jeton, "duree": duree, "fin": None})
+    garder({"adresse": adresse, "jeton": jeton, "duree": duree, "fin": None, "navigateur": accord})
     noter(f"code rendu à {adresse}")
     dire(f"\nDans la page, vérifie que ce nombre est le même, puis « Confirmer » :\n\n    {nombre(jeton)}\n")
     return tenir(dit)
@@ -348,15 +415,17 @@ def tenir(dit=None):
         dire("Cette machine n'est pas jumelée. Dans la page : « Réglages », « Machines », « Jumeler ».")
         return 1
     dit, tour, marque, etat, attente = dit or infos(), secrets.token_hex(8), "", "", 1
+    poste = Poste(garde["adresse"], DOSSIER, programme, lambda *x: rendre(garde["adresse"], garde["jeton"], *x), _annoncer)
     try:
         while True:
             if garde["fin"] and time.time() >= garde["fin"]:  # comptée ici aussi : aucun serveur ne l'allonge
-                return _finie("sa durée est passée")
+                return _finie("sa durée est passée", poste)
             try:
-                nouvelles = {"tour": tour, "marque": marque, "infos": dit, "accepte": CAPACITES, "en_cours": [], "arret": False}
+                adresses = _accordees(garde)
+                nouvelles = {"tour": tour, "marque": marque, "infos": dit, "accepte": CAPACITES if adresses else (), "en_cours": ["Navigateur"] if poste.ouverture else [], "arret": False, "navigateur": poste.nouvelles()}
                 vu = _a_cote(lambda nouvelles=nouvelles: appeler(garde["adresse"], "vivre", nouvelles, garde["jeton"]))
             except Refus as exc:
-                return _finie(str(exc))
+                return _finie(str(exc), poste)
             except OSError as exc:
                 if attente == 1:
                     dire(f"Atboard ne répond pas ({_pourquoi(exc)}). Nouvel essai tout seul.")
@@ -364,24 +433,110 @@ def tenir(dit=None):
                 attente, etat = min(REPRISE, attente * 2), ""
                 continue
             attente, marque = 1, str(vu.get("marque") or "")
+            if not poste.suivre(vu.get("navigateur"), _accordees(garde)):  # encore occupé par le travail d'avant : il redemandera celui-ci
+                marque = ""
+                time.sleep(0.5)
             if vu.get("etat") == "finie":
-                return _finie(net(vu.get("dit") or "retirée"))
+                return _finie(net(vu.get("dit") or "retirée"), poste)
             if vu.get("etat") == "jumelee" and etat != "jumelee":
                 if garde["duree"] and not garde["fin"]:
                     garde["fin"] = time.time() + garde["duree"]
-                    garder(garde)
+                    garder({**(lire() or garde), "fin": garde["fin"]})
                 noter(f"en ligne avec {garde['adresse']}")
-                dire(f"Jumelée avec {garde['adresse']}, {_duree(garde['duree'])}. Rien ne tourne ici.\nLaisse cette fenêtre ouverte ; Ctrl+C arrête tout.")
+                dire(f"Jumelée avec {garde['adresse']}, {_duree(garde['duree'])}. {_permis(adresses)}\nLaisse cette fenêtre ouverte ; Ctrl+C arrête tout.")
             etat = vu.get("etat")
     except KeyboardInterrupt:
+        poste.finir()  # d'abord : rien ne reste ouvert ici, qu'Atboard réponde ou non
         with contextlib.suppress(Refus, OSError, KeyboardInterrupt):
             appeler(garde["adresse"], "vivre", {"tour": tour, "arret": True}, garde["jeton"], delai=5)
         noter("arrêtée ici")
         dire(f"\nArrêtée. Elle reste jumelée.\n  Reprendre : {_reprendre()}\n  La retirer : {_reprendre()} quitter")
         return 0
+    finally:
+        poste.finir()
 
 
-def _finie(pourquoi):
+def _annoncer(phrase):
+    noter(net(phrase))
+    dire(net(phrase))
+
+
+def _accordees(garde):
+    """Les adresses acceptées ici, relues à chaque fois : reprises dans une autre fenêtre, elles ne valent plus."""
+    try:
+        return adresses_refaites((lire() or {}).get("navigateur"), jamais=garde["adresse"])
+    except ValueError:
+        return []
+
+
+def _permis(adresses):
+    return f"Un agent peut y ouvrir un navigateur à part, sur {', '.join(adresses)}." if adresses else "Aucun agent ne peut rien y faire."
+
+
+def navigateur(adresses):
+    garde = lire()
+    if not garde:
+        dire("Cette machine n'est pas jumelée. Dans la page : « Réglages », « Machines », « Jumeler ».")
+        return 1
+    if adresses == ["non"]:
+        garder({**garde, "navigateur": None})
+        noter("navigateur : accord repris")
+        dire("Repris : aucun agent n'ouvre plus de navigateur ici.")
+        return 0
+    try:
+        adresses = adresses_refaites(adresses, jamais=garde["adresse"])
+    except ValueError as exc:
+        dire(f"{exc}.")
+        return 2
+    accord = _accepter(adresses) if adresses else None
+    if not accord:
+        dire("Rien n'a changé.")
+        return 1
+    garder({**garde, "navigateur": accord})
+    noter(f"navigateur : accepté sur {', '.join(accord)}")
+    return tenir()
+
+
+def connexion():
+    """Le navigateur à part, sans que rien ne le pilote : ni ce programme, ni un agent ne voient ce que tu y fais. Ce profil garde ta connexion."""
+    garde, chemin, verrou = lire(), programme(), verrou_de(DOSSIER)
+    if not garde or not chemin:
+        dire("Ni Chrome, ni Edge, ni Chromium sur cette machine." if garde else "Cette machine n'est pas jumelée.")
+        return 1
+    if not verrou.prendre():
+        dire("Ce navigateur est déjà ouvert : ferme-le d'abord.")
+        return 1
+    try:
+        preparer_profil(profil_de(DOSSIER))
+        dire("Connecte-toi dans la fenêtre qui s'ouvre, puis quitte ce navigateur (sur un Mac : Cmd+Q). Aucun agent ne peut y entrer avant.")
+        fenetre = subprocess.Popen([chemin, f"--user-data-dir={profil_de(DOSSIER)}", "--no-first-run", "--no-default-browser-check", "--disable-extensions", "--disable-sync", garde["adresse"], *_accordees(garde)[:1]],
+                                   stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)  # fmt: skip
+        while fenetre.poll() is None:
+            time.sleep(0.3)
+    finally:
+        verrou.rendre()
+    noter("connexion faite dans le navigateur à part")
+    dire("Fermé. Ce que tu y as ouvert reste dans ce profil ; « effacer » l'oublie.")
+    return 0
+
+
+def effacer():
+    """Le profil du navigateur à part, et lui seul. Faux : il est ouvert, ou le système en retient un bout."""
+    verrou, profil = verrou_de(DOSSIER), profil_de(DOSSIER)
+    if not os.path.isdir(profil):
+        return True
+    if not verrou.prendre():
+        return False
+    try:
+        shutil.rmtree(profil, ignore_errors=True)
+    finally:
+        verrou.rendre()
+    return not os.path.exists(profil)
+
+
+def _finie(pourquoi, poste):
+    poste.finir()
+    effacer()
     oublier(f"fin : {pourquoi}")
     dire(f"Cette machine n'est plus jumelée : {pourquoi}.")
     return 0
@@ -399,6 +554,8 @@ def quitter():
         suite = f"Atboard n'a pas pu être prévenu ({_pourquoi(exc)}) : retire-la aussi dans la page."
     oublier("fin : quittée d'ici")
     dire(f"Cette machine n'est plus jumelée : son jeton est effacé. {suite}")
+    if not effacer():
+        dire("Le navigateur des agents est encore ouvert : ferme-le, puis « effacer ».")
     return 0
 
 
@@ -406,7 +563,7 @@ def main(argv):
     for flux in (sys.stdout, sys.stderr):
         with contextlib.suppress(AttributeError, ValueError):
             flux.reconfigure(errors="replace")  # une console Windows n'a pas tous les signes
-    for nom in ("SIGTERM", "SIGHUP"):  # fermer la fenêtre arrête comme Ctrl+C
+    for nom in ("SIGINT", "SIGTERM", "SIGHUP"):  # fermer la fenêtre arrête comme Ctrl+C, et Ctrl+C arrête même lancé par un programme qui l'ignore
         if hasattr(signal, nom):
             signal.signal(getattr(signal, nom), signal.default_int_handler)
     try:
@@ -415,7 +572,14 @@ def main(argv):
             return 0
         if argv == ["quitter"]:
             return quitter()
-        if len(argv) == 3 and argv[0] == "jumeler":
+        if argv == ["connexion"]:
+            return connexion()
+        if argv == ["effacer"]:
+            dire("Le profil de ce navigateur est effacé." if (fait := effacer()) else "Ce navigateur est ouvert : ferme-le d'abord.")
+            return 0 if fait else 1
+        if len(argv) >= 2 and argv[0] == "navigateur":
+            return navigateur(argv[1:])
+        if len(argv) >= 3 and argv[0] == "jumeler":
             return jumeler(*argv[1:])
         if not argv:
             return tenir()
