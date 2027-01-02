@@ -12,7 +12,7 @@ import unicodedata
 
 from atboard.apercu import bornes
 from atboard.jumelage import gestes, travaux
-from atboard.navigateur import ouvrir, profil
+from atboard.navigateur import contre_main, ouvrir, profil
 from atboard.socle import commun, reglages
 
 FAIT, ECHEC, USAGE, AUCUNE, PAS_ACCORDE, ABSENTE, OCCUPEE, ARRETEE, CONNEXION, LOGICIEL = range(10)
@@ -85,6 +85,12 @@ def suite(mots, entree=lambda: sys.stdin.readline().rstrip("\n")):
     return [_un(lot, entree) for lot in lots]
 
 
+def scenario(faits):
+    """Ces gestes en une ligne, pour savoir plus tard ce que le profil a vu. Ce qui a été saisi n'y est pas : ce peut être un mot de passe."""
+    dire = lambda x: ",".join(f"{n:g}" for n in x) if isinstance(x, list) else f"{x:g}" if isinstance(x, float) else str(x)  # noqa: E731
+    return " + ".join(" ".join([g["sorte"], *(dire(v) for k, v in g.items() if k not in ("sorte", "texte", "remplacer")), *(["…"] if "texte" in g else [])]) for g in faits)
+
+
 # ── Dire ───────────────────────────────────────────────────────────────────────────────────────
 
 
@@ -123,6 +129,10 @@ def _sortir(a, dit, lignes):
     print(json.dumps({"etat": "fait", **dit}, ensure_ascii=False, indent=1) if a.json else "\n".join(lignes))
 
 
+def _position(a):
+    return [_nombre(x) for x in a.position.split(",")] if a.position else None
+
+
 # ── Les gestes ─────────────────────────────────────────────────────────────────────────────────
 
 
@@ -134,7 +144,9 @@ def _rendre(a, vu, *avant):
 
 
 def cmd_ouvrir(a, tache):
-    vu = ouvrir.ouvrir(tache, a.adresse, a.machine, a.main, [_nombre(x) for x in a.position.split(",")] if a.position else None)
+    ident = ouvrir.machine(a.machine)
+    vise = ouvrir.voulue(a.main)
+    vu = ouvrir.ouvrir(tache, vise, ouvrir.servie(vise), a.adresse, ident, _position(a))
     _rendre(a, vu, f"Ouvert sur {vu['machine']}" + (f", version {vu['version']}." if vu["version"] else ".") + ("" if vu.get("chargee", True) else " La page charge encore."))
 
 
@@ -148,7 +160,12 @@ def cmd_voir(a, tache):
 
 
 def cmd_profiler(a, tache):
-    vu = profil.prendre(ouvrir.ouverte(tache), tache, suite(a.gestes), a.nom)
+    faits = suite(a.gestes)
+    if not a.comparer and (a.page != "/" or a.machine or a.position):
+        raise Usage("--page, --machine et --position vont avec --comparer : sans lui, le profil se prend dans la fenêtre déjà ouverte")
+    if a.comparer:
+        return _sortir(a, *contre_main.mesurer(tache, faits, scenario(faits), a.page, a.machine, a.nom, _position(a)))
+    vu = profil.prendre(ouvrir.ouverte(tache), tache, faits, a.nom, scenario(faits))
     _sortir(a, vu, profil.en_clair(vu))
 
 
@@ -181,6 +198,10 @@ def analyser():
     geste("voir", cmd_voir, "l'image de l'écran, et ce que dit la page").add_argument("--image", default="", help="où copier l'image")
     s = geste("profiler", cmd_profiler, "fait ces gestes pendant que Chrome enregistre tout : chaque fonction, son appelant, son fil, quand ; à ouvrir dans la page (docs/profileur.md)", epilog=AIDE_GESTES)
     s.add_argument("--nom", default="", help="comment le retrouver")
+    s.add_argument("--comparer", action="store_true", help=f"ouvre {reglages.BRANCHE}, puis la version de ta tâche, y fait les mêmes gestes, et dit l'écart. Rien à ouvrir d'abord")
+    s.add_argument("--page", default="/", help="avec --comparer : le chemin de l'app où commencer")
+    s.add_argument("--machine", default="", help="avec --comparer : son nom, s'il y en a plusieurs")
+    s.add_argument("--position", default="", help="avec --comparer : une position fictive, comme pour « ouvrir »")
     s.add_argument("gestes", nargs=argparse.REMAINDER, metavar="geste…")
     geste("fermer", cmd_fermer, "ferme le navigateur")
     return p

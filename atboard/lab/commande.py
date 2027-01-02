@@ -9,7 +9,7 @@ import argparse
 import json
 import sys
 
-from atboard.lab import cibles, commande_profil, commande_session, commande_trace, comparer, demande, metriques, missions, programme, releves, visee
+from atboard.lab import cibles, commande_profil, commande_session, commande_trace, comparer, demande, metriques, missions, prendre_afficheur, programme, releves, visee
 from atboard.lab.metriques import PAGE
 from atboard.socle import ajustes, commun, reglages
 
@@ -78,6 +78,11 @@ def cmd_mesurer(a):
     return FAIT
 
 
+def cmd_afficheur(a):
+    dit = prendre_afficheur.commande()
+    _sortir(a, {"etat": "fait", "message": dit}, [dit])
+
+
 def cmd_comparer(a):
     if a.avant == releves.REFERENCE:
         apres = releves.trouver(a.apres)
@@ -142,6 +147,7 @@ def analyser():
         s.set_defaults(faire=fonction)
         return s
 
+    geste("afficheur", cmd_afficheur, "prend l'afficheur des profils, s'il manque, dans une version publiée d'Atboard")
     geste("cibles", cmd_cibles, "ce qui se mesure, et avec quels scénarios")
     s = geste("mesurer", cmd_mesurer, "mesure une cible ; celle d'une page attend que le propriétaire ouvre l'app (code 3)")
     s.add_argument("cible")

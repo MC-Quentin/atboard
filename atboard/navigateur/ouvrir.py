@@ -1,8 +1,26 @@
 """Ouvrir l'app dans le navigateur d'une machine jumelée : laquelle, quelle version, à quelle adresse. Pour la commande d'un agent comme pour la page."""
 
+import functools
+import time
+
 from atboard.jumelage import capacites, registre, travaux
 from atboard.lab import visee
 from atboard.socle import reglages
+
+REGARD = 3  # secondes entre deux regards à un aperçu qui se prépare
+
+
+def _en_echec(fonction):
+    """Ce que l'outil lève d'une version qui ne s'ouvre pas devient ce que cette commande sait dire."""
+
+    @functools.wraps(fonction)
+    def faire(*args, **plus):
+        try:
+            return fonction(*args, **plus)
+        except RuntimeError as exc:
+            raise exc if isinstance(exc, travaux.Echec) else travaux.Echec("version", str(exc)) from None
+
+    return faire
 
 
 def machine(voulue=""):
@@ -32,23 +50,57 @@ def ouverte(tache):
     raise travaux.Echec("fermee", travaux.PHRASES["fermee"])
 
 
-def version(sur_main):
-    """(ce que vise l'ouverture, la valeur du cookie qui la choisit). Dans une tâche, son commit ; ailleurs, la branche principale."""
-    if not reglages.APP_MAIN:  # Atboard ne sert pas l'app : elle s'ouvre où elle est, telle qu'elle est
-        return None, None
+@_en_echec
+def voulue(sur_main=False):
+    """La version d'où l'on appelle : celle de la tâche, sinon la branche principale ; None si Atboard ne sert pas l'app : elle s'ouvre où elle est, telle
+    qu'elle est."""
+    if not reglages.APP_MAIN:
+        return None
     tache = visee.tache_ici()
-    vise = visee.de_la_tache(tache) if tache and not sur_main else visee.de_main(tache)
-    if vise["vue"] == visee.MAIN:
-        return vise, visee.MAIN
+    return visee.de_la_tache(tache) if tache and not sur_main else visee.de_main(tache)
+
+
+@_en_echec
+def servie(vise, preparer=visee.preparer):
+    """La valeur du cookie qui choisit cette version, prête à s'ouvrir. Echec « preparation » : son aperçu se prépare, `etape` dit où il en est."""
+    if not vise or vise["vue"] == visee.MAIN:
+        return vise and visee.MAIN
     vu = visee.apercu(vise["commit"])
-    if vu["etat"] != "pret":
-        vu = visee.preparer(vise["commit"])
+    if vu["etat"] not in ("pret", "preparation"):
+        vu = preparer(vise["commit"])
     if vu["etat"] == "echec":
         raise travaux.Echec("apercu", f"l'aperçu n'a pas pu se préparer : {vu.get('message') or 'sans raison'}")
     if vu["etat"] != "pret":
-        raise travaux.Echec("preparation", "l'aperçu de ton commit se prépare : relance la même commande dans une minute")
+        attente = travaux.Echec("preparation", "l'aperçu de cette version se prépare : relance la même commande dans une minute")
+        attente.etape = str(vu.get("etape") or "")
+        raise attente
     visee.garder(vise["commit"], travaux.SANS_GESTE)
-    return vise, f"apercu.{vu['adresse']}"
+    return f"apercu.{vu['adresse']}"
+
+
+def attendre(vise, secondes, preparer=visee.preparer, dire=lambda _etape: None, pause=time.sleep):
+    """Comme `servie`, en laissant à l'aperçu ce temps pour se préparer. `dire(etape)` à chaque regard ; `pause(secondes)` vraie : on n'attend plus."""
+    fin, demande = time.monotonic() + secondes, False
+
+    def une_fois(commit):
+        nonlocal demande
+        if demande and (vu := visee.apercu(commit))["etat"] == "echec":
+            return vu
+        if demande:  # éteint, ou remplacé pendant l'attente : ne pas le redemander en boucle
+            raise travaux.Echec("apercu", "l'aperçu s'est éteint avant d'être prêt : recommence")
+        demande = True
+        return preparer(commit)
+
+    while True:
+        try:
+            return servie(vise, une_fois)
+        except travaux.Echec as exc:
+            if exc.raison != "preparation" or time.monotonic() > fin:
+                raise
+            demande = True  # en route : s'il échoue maintenant, cela se dit, et ne se relance pas tout seul
+            dire(exc.etape)
+            if pause(REGARD):
+                raise travaux.Echec("arret", "arrêté avant que l'aperçu soit prêt") from None
 
 
 def adresse(dite):
@@ -59,13 +111,11 @@ def adresse(dite):
     return (dite if "://" in dite else siennes[0] + "/" + dite.lstrip("/")), siennes
 
 
-def ouvrir(tache, dite="/", voulue="", sur_main=False, position=None):
-    """L'app, ouverte pour cette tâche : ce que la machine en voit, « machine » et « version » en plus. Echec : ce qui l'empêche."""
-    (ici, siennes), ident = adresse(dite), machine(voulue)
-    try:
-        vise, vue = version(sur_main)
-    except RuntimeError as exc:
-        raise exc if isinstance(exc, travaux.Echec) else travaux.Echec("version", str(exc)) from None
+def ouvrir(tache, vise, vue, dite="/", ident="", position=None):
+    """L'app, ouverte pour cette tâche sur cette version (`voulue`) que choisit ce cookie (`servie`) : ce que la machine en voit, « machine » et « version »
+    en plus. Echec : ce qui l'empêche."""
+    (ici, siennes), ident = adresse(dite), ident or machine()
     demande = {"adresse": ici, "adresses": siennes, "vue": vue and {"nom": reglages.TEMOIN_VUE, "valeur": vue}, "position": position}
-    vu = travaux.demander(ident, tache, "ouvrir", demande, version=visee.en_clair(vise) if vise else "")
-    return {**vu, "machine": registre.machines()[ident]["infos"]["nom"], "version": visee.en_clair(vise) if vise else ""}
+    en_clair = visee.en_clair(vise) if vise else ""
+    vu = travaux.demander(ident, tache, "ouvrir", demande, version=en_clair, fiche=visee.fiche(vise))
+    return {**vu, "machine": registre.machines()[ident]["infos"]["nom"], "version": en_clair}

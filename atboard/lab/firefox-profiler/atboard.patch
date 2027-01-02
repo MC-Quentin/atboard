@@ -92,7 +92,7 @@ index 76bbee4..e3b5d53 100644
  
  export function getSourceMapWorkerPath(metafile) {
 diff --git a/src/actions/receive-profile.ts b/src/actions/receive-profile.ts
-index c27ee1a..c34624b 100644
+index c27ee1a..2bcaf34 100644
 --- a/src/actions/receive-profile.ts
 +++ b/src/actions/receive-profile.ts
 @@ -55,6 +55,7 @@ import {
@@ -103,7 +103,18 @@ index c27ee1a..c34624b 100644
    ensureIsValidDataSource,
  } from 'firefox-profiler/app-logic/url-handling';
  import { tabsShowingSampleData } from 'firefox-profiler/app-logic/tabs-handling';
-@@ -1371,7 +1372,9 @@ export function retrieveProfileForRawUrl(
+@@ -1257,7 +1258,9 @@ export function viewProfileFromPostMessage(
+ // data. This mirrors the manual pathname splitting done in retrieveProfileForRawUrl,
+ // so we can fetch the profile before calling stateFromLocation.
+ function getProfileFetchUrl(urlString: string): string {
+-  const pathParts = new URL(urlString).pathname.split('/').filter((d) => d);
++  const pathParts = withoutBasePath(new URL(urlString).pathname)
++    .split('/')
++    .filter((d) => d);
+   const dataSource = ensureIsValidDataSource(pathParts[0]);
+   switch (dataSource) {
+     case 'public':
+@@ -1371,7 +1374,9 @@ export function retrieveProfileForRawUrl(
    browserConnectionStatus?: BrowserConnectionStatus
  ): ThunkAction<Promise<ProfileAndProfileUpgradeInfo | null>> {
    return async (dispatch, getState) => {
@@ -236,14 +247,27 @@ index 5467d0a..5e07a85 100644
          route
 diff --git a/src/node-tools/atboard-import.ts b/src/node-tools/atboard-import.ts
 new file mode 100644
-index 0000000..5317dee
+index 0000000..163f29a
 --- /dev/null
 +++ b/src/node-tools/atboard-import.ts
-@@ -0,0 +1,4 @@
+@@ -0,0 +1,17 @@
 +/* This Source Code Form is subject to the terms of the Mozilla Public
 + * License, v. 2.0. If a copy of the MPL was not distributed with this
 + * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
++import { stateFromLocation } from 'firefox-profiler/app-logic/url-handling';
++import { mergeProfilesForDiffing } from 'firefox-profiler/profile-logic/merge-compare';
++import type { Profile } from 'firefox-profiler/types';
++
 +export { attemptToConvertChromeProfile } from 'firefox-profiler/profile-logic/import/chrome';
++
++// What the compare view makes of two profiles whose links name no thread.
++export function compare(profiles: Profile[]): Profile {
++  const url = new URL('https://example.org/from-url/x/calltree/');
++  const states = profiles.map((profile) =>
++    stateFromLocation(url as any, { profile, upgradeInfo: {} })
++  );
++  return mergeProfilesForDiffing(profiles, states).profile;
++}
 diff --git a/src/profile-logic/import/chrome.ts b/src/profile-logic/import/chrome.ts
 index 7bbdb04..93232c0 100644
 --- a/src/profile-logic/import/chrome.ts
@@ -532,3 +556,91 @@ index 7bbdb04..93232c0 100644
            // Complete Event
            // https://docs.google.com/document/d/1CvAClvFfyA5R-PhYUmn5OOQtYMH4h6I0nSsKchNAySU/preview#heading=h.lpfof2aylapb
            const duration: number = event.dur! / 1000;
+diff --git a/src/profile-logic/merge-compare.ts b/src/profile-logic/merge-compare.ts
+index 4892a05..2377887 100644
+--- a/src/profile-logic/merge-compare.ts
++++ b/src/profile-logic/merge-compare.ts
+@@ -189,10 +189,11 @@ export function mergeProfilesForDiffing(
+     const { oldStackToNewStackPlusOne, oldStringToNewStringPlusOne } =
+       translationMaps;
+ 
+-    const selectedThreadIndexes = profileSpecific.selectedThreads;
+-    if (selectedThreadIndexes === null) {
+-      throw new Error(`No thread has been selected in profile ${i}`);
+-    }
++    // Atboard: a link to two whole profiles names no thread: compare their
++    // busiest main threads.
++    const selectedThreadIndexes =
++      profileSpecific.selectedThreads ??
++      new Set([_getBusiestMainThread(profiles[i])]);
+     const selectedThreadIndex = getFirstItemFromSet(selectedThreadIndexes);
+     if (selectedThreadIndexes.size !== 1 || selectedThreadIndex === undefined) {
+       throw new Error(
+@@ -333,13 +334,19 @@ export function mergeProfilesForDiffing(
+       getComparisonThread([
+         {
+           thread: resultProfile.threads[0],
+-          weightMultiplier:
+-            profiles[0].meta.interval / resultProfile.meta.interval,
++          weightMultiplier: _getWeightMultiplier(
++            profiles[0],
++            resultProfile.threads[0],
++            resultProfile.meta.interval
++          ),
+         },
+         {
+           thread: resultProfile.threads[1],
+-          weightMultiplier:
+-            profiles[1].meta.interval / resultProfile.meta.interval,
++          weightMultiplier: _getWeightMultiplier(
++            profiles[1],
++            resultProfile.threads[1],
++            resultProfile.meta.interval
++          ),
+         },
+       ])
+     );
+@@ -354,6 +361,32 @@ export function mergeProfilesForDiffing(
+   return { profile: resultProfile, implementationFilters, transformStacks };
+ }
+ 
++function _getBusiestMainThread(profile: Profile): ThreadIndex {
++  let busiest = 0;
++  let best = -1;
++  profile.threads.forEach(({ isMainThread, samples }, threadIndex) => {
++    const score =
++      samples.length + (isMainThread ? Number.MAX_SAFE_INTEGER / 2 : 0);
++    if (score > best) {
++      best = score;
++      busiest = threadIndex;
++    }
++  });
++  return busiest;
++}
++
++// Atboard: samples weighted in milliseconds already know how long they last,
++// whatever the interval of their profile.
++function _getWeightMultiplier(
++  profile: Profile,
++  thread: RawThread,
++  interval: Milliseconds
++): number {
++  return thread.samples.weightType === 'tracing-ms'
++    ? 1
++    : profile.meta.interval / interval;
++}
++
+ /**
+  * This is a small utility function that makes it easier to filter a thread
+  * completely (both raw markers and samples). This is not part of the normal
+@@ -1209,6 +1242,10 @@ function combineSamplesDiffing(
+   const newSamples = {
+     ...getRawSamplesTableBuilderWithEventDelay(),
+     weight: newWeight,
++    weightType:
++      samples1.weightType === samples2.weightType
++        ? samples1.weightType
++        : 'samples',
+   };
+ 
+   const samples1Time = computeTimeColumnForRawSamplesTable(samples1);

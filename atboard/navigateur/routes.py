@@ -1,9 +1,10 @@
 """L'enregistrement d'un profil depuis la fenêtre du Lab ; au propriétaire seul, lecture comprise. Servi si le Lab et le jumelage sont allumés.
 
     GET  /__versions/navigateur/etat         les machines jumelées, ce qui leur manque, et où en est l'enregistrement
-    POST /__versions/navigateur/ouvrir       {"machine"} : ouvre l'app, sur la branche principale, dans une fenêtre de cette machine
+    POST /__versions/navigateur/ouvrir       {"machine", "version"} : ouvre l'app dans une fenêtre de cette machine, sur la branche
+                                             principale ou sur une tâche en cours, par son nom ; son aperçu se prépare s'il manque
     POST /__versions/navigateur/commencer    enregistre ce qui s'y passe, une minute au plus
-    POST /__versions/navigateur/arreter      finit l'enregistrement, et le range avec les autres
+    POST /__versions/navigateur/arreter      finit l'enregistrement, et le range avec les autres ; ou n'attend plus l'aperçu
     POST /__versions/navigateur/fermer       ferme la fenêtre"""
 
 import json
@@ -32,8 +33,8 @@ def _ecrire(handler, adresse):
         return None
     try:
         data = json.loads(corps or b"{}")
-        machine = data.get("machine") or ""
-        return handler.send(200, enregistrer.agir(adresse[len(ICI):], machine if isinstance(machine, str) else ""))
+        mot = lambda cle: data[cle] if isinstance(data.get(cle), str) else ""  # noqa: E731
+        return handler.send(200, enregistrer.agir(adresse[len(ICI):], mot("machine"), mot("version")))
     except (enregistrer.Refus, travaux.Echec) as exc:
         return handler.send(409, {"erreur": str(exc)})
     except (ValueError, AttributeError):

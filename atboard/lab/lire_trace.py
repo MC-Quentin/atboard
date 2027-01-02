@@ -3,6 +3,7 @@ les piles de chaque fil et les intervalles que la page a nommés. Ce qu'on en ti
 
 Le fichier n'est pas de confiance : il est borné, rien n'en est exécuté, et un champ qui manque ou ment donne « illisible »."""
 
+import array
 import codecs
 import gzip
 import json
@@ -60,8 +61,8 @@ class _Flux:
             self._plus()
 
 
-def _evenements(chemin):
-    """Les événements de cette trace, un à un."""
+def _evenements(chemin, autour=None):
+    """Les événements de cette trace, un à un. `autour` : reçoit ce que le fichier dit d'autre, s'il le dit."""
     with gzip.open(chemin, "rb") as f:
         flux = _Flux(f)
         if flux.signe() == "{":  # {"metadata": …, "traceEvents": […]}, dans n'importe quel ordre
@@ -71,13 +72,24 @@ def _evenements(chemin):
                 flux.prendre(":")
                 if cle == "traceEvents":
                     break
-                flux.valeur()
+                _noter(autour, cle, flux.valeur())
             else:
                 raise Illisible("ce n'est pas une trace de Chrome")
         flux.prendre("[")
         while flux.signe() != "]":
             if isinstance(e := flux.valeur(), dict):
                 yield e
+        if autour is not None:
+            flux.prendre("]")
+            while flux.signe() == '"':
+                cle = flux.valeur()
+                flux.prendre(":")
+                _noter(autour, cle, flux.valeur())
+
+
+def _noter(autour, cle, valeur):
+    if autour is not None and cle == "metadata" and isinstance(valeur, dict):
+        autour.update(valeur)
 
 
 class Fil:
@@ -86,7 +98,7 @@ class Fil:
     def __init__(self, cle, debut):
         self.cle, self.titre, self.debut, self.fin = cle, "", debut, None
         self.cadres, self.parents = {}, {}  # nœud → callFrame ; nœud → nœud qui l'appelle
-        self.vus, self.heures = [], []  # le nœud de chaque échantillon ; son heure, en µs
+        self.vus, self.heures = array.array("q"), array.array("d")  # le nœud de chaque échantillon ; son heure, en µs
 
     def ajouter(self, data):
         dit = data.get("cpuProfile") or {}
@@ -141,3 +153,36 @@ def lire(chemin):
         f.titre = de[f.cle] = importer.titre_du_fil(titres.get(f.cle, ""), deja)
     return {"debut": debut, "fin": max(fin, *(f.fin or f.heures[-1] for f in vivants)), "fils": vivants,
             "nommes": sorted(((noms.nettoyer(nom, 80), d, f, de.get(fil, "")) for nom, d, f, fil in nommes), key=lambda x: x[1])}  # fmt: skip
+
+
+# ── Ses conditions ─────────────────────────────────────────────────────────────────────────────
+
+COLONNE, ASSEZ = 1000, 20  # une fonction qui commence si loin sur sa ligne sort d'une construction réduite ; fonctions de l'app qu'il faut pour le dire
+SANS_FREIN = ("", "No throttling")
+
+
+def conditions(chemin):
+    """{duree, reduite, navigateur, ralenti} que cette trace dit d'elle-même, sans rien en garder : secondes ; l'app vient-elle d'une construction réduite
+    (None : trop peu de fonctions pour le dire) ; « » partout où elle se tait. Illisible : rien ne s'en lit."""
+    autour, debut, fin, loin, toutes = {}, None, 0, 0, 0
+    try:
+        for e in _evenements(chemin, autour):
+            t = e.get("ts")
+            if e.get("ph") == "M" or type(t) not in (int, float) or t <= 0:
+                continue
+            debut, fin = t if debut is None else min(debut, t), max(fin, t)
+            if e.get("name") == "ProfileChunk":
+                data = e["args"]["data"]
+                dit = data.get("cpuProfile") or {}
+                if type(bout := data.get("endTime") or dit.get("endTime")) in (int, float):
+                    fin = max(fin, bout)
+                for n in dit.get("nodes") or ():
+                    if str(n["callFrame"].get("url") or "").startswith(("http://", "https://")):
+                        toutes += 1
+                        loin += (n["callFrame"].get("columnNumber") or 0) >= COLONNE
+    except (OSError, EOFError, zlib.error, KeyError, TypeError, AttributeError, OverflowError):
+        raise Illisible("cette trace ne se lit pas") from None
+    frein, reseau = autour.get("cpuThrottling"), autour.get("networkThrottling")
+    freins = [f"processeur ralenti {frein:g} fois" if type(frein) in (int, float) and frein > 1 else "", f"réseau ralenti ({noms.nettoyer(reseau, 40)})" if isinstance(reseau, str) and reseau not in SANS_FREIN else ""]
+    return {"duree": round((fin - debut) / 1e6, 2) if debut is not None else None, "reduite": loin * 2 > toutes if toutes >= ASSEZ else None,
+            "navigateur": noms.nettoyer(autour.get("product-version"), 60), "ralenti": ", ".join(filter(None, freins))}  # fmt: skip

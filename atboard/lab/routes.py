@@ -31,7 +31,7 @@ import json
 import os
 import urllib.parse
 
-from atboard.lab import accord, cibles, comparer, metriques, missions, profils, programme, recevoir, recevoir_profil, releves, routes_trace, sessions, traces, visee
+from atboard.lab import accord, cibles, comparer, metriques, missions, prendre_afficheur, profils, programme, recevoir, recevoir_profil, releves, routes_trace, sessions, traces, visee
 from atboard.lab.metriques import PAGE
 from atboard.socle import modules, reglages
 
@@ -53,6 +53,12 @@ def brancher(lancer, choisir=None, preparer=None):
         modules.route(methode, APP, app, origine="app")
         modules.route(methode, ICI, ici)
     modules.route("POST", routes_trace.ENVOI, routes_trace.recevoir)
+    prendre_afficheur.veiller()  # une version neuve vient peut-être de s'installer : il arrive avant qu'on en ait besoin
+
+
+def preparer_apercu(commit):
+    """Demande l'aperçu de ce commit, comme « Voir ». L'erreur, ou None. Le navigateur d'une machine jumelée s'en sert aussi."""
+    return _preparer(commit)[1]
 
 
 # ── Depuis l'app ───────────────────────────────────────────────────────────────────────────────
@@ -192,7 +198,7 @@ def lire(handler, adresse):
     quoi = adresse[len(ICI):]
     if quoi == "demandes":
         return handler.send(200, demandes(handler))
-    if quoi.startswith(("trace/", "afficheur/", "temoin/")):
+    if quoi.startswith(("trace/", "trace-comparer/", "afficheur/", "temoin/")):
         return routes_trace.lire(handler, quoi)
     if quoi in ("etat", "suivi"):
         return handler.send(200, {**(etat() if quoi == "etat" else suivi()), **demandes(handler)})
@@ -237,8 +243,7 @@ def ouvrir(handler, ident):
             raise RuntimeError(erreur)
         return handler.send(200, {"id": d["id"], "ouvrir": missions.adresse(cible)}, extra={"Set-Cookie": cookie})
     if vu["etat"] != "preparation":
-        _, erreur = _preparer(commit)
-        if erreur:
+        if erreur := preparer_apercu(commit):
             raise RuntimeError(f"l'aperçu ne se prépare pas : {erreur}")
     return handler.send(202, {"id": d["id"], "etat": "preparation", "etape": vu.get("etape") or ""})
 
@@ -254,6 +259,8 @@ def ecrire(handler, adresse):
         if quoi == "trace-effacer":
             traces.effacer(traces.trouver(mot("trace"))["id"])
             return handler.send(200, {"etat": "efface"})
+        if quoi == "trace-reference":
+            return handler.send(200, {"trace": routes_trace.publique(traces.garder(traces.trouver(mot("trace"))["id"], data.get("retirer") is not True))})
         if quoi == "arreter":
             faits = [missions.arreter(mot("id"))] if mot("id") else [missions.arreter(), programme.arreter()]
             return handler.send(200, suivi()) if any(faits) else handler.send(409, {"erreur": "aucune mesure en cours"})

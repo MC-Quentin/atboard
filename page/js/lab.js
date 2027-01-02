@@ -9,7 +9,7 @@ import { ICON } from './icones.js';
 import { montrerPoint } from './labcourbe.js';
 import { enchainer, enFile, fileHtml, fini, installer, poserFile, pret, retirer, surChange, viser } from './labfile.js';
 import { comparaisonHtml, quand, releveHtml } from './labreleve.js';
-import { effacerTrace, enregistrer, enregistrerHtml, importerTrace, suivreEnregistrement, tracesHtml } from './labtrace.js';
+import { choisir, effacerTrace, enregistrer, enregistrerHtml, garderTrace, importerTrace, suivreEnregistrement, tracesHtml } from './labtrace.js';
 import { seul } from './machine.js';
 import { attendre, refaire } from './parametres.js';
 import { aller, remplacer } from './parcours.js';
@@ -68,7 +68,7 @@ function dessiner() {
   const file = E.cibles.some((c) => c.genre === 'page') ? fileHtml(vives.includes(E.mission) ? E.mission.id : '') : '', devant = enFile().some((d) => d.vise);
   const dits = `${vives.map(enCours).join('')}${rates.map((m) => `<p class="prudence"><b>Pas de ${m.profil ? 'profil' : 'relevé'}</b> : ${esc(m.erreur)}.</p>`).join('')}`, { sessions, profils } = E.anciens || { sessions: 0, profils: 0 };
   const garde = [sessions && plural(sessions, 'session'), profils && `${plural(profils, 'profil')} d'avant`].filter(Boolean);
-  const h = `${devant ? file : ''}${enregistrerHtml()}${tracesHtml(E)}
+  const h = `${devant ? file : ''}${enregistrerHtml(E)}${tracesHtml(E)}
     <details class="repli" id="lab-rapide"${rapide || dits ? ' open' : ''}><summary><span><b>Mesure rapide</b><small>Cette version est-elle plus lente que ${esc(BRANCHE)} ? Sur n'importe quel appareil, iPhone compris.</small></span></summary>
     ${dits}${vives.length ? '' : choixHtml()}${devant ? '' : file}
     <section class="bloc"><h4>Relevés</h4>${E.releves.length ? `<ul class="passees">${E.releves.map(passeeHtml).join('')}</ul>` : '<p class="note">Aucun pour l\'instant.</p>'}</section>
@@ -203,7 +203,7 @@ function versRapide() {
   bloc.scrollIntoView({ block: 'start', behavior: 'smooth' });
 }
 
-const GESTES = { viser, retirer, pret, fini, rapide: versRapide, enregistrer: (b) => enregistrer(b, suivreProfil), effacerTrace: (b) => effacerTrace(b, relireAccueil), accueil: () => accueil(), mesurer, arreter, reference, effacer, ouvrir: (b) => ouvrir(b.dataset.id), point: montrerPoint };
+const GESTES = { viser, retirer, pret, fini, rapide: versRapide, enregistrer: (b) => enregistrer(b, suivreProfil), effacerTrace: (b) => effacerTrace(b, relireAccueil), garderTrace: (b) => garderTrace(b, relireAccueil), accueil: () => accueil(), mesurer, arreter, reference, effacer, ouvrir: (b) => ouvrir(b.dataset.id), point: montrerPoint };
 document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-lab]');
   if (b) GESTES[b.dataset.lab](b);
@@ -213,6 +213,7 @@ document.addEventListener('change', (e) => {
   if (e.target.id === 'lab-cible') { cible = e.target.value; dessiner(); }
   if (e.target.id === 'lab-scenario') { scenario = e.target.value; dessiner(); }
   if (e.target.id === 'lab-avec') comparer();
+  if (choisir(e.target)) dessiner();
   if (e.target.id === 'lab-trace') importerTrace(e.target).then((faite) => faite && relireAccueil());
 });
 document.addEventListener('toggle', (e) => {

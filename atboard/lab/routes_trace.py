@@ -1,18 +1,21 @@
 """Les adresses des traces entières, de leur afficheur et de la page témoin ; au propriétaire seul, lecture comprise (les gardes : lab/routes.py, le service).
 
     GET  /__versions/lab/trace/<trace>.json.gz    la trace telle que Chrome l'a écrite
+    GET  /__versions/lab/trace-comparer/<avant>/<après>   mène à la vue de l'afficheur qui met ces deux-là côte à côte
     GET  /__versions/lab/afficheur/…              Firefox Profiler (lab/afficheur.py)
     GET  /__versions/lab/temoin/…                 la page aux réponses connues, et la requête qu'elle attend 300 ms
     GET  /__vue/lab/temoin/…                      la même, à l'adresse de l'app : le navigateur piloté n'ouvre que celle-là
     POST /__versions/lab/trace-effacer            {"trace"}
-    POST /__versions/joindre/~lab-trace           le corps = une trace enregistrée par Chrome ; passe par la porte des fichiers joints
+    POST /__versions/lab/trace-reference          {"trace", "retirer"} : ne s'efface plus toute seule
+    POST /__versions/joindre/~lab-trace           le corps = une trace enregistrée par Chrome ; passe par la porte des fichiers joints.
+                                                  `X-atboard-Version` : main, une tâche en cours, ou « inconnue »
 """
 
 import os
 import time
 import urllib.parse
 
-from atboard.lab import afficheur, traces
+from atboard.lab import afficheur, fiches, prendre_afficheur, traces, visee
 from atboard.socle import reglages
 
 ENVOI = "/__versions/joindre/~lab-trace"
@@ -22,16 +25,25 @@ ATTENTE = 0.3  # s : la réponse connue de la requête du témoin
 
 
 def publique(dit):
-    return {**dit, "ouvrir": adresse(dit)}
+    return {**dit, "ouvrir": adresse(dit), "conditions": fiches.en_clair(dit)}
+
+
+def _la(dit):
+    """(adresse, nom) de cette trace. Une page qui montre un autre projet le nomme dans cette adresse (socle/voisins.py)."""
+    return f"{afficheur.TRACE}{dit['id']}.json.gz" + (f"?projet={reglages.PREFIXE}" if reglages.CHEZ else ""), dit["nom"]
 
 
 def adresse(dit):
-    """Celle de l'afficheur, sur cette trace. Une page qui montre un autre projet le nomme dans l'adresse de la trace (socle/voisins.py)."""
-    return afficheur.lien(f"{afficheur.TRACE}{dit['id']}.json.gz" + (f"?projet={reglages.PREFIXE}" if reglages.CHEZ else ""), dit["nom"])
+    """Celle de l'afficheur, sur cette trace."""
+    return afficheur.lien(*_la(dit))
+
+
+def adresse_de_deux(avant, apres):
+    return afficheur.lien_de_deux(_la(avant), _la(apres))
 
 
 def etat():
-    return {"traces": [publique(x) for x in traces.liste()], "afficheur": "" if afficheur.present() else afficheur.ABSENT}
+    return {"traces": [publique(x) for x in traces.liste()], "afficheur": prendre_afficheur.veiller(), "choix": visee.choix()}
 
 
 def lire(handler, quoi):
@@ -44,6 +56,8 @@ def lire(handler, quoi):
         if genre == "trace" and nom.endswith(".json.gz"):
             with open(traces.chemin(nom.removesuffix(".json.gz")), "rb") as f:
                 return handler.emettre_fichier(200, {"Content-Type": "application/gzip", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Content-Length": str(os.fstat(f.fileno()).st_size)}, f)
+        if genre == "trace-comparer" and nom.count("/") == 1:
+            return handler.send(302, "", "text/plain; charset=utf-8", {"Location": adresse_de_deux(*map(traces.trouver, nom.split("/"))), "Cache-Control": "no-store"})
     except RuntimeError as exc:
         return handler.send(404, {"erreur": str(exc)})
     return handler.send(404, {"erreur": "inconnu"})
@@ -74,8 +88,9 @@ def recevoir(handler, _adresse):
                 if not (lu := corps.read(min(1 << 20, corps.reste))):
                     return handler.send(400, {"erreur": "fichier coupé en route"})
                 f.write(lu)
-        return handler.send(200, {"trace": publique(traces.ranger(ici, urllib.parse.unquote(handler.headers.get("X-atboard-Nom") or "")[:200], "import"))})
-    except traces.Illisible as exc:
+        dit = lambda quoi: urllib.parse.unquote(handler.headers.get(f"X-atboard-{quoi}") or "")[:200]  # noqa: E731
+        return handler.send(200, {"trace": publique(fiches.ranger(ici, dit("Nom"), "import", **fiches.dite(dit("Version"))))})
+    except RuntimeError as exc:  # illisible, ou une version qui n'est à aucune tâche
         return handler.send(400, {"erreur": str(exc)})
     finally:
         traces.jeter(ici)

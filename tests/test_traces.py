@@ -6,6 +6,7 @@ sous Node. Aucun Chrome ici : ce qu'il écrit dans une vraie trace, et l'affiche
 
 import contextlib
 import gzip
+import hashlib
 import io
 import json
 import os
@@ -16,10 +17,10 @@ import unittest
 import zipfile
 from unittest import mock
 
-from atboard.jumelage import travaux
-from atboard.lab import afficheur, commande, fonctions, lire_trace, releves, routes_trace, temoin, traces
+from atboard.jumelage import registre, travaux
+from atboard.lab import afficheur, commande, fiches, fonctions, lire_trace, prendre_afficheur, releves, routes_trace, temoin, traces
 from atboard.navigateur import profil
-from atboard.socle import reglages
+from atboard.socle import commun, reglages
 from atboard.versions import service
 from tests import NODE, OUTIL
 from tests.test_lab_page import Service
@@ -89,13 +90,37 @@ class Rangees(AvecTraces):
         self.assertEqual((os.path.exists(en_route), os.path.exists(vieille), len(traces.liste())), (True, False, 1))
         self.assertEqual(releves.place()["traces"][0], 3)
 
-    def test_les_cinq_dernieres(self):
-        vues = []
-        for k in range(traces.GARDEES + 2):
-            vues.append(self.ranger(nom=f"n{k}")["nom"])
-            time.sleep(0.02)  # l'horloge des fichiers avance par pas de quelques millisecondes
-        self.assertEqual(sorted(x["nom"] for x in traces.liste()), sorted(vues[2:]))
-        self.assertEqual(len(os.listdir(traces.dossier())), 2 * traces.GARDEES)
+    def test_la_place_se_compte_en_octets_et_les_references_restent(self):
+        poids = self.ranger(nom="jauge")["octets"]
+        traces.effacer(traces.trouver("dernier")["id"])
+        with mock.patch.object(traces, "PLACE", 4 * poids + poids // 2), mock.patch.object(traces, "REFERENCES", 2 * poids + poids // 2):
+            for k in range(7):
+                dit = self.ranger(nom=f"n{k}")
+                if k in (0, 2):
+                    traces.garder(dit["id"], True)
+                time.sleep(0.02)  # l'horloge des fichiers avance par pas de quelques millisecondes
+            self.assertEqual([x["nom"] for x in traces.liste()], ["n6", "n5", "n2", "n0"])
+            self.assertEqual(len(os.listdir(traces.dossier())), 8)
+            self.assertEqual(traces.trouver("reference")["nom"], "n2")
+            self.assertRaisesRegex(RuntimeError, "libères-en une", traces.garder, dit["id"], True)
+            traces.garder(traces.trouver("reference")["id"], False)
+            self.ranger(nom="n7")
+            self.assertEqual([x["nom"] for x in traces.liste()], ["n7", "n6", "n5", "n0"])
+        with mock.patch.object(traces, "PLACE", 1):  # à elle seule plus grosse que la place : la dernière reste quand même
+            self.ranger(nom="n8")
+            self.assertEqual([x["nom"] for x in traces.liste()], ["n8", "n0"])
+        self.assertEqual(traces.garder(traces.trouver("reference")["id"], False)["reference"], False)
+        self.assertRaisesRegex(RuntimeError, "aucune trace n'est gardée", traces.trouver, "reference")
+
+    def test_une_fiche_d_une_version_d_avant_se_lit_encore(self):
+        for version, attendu in (("ma-tache (1a2b3c4d)", ("ma-tache", "1a2b3c4d")), ("main", ("main", None)), ("", ("", None))):
+            dit = self.ranger()
+            commun.ecrire_json(f"{traces.dossier()}/{dit['id']}.fiche", {k: v for k, v in dit.items() if k not in traces.CONDITIONS} | {"version": version, "carte": "M3"})
+            vue = traces.trouver(dit["id"])
+            self.assertEqual((vue["version"], vue["commit"], vue["carte"], vue["duree"], vue["reference"]), (*attendu, "M3", None, False))
+            self.assertIn("navigateur inconnu", fiches.en_clair(vue))
+
+    def test_un_nom_n_est_jamais_un_chemin(self):
         for mauvais in ("../reglages", "", "x/y", "recue-1"):
             self.assertRaises(RuntimeError, traces.chemin, mauvais)
 
@@ -135,16 +160,28 @@ class ParLeService(AvecTraces):
             self.assertEqual([lire(f"temoin/{nom}")[0] for nom in ("", "temoin.js", "ouvrier.js", "attente?0.5", "../sonde.js", "ailleurs")], [200, 200, 200, 200, 404, 404])
 
 
-class Afficheur(AvecTraces):
+class AvecArchive(AvecTraces):
     def setUp(self):
         super().setUp()
         archive = f"{self.tmp.name}/afficheur.zip"
         with zipfile.ZipFile(archive, "w") as z:
             for nom in ("index.html", "index-ABCD1234.js", "import-node.cjs"):
                 z.writestr(nom, f"<{nom}>")
-        patch = mock.patch.object(afficheur, "ARCHIVE", archive)
+        self.attendre(archive)
+        self.remplacer(afficheur, "ARCHIVE", archive)
+
+    def remplacer(self, ou, nom, valeur):
+        patch = mock.patch.object(ou, nom, valeur)
         patch.start()
         self.addCleanup(patch.stop)
+
+    def attendre(self, archive):
+        """L'empreinte de cette archive est celle qu'exige le code."""
+        with open(archive, "rb") as f:
+            self.empreinte = hashlib.sha256(f.read()).hexdigest()
+        with open(f"{self.tmp.name}/afficheur.sha256", "w", encoding="ascii") as f:
+            f.write(f"{self.empreinte}  afficheur.zip\n")
+        self.remplacer(afficheur, "ATTENDUE", f"{self.tmp.name}/afficheur.sha256")
 
     def servi(self, quoi):
         faux = mock.Mock()
@@ -152,6 +189,8 @@ class Afficheur(AvecTraces):
         code, corps, *reste = faux.send.call_args.args
         return code, corps, *reste
 
+
+class Afficheur(AvecArchive):
     def test_ses_fichiers_et_sa_page_a_toute_autre_adresse(self):
         for quoi in ("", "from-url/https%3A%2F%2Fx/calltree/", "compare/", "import-node.cjs", "../../etc/passwd"):
             self.assertEqual(self.servi(quoi)[:2], (200, b"<index.html>"), quoi)
@@ -169,6 +208,97 @@ class Afficheur(AvecTraces):
             self.assertEqual(self.servi("")[0], 503)
             self.assertIn("construire.sh", self.ici("etat")[1]["afficheur"])
         self.assertEqual(self.ici("etat")[1]["afficheur"], "")
+
+    def test_une_archive_changee_ne_se_sert_pas(self):
+        with zipfile.ZipFile(afficheur.ARCHIVE, "a") as z:
+            z.writestr("de-trop.js", "alert(1)")
+        self.assertEqual(self.servi("")[0], 503)
+        with open(afficheur.ATTENDUE, "w", encoding="ascii") as f:
+            f.write("rien")
+        self.assertFalse(afficheur.present())
+
+
+class Prendre(AvecArchive):
+    """L'archive prise à une version publiée. GitHub est joué d'ici."""
+
+    def setUp(self):
+        super().setUp()
+        with open(afficheur.ARCHIVE, "rb") as f:
+            self.bonne = f.read()
+        self.remplacer(afficheur, "ARCHIVE", f"{self.tmp.name}/rien.zip")
+        self.remplacer(reglages, "INSTALLE", True)
+        self.remplacer(prendre_afficheur, "_ou", {"en_route": False, "echec": "", "quand": -prendre_afficheur.ESSAI_SUIVANT})
+        self.remplacer(prendre_afficheur.nouveaute, "chez", lambda: "exemple/atboard")
+        self.remplacer(prendre_afficheur.depot, "gh", lambda *a: self.demandes.append(a[1]) or self.pieces)
+        self.remplacer(prendre_afficheur, "_octets", lambda ou, piece: self.prises.append(piece) or self.contenu.get(piece, b""))
+        self.demandes, self.prises = [], []
+        self.pieces = [{"id": 1, "digest": f"sha256:{'0' * 64}", "size": 9}, {"id": 2, "digest": f"sha256:{self.empreinte}", "size": 9}]
+        self.contenu = {1: b"autre", 2: self.bonne}
+
+    def venir(self):
+        """Ce que dit le Lab une fois l'essai fini."""
+        self.ici("etat")
+        fin = time.monotonic() + 5
+        while prendre_afficheur._ou["en_route"] and time.monotonic() < fin:
+            time.sleep(0.01)
+        return self.ici("etat")[1]["afficheur"]
+
+    def test_une_installation_la_prend_seule(self):
+        self.assertIn("arrive", prendre_afficheur.veiller())
+        self.assertEqual((self.venir(), self.prises), ("", [2]))  # celle de cette version, pas la plus récente
+        self.assertEqual(self.servi("")[:2], (200, b"<index.html>"))
+        self.assertEqual(os.stat(afficheur.gardee()).st_mode & 0o777, 0o600)
+        self.assertEqual(prendre_afficheur.commande(), "L'afficheur est déjà là.")
+
+    def test_une_mauvaise_empreinte_n_est_jamais_posee(self):
+        self.contenu[2] = self.bonne + b"x"
+        self.assertIn("il n'est pas posé", self.venir())
+        self.assertFalse(os.path.exists(os.path.dirname(afficheur.gardee())))
+        self.pieces = [{"id": 1, "digest": None, "size": 9}, {"id": 2, "digest": None, "size": 9}]  # GitHub n'en dit pas l'empreinte : on la compte
+        self.assertRaisesRegex(RuntimeError, "construire.sh", prendre_afficheur.commande)
+        self.assertEqual(self.prises, [2, 1, 2])
+        self.contenu[2] = self.bonne
+        self.assertIn("est là", prendre_afficheur.commande())
+
+    def test_hors_ligne_ou_pas_publiee_le_lab_marche_et_le_dit(self):
+        for pieces, mot in ((None, "GitHub ne répond pas"), ([], "aucune version publiée"), ([{"id": 1, "digest": None, "size": 10**9}, {"id": "../x", "size": 1}], "aucune version publiée")):
+            self.pieces = pieces
+            prendre_afficheur._ou["quand"] = -prendre_afficheur.ESSAI_SUIVANT
+            dit = self.venir()
+            self.assertIn(mot, dit)
+            self.assertIn("lab afficheur", dit)
+        combien = len(self.demandes)
+        self.ici("etat")
+        self.assertEqual((len(self.demandes), self.prises), (combien, []))  # pas une demande à chaque regard
+        self.assertEqual(self.importer(TRACE)[0], 200)
+
+    def test_un_clone_ne_demande_rien(self):
+        with mock.patch.object(reglages, "INSTALLE", False):
+            self.assertIn("ce clone ne l'a pas", prendre_afficheur.veiller())
+        self.assertEqual(self.demandes, [])
+
+    def test_celles_d_avant_s_en_vont(self):
+        ici = os.path.dirname(afficheur.gardee())
+        os.makedirs(ici)
+        for k, nom in enumerate(("a", "b", "c"), 1):
+            with open(f"{ici}/{nom}.zip", "w", encoding="ascii"):
+                os.utime(f"{ici}/{nom}.zip", (k, k))
+        prendre_afficheur.prendre()
+        self.assertEqual(sorted(os.listdir(ici)), sorted([f"{self.empreinte}.zip", "c.zip"]))
+
+
+class Archive(unittest.TestCase):
+    def test_le_depot_en_porte_l_empreinte(self):
+        self.assertRegex(afficheur.attendue(), r"^[0-9a-f]{64}$")
+
+    @unittest.skipUnless(afficheur.present(), "afficheur pas construit ici (atboard/lab/firefox-profiler/construire.sh)")
+    def test_elle_dit_sa_licence_sa_source_et_ce_qui_a_ete_change(self):
+        archive = afficheur._ouverte()
+        with open(os.path.join(os.path.dirname(afficheur.ARCHIVE), "atboard.patch"), "rb") as f:
+            self.assertEqual(archive.read("atboard.patch.txt"), f.read())  # bâtie avec le correctif du dépôt, pas un autre
+        self.assertIn(b"Mozilla Public License Version 2.0", archive.read("LICENCE.txt"))
+        self.assertRegex(archive.read("SOURCE.txt").decode(), r"profiler\.git at commit [0-9a-f]{40}")
+        self.assertIn(b"react-dom", archive.read("TIERS.txt"))
 
 
 class Commande(AvecTraces):
@@ -200,13 +330,17 @@ class Commande(AvecTraces):
             demandes.append((geste, demande.get("etape"), demande.get("complet")))
             if geste == "agir":
                 raise travaux.Echec("geste", "rien à toucher")
-            return {"fichier": fichier, "perdue": True} if demande["etape"] == "finir" else {"carte": {"moteur": "Apple M3"}}
+            return {"fichier": fichier, "perdue": True} if demande["etape"] == "finir" else {"carte": {"moteur": "Apple M3"}, "navigateur": "Chrome/150.0.1.2"}
 
-        with mock.patch.object(travaux, "demander", machine), mock.patch.object(travaux, "lire", lambda _: {"ouverture": {"version": "abc"}}):
-            vu = profil.prendre("m", "tache", [], "")
+        with mock.patch.object(travaux, "demander", machine), mock.patch.object(travaux, "lire", lambda _: {"ouverture": {"fiche": {"version": "tache", "commit": "a" * 40, "branche": "tache/x", "modifie": False}}}), \
+             mock.patch.object(registre, "machines", lambda *_: {"m": {"infos": {"nom": "Portable"}}}):
+            vu = profil.prendre("m", "tache", [], "", "toucher #a")
         self.assertEqual(demandes, [("tracer", "commencer", None), ("agir", None, None), ("tracer", "finir", None)])
         self.assertEqual((vu["trace"]["coupee"], vu["trace"]["carte"], len(vu["avertissements"])), (True, "Apple M3", 2))
         self.assertIn("INCOMPLÈTE", "\n".join(profil.en_clair(vu)))
+        self.assertIn("version tache (aaaaaaaa) · branche tache/x · Portable · Chrome/150.0.1.2 · 0,0 s · scénario « toucher #a »", self.atboard("liste")[1])
+        [dit] = json.loads(self.atboard("liste", "--json")[1])["traces"]
+        self.assertEqual([dit[k] for k in ("commit", "branche", "machine", "navigateur", "duree", "scenario")], ["a" * 40, "tache/x", "Portable", "Chrome/150.0.1.2", 0.0, "toucher #a"])
         self.assertTrue(os.path.exists(fichier))
         with mock.patch.object(reglages, "LAB", False):
             self.assertRaises(travaux.Echec, profil.prendre, "m", "tache", [])
@@ -269,6 +403,11 @@ class Temoin(unittest.TestCase):
         self.assertEqual([x[0] for x in principal["reseau"]], ["STATUS_START", "STATUS_STOP"])
         self.assertTrue(all("attente" in x[1] for x in principal["reseau"]))
         self.assertIn("temoin:racine", [x[0] for x in principal["temoins"]])
+        # Deux fois la même trace, dans sa vue « compare », sans dire le fil : le principal des deux côtés, et une différence nulle, en ms.
+        avant, apres, ecart = dit["compares"]
+        self.assertEqual((avant["nom"], apres["nom"], ecart["unite"]), (principal["nom"], principal["nom"], "tracing-ms"))
+        self.assertAlmostEqual(avant["total"]["racine"], principal["total"]["racine"], 3)
+        self.assertAlmostEqual(ecart["total"]["racine"], 0, 3)
 
 
 @unittest.skipUnless(NODE, "node absent")
@@ -280,7 +419,9 @@ class DansLaPage(unittest.TestCase):
         vu = self.voir("seul")
         self.assertIn("Onglet « Performances »", vu["tete"])
         self.assertIn("Aucun pour l'instant", vu["liste"])
-        self.assertEqual(vu["recus"], [["joindre/~lab-trace", nom, '{"traceEvents":[]}'] for nom in ("%C3%A9.json", "b.json.gz")])
+        self.assertEqual(vu["recus"], [["joindre/~lab-trace", nom, version, '{"traceEvents":[]}'] for nom, version in (("%C3%A9.json", "main"), ("b.json.gz", "tri"))])
+        self.assertEqual(vu["choix"], ["main", "tri", "inconnue"])
+        self.assertIn("version main (1a2b3c4d) · machine inconnue", vu["garde"])
         self.assertEqual((vu["lien"], vu["images"]), ("/__versions/lab/afficheur/from-url/x/", 0))  # un nom reste du texte
         self.assertIn("incomplet : sa fin manque", vu["garde"])
         self.assertEqual(vu["demande"], "Effacer pour de bon")
@@ -297,7 +438,11 @@ class DansLaPage(unittest.TestCase):
         self.assertIn("L'app s'ouvre dans Chrome sur Portable", vu["tete"])
         self.assertIn("touche « Commencer »", vu["etapes"][0])
         self.assertRegex(vu["etapes"][1], r"^Enregistre : \d s sur 60")
-        self.assertEqual(vu["envois"], ["ouvrir", "commencer", "arreter"])
+        self.assertEqual((vu["choix"], vu["envois"]), (["main", "tri"], [["ouvrir", "tri"], "commencer", "arreter"]))
+        self.assertIn("tri (1a2b3c4d) se prépare", vu["prepare"])
+        self.assertIn("son aperçu se construit (construction)", vu["prepare"])
+        self.assertEqual(vu["paires"], ["/__versions/lab/trace-comparer/b/a", "/__versions/lab/trace-comparer/a/b"])  # la référence d'abord
+        self.assertEqual(vu["gardees"], [{"trace": "a", "retirer": False}])
         self.assertIn("sa fin manque", vu["attention"])
         self.assertIn("<img src=x>", vu["garde"])
 

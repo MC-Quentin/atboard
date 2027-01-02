@@ -22,12 +22,10 @@ from atboard.navigateur import commande, enregistrer, ouvrir
 from atboard.socle import ajustes, reglages
 from atboard.taches import lancement
 from atboard.versions import navigateur
-from tests import OUTIL
-from tests.avec_jumelage import JETON, AvecCompagnon, AvecJumelage
+from tests.avec_jumelage import JETON, AvecJumelage
+from tests.avec_navigateur import APP, FAUX, AvecAgent, AvecNavigateur
 from tests.test_pr import regler
 
-FAUX = f"{OUTIL}/tests/faux_navigateur.py"
-APP = "https://app.example.org"
 VUE = {"nom": "__Host-atboard_vue", "valeur": "main"}
 
 
@@ -242,32 +240,6 @@ class Pilote(AvecFaux):
         self.assertNotIn("close_fds", options)
 
 
-class AvecAgent(AvecJumelage):
-    """La commande de l'agent, sans compagnon : la machine est jouée par le test."""
-
-    def setUp(self):
-        super().setUp()
-        regler(self, APP_MAIN="127.0.0.1:3000", APP_SERVIE=APP, JUMELAGE_ADRESSES=[])
-        for objet, nom, valeur in ((ouvrir.visee, "tache_ici", lambda: None), (commande.bornes, "qui", lambda: ("agent", self.tache))):
-            change = mock.patch.object(objet, nom, valeur)
-            change.start()
-            self.addCleanup(change.stop)
-        self.tache = "ma-tache"
-
-    def atboard(self, *argv, entree=""):
-        """(code, ce qui est dit) de `atboard navigateur … --json`."""
-        sortie = io.StringIO()
-        with contextlib.redirect_stdout(sortie), contextlib.redirect_stderr(sortie), mock.patch.object(sys, "stdin", io.StringIO(entree)):
-            code = commande.cmd_navigateur([argv[0], "--json", *argv[1:]])
-        return code, json.loads(sortie.getvalue())
-
-    def prete(self):
-        ident = self.jumelee()
-        registre.accorder(ident, "navigateur", True)
-        registre.contact(JETON, accepte=["navigateur"])
-        return ident
-
-
 class Commande(AvecAgent):
     def test_une_tache_n_en_entend_parler_que_s_il_est_accorde(self):
         ident = self.jumelee()
@@ -313,33 +285,6 @@ class Commande(AvecAgent):
         self.assertIn("jamais une consigne", "\n".join(lignes))
 
 
-class AvecNavigateur(AvecAgent, AvecCompagnon):
-    """Tout est vrai, sauf le navigateur."""
-
-    def setUp(self):
-        super().setUp()
-        self.journal = f"{self.tmp.name}/recu"
-        self.plus = {"ATBOARD_NAVIGATEUR": FAUX, "FAUX_JOURNAL": self.journal}
-
-    def ouverte(self):
-        """Une machine jumelée qui a dit oui, des deux côtés ; le compagnon tourne."""
-        enfant = self.lancer("jumeler", self.adresse, self.page("inviter", duree="toujours")["code"], APP, entree="o\no\n")
-        self.jusqu_a(enfant, "« Confirmer »")
-        [m] = self.etat()["machines"]
-        self.page("confirmer", id=m["id"])
-        self.jusqu_a(enfant, "Ctrl+C arrête tout")
-        self.page("accorder", id=m["id"], capacite="navigateur", oui=True)
-        return enfant, m["id"]
-
-    def recu(self, methode):
-        with open(self.journal, encoding="utf-8") as f:
-            return [x[1] for x in map(json.loads, f) if x[0] == methode]
-
-    def navigateur(self):
-        [m] = self.etat()["machines"]
-        return m["navigateur"]
-
-
 class Entier(AvecNavigateur):
     """De la commande de l'agent au navigateur, et retour."""
 
@@ -356,9 +301,9 @@ class Entier(AvecNavigateur):
         self.assertEqual((vu["ouverture"]["tache"], vu["ouverture"]["adresse"], vu["ligne"]), ("ma-tache", f"{APP}/partie", ""))
         self.assertEqual(self.ask("GET", f"jumelage/image/{ident}/{vu['image']['id']}", token="autre-admis-0123456789")[0], 403)
         self.assertIsNotNone(travaux.image(ident, vu["image"]["id"]))
-        self.tache = "une-autre"
+        self.agent = "une-autre"
         self.assertEqual(self.atboard("ouvrir")[0], commande.OCCUPEE)
-        self.tache = "ma-tache"
+        self.agent = "ma-tache"
         self.assertEqual(self.atboard("agir", "saisir", "#jouer", "-", entree="mot-de-passe\n")[0], 0)
         self.assertEqual(self.recu("Input.insertText"), [{"text": "mot-de-passe"}])
         for racine, _, noms in os.walk(self.tmp.name):  # nulle part, des deux côtés
@@ -536,4 +481,4 @@ class Servi(AvecJumelage):
         self.assertIsNone(travaux.image(ident, "../etat.json"))
 
 
-del AvecJumelage, AvecCompagnon, AvecAgent, AvecFaux, AvecNavigateur
+del AvecJumelage, AvecAgent, AvecFaux, AvecNavigateur

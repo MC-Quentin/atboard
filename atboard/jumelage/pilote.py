@@ -53,7 +53,7 @@ class Navigateur:
         self.enfant = Enfant([programme, *drapeaux(profil, adresses), "about:blank"])
         self.tuyau = Tuyau(self.enfant, self._evenement)
         try:
-            self.tuyau.appeler("Browser.getVersion", delai=30)
+            self.produit = str(self.tuyau.appeler("Browser.getVersion", delai=30).get("product") or "")[:80]  # « Chrome/150.0.7204.50 »
             self.tuyau.appeler("Fetch.enable", {"patterns": [{"urlPattern": "*"}]})  # d'abord : rien ne part avant
             self.tuyau.appeler("Browser.setDownloadBehavior", {"behavior": "deny"})
             self.tuyau.appeler("Browser.grantPermissions", {"permissions": []})  # aucune, pour aucune adresse
@@ -390,7 +390,7 @@ class Navigateur:
         except Rate:
             self._jouer("marquer", False)
             raise
-        return {"carte": self.carte}, b""
+        return {"carte": self.carte, "navigateur": self.produit}, b""
 
     def _finir(self):
         self.tuyau.appeler("Tracing.end")

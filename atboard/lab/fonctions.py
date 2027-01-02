@@ -3,6 +3,9 @@ l'enregistrement ou un intervalle. Les mêmes échantillons que dans l'afficheur
 
 Ce sont des estimations : une fonction plus courte que le pas entre deux échantillons peut ne pas s'y voir, et leur nombre n'est pas un nombre d'appels."""
 
+import array
+import itertools
+
 from atboard.lab import importer
 from atboard.lab.importer import AU_REPOS
 
@@ -19,25 +22,30 @@ class Vue:
 
     def __init__(self, fil, de, a):
         self.fil, self.noms = fil, {x: importer.nom_v8(c, ()) for x, c in fil.cadres.items()}
-        self.temps, pas = {}, []
+        self.temps, self.carres, pas = {}, {}, array.array("d")  # par nœud : sa durée ; la somme des carrés de ses échantillons, dont vient l'incertitude
         bout = max(fil.fin or 0, fil.heures[-1])
-        for x, d, f in zip(fil.vus, fil.heures, [*fil.heures[1:], bout], strict=True):
+        for x, d, f in zip(fil.vus, fil.heures, itertools.chain(itertools.islice(fil.heures, 1, None), (bout,)), strict=True):
             if (ici := min(f, a) - max(d, de)) > 0:
                 self.temps[x] = self.temps.get(x, 0) + ici
+                self.carres[x] = self.carres.get(x, 0) + ici * ici
                 pas.append(f - d)
         self.pas = sorted(pas)[len(pas) // 2] if pas else 0
         self.total = sum(self.temps.values())
         self.repos = sum(v for x, v in self.temps.items() if self.noms.get(x) == AU_REPOS)
 
-    def pile(self, x):
-        """Les fonctions de ce nœud, la plus profonde d'abord ; la racine n'en est pas une."""
+    def noeuds(self, x):
+        """Ce nœud et ceux qui l'appellent, le plus profond d'abord ; la racine n'en est pas une."""
         faite, vus = [], set()
         while x in self.noms and x not in vus:
             vus.add(x)
             if self.noms[x].nom != "(root)":
-                faite.append(_nommer(self.noms[x]))
+                faite.append(x)
             x = self.fil.parents.get(x)
         return faite
+
+    def pile(self, x):
+        """Les fonctions de ce nœud, la plus profonde d'abord."""
+        return [_nommer(self.noms[n]) for n in self.noeuds(x)]
 
     def piles(self):
         for x, v in self.temps.items():

@@ -100,6 +100,8 @@ class Faux:
             self.retenues.pop(p["requestId"])(methode == "Fetch.continueRequest")
         elif methode == "Page.navigate":
             return self.charger(m["id"], p["url"])
+        elif methode == "Browser.getVersion":
+            return {"protocolVersion": "1.3", "product": "Chrome/150.0.1.2"}
         elif methode == "SystemInfo.getInfo":
             return {"gpu": {"devices": [{"deviceString": "Apple M3"}], "featureStatus": {"gpu_compositing": "enabled"}}}
         elif methode == "Page.getFrameTree":
