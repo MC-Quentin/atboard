@@ -528,7 +528,7 @@ class LaConsigne(unittest.TestCase):
         for texte in textes():
             self.assertNotIn(" lab ", texte)
         with mock.patch.object(reglages, "LAB", True):
-            for capacites, dit in (({"apercu"}, "atboard lab suite --comparer --attendre 1800 en tâche de fond"), (set(), "atboard lab mesurer <cible>")):
+            for capacites, dit in (({"apercu"}, "atboard tester <gestes> en tâche de fond"), (set(), "atboard lab mesurer <cible>")):
                 with mock.patch.object(modules, "capacites", lambda c=frozenset(capacites): c):
                     neuve, reprise = textes()
                 for texte in (neuve, reprise):

@@ -16,6 +16,16 @@ l'étiquette `vX.Y.Z` que pose la publication d'une version ; le fichier `VERSIO
   Depuis un essai, la page renvoie vers l’installation pour le jumelage et les réglages du projet.
 - `./essai.sh --lab` permet d’essayer le Lab quand le projet ne l’a pas configuré.
 
+**« Tester », à l'essai**
+
+- **Un seul toucher, sur la fiche d'une tâche ou sur la branche principale** : sa version s'ouvre dans un onglet de ton navigateur, et son agent y joue des gestes, regarde et mesure.
+  Rien à installer ; l'iPhone aussi. « Arrêter », ou fermer l'onglet, y met fin ([docs/tester.md](docs/tester.md)).
+- **Une commande pour l'agent**, `atboard tester` : elle attend ton toucher, puis rend d'un coup la fluidité de chaque geste, ce qui a fait attendre, le plus lourd, le réseau, la mémoire,
+  les erreurs et une image. `--comparer` rejoue les mêmes gestes sur la branche principale et dit l'écart hors du bruit.
+- **L'agent agit avec ta session dans l'app**, une demi-heure au plus, sur cette version seulement. Il faut le Lab allumé et sa sonde dans l'app.
+- **Rien de cela n'a tourné dans un vrai navigateur** : l'essai à faire est au bas du guide.
+- L'accueil d'une tâche ne propose plus `atboard lab suite --comparer` quand Atboard sert l'app, mais `atboard tester`. La commande, elle, reste.
+
 ## 0.10.0 — 2027-01-02
 
 **Avant de mettre à jour.** Il n'y a rien à changer. Six choses à savoir :

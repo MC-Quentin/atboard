@@ -8,7 +8,7 @@
 //
 // Pendant que Chrome enregistre un profil, ce que l'app nomme s'y écrit en marqueurs (docs/profileur.md). Une page ne sait pas qu'on l'enregistre : le
 // navigateur piloté le lui dit ; à la main, c'est `atboardLab.marquer()` dans la console.
-// Elle ne lit ni texte, ni champ, ni adresse entière : ce qu'elle rend, ce sont des nombres, et le service les refait un par un.
+// Hors de « Tester » (docs/tester.md), elle ne lit ni texte, ni champ, ni adresse entière : elle rend des nombres, que le service refait un par un.
 (() => {
   'use strict';
   if (globalThis.atboardLab || window !== window.top) return;
@@ -24,9 +24,9 @@
 
   // ── Ce que l'app voit ─────────────────────────────────────────────────────────────────────────
 
-  requestAnimationFrame = f => image(passage ? t => {
+  requestAnimationFrame = f => image(passage || outils.apres ? t => {
     if (passage && t !== passage.derniere) { passage.derniere = t; passage.images++; }
-    return f(t);
+    try { return f(t); } finally { outils.apres?.(); } // l'image vient d'être dessinée : c'est là qu'elle se lit
   } : f);
 
   // Hors d'un profil, nommer ne coûte qu'une question. Pendant, une heure s'écrit ; l'arbre se fait après le passage.
@@ -119,15 +119,23 @@
 
   // ── Au chargement : la page d'avant a pu laisser une mesure en cours ──────────────────────────
 
-  const garde = lire(CLE);
-  if (garde) {
+  // « Tester » (docs/tester.md) : cet onglet-ci, ouvert par un toucher du propriétaire, a un jeton. Il quitte l'adresse avant les scripts de l'app.
+  const TESTER = 'atboard-tester', donne = /^#atboard-tester=([\w-]{32,80})$/.exec(location.hash)?.[1];
+  if (donne) { sessionStorage.setItem(TESTER, JSON.stringify(donne)); history.replaceState(history.state, '', location.pathname + location.search); }
+  const jeton = !window.opener && lire(TESTER), garde = lire(CLE);
+  if (jeton) {
+    outils.apres = () => {};
+    outils.erreurs = [];
+    for (const type of ['error', 'unhandledrejection']) addEventListener(type, e => { if (outils.erreurs.length < 200) outils.erreurs.push([heure(), e]); }, true);
+    import('/__vue/tester/pilote.js').then(x => x.brancher(outils, jeton)).catch(() => {});
+  } else if (garde) {
     performance.setResourceTimingBufferSize?.(2000); // 250 d'ordinaire : une app en développement en demande bien plus
     passage = vierge(); // ce que l'app nomme en se chargeant se note déjà
     charger().then(x => x.reprendre(garde)).catch(() => { passage = null; });
   } else chercher();
   ecouter();
   document.addEventListener(MARQUER, () => ecouter());
-  const demandez = () => { chercher().catch(() => {}); };
+  const demandez = () => { if (!jeton) chercher().catch(() => {}); };
   document.addEventListener('visibilitychange', demandez);
   addEventListener('focus', demandez);
 })();

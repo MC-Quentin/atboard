@@ -201,7 +201,7 @@ class Element extends Noeud {
 }
 for (const a of REFLETS) Object.defineProperty(Element.prototype, a, { get() { return this.attrs.has(a); }, set(v) { if (v) this.attrs.set(a, ''); else this.attrs.delete(a); } });
 for (const [p, a] of Object.entries(TEXTES)) Object.defineProperty(Element.prototype, p, { get() { return this.attrs.get(a) || ''; }, set(v) { this.attrs.set(a, String(v)); } });
-for (const p of NULS) Object.defineProperty(Element.prototype, p, { get() { return 0; } });
+for (const p of NULS) Object.defineProperty(Element.prototype, p, { get() { return 0; }, configurable: true });
 
 class Document extends Noeud {
   constructor(fenetre) { super(null); this.nodeType = 9; this.defaultView = fenetre; this.hidden = false; this.visibilityState = 'visible'; this.titre = ''; }

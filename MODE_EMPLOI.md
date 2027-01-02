@@ -837,6 +837,16 @@ Un agent peut demander à mesurer sa version avant de te la rendre. Sa demande s
 
 Un agent s'en sert par `atboard lab`. Le guide, avec ce qu'il faut ajouter à ton app : [docs/lab.md](docs/lab.md).
 
+## Laisser un agent se servir de l'app
+
+Le Lab allumé, la fiche d'une tâche a « Tester », dans « Détails », et l'accueil « Tester main dans un onglet ». Un agent qui a fini te demande d'y toucher.
+
+1. Touche « Tester » : un onglet s'ouvre, la version s'y prépare, puis l'app paraît avec un bandeau.
+2. Laisse l'onglet à l'écran. L'agent y joue ses gestes avec ta session, et mesure. Cela vaut une demi-heure, pour cette tâche et cette version.
+3. « Arrêter », dans le bandeau ou sur la fiche, ou fermer l'onglet, y met fin.
+
+Le guide, avec ce que l'image ne montre pas : [docs/tester.md](docs/tester.md).
+
 ## Jumeler une machine
 
 Facultatif. « Réglages », « Machines », « Allumer le jumelage » relie ton Mac, ton PC ou un autre Linux à Atboard. Tu vois son

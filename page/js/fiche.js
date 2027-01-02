@@ -25,6 +25,7 @@ import { departDe, envoiDe, teteNeuve } from './taches.js';
 import { dayMonth, descOf, fullDate, parseSubj, plural, short, titleOf, unwrap } from './textes.js';
 import { veilleButton } from './veille.js';
 import { lieuHtml } from './lieux.js';
+import { testerHtml } from './tester.js';
 import { detailsDiscussion } from './discussions.js'; // en dernier : les modules s'importent en rond
 
 export let F = null; // la fiche de branche ouverte : { nom, tache, onglet, sel, cites, conv, envoi }
@@ -244,6 +245,7 @@ function renderDetails(b) {
   if (posable(b)) acts.push(`<button class="btn" data-poser="${esc(b.nom)}" data-tete="${esc(b.tete)}">${ICON.merge}Poser sur ${BRANCHE}</button>`);
   if (terminable(b)) acts.push(`<button class="btn sec" data-terminer="${esc(b.nom)}">Terminer</button>`);
   if (b.avance && !b.perimee) acts.push((mergeable(b) || essayable(b)) && !dabord ? voirButton(b.tete, 'Voir').replace('class="btn"', 'class="btn sec"') : voirButton(b.tete, 'Voir'));
+  if (b.tache && b.tache.nom) acts.push(testerHtml(b.tache.nom));
   if (url) acts.push(extLink(url, 'App Claude', ICON.chat));
   if (b.avance) acts.push(`<button class="btn sec" data-mise="${esc(p && p.etat === 'OPEN' ? 'pr:' + num(p.numero) : 'branche:' + b.nom)}">${ICON.graphe}Commits</button>`);
   if (p) acts.push(extLink(p.url, 'PR'), extLink(p.url + '/files', 'Différences'));
