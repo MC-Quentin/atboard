@@ -31,8 +31,7 @@ oublie son profil, connexion comprise.
 atboard navigateur ouvrir                                    la version de ta tâche (commitée, poussée) ; --main : la principale
 atboard navigateur agir toucher '#jouer' + attendre 500      un ou plusieurs gestes, puis ce qu'on voit
 atboard navigateur voir                                      l'image, le texte, ce qui se touche, les erreurs
-atboard navigateur tracer glisser 400,300 700,300 800        les mêmes gestes, mesurés
-atboard navigateur profiler toucher '#jouer'                 les mêmes gestes, chaque fonction enregistrée, à ouvrir dans la page
+atboard navigateur profiler toucher '#jouer'                 les mêmes gestes, chaque fonction enregistrée : à ouvrir dans la page, ou à lire
 atboard navigateur fermer
 ```
 
@@ -55,15 +54,11 @@ sélecteur CSS ou une position, en pixels de la page. Un secret se saisit par l'
 ## La carte graphique
 
 Chaque ouverture dit le moteur de rendu, WebGL et `navigator.gpu`, tels que l'app les voit. Un rendu logiciel (SwiftShader, llvmpipe, WARP) est annoncé, et
-`tracer` le refuse. Il refuse aussi une fenêtre cachée.
+`profiler` le refuse. Il refuse aussi une fenêtre cachée.
 
-`tracer` fait une session du Lab, la même qu'à la main ([lab.md](lab.md)), et enregistre en même temps la trace du navigateur. Une marque commune met les
-deux à la même heure : chaque geste a son image la plus longue, son temps de carte graphique et celui des workers. La trace est
-aussi rangée dans les profils du Lab. Il faut que le Lab soit allumé et que l'app charge sa sonde. Soixante secondes et 24 Mo au plus.
-
-`profiler` n'ouvre pas de session du Lab et ne recharge rien : Chrome enregistre tout ce que demande son onglet Performances, et le profil s'ouvre dans Firefox
-Profiler ([profileur.md](profileur.md)). Il n'ajoute aucun ordre à la liste du compagnon : les mêmes, avec plus de catégories, écrites là-bas. Ni les cookies
-ni le texte des scripts n'en font partie.
+`profiler` ne recharge rien : Chrome enregistre tout ce que demande son onglet Performances, et le profil s'ouvre dans Firefox Profiler, ou se lit par
+`atboard lab trace fonctions` ([profileur.md](profileur.md)). Ses catégories sont écrites dans le compagnon ; ni les cookies ni le texte des scripts n'en font partie. Il
+faut que le Lab soit allumé. Soixante secondes et 24 Mo au plus. Toi aussi, tu peux t'en servir, depuis la fenêtre du Lab : « Enregistrer un profil ».
 
 Regarder a un prix : la trace, et le contrôle de chaque requête, ralentissent un peu. Compare deux mesures faites ainsi, pas l'une d'elles à une mesure faite à la main.
 
@@ -101,7 +96,7 @@ Pas dans cette version. Firefox ne se pilote plus que par un port local, Safari 
 2. `compagnon.py connexion` dans un deuxième terminal : une fenêtre vide s'ouvre, sans tes favoris. Connecte-toi, puis quitte ce navigateur.
 3. Demande à un agent : « ouvre l'app dans le navigateur de ma machine et dis-moi la carte graphique ». Une fenêtre s'ouvre, déjà connectée ;
    il nomme ta vraie carte.
-4. Demande-lui de toucher un bouton, puis de mesurer un geste. Le bouton réagit sous tes yeux ; la mesure paraît dans le Lab.
+4. Demande-lui de toucher un bouton, puis d'enregistrer le profil d'un geste. Le bouton réagit sous tes yeux ; le profil paraît dans le Lab.
 5. Demande-lui d'ouvrir `https://example.com` : c'est refusé.
 6. « Arrêter le navigateur » dans la page : la fenêtre se ferme en deux secondes, l'agent ne peut pas la rouvrir. « Laisser reprendre ».
 7. Fais-le rouvrir, ferme la fenêtre à la main : même chose, jusqu'à ce que tu relances le compagnon.

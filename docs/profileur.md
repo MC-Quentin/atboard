@@ -5,32 +5,45 @@ Quelle fonction a été appelée, par qui, quand, combien de temps, sur quel fil
 
 **À l'essai.** L'import et la lecture sont vérifiés sous Node, sur de vrais échantillons de V8. Rien n'a encore été essayé dans un vrai Chrome.
 
+La fenêtre du Lab (« Plus », « Lab ») commence par « Enregistrer un profil », puis la liste de ceux qui sont gardés : touche un nom, l'afficheur s'ouvre.
+
 ## En enregistrer un toi-même, sans rien installer
 
 Sur un ordinateur, avec Chrome :
 
-1. Ouvre ton app, puis les outils de développement, onglet « Performances ».
-2. Enregistre, fais ce que tu veux comprendre, arrête. Quelques secondes suffisent.
-3. La flèche vers le bas, « Enregistrer le profil ».
-4. Dans la page d'Atboard : « Plus », « Lab », « Importer une trace de Chrome », puis touche son nom : l'afficheur s'ouvre.
+1. Ouvre ton app, puis ses outils : Cmd+Option+I sur Mac, F12 ailleurs.
+2. Onglet « Performances » : touche le rond, sers-toi de l'app, touche-le encore. Quelques secondes suffisent.
+3. La flèche vers le bas enregistre le fichier.
+4. Dans la fenêtre du Lab, « Importer le fichier ».
 
 Ou `atboard lab trace importer <fichier>`, qui donne l'adresse à ouvrir.
 
-## Par un agent, sur une machine jumelée
+## D'un toucher, sur une machine jumelée
+
+Si un ordinateur est jumelé et que tu lui as accordé « Navigateur » ([navigateur.md](navigateur.md)) :
+
+1. « Enregistrer un profil » : l'app s'ouvre sur cette machine, dans une fenêtre de Chrome à part, sur la branche principale.
+2. Va à l'endroit à mesurer, puis « Commencer ». L'enregistrement part quand la fenêtre de Chrome est à l'écran.
+3. Sers-toi de l'app **dans cette fenêtre**, toi-même. Une minute au plus.
+4. « Arrêter » : le profil arrive dans la liste.
+
+Ce sont les ordres dont un agent se sert déjà, aucun de plus. Un agent qui s'en sert à ce moment-là occupe la machine, et inversement.
+
+## Par un agent, sur la même machine
 
 ```
 atboard navigateur ouvrir
 atboard navigateur profiler toucher '#jouer' + attendre 500
 ```
 
-Le même enregistrement, sans les mains ([navigateur.md](navigateur.md)). L'app n'est pas rechargée, et n'a besoin ni de la sonde ni d'un en-tête.
+Le même enregistrement, sans les mains. L'app n'est pas rechargée, et n'a besoin ni de la sonde ni d'un en-tête.
 
 ## Ce qu'on y lit
 
 | Dans l'afficheur | D'où ça vient | Nature |
 | --- | --- | --- |
 | « Arbre d'appels », « Graphique en flammes », « Graphique des piles » | une pile environ toutes les 0,1 à 0,25 ms, sur chaque fil qui a du JavaScript | **estimé** |
-| Marqueurs : tâches, style, mise en page, ramasse-miettes, `performance.measure` | le début et la fin que Chrome a notés | **mesuré** |
+| Marqueurs : tâches, style, mise en page, ramasse-miettes, `performance.measure`, et ce que l'app nomme | le début et la fin que Chrome a notés | **mesuré** |
 | « Réseau » | l'envoi et la fin de chaque requête | **mesuré** |
 | `GPUTask`, processus graphique | quand ce processus a travaillé | **mesuré**, mais voir plus bas |
 
@@ -38,9 +51,37 @@ Le même enregistrement, sans les mains ([navigateur.md](navigateur.md)). L'app 
   trace (`src/profiler/tracing-cpu-profiler.cc`, dépôt `v8/v8`) ; cela ne se règle pas.
 - **Le nombre d'appels n'y est pas.** Aucun échantillon ne peut le dire.
 - **La carte graphique** : on voit quand le processus graphique de Chrome est occupé. Ni le temps passé sur la carte elle-même, ni quelle passe ou quel shader.
-  Pour cela, l'app doit se chronométrer ([lab.md](lab.md), « Où part le temps »).
+  Pour cela, l'app doit se chronométrer ([lab.md](lab.md), « Où part le temps, au terminal »). Ces durées-là n'ont pas d'heure, ou ont celle d'une autre horloge :
+  elles ne paraissent pas dans le profil. Il faudrait étalonner les deux horloges.
 - **Une trace incomplète le dit** : Chrome signale que sa mémoire était pleine, et le profil est marqué « incomplet ». Un fichier abîmé ou coupé en route est refusé.
   Pour une trace importée, Atboard ne peut pas le savoir : le fichier de l'onglet Performances ne le dit pas.
+
+## Ce que l'app nomme, dans le profil
+
+Ce que ton app dit à `atboardLab` ([modules.md](modules.md), « Nommer ce qui prend du temps ») devient un marqueur, avec son début, sa fin et son fil, workers compris.
+
+- **Sur une machine jumelée**, tout seul : la sonde l'apprend quand l'enregistrement part, et s'arrête avec lui.
+- **À la main** : `atboardLab.marquer()` dans la console, juste avant d'enregistrer. Cela vaut jusqu'au prochain chargement de la page.
+
+Le reste du temps, rien ne s'écrit. Au-delà de 100 000 noms par fil, un dernier marqueur dit que la suite manque.
+
+## Lire un profil au terminal
+
+Pour un agent : les mêmes échantillons, comptés de la même façon. `--json` partout ; sans nom de trace, la dernière.
+
+```text
+atboard lab trace fonctions [trace]             les plus lourdes, fil par fil ; --tri propre|total, --chercher M
+atboard lab trace appels <fonction> [trace]     qui l'appelle, et où va son temps
+atboard lab trace nommes [trace]                ce que l'app a nommé, et quand
+        --fil principal                         un seul fil
+        --de 1.2 --a 1.5                        cet intervalle, en secondes depuis le début de l'enregistrement
+        --nombre 20                             lignes par fil
+```
+
+- **Temps propre** : ce que la fonction prend elle-même. **Temps total** : avec ce qu'elle appelle ; une fonction qui s'appelle elle-même n'y compte qu'une fois.
+- **Un nom qui en désigne plusieurs** est refusé, et la réponse les donne, à recopier entre guillemets : `"physique app.js:10"`.
+- **Un intervalle de quelques millisecondes** ne tient qu'à quelques dizaines d'échantillons : lis-le comme un ordre de grandeur.
+- Une trace de 300 Mo se lit en cinq secondes environ, sans tenir en mémoire.
 
 ## Juger l'outil : la page témoin
 
@@ -66,15 +107,20 @@ Un profil dit donc où part le temps, à quelques pour cent près pour ce qui du
 
 `Profiler.startPreciseCoverage` avec `callCount` le donne : 2 000 000 sur 2 000 000 dans la page témoin. Son prix, sous Node : la boucle de toutes petites fonctions prend six
 fois plus de temps, un gros tri jusqu'à une fois et demie ; tout revient à la normale ensuite. Il compte, mais fausse les durées : ce serait un enregistrement à part, jamais le
-même. Il n'est pas construit.
+même. Il n'est pas construit : il faudrait ajouter trois ordres à la liste du compagnon, les envoyer aussi à chaque worker, et recoudre ces comptes avec les noms du profil.
 
 ## Sur iPhone
 
-Une page ne peut pas le faire elle-même : Safari ne donne aucune pile. Branché à un Mac, oui, d'après la documentation : l'inspecteur web
+Une page ne peut pas le faire elle-même : Safari ne donne aucune pile. La fenêtre du Lab le dit, et propose la mesure rapide. Branché à un Mac, oui, d'après la documentation : l'inspecteur web
 [s'attache au téléphone](https://webkit.org/web-inspector/enabling-web-inspector/), son onglet Timelines échantillonne le JavaScript et
 [exporte l'enregistrement](https://webkit.org/web-inspector/timelines-tab/) ; le fichier porte les piles et leurs durées
 (`TimelineRecording.js`, dépôt `WebKit/WebKit`), prises toutes les millisecondes.
-L'afficheur ne lit pas ce format : il faudrait un convertisseur. Ni essayé, ni construit.
+L'afficheur ne lit pas ce format : il faudrait un convertisseur. Ni essayé, ni construit. Ce qu'il coûterait :
+
+- **Le cœur est petit** : des piles et leurs durées vers un profil que l'afficheur ouvre déjà, de l'ordre de deux cents lignes, et ses tests.
+- **Le risque est le format** : il n'est pas documenté, et change avec Safari. Il faut un vrai fichier pour commencer, puis un essai à chaque version majeure.
+- **Ce qui manquerait** : dix fois moins d'échantillons qu'avec Chrome, donc rien sous dix millisecondes ; et rien de la carte graphique.
+- **Le geste reste à la main** : un câble, un Mac, Safari, un fichier à importer. Aucun programme d'Atboard ne peut le lancer.
 
 ## L'afficheur
 
@@ -96,6 +142,7 @@ adresses de ton app et les noms de ses fonctions. 24 Mo au plus, compressée ; l
 atboard lab trace liste
 atboard lab trace voir [trace]          « dernier » si on ne dit rien ; donne l'adresse à ouvrir
 atboard lab trace importer <fichier> [--nom N]
+atboard lab trace fonctions | appels | nommes …    plus haut
 atboard lab trace temoin [trace]
 atboard lab trace effacer [trace]
 ```

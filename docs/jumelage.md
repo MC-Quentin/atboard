@@ -83,7 +83,7 @@ l'est pas.
 
 | Capacité | Ses gestes |
 | --- | --- |
-| `navigateur` | `ouvrir` une adresse du projet, `agir` dans la page, `voir` ce qu'elle montre, `tracer` ce que cela coûte, `fermer` |
+| `navigateur` | `ouvrir` une adresse du projet, `agir` dans la page, `voir` ce qu'elle montre, `tracer` ce que cela coûte (un profil entier), `fermer` |
 | `tests` | `passer` |
 
 Il n'y a pas de geste « commande », et il ne doit pas y en avoir. Brancher une capacité demande trois choses :

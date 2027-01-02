@@ -5,19 +5,25 @@ l'étiquette `vX.Y.Z` que pose la publication d'une version ; le fichier `VERSIO
 
 ## À venir
 
-**Avant de mettre à jour.** Il n'y a rien à changer. Trois choses à savoir :
+**Avant de mettre à jour.** Il n'y a rien à changer. Quatre choses à savoir :
 
+- **La fenêtre du Lab change** : elle n'enregistre plus de session et ne montre plus les anciens profils. Ceux que tu as restent sur la machine, et se relisent au
+  terminal : `atboard lab session`, `atboard lab profil`.
 - **Le navigateur des agents est refusé par défaut.** Une machine déjà jumelée ne gagne rien : il y faut une nouvelle ligne à coller, ton accord là-bas, puis « Accorder » dans
   la page.
 - **Une adresse de plus s'ouvre aux machines jumelées**, jumelage allumé : celle où elles rendent une image ou une trace. Elle exige leur jeton.
 - **Rien n'en a été essayé sur un vrai Mac ni un vrai PC** : les tests parlent à un faux navigateur. Un essai de cinq minutes est écrit dans
   [docs/navigateur.md](docs/navigateur.md).
 
-**Un profil entier dans le Lab, à l'essai**
+**Le Lab devient un profileur, à l'essai**
 
-- **Quelle fonction, appelée par qui, quand, combien de temps, sur quel fil** : une trace enregistrée par Chrome s'importe dans le Lab et s'ouvre dans Firefox Profiler, servi par
-  Atboard. Rien ne part ailleurs ([docs/profileur.md](docs/profileur.md)).
-- **Un agent l'enregistre aussi**, sur une machine jumelée : `atboard navigateur profiler`.
+- **« Enregistrer un profil »** : chaque fonction, appelée par qui, quand, combien de temps, sur quel fil. Chrome enregistre, Firefox Profiler montre, servi par Atboard. Rien
+  ne part ailleurs ([docs/profileur.md](docs/profileur.md)).
+- **D'un toucher sur un ordinateur jumelé**, ou en important le fichier de l'onglet Performances de Chrome. Sur un iPhone, la fenêtre dit que ce n'est pas possible.
+- **Un agent l'enregistre et le lit aussi** : `atboard navigateur profiler`, puis `atboard lab trace fonctions`, `appels` et `nommes`, sur l'intervalle et le fil voulus.
+- **Ce que l'app nomme par `atboardLab` paraît dans le profil**, workers compris. Rien à changer dans son code.
+- **« Mesure rapide »** garde la question « cette version est-elle plus lente que main ? », sur tout appareil. La sonde ne pèse plus que 9 Ko tant que rien ne se mesure.
+- **Retirés** : les sessions, leur ligne de temps et leurs causes, le graphe en flammes et le classement dans la page, `atboard navigateur tracer`.
 - **Une page témoin**, dont les réponses sont connues, dit de combien le profil se trompe : `atboard lab trace temoin`.
 - **L'afficheur n'est pas livré avec l'outil** : il se construit une fois. Sans lui, le Lab le dit.
 
@@ -25,8 +31,7 @@ l'étiquette `vX.Y.Z` que pose la publication d'une version ; le fichier `VERSIO
 
 - **Un agent ouvre l'app dans un vrai navigateur**, sur ton Mac ou ton PC jumelé, avec sa carte graphique : `atboard navigateur`. Il touche, glisse, pince, défile, saisit,
   puis voit l'image de l'écran, le texte et les erreurs ([docs/navigateur.md](docs/navigateur.md)).
-- **Il mesure ce que ses gestes coûtent** : une session du Lab et la trace du navigateur, à la même heure. Le temps de la carte graphique et des workers se lit
-  geste par geste. Un rendu sans carte graphique est dit, et n'est pas mesuré.
+- **Il enregistre ce que ses gestes coûtent** : un profil entier, fonction par fonction. Un rendu sans carte graphique est dit, et n'est pas mesuré.
 - **Tu vois qui s'en sert, et tu l'arrêtes d'un geste** : la tâche, l'adresse et la dernière image dans « Machines » ; fermer sa fenêtre l'arrête aussi.
 - **Un profil à part, et ton app seulement** : ni tes cookies, ni tes mots de passe ; les adresses sont fixées sur la machine, et la page d'Atboard en est exclue.
 
