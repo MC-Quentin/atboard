@@ -164,6 +164,10 @@ Dans **Travaux**, les tâches qui attendent une action passent en tête. « À t
 pour revoir toute la liste. La recherche porte sur les tâches en cours. Tu peux saisir des mots du titre, une branche, un numéro
 de PR, un compte ou un chantier. Les accents et les majuscules ne comptent pas.
 
+« Tri » range les tâches en cours par priorité, par activité récente, par date de création ou par nom. « Priorité » est l'ordre
+d'origine : ce qui t'attend, puis les PR ouvertes, puis l'activité la plus récente. L'activité compte les messages autant que les commits,
+et une tâche dont l'agent travaille passe devant. Ton choix reste sur cet appareil.
+
 - **Le titre** ouvre la fiche. La bulle ouvre directement la conversation.
 - **Le chevron** déplie le suivi, avec les étapes, les contrôles et les autres actions. Le suivi reste ouvert quand les données changent.
 - **Voir main** ouvre l'application sur la branche principale. Si le projet ne sert aucune application, le propriétaire peut ouvrir

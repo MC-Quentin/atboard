@@ -38,6 +38,26 @@ class Accueil(unittest.TestCase):
         self.assertEqual(vu["cherche"], [["Essai"], [TRI], [], "Aucune tâche ne correspond."])
         self.assertEqual((vu["retrouve"], vu["relu"]), ([EXPORT], [[EXPORT], True]))
 
+    def test_une_discussion_a_l_instant_passe_devant_des_commits_plus_recents(self):
+        """Sans commit, une tâche porte la date de la branche principale : elle quittait les dix conversations récentes."""
+        vu = self.jouer("tri")
+        travaux = [f"Travail-{i}" for i in range(1, 11)]
+        self.assertEqual(vu["raccourcis"], [EXPORT, TRI, "Fil", *travaux[:7]])  # au travail, puis par dernier message ou commit
+        self.assertEqual((vu["tri"], vu["lignes"]), ("priorite", [TRI, *travaux, EXPORT, "Fil"]))  # « À poser » l'attend : devant
+
+    def test_le_tri_choisi_range_la_liste_et_se_retrouve(self):
+        vu = self.jouer("tri")
+        travaux = [f"Travail-{i}" for i in range(1, 11)]
+        self.assertEqual(vu["tris"]["activite"], [EXPORT, TRI, "Fil", *travaux])
+        self.assertEqual(vu["tris"]["recentes"], [TRI, *travaux, "Fil", EXPORT])
+        self.assertEqual(vu["tris"]["anciennes"], [EXPORT, "Fil", *reversed(travaux), TRI])
+        self.assertEqual(vu["tris"]["nom"], [EXPORT, "Fil", *travaux, TRI])  # « Travail-10 » après « Travail-9 »
+        self.assertEqual((vu["deplie"], vu["garde"]), (True, "nom"))
+        garde = self.jouer("tri-garde")
+        self.assertEqual((garde["tri"], garde["lignes"]), ("nom", vu["tris"]["nom"]))
+        inconnu = self.jouer("tri-inconnu")
+        self.assertEqual((inconnu["tri"], inconnu["lignes"]), ("priorite", vu["lignes"]))
+
     def test_une_tache_finie_quitte_aussi_les_raccourcis(self):
         vu = self.jouer("tout")
         self.assertEqual((vu["finies"], vu["titres"][-1]), (["Finie"], "Finies 1"))

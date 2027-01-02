@@ -3,7 +3,7 @@ import { renderApercu, voirHtml } from './apercu.js';
 import { renderGraph } from './arbre.js';
 import { renderAgents } from './bandeau.js';
 import { $, esc, num } from './base.js';
-import { aFaire, agentDe, ailleurs, aLui, attentesDe, apercuConseille, auTravail, blockingOf, bloquants, canWrite, CONSEIL, contributeurs, convOf, decidable, essayable, finie, gesteDe, isPreviewed, mergeable, neeLe, openOf, plusieurs, pointsOf, posable, proprio, rangee, resteLivre, sessionLive, terminable, urlOf, voitDe, warmChip } from './branches.js';
+import { aFaire, agentDe, ailleurs, aLui, attentesDe, apercuConseille, auTravail, blockingOf, bloquants, canWrite, CONSEIL, contributeurs, convOf, creeeLe, decidable, essayable, finie, gesteDe, isPreviewed, mergeable, neeLe, openOf, parActivite, plusieurs, pointsOf, posable, proprio, rangee, resteLivre, sessionLive, terminable, urlOf, voitDe, warmChip } from './branches.js';
 import { franc, GENRES } from './attente.js';
 import { coutTexte, marque, neufs, sansCout } from './conso.js';
 import { finiesHtml } from './contexte.js';
@@ -23,7 +23,7 @@ import { ouvertsHtml } from './ouverts.js';
 import { archiveDite, etapeDite, parcoursHtml } from './etapes.js';
 import { arriveeDePr, arriveeHtml } from './arrivee.js';
 import { renderPastille } from './parametres.js';
-import { APERCU, BRANCHE, relecteur, RISK, RISQUE, TOUJOURS_PR } from './reglages.js';
+import { APERCU, BRANCHE, cle, relecteur, RISK, RISQUE, TOUJOURS_PR } from './reglages.js';
 import { seuilBouton, seuilCarte, seuilChip } from './seuils.js';
 import { accountName, age, descOf, fullDate, hhmm, jetons, parseSubj, plural, rel, short, titleOf } from './textes.js';
 import { productionHtml, renderAccueil } from './accueil.js'; // en dernier : les modules s'importent en rond, et l'ordre de ceux d'avant compte
@@ -274,9 +274,25 @@ $('#a-traiter').addEventListener('click', () => {
   filtrer();
 });
 
+// L'ordre des tâches en cours, au choix de chacun et gardé sur son appareil. D'origine : ce qui attend le propriétaire, puis les PR ouvertes.
+const TRIS = {
+  priorite: (a, b) => aLui(b) - aLui(a) || (b.pr && b.pr.etat === 'OPEN') - (a.pr && a.pr.etat === 'OPEN') || parActivite(a, b),
+  activite: (a, b) => parActivite(a, b), // appelée, jamais lue au chargement : les modules s'importent en rond
+  recentes: (a, b) => creeeLe(b) - creeeLe(a),
+  anciennes: (a, b) => creeeLe(a) - creeeLe(b),
+  nom: (a, b) => titleOf(a).localeCompare(titleOf(b), 'fr', { numeric: true, sensitivity: 'base' })
+};
+const TRI = cle('tri-travaux'), garde = localStorage.getItem(TRI);
+let tri = Object.hasOwn(TRIS, garde || '') ? garde : 'priorite';
+$('#trier').value = tri;
+$('#trier').addEventListener('change', () => {
+  tri = $('#trier').value;
+  localStorage.setItem(TRI, tri);
+  renderBranches();
+});
+
 function renderBranches() {
-  const finies = D.branches.filter(finie), active = D.branches.filter((b) => b.type === 'active' && !finies.includes(b))
-    .sort((a, b) => aLui(b) - aLui(a) || (b.pr && b.pr.etat === 'OPEN') - (a.pr && a.pr.etat === 'OPEN') || b.date - a.date); // ce qui attend le propriétaire d'abord
+  const finies = D.branches.filter(finie), active = D.branches.filter((b) => b.type === 'active' && !finies.includes(b)).sort(TRIS[tri]);
   const attendent = active.filter(aLui).length;
   const others = D.branches.filter((b) => ['dormante', 'livraison', 'fermee'].includes(b.type));
   let h = `<div class="entete-travaux"><h2>En cours <small>${active.length || ''}${attendent ? ` · <span class="attend">${attendent > 1 ? `${attendent} t'attendent` : "1 t'attend"}</span>` : ''}</small></h2>

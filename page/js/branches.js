@@ -48,6 +48,16 @@ export function agentDe(b) {
 }
 // Depuis quand dure la conversation en cours : une autre a pu prendre le relais de celle du lancement.
 export const neeLe = (b) => (convOf(b) || {}).debut || (b.tache || {}).cree;
+// Sa dernière activité : son dernier message, son lancement ou son dernier commit, le plus récent des trois. Sans commit à elle, `date` est
+// celle de la branche principale : elle ne dit rien de la tâche. Au travail, c'est maintenant : deux agents qui travaillent ne s'échangent
+// pas leur place à chaque relecture.
+function activiteDe(b) {
+  const c = convOf(b) || {}, t = b.tache || {};
+  if (sessionLive(b) && c.etat === 'travaille') return Infinity;
+  return Math.max(num(c.dernier), num(t.cree), num(b.avance) ? num(b.date) : 0) || num(b.date);
+}
+export const creeeLe = (b) => num((b.tache || {}).cree) || num(b.date);
+export const parActivite = (a, b) => activiteDe(b) - activiteDe(a) || creeeLe(b) - creeeLe(a); // deux au travail : NaN, la création départage
 // Son tour n'est pas fini : il travaille, reprendra seul, ou reste au milieu, à attendre une autorisation, un choix, ou la suite de sa dépense.
 export const auTravail = (b) => { const c = convOf(b); return coupe(b) || !!(sessionLive(b) && c && (c.etat === 'travaille' || c.detail)); };
 

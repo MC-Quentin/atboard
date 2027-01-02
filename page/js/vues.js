@@ -1,6 +1,6 @@
 // « Accueil » et « Travaux » partagent la liste. Les anciennes adresses et l'historique restent lisibles.
 import { $, esc } from './base.js';
-import { agentDe, finie, proprio, suivies } from './branches.js';
+import { agentDe, finie, parActivite, proprio, suivies } from './branches.js';
 import { habitees, poserVue } from './grille.js';
 import { ICON } from './icones.js';
 import { BRANCHE, PROJET } from './reglages.js';
@@ -40,7 +40,7 @@ export function renderVues() { // à chaque lecture : une vue sans rien à montr
 // Depuis toute vue, retrouver les dernières conversations sans passer par le détail de la branche.
 function raccourcis() {
   const bouts = proprio() ? suivies().filter((b) => b.tache && (b.discussion || b.type === 'active' && !finie(b)))
-    .sort((a, b) => (b.tache.activite || b.date) - (a.tache.activite || a.date)).slice(0, 10) : [];
+    .sort(parActivite).slice(0, 10) : [];
   const h = bouts.length ? `<h2>Conversations</h2>${bouts.map((b) => {
     const [cls, , etat] = agentDe(b), titre = esc(titleOf(b));
     return `<button data-onglet="conversation" data-nom="${esc(b.nom)}" title="${titre} · ${esc(etat)}"><span class="dot ${cls}"></span><span>${titre}</span></button>`;
