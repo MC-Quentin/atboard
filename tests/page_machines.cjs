@@ -16,6 +16,7 @@ let refus = null, vues = 0;
 const repondre = (adresse, opts) => {
   const url = adresse.split('?')[0]; // chez un autre projet, chaque adresse nomme le sien
   if (url.endsWith('/donnees')) return rendre(projet.donnees());
+  if (url.endsWith('/projets')) return rendre({ projets: [] });
   if (url.endsWith('/tests/reglages')) return rendre({ machines: [{ nom: 'grange', lieu: 'ssh:grange', verifiee: maintenant, manque: [], memoire: 8 * 2 ** 30, place: 40 * 2 ** 30, coeurs: 4 }] });
   if (url.endsWith('/jumelage/etat')) {
     lectures.push(1);
@@ -34,7 +35,7 @@ const repondre = (adresse, opts) => {
 };
 
 finir(async () => {
-  const { $, clic, window } = await ouvrir(page, repondre, { installation: (I) => { I.modules.jumelage = parcours !== 'eteint'; I.chez = parcours === 'chez'; } });
+  const { $, clic, window } = await ouvrir(page, repondre, { installation: (I) => { I.modules.jumelage = parcours !== 'eteint'; I.chez = parcours === 'chez'; if (parcours === 'essai') I.page_installee = 'https://dev.example.org'; } });
   const dit = (el) => (el ? el.textContent.replace(/[\s\u00a0\u202f]+/g, ' ').trim() : null), tous = (s) => [...window.document.querySelectorAll(s)].map(dit);
   await clic('#reglages');
   await clic('#sheet-tabs [data-volet="machines"]'); // un geste, depuis les réglages
@@ -59,10 +60,15 @@ finir(async () => {
     vues: async () => ({ machines: ['a1', 'b2', 'c3', 'd4'].map((id) => dit($(`[data-machine="${id}"]`))), finies: dit($('#machines-finies')), gras: !!$('#machines-liste b b') }),
     capacite: async () => { const vu = dit($('[data-machine="a1"]')); await clic('[data-geste="accorder"]'); return { vu, envois }; },
     navigateur: async () => {
-      const vu = { dits: ['a1', 'b2', 'c3', 'd4'].map((id) => dit($(`[data-navigateur="${id}"]`))), image: $('[data-navigateur="a1"] img').getAttribute('src'), copier: $('[data-navigateur="d4"] [data-copier]').dataset.copier, gras: tous('[data-navigateur="a1"] b') };
+      const vu = { active: dit($('[data-machine="a1"]')), dits: ['a1', 'b2', 'c3', 'd4'].map((id) => dit($(`[data-navigateur="${id}"]`))), image: $('[data-navigateur="a1"] img').getAttribute('src'), copier: $('[data-navigateur="d4"] [data-copier]').dataset.copier, gras: tous('[data-navigateur="a1"] b') };
       await clic('[data-navigateur="a1"] [data-geste="arreter"]');
       await clic('[data-navigateur="b2"] [data-geste="arreter"]');
       return { ...vu, envois };
+    },
+    essai: async () => {
+      const lien = $('#jumeler a').getAttribute('href'), activation = !!$('#jumeler button'), ssh = !!$('[data-machine="grange"]');
+      await clic('#sheet-tabs [data-volet="projets"]');
+      return { lien, activation, ssh, lectures: lectures.length, projet: $('#ajustes a').getAttribute('href') };
     },
     chez: async () => ({ dit: dit($('#jumeler')), lectures: lectures.length, ssh: !!$('[data-machine="grange"]') }),
     eteint: async () => { const vu = dit($('#jumeler')); await clic('[data-geste="allumer"]'); return { dit: vu, lectures: lectures.length, ssh: !!$('[data-machine="grange"]'), envois }; }

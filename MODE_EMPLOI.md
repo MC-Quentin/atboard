@@ -843,7 +843,8 @@ Facultatif. « Réglages », « Machines », « Allumer le jumelage » relie ton
 3. La page et la machine affichent le même nombre : « Confirmer ».
 4. Pour le navigateur : « Accorder ». Si l'app demande une connexion, fais-la toi-même là-bas, une fois (`compagnon.py connexion`).
 
-La page montre quelle tâche s'en sert et la dernière image ; « Arrêter le navigateur » le ferme. « Retirer » coupe tout. Sur la machine, Ctrl+C arrête. Les
+La page montre la tâche et la dernière image. « Arrêter le navigateur » le ferme. « Révoquer l’accès » retire aux agents la permission de se servir du navigateur.
+« Retirer » déconnecte la machine. Depuis une page à l’essai, un lien ouvre les réglages des machines sur la page installée. Sur la machine, Ctrl+C arrête. Les
 guides : [docs/jumelage.md](docs/jumelage.md), [docs/navigateur.md](docs/navigateur.md).
 
 ## Les projets de la page

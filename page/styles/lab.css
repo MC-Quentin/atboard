@@ -1,13 +1,13 @@
 /* La fenêtre du Lab. Chargée par js/lab.js, seulement si le Lab est allumé. */
 #conso[hidden]+#lab{display:none} /* au propriétaire seul */
-.mesurant{margin:14px 0 0;background:var(--surface-2);box-shadow:none}
+.mesurant,.enregistrer{margin:14px 0 0;padding:0 0 18px;border-bottom:1px solid var(--line);border-radius:0;background:none;box-shadow:none}
 .mesurant progress{display:block;width:100%;height:6px;margin-top:12px;border:0;border-radius:3px;overflow:hidden;background:var(--line);accent-color:var(--p1)}
 .mesurant progress::-webkit-progress-bar{background:var(--line)}
 .mesurant progress::-webkit-progress-value{background:var(--p1);border-radius:3px}
 .mesurant progress::-moz-progress-bar{background:var(--p1)}
-#lab-accueil select,#lab-contre select{display:block;width:100%;min-height:44px;margin-top:4px;padding:0 10px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2);color:var(--text);font-size:16px;font-weight:400}
+#lab-accueil select,#lab-contre select{display:block;width:100%;min-height:44px;margin-top:4px;padding:0 10px;border:1px solid var(--line);border-radius:var(--r);background:var(--surface-2);color:var(--text);font-size:16px;font-weight:400}
 #lab-accueil>.champs{margin-top:14px}
-.prudence{margin:12px 0 0;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--wait) 14%,transparent);font-size:14px;line-height:1.4}
+.prudence{margin:12px 0 0;padding:10px 12px;border-radius:var(--r);background:color-mix(in srgb,var(--wait) 14%,transparent);font-size:14px;line-height:1.4}
 .passees{margin:0;padding:0;list-style:none}
 .passees li+li{border-top:1px solid var(--line)}
 .passees button{display:block;width:100%;min-height:56px;padding:10px 0;border:0;background:none;text-align:left;cursor:pointer}
@@ -25,7 +25,7 @@
 .attendue progress::-webkit-progress-bar{background:var(--line)}
 .attendue progress::-webkit-progress-value{background:var(--p1);border-radius:3px}
 .attendue progress::-moz-progress-bar{background:var(--p1)}
-.pret{margin:14px 0 0;padding:12px;border-radius:12px;background:var(--surface-2);font-size:14px;line-height:1.4}
+.pret{margin:14px 0 0;padding:12px;border-radius:var(--r);background:var(--surface-2);font-size:14px;line-height:1.4}
 .pret p{margin:0 0 10px}
 .attendue-avis{display:flex;align-items:center;gap:12px;margin:0 0 12px}
 .attendue-avis .grow{flex:1;min-width:0;min-height:44px;padding:0;border:0;background:none;text-align:left;cursor:pointer}
@@ -39,7 +39,7 @@
 .constats .ko i,.mesure .etat.ko{--c:var(--ko)}
 .constats.faits li{padding:4px 0}
 .ecarts{margin:0;padding:0;list-style:none}
-.ecart{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-items:center;padding:9px 0}
+.ecarts .ecart{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-items:center;padding:9px 0}
 .ecart+.ecart{border-top:1px solid var(--line)}
 .ecart small{grid-column:1/-1;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
 #lab-contre+#lab-ecart{margin-top:8px}
@@ -71,7 +71,6 @@
 .importer:focus-within{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px}
 .importer.occupe{opacity:.5;pointer-events:none}
 /* Enregistrer un profil, et ceux qui sont gardés */
-.enregistrer{margin:14px 0 0;background:var(--surface-2);box-shadow:none}
 .pas-a-pas{margin:8px 0 12px;padding:0 0 0 20px;font-size:14px;line-height:1.45}
 .pas-a-pas li{padding:3px 0}
 .btn.importer{justify-content:center;margin:0;color:var(--on-accent)}
@@ -79,7 +78,18 @@
 .profil .qui{flex:1;min-width:0;min-height:44px;padding:10px 0;color:inherit;text-decoration:none;overflow-wrap:anywhere}
 .profil .qui:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px}
 .profil .retirer{display:inline-flex;align-items:center;width:auto;min-height:44px;margin:0}
-.profil .garder{color:var(--accent-ink)}
+.profil .garder,.profil .qui[href]:hover b{color:var(--accent-ink)}
+#lab-traces{container:profils/inline-size;overflow-wrap:anywhere}
+#lab-traces .note+h4,#lab-traces .note+.champs{margin-top:20px}
+#lab-accueil .champs label,#lab-contre .champs label{min-width:0}
+#lab-accueil .champs select,#lab-contre .champs select{background:var(--rail)}
+#lab-accueil .note+.champs{margin-top:12px}
+#lab-accueil .enregistrer .title{display:block;overflow-wrap:anywhere}
+@container profils (max-width:480px){
+  .profil{flex-wrap:wrap;gap:0 22px}
+  .profil .qui{flex-basis:100%;padding-bottom:0}
+  .profil .retirer{font-size:13px}
+}
 .enregistrer .champs{margin:0 0 12px}
 #lab-rapide{margin-top:20px;border-top:1px solid var(--line)}
 #lab-rapide>summary{min-height:56px;padding:6px 0}

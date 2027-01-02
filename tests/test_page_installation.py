@@ -2,10 +2,15 @@
 devant un projet inventé (tests/page_installation.cjs)."""
 
 import json
+import os
+import subprocess
+import sys
+import tempfile
 import unittest
+from pathlib import Path
 
 from atboard.versions import acces
-from tests import NODE
+from tests import NODE, OUTIL
 from tests.test_page_modules import PAGE, B, node
 
 
@@ -14,6 +19,30 @@ CODEX = {"nom": "ChatGPT", "sigle": "GPT", "connecteur": "chatgpt", "abonnement"
 
 def _compte(nom, abonnement, modeles, effort, capacite):
     return {"nom": nom, "sigle": nom[:3], "connecteur": "claude", "abonnement": abonnement, "modeles": modeles, "defaut": {"modele": modeles[0], "effort": effort}, "capacite": capacite}
+
+
+class Essai(unittest.TestCase):
+    def test_seule_la_page_a_l_essai_propose_le_lab_sur_demande(self):
+        with tempfile.TemporaryDirectory() as dossier:
+            config = Path(dossier) / "projet.toml"
+            config.write_text('[projet]\ndomaine = "example.org"\n')
+            for option in ([], ["--lab"]):
+                sortie = subprocess.check_output(["./essai.sh", "--config", config, "--a-blanc", *option], cwd=OUTIL, text=True)
+                self.assertEqual(["-page " in ligne for ligne in sortie.splitlines() if "ATBOARD_ESSAI_LAB=1" in ligne], [True] if option else [])
+
+            def page(essai):
+                env = {**os.environ, "ATBOARD_CONFIG": str(config), "ATBOARD_ESSAI_LAB": "1"}
+                env.pop("ATBOARD_PAGE_ORIGINE", None)
+                if essai:
+                    env["ATBOARD_PAGE_ORIGINE"] = "https://dev.example.org:9453"
+                code = 'import json; from atboard.socle import declaration; print(json.dumps(declaration.pour_la_page()))'
+                lu = json.loads(subprocess.check_output([sys.executable, "-B", "-c", code], cwd=OUTIL, env=env))
+                return lu["modules"]["lab"], lu["page_installee"]
+
+            self.assertEqual(page(False), (False, ""))
+            self.assertEqual(page(True), (True, "https://dev.example.org"))
+            config.write_text(config.read_text() + "[lab]\nactif = false\n")
+            self.assertEqual(page(True), (False, "https://dev.example.org"))
 
 
 @unittest.skipUnless(NODE, "node absent")

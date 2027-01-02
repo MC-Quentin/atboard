@@ -29,6 +29,8 @@ def pour_la_page():
         "projet": reglages.PROJET,
         # Montré dans la page d'un autre projet : lequel ne se dit pas ici, cette réponse se lit sans session.
         "chez": bool(reglages.CHEZ),
+        # Une page à l'essai ne sert pas le jumelage et ne peut pas modifier les réglages.
+        "page_installee": reglages.ADRESSE_PAGE if reglages.ESSAI else "",
         "hote": reglages.HOTE,
         "machine": reglages.MACHINE_NOM,
         # Le préfixe nomme ce que le navigateur garde pour la page ; la commande, ce que la page écrit à un agent.

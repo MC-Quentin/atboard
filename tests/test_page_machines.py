@@ -52,10 +52,18 @@ class Machines(unittest.TestCase):
 
     def test_le_navigateur_se_voit_et_s_arrete(self):
         vu = self.jouer("navigateur")
+        self.assertNotIn("Rien n'y tourne", vu["active"])
+        self.assertIn("Révoquer l’accès", vu["active"])
         for dit, attendu in zip(vu["dits"], ("ma-tache <b> se sert du navigateur, version main, sur https://app.example.org/", "aucun agent ne peut le rouvrir", "relance le compagnon là-bas", "Il reste ton accord sur la machine"), strict=True):
             self.assertIn(attendu, dit)
         self.assertEqual((vu["image"], vu["copier"], vu["gras"][0]), (f"/__versions/jumelage/image/a1/{'f' * 16}", "colle <moi>", "ma-tache <b>"))
         self.assertEqual(vu["envois"], [["jumelage/arreter", {"id": "a1", "oui": True}], ["jumelage/arreter", {"id": "b2", "oui": False}]])
+
+    def test_a_l_essai_les_reglages_se_font_sur_la_page_installee(self):
+        vu = self.jouer("essai")
+        self.assertEqual((vu["lectures"], vu["activation"], vu["ssh"]), (0, False, True))
+        self.assertEqual(vu["lien"], "https://dev.example.org#reglages=machines")
+        self.assertEqual(vu["projet"], "https://dev.example.org#reglages=projets")
 
     def test_eteint_ou_chez_un_autre_projet_rien_n_est_demande(self):
         vu = self.jouer("eteint")

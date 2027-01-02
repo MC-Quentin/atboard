@@ -501,7 +501,8 @@ RELECTURE_NUIT_DELAI = max(3000, RELECTURE_DELAI)  # celle de la nuit lit souven
 
 # ── Le Lab (facultatif : atboard/lab/) ─────────────────────────────────────────────────────────
 
-LAB = _lu("lab", "actif", False)  # faux : rien n'en est chargé, ni montré, ni servi
+# L'option de l'essai change le défaut de sa page seule. Un choix dans le fichier ou la page installée garde la priorité.
+LAB = _lu("lab", "actif", ESSAI and os.environ.get("ATBOARD_ESSAI_LAB") == "1")
 LAB_DUREE, LAB_PASSAGES = _lu("lab", "duree", 15), _lu("lab", "passages", 3)  # les secondes d'un passage, et combien
 LAB_GARDER = _lu("lab", "garder", 200)  # les relevés gardés, en plus des références
 LAB_CIBLES = _lu("lab", "cibles", {})  # ce qui se mesure sur la machine (lab/cibles.py)
