@@ -5,7 +5,6 @@ Une cible qui porterait l'un de ces noms se profile par `atboard lab profil fair
 
 import argparse
 import json
-import resource
 import sys
 
 from atboard.lab import cibles, classer, comparer, demande, importer, profiler, profils, programme
@@ -182,8 +181,6 @@ def cmd_comparer(a):
 
 
 def cmd_importer(a):
-    if a.borne:  # lancé par la page (lab/routes_profil.py) : un fichier fait pour nuire n'emporte que ce programme
-        resource.setrlimit(resource.RLIMIT_AS, (importer.MEMOIRE_MAX, importer.MEMOIRE_MAX))
     cible, scenario = cibles.choisir(a.cible, a.scenario) if a.cible else (None, None)
     try:
         profil = importer.importer(a.fichier, cible, scenario, a.etiquette)
@@ -247,7 +244,6 @@ def analyser():
     s.add_argument("--cible", default="", help="de quoi il parle")
     s.add_argument("--scenario", default="")
     s.add_argument("--etiquette", default="")
-    s.add_argument("--borne", action="store_true", help=argparse.SUPPRESS)
     geste("liste", cmd_liste, "les profils gardés, le plus récent en tête", lecture=False).add_argument("--cible", default="")
     geste("effacer", cmd_effacer, "en retire un", lecture=False).add_argument("profil")
     return p

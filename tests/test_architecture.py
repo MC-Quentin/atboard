@@ -39,7 +39,7 @@ DEPEND = {
     "memoire": {"contexte", "pr"},
     "impact": {"memoire", "pr"},
     "outil": {"taches"},
-    "versions": {"apercu", "captures", "chantiers", "ci", "contexte", "conversations", "impact", "jetons", "jumelage", "lab", "livraison", "memoire", "moteurs", "outil", "pr", "relecture", "seuils", "taches"},
+    "versions": {"apercu", "captures", "chantiers", "ci", "contexte", "conversations", "impact", "jetons", "jumelage", "lab", "livraison", "memoire", "moteurs", "navigateur", "outil", "pr", "relecture", "seuils", "taches"},
 }
 # Ce qui se lit : le code de l'outil, la page, l'installation, les lanceurs et les tests.
 SOURCES = ("atboard/**/*.py", "atboard/**/*.js", "page/**/*.js", "page/**/*.css", "page/*.html", "installation/**/*.py", "installation/*.conf", "installation/*.toml", "bin/*", "*.sh", "tests/*.py", "tests/*.cjs")

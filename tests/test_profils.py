@@ -155,8 +155,8 @@ class Classer(unittest.TestCase):
 
 
 class Comparer(AvecLab):
-    def comparer(self, a, b, **k):
-        return classer.comparaison(faire(a), faire(b, quand=1_767_603_700), **k)
+    def comparer(self, a, b):
+        return classer.comparaison(faire(a), faire(b, quand=1_767_603_700))
 
     def verdicts(self, dit):
         return {x["nom"]: x["verdict"] for x in dit["pistes"][0]["lignes"]}
@@ -164,15 +164,12 @@ class Comparer(AvecLab):
     def test_ce_qui_a_grossi_maigri_paru_disparu(self):
         avant = [{"a": 100_000, "a/b": 200_000, "vieux": 50_000}] * 2
         apres = [{"a": 101_000, "a/b": 300_000, "neuf": 50_000}, {"a": 99_000, "a/b": 310_000, "neuf": 50_000}]
-        dit = self.comparer(avant, apres, noeuds=True)
+        dit = self.comparer(avant, apres)
         self.assertEqual(self.verdicts(dit), {"b": "moins_bien", "neuf": "moins_bien", "vieux": "mieux", "a": "pas_net"})
         self.assertTrue(classer.moins_bien(dit))
         [b, *_] = dit["pistes"][0]["lignes"]
         self.assertAlmostEqual(b["ecart"], 0.105)
         self.assertEqual([x["nom"] for x in dit["pistes"][0]["lignes"] if x["disparu"]], ["vieux"])
-        ecarts = dit["pistes"][0]["noeuds"]
-        self.assertEqual(len(ecarts), 4)  # la racine, a, a/b, neuf
-        self.assertEqual([round(x, 3) for x, _ in ecarts], [0, 0.105, 0.105, 0.05])
 
     def test_le_bruit_et_les_petits_ecarts_ne_comptent_pas(self):
         self.assertEqual(self.verdicts(self.comparer([{"a": 100_000}, {"a": 160_000}], [{"a": 150_000}, {"a": 170_000}])), {"a": "pas_net"})

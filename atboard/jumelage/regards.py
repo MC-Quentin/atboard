@@ -69,12 +69,10 @@ SCRIPTS = {
   } catch { /* pas de navigator.gpu ici */ }
   return dit;
 }""",
-    # Une même heure dans la trace, dans la page et dans la session du Lab. `depart` : celui de la session, null si elle n'a pas commencé.
-    "horloge": """() => {
-  let s = null;
-  try { s = JSON.parse(sessionStorage.getItem('atboard-lab-direct')); } catch { /* pas de session */ }
-  const m = performance.mark('atboard-horloge');
-  performance.clearMarks('atboard-horloge');
-  return {quand: performance.timeOrigin + m.startTime, depart: s && typeof s.depart === 'number' ? s.depart : null, visible: document.visibilityState === 'visible'};
+    # Ce que l'app nomme (`atboardLab`, docs/modules.md) s'écrit dans la trace tant que ceci le demande : la sonde l'entend, et le dit aux workers.
+    "marquer": """(oui) => {
+  try { if (oui) sessionStorage.setItem('atboard-lab-marquer', '1'); else sessionStorage.removeItem('atboard-lab-marquer'); } catch { /* pas de mémoire : rien ne se nomme */ }
+  document.dispatchEvent(new Event('atboard-lab-marquer'));
+  return {visible: document.visibilityState === 'visible'};
 }""",
 }  # fmt: skip

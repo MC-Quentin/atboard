@@ -1,7 +1,6 @@
 """Un profil en clair : ses plus gros postes, et ce qui a grossi ou maigri d'un profil à l'autre.
 
-La page refait le même classement sur l'arbre qu'elle reçoit (page/js/labarbre.js) ; tests/profils.json tient les deux à la même réponse. Les
-règles d'une comparaison sont celles de lab/comparer.py : ce qui ne se compare pas le dit, et un écart sous le bruit n'en est pas un."""
+Les règles d'une comparaison sont celles de lab/comparer.py : ce qui ne se compare pas le dit, et un écart sous le bruit n'en est pas un."""
 
 import math
 
@@ -180,21 +179,8 @@ def _taux_du_total(piste, k):
     return [v / diviseur for v in totaux(piste["parents"], piste["propre"][k])]
 
 
-def _ecarts_des_noeuds(avant, pa, apres, pb):
-    """[[écart du total, ce qu'il était avant]] de chaque nœud d'après, retrouvé dans l'arbre d'avant par le chemin de ses noms."""
-    rangs_a, _, sommes_a = _chemins(avant, pa)
-    _, ici, sommes = _chemins(apres, pb)
-    cles, vers, dits = _cles(apres, pb, "nom"), [0] * len(ici), []
-    for k in range(len(ici)):
-        if k:
-            vers[k] = rangs_a.get((vers[pb["parents"][k]], cles[k]))  # None : ce chemin n'existait pas, ni donc ceux d'en dessous
-        avant_k = sommes_a[vers[k]] if vers[k] is not None else 0
-        dits.append([round(sommes[ici[k]] - avant_k, 7), round(avant_k, 7)])
-    return dits
-
-
-def comparaison(avant, apres, par="nom", noeuds=False):
-    """{comparable, obstacles, reserves, pistes: [{id, titre, unite, lignes, noeuds}]}. Les valeurs sont des parts du temps écoulé, ou des octets."""
+def comparaison(avant, apres, par="nom"):
+    """{comparable, obstacles, reserves, pistes: [{id, titre, unite, lignes}]}. Les valeurs sont des parts du temps écoulé, ou des octets."""
     dit = {"avant": avant["id"], "apres": apres["id"], "par": par, "comparable": True, "obstacles": obstacles(avant, apres), "reserves": [], "pistes": []}
     if dit["obstacles"]:
         return {**dit, "comparable": False}
@@ -206,8 +192,7 @@ def comparaison(avant, apres, par="nom", noeuds=False):
     connues = {_cle(p): p for p in avant["pistes"]}
     for pb in apres["pistes"]:
         if pa := connues.get(_cle(pb)):
-            dit["pistes"].append({"id": pb["id"], "titre": pb["titre"], "unite": pb["unite"], "declare": pb["declare"], "lignes": _lignes(avant, pa, apres, pb, par),
-                                  **({"noeuds": _ecarts_des_noeuds(avant, pa, apres, pb)} if noeuds else {})})  # fmt: skip
+            dit["pistes"].append({"id": pb["id"], "titre": pb["titre"], "unite": pb["unite"], "declare": pb["declare"], "lignes": _lignes(avant, pa, apres, pb, par)})
     seules = [p["titre"] for un, autre in ((avant, apres), (apres, avant)) for p in un["pistes"] if _cle(p) not in {_cle(x) for x in autre["pistes"]}]
     if seules:
         dit["reserves"].append(f"d'un seul des deux côtés, donc laissé de côté : {', '.join(dict.fromkeys(seules))}")

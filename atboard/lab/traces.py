@@ -6,6 +6,7 @@ abîmé ou coupé en route est refusé ; une trace que Chrome dit incomplète es
 import contextlib
 import gzip
 import os
+import time
 import zlib
 
 from atboard.lab import noms, releves
@@ -14,6 +15,7 @@ from atboard.socle import commun
 GARDEES = 5  # les dernières : une trace pèse jusqu'à cent fois un profil résumé
 OCTETS = 24 << 20  # compressée : ce que nginx laisse passer par la porte des fichiers joints, un peu de marge en moins
 DEPLIEE = 1 << 30  # au-delà, aucun navigateur ne la lirait
+PERDUE = 86400  # secondes : une trace qui arrivait, et qu'un service arrêté a laissée en route
 BLANCS = b" \t\r\n\x00"
 
 
@@ -108,7 +110,12 @@ def effacer(ident):
 
 
 def neuf():
-    """Où écrire une trace qui arrive, à côté des autres ; à `jeter` ensuite, qu'elle ait été rangée ou non."""
+    """Où écrire une trace qui arrive, à côté des autres ; à `jeter` ensuite, qu'elle ait été rangée ou non. Ce qu'un arrêt a laissé en route s'en va ici."""
+    for e in os.scandir(dossier()):
+        if e.name.startswith("recue-"):
+            with contextlib.suppress(FileNotFoundError):
+                if time.time() - e.stat().st_mtime > PERDUE:
+                    os.unlink(e.path)
     return f"{dossier()}/recue-{releves.neuf()}"
 
 

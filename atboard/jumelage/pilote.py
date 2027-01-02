@@ -17,14 +17,14 @@ from atboard.jumelage.tuyau import Coupe, Enfant, Rate, Tuyau, drapeaux
 PAGES_MAX, DITS_MAX = 5, 20  # fenêtres ; erreurs, adresses refusées et boîtes retenues entre deux regards
 CHARGER, DUREE_GESTE = 30, 50  # secondes : une page ; une suite de gestes, sous les 60 que le serveur attend
 TEXTE_LU, A_TOUCHER = 4000, 60
-IMAGE_MAX, TRACE_MAX, TRACER = 2 << 20, 24 << 20, 60  # octets, octets, secondes
+IMAGE_MAX, TRACE_MAX = 2 << 20, 24 << 20  # octets
 LOGICIEL = re.compile(r"swiftshader|llvmpipe|softpipe|lavapipe|basic render|microsoft basic|software|\bwarp\b", re.I)
 TAMPON = 1_200_000  # Ko : ce que l'onglet Performances demande à Chrome. Plein, la fin manque, et il le dit
-TRACES = ("devtools.timeline", "disabled-by-default-devtools.timeline", "v8.execute", "blink.user_timing", "disabled-by-default-v8.cpu_profiler")
 # Un profil entier : ce que demande l'onglet Performances, et les tâches de tous les processus (`toplevel`). V8 prend lui-même une pile toutes les 100 µs, sur
 # chaque fil qui a du JavaScript ; cela ne se règle pas d'ici. Ni `netlog`, qui écrirait les cookies, ni le texte des scripts.
-COMPLET = (*TRACES, "toplevel", "v8", "v8.wasm", "cppgc", "disabled-by-default-v8.gc", "loading", "navigation", "rail", "blink.console", "disabled-by-default-v8.cpu_profiler.hires",
-           "disabled-by-default-devtools.timeline.frame", "disabled-by-default-devtools.timeline.stack", "disabled-by-default-devtools.v8-source-rundown")  # fmt: skip
+CATEGORIES = ("devtools.timeline", "disabled-by-default-devtools.timeline", "v8.execute", "blink.user_timing", "disabled-by-default-v8.cpu_profiler", "disabled-by-default-v8.cpu_profiler.hires",
+              "toplevel", "v8", "v8.wasm", "cppgc", "disabled-by-default-v8.gc", "loading", "navigation", "rail", "blink.console", "disabled-by-default-devtools.timeline.frame",
+              "disabled-by-default-devtools.timeline.stack", "disabled-by-default-devtools.v8-source-rundown")  # fmt: skip
 
 
 class Empeche(RuntimeError):
@@ -372,55 +372,31 @@ class Navigateur:
     # ── Tracer ─────────────────────────────────────────────────────────────────────────────────
 
     def tracer(self, demande):
-        if demande["etape"] == "finir":
-            return self._finir()
-        return self._enregistrer(COMPLET, TAMPON) if demande.get("complet") else self._commencer(demande["lab"])
+        return self._finir() if demande["etape"] == "finir" else self._commencer()
 
-    def _materiel(self):
+    def _commencer(self):
         self._prouver()
         if self.carte["logiciel"]:
             raise Empeche("logiciel", f"le rendu se fait sans carte graphique ({self.carte['moteur'] or 'moteur inconnu'}) : une mesure n'y vaudrait rien")
         self.tuyau.appeler("Page.bringToFront", session=self._ici())
-
-    def _commencer(self, lab):
-        self._materiel()
-        self._temoin(lab, origine_de(self.pages[self._ici()]["adresse"]) or self.adresses[0])
-        self._arriver(lambda ici: self.tuyau.appeler("Page.reload", session=ici))
-        vue = {}
-
-        def partie():
-            vue.update(self._jouer("horloge") or {})
-            time.sleep(0.2)
-            return vue.get("depart")
-
-        if lab and not self._attendre(partie, 20, ""):
-            raise Empeche("lab", "la session du Lab n'a pas commencé : l'app charge-t-elle la sonde (docs/lab.md) ?")
-        return self._enregistrer(TRACES, prouvee=True)
-
-    def _enregistrer(self, categories, tampon=0, prouvee=False):
-        if not prouvee:
-            self._materiel()
+        if not self._jouer("marquer", True)["visible"]:
+            self._jouer("marquer", False)
+            raise Empeche("cachee", "la fenêtre est cachée ou réduite : une mesure n'y vaudrait rien")
         self.trace = None
         self.trace_prete.clear()
-        self.tuyau.appeler("Tracing.start", {"transferMode": "ReturnAsStream", "streamCompression": "gzip",
-                                             "traceConfig": {"recordMode": "recordUntilFull", "includedCategories": list(categories), "excludedCategories": ["*"], **({"traceBufferSizeInKb": tampon} if tampon else {})}})  # fmt: skip
-        vue = self._jouer("horloge")
-        if not vue.get("visible"):
-            self._jeter()
-            raise Empeche("cachee", "la fenêtre est cachée ou réduite : une mesure n'y vaudrait rien")
-        return {"horloge": vue, "carte": self.carte}, b""
-
-    def _jeter(self):
-        with contextlib.suppress(Rate):
-            self.tuyau.appeler("Tracing.end")
-            self.trace_prete.wait(5)
-            if self.trace and self.trace.get("stream"):
-                self.tuyau.appeler("IO.close", {"handle": self.trace["stream"]})
+        try:
+            self.tuyau.appeler("Tracing.start", {"transferMode": "ReturnAsStream", "streamCompression": "gzip",
+                                                 "traceConfig": {"recordMode": "recordUntilFull", "includedCategories": list(CATEGORIES), "excludedCategories": ["*"], "traceBufferSizeInKb": TAMPON}})  # fmt: skip
+        except Rate:
+            self._jouer("marquer", False)
+            raise
+        return {"carte": self.carte}, b""
 
     def _finir(self):
-        vue = self._jouer("horloge")
         self.tuyau.appeler("Tracing.end")
         self._attendre(self.trace_prete.is_set, 60, "la trace ne vient pas")
+        with contextlib.suppress(Empeche, Rate):  # une page en plein chargement : son marqueur s'éteint avec elle
+            self._jouer("marquer", False)
         flux, lots, poids = self.trace["stream"], [], 0
         while True:
             dit = self.tuyau.appeler("IO.read", {"handle": flux, "size": 1 << 20}, delai=30)
@@ -431,7 +407,7 @@ class Navigateur:
         self.tuyau.appeler("IO.close", {"handle": flux})
         if poids > TRACE_MAX:
             raise Empeche("trace", f"trace de plus de {TRACE_MAX >> 20} Mo compressée, rien n'en est gardé : fais moins de gestes, ou plus courts")
-        return {"horloge": vue, "perdue": self.trace.get("dataLossOccurred") is True}, b"".join(lots)
+        return {"perdue": self.trace.get("dataLossOccurred") is True}, b"".join(lots)
 
 
 FAIRE = {"toucher": Navigateur._toucher, "glisser": Navigateur._glisser, "pincer": Navigateur._pincer, "molette": Navigateur._molette, "saisir": Navigateur._saisir,

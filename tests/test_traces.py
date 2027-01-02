@@ -17,7 +17,7 @@ import zipfile
 from unittest import mock
 
 from atboard.jumelage import travaux
-from atboard.lab import afficheur, commande, routes_trace, temoin, traces
+from atboard.lab import afficheur, commande, fonctions, lire_trace, releves, routes_trace, temoin, traces
 from atboard.navigateur import profil
 from atboard.socle import reglages
 from atboard.versions import service
@@ -76,6 +76,18 @@ class Rangees(AvecTraces):
             with mock.patch.object(traces, borne, 20):
                 self.assertRaises(traces.Illisible, self.ranger)
         self.assertEqual(os.listdir(traces.dossier()), [])
+
+    def test_ce_qu_un_arret_a_laisse_en_route_s_en_va_seul(self):
+        en_route, vieille = traces.neuf(), traces.neuf()
+        for ici in (en_route, vieille):
+            with open(ici, "wb") as f:
+                f.write(b"x" * 10)
+        os.utime(vieille, (1, 1))
+        garde = self.ranger()
+        os.utime(traces.chemin(garde["id"]), (1, 1))  # un profil gardé, si vieux soit-il
+        traces.neuf()
+        self.assertEqual((os.path.exists(en_route), os.path.exists(vieille), len(traces.liste())), (True, False, 1))
+        self.assertEqual(releves.place()["traces"][0], 3)
 
     def test_les_cinq_dernieres(self):
         vues = []
@@ -192,7 +204,7 @@ class Commande(AvecTraces):
 
         with mock.patch.object(travaux, "demander", machine), mock.patch.object(travaux, "lire", lambda _: {"ouverture": {"version": "abc"}}):
             vu = profil.prendre("m", "tache", [], "")
-        self.assertEqual(demandes, [("tracer", "commencer", True), ("agir", None, None), ("tracer", "finir", None)])
+        self.assertEqual(demandes, [("tracer", "commencer", None), ("agir", None, None), ("tracer", "finir", None)])
         self.assertEqual((vu["trace"]["coupee"], vu["trace"]["carte"], len(vu["avertissements"])), (True, "Apple M3", 2))
         self.assertIn("INCOMPLÈTE", "\n".join(profil.en_clair(vu)))
         self.assertTrue(os.path.exists(fichier))
@@ -228,6 +240,16 @@ class Temoin(unittest.TestCase):
         self.assertIn("absent de cette trace", dit["constats"][1])  # Node n'a pas de carte graphique : rien n'est inventé
         self.assertIn("écart", "\n".join(temoin.en_clair(dit)))
 
+    def test_le_terminal_dit_la_meme_chose(self):
+        lu = lire_trace.lire(f"{self.brut}.gz")
+        [principal], [autre] = fonctions.vues(lu, "principal"), fonctions.vues(lu, "worker")
+        for vue, nom, voulu in ((principal, "racine", 450), (principal, "milieu", 400), (principal, "feuille", 400), (autre, "tache_du_worker", 500), (autre, "calcul_du_worker", 400)):
+            self.proche(fonctions.autour(vue, fonctions.trouver([vue], nom))["total"], voulu, nom)
+        [x] = [x for x in fonctions.nommes(lu) if x["nom"] == "temoin:voisine"]
+        [vue] = fonctions.vues(lu, "principal", x["de"], x["a"])  # cet intervalle-là : elle seule y travaille
+        self.proche(fonctions.autour(vue, fonctions.trouver([vue], "voisine"))["total"], 100, "voisine")
+        self.assertRaises(RuntimeError, fonctions.trouver, [vue], "racine")
+
     @unittest.skipUnless(afficheur.present(), "afficheur pas construit ici (atboard/lab/firefox-profiler/construire.sh)")
     def test_l_afficheur_lit_la_meme_chose(self):
         importeur = f"{self.tmp.name}/import-node.cjs"
@@ -251,13 +273,37 @@ class Temoin(unittest.TestCase):
 
 @unittest.skipUnless(NODE, "node absent")
 class DansLaPage(unittest.TestCase):
-    def test_la_liste_et_l_import(self):
-        vu = node("page_trace.cjs", PAGE)
-        self.assertIn("Aucun pour l'instant", vu["rien"]["texte"])
-        self.assertEqual((vu["sans"]["lien"], "pas là" in vu["sans"]["texte"]), (None, True))
-        self.assertEqual((vu["avec"]["lien"], vu["avec"]["images"]), ("/__versions/lab/afficheur/from-url/x/", 0))  # un nom reste du texte
-        self.assertIn("incomplet : sa fin manque", vu["avec"]["texte"])
+    def voir(self, parcours):
+        return node("page_trace.cjs", PAGE, parcours)
+
+    def test_sur_un_ordinateur_sans_machine_importer(self):
+        vu = self.voir("seul")
+        self.assertIn("Onglet « Performances »", vu["tete"])
+        self.assertIn("Aucun pour l'instant", vu["liste"])
         self.assertEqual(vu["recus"], [["joindre/~lab-trace", nom, '{"traceEvents":[]}'] for nom in ("%C3%A9.json", "b.json.gz")])
+        self.assertEqual((vu["lien"], vu["images"]), ("/__versions/lab/afficheur/from-url/x/", 0))  # un nom reste du texte
+        self.assertIn("incomplet : sa fin manque", vu["garde"])
+        self.assertEqual(vu["demande"], "Effacer pour de bon")
+        self.assertFalse(vu["rapide"][0])  # repliée : ce n'est plus l'action principale
+        self.assertIn("2 sessions et 1 profil d'avant restent gardés", vu["rapide"][1])
+
+    def test_un_iphone_dit_qu_il_ne_peut_pas_et_ce_qui_marche(self):
+        vu = self.voir("iphone")
+        self.assertIn("Un iPhone ne peut pas en enregistrer", vu["tete"])
+        self.assertTrue(vu["ouverte"])
+
+    def test_sur_une_machine_jumelee_enregistrer(self):
+        vu = self.voir("jumelee")
+        self.assertIn("L'app s'ouvre dans Chrome sur Portable", vu["tete"])
+        self.assertIn("touche « Commencer »", vu["etapes"][0])
+        self.assertRegex(vu["etapes"][1], r"^Enregistre : \d s sur 60")
+        self.assertEqual(vu["envois"], ["ouvrir", "commencer", "arreter"])
+        self.assertIn("sa fin manque", vu["attention"])
+        self.assertIn("<img src=x>", vu["garde"])
+
+    def test_ce_qui_empeche_se_lit(self):
+        self.assertIn("Portable : elle est hors ligne", self.voir("absente")["dit"])
+        self.assertIn("un autre travail s'en sert", self.voir("refus")["dit"])
 
 
 if __name__ == "__main__":

@@ -11,9 +11,8 @@ import sys
 import unicodedata
 
 from atboard.apercu import bornes
-from atboard.jumelage import capacites, gestes, registre, travaux
-from atboard.lab import visee
-from atboard.navigateur import profil, trace
+from atboard.jumelage import gestes, travaux
+from atboard.navigateur import ouvrir, profil
 from atboard.socle import commun, reglages
 
 FAIT, ECHEC, USAGE, AUCUNE, PAS_ACCORDE, ABSENTE, OCCUPEE, ARRETEE, CONNEXION, LOGICIEL = range(10)
@@ -86,63 +85,6 @@ def suite(mots, entree=lambda: sys.stdin.readline().rstrip("\n")):
     return [_un(lot, entree) for lot in lots]
 
 
-# ── La machine, et la version ──────────────────────────────────────────────────────────────────
-
-
-def _machine(voulue=""):
-    """L'identifiant de celle qui peut ouvrir un navigateur : la voulue, sinon la première prête. Echec : ce qui manque à la plus proche de l'être."""
-    vues = registre.machines(registre.JUMELEE)
-    if voulue:
-        vues = {ident: m for ident, m in vues.items() if voulue in (ident, m["infos"]["nom"])}
-    if not vues:
-        raise travaux.Echec("aucune", "aucune machine jumelée" + (f" de ce nom : {voulue}" if voulue else ""))
-    raisons = {ident: capacites.raison(m, travaux.NAVIGATEUR) for ident, m in vues.items()}
-    ordre = ["", "arretee", "absente", "pas-accepte", "pas-accorde"]
-    ident = min(raisons, key=lambda i: ordre.index(raisons[i]) if raisons[i] in ordre else len(ordre))
-    if raisons[ident]:
-        raise travaux.Echec(raisons[ident], f"{vues[ident]['infos']['nom']} : {capacites.MANQUES[raisons[ident]]}")
-    return ident
-
-
-def _ouverte(tache):
-    """L'identifiant de la machine où cette tâche a un navigateur ouvert."""
-    vues = registre.machines(registre.JUMELEE)
-    ident = next((i for i in vues if (o := travaux.lire(i).get("ouverture")) and o["tache"] == tache), None)
-    if ident:
-        return ident
-    if any(travaux.lire(i).get("arretee") for i in vues):
-        raise travaux.Echec("arretee", travaux.PHRASES["arretee"])
-    _machine()  # dit d'abord ce qui manque, s'il manque quelque chose
-    raise travaux.Echec("fermee", travaux.PHRASES["fermee"])
-
-
-def _version(sur_main):
-    """(ce que vise l'ouverture, la valeur du cookie qui la choisit). Dans une tâche, son commit ; ailleurs, la branche principale."""
-    if not reglages.APP_MAIN:  # Atboard ne sert pas l'app : elle s'ouvre où elle est, telle qu'elle est
-        return None, None
-    tache = visee.tache_ici()
-    vise = visee.de_la_tache(tache) if tache and not sur_main else visee.de_main(tache)
-    if vise["vue"] == visee.MAIN:
-        return vise, visee.MAIN
-    vu = visee.apercu(vise["commit"])
-    if vu["etat"] != "pret":
-        vu = visee.preparer(vise["commit"])
-    if vu["etat"] == "echec":
-        raise travaux.Echec("apercu", f"l'aperçu n'a pas pu se préparer : {vu.get('message') or 'sans raison'}")
-    if vu["etat"] != "pret":
-        raise travaux.Echec("preparation", "l'aperçu de ton commit se prépare : relance la même commande dans une minute")
-    visee.garder(vise["commit"], travaux.SANS_GESTE)
-    return vise, f"apercu.{vu['adresse']}"
-
-
-def _adresse(dite):
-    """L'adresse entière de ce qui est tapé : un chemin de l'app, ou une adresse du projet."""
-    siennes = travaux.adresses()
-    if not siennes:
-        raise travaux.Echec("demande", "ce projet n'a aucune adresse à ouvrir : [jumelage] adresses (docs/reglages.md)")
-    return (dite if "://" in dite else siennes[0] + "/" + dite.lstrip("/")), siennes
-
-
 # ── Dire ───────────────────────────────────────────────────────────────────────────────────────
 
 
@@ -192,38 +134,26 @@ def _rendre(a, vu, *avant):
 
 
 def cmd_ouvrir(a, tache):
-    (adresse, siennes), ident = _adresse(a.adresse), _machine(a.machine)
-    try:
-        vise, vue = _version(a.main)
-    except RuntimeError as exc:
-        raise exc if isinstance(exc, travaux.Echec) else travaux.Echec("version", str(exc)) from None
-    demande = {"adresse": adresse, "adresses": siennes, "vue": vue and {"nom": reglages.TEMOIN_VUE, "valeur": vue}, "position": [_nombre(x) for x in a.position.split(",")] if a.position else None}
-    vu = travaux.demander(ident, tache, "ouvrir", demande, vise=vise, version=visee.en_clair(vise) if vise else "")
-    nom = registre.machines()[ident]["infos"]["nom"]
-    _rendre(a, {**vu, "machine": nom}, f"Ouvert sur {nom}" + (f", version {visee.en_clair(vise)}." if vise else ".") + ("" if vu.get("chargee", True) else " La page charge encore."))
+    vu = ouvrir.ouvrir(tache, a.adresse, a.machine, a.main, [_nombre(x) for x in a.position.split(",")] if a.position else None)
+    _rendre(a, vu, f"Ouvert sur {vu['machine']}" + (f", version {vu['version']}." if vu["version"] else ".") + ("" if vu.get("chargee", True) else " La page charge encore."))
 
 
 def cmd_agir(a, tache):
-    vu = travaux.demander(_ouverte(tache), tache, "agir", {"suite": suite(a.gestes), "voir": not a.sans_voir})
+    vu = travaux.demander(ouvrir.ouverte(tache), tache, "agir", {"suite": suite(a.gestes), "voir": not a.sans_voir})
     _rendre(a, vu, "Fait.")
 
 
 def cmd_voir(a, tache):
-    _rendre(a, travaux.demander(_ouverte(tache), tache, "voir", {}))
-
-
-def cmd_tracer(a, tache):
-    vu = trace.mesurer(_ouverte(tache), tache, suite(a.gestes), a.cible)
-    _sortir(a, vu, trace.en_clair(vu))
+    _rendre(a, travaux.demander(ouvrir.ouverte(tache), tache, "voir", {}))
 
 
 def cmd_profiler(a, tache):
-    vu = profil.prendre(_ouverte(tache), tache, suite(a.gestes), a.nom)
+    vu = profil.prendre(ouvrir.ouverte(tache), tache, suite(a.gestes), a.nom)
     _sortir(a, vu, profil.en_clair(vu))
 
 
 def cmd_fermer(a, tache):
-    travaux.demander(_ouverte(tache), tache, "fermer", {})
+    travaux.demander(ouvrir.ouverte(tache), tache, "fermer", {})
     _sortir(a, {}, ["Fermé."])
 
 
@@ -249,9 +179,6 @@ def analyser():
     s.add_argument("--image", default="", help="où copier l'image")
     s.add_argument("gestes", nargs=argparse.REMAINDER, metavar="geste…")
     geste("voir", cmd_voir, "l'image de l'écran, et ce que dit la page").add_argument("--image", default="", help="où copier l'image")
-    s = geste("tracer", cmd_tracer, "fait ces gestes pendant une session du Lab et une trace du navigateur, et dit ce qu'ils ont coûté", epilog=AIDE_GESTES)
-    s.add_argument("--cible", default="app", help="la page déclarée au Lab")
-    s.add_argument("gestes", nargs=argparse.REMAINDER, metavar="geste…")
     s = geste("profiler", cmd_profiler, "fait ces gestes pendant que Chrome enregistre tout : chaque fonction, son appelant, son fil, quand ; à ouvrir dans la page (docs/profileur.md)", epilog=AIDE_GESTES)
     s.add_argument("--nom", default="", help="comment le retrouver")
     s.add_argument("gestes", nargs=argparse.REMAINDER, metavar="geste…")

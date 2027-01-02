@@ -57,13 +57,13 @@ def constater():
     return dit
 
 
-def annoncer(cible, scenario, protocole, profil=False):
+def annoncer(cible, scenario, protocole):
     """La page l'a demandée, son programme démarre. Occupee si une autre est en cours."""
     dit = constater()
     if dit.get("etat") in ("lancee", "en_cours"):
         raise Occupee(f"une autre mesure est en cours sur cette machine ({dit['cible']})")
     _oublier_l_arret()
-    commun.ecrire_json(_etat(), {"cible": cible.nom, "scenario": scenario.nom, "protocole": protocole, "etat": "lancee", "passage": 0, "debut": time.time(), "releve": None, "erreur": None, "profil": profil, "profil_rendu": None})
+    commun.ecrire_json(_etat(), {"cible": cible.nom, "scenario": scenario.nom, "protocole": protocole, "etat": "lancee", "passage": 0, "debut": time.time(), "releve": None, "erreur": None, "profil": False, "profil_rendu": None})
 
 
 def rater(erreur):

@@ -19,7 +19,7 @@ from atboard.jumelage.regards import SCRIPTS
 METHODES = frozenset("""
     Browser.getVersion Browser.close Browser.grantPermissions Browser.setDownloadBehavior SystemInfo.getInfo Storage.setCookies
     Fetch.enable Fetch.continueRequest Fetch.failRequest Network.enable Target.setAutoAttach Target.closeTarget
-    Page.enable Page.navigate Page.reload Page.getFrameTree Page.createIsolatedWorld Page.captureScreenshot Page.handleJavaScriptDialog
+    Page.enable Page.navigate Page.getFrameTree Page.createIsolatedWorld Page.captureScreenshot Page.handleJavaScriptDialog
     Page.setInterceptFileChooserDialog Page.bringToFront Runtime.enable Runtime.runIfWaitingForDebugger Runtime.callFunctionOn Log.enable
     Emulation.setGeolocationOverride Input.dispatchMouseEvent Input.dispatchKeyEvent Input.insertText Tracing.start Tracing.end IO.read IO.close
 """.split())

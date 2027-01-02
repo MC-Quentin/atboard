@@ -1,4 +1,4 @@
-// Sur quoi l'on mesure : ce que la sonde joint à un relevé, à un profil et à une session. Chargé quand il y en a un à rendre.
+// Sur quoi l'on mesure : ce que la sonde joint à un relevé et à un profil. Chargé quand il y en a un à rendre.
 const APPAREIL = 'atboard-lab-appareil';
 
 function numero(f) {

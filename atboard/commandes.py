@@ -112,14 +112,15 @@
                                   en-cours, reussie, echouee, retour, contrôles) ; journal : ses étapes et ce qu'ont écrit ses commandes, ou
                                   y ajouter (`journal -h`) ; liste : celles qui sont notées ; ranger : (minuteur)
                                   retire la tâche d'une livraison réussie, si rien ne s'y perdrait
-  atboard lab <cibles | mesurer | suite | profil | comparer | liste | voir | reference | arreter> [--json]
-                                  si `[lab] actif` : mesure ce que consomme une page ou un programme du projet, compare deux relevés,
-                                  dit ce qui est mieux ou moins bien (docs/lab.md). suite --comparer : (agents) la branche principale puis la version de
-                                  la tâche, sur l'appareil du propriétaire, une fois le travail fini ; profil <cible> : où part le temps, les plus gros
-                                  postes en tête, et ce qui a grossi (`lab profil -h`)
-  atboard navigateur <ouvrir | agir | voir | tracer | fermer> [--json]
+  atboard lab <trace | mesurer | suite | comparer | profil | cibles | liste | voir | reference | arreter> [--json]
+                                  si `[lab] actif` : trace fonctions | appels <fonction> | nommes : dans un profil entier de Chrome, les fonctions les
+                                  plus lourdes, qui les appelle, sur quel fil et quand (docs/profileur.md). Le reste mesure vite ce que consomme une
+                                  page ou un programme, et compare deux relevés (docs/lab.md). suite --comparer : (agents) la branche principale puis la version de
+                                  la tâche, sur l'appareil du propriétaire, une fois le travail fini
+  atboard navigateur <ouvrir | agir | voir | profiler | fermer> [--json]
                                   (agents) l'app dans un vrai navigateur, avec sa carte graphique, sur une machine que le propriétaire a
-                                  jumelée : l'ouvrir, y toucher, glisser, pincer, défiler, saisir, la voir, et mesurer ce que cela coûte ;
+                                  jumelée : l'ouvrir, y toucher, glisser, pincer, défiler, saisir, la voir, et enregistrer un profil
+                                  entier de ce que cela coûte ;
                                   `agir -h` dit les gestes, `-h` les codes de sortie (docs/navigateur.md)
   atboard verifier                essaie pour de vrai ce que l'outil demande à cette machine (tmux, systemd, git, GitHub, les
                                   programmes d'agents), puis ses comptes, ses services et sa page ; ne change rien

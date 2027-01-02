@@ -10,9 +10,8 @@ import urllib.parse
 GESTES = ("ouvrir", "agir", "voir", "tracer", "fermer")
 ADRESSES_MAX = 10
 ORIGINE = re.compile(r"https://[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?(?::\d{1,5})?|http://127\.0\.0\.1:\d{1,5}")  # en clair : la machine elle-même, pour les essais
-# Les deux seuls cookies qu'Atboard peut poser : la version que ce navigateur regarde, et l'accord d'UNE session du Lab. Jamais une session de la page.
-TEMOINS = {"vue": (re.compile(r"__Host-[a-z0-9-]+_vue"), re.compile(r"main|apercu(?:\.\d{1,3}){3}")),
-           "lab": (re.compile(r"__Host-[a-z0-9-]+_lab_session"), re.compile(r"[A-Za-z0-9_-]{20,64}"))}  # fmt: skip
+# Le seul cookie qu'Atboard peut poser : la version que ce navigateur regarde. Jamais une session, ni de la page ni de l'app.
+TEMOIN = (re.compile(r"__Host-[a-z0-9-]+_vue"), re.compile(r"main|apercu(?:\.\d{1,3}){3}"))
 TOUCHES = {"Entree": ("Enter", 13, "\r"), "Tab": ("Tab", 9, ""), "Echap": ("Escape", 27, ""), "Espace": (" ", 32, " "), "Effacer": ("Backspace", 8, ""),
            "Haut": ("ArrowUp", 38, ""), "Bas": ("ArrowDown", 40, ""), "Gauche": ("ArrowLeft", 37, ""), "Droite": ("ArrowRight", 39, "")}  # fmt: skip
 SORTES = ("toucher", "glisser", "pincer", "molette", "saisir", "touche", "attendre")
@@ -71,10 +70,9 @@ def _lieu(dit):
     return _texte(dit, SELECTEUR, "sélecteur")
 
 
-def temoin_refait(sorte, dit):
+def temoin_refait(dit):
     nom, valeur = (dit.get("nom"), dit.get("valeur")) if isinstance(dit, dict) else (None, None)
-    formes = TEMOINS[sorte]
-    if not isinstance(nom, str) or not isinstance(valeur, str) or not formes[0].fullmatch(nom) or not formes[1].fullmatch(valeur):
+    if not isinstance(nom, str) or not isinstance(valeur, str) or not TEMOIN[0].fullmatch(nom) or not TEMOIN[1].fullmatch(valeur):
         raise ValueError("ce cookie ne se pose pas d'ici")
     return {"nom": nom, "valeur": valeur}
 
@@ -90,7 +88,7 @@ def _ouvrir(dit, adresses):
         if not isinstance(position, (list, tuple)) or len(position) != 2:
             raise ValueError("position : une latitude et une longitude")
         position = [_nombre(position[0], -90, 90, "latitude"), _nombre(position[1], -180, 180, "longitude")]
-    return {"adresse": adresse, "adresses": siennes, "vue": temoin_refait("vue", dit["vue"]) if dit.get("vue") else None, "position": position}
+    return {"adresse": adresse, "adresses": siennes, "vue": temoin_refait(dit["vue"]) if dit.get("vue") else None, "position": position}
 
 
 def _un(dit):
@@ -128,9 +126,7 @@ def _agir(dit, _adresses):
 def _tracer(dit, _adresses):
     if dit.get("etape") not in ("commencer", "finir"):
         raise ValueError("tracer : commencer ou finir")
-    if dit["etape"] == "commencer" and dit.get("complet") is True:  # tout ce que le navigateur sait enregistrer de lui-même ; aucune session du Lab
-        return {"etape": "commencer", "complet": True, "lab": None}
-    return {"etape": dit["etape"], "lab": temoin_refait("lab", dit["lab"]) if dit["etape"] == "commencer" and dit.get("lab") else None}
+    return {"etape": dit["etape"]}
 
 
 _REFAIRE = {"ouvrir": _ouvrir, "agir": _agir, "voir": lambda _dit, _: {}, "tracer": _tracer, "fermer": lambda _dit, _: {}}

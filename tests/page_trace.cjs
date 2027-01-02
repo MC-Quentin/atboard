@@ -1,24 +1,75 @@
-// Les profils entiers dans l'accueil du Lab (page/js/labtrace.js) : ce qui s'affiche, ce qui s'ouvre, et ce qui part en important. Lancé par test_traces.py.
-const path = require('path'), zlib = require('zlib'), { pathToFileURL } = require('url'), { finir, ouvrir, rendre, souffle } = require('./page_faux.cjs');
-const page = path.resolve(process.argv[2]), recus = [];
-async function tout() {
-  const repondre = (url, opts) => { if (opts && opts.body && url.includes('joindre')) recus.push([url.split('/__versions/')[1], opts.headers['X-atboard-Nom'], opts.body]); return rendre({ trace: {} }); };
-  const { window } = await ouvrir(page, repondre, { installation: (I) => { I.modules.lab = true; } });
-  const { importerTrace, tracesHtml } = await import(pathToFileURL(path.join(page, 'js/labtrace.js')));
-  const el = window.document.createElement('div');
-  window.document.body.append(el);
-  const une = { id: 'a', nom: '<img src=x>', origine: 'import', octets: 3_200_000, t: 1_767_603_600, coupee: true, ouvrir: '/__versions/lab/afficheur/from-url/x/' };
-  const montrer = (etat) => { el.innerHTML = tracesHtml(etat); const a = el.querySelector('.trace a'); return { images: el.querySelectorAll('img').length, lien: a && a.getAttribute('href'), texte: el.textContent.replace(/[\s\u00a0\u202f]+/g, ' ') }; };
-  const vu = { rien: montrer({}), sans: montrer({ traces: [une], afficheur: 'pas là' }), avec: montrer({ traces: [une], afficheur: '' }) };
-  const brut = Buffer.from('{"traceEvents":[]}'), compresse = zlib.gzipSync(brut);
-  for (const [nom, octets] of [['é.json', brut], ['b.json.gz', compresse]]) {
-    const champ = el.querySelector('#lab-trace');
-    Object.defineProperty(champ, 'files', { value: [Object.assign(new Blob([octets]), { name: nom })], configurable: true });
-    Object.defineProperty(champ, 'value', { value: '', writable: true, configurable: true });
-    if (!(await importerTrace(champ))) throw new Error(`${nom} n'est pas partie`);
+// Les profils en tête du Lab (page/js/labtrace.js) : en enregistrer un sur une machine jumelée, en importer un, ouvrir ceux qui sont gardés, et ce qui se dit
+// sur un appareil qui ne peut pas. Lancé par test_traces.py.
+const path = require('path'), zlib = require('zlib'), { finir, ouvrir, rendre, souffle } = require('./page_faux.cjs');
+const projet = require('./page_donnees.cjs'), page = path.resolve(process.argv[2]), parcours = process.argv[3], recus = [], envois = [];
+const vite = globalThis.setTimeout;
+globalThis.setTimeout = (f, ms, ...a) => vite(f, Math.min(ms || 0, 10), ...a);
+const MAC = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36', IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.2 Mobile/15E148 Safari/604.1';
+const une = { id: 'a', nom: '<img src=x>', origine: 'import', octets: 3_200_000, t: 1_767_603_600, coupee: true, ouvrir: '/__versions/lab/afficheur/from-url/x/' };
+const etat = { cibles: [], scenarios: {}, releves: [], references: {}, machine: {}, mission: {}, demandes: [], minutes: 60, traces: [], afficheur: '', anciens: { sessions: 2, profils: 1 } };
+const enreg = { machines: [{ id: 'm', nom: 'Portable', manque: parcours === 'absente' ? 'elle est hors ligne' : '' }], duree: 60, passe: 0, etape: '', machine: 'Portable', version: '', erreur: '', trace: null, avertissements: [] };
+
+async function repondre(url, opts) {
+  const route = url.split('/__versions/')[1] || url;
+  if (route === 'joindre/~lab-trace') { recus.push([route, opts.headers['X-atboard-Nom'], zlib.gunzipSync(Buffer.from(await opts.body.arrayBuffer())).toString()]); etat.traces = [une]; return rendre({ trace: une }); }
+  if (url === '/traitements.json') return rendre(projet.traitements());
+  if (route === 'donnees') return rendre(projet.comptes());
+  if (route === 'lab/etat') return rendre(etat);
+  if (route.startsWith('navigateur/')) {
+    const geste = route.slice(11);
+    if (geste !== 'etat') envois.push(geste);
+    if (geste === 'ouvrir') { if (parcours === 'refus') return rendre({ erreur: 'un autre travail s\'en sert' }, 409); enreg.etape = 'ouvre'; } else if (geste === 'commencer') enreg.etape = 'depart';
+    else if (geste === 'arreter') enreg.etape = 'range';
+    else if (enreg.etape === 'ouvre') enreg.etape = 'ouverte';
+    else if (enreg.etape === 'depart') enreg.etape = 'enregistre';
+    else if (enreg.etape === 'enregistre') enreg.passe += 1;
+    else if (enreg.etape === 'range') { Object.assign(enreg, { etape: 'ouverte', trace: une, avertissements: ['sa fin manque'] }); etat.traces = [une]; }
+    return rendre({ ...enreg });
   }
-  await souffle();
-  vu.recus = await Promise.all(recus.map(async ([ou, nom, corps]) => [ou, nom, zlib.gunzipSync(Buffer.from(await corps.arrayBuffer())).toString()]));
-  return vu;
+  return rendre({});
 }
-finir(tout);
+
+finir(async () => {
+  const jumelee = !['seul', 'iphone'].includes(parcours);
+  const { window, $, clic, module } = await ouvrir(page, repondre, { installation: (I) => { I.modules.lab = true; I.modules.jumelage = jumelee; } });
+  window.navigator = { userAgent: parcours === 'iphone' ? IPHONE : MAC, maxTouchPoints: 0 };
+  const texte = (s) => { const el = $(s); return el ? el.textContent.replace(/[\s\u00a0\u202f]+/g, ' ').trim() : ''; };
+  const jusqua = async (vrai) => { for (let i = 0; i < 600 && !vrai(); i++) await souffle(); if (!vrai()) throw new Error(`jamais : ${vrai}\n${texte('#lab-accueil')}`); };
+  await jusqua(() => !$('#content').hidden);
+  await module('lab');
+  [...window.document.head.querySelectorAll('link')].at(-1).dispatchEvent(new window.Event('load'));
+  await clic('#lab');
+  await jusqua(() => $('.enregistrer') && $('#lab-traces'));
+  await souffle(30);
+  const vu = { tete: texte('.enregistrer'), liste: texte('#lab-traces'), rapide: [$('#lab-rapide').open === true, texte('#lab-rapide')] };
+  if (parcours === 'iphone') { await clic('[data-lab="rapide"]'); return { ...vu, ouverte: $('#lab-rapide').open === true }; }
+  if (parcours === 'absente') return { ...vu, dit: texte('#lab-accueil') };
+  if (parcours === 'refus') { await clic('[data-geste="ouvrir"]'); await jusqua(() => $('.prudence')); return { ...vu, dit: texte('.prudence') }; }
+  if (parcours === 'seul') {
+    const brut = Buffer.from('{"traceEvents":[]}');
+    for (const [nom, octets] of [['é.json', brut], ['b.json.gz', zlib.gzipSync(brut)]]) {
+      const champ = $('#lab-trace');
+      Object.defineProperty(champ, 'files', { value: [Object.assign(new Blob([octets]), { name: nom })], configurable: true });
+      Object.defineProperty(champ, 'value', { value: '', writable: true, configurable: true });
+      champ.dispatchEvent(new window.Event('change', { bubbles: true }));
+      await jusqua(() => recus.length === (nom === 'é.json' ? 1 : 2));
+      await souffle(30);
+    }
+    const a = $('.profil a');
+    Object.assign(vu, { recus, lien: a.getAttribute('href'), images: window.document.querySelectorAll('#lab-accueil img').length, garde: texte('#lab-traces') });
+    etat.afficheur = 'pas là';
+    await clic('[data-lab="effacerTrace"]');
+    vu.demande = texte('[data-lab="effacerTrace"]');
+    return vu;
+  }
+  const etapes = [];
+  await clic('[data-geste="ouvrir"]');
+  await jusqua(() => $('[data-geste="commencer"]'));
+  etapes.push(texte('.enregistrer'));
+  await clic('[data-geste="commencer"]');
+  await jusqua(() => /Enregistre : [2-9] s/.test(texte('.enregistrer')));
+  etapes.push(texte('.enregistrer'));
+  await clic('[data-geste="arreter"]');
+  await jusqua(() => $('.profil'));
+  return { ...vu, etapes, envois, fin: texte('.enregistrer'), attention: texte('.prudence'), garde: texte('#lab-traces') };
+});

@@ -286,7 +286,7 @@ def _lab():
     quand = "Si ton changement peut peser sur la vitesse ou la consommation, mesure-le une fois le travail fini, jamais après chaque retouche : "
     if reglages.APP_MAIN and "apercu" in modules.capacites():
         return quand + (f"commité et poussé, lance {commande()} lab suite --comparer --attendre 1800 en tâche de fond, dis au propriétaire ce qu'elle te demande de lui dire, "
-                        f"et lis son verdict entre {reglages.BRANCHE} et ta version. Pour voir un vrai usage, et ce que chaque geste coûte : {commande()} lab session --etape \"…\" --attendre 1800. ")  # fmt: skip
+                        f"et lis son verdict entre {reglages.BRANCHE} et ta version. Où part le temps, fonction par fonction, dans le dernier profil de Chrome du propriétaire : {commande()} lab trace fonctions. ")  # fmt: skip
     return quand + f"{commande()} lab cibles dit ce qui se mesure, {commande()} lab mesurer <cible> le mesure, avant et après. "
 
 

@@ -118,6 +118,14 @@ def cmd_reference(a):
     _sortir(a, {"reference": None if a.retirer else releve["id"], "pour": releves.cle(releve)}, [f"{'Plus de référence' if a.retirer else 'Référence'} : {releves.en_clair(releve)}"])
 
 
+def cmd_place(a):
+    vus = releves.place()
+    total = sum(octets for _, octets in vus.values())
+    titres = {"traces": "profils de Chrome", "releves": "mesures rapides", "profils": "profils d'avant", "sessions": "sessions d'avant", ".": "le reste"}
+    _sortir(a, {"octets": total, "sortes": {k: {"fichiers": n, "octets": o} for k, (n, o) in vus.items()}},
+            [f"{total / 1e6:.1f} Mo en tout", *(f"{titres.get(k, k):<20}{o / 1e6:>7.1f} Mo  {n} fichiers" for k, (n, o) in sorted(vus.items(), key=lambda x: -x[1][1]))])  # fmt: skip
+
+
 def cmd_arreter(a):
     tache = visee.tache_ici()  # un agent n'arrête que ce que sa tâche a demandé ; le reste s'arrête dans la page
     faits = [missions.arreter(tache=tache["nom"] if tache else ""), programme.arreter()]
@@ -158,9 +166,10 @@ def analyser():
     s = geste("reference", cmd_reference, "celui auquel comparer les suivants : même cible, même scénario, même appareil")
     s.add_argument("releve")
     s.add_argument("--retirer", action="store_true")
-    sous.add_parser("profil", help="où part le temps : le classement des plus gros postes, et ce qui a grossi", add_help=False)  # lab/commande_profil.py
-    sous.add_parser("session", help="le propriétaire se sert de l'app pendant que le Lab enregistre : ce que chaque geste a coûté", add_help=False)  # lab/commande_session.py
-    sous.add_parser("trace", help="les profils entiers de Chrome, à ouvrir dans la page : chaque fonction, son appelant, son fil, quand", add_help=False)  # lab/commande_trace.py
+    geste("place", cmd_place, "ce que tout cela occupe sur la machine")
+    sous.add_parser("profil", help="ce que l'app nomme elle-même, sur n'importe quel appareil : les plus gros postes, et ce qui a grossi", add_help=False)  # lab/commande_profil.py
+    sous.add_parser("session", help="les sessions enregistrées par une version d'avant : les relire, les effacer", add_help=False)  # lab/commande_session.py
+    sous.add_parser("trace", help="les profils entiers de Chrome : les fonctions les plus lourdes, qui les appelle, sur quel fil, quand", add_help=False)  # lab/commande_trace.py
     geste("arreter", cmd_arreter, "coupe la mesure en cours")
     return p
 

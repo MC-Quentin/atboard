@@ -1,0 +1,116 @@
+"""« Enregistrer un profil », depuis la fenêtre du Lab : le propriétaire ouvre l'app sur sa machine, s'en sert lui-même dans cette fenêtre, et arrête.
+
+Rien de plus que ce que fait un agent (navigateur/ouvrir.py, navigateur/profil.py) : la même machine accordée, les mêmes ordres, la même adresse. Une machine
+met quelques secondes à répondre : chaque étape se fait dans un fil du service, et la page lit où elle en est. Un service qui redémarre oublie
+l'enregistrement en cours ; la machine ferme seule une fenêtre dont plus rien ne se sert."""
+
+import threading
+import time
+
+from atboard.jumelage import capacites, registre, travaux
+from atboard.lab import routes_trace
+from atboard.navigateur import ouvrir, profil
+from atboard.socle import ajustes, commun
+
+TACHE = "Lab"  # celui qui s'en sert, pour la page « Machines »
+DUREE = 60  # secondes ; au-delà, une trace dépasse vite ce que la machine peut rendre
+CACHEE, REGARD = 20, 0.5  # secondes laissées pour amener la fenêtre à l'écran ; entre deux essais
+
+FERMEE, OUVRE, OUVERTE, DEPART, ENREGISTRE, RANGE = "", "ouvre", "ouverte", "depart", "enregistre", "range"
+OCCUPES = (OUVRE, DEPART, ENREGISTRE, RANGE)
+_ou = {"etape": FERMEE}  # où en est cet enregistrement : un seul à la fois
+_verrou, _arret = threading.Lock(), threading.Event()
+
+
+class Refus(RuntimeError):
+    """Pas maintenant : pourquoi, en une phrase."""
+
+
+def _dire(**change):
+    with _verrou:
+        _ou.update(change)
+
+
+def _a_part(etape, faire, ident):
+    """Passe à cette étape sur cette machine, et fait le reste dans un fil : la page a déjà sa réponse."""
+
+    def mener():
+        try:
+            faire(ident)
+        except travaux.Echec as exc:
+            _dire(etape=OUVERTE if _vivante() else FERMEE, erreur=str(exc))
+        except (RuntimeError, OSError, ValueError) as exc:
+            commun.dire(f"Lab, enregistrement : {exc}")
+            _dire(etape=OUVERTE if _vivante() else FERMEE, erreur=commun.court(str(exc), 300))
+
+    with _verrou:
+        if _ou["etape"] in OCCUPES:
+            raise Refus("un enregistrement est déjà en cours")
+        _ou.update(etape=etape, ident=ident, erreur="", trace=None, avertissements=[])
+    _arret.clear()
+    threading.Thread(target=mener, daemon=True).start()
+
+
+def _vivante():
+    """La fenêtre est-elle encore à nous ?"""
+    o = travaux.lire(_ou["ident"]).get("ouverture") if _ou.get("ident") else None
+    return bool(o and o["tache"] == TACHE)
+
+
+def _ouvrir(ident):
+    vu = ouvrir.ouvrir(TACHE, voulue=ident, sur_main=True)
+    _dire(etape=OUVERTE, machine=vu["machine"], version=vu["version"])
+
+
+def _enregistrer(ident):
+    fin = time.monotonic() + CACHEE
+    while True:
+        try:
+            carte = profil.commencer(ident, TACHE)
+            break
+        except travaux.Echec as exc:  # elle est derrière celle-ci : l'enregistrement part quand elle revient à l'écran
+            if exc.raison != "cachee" or time.monotonic() > fin or _arret.wait(REGARD):
+                raise
+    _dire(etape=ENREGISTRE, depuis=time.time())
+    _arret.wait(DUREE)
+    _dire(etape=RANGE)
+    dit, avertissements = profil.finir(ident, TACHE, f"Enregistré sur {_ou['machine']}", carte)
+    _dire(etape=OUVERTE if _vivante() else FERMEE, trace=routes_trace.publique(dit), avertissements=avertissements)
+
+
+# ── Ce que demande la page ─────────────────────────────────────────────────────────────────────
+
+
+def etat():
+    """Les machines, ce qui manque à chacune, et où en est l'enregistrement."""
+    if _ou["etape"] == OUVERTE and not _vivante():  # fermée là-bas, ou laissée trop longtemps
+        _dire(etape=FERMEE)
+    vues = registre.machines(registre.JUMELEE)
+    machines = [{"id": i, "nom": m["infos"]["nom"], "manque": capacites.manque(m, travaux.NAVIGATEUR)} for i, m in vues.items()]
+    with _verrou:
+        vu = {k: _ou.get(k) for k in ("etape", "machine", "version", "erreur", "trace", "avertissements")}
+        passe = time.time() - _ou["depuis"] if _ou["etape"] == ENREGISTRE else 0
+    return {"machines": machines, "duree": DUREE, "passe": round(passe, 1), **vu}
+
+
+def agir(geste, ident=""):
+    """Refus, ou Echec : pourquoi ce geste ne part pas."""
+    if not ajustes.valeur("lab.actif"):
+        raise Refus("le Lab est éteint")
+    if geste == "ouvrir":
+        _a_part(OUVRE, _ouvrir, ouvrir.machine(ident))
+    elif geste == "commencer":
+        if not _vivante():
+            raise Refus("la fenêtre n'est plus ouverte : rouvre-la")
+        _a_part(DEPART, _enregistrer, _ou["ident"])
+    elif geste == "arreter":
+        _arret.set()
+    elif geste == "fermer":
+        if _ou["etape"] in OCCUPES:
+            raise Refus("un enregistrement est en cours : arrête-le d'abord")
+        if _vivante():
+            travaux.demander(_ou["ident"], TACHE, "fermer", {})
+        _dire(etape=FERMEE, erreur="")
+    else:
+        raise Refus("ce geste n'existe pas")
+    return etat()

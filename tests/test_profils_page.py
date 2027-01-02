@@ -1,19 +1,16 @@
-"""Un profil par le service de la page : qui a le droit, ce que devient ce qu'envoie l'app, l'import. Et la sonde qui profile, dans Node.
+"""Un profil demandé au terminal : qui a le droit, ce que devient ce qu'envoie l'app. Et la sonde qui profile, dans Node.
 
     python3 -m unittest tests.test_profils_page
 """
 
 import copy
-import gzip
 import json
 import os
 import subprocess
 import unittest
-from unittest import mock
 
-from atboard.lab import classer, profils, recevoir_profil, releves, routes, routes_profil
+from atboard.lab import cibles, classer, missions, profils, recevoir_profil, releves
 from atboard.lab.noms import Nom
-from atboard.socle import reglages
 from tests import NODE, OUTIL
 from tests.test_lab_page import APPAREIL, Service
 
@@ -78,8 +75,8 @@ class ParLeService(Service):
         self.allumer()
 
     def demander_un_profil(self):
-        code, dit = self.ici("profiler", {"cible": "app", "scenario": "usage"})
-        self.assertEqual((code, dit["mission"]["profil"]), (202, True), dit)
+        cible, scenario = cibles.choisir("app", "usage")
+        self.assertTrue(missions.publique(missions.demander(cible, [{"scenario": scenario.nom, "protocole": cibles.protocole(scenario)}], profil=True))["profil"])
         return self.app("GET", "mission?suite=1&profil=1&page=/")[1]["mission"]
 
     def rendre(self, mission, **change):
@@ -92,25 +89,13 @@ class ParLeService(Service):
         code, dit = self.rendre(mission)
         self.assertEqual(code, 200, dit)
         self.assertEqual(self.ici("suivi")[1]["mission"]["profil_rendu"], dit["releve"])
-        self.assertEqual([p["id"] for p in self.ici("etat")[1]["profils"]], [dit["releve"]])
+        self.assertEqual(self.ici("etat")[1]["anciens"]["profils"], 1)  # la page dit qu'il existe, et se lit au terminal
         self.assertEqual(releves.liste(), [])  # un profil n'est pas une mesure de vitesse
-        code, vu = self.ici(f"profil/{dit['releve']}")
-        self.assertEqual((code, vu["autres"], vu["profil"]["cible"], vu["profil"]["cout"]["valeur"]), (200, [], "app", 0.2))
-        self.assertEqual(classer.postes(vu["profil"], vu["profil"]["pistes"][0])[0]["nom"], "physique")
-        autre = self.rendre(self.demander_un_profil())[1]["releve"]
-        premier, second = sorted((dit["releve"], autre))
-        code, vu = self.ici(f"profil-comparer/{premier}/{second}?par=famille")
-        self.assertEqual((code, vu["comparaison"]["comparable"], len(vu["comparaison"]["pistes"][0]["noeuds"])), (200, True, 3))
-        self.assertEqual({self.ici(x)[0] for x in (f"profil-comparer/{premier}/{second}?par=couleur", "profil/..%2f..%2fcle", "profil/", "profil/a/b", "profil-comparer/a")}, {404})
-        self.assertEqual(self.ici("profil-effacer", {"profil": premier})[0], 200)
-        self.assertEqual([p["id"] for p in self.ici("etat")[1]["profils"]], [second])
-
-    def test_un_programme_se_profile_dans_son_unite(self):
-        lances = []
-        with mock.patch.object(routes, "_lancer", lambda *a: lances.append(a)):
-            self.assertEqual(self.ici("profiler", {"cible": "tri"})[0], 202)
-        self.assertEqual(lances, [("atboard-lab", "lab", "profil", "faire", "tri", "--scenario", "execution")])  # « faire » : une cible peut s'appeler « voir »
-        self.assertEqual((self.ici("suivi")[1]["machine"]["profil"], self.ici("suivi")[1]["machine"]["etat"]), (True, "lancee"))
+        p = profils.trouver(dit["releve"])
+        self.assertEqual((p["cible"], p["cout"]["valeur"], classer.postes(p, p["pistes"][0])[0]["nom"]), ("app", 0.2, "physique"))
+        autre = profils.trouver(self.rendre(self.demander_un_profil())[1]["releve"])
+        comparaison = classer.comparaison(p, autre, "famille")
+        self.assertEqual((comparaison["comparable"], len(comparaison["pistes"][0]["lignes"]) > 0), (True, True))
 
     def test_un_profil_et_un_releve_ne_se_prennent_pas_l_un_pour_l_autre(self):
         jeton = self.app("POST", "prendre", {"id": self.demander_un_profil()["id"]})[1]["jeton"]
@@ -119,37 +104,10 @@ class ParLeService(Service):
         self.assertEqual(profils.liste(), [])
 
     def test_au_proprietaire_seul(self):
-        un = self.rendre(self.demander_un_profil())[1]["releve"]
         for token in ("", "autre-0123456789"):
-            self.assertNotEqual(self.ici(f"profil/{un}", token=token)[0], 200)
-            self.assertNotEqual(self.importer(b"a;b 1", token=token)[0], 200)
+            self.assertNotEqual(self.app("POST", "profil", {"jeton": "x"}, token=token)[0], 200)
             for quoi in ("profileur.js", "ouvrier.js"):
                 self.assertNotIn("atboardLab", str(self.app("GET", quoi, token=token)[1]))
-        self.assertNotEqual(self.importer(b"a;b 1", Origin="https://example.com")[0], 200)
-        self.assertEqual(len(profils.liste()), 1)
-
-    def importer(self, corps, nom="essai.txt", token="proprietaire-0123456789", **entetes):
-        return self.demander("POST", routes_profil.ENVOI, token, corps, **{"Origin": reglages.ORIGIN, "X-atboard-Nom": nom, **entetes})
-
-    def test_importer_depuis_la_page(self):
-        # Le programme qui lit le fichier a l'état de cet essai, jamais celui de la machine.
-        vrai, etat = subprocess.run, self.tmp.name
-
-        def lancer(argv, **k):
-            code = f"import tests; from atboard.socle import reglages; reglages.STATE={etat!r}; reglages.LAB=True; import sys; from atboard.lab import commande; sys.exit(commande.cmd_lab(sys.argv[1:]))"
-            return vrai([argv[0], "-c", code, *argv[3:]], cwd=OUTIL, **k)
-
-        with mock.patch.object(routes_profil.subprocess, "run", lancer):
-            code, dit = self.importer(gzip.compress(b"a;b 30\na;c 10\n"), nom="mes%20piles.gz")
-            self.assertEqual(code, 200, dit)
-            p = profils.lire(dit["profil"])
-            self.assertEqual((p["origine"], p["etiquette"], classer.postes(p, p["pistes"][0])[0]["part"]), ("piles", "mes piles.gz", 0.75))
-            code, dit = self.importer(b"<script>alert(1)</script>")
-            self.assertEqual(code, 400)
-            self.assertNotIn("script", dit["erreur"])
-        self.assertEqual([x for x in os.listdir(profils.dossier()) if x.startswith("recu")], [])
-        with mock.patch.object(routes_profil.importer, "OCTETS_ENVOI", 10):
-            self.assertEqual(self.importer(b"a;b 30\na;c 10\n")[0], 413)
 
 
 @unittest.skipUnless(NODE, "Node absent")

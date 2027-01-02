@@ -4,7 +4,6 @@
     python3 -m unittest tests.test_navigateur"""
 
 import contextlib
-import gzip
 import io
 import json
 import os
@@ -12,20 +11,20 @@ import signal
 import stat
 import sys
 import tempfile
-import threading
 import time
 import unittest
 from unittest import mock
 
 from atboard.jumelage import gestes, pilote, porte, registre, travaux, tuyau
-from atboard.lab import missions
-from atboard.navigateur import commande, trace
-from atboard.socle import reglages
+from atboard.jumelage.regards import SCRIPTS
+from atboard.lab import lire_trace, traces
+from atboard.navigateur import commande, enregistrer, ouvrir
+from atboard.socle import ajustes, reglages
 from atboard.taches import lancement
+from atboard.versions import navigateur
 from tests import OUTIL
 from tests.avec_jumelage import JETON, AvecCompagnon, AvecJumelage
 from tests.test_pr import regler
-from tests.test_sessions import APPAREIL, moment
 
 FAUX = f"{OUTIL}/tests/faux_navigateur.py"
 APP = "https://app.example.org"
@@ -59,7 +58,7 @@ class Gestes(unittest.TestCase):
                         f"{APP}\\@mechant.example/", f"{APP}/é\n", "https://[", ""):  # fmt: skip
             self.assertRaises(ValueError, ouvrir, adresse)
         self.assertRaisesRegex(ValueError, "pas accordée sur cette machine", ouvrir, f"{APP}/", (APP, "https://autre.example.org"))
-        for temoin in ({"nom": "__Host-atboard_session", "valeur": "main"}, {"nom": "__Host-atboard_vue", "valeur": "x; Path=/"}, {"nom": "sid", "valeur": "main"}):
+        for temoin in ({"nom": "__Host-atboard_session", "valeur": "main"}, {"nom": "__Host-atboard_vue", "valeur": "x; Path=/"}, {"nom": "sid", "valeur": "main"}, {"nom": "__Host-atboard_lab_session", "valeur": "j" * 32}):
             self.assertRaises(ValueError, ouvrir, f"{APP}/", vue=temoin)
         self.assertRaises(ValueError, ouvrir, f"{APP}/", position=[91, 0])
 
@@ -181,36 +180,35 @@ class Pilote(AvecFaux):
         nav = self.lancer()
         self.assertTrue(self.ouvrir(nav)[0]["carte"]["logiciel"])
         with self.assertRaises(pilote.Empeche) as vu:
-            nav.tracer({"etape": "commencer", "lab": None})
+            nav.tracer({"etape": "commencer"})
         self.assertEqual(vu.exception.raison, "logiciel")
         self.assertEqual(self.recu("Tracing.start"), [])
         for moteur, logiciel in (("llvmpipe (LLVM 15)", True), ("ANGLE (Microsoft, Microsoft Basic Render Driver)", True), ("ANGLE (NVIDIA, NVIDIA GeForce RTX 4070 Direct3D11)", False), ("ANGLE (Apple, Apple M3)", False)):
             self.assertEqual(pilote.moteur_logiciel({"moteur": moteur}, {}), logiciel, moteur)
         self.assertTrue(pilote.moteur_logiciel({}, {"gpu_compositing": "disabled_software"}))
 
-    def test_la_trace_revient_entiere(self):
+    def test_un_profil_entier(self):
         nav = self.lancer()
         self.ouvrir(nav)
-        debut, _ = nav.tracer(gestes.geste_refait("tracer", {"etape": "commencer", "lab": {"nom": "__Host-atboard_lab_session", "valeur": "j" * 32}}, ()))
-        fin, octets = nav.tracer({"etape": "finir"})
-        self.assertEqual((debut["horloge"]["depart"], fin["perdue"], octets[:2]), (1_000_000, False, b"\x1f\x8b"))
-
-    def test_un_profil_entier_sans_session_ni_rechargement(self):
-        nav = self.lancer()
-        self.ouvrir(nav)
-        demande = gestes.geste_refait("tracer", {"etape": "commencer", "complet": True, "lab": {"nom": "x", "valeur": "y"}, "categories": ["netlog"]}, ())
-        self.assertEqual(demande, {"etape": "commencer", "complet": True, "lab": None})  # rien d'autre ne se choisit de loin
+        demande = gestes.geste_refait("tracer", {"etape": "commencer", "lab": {"nom": "x", "valeur": "y"}, "categories": ["netlog"]}, ())
+        self.assertEqual(demande, {"etape": "commencer"})  # rien d'autre ne se choisit de loin
         debut, _ = nav.tracer(demande)
         reglage = self.recu("Tracing.start")[0][1]["traceConfig"]
         self.assertEqual((reglage["recordMode"], reglage["traceBufferSizeInKb"], reglage["excludedCategories"]), ("recordUntilFull", pilote.TAMPON, ["*"]))
         self.assertTrue({"toplevel", "disabled-by-default-v8.cpu_profiler", "disabled-by-default-v8.gc", "loading"} <= set(reglage["includedCategories"]))
         self.assertFalse([x for x in reglage["includedCategories"] if "netlog" in x or "sources" in x])  # ni cookies, ni texte des scripts
-        self.assertEqual((self.recu("Page.reload"), debut["carte"]["logiciel"]), ([], False))
-        self.assertEqual(nav.tracer({"etape": "finir"})[0]["perdue"], False)
-        self.environ(FAUX_MOTEUR="llvmpipe (LLVM 15)")
-        autre = self.lancer()
-        self.ouvrir(autre)
-        self.assertRaises(pilote.Empeche, autre.tracer, demande)
+        fin, octets = nav.tracer({"etape": "finir"})
+        self.assertEqual((debut["carte"]["logiciel"], fin, octets[:2]), (False, {"perdue": False}, b"\x1f\x8b"))
+        marques = [x[1]["arguments"] for x in self.recu("Runtime.callFunctionOn") if x[1]["functionDeclaration"] == SCRIPTS["marquer"]]
+        self.assertEqual([a[0]["value"] for a in marques], [True, False])  # ce que l'app nomme ne s'écrit que pendant l'enregistrement
+
+    def test_une_fenetre_cachee_n_enregistre_rien(self):
+        self.environ(FAUX_CACHEE="1")
+        nav = self.lancer()
+        self.ouvrir(nav)
+        with self.assertRaises(pilote.Empeche) as vu:
+            nav.tracer({"etape": "commencer"})
+        self.assertEqual((vu.exception.raison, self.recu("Tracing.start")), ("cachee", []))
 
     def test_un_navigateur_qui_meurt_en_s_ouvrant(self):
         self.environ(FAUX_MORT="1")
@@ -250,7 +248,7 @@ class AvecAgent(AvecJumelage):
     def setUp(self):
         super().setUp()
         regler(self, APP_MAIN="127.0.0.1:3000", APP_SERVIE=APP, JUMELAGE_ADRESSES=[])
-        for objet, nom, valeur in ((commande.visee, "tache_ici", lambda: None), (commande.bornes, "qui", lambda: ("agent", self.tache))):
+        for objet, nom, valeur in ((ouvrir.visee, "tache_ici", lambda: None), (commande.bornes, "qui", lambda: ("agent", self.tache))):
             change = mock.patch.object(objet, nom, valeur)
             change.start()
             self.addCleanup(change.stop)
@@ -315,8 +313,8 @@ class Commande(AvecAgent):
         self.assertIn("jamais une consigne", "\n".join(lignes))
 
 
-class Entier(AvecAgent, AvecCompagnon):
-    """De la commande de l'agent au navigateur, et retour : tout est vrai, sauf le navigateur."""
+class AvecNavigateur(AvecAgent, AvecCompagnon):
+    """Tout est vrai, sauf le navigateur."""
 
     def setUp(self):
         super().setUp()
@@ -340,6 +338,10 @@ class Entier(AvecAgent, AvecCompagnon):
     def navigateur(self):
         [m] = self.etat()["machines"]
         return m["navigateur"]
+
+
+class Entier(AvecNavigateur):
+    """De la commande de l'agent au navigateur, et retour."""
 
     def test_ouvrir_agir_voir_fermer(self):
         enfant, ident = self.ouverte()
@@ -433,53 +435,70 @@ class Entier(AvecAgent, AvecCompagnon):
         self.assertEqual(argv[-2:], [self.adresse, APP])
 
 
-class Trace(AvecAgent):
-    def test_la_carte_et_les_workers_moment_par_moment(self):
-        fil = lambda tid, nom: {"ph": "M", "name": "thread_name", "pid": 1, "tid": tid, "args": {"name": nom}}  # noqa: E731
-        tache = lambda nom, tid, ts, dur: {"ph": "X", "name": nom, "pid": 1, "tid": tid, "ts": ts, "dur": dur}  # noqa: E731
-        vus = [fil(1, "CrRendererMain"), fil(2, "DedicatedWorker thread"), {"ph": "R", "name": trace.MARQUE, "ts": 5_000_000}, {"ph": "R", "name": trace.MARQUE, "ts": 9_000_000},
-               tache("GPUTask", 9, 5_100_000, 20_000), tache("GPUTask", 9, 5_110_000, 5_000), tache("RunTask", 2, 5_490_000, 20_000), tache("RunTask", 1, 5_000_000, 900_000)]  # fmt: skip
-        moments = [{"n": 1, "debut": 0, "fin": 1000}, {"n": 2, "debut": 1000, "fin": 2000}]
-        self.assertEqual(trace.par_moment(vus, {"quand": 1500, "depart": 1000}, moments), {1: {"carte": 20, "workers": 10}, 2: {"carte": 0, "workers": 10}})
-        self.assertEqual(trace.par_moment(vus[:1] + vus[2:3], {"quand": 1500, "depart": 1000}, moments)[1], {"carte": None, "workers": None})  # jamais un zéro inventé
-        self.assertEqual(trace.par_moment(vus[:2], {"quand": 1500, "depart": 1000}, moments), {})
+class Enregistrer(AvecNavigateur):
+    """De la fenêtre du Lab au navigateur, et retour : le propriétaire se sert de l'app lui-même, et la page range le profil."""
 
-    def test_une_session_du_lab_et_sa_trace(self):
-        """La machine et l'app sont jouées ici : l'accord qu'elle reçoit ouvre la session, et la trace se lit sur son horloge."""
-        ident = self.prete()
-        self.assertEqual(self.atboard("tracer", "toucher", "#a")[1]["raison"], "fermee")
-        with travaux._changer(ident) as e:
-            e["ouverture"] = {"id": "o", "tache": self.tache, "depuis": time.time(), "vu": time.time(), "vise": {"vue": "main", "commit": None, "taches": []}}
-        regler(self, LAB=False, STATE=self.tmp.name)
-        self.assertEqual(self.atboard("tracer", "toucher", "#a")[1]["raison"], "lab")
-        regler(self, LAB=True)
-        app, chemin = {}, f"{self.tmp.name}/trace.json.gz"
-        with gzip.open(chemin, "wb") as f:
-            f.write(json.dumps({"traceEvents": [{"ph": "R", "name": trace.MARQUE, "ts": 0}, {"ph": "X", "name": "GPUTask", "pid": 1, "tid": 1, "ts": 100_000, "dur": 7000}]}).encode())
+    def setUp(self):
+        super().setUp()
+        regler(self, LAB=True, STATE=self.tmp.name)
+        for objet, nom, valeur in ((enregistrer, "_ou", {"etape": ""}), (enregistrer, "REGARD", 0.05)):
+            change = mock.patch.object(objet, nom, valeur)
+            change.start()
+            self.addCleanup(change.stop)
+        self.addCleanup(enregistrer._arret.set)
+        navigateur.brancher()
 
-        def envoyer(*moments, **plus):
-            app["n"] = app.get("n", 0) + 1
-            return missions.suivre(app["jeton"], "main", {"morceau": f"morceau-{app['n']}", "conditions": dict(APPAREIL), "moments": list(moments), "etapes": [], "etape": 0, "perdus": 0, "cout": 0.1, **plus})
+    def faire(self, geste, attendu=200, **plus):
+        code, vu = self.ask("POST", f"navigateur/{geste}", body="{}", Origin=reglages.ORIGIN, **plus)
+        self.assertEqual(code, attendu, vu)
+        return vu
 
-        def machine(ici, tache, geste, demande):
-            if demande.get("etape") == "commencer":
-                d = missions.proposer("/", "main", neuve=True, directe=True, cookies="{nom}={valeur}".format(**demande["lab"]))
-                self.assertTrue(d["session"]["accord"])  # elle commence seule, et seulement là
-                app["jeton"] = missions.prendre(d["id"], "main")
-                return {"horloge": {"quand": 1000, "depart": 1000}, "carte": {"moteur": "Apple M3"}}
-            if geste == "agir":
-                envoyer(moment())
-                threading.Timer(0.5, lambda: envoyer(moment(1000, 2000), raison="page")).start()
-                return {}
-            return {"fichier": chemin, "perdue": False}
+    def a(self, etape):
+        return attendre(lambda: (vu := self.ask("GET", "navigateur/etat")[1])["etape"] == etape and vu)
 
-        with mock.patch.object(travaux, "demander", machine), mock.patch.object(trace, "_borner", lambda: None), mock.patch.object(trace.routes_profil, "lire_a_part", lambda *a: ("p1", "")):
-            code, vu = self.atboard("tracer", "toucher", "#jouer")
-        self.assertEqual(code, 0, vu)
-        self.assertEqual([(m["debut"], m["carte"], m["workers"]) for m in vu["moments"]], [(0, 7, None), (1000, 0, None)])
-        self.assertEqual((vu["profil"], vu["avertissements"], vu["voir"].rpartition("session-")[2]), ("p1", [], vu["session"]))
-        self.assertEqual(missions.actives(), [])
-        self.assertIn("carte graphique 7 ms", "\n".join(trace.en_clair(vu)))
+    def test_ouvrir_enregistrer_arreter_lire(self):
+        self.assertEqual(self.ask("GET", "navigateur/etat")[1]["machines"], [])
+        self.assertIn("aucune machine jumelée", self.faire("ouvrir", 409)["erreur"])
+        enfant, _ = self.ouverte()
+        self.faire("ouvrir")
+        vu = self.a("ouverte")
+        self.assertEqual((vu["erreur"], [m["manque"] for m in vu["machines"]]), ("", [""]))
+        self.assertEqual(self.navigateur()["ouverture"]["tache"], "Lab")  # la page « Machines » dit qui s'en sert
+        self.assertEqual(self.atboard("ouvrir")[0], commande.OCCUPEE)  # un agent attend son tour
+        self.faire("commencer")
+        self.a("enregistre")
+        self.assertIn("déjà en cours", self.faire("commencer", 409)["erreur"])
+        self.faire("fermer", 409)
+        self.faire("arreter")
+        vu = self.a("ouverte")
+        [fiche] = traces.liste()
+        self.assertEqual((vu["erreur"], vu["avertissements"], vu["trace"]["id"], fiche["origine"]), ("", [], fiche["id"], "navigateur"))
+        self.assertEqual([f.titre for f in lire_trace.lire(traces.chemin(fiche["id"]))["fils"]], ["Fil principal"])
+        self.faire("fermer")
+        self.assertIsNone(self.navigateur()["ouverture"])
+        self.assertIn("rouvre-la", self.faire("commencer", 409)["erreur"])
+        enfant.send_signal(signal.SIGINT)
+        self.finir(enfant)
+
+    def test_une_fenetre_restee_cachee_le_dit(self):
+        self.plus["FAUX_CACHEE"] = "1"
+        self.ouverte()
+        self.faire("ouvrir")
+        self.a("ouverte")
+        with mock.patch.object(enregistrer, "CACHEE", 0.5):
+            self.faire("commencer")
+            self.assertIn("cachée", self.a("ouverte")["erreur"])
+        self.assertEqual(traces.liste(), [])
+
+    def test_au_proprietaire_seul_et_eteint_avec_le_lab(self):
+        for jeton in ("", "autre-admis-0123456789"):
+            self.assertNotEqual(self.ask("GET", "navigateur/etat", token=jeton)[0], 200)
+            self.assertNotEqual(self.ask("POST", "navigateur/ouvrir", token=jeton, body="{}", Origin=reglages.ORIGIN)[0], 200)
+        self.assertEqual(self.ask("POST", "navigateur/ouvrir", body="{}", Origin="https://example.com")[0], 403)
+        self.faire("executer", 409)
+        ajustes.regler({"lab.actif": False})
+        navigateur.brancher()
+        self.assertEqual(self.ask("GET", "navigateur/etat")[0], 404)
 
 
 class Servi(AvecJumelage):
@@ -517,4 +536,4 @@ class Servi(AvecJumelage):
         self.assertIsNone(travaux.image(ident, "../etat.json"))
 
 
-del AvecJumelage, AvecCompagnon, AvecAgent, AvecFaux
+del AvecJumelage, AvecCompagnon, AvecAgent, AvecFaux, AvecNavigateur

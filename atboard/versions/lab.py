@@ -3,7 +3,7 @@
 from atboard.socle import ajustes, modules
 from atboard.versions import apercus, lancer
 
-ADRESSES = ("/__versions/lab/", "/__vue/lab/", "/__versions/joindre/~lab-profil", "/__versions/joindre/~lab-trace")
+ADRESSES = ("/__versions/lab/", "/__vue/lab/", "/__versions/joindre/~lab-trace")
 
 
 def brancher():

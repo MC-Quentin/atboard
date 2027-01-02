@@ -1,16 +1,13 @@
-"""`atboard lab session` : demander au propriétaire de se servir de l'app, puis lire ce que ça a coûté. Court et exact : ce qui a été fait, les moments
+"""`atboard lab session` : relire une session enregistrée par une version d'avant (lab/sessions.py). Court et exact : ce qui a été fait, les moments
 les plus coûteux et leurs causes, ce que l'appareil n'a pas donné. Codes de sortie : ceux de lab/commande.py."""
 
 import argparse
 import json
-import sys
 
-from atboard.lab import cibles, classer, commande_profil, demande, profils, sessions
-from atboard.lab.metriques import PAGE
+from atboard.lab import classer, commande_profil, demande, profils, sessions
 from atboard.lab.noms import GROUPES
 from atboard.socle import commun, reglages
 
-GESTES = ("faire", "voir", "liste", "effacer")
 LIGNES = 25  # ce qui a été fait, sans `--tout`
 ETATS = {"faite": "faite", "passee": "passée", "pas_faite": "pas faite"}
 
@@ -71,15 +68,6 @@ def _rendre(a, s):
     return demande.FAIT
 
 
-def cmd_faire(a):
-    consignes = sessions.consignes(a.etape)
-    cible, _ = cibles.choisir(a.cible)
-    if cible.genre != PAGE:
-        raise RuntimeError(f"une session se fait dans une page web ; « {cible.nom} » se mesure par `{reglages.NOM} lab mesurer {cible.nom}`")
-    s = demande.session(a, cible, consignes)
-    return _rendre(a, s) if s else demande.PROPRIETAIRE
-
-
 def cmd_voir(a):
     return _rendre(a, sessions.trouver(a.session))
 
@@ -95,17 +83,9 @@ def cmd_effacer(a):
     _sortir(a, {"efface": s["id"]}, [f"Effacée : {sessions.en_clair(s)}"])
 
 
-class _Analyseur(argparse.ArgumentParser):
-    def parse_args(self, argv=None, namespace=None):
-        """Sans geste nommé, c'est une demande : `session --etape "…"` vaut `session faire app --etape "…"`."""
-        argv = list(sys.argv[1:] if argv is None else argv)
-        return super().parse_args(argv if argv and argv[0] in (*GESTES, "-h", "--help") else ["faire", *argv], namespace)
-
-
 def analyser():
-    p = _Analyseur(prog=commun.nommer("atboard lab session"), description="Le propriétaire se sert de l'app, le Lab enregistre ce que chaque geste coûte (docs/lab.md).",
-                   epilog=f"Sans geste nommé, demande une session : {reglages.NOM} lab session --etape \"Ouvre la carte\" --etape \"Zoome deux fois\" --attendre 1800")  # fmt: skip
-    sous = p.add_subparsers(dest="geste", metavar="<cible> ou <geste>", parser_class=argparse.ArgumentParser)
+    p = argparse.ArgumentParser(prog=commun.nommer("atboard lab session"), description="Les sessions qu'une version d'avant a enregistrées. Pour en savoir plus sur l'app d'aujourd'hui : atboard lab trace (docs/profileur.md).")
+    sous = p.add_subparsers(dest="geste", metavar="<geste>")
 
     def geste(nom, fonction, aide, lecture=True):
         s = sous.add_parser(nom, help=aide, description=aide)
@@ -122,12 +102,6 @@ def analyser():
             s.add_argument("--arbre", action="store_true", help="avec --moment : aussi les appels, en retrait")
         return s
 
-    s = geste("faire", cmd_faire, "demande une session au propriétaire (code 3 tant qu'elle n'est pas finie)")
-    s.add_argument("cible", nargs="?", default=cibles.APP)
-    s.add_argument("--etape", action="append", default=[], metavar="PHRASE", help="ce qu'il doit faire, une phrase claire ; à répéter, dans l'ordre. Sans elle : un usage libre")
-    s.add_argument("--etiquette", default="", help="ce que tu veux retrouver")
-    s.add_argument("--attendre", type=int, default=0, help="combien de secondes attendre la fin ; l'avancement se dit à mesure")
-    s.add_argument("--main", action="store_true", help=f"depuis une tâche : sur {reglages.BRANCHE} au lieu du commit de la tâche")
     geste("voir", cmd_voir, "une session déjà faite").add_argument("session", nargs="?", default="dernier")
     geste("liste", cmd_liste, "les sessions gardées, la plus récente en tête", lecture=False).add_argument("--cible", default="")
     geste("effacer", cmd_effacer, "en retire une", lecture=False).add_argument("session")
