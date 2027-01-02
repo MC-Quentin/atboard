@@ -1,5 +1,5 @@
 {
-  "_": "Des arbres dont on connaît la réponse. Le navigateur (atboard/lab/profileur.js), le service (atboard/lab/arbre.py, classer.py) et la page (page/js/labarbre.js) rendent tous la même.",
+  "_": "Des arbres dont on connaît la réponse. Le navigateur (atboard/lab/profileur.js) et le service (atboard/lab/arbre.py, classer.py) rendent la même.",
   "intervalles": [
     {"cas": "emboîtés", "lot": [["image", 0, 100], ["physique", 10, 40], ["contacts", 15, 25], ["dessin", 40, 90]], "chevauches": 0,
      "propre": {"image": 20, "image/physique": 20, "image/physique/contacts": 10, "image/dessin": 50}, "appels": {"image": 1, "image/physique": 1, "image/physique/contacts": 1, "image/dessin": 1}},

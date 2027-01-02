@@ -60,14 +60,3 @@ def vaut(cookies):
     """L'heure jusqu'à laquelle CE navigateur est prêt (d'après l'en-tête `Cookie` reçu), ou None."""
     dit, jeton = constater(), _dans(cookies, TEMOIN)
     return dit["jusqu"] if dit and jeton is not None and hmac.compare_digest(dit["empreinte"], _empreinte(jeton)) else None
-
-
-def pour_une(duree):
-    """(cookie, empreinte) : l'accord pour une seule session, donné en l'ouvrant depuis la page. Il ne vaut que pour elle, et sur ce navigateur."""
-    jeton = secrets.token_urlsafe(24)
-    return f"{TEMOIN}_session={jeton}; Path=/; Max-Age={duree}; Secure; HttpOnly; SameSite=Lax", _empreinte(jeton)
-
-
-def vaut_pour(cookies, empreinte):
-    jeton = _dans(cookies, f"{TEMOIN}_session")
-    return bool(empreinte and jeton) and hmac.compare_digest(empreinte, _empreinte(jeton))

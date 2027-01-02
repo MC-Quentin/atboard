@@ -5,7 +5,7 @@
 import json
 import time
 
-from atboard.lab import accord, cibles, missions, profils, releves, sessions, suite, visee
+from atboard.lab import accord, cibles, missions, profils, releves, suite, visee
 from atboard.socle import commun, reglages
 
 FAIT, PROPRIETAIRE, MOINS_BIEN, INCOMPARABLES = 0, 3, 5, 6
@@ -36,7 +36,7 @@ def _preparer(a, d):
 
 def _suivre(a, demandes, cible, fin):
     """Attend jusqu'à `fin` que l'une de ces demandes finisse. Les rend telles qu'elles sont alors."""
-    rangs, avance = {}, None
+    rangs = {}
     while True:
         file = missions.toutes()
         vues = [missions.trouver(d["id"], file) for d in demandes]
@@ -51,10 +51,6 @@ def _suivre(a, demandes, cible, fin):
             if a.attendre:  # elle garde la main : ce qu'il faut dire au propriétaire se dit maintenant
                 _dire(a, _message(vues, cible))
             rangs = neufs
-        for d in vues:
-            if a.attendre and d.get("session") and d["etat"] == missions.EN_COURS and (ici := (d["session"]["etape"], bool(d["sessions"]))) != avance:
-                avance = ici
-                _dire(a, _avancement(d))
         if time.monotonic() >= fin:
             return vues
         time.sleep(min(PAS, max(0.05, fin - time.monotonic())))
@@ -73,21 +69,9 @@ def _premiere(demandes):
     return next((x for x in demandes if x["etat"] == missions.EN_COURS), demandes[0])
 
 
-def _avancement(d):
-    s, n = d["session"], len(d["session"]["consignes"])
-    ou = f"étape {s['etape'] + 1} sur {n} : {s['consignes'][s['etape']]}" if s["etape"] < n else "toutes les étapes sont faites" if n else "usage libre"
-    return f"Session en cours sur son appareil, {ou} ({sessions.heure(s['duree'])}, {s['moments']} moments)."
-
-
 def _message(demandes, cible):
     """Où elles en sont, et ce que l'agent dit au propriétaire."""
     d, total = _premiere(demandes), len(missions.actives())
-    if d.get("session"):
-        if d["etat"] == missions.EN_COURS:
-            return _avancement(d)
-        n = len(d["session"]["consignes"])
-        return (f"Session demandée, rang {missions.rang(d['id'])} sur {total}. Dis au propriétaire : « Ouvre {missions.page_du_lab()} sur l'appareil à essayer et touche « Ouvrir ». "
-                + (f"L'app affiche {n} étape{'s' if n > 1 else ''}, une à la fois : touche « Fait » après chacune. »" if n else "Sers-toi de l'app comme d'habitude, puis touche « Terminer ». »"))
     rang = f"rang {missions.rang(d['id'])} sur {total}"
     if d["etat"] == missions.EN_COURS:
         return "Mesure en cours sur son appareil."
@@ -105,18 +89,18 @@ def _attend(a, demandes, cible):
     """Rien n'est fini : la réponse dit où elles en sont. Code 3."""
     d, message = _premiere(demandes), _message(demandes, cible)
     if a.json:
-        print(json.dumps({"etat": d["etat"], "rang": missions.rang(d["id"]), "ouvrir": missions.page_du_lab() if d["vise"] or d.get("session") else missions.adresse(cible), "message": message,
+        print(json.dumps({"etat": d["etat"], "rang": missions.rang(d["id"]), "ouvrir": missions.page_du_lab() if d["vise"] else missions.adresse(cible), "message": message,
                           "mission": missions.publique(d), "demandes": [missions.publique(x) for x in demandes]}, ensure_ascii=False))  # fmt: skip
     else:
         print(message)
-        print("Relance la même commande avec `--attendre 1800`, en tâche de fond : elle rend la main dès que c'est mesuré." if d["vise"] or d.get("session") else
+        print("Relance la même commande avec `--attendre 1800`, en tâche de fond : elle rend la main dès que c'est mesuré." if d["vise"] else
               f"Relance la même commande avec `--attendre 600` pour attendre le relevé, ou `{reglages.NOM} lab liste` plus tard.")  # fmt: skip
     return PROPRIETAIRE
 
 
 def _exiger(d):
     if d["etat"] != missions.FINIE:
-        raise RuntimeError(f"pas de {'session' if d.get('session') else 'profil' if d.get('profil') else 'relevé'} : {d['erreur']}")
+        raise RuntimeError(f"pas de {'profil' if d.get('profil') else 'relevé'} : {d['erreur']}")
 
 
 def mesurer(a, cible, scenario, protocole, profil=False):
@@ -128,17 +112,6 @@ def mesurer(a, cible, scenario, protocole, profil=False):
         return None
     _exiger(d)
     return profils.trouver(d["profils"][-1]) if profil else releves.trouver(d["releves"][-1])
-
-
-def session(a, cible, consignes):
-    """La session demandée, une fois finie ; None s'il faut encore le propriétaire : la réponse est alors déjà écrite."""
-    d = missions.demander(cible, [{"scenario": sessions.SCENARIO, "protocole": sessions.PROTOCOLE}], vise=_visee(a), note=a.etiquette, consignes=consignes)
-    [d] = _suivre(a, [d], cible, time.monotonic() + a.attendre)
-    if d["etat"] in missions.ACTIFS:
-        _attend(a, [d], cible)
-        return None
-    _exiger(d)
-    return sessions.trouver(d["sessions"][-1])
 
 
 def confronter(a, cible, scenario, protocole):

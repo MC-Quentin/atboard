@@ -61,9 +61,10 @@ en a été retiré, et ce que chacun fait à sa façon se règle. Ce dépôt a p
 - **L'explorateur**, depuis un téléphone aussi : ses fichiers, ce qu'une tâche y change, qui utilise quoi, et un fichier confié à un agent d'un geste.
 - **La mémoire du projet** : ses notes Markdown, reliées entre elles, ce qui a peut-être vieilli, et ce que chaque tâche propose d'y changer. Tu
   les modifies, acceptes ou refuses depuis la page, et tu épingles celles que tes agents doivent connaître.
-- **Le Lab**, facultatif : de courtes mesures de ce que consomme ton logiciel, une page sur ton appareil ou un programme de la machine,
-  où part le temps, et ce qui a changé d'une version à l'autre. Ou tu te sers de ton app, et il dit ce qui a fait attendre ([docs/lab.md](docs/lab.md)).
-- **Tes machines**, facultatif : jumelle ton Mac ou ton PC et vois son état. Rien ne s'y exécute encore ([docs/jumelage.md](docs/jumelage.md)).
+- **Le Lab**, facultatif : où part le temps de ton app, fonction par fonction, enregistré par Chrome et ouvert dans Firefox Profiler ([docs/profileur.md](docs/profileur.md)).
+  Et de courtes mesures, sur ton téléphone aussi, qui disent si une version est plus lente que l'autre ([docs/lab.md](docs/lab.md)).
+- **Tes machines**, facultatif : jumelle ton Mac ou ton PC ([docs/jumelage.md](docs/jumelage.md)). Si tu l'accordes, un agent y ouvre ton app dans un vrai navigateur, avec sa
+  carte graphique, s'en sert et enregistre ce que cela coûte ([docs/navigateur.md](docs/navigateur.md)).
 - **Discord**, facultatif : ton téléphone sonne quand une PR ou un agent t'attend, ou qu'une livraison échoue ; le reste tient dans deux points par jour.
 
 Le détail de chaque geste : [MODE_EMPLOI.md](MODE_EMPLOI.md).
@@ -323,7 +324,8 @@ qui fait foi est dans `tests/test_architecture.py`.
 | `atboard/versions/` | le service de la page : ce qu'elle lit, ce qu'elle fait faire |
 | `atboard/machine/` | ce qui tourne sur la machine (`/traitements.json`) |
 | `atboard/lab/` | le Lab, facultatif : mesurer ce que consomme le logiciel du projet, comparer deux versions |
-| `atboard/jumelage/` | les machines jumelées, facultatif : le code, le jeton, leur état, le programme qui y tourne |
+| `atboard/jumelage/` | les machines jumelées, facultatif : le code, le jeton, leur état, le programme qui y tourne et le navigateur qu'il pilote |
+| `atboard/navigateur/` | la commande des agents pour s'en servir, et la mesure de leurs gestes |
 | `atboard/memoire/` | la mémoire du projet : ses notes Markdown, lues dans git, et changées par un commit que le propriétaire confirme |
 | `atboard/impact/` | ce que touche une PR, et l'explorateur : fichiers, composants, dépendances et tests, lus dans git, en lecture seule |
 | `atboard/jetons/` | ce que consomment les comptes : le prix des modèles, la lecture des journaux, le relevé |

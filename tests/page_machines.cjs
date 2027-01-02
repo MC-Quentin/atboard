@@ -8,6 +8,10 @@ const machine = (plus) => ({ id: 'a1', etat: 'jumelee', infos, duree: 'toujours'
 const etat = { machines: [], invitation: null, durees: [] }, lignes = { unix: 'curl <unix>', windows: 'irm windows' };
 if (parcours === 'vues') etat.machines = [machine({}), machine({ id: 'b2', en_ligne: false, arretee: true, fin: T + 3600 }), machine({ id: 'c3', en_ligne: false }), machine({ id: 'd4', etat: 'finie', dit: 'sa durée est passée' })];
 if (parcours === 'capacite') etat.machines = [machine({ capacites: [{ id: 'navigateur', nom: 'Navigateur', dit: 'un agent <ouvre>', accordee: false, manque: 'tu ne le lui as pas accordé' }] })];
+const NAVIGATEUR = { id: 'navigateur', nom: 'Navigateur', dit: 'un agent <ouvre>', accordee: true, manque: '' };
+const ouverture = { tache: 'ma-tache <b>', adresse: 'https://app.example.org/', version: 'main', depuis: T, vu: maintenant };
+const nav = (id, plus) => machine({ id, capacites: [NAVIGATEUR], navigateur: { arretee: '', ouverture: null, image: null, ligne: '', ...plus } });
+if (parcours === 'navigateur') etat.machines = [nav('a1', { ouverture, image: { id: 'f'.repeat(16), t: maintenant } }), nav('b2', { arretee: 'page' }), nav('c3', { arretee: 'machine' }), nav('d4', { ligne: 'colle <moi>' })];
 let refus = null, vues = 0;
 const repondre = (adresse, opts) => {
   const url = adresse.split('?')[0]; // chez un autre projet, chaque adresse nomme le sien
@@ -54,6 +58,12 @@ finir(async () => {
     annuler: async () => { await clic('[data-geste="inviter"]'); await clic('[data-geste="annuler"]'); return { formulaire: !!$('#jumelage-duree'), envois }; },
     vues: async () => ({ machines: ['a1', 'b2', 'c3', 'd4'].map((id) => dit($(`[data-machine="${id}"]`))), finies: dit($('#machines-finies')), gras: !!$('#machines-liste b b') }),
     capacite: async () => { const vu = dit($('[data-machine="a1"]')); await clic('[data-geste="accorder"]'); return { vu, envois }; },
+    navigateur: async () => {
+      const vu = { dits: ['a1', 'b2', 'c3', 'd4'].map((id) => dit($(`[data-navigateur="${id}"]`))), image: $('[data-navigateur="a1"] img').getAttribute('src'), copier: $('[data-navigateur="d4"] [data-copier]').dataset.copier, gras: tous('[data-navigateur="a1"] b') };
+      await clic('[data-navigateur="a1"] [data-geste="arreter"]');
+      await clic('[data-navigateur="b2"] [data-geste="arreter"]');
+      return { ...vu, envois };
+    },
     chez: async () => ({ dit: dit($('#jumeler')), lectures: lectures.length, ssh: !!$('[data-machine="grange"]') }),
     eteint: async () => { const vu = dit($('#jumeler')); await clic('[data-geste="allumer"]'); return { dit: vu, lectures: lectures.length, ssh: !!$('[data-machine="grange"]'), envois }; }
   };

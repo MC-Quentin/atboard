@@ -1,6 +1,6 @@
 """`atboard lab` : la même chose que la fenêtre de la page, pour un agent ou un terminal. Sorties courtes, `--json` partout.
 
-`atboard lab session` : lab/commande_session.py. `atboard lab profil` : lab/commande_profil.py.
+`atboard lab session` : lab/commande_session.py. `atboard lab profil` : lab/commande_profil.py. `atboard lab trace` : lab/commande_trace.py.
 
 Codes de sortie : 0 fait (comparer : rien de moins bien) ; 1 échec ; 2 mauvais usage ; 3 il faut le propriétaire, pour ouvrir l'app ;
 4 un autre programme se mesure (les pages, elles, font la queue) ; 5 comparer : au moins une mesure est moins bien ; 6 ces deux relevés ne se comparent pas."""
@@ -9,7 +9,7 @@ import argparse
 import json
 import sys
 
-from atboard.lab import cibles, commande_profil, commande_session, comparer, demande, metriques, missions, programme, releves, visee
+from atboard.lab import cibles, commande_profil, commande_session, commande_trace, comparer, demande, metriques, missions, prendre_afficheur, programme, releves, visee
 from atboard.lab.metriques import PAGE
 from atboard.socle import ajustes, commun, reglages
 
@@ -78,6 +78,11 @@ def cmd_mesurer(a):
     return FAIT
 
 
+def cmd_afficheur(a):
+    dit = prendre_afficheur.commande()
+    _sortir(a, {"etat": "fait", "message": dit}, [dit])
+
+
 def cmd_comparer(a):
     if a.avant == releves.REFERENCE:
         apres = releves.trouver(a.apres)
@@ -118,6 +123,14 @@ def cmd_reference(a):
     _sortir(a, {"reference": None if a.retirer else releve["id"], "pour": releves.cle(releve)}, [f"{'Plus de référence' if a.retirer else 'Référence'} : {releves.en_clair(releve)}"])
 
 
+def cmd_place(a):
+    vus = releves.place()
+    total = sum(octets for _, octets in vus.values())
+    titres = {"traces": "profils de Chrome", "releves": "mesures rapides", "profils": "profils d'avant", "sessions": "sessions d'avant", ".": "le reste"}
+    _sortir(a, {"octets": total, "sortes": {k: {"fichiers": n, "octets": o} for k, (n, o) in vus.items()}},
+            [f"{total / 1e6:.1f} Mo en tout", *(f"{titres.get(k, k):<20}{o / 1e6:>7.1f} Mo  {n} fichiers" for k, (n, o) in sorted(vus.items(), key=lambda x: -x[1][1]))])  # fmt: skip
+
+
 def cmd_arreter(a):
     tache = visee.tache_ici()  # un agent n'arrête que ce que sa tâche a demandé ; le reste s'arrête dans la page
     faits = [missions.arreter(tache=tache["nom"] if tache else ""), programme.arreter()]
@@ -134,6 +147,7 @@ def analyser():
         s.set_defaults(faire=fonction)
         return s
 
+    geste("afficheur", cmd_afficheur, "prend l'afficheur des profils, s'il manque, dans une version publiée d'Atboard")
     geste("cibles", cmd_cibles, "ce qui se mesure, et avec quels scénarios")
     s = geste("mesurer", cmd_mesurer, "mesure une cible ; celle d'une page attend que le propriétaire ouvre l'app (code 3)")
     s.add_argument("cible")
@@ -158,14 +172,16 @@ def analyser():
     s = geste("reference", cmd_reference, "celui auquel comparer les suivants : même cible, même scénario, même appareil")
     s.add_argument("releve")
     s.add_argument("--retirer", action="store_true")
-    sous.add_parser("profil", help="où part le temps : le classement des plus gros postes, et ce qui a grossi", add_help=False)  # lab/commande_profil.py
-    sous.add_parser("session", help="le propriétaire se sert de l'app pendant que le Lab enregistre : ce que chaque geste a coûté", add_help=False)  # lab/commande_session.py
+    geste("place", cmd_place, "ce que tout cela occupe sur la machine")
+    sous.add_parser("profil", help="ce que l'app nomme elle-même, sur n'importe quel appareil : les plus gros postes, et ce qui a grossi", add_help=False)  # lab/commande_profil.py
+    sous.add_parser("session", help="les sessions enregistrées par une version d'avant : les relire, les effacer", add_help=False)  # lab/commande_session.py
+    sous.add_parser("trace", help="les profils entiers de Chrome : les fonctions les plus lourdes, qui les appelle, sur quel fil, quand", add_help=False)  # lab/commande_trace.py
     geste("arreter", cmd_arreter, "coupe la mesure en cours")
     return p
 
 
 def cmd_lab(argv):
-    a_part = {"profil": commande_profil, "session": commande_session}.get(argv[0] if argv else "")
+    a_part = {"profil": commande_profil, "session": commande_session, "trace": commande_trace}.get(argv[0] if argv else "")
     p = (a_part or sys.modules[__name__]).analyser()
     a = p.parse_args(argv[1:] if a_part else argv)
     if not a.geste:

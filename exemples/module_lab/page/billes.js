@@ -50,11 +50,11 @@ function image() {
 }
 requestAnimationFrame(image);
 
-// Pour une session en direct (docs/lab.md, « Se servir de l'app ») : où l'on est, et ce qu'un geste veut dire. Dans un canvas, le navigateur ne voit
+// Pour un profil entier (docs/modules.md, « Dire ce qu'on fait ») : où l'on est, et ce qu'un geste veut dire. Dans un canvas, le navigateur ne voit
 // qu'un toucher ; l'app, elle, sait ce qu'on y fait.
 lab.ecran?.('les billes');
 document.getElementById('secouer').addEventListener('click', () => {
   lab.geste?.('secouer');
-  // Exprès trop lourd, et dans l'image même : c'est ce que la session doit montrer, avec son nom.
+  // Exprès trop lourd, et dans l'image même : c'est ce que le profil doit montrer, avec son nom.
   lab.suivre('tout secouer', () => { for (let k = 0; k < 60; k++) { avancer(); cogner(); } }, 'physique');
 });

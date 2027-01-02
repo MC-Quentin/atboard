@@ -11,124 +11,29 @@ import signal
 import stat
 import subprocess
 import sys
-import tempfile
 import threading
 import time
 import types
 import unittest
-from http.server import ThreadingHTTPServer
 from unittest import mock
 
 from atboard.ci import lieux
 from atboard.jumelage import capacites, compagnon, infos, porte, registre
 from atboard.pr import tests as pr_tests
 from atboard.socle import ajustes, commun, modules, reglages
-from atboard.versions import jumelage, service
-from tests import OUTIL, lire
-from tests.test_page import AvecService
+from atboard.versions import jumelage
+from tests import lire
+from tests.avec_jumelage import JETON, AvecCompagnon, AvecJumelage
 from tests.test_pr import regler
 
-COMPAGNON = f"{OUTIL}/atboard/jumelage/compagnon.py"
-JETON = "j" * 43
 AUTRE = "autre-admis-0123456789"
-
-
-class AvecJumelage(AvecService):
-    def setUp(self):
-        super().setUp()
-        regler(self, JUMELAGE=f"{self.tmp.name}/etat/jumelage.json", AJUSTES=f"{self.tmp.name}/ajustes.json", ACCES_ROLE="admis")
-        for objet, nom, valeur in ((porte, "ATTENDRE", 0.3), (porte, "PAS", 0.05), (modules, "_charges", True), (modules, "_routes", []), (capacites, "_branchees", {})):
-            patch = mock.patch.object(objet, nom, valeur)
-            patch.start()
-            self.addCleanup(patch.stop)
-        self.decal = 0
-        horloge = mock.patch.object(registre, "time", types.SimpleNamespace(time=lambda: time.time() + self.decal))
-        horloge.start()
-        self.addCleanup(horloge.stop)
-        ajustes.regler({"jumelage.actif": True})
-        jumelage.brancher()
-
-    def page(self, geste, **data):
-        code, vu = self.ask("POST", f"jumelage/{geste}", body=json.dumps(data), Origin=reglages.ORIGIN)
-        self.assertEqual(code, 200, vu)
-        return vu
-
-    def etat(self):
-        return self.ask("GET", "jumelage/etat")[1]
-
-    def jumelee(self, duree="toujours", jeton=JETON, **dit):
-        """Une machine jumelée sans compagnon ; son identifiant."""
-        registre.demander(registre.inviter(duree), registre.empreinte(jeton), {"nom": "Portable", **dit})
-        ident = next(i for i, m in registre.machines().items() if m["jeton"] == registre.empreinte(jeton))
-        registre.confirmer(ident)
-        return ident
-
-
-class AvecCompagnon(AvecJumelage):
-    def setUp(self):
-        super().setUp()
-        self.maison = f"{self.tmp.name}/maison"
-        self.ecouter()
-
-    def ecouter(self, port=0):
-        self.tcp = ThreadingHTTPServer(("127.0.0.1", port), service.Handler)
-        self.tcp.daemon_threads = True
-        threading.Thread(target=self.tcp.serve_forever, args=(0.05,), daemon=True).start()
-        self.adresse = f"http://127.0.0.1:{self.tcp.server_port}"
-        self.addCleanup(self.tcp.server_close)
-        self.addCleanup(self.tcp.shutdown)
-
-    def lancer(self, *argv, entree=""):
-        enfant = subprocess.Popen([sys.executable, COMPAGNON, *argv], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
-                                  env={"PATH": os.environ["PATH"], "HOME": self.tmp.name, "ATBOARD_COMPAGNON": self.maison, "PYTHONIOENCODING": "utf-8"})  # fmt: skip
-        self.addCleanup(enfant.stdout.close)
-        self.addCleanup(enfant.wait)
-        self.addCleanup(enfant.kill)
-        enfant.stdin.write(entree)
-        enfant.stdin.close()
-        return enfant
-
-    def jusqu_a(self, enfant, mot):
-        """Ce qu'il écrit, jusqu'à la ligne qui contient ce mot."""
-        garde = threading.Timer(20, enfant.kill)
-        garde.start()
-        try:
-            lu = ""
-            for ligne in enfant.stdout:
-                lu += ligne
-                if mot in ligne:
-                    return lu
-            self.fail(f"« {mot} » jamais écrit :\n{lu}")
-        finally:
-            garde.cancel()
-
-    def finir(self, enfant):
-        garde = threading.Timer(20, enfant.kill)
-        garde.start()
-        try:
-            return enfant.stdout.read(), enfant.wait()
-        finally:
-            garde.cancel()
-
-    def jumeler(self, duree="toujours"):
-        """Le parcours entier, jusqu'à « Jumelée » des deux côtés ; le compagnon tourne encore."""
-        enfant = self.lancer("jumeler", self.adresse, self.page("inviter", duree=duree)["code"], entree="o\n")
-        self.jusqu_a(enfant, "« Confirmer »")
-        [m] = [m for m in self.etat()["machines"] if m["etat"] == "attente"]
-        self.assertEqual(self.jusqu_a(enfant, " ").strip(), m["nombre"])
-        self.page("confirmer", id=m["id"])
-        self.jusqu_a(enfant, "Ctrl+C arrête tout")
-        return enfant, m["id"]
-
-    def garde(self):
-        return os.path.exists(f"{self.maison}/compagnon.json")
 
 
 class Parcours(AvecCompagnon):
     def test_jumelee_vue_puis_retiree_depuis_la_page(self):
         enfant, ident = self.jumeler()
         [m] = self.etat()["machines"]
-        self.assertEqual((m["id"], m["etat"], m["en_ligne"], m["fin"], m["en_cours"], m["capacites"]), (ident, "jumelee", True, None, [], []))
+        self.assertEqual((m["id"], m["etat"], m["en_ligne"], m["fin"], m["en_cours"], [(c["id"], c["accordee"]) for c in m["capacites"]]), (ident, "jumelee", True, None, [], [("navigateur", False)]))
         self.assertEqual((m["infos"]["famille"], m["infos"]["coeurs"]), ("linux", os.cpu_count()))
         self.assertEqual(stat.S_IMODE(os.stat(f"{self.maison}/compagnon.json").st_mode), 0o600)
         self.assertEqual(stat.S_IMODE(os.stat(reglages.JUMELAGE).st_mode), 0o600)
@@ -358,7 +263,7 @@ class Page(AvecJumelage):
         vu = self.page("inviter", duree="jour")
         for ligne in vu["lignes"].values():
             self.assertIn(f"{reglages.ORIGIN}/__machine/compagnon.py", ligne)
-            self.assertTrue(ligne.endswith(f"jumeler {reglages.ORIGIN} {vu['code']}"))
+            self.assertTrue(ligne.endswith(f"jumeler {reglages.ORIGIN} {vu['code']} {reglages.APP_SERVIE}"))
         self.assertEqual(subprocess.run(["sh", "-n"], input=vu["lignes"]["unix"], text=True, capture_output=True).stderr, "")
         self.assertNotIn(vu["code"].replace("-", ""), lire(reglages.JUMELAGE).replace("-", ""))
         self.assertNotIn("code", self.etat())  # il ne se relit pas
@@ -371,7 +276,7 @@ class Capacites(AvecJumelage):
     def test_la_liste_est_fermee(self):
         for nom, gestes in (("commande", {"lancer": dict}), ("navigateur", {"executer": dict}), ("tests", {})):
             self.assertRaises(ValueError, capacites.brancher, nom, gestes)
-        self.assertEqual((compagnon.CAPACITES, set(capacites.LISTE)), ((), {"navigateur", "tests"}))
+        self.assertEqual((compagnon.CAPACITES, set(capacites.LISTE)), (("navigateur",), {"navigateur", "tests"}))
 
     def test_aucune_n_est_branchee_et_aucun_travail_ne_part(self):
         ident = self.jumelee()
@@ -456,7 +361,7 @@ class CeQuElleDit(unittest.TestCase):
 
 class Compagnon(unittest.TestCase):
     def test_un_fichier_seul_que_lit_le_python_d_un_mac(self):
-        arbre = ast.parse(lire("atboard/jumelage/compagnon.py"), feature_version=(3, 9))
+        arbre = ast.parse(porte.assembler(), feature_version=(3, 9))
         importes = {a.name.split(".")[0] for n in ast.walk(arbre) if isinstance(n, ast.Import) for a in n.names} | {n.module for n in ast.walk(arbre) if isinstance(n, ast.ImportFrom)}
         self.assertEqual(importes - set(sys.stdlib_module_names), set())
 
@@ -474,7 +379,7 @@ class Compagnon(unittest.TestCase):
         self.assertEqual(compagnon.net("fini\x1b]0;x\x07\u202e\n"), "fini]0;x")
 
 
-del AvecService, AvecJumelage, AvecCompagnon  # leurs tests sont ceux de qui en hérite
+del AvecJumelage, AvecCompagnon  # leurs tests sont ceux de qui en hérite
 
 if __name__ == "__main__":
     unittest.main()

@@ -6,7 +6,8 @@
                                     mesurer ; où aller si une demande attend une autre version
     POST /__vue/lab/prendre         {"id"} : cet appareil la commence ; rend son jeton
     POST /__vue/lab/etape           {"jeton", "passage"} : où il en est ; 409 si elle a été arrêtée
-    GET  /__vue/lab/profileur.js, ouvrier.js    ce qu'il faut en plus pour dire où part le temps ; le second se charge dans un worker de l'app
+    GET  /__vue/lab/mesure.js, profileur.js, appareil.js   ce qu'elle charge quand une mesure commence, et pas avant
+    GET  /__vue/lab/ouvrier.js      de quoi nommer ce que fait un worker de l'app : il le charge lui-même
     POST /__vue/lab/profil          {"jeton", …} : comme `releve`, pour un profil (lab/recevoir_profil.py)
     POST /__vue/lab/releve          {"jeton", …} : le relevé, une fois ; rend le jeton de l'étape suivante d'une suite, ou null
     POST /__vue/lab/renoncer        {"id" ou "jeton", "raison"} : de même
@@ -23,20 +24,20 @@
     POST /__versions/lab/ouvrir     {"id"} : ce navigateur regarde la version de cette demande (sans `id`, de la première) ; 202 tant qu'elle se prépare
     POST /__versions/lab/reference  {"releve", "retirer"}
     POST /__versions/lab/effacer    {"releve"}
-  Les profils ont les leurs : lab/routes_profil.py ; les sessions en direct aussi : lab/routes_session.py.
+  Les profils ouverts dans l'afficheur ont les leurs : lab/routes_trace.py.
 """
 
 import json
 import os
 import urllib.parse
 
-from atboard.lab import accord, cibles, comparer, metriques, missions, profils, programme, recevoir, recevoir_profil, releves, routes_profil, routes_session, sessions, visee
+from atboard.lab import accord, cibles, comparer, metriques, missions, prendre_afficheur, profils, programme, recevoir, recevoir_profil, releves, routes_trace, sessions, traces, visee
 from atboard.lab.metriques import PAGE
 from atboard.socle import modules, reglages
 
 APP, ICI = "/__vue/lab/", "/__versions/lab/"
 ICI_MEME = os.path.dirname(os.path.abspath(__file__))
-SCRIPTS = ("sonde.js", "profileur.js", "ouvrier.js", "direct.js", "appareil.js")
+SCRIPTS = ("sonde.js", "mesure.js", "profileur.js", "ouvrier.js", "appareil.js")
 RESERVE = (403, {"erreur": "réservé au compte du propriétaire"})
 INCONNU = (404, {"erreur": "inconnu"})
 MONTRES, SERIE = 60, 20  # les relevés de la liste ; ceux d'une courbe
@@ -51,7 +52,13 @@ def brancher(lancer, choisir=None, preparer=None):
     for methode, app, ici in (("GET", app_lire, lire), ("POST", app_ecrire, ecrire)):
         modules.route(methode, APP, app, origine="app")
         modules.route(methode, ICI, ici)
-    modules.route("POST", routes_profil.ENVOI, routes_profil.recevoir)
+    modules.route("POST", routes_trace.ENVOI, routes_trace.recevoir)
+    prendre_afficheur.veiller()  # une version neuve vient peut-être de s'installer : il arrive avant qu'on en ait besoin
+
+
+def preparer_apercu(commit):
+    """Demande l'aperçu de ce commit, comme « Voir ». L'erreur, ou None. Le navigateur d'une machine jumelée s'en sert aussi."""
+    return _preparer(commit)[1]
 
 
 # ── Depuis l'app ───────────────────────────────────────────────────────────────────────────────
@@ -65,12 +72,14 @@ def app_lire(handler, adresse):
             with open(f"{ICI_MEME}/{quoi}", encoding="utf-8") as f:
                 texte = f.read()
         return handler.send(200, texte, "text/javascript; charset=utf-8")
+    if quoi.startswith("temoin/") and handler.proprietaire:  # à l'adresse de l'app aussi : un navigateur piloté ne va nulle part ailleurs
+        return routes_trace.lire(handler, quoi)
     if quoi == "mission":
         dit = urllib.parse.parse_qs(handler.path.partition("?")[2])
         page, neuve = (dit.get("page") or ["/"])[0][:400], "suite" in dit
         if not handler.proprietaire:
             return handler.send(200, {"mission": None})
-        mission = missions.proposer(page, handler.vue, neuve, "profil" in dit, "session" in dit, handler.headers.get("Cookie"))
+        mission = missions.proposer(page, handler.vue, neuve, "profil" in dit)
         if not neuve:  # la sonde d'une version d'avant, dans une page restée ouverte
             return handler.send(200, {"mission": mission})
         ailleurs = missions.page_du_lab(suite=True) if not mission and missions.ailleurs(handler.vue) else None
@@ -97,7 +106,7 @@ def app_ecrire(handler, adresse):
     if not handler.proprietaire:
         return handler.send(*RESERVE)
     quoi = adresse[len(APP):]
-    data = _corps(handler, {"profil": recevoir_profil.OCTETS_ENVOI, "direct": routes_session.OCTETS_ENVOI}.get(quoi, recevoir.OCTETS_ENVOI))
+    data = _corps(handler, recevoir_profil.OCTETS_ENVOI if quoi == "profil" else recevoir.OCTETS_ENVOI)
     if data is None:
         return None
     mot = lambda cle: str(data.get(cle) or "")[:80]  # noqa: E731
@@ -107,8 +116,6 @@ def app_ecrire(handler, adresse):
         if quoi == "etape":
             missions.avancer(mot("jeton"), handler.vue, data.get("passage"))
             return handler.send(200, {"continuer": True})
-        if quoi == "direct":
-            return routes_session.recevoir(handler, mot("jeton"), data)
         if quoi in ("releve", "profil"):
             releve, suivant = missions.rendre(mot("jeton"), handler.vue, data, profil=quoi == "profil")
             return handler.send(200, {"releve": releve and releve["id"], "suivant": suivant})
@@ -156,7 +163,7 @@ def etat():
     return {
         "cibles": [{"nom": c.nom, "titre": c.titre, "genre": c.genre, "scenarios": list(cibles.scenarios(c.genre)), "ouvrir": missions.adresse(c) if c.genre == PAGE else ""} for c in connues.values()],
         "scenarios": {s.nom: {"titre": s.titre, "consigne": s.consigne, "protocole": cibles.protocole(s)} for s in connus.values()},
-        "releves": [resume(r) for r in releves.liste(combien=MONTRES)], "references": releves.references(), "profils": profils.liste(), "sessions": sessions.liste(), **suivi(),
+        "releves": [resume(r) for r in releves.liste(combien=MONTRES)], "references": releves.references(), "anciens": {"sessions": sessions.combien(), "profils": profils.combien()}, **routes_trace.etat(), **suivi(),
     }  # fmt: skip
 
 
@@ -191,10 +198,8 @@ def lire(handler, adresse):
     quoi = adresse[len(ICI):]
     if quoi == "demandes":
         return handler.send(200, demandes(handler))
-    if quoi.startswith("session/"):
-        return routes_session.lire(handler, quoi)
-    if quoi.startswith("profil"):
-        return routes_profil.lire(handler, quoi)
+    if quoi.startswith(("trace/", "trace-comparer/", "afficheur/", "temoin/")):
+        return routes_trace.lire(handler, quoi)
     if quoi in ("etat", "suivi"):
         return handler.send(200, {**(etat() if quoi == "etat" else suivi()), **demandes(handler)})
     genre, *noms = quoi.split("/")
@@ -209,14 +214,14 @@ def lire(handler, adresse):
     return handler.send(*INCONNU)
 
 
-def demarrer(nom, voulu, profil=False):
+def demarrer(nom, voulu):
     """Une page : la demande attend son appareil. Un programme : la mesure part dans son unité, et la page suit."""
     cible, scenario = cibles.choisir(nom, voulu)
     protocole = cibles.protocole(scenario)
     if cible.genre == PAGE:
-        return {"mission": missions.publique(missions.demander(cible, [{"scenario": scenario.nom, "protocole": protocole}], profil=profil)), "ouvrir": missions.adresse(cible)}
-    programme.annoncer(cible, scenario, protocole, profil)
-    if erreur := _lancer(f"{reglages.PREFIXE}-lab", "lab", *(("profil", "faire") if profil else ("mesurer",)), cible.nom, "--scenario", scenario.nom):
+        return {"mission": missions.publique(missions.demander(cible, [{"scenario": scenario.nom, "protocole": protocole}])), "ouvrir": missions.adresse(cible)}
+    programme.annoncer(cible, scenario, protocole)
+    if erreur := _lancer(f"{reglages.PREFIXE}-lab", "lab", "mesurer", cible.nom, "--scenario", scenario.nom):
         programme.rater(erreur)
         raise RuntimeError(erreur)
     return {"machine": programme.constater()}
@@ -226,22 +231,19 @@ def ouvrir(handler, ident):
     """Mène ce navigateur à la version d'une demande, comme « Voir » : le même choix, les mêmes limites. Rien d'autre qu'une demande de la file
     ne s'ouvre d'ici."""
     d, cible = missions.a_ouvrir(ident)
-    accorde = missions.consentir(d["id"]) if d.get("session") else None  # « Ouvrir », ici, c'est dire oui à cette session
-    cookies = lambda *l: {"Set-Cookie": tuple(c for c in (*l, accorde) if c)}  # noqa: E731
     if not d["vise"]:
-        return handler.send(200, {"id": d["id"], "ouvrir": missions.adresse(cible)}, extra=cookies())
+        return handler.send(200, {"id": d["id"], "ouvrir": missions.adresse(cible)})
     if d["vise"]["vue"] == visee.MAIN:
-        return handler.send(200, {"id": d["id"], "ouvrir": f"{reglages.APP_SERVIE}/__vue/main"}, extra=cookies())
+        return handler.send(200, {"id": d["id"], "ouvrir": f"{reglages.APP_SERVIE}/__vue/main"})
     commit = d["vise"]["commit"]
     vu = visee.apercu(commit)
     if vu["etat"] == "pret":
         cookie, erreur = _choisir(commit)
         if erreur:
             raise RuntimeError(erreur)
-        return handler.send(200, {"id": d["id"], "ouvrir": missions.adresse(cible)}, extra=cookies(cookie))
+        return handler.send(200, {"id": d["id"], "ouvrir": missions.adresse(cible)}, extra={"Set-Cookie": cookie})
     if vu["etat"] != "preparation":
-        _, erreur = _preparer(commit)
-        if erreur:
+        if erreur := preparer_apercu(commit):
             raise RuntimeError(f"l'aperçu ne se prépare pas : {erreur}")
     return handler.send(202, {"id": d["id"], "etat": "preparation", "etape": vu.get("etape") or ""})
 
@@ -254,15 +256,11 @@ def ecrire(handler, adresse):
     try:
         if quoi == "mesurer":
             return handler.send(202, demarrer(mot("cible"), mot("scenario")))
-        if quoi == "profiler":
-            return handler.send(202, demarrer(mot("cible"), mot("scenario"), profil=True))
-        if quoi == "utiliser":
-            return routes_session.utiliser(handler, mot("cible"))
-        if quoi == "session-effacer":
-            return routes_session.effacer(handler, mot("session"))
-        if quoi == "profil-effacer":
-            profils.effacer(profils.trouver(mot("profil"))["id"])
+        if quoi == "trace-effacer":
+            traces.effacer(traces.trouver(mot("trace"))["id"])
             return handler.send(200, {"etat": "efface"})
+        if quoi == "trace-reference":
+            return handler.send(200, {"trace": routes_trace.publique(traces.garder(traces.trouver(mot("trace"))["id"], data.get("retirer") is not True))})
         if quoi == "arreter":
             faits = [missions.arreter(mot("id"))] if mot("id") else [missions.arreter(), programme.arreter()]
             return handler.send(200, suivi()) if any(faits) else handler.send(409, {"erreur": "aucune mesure en cours"})

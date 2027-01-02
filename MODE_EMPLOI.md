@@ -797,10 +797,22 @@ Si ton projet passe toujours par une PR (`[pr] toujours`), la page montre tout c
 Les dossiers qui portent un nom habituel (`docs`, `memory`, `notes`, `wiki`, `adr`…) sont pris d'eux-mêmes. Pour en choisir d'autres :
 « Réglages », « Projets », « Mémoire », en bas.
 
-## Mesurer ce que ton projet consomme
+## Voir où part le temps, et mesurer
 
 Le Lab est facultatif : « Réglages », « Projets » l'allume, ou `[lab] actif = true` dans les réglages de l'installation, puis le service de
 la page redémarre. « Lab » paraît alors dans « Plus », pour le propriétaire.
+
+**« Enregistrer un profil »** est en tête : chaque fonction de ton app, qui l'appelle, quand, sur quel fil.
+
+- **Choisis la version** : main, ou celle d'une tâche en cours. Son aperçu se prépare s'il manque.
+- **Avec un ordinateur jumelé** : l'app s'ouvre dans Chrome sur cette machine. « Commencer », sers-t'en dans cette fenêtre, « Arrêter ».
+- **Sans** : la fenêtre dit les trois gestes à faire dans les outils de Chrome, puis prend le fichier.
+- **Un iPhone ne peut pas en enregistrer.** La mesure rapide, elle, y marche.
+
+Touche un profil de la liste : Firefox Profiler s'ouvre, servi d'ici. Chacun dit sa version, sa machine, son navigateur et sa durée. « Garder » l'empêche de s'effacer, et
+« Comparer » en ouvre deux ensemble. Le guide : [docs/profileur.md](docs/profileur.md).
+
+**« Mesure rapide »**, repliée dessous, dit si une version est plus lente que main :
 
 1. Choisis quoi mesurer (l'app, ou un programme déclaré dans les réglages) et comment : au repos, pendant que tu t'en sers, au chargement.
 2. « Mesurer ». Pour l'app, ouvre-la sur l'appareil à mesurer et touche « Commencer » dans son bandeau ; « Arrêter » coupe à tout moment.
@@ -811,15 +823,6 @@ Pour garder le dernier relevé sous les yeux : le « + » de la bande du haut, �
 
 « Mieux » et « moins bien » ne se disent que si l'écart dépasse le bruit de la mesure. Une mesure que ton navigateur ne donne pas est
 « absente », avec la raison.
-
-**« Où part le temps »**, à côté de « Mesurer », montre ce qui prend le plus : les dix plus gros postes, ou « Graphe », le graphe en flammes. Touche un bloc pour
-l'agrandir, « Revenir » pour remonter, un poste du classement pour le voir dans le graphe. « Processeur », « Carte graphique », « Mémoire » et « Le projet »
-passent d'une ressource à l'autre ; « Comparer, chercher » dit ce qui a grossi depuis un autre profil. Un profil enregistré ailleurs (Chrome, Firefox, `perf`)
-s'importe au bas de la même fenêtre. Pour que l'app paraisse en détail, surtout sur iPhone, elle nomme ce qu'elle fait :
-[docs/modules.md](docs/modules.md), « Nommer ce qui prend du temps ».
-
-**« Ouvrir l'app et enregistrer »** : sers-t'en comme d'habitude, puis « Terminer » dans son bandeau, et « Voir ». La session dit ce qui a fait attendre et pourquoi,
-moment par moment ; elle ne rend pas de verdict. Un agent peut y demander des étapes, que tu fais toi-même.
 
 Un agent peut demander à mesurer sa version avant de te la rendre. Sa demande se voit en tête de page et dans la fenêtre du Lab :
 
@@ -833,14 +836,16 @@ Un agent s'en sert par `atboard lab`. Le guide, avec ce qu'il faut ajouter à to
 
 ## Jumeler une machine
 
-Facultatif. « Réglages », « Machines », « Allumer le jumelage » relie ton Mac, ton PC ou un autre Linux à Atboard. Aucun agent ne peut encore rien y
-exécuter : tu vois son état, et c'est tout.
+Facultatif. « Réglages », « Machines », « Allumer le jumelage » relie ton Mac, ton PC ou un autre Linux à Atboard. Tu vois son
+état ; si tu l'accordes, un agent peut y ouvrir l'app dans un vrai navigateur.
 
 1. « Jumeler » : choisis pour combien de temps, copie la ligne de ta machine, colle-la dans son terminal.
-2. Elle montre ce qu'elle va dire d'elle et demande ton accord.
+2. Elle montre ce qu'elle va dire d'elle et demande ton accord, puis un second pour le navigateur des agents.
 3. La page et la machine affichent le même nombre : « Confirmer ».
+4. Pour le navigateur : « Accorder ». Si l'app demande une connexion, fais-la toi-même là-bas, une fois (`compagnon.py connexion`).
 
-« Retirer » coupe tout de suite. Sur la machine, Ctrl+C arrête. Le guide : [docs/jumelage.md](docs/jumelage.md).
+La page montre quelle tâche s'en sert et la dernière image ; « Arrêter le navigateur » le ferme. « Retirer » coupe tout. Sur la machine, Ctrl+C arrête. Les
+guides : [docs/jumelage.md](docs/jumelage.md), [docs/navigateur.md](docs/navigateur.md).
 
 ## Les projets de la page
 

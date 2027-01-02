@@ -4,7 +4,7 @@ Un projet montré dans la page d'un autre n'en ouvre pas : ses machines sont cel
 
 from atboard.socle import ajustes, modules, reglages
 
-ADRESSES = ("/__versions/jumelage/", "/__machine/")
+ADRESSES = ("/__versions/jumelage/", "/__machine/", "/__versions/joindre/~machine")
 
 
 def brancher():

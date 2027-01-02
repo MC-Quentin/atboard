@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Page témoin du profileur</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 44rem; margin: 2rem auto; padding: 0 1rem; }
+  button { font: inherit; padding: .7rem 1.4rem; }
+  table { border-collapse: collapse; width: 100%; margin-top: 1rem; }
+  th, td { text-align: left; padding: .35rem .5rem; border-bottom: 1px solid #8884; }
+  canvas { width: 64px; height: 64px; }
+</style>
+<h1>Page témoin</h1>
+<p>Ce qu'elle fait est connu d'avance. Enregistre un profil pendant qu'elle travaille, trois secondes environ, puis compare.</p>
+<p><button id="lancer">Lancer</button> <canvas id="toile" width="512" height="512"></canvas></p>
+<table><thead><tr><th>Ce qui est fait</th><th>Demandé</th><th>Chronométré ici</th></tr></thead><tbody id="reponses"></tbody></table>
+<script src="temoin.js"></script>
+</html>

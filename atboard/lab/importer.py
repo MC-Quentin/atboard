@@ -14,8 +14,7 @@ from atboard.lab.arbre import Arbre, des_intervalles
 from atboard.lab.noms import REPOS, Nom
 from atboard.lab.profils import ECHANTILLONS, MEMOIRE, OCTETS, PROCESSEUR, TEMPS, Piste
 
-OCTETS_ENVOI, OCTETS_LUS = 24 << 20, 64 << 20  # le fichier ; une fois décompressé
-MEMOIRE_MAX = 1536 << 20  # celle du programme qui le lit pour la page
+OCTETS_LUS = 64 << 20  # une fois décompressé
 EVENEMENTS, NOEUDS_LUS = 3_000_000, 1_000_000
 JOUR = 86_400_000_000  # µs : au-delà, ce n'est pas une durée
 
@@ -98,7 +97,7 @@ def _duree(x):
 # ── Chrome et Node ─────────────────────────────────────────────────────────────────────────────
 
 
-def _nom_v8(cadre, racines):
+def nom_v8(cadre, racines):
     dit = cadre.get("functionName") or ""
     if dit in SPECIAUX:
         return SPECIAUX[dit]
@@ -127,7 +126,7 @@ def _piste_v8(ident, titre, noeuds, echantillons, ecarts, debut, fin, racines=()
         for x in reversed(chemin):
             cadre = connus[x]["callFrame"]
             if cadre.get("functionName") != "(root)":
-                noeud = a.enfant(noeud, _nom_v8(cadre, racines))
+                noeud = a.enfant(noeud, nom_v8(cadre, racines))
             ici[x] = noeud
 
     for x in connus:
@@ -153,7 +152,7 @@ def _piste_v8(ident, titre, noeuds, echantillons, ecarts, debut, fin, racines=()
     return Piste(ident, titre, PROCESSEUR, "échantillons de V8", [(a, duree, None)], pas=max(1, pas))
 
 
-def _titre_du_fil(nom, deja):
+def titre_du_fil(nom, deja):
     """Le titre d'un fil, unique dans ce profil."""
     base = next((clair for debut, clair in FILS_CONNUS.items() if nom.startswith(debut)), noms.nettoyer(nom, 40) or "Fil sans nom")
     deja[base] = deja.get(base, 0) + 1
@@ -189,7 +188,7 @@ def de_la_trace(evenements):
     deja, pistes = {}, []
     if v8 := {k: p for k, p in v8.items() if p["vus"] and p["noeuds"]}:
         for p in sorted(v8.values(), key=lambda p: -len(p["vus"])):
-            titre = _titre_du_fil(fils.get(p["fil"], ""), deja)
+            titre = titre_du_fil(fils.get(p["fil"], ""), deja)
             pistes.append(_piste_v8(_identifiant(titre), titre, p["noeuds"], p["vus"], p["ecarts"], p["debut"], p["fin"]))
         return Lu("trace", "trace de Chrome, échantillons de V8", profils.des_fils(pistes), [])
     lots = {fil: lot for fil, vus in intervalles.items() if (lot := _paires(vus))}
@@ -201,7 +200,7 @@ def de_la_trace(evenements):
         a, n = des_intervalles([(nom, round(d - debut), round(f - debut)) for nom, d, f in lot])
         chevauches += n
         a.fermer(duree)
-        titre = _titre_du_fil(fils.get(fil, ""), deja)
+        titre = titre_du_fil(fils.get(fil, ""), deja)
         pistes.append(Piste(_identifiant(titre), titre, PROCESSEUR, "intervalles de la trace", [(a, duree, None)]))
     return Lu("trace", "trace de Chrome, intervalles", profils.des_fils(pistes), [f"{chevauches} intervalles se chevauchent sans s'emboîter"] if chevauches else [])
 
@@ -246,7 +245,7 @@ def de_firefox(dit):
             continue
         lecteur = _Firefox({**commun_, **{k: v for k, v in fil.items() if v is not None}}, categories)
         nom = str(fil.get("name") or "")
-        titre = _titre_du_fil(nom if fil.get("isMainThread") is not True or nom != "GeckoMain" else "GeckoMain", deja)
+        titre = titre_du_fil(nom if fil.get("isMainThread") is not True or nom != "GeckoMain" else "GeckoMain", deja)
         piste = lecteur.piste(titre, vus, intervalle)
         (memoire if piste.unite == OCTETS else temps).append(piste)
     return Lu("firefox", "Firefox Profiler", [*profils.des_fils(temps), *memoire[:3]], [])
@@ -344,7 +343,7 @@ def du_texte(texte):
         ecoule = max(1, round(1e6 * (max(vus) - min(vus))))
         deja, pistes = {}, []
         for cle, (nom, a, _, _) in sorted(fils.items(), key=lambda x: -durees[x[0]]):
-            titre = _titre_du_fil(nom, deja)
+            titre = titre_du_fil(nom, deja)
             pistes.append(Piste(_identifiant(titre), titre, PROCESSEUR, "échantillons de perf", [(a, reposer(a, ecoule) if unite == TEMPS else durees[cle], None)], unite=unite))
         return Lu("perf", "perf", profils.des_fils(pistes), [])
     a = Arbre()
