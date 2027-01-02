@@ -20,7 +20,7 @@ La page montre ensuite quelle tâche s'en sert, sur quelle adresse, et la derni�
 | --- | --- | --- |
 | Dans la page | « Arrêter le navigateur » | « Laisser reprendre » |
 | Sur la machine | fermer la fenêtre du navigateur, ou Ctrl+C dans celle du compagnon | relancer le compagnon |
-| Pour de bon | « Reprendre » dans la page, ou `compagnon.py navigateur non` | accorder de nouveau |
+| Pour de bon | « Révoquer l’accès » dans la page, ou `compagnon.py navigateur non` | accorder de nouveau |
 
 Il se ferme aussi seul : après dix minutes sans geste, au bout d'une heure, ou si Atboard ne répond plus pendant 90 secondes. `compagnon.py effacer`
 oublie son profil, connexion comprise.

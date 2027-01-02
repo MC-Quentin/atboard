@@ -193,11 +193,11 @@ le sien. Un dépôt dont `.claude` est un lien versionné vers le reste de la ma
 page à l'essai. Les comptes ajoutés dans la page (`comptes.json`) valent pour tous ses projets ; celui qui la quitte pour sa propre adresse
 en emporte une copie.
 
-### La page, cinq vues et un chemin
+### La page, quatre vues et un chemin
 
-Tout ce que la page montre hors des fenêtres tient dans des widgets, et chaque widget est dans une vue, une seule : `accueil`, `travaux`, `projet`,
-`versions` ou `plus` (`page/js/vues.js`). Une vue sans rien à montrer n'a pas son onglet : un compte qui ne fait que lire n'a ni « Accueil » ni
-« Projet ».
+Les quatre vues de `page/js/vues.js` sont `travaux`, `projet`, `versions` et `plus` (« Outils »).
+La racine et l'ancienne adresse `#accueil` affichent « Travaux ». Une vue vide disparaît de la navigation.
+Un compte en lecture seule n'a accès ni à « Projet » ni aux raccourcis des conversations.
 
 - **Une étape de l'historique du navigateur par vue et par fenêtre** (`page/js/parcours.js`). Une fenêtre s'ouvre par `aller(montrer, adresse)` :
   `montrer` la dessine, et la redessine au retour, avec ce qui est vrai à ce moment-là. S'il rend `false`, il n'y a plus rien à montrer, et
@@ -224,8 +224,9 @@ Les widgets sont rangés par `page/js/grille.js` et `page/styles/grille.css`.
 - L'arbre est dans l'historique, sur tous les écrans : une colonne (`#arbre`) devant la marge gauche des lignes, aux mêmes hauteurs,
   seule à glisser de côté. Sa largeur est celle du dessin, bornée par `cadrer` (`page/js/arbre.js`) : sur un ordinateur, un bloc de
   quatre colonnes, tant que la liste garde 320 px.
-- L'accueil, `accueil` (`page/js/accueil.js`), est le premier : cinq réponses, une ligne chacune, au propriétaire seul. Il ne juge rien : ses règles sont
-  celles des cartes (`page/js/branches.js`) et du service.
+- Le widget `accueil` de « Travaux » indique les livraisons ou la dernière publication et les minutes de CI (`page/js/accueil.js`).
+  Le widget `encours` affiche une ligne par tâche (`page/js/cartes.js`). La recherche et « À traiter » filtrent ces lignes localement.
+  Quand les blocs occupent toute la largeur, leur hauteur suit le contenu hors du mode de rangement.
 - La bande des visualisations est un seul widget, `bandeau` (`page/js/bandeau.js`, `page/styles/bandeau.css`) : ses tuiles défilent de côté, et la
   dernière case, « + », en ajoute. Elle prend toujours deux lignes de la grille. Ce qu'une tuile déroule s'ouvre sous sa rangée, sur
   toute la largeur, et pousse la suite vers le bas. Sans les données, elle ne montre que la machine.

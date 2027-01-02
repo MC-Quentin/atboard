@@ -52,7 +52,7 @@ finir(async () => {
       return { etapes, cartes, rapides, fiche, poser, departs: tous('[data-depart]'), rangs: [...window.document.querySelectorAll('[data-depart]')].map((x) => x.dataset.depart) };
     },
     terminer: async () => {
-      const finie = tous('.finie-ici'), titres = tous('#encours h2'), encours = !!carte(A), accueil = tous('[data-reponse="encours"] li').length;
+      const finie = tous('.finie-ici'), titres = tous('#encours h2'), encours = !!carte(A), accueil = tous(`#raccourcis [data-nom="tache/${A}"]`).length;
       await clic(`[data-terminer="tache/${A}"]`);
       await clic('#t-go');
       return { finie, titres, encours, accueil, envois, restent: tous('.finie-ici') };

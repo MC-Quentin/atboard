@@ -3,7 +3,7 @@ import { L } from './arbre.js';
 import { num } from './base.js';
 import { AP, D } from './etat.js';
 import { ICON } from './icones.js';
-import { APERCU, BRANCHE, GRAVITE, TOUJOURS_PR, VALIDATION } from './reglages.js';
+import { APERCU, BRANCHE, GRAVITE, TOUJOURS_PR } from './reglages.js';
 import { agentAuSeuil, coupe } from './seuils.js';
 import { short } from './textes.js';
 
@@ -48,6 +48,16 @@ export function agentDe(b) {
 }
 // Depuis quand dure la conversation en cours : une autre a pu prendre le relais de celle du lancement.
 export const neeLe = (b) => (convOf(b) || {}).debut || (b.tache || {}).cree;
+// Sa dernière activité : son dernier message, son lancement ou son dernier commit, le plus récent des trois. Sans commit à elle, `date` est
+// celle de la branche principale : elle ne dit rien de la tâche. Au travail, c'est maintenant : deux agents qui travaillent ne s'échangent
+// pas leur place à chaque relecture.
+function activiteDe(b) {
+  const c = convOf(b) || {}, t = b.tache || {};
+  if (sessionLive(b) && c.etat === 'travaille') return Infinity;
+  return Math.max(num(c.dernier), num(t.cree), num(b.avance) ? num(b.date) : 0) || num(b.date);
+}
+export const creeeLe = (b) => num((b.tache || {}).cree) || num(b.date);
+export const parActivite = (a, b) => activiteDe(b) - activiteDe(a) || creeeLe(b) - creeeLe(a); // deux au travail : NaN, la création départage
 // Son tour n'est pas fini : il travaille, reprendra seul, ou reste au milieu, à attendre une autorisation, un choix, ou la suite de sa dépense.
 export const auTravail = (b) => { const c = convOf(b); return coupe(b) || !!(sessionLive(b) && c && (c.etat === 'travaille' || c.detail)); };
 
@@ -70,8 +80,8 @@ export const CONSEIL = "Changements visibles : regarde l'aperçu";
 export const apercuConseille = (b) => !!(APERCU && b.pr && (b.pr.exige || {}).rendu && !b.pr.apercu_ouvert && b.avance && !b.perimee);
 // Le geste que son parcours attend du propriétaire (atboard/taches/parcours.py) : « À toi », sur sa carte.
 export const gesteDe = (b) => (proprio() && b.parcours && b.parcours.geste) || '';
-// Ce qui passe devant et se compte « t'attend » : tout ce qui dit « À toi ». Valider et fusionner n'y sont que dans un projet qui fait valider ses PR.
-export const aLui = (b) => attendMoi(b) || (essayable(b) || decidable(b) ? VALIDATION : !!gesteDe(b));
+// Ce qui passe devant et se compte « t'attend » : tout ce qui dit « À toi ».
+export const aLui = (b) => proprio() && (attendMoi(b) || essayable(b) || decidable(b) || posable(b) || !!gesteDe(b));
 // Les points bloquants d'une relecture de CETTE version, ou de ses corrections sur cette version : fusionner quand même se dit, et ils restent dans les points ouverts.
 export const bloquants = (b) => { const r = b.pr && b.pr.relecture; return r ? num(r.a_jour ? r.bloquantes : r.bloquantes_ici) : 0; };
 

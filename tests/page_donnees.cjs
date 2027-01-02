@@ -79,8 +79,8 @@ const MEMOIRE = { total: 8589934592, dispo: 4294967296, agents: 2147483648, agen
 exports.donnees = () => ({
   genere: T, github: true, depot: GITHUB, main: { tete: sha('m14'), locale: sha('m14'), date: 1797694200 },
   branches: [
-    branche(`tache/${A}`, 'a3', 3, 1, { tache: { ...TACHES[A], cree: 1797690600, compte: 'principal', session: true, activite: T - 40, conversation: { etat: 'travaille', joignable: true, question: null, extrait: null }, captures: CAPTURES() } }),
-    branche(`tache/${B}`, 'b2', 2, 0, { pr: PR43(), tache: { ...TACHES[B], cree: 1797690600, compte: 'second', session: false, activite: T - 40, conversation: { etat: 'arretee', joignable: false, question: null, extrait: null }, captures: null } })
+    branche(`tache/${A}`, 'a3', 3, 1, { tache: { ...TACHES[A], cree: 1797690600, compte: 'principal', session: true, conversation: { dernier: T - 40, etat: 'travaille', joignable: true, question: null, extrait: null }, captures: CAPTURES() } }),
+    branche(`tache/${B}`, 'b2', 2, 0, { pr: PR43(), tache: { ...TACHES[B], cree: 1797690600, compte: 'second', session: false, conversation: { dernier: T - 40, etat: 'arretee', joignable: false, question: null, extrait: null }, captures: null } })
   ],
   passees: [
     passee(42, 'feat(liste): le panneau des filtres se range sous la recherche (#42)', 'panneau-filtres', 'MERGED', 'p4', 'm14', 1797694200, 4),
@@ -108,7 +108,6 @@ exports.comptes = () => {
   Object.assign(a, { compte: 'principal' });
   Object.assign(a.tache, { cree: 1797519780, conversation: { etat: 'attend', joignable: true, question: null, extrait: null, compte: 'principal', modele: OPUS, effort: 'xhigh', detail: 'autorisation', url: SESSION },
     jetons: conso(50420000, 48700000, 1400000, 320000, [32, 43, 25], 30.06, { debut: 1797519780, conversations: 3, lignes: [ligne('principal', OPUS, 39340000, 19.28), ligne('principal', FABLE, 6450000, 7.78), ligne('second', OPUS, 4630000, 3.0)] }) });
-  delete a.tache.activite;
   Object.assign(b, { compte: 'second', avance: 6 });
   Object.assign(b.pr, { echecs_passes: [{ nom: 'Tests et construction', corrige: true }], relecture: { a_jour: false, sha: 'e'.repeat(40), date: '2026-12-19T15:40:00Z', relecteur: 'codex', tours: 1, relecteurs: { codex: { date: '2026-12-19T15:40:00Z', a_jour: false } },
     resume: 'Trois points à reprendre.', bloquantes: 0, importantes: 3, mineures: 1, resolues: [], remarques: [
@@ -118,7 +117,6 @@ exports.comptes = () => {
     controle('corrections', 'Corrections', 'non_fait', "3 remarques à corriger ; 1 de plus : l'agent les dit corrigées", '3 remarques à corriger'), controle('verification', 'Corrections relues', 'non_fait', "personne n'a relu ces corrections", 'corrections pas relues'), controle('essai', 'Ton essai', 'non_fait', 'aucun essai noté', 'pas essayée')];
   Object.assign(b.tache, { cree: 1797688780, session: true, conversation: { etat: 'travaille', joignable: true, question: null, extrait: null, compte: 'second', modele: OPUS, effort: 'medium', detail: null },
     jetons: conso(6270000, 5900000, 310000, 60000, [25, 50, 25], 4.736, { debut: 1797688780, conversations: 1, lignes: [ligne('second', OPUS, 6270000, 4.736)] }) });
-  delete b.tache.activite;
   d.branches.push(branche('codex/libelles-lisibles', 'b2', 1, 0, { date: 1797681580, compte: 'codex',
     pr: pr(44, 'Libellés lisibles sur fond sombre', 'Un contour clair suit le texte ; la taille ne change pas.', 'c'.repeat(40), { auteur: 'chatgpt-codex-connector', risque: 'faible' }) }));
   const couts = [[83880000, 81000000, 2300000, 580000, [36, 39, 26], 45.28, { debut: 1797521400, fin: 1797694200, conversations: 4, lignes: [ligne('principal', OPUS, 74400000, 38.84), ligne('second', OPUS, 9480000, 6.44)] }],
@@ -176,7 +174,7 @@ exports.demandes = () => {
   const messages = { [A]: ["L'export devrait garder les filtres en cours.", "Le bouton passe en haut et le fichier suit les filtres. Il me reste deux choix à faire avec toi."], [B]: ["L'ordre saute quand la liste se recharge.", "Le saut venait du rechargement, qui oubliait la colonne triée. Je compare les trois jeux avant et après."], [C]: ['La recherche part à chaque lettre.', 'Je règle le délai et je vérifie.'] };
   const conversation = (nom, entiere) => { const { empreinte, questions, parties, ...courte } = attentes[nom]; return suivie('principal', { question: nom === A ? question : null, detail: nom === A ? 'question' : 'autorisation', attentes: [entiere ? attentes[nom] : courte] }); };
   d.genere = T + 400;
-  d.branches.push(branche(`tache/${C}`, 'b1', 1, 0, { tache: { ...TACHES[C], cree: 1797690600, compte: 'second', session: true, activite: T - 40, captures: [] } }));
+  d.branches.push(branche(`tache/${C}`, 'b1', 1, 0, { tache: { ...TACHES[C], cree: 1797690600, compte: 'second', session: true, captures: [] } }));
   for (const b of d.branches) Object.assign(b, { date: T + 20 }, { tache: { ...b.tache, session: true, captures: [], conversation: conversation(b.tache.nom, false) } });
   const conversations = Object.fromEntries([A, B, C].map((nom) => [nom, { ...conversation(nom, true), tache: nom, actions_en_cours: 1, messages: [{ id: 'm1', qui: 'moi', t: T - 3480, texte: messages[nom][0], actions: 0 }, { id: 'm2', qui: 'agent', t: T + 300, texte: messages[nom][1], actions: 12 }] }]));
   return { donnees: d, conversations };

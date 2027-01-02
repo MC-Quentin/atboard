@@ -4,7 +4,7 @@
 .conv .when{align-self:center;font-size:11px;font-weight:600;color:var(--muted);padding:8px 0 2px}
 .conv .note{align-self:center;font-size:12px;color:var(--muted)}
 .bulle{max-width:88%;font-size:15px;line-height:1.45;overflow-wrap:anywhere}
-.bulle.moi{align-self:flex-end;padding:9px 13px;border-radius:18px 18px 5px 18px;background:color-mix(in srgb,var(--accent) 26%,var(--surface))}
+.bulle.moi{align-self:flex-end;padding:9px 13px;border-radius:12px 12px 4px 12px;background:color-mix(in srgb,var(--accent) 13%,var(--surface))}
 .bulle.agent{display:block;align-self:flex-start;max-width:100%;padding:2px 0;border-radius:0;background:none;box-shadow:none}
 .bulle.envoi{opacity:.6}
 .bulle .vues{display:flex;flex-wrap:wrap;gap:6px}
@@ -47,7 +47,7 @@ a.piece:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .garde{display:flex;align-items:center;gap:6px;width:100%;min-height:44px;margin-bottom:4px;padding:0 0 0 9px;border:0;border-left:3px solid var(--accent);background:none;color:var(--muted);font:inherit;font-size:12px;text-align:left;cursor:pointer}
 .garde b{flex:none;color:var(--text)}
 .garde span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.write{display:flex;flex-direction:column;border-radius:22px;background:var(--surface-2)}
+.write{display:flex;flex-direction:column;border-radius:12px;background:var(--surface-2)}
 .sheet-foot .write{flex:0 1 auto;min-height:0}
 .write:has(textarea:focus),.depose .write{box-shadow:inset 0 0 0 2px var(--accent)}
 .depose .write{background:color-mix(in srgb,var(--accent) 16%,var(--surface-2))}

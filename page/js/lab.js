@@ -223,7 +223,7 @@ document.addEventListener('toggle', (e) => {
 }, true);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { suivre(); suivreProfil(); } }); // on revient de l'app : le relevé est peut-être là
 
-// Sa ligne vient avec les styles, dans « Plus », sous la consommation : comme elle, au propriétaire seul (styles/lab.css).
+// Sa ligne vient avec les styles, dans « Outils », sous la consommation : comme elle, au propriétaire seul (styles/lab.css).
 const styles = Object.assign(document.createElement('link'), { rel: 'stylesheet', href: new URL('../styles/lab.css', import.meta.url) });
 styles.addEventListener('load', () => $('#conso').insertAdjacentHTML('afterend', `<button class="entree" id="lab" data-lab="accueil">${FIOLE}<span class="grow"><b>Lab</b><small>Enregistrer un profil de l'app, et voir où part le temps</small></span>${ICON.suite}</button>`));
 document.head.append(styles);

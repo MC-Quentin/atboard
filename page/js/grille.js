@@ -12,8 +12,8 @@ const BLOC = 4;
 
 // Dans l'ordre d'origine : son nom, les tailles où il se lit, celle qu'il prend d'abord sur chacun des trois écrans, et sa vue (vues.js).
 const WIDGETS = {
-  accueil: ['Accueil', 'gxt', 'gxt', 'accueil'], // ce qui attend une décision, avant tout le reste : js/accueil.js
-  apercu: ['Aperçu', 'gxt', 'gxt', 'accueil'],
+  accueil: ['Livraison', 'gxt', 'gxt', 'travaux'],
+  apercu: ['Aperçu', 'gxt', 'gxt', 'travaux'],
   encours: ['En cours', 'gxt', 'gxt', 'travaux'],
   portes: ['Projet', 'gxt', 'gxt', 'projet'], // l'explorateur et la mémoire : js/vues.js
   main: ['main', 'gxt', 'gxt', 'versions'],
@@ -29,7 +29,7 @@ const MARGE = 20; // sous la dernière case, quand la page tient dans l'écran
 const ecran = () => (window.innerWidth >= 1024 ? 'ordinateur' : window.innerWidth >= 640 ? 'tablette' : 'telephone');
 const caseDe = (id) => $(`[data-widget="${id}"]`);
 const montree = (w) => !!$('.corps', w).firstChild;
-let vue = 'accueil';
+let vue = 'travaux';
 const dedans = (id) => WIDGETS[id][3] === vue;
 export const habitees = () => new Set(Object.keys(WIDGETS).filter((id) => montree(caseDe(id))).map((id) => WIDGETS[id][3])); // les vues qui ont quelque chose à montrer
 export const emplacement = () => Math.floor((($('#grille').clientWidth + ECART) * BLOC) / ECRANS[ici]) - ECART; // la largeur d'un bloc, en pixels
@@ -119,6 +119,8 @@ function derouler(places) {
 export function caler() {
   if ($('#content').hidden) return;
   const vues = plan.filter(([id]) => dedans(id)).map(([id]) => caseDe(id)).filter(montree), large = ici === 'ordinateur', range = !!organise, places = placer(vues);
+  // Si les travaux occupent toute la largeur, laisser chaque ligne prendre sa hauteur exacte.
+  $('#grille').classList.toggle('lineaire', vue === 'travaux' && !range && vues.every((w) => TAILLES[w.dataset.taille][0] === ECRANS[ici]));
   derouler(places);
   // L'historique a sa propre case, où il défile : sur ordinateur, jusqu'au bas de l'écran. Ailleurs c'est la page qui défile, sauf s'il
   // n'est pas le dernier : sans fin, on n'atteindrait jamais ce qui le suit.

@@ -1,7 +1,7 @@
 #!/usr/bin/python3
 """La page de CE dossier, à l'essai À CÔTÉ de celle qui est en service, qui ne bouge pas : ce que lance `essai.sh`.
 
-    ATBOARD_CONFIG=/etc/atboard/<nom>.toml python3 installation/essai.py [--port 9443] [--a-blanc] [stop]
+    ATBOARD_CONFIG=/etc/atboard/<nom>.toml python3 installation/essai.py [--port 9443] [--lab] [--a-blanc] [stop]
 
     la page → https://dev.<domaine>:<port>        l'app du projet (`[apercu] main`) → le port suivant
 
@@ -108,7 +108,7 @@ def arreter(m, e):
     return 0
 
 
-def lancer(m, e):
+def lancer(m, e, lab=False):
     if not m.a_blanc and (autre := _ailleurs(m, e)):
         raise machine.Refus(f"le port {e.port} sert déjà l'essai de {autre} : prends-en un autre (--port {e.port + 10})")
     _eteindre(m, e)
@@ -129,7 +129,8 @@ def lancer(m, e):
     def pour(*noms):
         return [f"--setenv={nom}={env[nom]}" for nom in ("ATBOARD_CONFIG", *noms)]
 
-    m.lancer([*unite, f"--unit={e.page}", "-p", f"EnvironmentFile=-{rendre.PAGE_ENV}", *commun,
+    option_lab = ["--setenv=ATBOARD_ESSAI_LAB=1"] if lab else []
+    m.lancer([*unite, f"--unit={e.page}", "-p", f"EnvironmentFile=-{rendre.PAGE_ENV}", *commun, *option_lab,
               *pour("ATBOARD_VERSIONS_SOCKET", "ATBOARD_PAGE_ORIGINE", "ATBOARD_APP_ORIGINE", "ATBOARD_COMMANDE"),
               rendre.PYTHON, f"{RACINE}/bin/atboard-versions"], "la page à l'essai ne démarre pas")  # fmt: skip
     m.lancer([*unite, f"--unit={e.nginx}", nginx, "-c", f"{e.run}/nginx.conf", "-g", "daemon off;"], "le nginx de l'essai ne démarre pas")
@@ -146,6 +147,7 @@ def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
     p = argparse.ArgumentParser(prog="essai.sh", add_help=False)
     p.add_argument("--port", type=int, default=PORT)
+    p.add_argument("--lab", action="store_true")
     p.add_argument("--a-blanc", action="store_true")
     p.add_argument("action", nargs="?", choices=["stop"])
     a = p.parse_args(argv)
@@ -166,7 +168,7 @@ def main(argv=None):
         os.execve(sys.executable, [sys.executable, "-B", os.path.abspath(__file__), *argv], {**os.environ, **voulu})
     m = machine.Machine(a_blanc=a.a_blanc)
     try:
-        return arreter(m, e) if a.action == "stop" else lancer(m, e)
+        return arreter(m, e) if a.action == "stop" else lancer(m, e, a.lab)
     except (machine.Refus, rendre.Erreur) as exc:
         if not a.a_blanc and a.action != "stop":
             _eteindre(m, e)  # ce qui était parti ne reste pas à moitié

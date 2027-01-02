@@ -15,6 +15,7 @@ const donnees = () => {
   const d = projet.comptes(), a = d.branches[0];
   a.tache.jetons.cout = 104.2;
   d.branches[2].pr.brouillon = true; // prête, elle « t'attend » aussi (page_validation.cjs) : ici, ne compter que les seuils
+  if (['alerte', 'repos'].includes(parcours)) a.tache.rejointe = 43; // pas de « Poser » qui attendrait aussi une décision
   a.tache.seuil = CAS[parcours];
   a.tache.conversation.detail = parcours === 'demande' ? 'autorisation' : null;
   if (parcours === 'points') { d.branches[1].tache.seuil = ARRETE; d.branches[1].tache.conversation.etat = 'attend'; }

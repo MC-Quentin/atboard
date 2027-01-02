@@ -3,7 +3,7 @@
 import { $, busy, esc, fail, num, toast } from './base.js';
 import { D } from './etat.js';
 import { attendre, recharger, refaire } from './parametres.js';
-import { CHEZ, JUMELAGE, vers } from './reglages.js';
+import { CHEZ, JUMELAGE, PAGE_INSTALLEE, vers } from './reglages.js';
 import { api, post, schedule } from './reseau.js';
 import { fullDate, hhmm, plural, rel } from './textes.js';
 
@@ -28,10 +28,11 @@ const attenteHtml = (m) => `<div class="pas" data-machine="${esc(m.id)}"><p><b>$
 
 function jumelleHtml(m) {
   const [cls, mot] = m.en_ligne ? ['ok', 'En ligne'] : m.arretee ? ['wait', 'Arrêtée sur place'] : ['wait', 'Hors ligne'];
-  const ici = m.en_ligne ? (m.en_cours.length ? `En ce moment : ${m.en_cours.join(', ')}.` : "Rien n'y tourne en ce moment.") : `Dernières nouvelles ${rel(m.vu)}. Elle revient seule si son compagnon tourne encore.`;
+  const activite = m.en_cours.length ? `En ce moment : ${m.en_cours.join(', ')}.` : m.navigateur?.ouverture ? '' : "Rien n'y tourne en ce moment.";
+  const ici = m.en_ligne ? activite : `Dernières nouvelles ${rel(m.vu)}. Elle revient seule si son compagnon tourne encore.`;
   return `<div class="pas" data-machine="${esc(m.id)}"><p><b>${esc(m.infos.nom)}</b> <span class="chip ${cls}">${mot}</span></p>${infosHtml(m.infos)}
     <p class="note">${esc(ici)} ${m.fin ? `Jumelée jusqu'au ${esc(fullDate(m.fin))}.` : 'Jumelée sans limite de temps.'}</p>
-    ${m.capacites.map((c) => `<p>${esc(c.nom)} : ${esc(c.dit)}. ${esc(c.manque || 'Prête')}. ${bouton('accorder', c.accordee ? 'Reprendre' : 'Accorder', 'sec sm', ` data-id="${esc(m.id)}" data-capacite="${esc(c.id)}"${c.accordee ? '' : ' data-oui="1"'}`)}</p>`).join('')}
+    ${m.capacites.map((c) => `<p class="permission-machine"><span>${esc(c.nom)} : ${esc(c.dit)}. ${esc(c.manque || 'Prête')}.</span> ${bouton('accorder', c.accordee ? 'Révoquer l’accès' : 'Accorder', 'sec sm', ` data-id="${esc(m.id)}" data-capacite="${esc(c.id)}"${c.accordee ? '' : ' data-oui="1"'}`)}</p>`).join('')}
     ${navigateurHtml(m)}${journalHtml(m)}<div class="actions">${bouton('retirer', 'Retirer', 'sec sm', ` data-id="${esc(m.id)}"`)}</div></div>`;
 }
 
@@ -63,6 +64,8 @@ const sshHtml = (m) => {
 function jumelerHtml() {
   const titre = '<h4>Jumeler un ordinateur</h4>', bloc = (corps) => `<section class="bloc" id="jumeler">${titre}${corps}</section>`;
   if (CHEZ) return bloc('<p class="note">Cela se fait depuis le premier projet de cette page : ses machines servent à tous.</p>');
+  if (PAGE_INSTALLEE) return bloc(`<p class="note">Le jumelage et le navigateur des agents se gèrent depuis la page installée.</p>
+    <a class="relier" href="${esc(PAGE_INSTALLEE)}#reglages=machines" target="_blank" rel="noopener">Ouvrir les réglages des machines</a>`);
   if (!JUMELAGE) return bloc(`<p class="note">Ton Mac, ton PC : Atboard en montre l'état ici, et un agent peut y ouvrir un vrai navigateur si tu l'accordes. Éteint pour l'instant : aucune machine ne peut joindre Atboard.</p>
     <div class="actions">${bouton('allumer', 'Allumer le jumelage', '')}</div>`);
   const ouverte = jumelles.invitation;

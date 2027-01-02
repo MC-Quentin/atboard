@@ -53,7 +53,7 @@ finir(async () => {
   if (parcours === 'demandes') { // ce que la page demande au service, une conversation ouverte
     (await module('fiche')).openBranch(A);
     await souffle(20);
-    return { ...tete, demandes: appels.map(([, url]) => url), choix: tous('header select, header a').length };
+    return { ...tete, demandes: appels.map(([, url]) => url), choix: tous('header select').length, liens: liens('header a') };
   }
   // Ce qui se montre à qui n'entre pas, ou quand le service ne répond pas.
   const ecran = () => ({ ...tete, dit: dit($('#state h1')), liens: liens('#state a'), mot: dit($('#state p')), boutons: tous('#state button').map(dit), contenu: !$('#content').hidden, tache: !$('#new-task').hidden });
@@ -102,7 +102,7 @@ finir(async () => {
   const { closeSheet, openBranch } = await module('fiche'), carte = (c) => ({ compte: dit(c.querySelector('.marque')), teinte: c.querySelector('.marque') && c.querySelector('.marque').className.replace('marque', '').trim(),
     etapes: tous('.avance li', c).map(dit), puces: tous('.chips .chip', c).map(dit), boutons: tous('.actions .btn', c).map(dit).filter(Boolean) });
   const vu = { ...tete, valeurs: tous('#vues .agent:not(.long) .v').map(dit), carres: tous('#vues .agent:not(.long)').map((x) => [x.dataset.compte || '', dit(x.querySelector('.marque')), x.querySelector('.marque') ? x.querySelector('.marque').className.replace('marque', '').trim() : '']),
-    main: liens('#main-card a'), cartes: Object.fromEntries(tous('#encours .card[data-branch]').map((c) => [c.dataset.branch, carte(c)])),
+    main: liens('#branche a'), cartes: Object.fromEntries(tous('#encours .card[data-branch]').map((c) => [c.dataset.branch, carte(c)])),
     autres: tous('#encours details.others .btn').map(dit), apercu: dit($('#apercu')), outil: dit($('#outil')), historique: tous('#graph .row').length, traits: tous('#graph .trait').map(dit) };
   await clic('#new-task');
   vu.neuve = { comptes: tous('[data-account]').map((x) => [x.dataset.account, dit(x.firstChild), x.getAttribute('aria-pressed')]), reglage: [$('#c-modele').value, $('#c-effort').value],

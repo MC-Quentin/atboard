@@ -5,6 +5,17 @@ l'étiquette `vX.Y.Z` que pose la publication d'une version ; le fichier `VERSIO
 
 ## À venir
 
+**La page**
+
+- « Travaux » devient l’accueil. Cherche une tâche, filtre celles à traiter ou déplie une ligne pour voir toutes ses actions.
+  Les conversations récentes restent accessibles à gauche sur ordinateur. « Plus » devient « Outils ».
+- « Tri » range les tâches en cours par priorité, activité récente, date de création ou nom. L'activité compte les messages autant que
+  les commits : une tâche en pleine discussion ne recule plus faute de commit.
+- Le haut de la page donne accès à la branche principale. « Travaux » et « Versions » distinguent les composants en production des versions publiées.
+- Sur téléphone, les actions des profils passent sous leur titre. Dans « Machines », « Révoquer l’accès » se distingue de l’arrêt du navigateur.
+  Depuis un essai, la page renvoie vers l’installation pour le jumelage et les réglages du projet.
+- `./essai.sh --lab` permet d’essayer le Lab quand le projet ne l’a pas configuré.
+
 ## 0.10.0 — 2027-01-02
 
 **Avant de mettre à jour.** Il n'y a rien à changer. Six choses à savoir :

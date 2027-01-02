@@ -2,7 +2,7 @@
 // sont gardés dans Firefox Profiler, servi d'ici (lab/afficheur.py). Cette page ne lit aucun profil elle-même.
 import { busy, esc, fail, toast } from './base.js';
 import { quand } from './labreleve.js';
-import { BRANCHE, CHEZ, COMMANDE, JUMELAGE, vers } from './reglages.js';
+import { BRANCHE, CHEZ, COMMANDE, JUMELAGE, PAGE_INSTALLEE, vers } from './reglages.js';
 import { api, post } from './reseau.js';
 
 const OCTETS = 24 << 20; // ce que la porte des fichiers joints laisse passer
@@ -48,7 +48,7 @@ export function choisir({ id, value }) {
 
 function sansMachine({ nom, chrome }, E) {
   if (nom) return carte('Enregistrer un profil', `${nom} ne peut pas en enregistrer : son navigateur ne dit à personne quelles fonctions tournent. Fais-le dans Chrome, sur un ordinateur. D'ici, la mesure rapide marche, plus bas.`, '<button class="btn sec" data-lab="rapide">Mesure rapide</button>');
-  const suite = JUMELAGE || CHEZ ? '' : '<p class="note">Pour le lancer d\'ici d\'un toucher, jumelle cet ordinateur : « Réglages », « Machines ».</p>';
+  const suite = JUMELAGE || CHEZ || PAGE_INSTALLEE ? '' : '<p class="note">Pour le lancer d\'ici d\'un toucher, jumelle cet ordinateur : « Réglages », « Machines ».</p>';
   return `<div class="card enregistrer"><div class="title">Enregistrer un profil</div><ol class="pas-a-pas"><li>Ouvre l'app ${chrome ? 'dans un onglet' : 'dans Chrome'}, puis ses outils : Cmd+Option+I sur Mac, F12 ailleurs.</li><li>Onglet « Performances » : touche le rond, sers-toi de l'app, touche-le encore.</li><li>La flèche vers le bas enregistre le fichier. Donne-le ici :</li></ol>${aImporter(E, 'btn importer', 'Importer le fichier')}${suite}</div>`;
 }
 

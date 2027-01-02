@@ -249,7 +249,9 @@ class Passer(unittest.TestCase):
         ici, ailleurs = f"{self.ici}/depot", f"{self.ici}/etat"  # l'arbre principal de ce projet ; un dossier qui n'est pas à lui
         for dossier, branche in ((ici, "main"), (ailleurs, None)):
             with self.subTest(dossier=dossier), mock.patch.object(rattachement, "branche_de", lambda path: "main"):
-                tient = self.lancer("--quoi", "build : le site", "sleep", "20", cwd=dossier)
+                # Le verrou est visible avant le lancement du fils. Arrêté à cet instant, le parent sort avec 143 sans rien avoir à noter.
+                tient = self.lancer("--quoi", "build : le site", "sh", "-c", "echo prêt; exec sleep 20", cwd=dossier)
+                self.assertEqual(tient.stdout.readline(), "prêt\n")
                 self.assertTrue(self.attendre(lambda: self.releve()[0]))
                 attend = self.lancer("--quoi", "tests : api", "true", cwd=dossier)
                 self.assertTrue(self.attendre(lambda: self.releve()[1]))
@@ -259,7 +261,9 @@ class Passer(unittest.TestCase):
                 self.assertEqual([(x["nom"], x["branche"]) for x in (un, *lourdes.en_attente(procs, fils, pris))], [("Build · le site", branche), ("Tests · api", branche)])
                 tient.send_signal(signal.SIGTERM)
                 self.assertEqual([p.wait(20) for p in (tient, attend)], [143, 0])
-                self.assertEqual([x["dossier"] for x in termines.lire_finis()[:2]], [dossier if branche else None] * 2)
+                finis = termines.lire_finis()[:2]
+                self.assertEqual([x["pid"] for x in finis], [attend.pid, tient.pid])
+                self.assertEqual([x["dossier"] for x in finis], [dossier if branche else None] * 2)
 
     def test_qui_arrive_ne_passe_pas_devant_qui_attend(self):
         """Une place s'est libérée, et celui qui cherche ne l'a pas encore vue : la commande qui arrive attend derrière lui."""

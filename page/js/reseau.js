@@ -44,7 +44,7 @@ async function refreshData() {
     if (!lastSeen && D.commits.length) { lastSeen = D.commits[0].t; localStorage.setItem(cle('versions-vu'), String(lastSeen)); }
     $('#state').innerHTML = '';
     $('#content').hidden = false;
-    $('#new-task').hidden = false;
+    $('#new-task').hidden = !(D.moi && D.moi.proprietaire);
     $('#reglages').hidden = $('#conso').hidden = !(D.moi && D.moi.proprietaire);
     loger();
     render();

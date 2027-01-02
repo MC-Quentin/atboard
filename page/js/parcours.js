@@ -94,7 +94,7 @@ export const garderPlace = () => refaire($('#sheet-body').scrollTop);
 export const retour = () => history.back();
 
 export function allerVue(nom) {
-  if (nom === vue) { baisser(); return refermee(); }
+  if (nom === vue || nom === 'travaux' && vue === 'accueil') { baisser(); return refermee(); }
   noter();
   clearTimeout(sortie);
   baisser();

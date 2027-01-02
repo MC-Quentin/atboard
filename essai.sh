@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # Atboard — la page de CE dossier, à l'essai À CÔTÉ de celle qui est en service, qui ne bouge pas.
 #
-#   sudo ./essai.sh [--config /etc/atboard/<nom>.toml] [--port 9443]         lance, ou relance après une modification
+#   sudo ./essai.sh [--config /etc/atboard/<nom>.toml] [--port 9443] [--lab] lance, ou relance après une modification
 #   sudo ./essai.sh [--config …] [--port …] stop
 #   ./essai.sh [--config …] [--port …] --a-blanc [stop]                      dit ce qui serait lancé, ne change rien
 #
 #   la page → https://dev.<domaine>:<port>      l'app du projet, s'il en sert une → le port suivant
+#   --lab : propose le Lab pour cet essai si le projet ne le règle pas.
 #   --port : un second essai à côté du premier (PORT=… dans l'environnement vaut aussi).
 #   --config : inutile quand la machine n'a qu'une installation.
 #
@@ -16,7 +17,7 @@ set -euo pipefail
 ICI="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PYTHON=/usr/bin/python3
 
-usage() { sed -n '2,10p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,11p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
 refus() {
   echo "✗ $1." >&2
   exit "${2:-1}"
@@ -45,7 +46,7 @@ while [ $# -gt 0 ]; do
       ARGS+=(--port "${1#--port=}")
       shift
       ;;
-    --a-blanc | stop)
+    --a-blanc | --lab | stop)
       ARGS+=("$1")
       shift
       ;;
@@ -53,7 +54,7 @@ while [ $# -gt 0 ]; do
       usage
       exit 0
       ;;
-    *) refus "argument inconnu : « $1 » (--config FICHIER, --port N, --a-blanc, stop)" 2 ;;
+    *) refus "argument inconnu : « $1 » (--config FICHIER, --port N, --lab, --a-blanc, stop)" 2 ;;
   esac
 done
 

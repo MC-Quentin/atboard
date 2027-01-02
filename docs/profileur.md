@@ -5,7 +5,7 @@ Quelle fonction a été appelée, par qui, quand, combien de temps, sur quel fil
 
 **À l'essai.** L'import et la lecture sont vérifiés sous Node, sur de vrais échantillons de V8. Rien n'a encore été essayé dans un vrai Chrome.
 
-La fenêtre du Lab (« Plus », « Lab ») commence par « Enregistrer un profil », puis la liste de ceux qui sont gardés : touche un nom, l'afficheur s'ouvre.
+La fenêtre du Lab (« Outils », « Lab ») commence par « Enregistrer un profil », puis la liste de ceux qui sont gardés : touche un nom, l'afficheur s'ouvre.
 
 ## En enregistrer un toi-même, sans rien installer
 

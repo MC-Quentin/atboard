@@ -2,7 +2,7 @@
 // volet pose un bloc (`poserAjustes`) ; les champs, l'envoi et les refus sont les mêmes pour tous.
 import { busy, esc, fail, toast, unfail } from './base.js';
 import { recharger } from './parametres.js';
-import { APERCU, APERCU_GRATUIT, BRANCHE, LOURDS, PROJET } from './reglages.js';
+import { APERCU, APERCU_GRATUIT, BRANCHE, LOURDS, PAGE_INSTALLEE, PROJET } from './reglages.js';
 import { api, post, schedule } from './reseau.js';
 
 const vus = {}; // { clé: le réglage, tel que le service vient de le dire }
@@ -33,6 +33,11 @@ export function poserAjustes(el, liste) { // `el` porte data-ajustes="<section>"
 
 // Ceux du projet, au bas du volet « Projets ». Les seuils de dépense ont leur bloc, dans « Consommation » (seuils.js).
 export async function montrerAjustes(el) {
+  if (PAGE_INSTALLEE) {
+    el.innerHTML = `<section class="bloc"><h4>Réglages du projet</h4><p class="note">Cette page est à l’essai. Pour modifier le Lab ou les autres réglages, utilise la page installée.</p>
+      <a class="relier" href="${esc(PAGE_INSTALLEE)}#reglages=projets" target="_blank" rel="noopener">Ouvrir les réglages du projet</a></section>`;
+    return;
+  }
   const r = await api('ajustes').catch(() => null);
   if (!r || !r.ok || !r.body.ajustes || !el.isConnected) return;
   el.innerHTML = `<section class="bloc"><h4>PR de ${esc(PROJET)}</h4>

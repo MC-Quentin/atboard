@@ -24,6 +24,15 @@
 .pas .court code{flex:1;min-width:0;font:13px/1.45 var(--mono);overflow-wrap:anywhere;user-select:all}
 .retirer{display:block;min-height:44px;margin:4px 0 -8px;padding:0;border:0;background:none;color:var(--ko);font-size:14px;font-weight:600;cursor:pointer}
 .sheet-body>div>.suivi,.bloc>.suivi{display:flex;align-items:center;gap:9px;padding:14px 0;color:var(--muted);font-size:14px}
+/* Les machines restent lisibles même avec une adresse de travail très longue. */
+#machines-liste .pas{background:none;border-radius:0;border-bottom:1px solid var(--line);padding:10px 0 16px;overflow-wrap:anywhere}
+#machines-liste .pas :is(input,select){border-radius:var(--r);background:var(--rail)}
+#machines-liste .champs label{min-width:0}
+.permission-machine{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding-top:12px;border-top:1px solid var(--line)}
+.permission-machine span{flex:1 1 190px}
+#machines-liste [data-navigateur]{padding:4px 0}
+#machines-liste .others{margin-top:4px}
+#machines-liste .btn.sm{min-height:44px}
 /* La consommation */
 .filtres .seg{margin-top:10px}
 .legende{display:flex;flex-wrap:wrap;gap:4px 14px;margin:12px 0 0;padding:0;list-style:none;font-size:12px;color:var(--muted)}

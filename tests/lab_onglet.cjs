@@ -30,7 +30,7 @@ class Noeud {
 // Un onglet. `mission` : ce qui attend ; `garde` : ce que l'onglet a retenu d'une page à l'autre ; `refus` : l'adresse à laquelle le service dit 409.
 // `direct` : ce que répond le service à un morceau de session (`corps`, son rang) ; une erreur lancée est un réseau coupé.
 // `pret`, `ailleurs` : ce que le service dit de cet appareil et des autres versions ; `suivants` : les jetons des étapes suivantes d'une suite.
-function onglet({direct = () => ({finir: false}), pret = null, ailleurs = null, suivants = [], mission = null, garde = new Map(), refus = '', types = ['longtask', 'layout-shift', 'resource', 'event', 'largest-contentful-paint'], ressources = [], recherche = '?jeton=SECRET', memoireVue = undefined, visible = true} = {}) {
+function onglet({image = null, direct = () => ({finir: false}), pret = null, ailleurs = null, suivants = [], mission = null, garde = new Map(), refus = '', types = ['longtask', 'layout-shift', 'resource', 'event', 'largest-contentful-paint'], ressources = [], recherche = '?jeton=SECRET', memoireVue = undefined, visible = true} = {}) {
   const envois = [], ecoutes = {}, racine = new Noeud(), observateurs = [];
   const ecouter = (type, f) => { (ecoutes[type] ??= new Set()).add(f); }, taire = (type, f) => ecoutes[type]?.delete(f);
   const page = {envois, racine, garde, recharges: 0, allees: [], charges: [], marqueurs: [], cadence: 4, minuteurs: 0};
@@ -53,7 +53,7 @@ function onglet({direct = () => ({finir: false}), pret = null, ailleurs = null, 
     navigator: {userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.2 Mobile/15E148 Safari/604.1', maxTouchPoints: 5},
     location: {pathname: '/clients/42', href: `https://dev.example.org:8443/clients/42${recherche}`, origin: 'https://dev.example.org:8443', reload() { page.recharges++; }, assign(x) { page.allees.push(x); }},
     localStorage: memoire(new Map()), sessionStorage: memoire(garde), crypto: require('node:crypto').webcrypto,
-    requestAnimationFrame: f => setTimeout(() => f(performance.now()), page.cadence), addEventListener: ecouter, removeEventListener: taire,
+    requestAnimationFrame: image ?? (f => setTimeout(() => f(performance.now()), page.cadence)), addEventListener: ecouter, removeEventListener: taire,
     async fetch(adresse, {method = 'GET', body, keepalive = false} = {}) {
       const quoi = adresse.replace('/__vue/lab/', ''), corps = body && JSON.parse(body);
       envois.push({quoi, method, corps, keepalive});

@@ -4,6 +4,7 @@ export const INSTALLATION = {
   "version": "0.1.0",
   "projet": "Projet",
   "chez": false,
+  "page_installee": "",
   "hote": "dev.example.org",
   "machine": "Machine",
   "prefixe": "atboard",

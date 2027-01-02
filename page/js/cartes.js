@@ -1,9 +1,9 @@
-// Les cartes : main, une par branche, et où en est chacune.
+// La branche principale et les travaux. Le suivi déplié garde les étapes et toutes les actions de la tâche.
 import { renderApercu, voirHtml } from './apercu.js';
-import { L, renderGraph } from './arbre.js';
+import { renderGraph } from './arbre.js';
 import { renderAgents } from './bandeau.js';
 import { $, esc, num } from './base.js';
-import { aFaire, agentDe, ailleurs, aLui, attentesDe, apercuConseille, auTravail, blockingOf, bloquants, canWrite, CONSEIL, contributeurs, convOf, decidable, essayable, finie, isPreviewed, mergeable, neeLe, openOf, plusieurs, pointsOf, posable, proprio, rangee, resteLivre, sessionLive, terminable, urlOf, voitDe, warmChip } from './branches.js';
+import { aFaire, agentDe, ailleurs, aLui, attentesDe, apercuConseille, auTravail, blockingOf, bloquants, canWrite, CONSEIL, contributeurs, convOf, creeeLe, decidable, essayable, finie, gesteDe, isPreviewed, mergeable, neeLe, openOf, parActivite, plusieurs, pointsOf, posable, proprio, rangee, resteLivre, sessionLive, terminable, urlOf, voitDe, warmChip } from './branches.js';
 import { franc, GENRES } from './attente.js';
 import { coutTexte, marque, neufs, sansCout } from './conso.js';
 import { finiesHtml } from './contexte.js';
@@ -20,13 +20,13 @@ import { renderMiseAJour } from './miseajour.js';
 import { reelTexte } from './modele.js';
 import { renderOutil } from './outil.js';
 import { ouvertsHtml } from './ouverts.js';
-import { archiveDite, parcoursHtml } from './etapes.js';
+import { archiveDite, etapeDite, parcoursHtml } from './etapes.js';
 import { arriveeDePr, arriveeHtml } from './arrivee.js';
 import { renderPastille } from './parametres.js';
-import { APERCU, APP, BRANCHE, relecteur, RISK, RISQUE, TOUJOURS_PR } from './reglages.js';
+import { APERCU, BRANCHE, cle, relecteur, RISK, RISQUE, TOUJOURS_PR } from './reglages.js';
 import { seuilBouton, seuilCarte, seuilChip } from './seuils.js';
-import { age, descOf, fullDate, hhmm, jetons, parseSubj, plural, rel, short, titleOf } from './textes.js';
-import { renderAccueil } from './accueil.js'; // en dernier : les modules s'importent en rond, et l'ordre de ceux d'avant compte
+import { accountName, age, descOf, fullDate, hhmm, jetons, parseSubj, plural, rel, short, titleOf } from './textes.js';
+import { productionHtml, renderAccueil } from './accueil.js'; // en dernier : les modules s'importent en rond, et l'ordre de ceux d'avant compte
 import { chantierDit, chantiersHtml } from './chantiers.js';
 import { discussionsHtml } from './discussions.js';
 import { renderVues } from './vues.js';
@@ -60,10 +60,10 @@ function renderMain() {
   const s = head ? parseSubj(head.m) : { text: '' };
   const late = D.main.locale !== D.main.tete;
   const here = APERCU && D.moi && D.moi.vue === 'main';
-  $('#main-card').innerHTML = `<div class="card main-card lane" style="--lane:var(--accent)">
-    <div class="grow"><div class="title">${BRANCHE}${late ? ' <span class="chip wait" style="vertical-align:2px">synchro en cours</span>' : ''}</div>
+  $('#main-card').innerHTML = `<div class="card main-card">
+    <div class="grow"><div class="title">${esc(BRANCHE)} <code>${esc((D.main.locale || '').slice(0, 7))}</code>${late ? ' <span class="chip wait" style="vertical-align:2px">synchro en cours</span>' : ''}</div>
     <div class="meta">${head ? rel(head.t) : ''}<span class="reste"> · ${esc(s.text)}${here ? ' · ouvert ici' : ''}</span></div></div>
-    ${APP ? `<a class="btn" href="${esc(APP)}/__vue/main">Ouvrir</a>` : ''}</div>`;
+    ${proprio() ? `<button class="btn sec" data-explorer="ouvrir">${ICON.dossier}Fichiers</button>` : ''}</div>${productionHtml()}`;
 }
 
 // Où en est une tâche, de son lancement à sa fusion. D'abord le travail (agent, commits, PR), puis la validation de la PR.
@@ -216,27 +216,89 @@ function finieHtml(b) {
   const r = rangee(b), reste = resteLivre(b), nom = esc(b.nom);
   const dit = r ? [r.par, r.pourquoi ? `gardée : ${r.pourquoi}` : 'se range seule', r.quoi] : [reste || livraisonFinie(b) || (b.parcours && b.parcours.nom) || 'Rien à livrer', archiveDite(b) || rel(b.date)];
   const geste = posable(b) ? `<button class="btn sm" data-poser="${nom}" data-tete="${esc(b.tete)}">Poser</button>` : r && r.geste === 'voir' || reste ? `<button class="btn sec sm" data-onglet="conversation" data-nom="${nom}">Voir</button>` : terminable(b) ? `<button class="btn sec sm" data-terminer="${nom}">Terminer</button>` : '';
-  return `<div class="finie-ici"><button class="grow" data-onglet="conversation" data-nom="${nom}"><b>${esc(titleOf(b))}</b>
+  return `<div class="finie-ici"${reste ? ' data-reste' : ''}><button class="grow" data-onglet="conversation" data-nom="${nom}"><b>${esc(titleOf(b))}</b>
     <small>${esc(dit.filter(Boolean).join(' · '))}</small></button>${geste}</div>`;
 }
 
+// Ce que dit une ligne repliée. La question et les réserves restent visibles avant de décider.
+function resume(b) {
+  const [cls, mot, entier] = agentDe(b), c = convOf(b) || {}, d = attentesDe(b)[0];
+  if (cls === 'wait') return [cls, mot === 'Arrêté' ? entier : mot, d && d.genre === 'autorisation' ? d.nom : d && d.extrait || c.question];
+  if (essayable(b)) return ['wait', 'À essayer'];
+  if (decidable(b)) return [bloquants(b) ? 'ko' : 'ok', bloquants(b) ? 'Points bloquants' : 'À fusionner'];
+  if (posable(b)) return ['ok', 'À poser'];
+  if (gesteDe(b)) return ['wait', 'À traiter', gesteDe(b)];
+  const p = b.pr;
+  if (p && (p.conflit || p.ci === 'echec')) return ['ko', p.conflit ? 'Conflit' : 'Tests en échec'];
+  if (p && p.ci === 'refusee') return ['wait', 'Tests non lancés'];
+  return [cls, etapeDite(b) || mot];
+}
+
+function travailHtml(b) {
+  const [cls, etat, demande] = resume(b), titre = esc(titleOf(b)), nom = esc(b.nom), chips = branchChips(b);
+  const compte = b.compte || (b.tache || {}).compte;
+  const index = [b.nom, titleOf(b), compte, accountName(compte), b.pr && '#' + b.pr.numero, etat].filter(Boolean).join(' ');
+  return `<div class="card tap ligne-tache${aLui(b) ? ' attend' : ''}" data-branch="${nom}" data-index="${esc(index)}">
+    <button class="intitule"><span class="title">${titre}</span>
+      <span class="meta">${branchMeta(b)}${chantierDit(b)}</span>${demande ? `<span class="extrait-demande">${esc(demande)}</span>` : ''}</button>
+    <div class="etat-travail"><span class="dot ${cls}"></span>${esc(etat)}</div>
+    <span class="attribue" title="${esc(accountName(compte))}">${esc(accountName(compte) || compte || '—')}</span>
+    ${reservesHtml(b)}
+    <details class="progression" data-garde="suivi-${nom}"><summary aria-label="Suivi de ${titre}" title="Avancement et actions">${ICON.suite}</summary>
+      ${porteHtml(b)}${descOf(b) ? `<div class="desc">${esc(descOf(b))}</div>` : ''}
+      ${chips ? `<div class="chips">${chips}</div>` : ''}
+      ${parcoursHtml(b, true)}${stepsHtml(b)}${refusHtml(b)}${bilanHtml(b)}${voitHtml(b.pr)}${toucheHtml(b)}
+      ${seuilCarte(b)}${demandeHtml(b)}
+    </details>
+    <div class="actions">${cardActions(b)}</div></div>`;
+}
+
+const normaliser = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+function filtrer() {
+  const mots = normaliser($('#chercher-travail').value || '').split(/\s+/), limite = proprio() && $('#a-traiter').getAttribute('aria-pressed') === 'true';
+  const lignes = document.querySelectorAll('#encours .ligne-tache');
+  $('#a-traiter').hidden = !proprio();
+  let vus = 0;
+  for (const x of lignes) {
+    const texte = normaliser(x.dataset.index + ' ' + ($('.du-chantier', x)?.textContent || ''));
+    x.hidden = (limite && !x.classList.contains('attend')) || !mots.every((m) => texte.includes(m));
+    if (!x.hidden) vus++;
+  }
+  $('#tri-travaux').hidden = !lignes.length;
+  $('#resultats').textContent = !lignes.length || !limite && !mots[0] ? '' : vus ? plural(vus, 'résultat') : 'Aucune tâche ne correspond.';
+}
+$('#chercher-travail').addEventListener('input', filtrer);
+$('#a-traiter').addEventListener('click', () => {
+  const bouton = $('#a-traiter');
+  bouton.setAttribute('aria-pressed', bouton.getAttribute('aria-pressed') !== 'true');
+  filtrer();
+});
+
+// L'ordre des tâches en cours, au choix de chacun et gardé sur son appareil. D'origine : ce qui attend le propriétaire, puis les PR ouvertes.
+const TRIS = {
+  priorite: (a, b) => aLui(b) - aLui(a) || (b.pr && b.pr.etat === 'OPEN') - (a.pr && a.pr.etat === 'OPEN') || parActivite(a, b),
+  activite: (a, b) => parActivite(a, b), // appelée, jamais lue au chargement : les modules s'importent en rond
+  recentes: (a, b) => creeeLe(b) - creeeLe(a),
+  anciennes: (a, b) => creeeLe(a) - creeeLe(b),
+  nom: (a, b) => titleOf(a).localeCompare(titleOf(b), 'fr', { numeric: true, sensitivity: 'base' })
+};
+const TRI = cle('tri-travaux'), garde = localStorage.getItem(TRI);
+let tri = Object.hasOwn(TRIS, garde || '') ? garde : 'priorite';
+$('#trier').value = tri;
+$('#trier').addEventListener('change', () => {
+  tri = $('#trier').value;
+  localStorage.setItem(TRI, tri);
+  renderBranches();
+});
+
 function renderBranches() {
-  const finies = D.branches.filter(finie), active = D.branches.filter((b) => b.type === 'active' && !finies.includes(b))
-    .sort((a, b) => aLui(b) - aLui(a) || (b.pr && b.pr.etat === 'OPEN') - (a.pr && a.pr.etat === 'OPEN') || b.date - a.date); // ce qui attend le propriétaire d'abord
+  const finies = D.branches.filter(finie), active = D.branches.filter((b) => b.type === 'active' && !finies.includes(b)).sort(TRIS[tri]);
   const attendent = active.filter(aLui).length;
   const others = D.branches.filter((b) => ['dormante', 'livraison', 'fermee'].includes(b.type));
-  let h = `<h2>En cours <small>${active.length || ''}${attendent ? ` · <span class="attend">${attendent > 1 ? `${attendent} t'attendent` : "1 t'attend"}</span>` : ''}</small></h2>`;
-  if (!active.length) h += '<div class="card"><div class="empty">Aucune branche en cours</div><div class="actions"><button class="btn" data-act="task">Nouvelle tâche</button></div></div>';
-  for (const b of active) {
-    h += `<div class="card tap lane${aLui(b) ? ' attend' : ''}" style="--lane:${L ? L.color[b.nom] || 'var(--grey)' : 'var(--grey)'}" data-branch="${esc(b.nom)}">
-      ${porteHtml(b)}<div class="title">${esc(titleOf(b))}</div>
-      <div class="meta">${branchMeta(b)}${chantierDit(b)}</div>
-      ${descOf(b) ? `<div class="desc">${esc(descOf(b))}</div>` : ''}
-      ${branchChips(b) ? `<div class="chips">${branchChips(b)}</div>` : ''}
-      ${parcoursHtml(b, true)}${stepsHtml(b)}${refusHtml(b)}${bilanHtml(b)}${reservesHtml(b)}${voitHtml(b.pr)}${toucheHtml(b)}
-      ${seuilCarte(b)}${demandeHtml(b)}
-      <div class="actions">${cardActions(b)}</div></div>`;
-  }
+  let h = `<div class="entete-travaux"><h2>En cours <small>${active.length || ''}${attendent ? ` · <span class="attend">${attendent > 1 ? `${attendent} t'attendent` : "1 t'attend"}</span>` : ''}</small></h2>
+    ${active.length ? '<span>État</span><span>Compte</span>' : ''}</div>`;
+  if (!active.length) h += `<div class="empty">Aucune tâche en cours.${proprio() ? ' Utilise « Nouvelle tâche » pour commencer.' : ''}</div>`;
+  h += active.map(travailHtml).join('');
   // Finies, mais encore là : en une ligne chacune, sous celles qui avancent.
   if (finies.length) h += `<h2>Finies <small>${finies.length}</small></h2><div class="card finies-ici">${finies.map(finieHtml).join('')}</div>`;
   if (others.length) {
@@ -253,4 +315,5 @@ function renderBranches() {
   const ouverts = [...el.querySelectorAll('details[data-garde]')].filter((x) => x.open).map((x) => x.dataset.garde);
   el.innerHTML = h;
   for (const x of el.querySelectorAll('details[data-garde]')) x.open = ouverts.includes(x.dataset.garde);
+  filtrer();
 }

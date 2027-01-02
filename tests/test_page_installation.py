@@ -2,10 +2,15 @@
 devant un projet inventé (tests/page_installation.cjs)."""
 
 import json
+import os
+import subprocess
+import sys
+import tempfile
 import unittest
+from pathlib import Path
 
 from atboard.versions import acces
-from tests import NODE
+from tests import NODE, OUTIL
 from tests.test_page_modules import PAGE, B, node
 
 
@@ -14,6 +19,30 @@ CODEX = {"nom": "ChatGPT", "sigle": "GPT", "connecteur": "chatgpt", "abonnement"
 
 def _compte(nom, abonnement, modeles, effort, capacite):
     return {"nom": nom, "sigle": nom[:3], "connecteur": "claude", "abonnement": abonnement, "modeles": modeles, "defaut": {"modele": modeles[0], "effort": effort}, "capacite": capacite}
+
+
+class Essai(unittest.TestCase):
+    def test_seule_la_page_a_l_essai_propose_le_lab_sur_demande(self):
+        with tempfile.TemporaryDirectory() as dossier:
+            config = Path(dossier) / "projet.toml"
+            config.write_text('[projet]\ndomaine = "example.org"\n')
+            for option in ([], ["--lab"]):
+                sortie = subprocess.check_output(["./essai.sh", "--config", config, "--a-blanc", *option], cwd=OUTIL, text=True)
+                self.assertEqual(["-page " in ligne for ligne in sortie.splitlines() if "ATBOARD_ESSAI_LAB=1" in ligne], [True] if option else [])
+
+            def page(essai):
+                env = {**os.environ, "ATBOARD_CONFIG": str(config), "ATBOARD_ESSAI_LAB": "1"}
+                env.pop("ATBOARD_PAGE_ORIGINE", None)
+                if essai:
+                    env["ATBOARD_PAGE_ORIGINE"] = "https://dev.example.org:9453"
+                code = 'import json; from atboard.socle import declaration; print(json.dumps(declaration.pour_la_page()))'
+                lu = json.loads(subprocess.check_output([sys.executable, "-B", "-c", code], cwd=OUTIL, env=env))
+                return lu["modules"]["lab"], lu["page_installee"]
+
+            self.assertEqual(page(False), (False, ""))
+            self.assertEqual(page(True), (True, "https://dev.example.org"))
+            config.write_text(config.read_text() + "[lab]\nactif = false\n")
+            self.assertEqual(page(True), (False, "https://dev.example.org"))
 
 
 @unittest.skipUnless(NODE, "node absent")
@@ -44,6 +73,8 @@ class Installation(unittest.TestCase):
         self.assertEqual((ici["choix"], [u for u in ici["demandes"] if "projet=" in u]), (0, []))  # celui qui a la page ne se nomme pas
         la_bas = self.voir({"projet": "Autre", "prefixe": "autre", "chez": True}, "demandes")
         self.assertEqual((la_bas["marque"][1], la_bas["choix"]), ("DEV.Autre", 0))
+        for vu in (ici, la_bas):
+            self.assertEqual(vu["liens"], [["Voir main", "https://dev.example.org:8443/__vue/main"]])
         self.assertGreater(len(la_bas["demandes"]), 3)
         self.assertEqual([u for u in la_bas["demandes"] if "projet=autre" not in u], [])  # données, relevé, conversation, commandes : toutes
 
@@ -71,7 +102,7 @@ class Installation(unittest.TestCase):
         self.assertEqual((seul["relire"], [c["compte"] for c in seul["cartes"].values()]), ([["solo", "Solo"]], ["Sol", "Sol"]))
 
     def test_sans_app_rien_ne_propose_de_l_ouvrir(self):
-        self.assertEqual(self.voir()["main"], [["Ouvrir", "https://dev.example.org:8443/__vue/main"]])
+        self.assertEqual(self.voir()["main"], [["Voir main", "https://dev.example.org:8443/__vue/main"]])
         for reglage in ({"app": ""}, {"app": "", "modules": {"apercu": True}}):  # un aperçu sans app où le montrer n'en est pas un
             sans = self.voir(reglage)
             self.assertEqual(sans["main"], [])

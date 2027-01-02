@@ -100,7 +100,7 @@ finir(async () => {
       return { ...vu, apres: choix('#tests-regles'), dit: dit($('#toast')), envois };
     },
     minutes: async () => {
-      const vu = { accueil: tous('[data-reponse="decision"] .rep').filter((x) => x.includes('minutes')) };
+      const vu = { accueil: tous('#accueil [data-tests="ouvrir"]').filter((x) => x.includes('minutes')) };
       await clic('[data-tests="ouvrir"]'); // la ligne de l'accueil mène au volet
       Object.assign(vu, { titre: dit($('#minutes h4')), dit: tous('#minutes p'), commande: dit($('#minutes .court code')), seuil: $('[id="ajuste-minutes.alerte"]').value, ailleurs: !!$('[id="ajuste-tests.delai"]') });
       await clic('#minutes [data-tests="minutes"]');

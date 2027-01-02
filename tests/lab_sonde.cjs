@@ -68,22 +68,27 @@ const CAS = {
     assert.equal(o.bandeau(), '');
   },
   async 'un relevé : des nombres, jamais une adresse entière ni un texte de la page'() {
-    const o = await lance({mission: MISSION});
-    await o.jusque('etape');
-    for (let k = 0; k < 40 && !o.recus('releve').length; k++) {
+    // L'app dessine une fois par passage. Son image arrive avant le prochain tour des minuteurs, même si la CI suspend le processus.
+    const o = onglet({mission: MISSION, image: f => queueMicrotask(() => f(performance.now()))});
+    o.lab.scenario(MISSION.scenario, ({secondes}) => {
+      if (!secondes) return; // chauffe
       o.signaler('resource', {name: 'https://dev.example.org:8443/js/app.js?cle=SECRET', initiatorType: 'script', transferSize: 1000, encodedBodySize: 900}, {name: 'https://example.com/SECRET.png', initiatorType: 'img', transferSize: 0, encodedBodySize: 0},
         {name: 'https://dev.example.org:8443/__vue/lab/etape', initiatorType: 'fetch', transferSize: 500, encodedBodySize: 1});
       o.lab.mesure('temps_gpu', 4, {unite: 'ms', sens: 'moins'});
       o.contexte.requestAnimationFrame(() => {});
-      await dormir(20);
-    }
+    });
+    await dormir(10);
+    o.toucher('Commencer');
     const r = await o.jusque('releve'), [p] = r.passages;
     assert.equal(r.jeton, 'J'.repeat(32));
     assert.equal(r.passages.length, 2);
-    assert.equal(p.mesures.octets, p.mesures.octets_script);
-    assert.equal(p.mesures.octets, p.mesures.requetes / 2); // les siennes ne comptent pas
-    assert.equal(p.muettes, p.mesures.requetes / 2);
-    assert.ok(p.mesures.images_app > 0);
+    for (const {mesures, muettes} of r.passages) {
+      assert.equal(mesures.requetes, 2); // celles de la sonde ne comptent pas
+      assert.equal(mesures.octets, 1);
+      assert.equal(mesures.octets_script, 1);
+      assert.equal(muettes, 1);
+      assert.ok(mesures.images_app > 0);
+    }
     assert.equal(p.mesures.elements, 41); // sans le bandeau
     assert.equal(p.mesures.cadence, undefined); // au repos, elle ne réveille pas la page pour compter
     assert.equal(p.absents.inp, 'aucun_geste');
