@@ -1,4 +1,4 @@
-"""Les profils : où part ce que consomme le logiciel. Un fichier chacun, à part des relevés (docs/lab.md, « Où part le temps »).
+"""Les profils : où part ce que consomme le logiciel. Un fichier chacun, à part des relevés (docs/lab.md, « Où part le temps, au terminal »).
 
 Un profil ralentit ce qu'il regarde : ses chiffres disent des parts, pas une vitesse. Il n'entre donc jamais dans les relevés, et une version
 de l'outil qui ne le connaît pas ne le voit pas. `v` est le numéro de son format."""
@@ -128,6 +128,10 @@ def _identifiants():
     """Le plus récent en tête. Un identifiant finit au hasard : dans la même seconde, l'heure du fichier départage."""
     vus = [e for e in os.scandir(dossier()) if e.name.endswith(".json") and releves.ID_RE.match(e.name[:-5])]
     return [e.name[:-5] for e in sorted(vus, key=lambda e: (e.name[:15], e.stat().st_mtime_ns), reverse=True)]
+
+
+def combien():
+    return len(_identifiants())
 
 
 def lire(ident):

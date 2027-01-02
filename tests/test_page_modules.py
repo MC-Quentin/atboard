@@ -23,7 +23,7 @@ MODULES = sorted(os.path.basename(p) for p in glob.glob(f"{PAGE}/js/*.js"))
 STYLES = sorted(os.path.basename(p) for p in glob.glob(f"{PAGE}/styles/*.css"))
 ECRITS = [f"js/{m}" for m in MODULES if m != "installation.js"] + [f"styles/{s}" for s in STYLES] + ["index.html"]  # écrits pour toute installation
 # Ce qui ne se charge que si l'installation l'a allumé (main.js) : la page ne l'annonce pas, elle le ferait venir pour rien.
-A_LA_DEMANDE = {"flammes.js", "lab.js", "labarbre.js", "labcourbe.js", "labfile.js", "labprofil.js", "labreleve.js", "labsession.js", "lab.css"}
+A_LA_DEMANDE = {"lab.js", "labcourbe.js", "labfile.js", "labreleve.js", "labtrace.js", "lab.css"}
 A, B, C = "export-csv", "tri-colonnes", "delai-de-frappe"  # les tâches du projet inventé (tests/page_donnees.cjs)
 
 

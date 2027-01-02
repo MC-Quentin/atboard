@@ -32,17 +32,24 @@ def _de_la_pr(pr):
     return {"sha": sha, "branche": branche, "pr": pr["number"], "libelle": f"#{pr['number']} · {pr['headRefName'].removeprefix('tache/')}"}
 
 
-def _de_la_branche(nom):
+def _de_la_branche(nom, prs=None):
     """La version que la page montre de cette branche : la tête de sa PR ouverte ; sinon ce qui est poussé, ou le travail local s'il
     est plus avancé. None si elle n'existe pas."""
     local, distant = _sha(f"refs/heads/{nom}"), _sha(f"refs/remotes/origin/{nom}")
     if not local and not distant:
         return None
-    pr = github.prs().get(nom)
+    pr = (github.prs() if prs is None else prs).get(nom)
     if pr and pr["state"] == "OPEN" and not pr.get("isCrossRepository"):
         return _de_la_pr(pr)
     sha = local if local and (not distant or depot.est_ancetre(distant, local)) else distant
     return {"sha": sha, "branche": nom, "pr": None, "libelle": nom.removeprefix("tache/")}
+
+
+def de_la_tache(nom):
+    """La même, pour la page : celle d'une tâche en cours, par son nom et rien d'autre ; None si aucune ne le porte. Les PR sont relues à mesure : le
+    service qui la sert vit longtemps."""
+    branche = next((wt["branche"] for wt in depot.worktrees() if wt["nom"] == nom), None)
+    return _de_la_branche(branche, {pr["headRefName"]: pr for pr in reversed(github.github_prs() or [])}) if branche else None
 
 
 def trouver(cible):

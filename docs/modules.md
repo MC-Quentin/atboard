@@ -736,25 +736,19 @@ est laissé de côté, et le bilan le dit. C'est ce qui arrive à main tant que 
 
 ### Dire ce qu'on fait
 
-Une session ([lab.md](lab.md), « Se servir de l'app ») découpe l'usage en moments. Le navigateur ne voit qu'un toucher ; ton app sait ce qu'il veut dire :
-
 ```js
 globalThis.atboardLab?.ecran?.('la carte');       // où l'on est
 globalThis.atboardLab?.geste?.('poser un repère'); // ce que le geste vient de faire
 ```
 
-```html
-<canvas data-atboard-nom="la carte"></canvas>      <!-- le nom de ce qu'on touche -->
-<section data-atboard-muet>…</section>             <!-- rien de ce qu'on y touche ne se nomme -->
-```
-
-Un nom désigne un endroit ou un geste de ton app, jamais une donnée ni une personne : il est écrit tel quel dans la session. Hors d'une session, ces
-fonctions ne font rien.
+Dans un profil entier ([profileur.md](profileur.md)), ce sont deux marqueurs : « Écran : la carte », « Geste : poser un repère ». Un nom désigne un endroit ou un geste de ton
+app, jamais une donnée ni une personne : il est écrit tel quel. Hors d'un enregistrement, ces fonctions ne font rien. Les attributs `data-atboard-nom` et
+`data-atboard-muet`, qui servaient aux sessions, ne servent plus à rien ; les laisser ne gêne pas.
 
 ### Nommer ce qui prend du temps
 
-« Où part le temps » ([lab.md](lab.md)) montre ce que ton app nomme, dans tous les navigateurs, iPhone compris. Hors d'un profil, nommer ne coûte
-qu'une question (« profile-t-on ? ») ; en production, la sonde n'est pas chargée. Ces fonctions ne changeront pas de sens : une version suivante peut en ajouter.
+Ce que ton app nomme devient un marqueur dans un profil entier de Chrome, workers compris ([profileur.md](profileur.md)). `atboard lab profil` ([lab.md](lab.md)) le mesure aussi,
+dans tous les navigateurs, iPhone compris. Hors d'un profil, nommer ne coûte qu'une question (« profile-t-on ? ») ; en production, la sonde n'est pas chargée. Ces fonctions ne changeront pas de sens : une version suivante peut en ajouter.
 
 | `atboardLab.` | Ce qu'elle fait |
 | --- | --- |
@@ -762,16 +756,17 @@ qu'une question (« profile-t-on ? ») ; en production, la sonde n'est pas charg
 | `debut(nom, famille)`, `fin(nom)` | la même chose en deux moitiés. `fin` ferme aussi ce qui était resté ouvert dedans |
 | `intervalles({noms, lot, familles, piste, origine})` | beaucoup d'intervalles d'un coup. `lot` : `[rang du nom, début, durée, …]` à la suite, en millisecondes |
 | `memoire(nom, octets, famille)` | un poste de mémoire ; `octets` est un nombre, ou une fonction lue à la fin du passage. `a/b` le range sous `a` ; `null` le retire |
+| `marquer(oui)` | à la main, dans la console : écrit ce qui est nommé dans l'enregistrement de Chrome, jusqu'au prochain chargement |
 | `profil` | vrai pendant un passage : ce qui coûte à noter ne se note qu'alors |
 
-- **Emboîtés, les noms font le graphe** : ce qui se passe entre `debut('physique')` et `fin('physique')` est dessous. La `famille` (« moteur », « rendu »)
-  regroupe et colore. Un nom désigne un morceau de code, pas une donnée : `charger une fiche`, jamais son numéro.
+- **Emboîtés, les noms font l'arbre** : ce qui se passe entre `debut('physique')` et `fin('physique')` est dessous. La `famille` (« moteur », « rendu »)
+  regroupe. Un nom désigne un morceau de code, pas une donnée : `charger une fiche`, jamais son numéro.
 - **`performance.measure`** compte aussi, sans rien changer à ton code.
 - **`piste`** : `fil` si tu ne dis rien. `worker:<nom>` pour un worker qui passe par la page, `gpu` ou `gpu:<nom>` pour la carte graphique, ou un nom à
-  toi, en minuscules (`attente`, `reseau`), montré sous « Le projet ». Rien ne s'additionne d'une piste à l'autre.
+  toi, en minuscules (`attente`, `reseau`). Rien ne s'additionne d'une piste à l'autre.
 - **Ce qui attend n'occupe pas le fil** : une requête, un message, un `await` vont dans une piste à eux, jamais dans `fil`.
 - **L'horloge** est `performance.now()` là où l'intervalle est pris ; s'il vient d'un autre fil, `origine` est son `performance.timeOrigin`. Un début négatif
-  veut dire « heure inconnue » : l'intervalle se met à la suite des autres. C'est le cas d'ordinaire d'une carte graphique, qui ne rend que des durées.
+  veut dire « heure inconnue » : l'intervalle se met à la suite des autres, et n'a pas de marqueur. C'est le cas d'ordinaire d'une carte graphique, qui ne rend que des durées.
 - **WebAssembly** écrit ses triplets de `f64` dans sa mémoire, et l'app les envoie une fois par image : `new Float64Array(memory.buffer, adresse, 3 * combien)`.
   Le lot est copié, la mémoire peut resservir aussitôt.
 - **Les bornes** : 200 000 marques et 200 000 intervalles par passage et par fil, 200 postes de mémoire, 24 pistes. Au-delà, le profil dit ce qu'il manque.

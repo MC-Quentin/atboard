@@ -86,7 +86,7 @@ export class Table {
   }
 }
 
-export const us = ms => Math.round(ms * 1000);
+const us = ms => Math.round(ms * 1000);
 
 // Ce qu'ont noté `debut` et `fin` : [nom, famille, heure], ou [null, nom ou null, heure] à la fin. Un début sans fin dure jusqu'au bout du passage.
 export function paires(marques, table, bout) {
@@ -189,29 +189,29 @@ export function calibrer(noter) {
 
 // Ce que d'autres ont à rendre d'un passage fini : les piles, et ce qu'ont noté les workers. Ils l'apprennent avant le premier `await` : un autre
 // passage peut s'ouvrir aussitôt.
-export async function recolter(p) {
+async function recolter(p) {
   const rendus = ouvriers(p), trace = await p.profiler?.stop().catch(() => null);
   return { trace, rendus: await rendus };
 }
 
-// Tout ce qui s'est noté pendant ce passage, par piste : [nom, début, fin, arrivée], en µs. `brut` : ce qu'a rendu `recolter`, s'il en a eu le temps.
-export function ranger(p, brut = {}) {
+// Tout ce qui s'est noté pendant ce passage, par piste : [nom, début, fin], en µs. `brut` : ce qu'a rendu `recolter`, s'il en a eu le temps.
+function ranger(p, brut = {}) {
   const {depuis, fin} = p, table = new Table(), petits = table.numero(PETITS), lots = new Map();
   const ajouter = (piste, l) => { const deja = lots.get(piste); if (deja) for (const x of l) deja.push(x); else lots.set(piste, [...l]); };
   let muets = 0, coupees = p.perdues;
 
   const mesures = (l, piste, decalage) => { for (const [nom, d, f, ou] of l) ajouter(ou || piste, [[table.numero(nom), us(d + decalage), us(f + decalage)]]); };
   const recus = (l, decalage) => {
-    for (const {piste, noms, familles, origine, lot, quand} of l) {
+    for (const {piste, noms, familles, origine, lot} of l) {
       if (RESERVEES.includes(piste)) { coupees++; continue; }
-      const horloge = aHeure(piste), plus = horloge ? (origine ? origine - performance.timeOrigin : decalage) : 0, arrivee = us((quand ?? depuis) + decalage), dits = [];
+      const horloge = aHeure(piste), plus = horloge ? (origine ? origine - performance.timeOrigin : decalage) : 0, dits = [];
       const numeros = noms.map((n, k) => table.numero(n, familles[k]));
       let libre = lots.get(piste)?.libre ?? 0;
       for (let k = 0; k + 2 < lot.length; k += 3) {
         const nom = numeros[lot[k]], duree = lot[k + 2];
         if (nom === undefined || !(duree >= 0) || !Number.isFinite(duree)) { coupees++; continue; }
         if (lot[k + 1] >= 0) dits.push([nom, us(lot[k + 1] + plus), us(lot[k + 1] + plus) + us(duree)]);
-        else if (!horloge) { dits.push([nom, -libre - us(duree) - 1, -libre - 1, arrivee]); libre += us(duree); } // une durée sans heure : à la suite des autres, avant toute heure
+        else if (!horloge) { dits.push([nom, -libre - us(duree) - 1, -libre - 1]); libre += us(duree); } // une durée sans heure : à la suite des autres, avant toute heure
         else coupees++;
       }
       ajouter(piste, dits);
@@ -239,24 +239,22 @@ export function ranger(p, brut = {}) {
 
 const aHeure = id => id === 'fil' || id.startsWith('worker:'); // un fil : ses intervalles ont une heure, et se coupent au bord
 
-// [[[piste, arbre], …], chevauchements] de ce qui s'est passé de `depuis` à `fin`. `moment` : une partie seulement du passage.
-export function arbresDe({table, lots, trace}, depuis, fin, moment = false) {
+// [[[piste, arbre], …], chevauchements] de ce qui s'est passé de `depuis` à `fin`.
+function arbresDe({table, lots, trace}, depuis, fin) {
   const arbres = [], debut = us(depuis), bout = us(fin);
   let chevauches = 0;
   for (const [id, lot] of lots) {
     if (id === 'fil' && !lot.length) continue;
-    const horloge = aHeure(id), ici = horloge || !moment ? lot
-      : lot.flatMap(([nom, d, f, arrivee]) => d < 0 ? (arrivee >= debut && arrivee < bout ? [[nom, d, f]] : []) : f > debut && d < bout ? [[nom, Math.max(d, debut), Math.min(f, bout)]] : []);
-    const [a, n] = horloge ? desIntervalles(ici, debut, bout) : desIntervalles(ici);
+    const horloge = aHeure(id), [a, n] = horloge ? desIntervalles(lot, debut, bout) : desIntervalles(lot);
     if (horloge) chevauches += n;
-    if (!moment || a.parents.length > 1) arbres.push([id, a]);
+    arbres.push([id, a]);
   }
   if (trace) arbres.push(['piles', desPiles(trace, table, depuis, fin)]);
   return [arbres, chevauches];
 }
 
 // Ces arbres tels qu'ils partent : {noms, pistes: [{id, arbre: [parent, nom, propre, appels, …]}]}, `limite` nœuds en tout.
-export function plier({table, petits}, arbres, limite) {
+function plier({table, petits}, arbres, limite) {
   const numeros = new Map([[petits, 0]]), noms = [table.noms[petits]], pistes = arbres.map(([id, a]) => {
     const b = borner(a, Math.max(20, Math.floor(limite / arbres.length)), petits), plat = [];
     for (let k = 1; k < b.parents.length; k++) {

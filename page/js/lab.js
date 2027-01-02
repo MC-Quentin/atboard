@@ -1,4 +1,4 @@
-// La fenêtre du Lab (docs/lab.md) : choisir ce qu'on mesure, lancer, suivre, lire, comparer. main.js ne charge ce fichier que si le
+// La fenêtre du Lab (docs/lab.md) : enregistrer un profil et l'ouvrir (labtrace.js) ; plus bas, repliée, la mesure rapide d'une version. main.js ne charge ce fichier que si le
 // Lab est allumé ; il pose lui-même ses styles et son bouton, et rien d'autre dans la page ne le connaît.
 import { lienDe, nommer } from './adresse.js';
 import { proposer, renderAgents } from './bandeau.js';
@@ -8,34 +8,32 @@ import { openSheet } from './fiche.js';
 import { ICON } from './icones.js';
 import { montrerPoint } from './labcourbe.js';
 import { enchainer, enFile, fileHtml, fini, installer, poserFile, pret, retirer, surChange, viser } from './labfile.js';
-import { GESTES_PROFIL, changer, chercher, importer, ouvrirProfil, profilsHtml } from './labprofil.js';
-import { GESTES_SESSION, deplier, enCoursHtml, glisser, lancerHtml, ouvrirSession, sessionsHtml, utiliser } from './labsession.js';
 import { comparaisonHtml, quand, releveHtml } from './labreleve.js';
+import { choisir, effacerTrace, enregistrer, enregistrerHtml, garderTrace, importerTrace, suivreEnregistrement, tracesHtml } from './labtrace.js';
 import { seul } from './machine.js';
 import { attendre, refaire } from './parametres.js';
 import { aller, remplacer } from './parcours.js';
 import { BRANCHE } from './reglages.js';
 import { api, post } from './reseau.js';
+import { plural } from './textes.js';
 
 const FIOLE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6M10 3v6L4.6 18.4A1.8 1.8 0 0 0 6.2 21h11.6a1.8 1.8 0 0 0 1.6-2.6L14 9V3M7.5 15h9"/></svg>';
 const GENRES = { page: 'Page web', service: 'Service', conteneur: 'Conteneur', processus: 'Processus', commande: 'Commande' };
 const ACTIFS = ['attend', 'lancee', 'en_cours'];
 const RYTHME = 2000, GARDE = 60000; // la mesure en cours se redemande toutes les deux secondes, la tuile une fois par minute au plus
 let E = null, R = null, relue = 0; // ce que dit le service ; le relevé ouvert ; quand il a été demandé
-let cible = '', scenario = '', minuteur = null, suivie = '', ouvertes = new Set(); // suivie : la mesure lancée d'ici, dont le relevé s'ouvrira seul
+let cible = '', scenario = '', minuteur = null, suivie = '', ouvertes = new Set(), rapide = false; // rapide : la mesure rapide est dépliée ; suivie : la mesure lancée d'ici, dont le relevé s'ouvrira seul
 
 const ouverte = (id) => { const x = $(id); return x && !$('#sheet-root').hidden ? x : null; };
 const actives = () => (E ? [E.mission, E.machine].filter((m) => m && ACTIFS.includes(m.etat) && !m.vise) : []); // celles qui visent une version : labfile.js
 const titreCible = (nom) => (E.cibles.find((c) => c.nom === nom) || { titre: nom }).titre;
 const titreScenario = (nom) => (E.scenarios[nom] || { titre: nom }).titre;
 const accroche = (r) => [titreCible(r.cible), titreScenario(r.scenario).toLowerCase()].join(', ');
-const titreProfil = (p) => (p.cible === 'import' ? 'Profil importé' : accroche(p));
 
 // ── Lancer et suivre ──────────────────────────────────────────────────────────
 
 function enCours(m) {
   const page = m === E.mission, c = E.cibles.find((x) => x.nom === m.cible), n = m.protocole.passages;
-  if (m.session) return enCoursHtml(m, c && c.ouvrir);
   const dit = m.etat === 'attend' ? "Ouvre l'app sur l'appareil à mesurer, puis touche « Commencer »."
     : m.etat === 'lancee' ? 'Elle démarre.' : m.passage ? `Passage ${m.passage} sur ${n}.` : 'Chauffe : elle ne compte pas.';
   return `<div class="card mesurant" role="status"><div class="title">${m.profil ? 'Où part le temps : ' : ''}${esc(accroche(m))}</div><p class="note">${dit}</p>
@@ -52,7 +50,7 @@ function choixHtml() {
   return `<div class="champs"><label>Quoi<select id="lab-cible">${E.cibles.map((x) => `<option value="${esc(x.nom)}"${x === c ? ' selected' : ''}>${esc(x.titre)} (${GENRES[x.genre].toLowerCase()})</option>`).join('')}</select></label>
     <label>Comment<select id="lab-scenario">${c.scenarios.map((s) => `<option value="${esc(s)}"${s === scenario ? ' selected' : ''}>${esc(titreScenario(s))}</option>`).join('')}</select></label></div>
     <p class="note">${esc(consigne)} ${p.chauffe && c.genre !== 'commande' ? `${p.chauffe} s de chauffe, puis ` : ''}${p.passages} × ${p.duree} s.</p>
-    <div class="actions"><button class="btn" data-lab="mesurer">Mesurer</button><button class="btn sec" data-lab="profiler">Où part le temps</button></div>`;
+    <div class="actions"><button class="btn sec" data-lab="mesurer">Mesurer</button></div>`;
 }
 
 const versionDe = ({ version: v }) => (v && v.commit ? `${v.vue === 'apercu' ? 'aperçu' : BRANCHE} ${v.commit.slice(0, 7)}` : '');
@@ -68,8 +66,13 @@ function dessiner() {
   if (!corps) return;
   const vives = actives(), rates = [E.mission, E.machine].filter((m) => m && m.erreur && !vives.includes(m) && cleDe(m) === suivie);
   const file = E.cibles.some((c) => c.genre === 'page') ? fileHtml(vives.includes(E.mission) ? E.mission.id : '') : '', devant = enFile().some((d) => d.vise);
-  const h = `${devant ? file : ''}${vives.map(enCours).join('')}${rates.map((m) => `<p class="prudence"><b>Pas de ${m.session ? 'session' : m.profil ? 'profil' : 'relevé'}</b> : ${esc(m.erreur)}.</p>`).join('')}${vives.length ? '' : `${lancerHtml(E.cibles.filter((c) => c.genre === 'page'))}${choixHtml()}`}${devant ? '' : file}${sessionsHtml(E.sessions || [])}
-    <section class="bloc"><h4>Relevés</h4>${E.releves.length ? `<ul class="passees">${E.releves.map(passeeHtml).join('')}</ul>` : '<p class="note">Aucun pour l\'instant.</p>'}</section>${profilsHtml(E.profils || [], titreProfil)}`;
+  const dits = `${vives.map(enCours).join('')}${rates.map((m) => `<p class="prudence"><b>Pas de ${m.profil ? 'profil' : 'relevé'}</b> : ${esc(m.erreur)}.</p>`).join('')}`, { sessions, profils } = E.anciens || { sessions: 0, profils: 0 };
+  const garde = [sessions && plural(sessions, 'session'), profils && `${plural(profils, 'profil')} d'avant`].filter(Boolean);
+  const h = `${devant ? file : ''}${enregistrerHtml(E)}${tracesHtml(E)}
+    <details class="repli" id="lab-rapide"${rapide || dits ? ' open' : ''}><summary><span><b>Mesure rapide</b><small>Cette version est-elle plus lente que ${esc(BRANCHE)} ? Sur n'importe quel appareil, iPhone compris.</small></span></summary>
+    ${dits}${vives.length ? '' : choixHtml()}${devant ? '' : file}
+    <section class="bloc"><h4>Relevés</h4>${E.releves.length ? `<ul class="passees">${E.releves.map(passeeHtml).join('')}</ul>` : '<p class="note">Aucun pour l\'instant.</p>'}</section>
+    ${garde.length ? `<p class="note">${esc(garde.join(' et '))} restent gardés. Ils se relisent au terminal : <code>atboard lab session liste</code>, <code>atboard lab profil liste</code>.</p>` : ''}</details>`;
   if (h !== dessiner.html) refaire(corps, dessiner.html = h);
 }
 
@@ -96,9 +99,9 @@ async function suivre() {
     Object.assign(E, r.body);
     poserFile(r.body);
     if (avant.some((x) => !enCause().includes(x))) {
-      const rendue = [E.mission, E.machine].find((m) => m && (m.releve || m.profil_rendu || m.session_rendue) && !ACTIFS.includes(m.etat) && cleDe(m) === suivie);
+      const rendue = [E.mission, E.machine].find((m) => m && m.releve && !ACTIFS.includes(m.etat) && cleDe(m) === suivie);
       await charger();
-      if (rendue && ouverte('#lab-accueil')) { suivie = ''; minuteur = null; return rendue.session_rendue ? ouvrirSession(rendue.session_rendue) : rendue.profil_rendu ? profil(rendue.profil_rendu) : ouvrir(rendue.releve); }
+      if (rendue && ouverte('#lab-accueil')) { suivie = ''; minuteur = null; return ouvrir(rendue.releve); }
     }
     dessiner();
   }
@@ -112,25 +115,17 @@ async function montrerAccueil() {
   dessiner.html = '';
   openSheet('<h3 id="sheet-title">Lab</h3>', `<div id="lab-accueil">${attendre('Lecture des relevés')}</div>`);
   $('.sheet').classList.add('large');
-  if (await charger()) { dessiner(); suivre(); }
+  if (await charger()) { dessiner(); suivre(); suivreProfil(); }
 }
 
-const profil = (id, comment) => ouvrirProfil(id, titreProfil, comment);
+const relireAccueil = () => charger().then((lu) => { if (lu && ouverte('#lab-accueil')) dessiner(); });
+const suivreProfil = () => { if (E) dessiner(); return suivreEnregistrement(() => ouverte('#lab-accueil'), dessiner, relireAccueil); };
 
-async function mesurer(btn, quoi = 'mesurer') {
-  const r = await busy(btn, 'Lancement', () => post(`lab/${quoi}`, { cible, scenario }).catch(() => null));
+async function mesurer(btn) {
+  const r = await busy(btn, 'Lancement', () => post('lab/mesurer', { cible, scenario }).catch(() => null));
   if (!r || !r.ok) return fail(`Pas lancée : ${(r && r.body.erreur) || 'service injoignable'}`);
   Object.assign(E, r.body.mission ? { mission: r.body.mission } : { machine: r.body.machine });
   suivie = cleDe(r.body.mission || r.body.machine);
-  dessiner();
-  suivre();
-}
-
-async function servir(btn) {
-  const m = await utiliser(btn);
-  if (!m) return;
-  E.mission = m;
-  suivie = cleDe(m);
   dessiner();
   suivre();
 }
@@ -202,7 +197,13 @@ function tuile() {
 
 // ── Dans la page ──────────────────────────────────────────────────────────────
 
-const GESTES = { viser, retirer, pret, fini, ...GESTES_PROFIL, ...GESTES_SESSION, utiliser: servir, effacerSession: (b) => GESTES_SESSION.effacerSession(b, accueil), effacerProfil: (b) => GESTES_PROFIL.effacerProfil(b, accueil), accueil: () => accueil(), mesurer: (b) => mesurer(b), profiler: (b) => mesurer(b, 'profiler'), profil: (b) => profil(b.dataset.id), arreter, reference, effacer, ouvrir: (b) => ouvrir(b.dataset.id), point: montrerPoint };
+function versRapide() {
+  const bloc = $('#lab-rapide');
+  bloc.open = rapide = true;
+  bloc.scrollIntoView({ block: 'start', behavior: 'smooth' });
+}
+
+const GESTES = { viser, retirer, pret, fini, rapide: versRapide, enregistrer: (b) => enregistrer(b, suivreProfil), effacerTrace: (b) => effacerTrace(b, relireAccueil), garderTrace: (b) => garderTrace(b, relireAccueil), accueil: () => accueil(), mesurer, arreter, reference, effacer, ouvrir: (b) => ouvrir(b.dataset.id), point: montrerPoint };
 document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-lab]');
   if (b) GESTES[b.dataset.lab](b);
@@ -212,31 +213,27 @@ document.addEventListener('change', (e) => {
   if (e.target.id === 'lab-cible') { cible = e.target.value; dessiner(); }
   if (e.target.id === 'lab-scenario') { scenario = e.target.value; dessiner(); }
   if (e.target.id === 'lab-avec') comparer();
-  if (e.target.id === 'lab-fichier') importer(e.target).then((id) => { if (id) charger().then(() => profil(id)); });
-  changer(e.target);
+  if (choisir(e.target)) dessiner();
+  if (e.target.id === 'lab-trace') importerTrace(e.target).then((faite) => faite && relireAccueil());
 });
-document.addEventListener('input', (e) => { chercher(e.target); glisser(e.target); });
 document.addEventListener('toggle', (e) => {
-  deplier(e.target);
+  if (e.target.id === 'lab-rapide') rapide = e.target.open;
   const { mesure } = e.target.dataset || {};
   if (mesure) { if (e.target.open) ouvertes.add(mesure); else ouvertes.delete(mesure); }
 }, true);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) suivre(); }); // on revient de l'app : le relevé est peut-être là
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { suivre(); suivreProfil(); } }); // on revient de l'app : le relevé est peut-être là
 
 // Sa ligne vient avec les styles, dans « Outils », sous la consommation : comme elle, au propriétaire seul (styles/lab.css).
 const styles = Object.assign(document.createElement('link'), { rel: 'stylesheet', href: new URL('../styles/lab.css', import.meta.url) });
-styles.addEventListener('load', () => $('#conso').insertAdjacentHTML('afterend', `<button class="entree" id="lab" data-lab="accueil">${FIOLE}<span class="grow"><b>Lab</b><small>Mesurer ce que consomme le projet</small></span>${ICON.suite}</button>`));
+styles.addEventListener('load', () => $('#conso').insertAdjacentHTML('afterend', `<button class="entree" id="lab" data-lab="accueil">${FIOLE}<span class="grow"><b>Lab</b><small>Enregistrer un profil de l'app, et voir où part le temps</small></span>${ICON.suite}</button>`));
 document.head.append(styles);
 
 installer();
 surChange(() => { if (E && ouverte('#lab-accueil')) { dessiner(); if (!minuteur) suivre(); } });
 
-// `#lab` ouvre la fenêtre : l'adresse que donne un agent. `#lab=suite` : un appareil prêt revient de l'app, la demande suivante
-// s'ouvre. `#lab=session-…` : la session qui vient de finir dans l'app.
+// `#lab` ouvre la fenêtre : l'adresse que donne un agent. `#lab=suite` : un appareil prêt revient de l'app, la demande suivante s'ouvre.
 nommer('lab', async (suite) => {
   await accueil();
-  const [, session] = /^session-([\w-]+)$/.exec(suite || '') || [];
-  if (session) ouvrirSession(session);
-  else if (suite) enchainer();
+  if (suite === 'suite') enchainer();
 });
 proposer('lab', { de: 'Lab', nom: 'Dernier relevé', large: true, reservee: true, icone: FIOLE, tuile, relire });

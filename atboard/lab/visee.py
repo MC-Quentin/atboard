@@ -6,6 +6,7 @@ lit quand la mesure commence. Ce qu'un navigateur regarde vient de nginx (`X-Atb
 
 import os
 import re
+import subprocess
 import time
 
 from atboard.apercu import commande, etat, ouverts
@@ -61,12 +62,46 @@ def de_la_tache(tache):
         return de_main(tache)  # rien à elle encore : l'app du projet sert déjà ce commit
     if "apercu" not in modules.capacites():
         raise RuntimeError(f"{commande.SANS} : seule {reglages.BRANCHE} s'y mesure (--main)")
-    return {"vue": APERCU, "commit": commit, "taches": _qui(tache)}
+    return {"vue": APERCU, "commit": commit, "branche": tache["branche"], "taches": _qui(tache)}
 
 
 def en_clair(vise):
     """« main », ou « ma-tache (1a2b3c4d) »."""
     return reglages.BRANCHE if vise["vue"] == MAIN else f"{vise['taches'][0]['nom']} ({vise['commit'][:8]})"
+
+
+# ── Celle qu'une personne choisit ──────────────────────────────────────────────────────────────
+
+
+def choix():
+    """Ce que la page propose : la branche principale, puis les tâches en cours. `seule` : pourquoi il n'y a qu'elle, s'il n'y a qu'elle."""
+    seule = "" if reglages.APP_MAIN and "apercu" in modules.capacites() else commande.SANS
+    try:
+        taches = sorted(wt["nom"] for wt in depot.worktrees() if wt["branche"] and wt["nom"] != reglages.BRANCHE)
+    except (OSError, RuntimeError, subprocess.SubprocessError):  # sans dépôt lisible, le reste du Lab marche encore
+        taches = []
+    return {"versions": [reglages.BRANCHE, *taches], "seule": seule}
+
+
+def choisie(nom):
+    """La version de ce nom, parmi celles de `choix` et elles seules : un nom, jamais un commit ni une adresse. Pour une tâche, celle que « Voir » montre."""
+    if nom in ("", reglages.BRANCHE):
+        return de_main()
+    vue = commande.de_la_tache(nom)
+    if not vue:
+        raise RuntimeError(f"aucune tâche en cours de ce nom : {str(nom)[:40]}")
+    if vue["sha"] == tete_de_main():
+        return de_main()  # rien à elle encore
+    return {"vue": APERCU, "commit": vue["sha"], "branche": vue["branche"], "taches": [{"nom": nom, "chemin": "", "session": False}]}
+
+
+def fiche(vise):
+    """{version, commit, branche, modifie} à écrire sur un profil : ce que sert cette version à l'instant. Vide : l'outil ne sert pas l'app, il ne le sait pas."""
+    if not vise:
+        return {"version": "", "commit": None, "branche": None, "modifie": False}
+    if vise["vue"] == MAIN:
+        return {"version": reglages.BRANCHE, "branche": reglages.BRANCHE, **releves.commit_de(reglages.MAIN)}
+    return {"version": vise["taches"][0]["nom"], "commit": vise["commit"], "branche": vise.get("branche"), "modifie": False}
 
 
 # ── Ce que regarde un navigateur ───────────────────────────────────────────────────────────────

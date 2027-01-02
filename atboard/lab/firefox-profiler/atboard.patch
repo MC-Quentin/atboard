@@ -1,0 +1,646 @@
+diff --git a/res/index.html b/res/index.html
+index b166258..d74f5fe 100644
+--- a/res/index.html
++++ b/res/index.html
+@@ -21,7 +21,7 @@
+         background-color: var(--body-background-color);
+       }
+     </style>
+-    <link rel="icon" type="image/png" href="/res/img/favicon.png" />
++    <link rel="icon" type="image/png" href="data:," />
+   </head>
+   <body>
+     <svg id="svg-filters"></svg>
+diff --git a/scripts/build-atboard.mjs b/scripts/build-atboard.mjs
+new file mode 100644
+index 0000000..c9e5e25
+--- /dev/null
++++ b/scripts/build-atboard.mjs
+@@ -0,0 +1,12 @@
++/* This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
++// Atboard: the importer of Chrome traces alone, for the tests that run in Node.
++import esbuild from 'esbuild';
++import { nodeBaseConfig } from './lib/esbuild-configs.mjs';
++
++await esbuild.build({
++  ...nodeBaseConfig,
++  entryPoints: ['src/node-tools/atboard-import.ts'],
++  outfile: 'dist/import-node.cjs',
++});
+diff --git a/scripts/lib/build-utils.mjs b/scripts/lib/build-utils.mjs
+index a1fbd0f..5a9c520 100644
+--- a/scripts/lib/build-utils.mjs
++++ b/scripts/lib/build-utils.mjs
+@@ -62,7 +62,8 @@ export function copyLocaleFilesWithHashes(distDir = 'dist') {
+     const fileName = `app-${getContentHash(content)}.ftl`;
+     fs.mkdirSync(path.join(distDir, 'locales', locale), { recursive: true });
+     fs.writeFileSync(path.join(distDir, 'locales', locale, fileName), content);
+-    localeFilePaths[locale] = `/locales/${locale}/${fileName}`;
++    localeFilePaths[locale] =
++      `${process.env.ATBOARD_BASE_PATH ?? ''}/locales/${locale}/${fileName}`;
+   }
+   return localeFilePaths;
+ }
+diff --git a/scripts/lib/esbuild-configs.mjs b/scripts/lib/esbuild-configs.mjs
+index 76bbee4..e3b5d53 100644
+--- a/scripts/lib/esbuild-configs.mjs
++++ b/scripts/lib/esbuild-configs.mjs
+@@ -19,6 +19,8 @@ const __dirname = path.dirname(__filename);
+ const projectRoot = path.normalize(path.join(__dirname, '..', '..'));
+ 
+ const isProduction = process.env.NODE_ENV === 'production';
++// Atboard: where the viewer is served, without the final slash.
++const basePath = process.env.ATBOARD_BASE_PATH ?? '';
+ 
+ // Configuration shared by both node and browser builds
+ const baseConfig = {
+@@ -81,7 +83,6 @@ export function getMainBundlePlugins({ localeFilePaths }) {
+         { from: ['res/contribute.json'], to: ['dist'] },
+         { from: ['res/robots.txt'], to: ['dist'] },
+         { from: ['res/img/favicon.png'], to: ['dist/res/img'] },
+-        { from: ['docs-user/**/*'], to: ['dist/docs'] },
+         ...(localeFilePaths === null
+           ? [{ from: ['locales/**/*'], to: ['dist/locales'] }]
+           : []),
+@@ -105,14 +106,15 @@ export const mainBundleConfig = {
+   format: 'esm',
+   platform: 'browser',
+   target: browserslistToEsbuild(),
+-  sourcemap: true,
++  sourcemap: false,
+   splitting: true,
+   entryPoints: ['src/index.tsx'],
+   outdir: 'dist',
+   metafile: true,
+-  publicPath: '/',
++  publicPath: basePath + '/',
+   entryNames: '[name]-[hash]',
+   define: {
++    'process.env.ATBOARD_BASE_PATH': JSON.stringify(basePath),
+     'process.env.L10N': process.env.L10N
+       ? JSON.stringify(process.env.L10N)
+       : 'undefined',
+@@ -177,7 +179,7 @@ function _getWorkerPath(workerConfig, metafile) {
+   const [outputPath] = Object.entries(metafile.outputs).find(
+     ([, output]) => output.entryPoint === entryPoint
+   );
+-  return '/' + path.basename(outputPath);
++  return basePath + '/' + path.basename(outputPath);
+ }
+ 
+ export function getSourceMapWorkerPath(metafile) {
+diff --git a/src/actions/receive-profile.ts b/src/actions/receive-profile.ts
+index c27ee1a..2bcaf34 100644
+--- a/src/actions/receive-profile.ts
++++ b/src/actions/receive-profile.ts
+@@ -55,6 +55,7 @@ import {
+   withHistoryReplaceStateAsync,
+   withHistoryReplaceStateSync,
+   stateFromLocation,
++  withoutBasePath,
+   ensureIsValidDataSource,
+ } from 'firefox-profiler/app-logic/url-handling';
+ import { tabsShowingSampleData } from 'firefox-profiler/app-logic/tabs-handling';
+@@ -1257,7 +1258,9 @@ export function viewProfileFromPostMessage(
+ // data. This mirrors the manual pathname splitting done in retrieveProfileForRawUrl,
+ // so we can fetch the profile before calling stateFromLocation.
+ function getProfileFetchUrl(urlString: string): string {
+-  const pathParts = new URL(urlString).pathname.split('/').filter((d) => d);
++  const pathParts = withoutBasePath(new URL(urlString).pathname)
++    .split('/')
++    .filter((d) => d);
+   const dataSource = ensureIsValidDataSource(pathParts[0]);
+   switch (dataSource) {
+     case 'public':
+@@ -1371,7 +1374,9 @@ export function retrieveProfileForRawUrl(
+   browserConnectionStatus?: BrowserConnectionStatus
+ ): ThunkAction<Promise<ProfileAndProfileUpgradeInfo | null>> {
+   return async (dispatch, getState) => {
+-    const pathParts = location.pathname.split('/').filter((d) => d);
++    const pathParts = withoutBasePath(location.pathname)
++      .split('/')
++      .filter((d) => d);
+     let possibleDataSource = pathParts[0];
+ 
+     // Treat from-addon as from-browser, for compatibility with Firefox < 93.
+diff --git a/src/app-logic/url-handling.ts b/src/app-logic/url-handling.ts
+index ce624be..5531bd0 100644
+--- a/src/app-logic/url-handling.ts
++++ b/src/app-logic/url-handling.ts
+@@ -479,7 +479,20 @@ export function getQueryStringFromUrlState(urlState: UrlState): string {
+   return qString;
+ }
+ 
++// Atboard: the viewer is not served from the root of its host.
++const BASE_PATH = process.env.ATBOARD_BASE_PATH ?? '';
++
++export function withoutBasePath(pathname: string): string {
++  return BASE_PATH && pathname.startsWith(BASE_PATH + '/')
++    ? pathname.slice(BASE_PATH.length)
++    : pathname;
++}
++
+ export function urlFromState(urlState: UrlState): string {
++  return BASE_PATH + _urlFromState(urlState);
++}
++
++function _urlFromState(urlState: UrlState): string {
+   const pathParts = getPathParts(urlState);
+   const qString = getQueryStringFromUrlState(urlState);
+   const { dataSource } = urlState;
+@@ -562,7 +575,7 @@ export function stateFromLocation(
+ ): UrlState {
+   const { pathname, query } = upgradeLocationToCurrentVersion(
+     {
+-      pathname: location.pathname,
++      pathname: withoutBasePath(location.pathname),
+       hash: location.hash,
+       query: parseQueryString(location.search.substr(1)),
+     },
+diff --git a/src/components/app/Home.tsx b/src/components/app/Home.tsx
+index 1dc03a0..412becb 100644
+--- a/src/components/app/Home.tsx
++++ b/src/components/app/Home.tsx
+@@ -174,7 +174,7 @@ class LoadFromUrl extends React.PureComponent<
+ 
+ function DocsButton() {
+   return (
+-    <a href="/docs/" className="homeSectionButton">
++    <a href="https://profiler.firefox.com/docs/" className="homeSectionButton">
+       <span className="homeSectionDocsIcon" />
+       <Localized id="Home--documentation-button">Documentation</Localized>
+     </a>
+diff --git a/src/components/app/MenuButtons/index.tsx b/src/components/app/MenuButtons/index.tsx
+index 115b6b9..de02463 100644
+--- a/src/components/app/MenuButtons/index.tsx
++++ b/src/components/app/MenuButtons/index.tsx
+@@ -291,7 +291,8 @@ class MenuButtonsImpl extends React.PureComponent<Props, State> {
+               Cancel Upload
+             </Localized>
+           </button>
+-        ) : (
++        ) : /* Atboard: a profile never leaves the machine that serves it. */
++        process.env.ATBOARD_BASE_PATH ? null : (
+           <Localized id={shareLabelId} attrs={{ label: true }}>
+             <ButtonWithPanel
+               buttonClassName={classNames(
+@@ -321,7 +322,9 @@ class MenuButtonsImpl extends React.PureComponent<Props, State> {
+     const { dataSource, isNewlyPublished, injectedUrlShortener, profileUrl } =
+       this.props;
+ 
++    // Atboard: no shortener, nothing is sent outside.
+     const showPermalink =
++      !process.env.ATBOARD_BASE_PATH &&
+       this._getUploadedStatus(dataSource, profileUrl) === 'uploaded';
+ 
+     return showPermalink ? (
+diff --git a/src/components/app/ProfileRootMessage.tsx b/src/components/app/ProfileRootMessage.tsx
+index 22db129..9dd7455 100644
+--- a/src/components/app/ProfileRootMessage.tsx
++++ b/src/components/app/ProfileRootMessage.tsx
+@@ -34,7 +34,7 @@ export class ProfileRootMessage extends React.PureComponent<Props> {
+           ) : null}
+           {showBackHomeLink ? (
+             <div className="rootBackHomeLink">
+-              <a href="/">
++              <a href={(process.env.ATBOARD_BASE_PATH ?? '') + '/'}>
+                 <Localized id="ProfileRootMessage--additional">
+                   Back to home
+                 </Localized>
+diff --git a/src/components/app/SettingsMenu.tsx b/src/components/app/SettingsMenu.tsx
+index f90e0aa..9ecf147 100644
+--- a/src/components/app/SettingsMenu.tsx
++++ b/src/components/app/SettingsMenu.tsx
+@@ -28,7 +28,7 @@ function SettingsMenuPanel() {
+       <div className="settingsMenuLinks">
+         <a
+           className="settingsMenuLink"
+-          href="/docs/"
++          href="https://profiler.firefox.com/docs/"
+           target="_blank"
+           rel="noopener noreferrer"
+         >
+diff --git a/src/components/app/UrlManager.tsx b/src/components/app/UrlManager.tsx
+index 5467d0a..5e07a85 100644
+--- a/src/components/app/UrlManager.tsx
++++ b/src/components/app/UrlManager.tsx
+@@ -16,6 +16,7 @@ import {
+ import {
+   urlFromState,
+   stateFromLocation,
++  withoutBasePath,
+   getIsHistoryReplaceState,
+   isSelectionOnlyUrlChange,
+ } from 'firefox-profiler/app-logic/url-handling';
+@@ -96,7 +97,9 @@ class UrlManagerImpl extends React.PureComponent<Props> {
+     // in the future, this will have a normal (non-overridden) UserAgent check and
+     // will be done for all URLs.
+     let browserConnectionStatus;
+-    const route = window.location.pathname.split('/').filter((s) => s)[0];
++    const route = withoutBasePath(window.location.pathname)
++      .split('/')
++      .filter((s) => s)[0];
+     if (
+       ['from-browser', 'from-addon', 'from-file', 'from-post-message'].includes(
+         route
+diff --git a/src/node-tools/atboard-import.ts b/src/node-tools/atboard-import.ts
+new file mode 100644
+index 0000000..163f29a
+--- /dev/null
++++ b/src/node-tools/atboard-import.ts
+@@ -0,0 +1,17 @@
++/* This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
++import { stateFromLocation } from 'firefox-profiler/app-logic/url-handling';
++import { mergeProfilesForDiffing } from 'firefox-profiler/profile-logic/merge-compare';
++import type { Profile } from 'firefox-profiler/types';
++
++export { attemptToConvertChromeProfile } from 'firefox-profiler/profile-logic/import/chrome';
++
++// What the compare view makes of two profiles whose links name no thread.
++export function compare(profiles: Profile[]): Profile {
++  const url = new URL('https://example.org/from-url/x/calltree/');
++  const states = profiles.map((profile) =>
++    stateFromLocation(url as any, { profile, upgradeInfo: {} })
++  );
++  return mergeProfilesForDiffing(profiles, states).profile;
++}
+diff --git a/src/profile-logic/import/chrome.ts b/src/profile-logic/import/chrome.ts
+index 7bbdb04..93232c0 100644
+--- a/src/profile-logic/import/chrome.ts
++++ b/src/profile-logic/import/chrome.ts
+@@ -537,10 +537,9 @@ async function processTracingEvents(
+   profile.meta.product = 'Chrome Trace';
+   profile.meta.importedFrom = 'Chrome Trace';
+ 
+-  // Choose 500us as a somewhat reasonable sampling interval. When converting
+-  // the chrome profile, this function samples the chrome profile, and generates
+-  // new samples on our target interval of 500us.
+-  profile.meta.interval = 0.5;
++  // Atboard: every sample of the trace is kept, at the time V8 took it. The
++  // interval is the median of what was really measured, not a target.
++  profile.meta.interval = getMedianSamplingInterval(eventsByName);
+ 
+   const globalDataCollector = new GlobalDataCollector();
+   const stringTable = globalDataCollector.getStringTable();
+@@ -694,8 +693,10 @@ async function processTracingEvents(
+             columnNumber === undefined ? null : columnNumber
+           );
+ 
+-          // Node indexes start at 1, while frame indexes start at 0.
+-          const frameIndex = nodeIndex - 1;
++          // Atboard: node ids start again at 1 in each thread's profile, while
++          // the frame table is shared by all threads. Deriving the frame index
++          // from the node id made the last thread rename the frames of the others.
++          const frameIndex = frameTable.length;
+           const prefixStackIndex = nodeIdToStackId.get(parent);
+           if (prefixStackIndex === undefined) {
+             throw new Error(
+@@ -720,7 +721,7 @@ async function processTracingEvents(
+           frameTable.line[frameIndex] = lineNumber ?? 0;
+           frameTable.column[frameIndex] = columnNumber ?? 0;
+           frameTable.originalLocation[frameIndex] = 0;
+-          frameTable.length = Math.max(frameTable.length, frameIndex + 1);
++          frameTable.length = frameIndex + 1;
+ 
+           stackTable.frame.push(frameIndex);
+           stackTable.prefix.push(prefixStackIndex);
+@@ -728,38 +729,40 @@ async function processTracingEvents(
+         }
+       }
+ 
+-      // Chrome profiles sample much more frequently than Gecko ones do, and they store
+-      // the time delta between each sampling event. In order to properly reconstruct
+-      // the data using our fixed-time intervals, sample the data at a fixed rate that
+-      // is most likely slightly higher. Chrome profiles have been observed sampling
+-      // between 100us to 300us. Reconstruct the profile at 500us, which is a somewhat
+-      // reasonable interval.
+-
+       for (let i = 0; i < samples.length; i++) {
+         const nodeIndex = samples[i];
+         // Convert to milliseconds:
+         threadInfo.lastSeenTime += timeDeltas[i] / 1000;
+-        if (
+-          threadInfo.lastSeenTime - threadInfo.lastSampledTime >=
+-          profile.meta.interval
+-        ) {
+-          threadInfo.lastSampledTime = threadInfo.lastSeenTime;
+-          const stackIndex = ensureExists(
+-            nodeIdToStackId.get(nodeIndex),
+-            'Could not find the stack information for a sample when decoding a Chrome profile.'
+-          );
+-          ensureExists(
+-            samplesTable.eventDelay,
+-            'Could not find the eventDelay in samplesTable inside the newly created Chrome profile thread.'
+-          ).push(null);
+-          samplesTable.stack.push(stackIndex);
+-          ensureExists(samplesTable.time).push(threadInfo.lastSampledTime);
+-          samplesTable.length++;
+-        }
++        // V8 sometimes reports a negative delta: the time never goes backwards.
++        threadInfo.lastSampledTime = Math.max(
++          threadInfo.lastSampledTime,
++          threadInfo.lastSeenTime
++        );
++        const stackIndex = ensureExists(
++          nodeIdToStackId.get(nodeIndex),
++          'Could not find the stack information for a sample when decoding a Chrome profile.'
++        );
++        ensureExists(
++          samplesTable.eventDelay,
++          'Could not find the eventDelay in samplesTable inside the newly created Chrome profile thread.'
++        ).push(null);
++        samplesTable.stack.push(stackIndex);
++        ensureExists(samplesTable.time).push(threadInfo.lastSampledTime);
++        samplesTable.length++;
+       }
+     }
+   }
+ 
++  // Atboard: the sampling is irregular. A sample stands for the time until the
++  // next one, as in Chrome's own tools, so that the trees show milliseconds.
++  for (const { samples } of threadInfoByThread.values()) {
++    const time = ensureExists(samples.time);
++    samples.weightType = 'tracing-ms';
++    samples.weight = time.map((t, i) =>
++      i + 1 < time.length ? time[i + 1] - t : profile.meta.interval
++    );
++  }
++
+   assertStackOrdering(stackTable);
+ 
+   extractScreenshots(
+@@ -779,6 +782,14 @@ async function processTracingEvents(
+     stringTable
+   );
+ 
++  extractNetworkRequests(
++    threadInfoByPidAndTid,
++    threadInfoByThread,
++    eventsByName,
++    profile,
++    stringTable
++  );
++
+   // Figure out the profiling start and end times if they haven't been found yet.
+   // CpuProfile traces would have already found and updated this, we should do
+   // it for the other tracing formats only.
+@@ -875,6 +886,132 @@ async function processTracingEvents(
+   return profile;
+ }
+ 
++// Atboard: the median time between two samples, in milliseconds.
++function getMedianSamplingInterval(
++  eventsByName: Map<string, TracingEventUnion[]>
++): number {
++  const deltas: number[] = [];
++  for (const name of ['ProfileChunk', 'CpuProfile']) {
++    for (const event of eventsByName.get(name) ?? []) {
++      for (const delta of getTimeDeltas(event as ProfileChunkEvent) ?? []) {
++        if (delta > 0) {
++          deltas.push(delta);
++        }
++      }
++    }
++  }
++  deltas.sort((a, b) => a - b);
++  return deltas.length ? deltas[deltas.length >> 1] / 1000 : 0.1;
++}
++
++/**
++ * Atboard: a request is written by Chrome as instant events that share a
++ * requestId. Turn each one into a pair of Network markers, with its start and
++ * its end, on the thread that asked for it.
++ */
++function extractNetworkRequests(
++  threadInfoByPidAndTid: Map<string, ThreadInfo>,
++  threadInfoByThread: Map<RawThread, ThreadInfo>,
++  eventsByName: Map<string, TracingEventUnion[]>,
++  profile: Profile,
++  stringTable: StringTable
++) {
++  const byRequest = (name: string): Map<string, any> => {
++    const found = new Map();
++    for (const event of (eventsByName.get(name) ?? []) as any[]) {
++      const requestId = event.args?.data?.requestId;
++      if (requestId !== undefined && Number.isFinite(event.ts)) {
++        found.set(`${event.pid}:${requestId}`, event);
++      }
++    }
++    return found;
++  };
++  const responses = byRequest('ResourceReceiveResponse');
++  const finishes = byRequest('ResourceFinish');
++  let id = 0;
++  for (const [key, sent] of byRequest('ResourceSendRequest')) {
++    id++;
++    const finish = finishes.get(key);
++    const response = responses.get(key)?.args.data;
++    const { markers } = getThreadInfo(
++      threadInfoByPidAndTid,
++      threadInfoByThread,
++      eventsByName,
++      profile,
++      sent
++    );
++    const startTime = sent.ts / 1000;
++    const url = String(sent.args.data.url ?? '');
++    const common = { type: 'Network' as const, URI: url, id, pri: 0 };
++    const push = (endTime: number, data: any) => {
++      markers.name.push(stringTable.indexForString(`Load ${id}: ${url}`));
++      markers.category.push(0);
++      markers.data.push({ ...common, startTime, endTime, ...data });
++      markers.startTime.push(startTime);
++      markers.endTime.push(endTime);
++      markers.phase.push(INTERVAL);
++      markers.length++;
++    };
++    push(startTime, { status: 'STATUS_START' });
++    if (!finish) {
++      // Still loading when the trace ended.
++      continue;
++    }
++    const endTime = Math.max(startTime, finish.ts / 1000);
++    const timing = response?.timing;
++    push(endTime, {
++      status: finish.args.data.didFail ? 'STATUS_CANCEL' : 'STATUS_STOP',
++      contentType: response?.mimeType ?? null,
++      ...(response?.statusCode ? { responseStatus: response.statusCode } : {}),
++      ...(finish.args.data.encodedDataLength
++        ? { count: finish.args.data.encodedDataLength }
++        : {}),
++      ...(timing?.requestTime && timing.receiveHeadersEnd > 0
++        ? {
++            // Seconds on the clock of the trace, then milliseconds after it.
++            requestStart: timing.requestTime * 1000 + timing.sendStart,
++            responseStart: timing.requestTime * 1000 + timing.receiveHeadersEnd,
++            responseEnd: endTime,
++          }
++        : {}),
++    });
++  }
++}
++
++/**
++ * Atboard: async events ('b' and 'e') are paired by their id. The marker table
++ * pairs them by name only, which mixes up two that overlap under one name.
++ */
++function pairAsyncEvents(
++  eventsByName: Map<string, TracingEventUnion[]>
++): Map<TracingEventUnion, TracingEventUnion | null> {
++  const pairs = new Map<TracingEventUnion, TracingEventUnion | null>();
++  for (const events of eventsByName.values()) {
++    const open = new Map<string, TracingEventUnion[]>();
++    for (const event of events) {
++      if (event.ph !== 'b' && event.ph !== 'e') {
++        continue;
++      }
++      const { id, id2, scope } = event as any;
++      const key = [
++        event.cat,
++        scope,
++        id ?? id2?.global ?? `${event.pid}:${id2?.local}`,
++      ].join('|');
++      if (event.ph === 'b') {
++        open.set(key, [...(open.get(key) ?? []), event]);
++        continue;
++      }
++      const start = open.get(key)?.pop();
++      if (start && event.ts >= start.ts) {
++        pairs.set(start, event);
++        pairs.set(event, null);
++      }
++    }
++  }
++  return pairs;
++}
++
+ function extractScreenshots(
+   threadInfoByPidAndTid: Map<string, ThreadInfo>,
+   threadInfoByThread: Map<RawThread, ThreadInfo>,
+@@ -1014,6 +1151,8 @@ function extractMarkers(
+     },
+   ];
+ 
++  const asyncPairs = pairAsyncEvents(eventsByName);
++
+   // Track whether we've added the EventWithDetail schema
+   let hasEventWithDetailSchema = false;
+ 
+@@ -1034,6 +1173,11 @@ function extractMarkers(
+         continue;
+       }
+ 
++      if (asyncPairs.get(event) === null) {
++        // The end of an async event, already used with its start.
++        continue;
++      }
++
+       // For Complete ('X') events, require a duration.
+       // Other events do not require any extra fields.
+       if (
+@@ -1127,7 +1271,12 @@ function extractMarkers(
+         // @ts-expect-error Opt out of type checking for this one.
+         markers.data.push(newData);
+ 
+-        if (event.ph === 'X') {
++        const asyncEnd = asyncPairs.get(event);
++        if (asyncEnd) {
++          markers.phase.push(INTERVAL);
++          markers.startTime.push(time);
++          markers.endTime.push(asyncEnd.ts / 1000);
++        } else if (event.ph === 'X') {
+           // Complete Event
+           // https://docs.google.com/document/d/1CvAClvFfyA5R-PhYUmn5OOQtYMH4h6I0nSsKchNAySU/preview#heading=h.lpfof2aylapb
+           const duration: number = event.dur! / 1000;
+diff --git a/src/profile-logic/merge-compare.ts b/src/profile-logic/merge-compare.ts
+index 4892a05..2377887 100644
+--- a/src/profile-logic/merge-compare.ts
++++ b/src/profile-logic/merge-compare.ts
+@@ -189,10 +189,11 @@ export function mergeProfilesForDiffing(
+     const { oldStackToNewStackPlusOne, oldStringToNewStringPlusOne } =
+       translationMaps;
+ 
+-    const selectedThreadIndexes = profileSpecific.selectedThreads;
+-    if (selectedThreadIndexes === null) {
+-      throw new Error(`No thread has been selected in profile ${i}`);
+-    }
++    // Atboard: a link to two whole profiles names no thread: compare their
++    // busiest main threads.
++    const selectedThreadIndexes =
++      profileSpecific.selectedThreads ??
++      new Set([_getBusiestMainThread(profiles[i])]);
+     const selectedThreadIndex = getFirstItemFromSet(selectedThreadIndexes);
+     if (selectedThreadIndexes.size !== 1 || selectedThreadIndex === undefined) {
+       throw new Error(
+@@ -333,13 +334,19 @@ export function mergeProfilesForDiffing(
+       getComparisonThread([
+         {
+           thread: resultProfile.threads[0],
+-          weightMultiplier:
+-            profiles[0].meta.interval / resultProfile.meta.interval,
++          weightMultiplier: _getWeightMultiplier(
++            profiles[0],
++            resultProfile.threads[0],
++            resultProfile.meta.interval
++          ),
+         },
+         {
+           thread: resultProfile.threads[1],
+-          weightMultiplier:
+-            profiles[1].meta.interval / resultProfile.meta.interval,
++          weightMultiplier: _getWeightMultiplier(
++            profiles[1],
++            resultProfile.threads[1],
++            resultProfile.meta.interval
++          ),
+         },
+       ])
+     );
+@@ -354,6 +361,32 @@ export function mergeProfilesForDiffing(
+   return { profile: resultProfile, implementationFilters, transformStacks };
+ }
+ 
++function _getBusiestMainThread(profile: Profile): ThreadIndex {
++  let busiest = 0;
++  let best = -1;
++  profile.threads.forEach(({ isMainThread, samples }, threadIndex) => {
++    const score =
++      samples.length + (isMainThread ? Number.MAX_SAFE_INTEGER / 2 : 0);
++    if (score > best) {
++      best = score;
++      busiest = threadIndex;
++    }
++  });
++  return busiest;
++}
++
++// Atboard: samples weighted in milliseconds already know how long they last,
++// whatever the interval of their profile.
++function _getWeightMultiplier(
++  profile: Profile,
++  thread: RawThread,
++  interval: Milliseconds
++): number {
++  return thread.samples.weightType === 'tracing-ms'
++    ? 1
++    : profile.meta.interval / interval;
++}
++
+ /**
+  * This is a small utility function that makes it easier to filter a thread
+  * completely (both raw markers and samples). This is not part of the normal
+@@ -1209,6 +1242,10 @@ function combineSamplesDiffing(
+   const newSamples = {
+     ...getRawSamplesTableBuilderWithEventDelay(),
+     weight: newWeight,
++    weightType:
++      samples1.weightType === samples2.weightType
++        ? samples1.weightType
++        : 'samples',
+   };
+ 
+   const samples1Time = computeTimeColumnForRawSamplesTable(samples1);

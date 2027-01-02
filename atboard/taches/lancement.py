@@ -18,6 +18,7 @@ from atboard.chantiers import registre as chantiers
 from atboard.chantiers import transmettre
 from atboard.contexte import archives, constats, fiche, passation
 from atboard.discord import annonces, niveaux
+from atboard.jumelage import registre as jumelees
 from atboard.memoire import epingles
 from atboard.moteurs import ecriture, lecture, tour
 from atboard.pr import github, validation
@@ -285,8 +286,17 @@ def _lab():
     quand = "Si ton changement peut peser sur la vitesse ou la consommation, mesure-le une fois le travail fini, jamais après chaque retouche : "
     if reglages.APP_MAIN and "apercu" in modules.capacites():
         return quand + (f"commité et poussé, lance {commande()} lab suite --comparer --attendre 1800 en tâche de fond, dis au propriétaire ce qu'elle te demande de lui dire, "
-                        f"et lis son verdict entre {reglages.BRANCHE} et ta version. Pour voir un vrai usage, et ce que chaque geste coûte : {commande()} lab session --etape \"…\" --attendre 1800. ")  # fmt: skip
+                        f"et lis son verdict entre {reglages.BRANCHE} et ta version. Où part le temps, fonction par fonction, dans le dernier profil de Chrome : {commande()} lab trace fonctions ; l'écart entre deux : {commande()} lab trace comparer <avant> <apres>. ")  # fmt: skip
     return quand + f"{commande()} lab cibles dit ce qui se mesure, {commande()} lab mesurer <cible> le mesure, avant et après. "
+
+
+def _navigateur():
+    """Le navigateur d'une machine jumelée, si le propriétaire l'a accordé à l'une d'elles."""
+    accorde = any("navigateur" in m["capacites"] for m in jumelees.machines(jumelees.JUMELEE).values())
+    if not accorde:
+        return ""
+    ecart = f"Pour savoir quelles fonctions ta version rend plus lourdes que {reglages.BRANCHE}, sans le propriétaire : {commande()} navigateur profiler --comparer <gestes>. " if ajustes.valeur("lab.actif") else ""
+    return f"Pour voir l'app dans un vrai navigateur, avec sa carte graphique, et t'en servir : {commande()} navigateur -h. {ecart}"
 
 
 def accueil(name, account=reglages.COMPTE_DEFAUT, titre=""):
@@ -299,7 +309,7 @@ def accueil(name, account=reglages.COMPTE_DEFAUT, titre=""):
     decrire = '"<une phrase>"' if titre else '"<titre précis, qui ne changera plus>" "<une phrase>"'
     return (
         f"(Tâche « {name} », lancée par `{reglages.NOM} tache`. Tu travailles dans ton worktree, sur la branche tache/{name} du projet, "
-        f"jamais sur {reglages.BRANCHE}. {_niveaux()} {'' if reglages.CONSIGNES else ESSAIS + ' '}{_lab()}{_noter()}Le propriétaire fusionne, jamais toi.{nom} {regles}Les règles que le projet se donne "
+        f"jamais sur {reglages.BRANCHE}. {_niveaux()} {'' if reglages.CONSIGNES else ESSAIS + ' '}{_lab()}{_navigateur()}{_noter()}Le propriétaire fusionne, jamais toi.{nom} {regles}Les règles que le projet se donne "
         f"passent avant celles-ci. Pour commencer, dis ce que tu fais : {commande()} decrire {decrire}.)"
     )
 
@@ -321,7 +331,7 @@ def contexte(name, branch, pr, path, titre="", rejointe=None, account=""):
     if numero and ajustes.valeur("pr.validation"):
         suite = f"{BROUILLON} {suite}"
     lire = tour.regles() if account and not comptes.est_claude(account) else ""
-    return (f"Tu reprends la tâche « {name} » ({where}), dans son worktree {path}. {lire}Commence par voir où elle en est : {look}. {_lab()}{_noter()}"
+    return (f"Tu reprends la tâche « {name} » ({where}), dans son worktree {path}. {lire}Commence par voir où elle en est : {look}. {_lab()}{_navigateur()}{_noter()}"
             f"{suite} ; le propriétaire fusionne, et les règles que le projet se donne passent avant celles-ci.")  # fmt: skip
 
 

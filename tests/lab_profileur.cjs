@@ -37,6 +37,35 @@ function image(lab) {
 }
 
 const CAS = {
+  'un worker de l’app écrit ses marqueurs quand la page le lui dit, même né après'() {
+    return chacunSonTour(async () => {
+      const o = onglet(), naitre = async () => {
+        const w = new Worker(`
+          const {performance, PerformanceObserver} = require('node:perf_hooks'), {parentPort} = require('node:worker_threads');
+          require(${JSON.stringify(path.join(__dirname, '../atboard/lab/ouvrier.js'))});
+          new PerformanceObserver(l => { for (const e of l.getEntries()) parentPort.postMessage(e.name); }).observe({type: 'measure'});
+          setInterval(() => { atboardLab.suivre('trier', () => 0); atboardLab.intervalles({noms: ['wasm'], lot: [0, performance.now(), 1]}); }, 10);`, {eval: true});
+        w.vus = new Set();
+        w.on('message', nom => w.vus.add(nom));
+        await new Promise(f => { w.once('online', f); });
+        return w;
+      };
+      const avant = await naitre();
+      await dormir(150);
+      assert.deepEqual([...avant.vus], []);
+      o.lab.marquer();
+      const apres = await naitre();
+      try {
+        for (let k = 0; k < 200 && (avant.vus.size < 2 || apres.vus.size < 2); k++) await dormir(20);
+        assert.deepEqual([[...avant.vus].sort(), [...apres.vus].sort()], [['trier', 'wasm'], ['trier', 'wasm']]);
+        o.lab.marquer(false);
+        await dormir(100);
+        avant.vus.clear();
+        await dormir(100);
+        assert.deepEqual([...avant.vus], []);
+      } finally { await Promise.all([avant.terminate(), apres.terminate()]); }
+    })();
+  },
   async 'les mêmes arbres que le service, sur des réponses connues'() {
     const {desIntervalles} = await import(PROFILEUR);
     for (const cas of CAS_CONNUS.intervalles) {

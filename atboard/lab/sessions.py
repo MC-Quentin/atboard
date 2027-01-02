@@ -1,27 +1,19 @@
-"""Les sessions en direct : le propriétaire se sert de l'app, et ce que chaque geste coûte s'enregistre (docs/lab.md, « Se servir de l'app »).
+"""Les sessions que le Lab enregistrait avant d'ouvrir de vrais profils : ce que chaque geste coûtait à l'app. Plus rien n'en écrit ; celles qui sont
+gardées se relisent au terminal (lab/commande_session.py) et ne s'effacent que si on le demande.
 
-Deux fichiers chacune, à part des relevés et des profils : `<id>.json`, la ligne de temps, toujours à jour pendant l'enregistrement ; et
-`<id>.arbres.jsonl`, une ligne par moment, son arbre au format d'un profil. Une version de l'outil qui ne les connaît pas ne les voit pas.
-
-Une session dit ce qu'un usage a coûté, moment par moment. Elle ne se compare pas à une autre et ne rend aucun verdict : deux usages libres ne
-sont jamais les mêmes. Pour cela, les passages courts et répétés (`mesurer`, `suite`)."""
+Deux fichiers chacune : `<id>.json`, la ligne de temps, et `<id>.arbres.jsonl`, une ligne par moment, son arbre au format d'un profil."""
 
 import contextlib
 import json
 import os
 
-from atboard.lab import classer, metriques, profils, recevoir_profil, recevoir_session, releves
+from atboard.lab import classer, metriques, profils, recevoir_profil, releves
 from atboard.lab.arbre import Arbre
 from atboard.socle import commun
 
 VERSION = 1
-SCENARIO, TITRE = "session", "En me servant de l'app"
+SCENARIO = "session"
 PROTOCOLE = {"chauffe": 0, "duree": 0, "passages": 1}  # sans durée prévue
-GARDEES = 20
-MOMENTS_MAX, OCTETS_MAX = 1500, 12 << 20  # par session
-MORCEAUX = 40  # les derniers reçus : un envoi répété ne compte qu'une fois
-CONSIGNES_MAX, CONSIGNE = 12, 140
-POSTES = 3  # ce qu'un moment nomme de lui-même ; le reste est dans son arbre
 LENTE, VIVE = 35, 200  # images par seconde jamais dépassées : l'appareil se bride peut-être ; ms : au-delà, une réponse se sent (repère de l'INP)
 TITRES = {"debut": "Début", "arrivee": "La page se charge", "retour": "Retour dans l'app", "toucher": "Toucher", "glisser": "Glisser sur", "pincer": "Pincer", "defiler": "Faire défiler", "saisir": "Saisir dans",
           "clavier": "Clavier", "geste": "Dans l'app", "ecran": "Écran", "etape": "Étape suivante", "calme": "Sans geste"}  # fmt: skip
@@ -39,65 +31,6 @@ def _chemin(ident, sorte=".json"):
     return f"{dossier()}/{ident}{sorte}"
 
 
-def consignes(textes):
-    """Les étapes à afficher dans l'app, une phrase chacune ; RuntimeError si ce n'en est pas."""
-    faites = ["".join(c for c in " ".join(str(t).split()) if c.isprintable()) for t in textes]
-    if len(faites) > CONSIGNES_MAX or any(not t or len(t) > CONSIGNE for t in faites):
-        raise RuntimeError(f"{CONSIGNES_MAX} étapes au plus, d'une phrase chacune ({CONSIGNE} caractères au plus)")
-    return faites
-
-
-# ── Ranger ─────────────────────────────────────────────────────────────────────────────────────
-
-
-def _plus_gros(arbre):
-    """[[nom, famille, ms, part du temps]] : les postes qui prennent le plus dans ce moment, sur le fil principal. Ce que l'app nomme d'abord."""
-    piste = next((p for ident in ("fil", "piles") for p in arbre["pistes"] if p["id"] == ident), None)
-    return [[x["nom"], x["famille"], round(x["propre"] / 1000, 1), round(x["part"], 4)] for x in classer.postes(arbre, piste)[:POSTES]] if piste else []
-
-
-def _carte(arbre):
-    """Les ms de carte graphique que l'app a déclarées pendant ce moment ; None : elle n'en a rien dit."""
-    siennes = [p for p in arbre["pistes"] if p["ressource"] == profils.CARTE]
-    return round(sum(sum(c[1:]) for p in siennes for c in p["propre"]) / 1000, 1) if siennes else None
-
-
-def ajouter(ident, envoi, *, cible, consignes, version, change, note, quand):
-    """La session, avec ce morceau de plus. `ident` : None au premier. ValueError : il est illisible, rien n'a changé. `change` : la version servie n'est
-    plus celle du départ."""
-    dit = recevoir_session.refaire(envoi, len(consignes))
-    s = lire(ident) if ident else None
-    s = s or {"v": VERSION, "id": releves.neuf(quand), "t": int(quand), "cible": cible.nom, "etiquette": releves.etiquette(note), "version": {"commit": None, "modifie": False, "vue": "", **version}, "conditions": dit["conditions"],
-              "consignes": consignes, "etapes": [], "etape": 0, "duree": 0, "fin": None, "pleine": False, "perdus": 0, "change": False, "couts": [], "octets": 0, "morceaux": [], "moments": [], "absents": {}}  # fmt: skip
-    if dit["morceau"] in s["morceaux"]:
-        return s
-    lignes = []
-    for m, arbre in sorted(dit["moments"], key=lambda x: x[0]["debut"]):
-        if len(s["moments"]) >= MOMENTS_MAX or s["octets"] > OCTETS_MAX:
-            s["pleine"] = True
-            break
-        range_ = profils.construire(cible.nom, SCENARIO, PROTOCOLE, genre=cible.genre, quand=quand, version=version, note=note, **arbre) if arbre else None
-        ligne = json.dumps(range_, ensure_ascii=False)
-        if range_:
-            s["absents"] |= {x["titre"]: x["raison"] for x in range_["absents"]}
-        s["moments"].append({**m, "n": len(s["moments"]) + 1, "postes": _plus_gros(range_) if range_ else [], "carte": _carte(range_) if range_ else None, "pistes": [p["titre"] for p in range_["pistes"]] if range_ else []})
-        s["octets"] += len(ligne)
-        lignes.append(ligne)
-    s["etapes"] = max(s["etapes"], dit["etapes"], key=len)
-    s["couts"] = [*s["couts"], dit["cout"]][-500:] if dit["cout"] is not None else s["couts"]
-    s.update(etape=len(s["etapes"]), duree=max([s["duree"], *(m["fin"] for m in s["moments"][-len(lignes) or None:])]), fin=dit["raison"] or s["fin"], perdus=max(s["perdus"], dit["perdus"]), change=s["change"] or change,
-             morceaux=[*s["morceaux"], dit["morceau"]][-MORCEAUX:])  # fmt: skip
-    if not s["moments"]:  # un avancement seul : rien à garder encore
-        return s
-    with open(os.open(_chemin(s["id"], ".arbres.jsonl"), os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600), "a", encoding="utf-8") as f:
-        f.write("".join(ligne + "\n" for ligne in lignes))
-    commun.ecrire_json(_chemin(s["id"]), s, indent=None, mode=0o600)
-    if not ident:
-        for ancien in _identifiants()[GARDEES:]:
-            effacer(ancien)
-    return s
-
-
 def effacer(ident):
     if releves.ID_RE.match(ident):
         for sorte in (".json", ".arbres.jsonl"):
@@ -110,6 +43,10 @@ def effacer(ident):
 
 def _identifiants():
     return sorted((nom[:-5] for nom in os.listdir(dossier()) if nom.endswith(".json") and releves.ID_RE.match(nom[:-5])), reverse=True)
+
+
+def combien():
+    return len(_identifiants())
 
 
 def lire(ident):

@@ -1,13 +1,53 @@
 // La sonde du Lab (atboard/lab/sonde.js) dans un navigateur de papier : ce qu'elle demande, ce qu'elle rend, quand elle s'arrête.
 // node tests/lab_sonde.cjs   (lancé par tests/test_lab_page.py)
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 const {MISSION, dormir, jouer, lance, onglet} = require('./lab_onglet.cjs');
 
 const CAS = {
+  async 'au repos, elle ne pèse presque rien : ni minuteur, ni observateur, ni fichier de plus'() {
+    assert.ok(fs.statSync(path.join(__dirname, '../atboard/lab/sonde.js')).size < 10_000); // avant compression ; c'est tout ce que l'app charge
+    const o = onglet();
+    await dormir(200);
+    assert.deepEqual([o.charges, o.minuteurs, o.observateurs.length, o.ecoutes(), o.envois.length], [[], 0, 0, ['atboard-lab-marquer', 'focus', 'visibilitychange'], 1]);
+    const f = () => {}, debut = performance.now();
+    for (let k = 0; k < 200_000; k++) { o.lab.debut('image'); o.lab.fin('image'); }
+    const unite = (performance.now() - debut) / 200_000; // ms pour un début et une fin
+    assert.ok(unite < 0.002, `${unite} ms`); // mille noms par image n'en prendraient pas le dixième
+    o.contexte.requestAnimationFrame(f);
+    o.lab.ecran('Partie');
+    assert.deepEqual([o.charges, o.minuteurs, o.envois.length, o.marqueurs], [[], 0, 1, []]); // rien ne s'écrit tant que personne n'enregistre
+  },
+  async 'pendant un profil de Chrome, ce que l’app nomme devient un marqueur, et cesse avec lui'() {
+    const garde = new Map(), o = onglet({garde}), vus = () => o.marqueurs.splice(0).map(([nom, d, f]) => [nom, Math.round(f - d) >= 0]);
+    garde.set('atboard-lab-marquer', '1');
+    o.evenement('atboard-lab-marquer'); // ce que fait le navigateur piloté
+    o.lab.debut('image'); o.lab.debut('physique'); o.lab.debut('oubliée'); o.lab.fin('physique'); o.lab.fin(); o.lab.fin('jamais ouverte');
+    assert.deepEqual(vus().map(x => x[0]), ['oubliée', 'physique', 'image']); // ce que portait celui qui finit, finit avec lui
+    assert.equal(o.lab.suivre('tri', () => 7), 7);
+    o.lab.ecran('Partie'); o.lab.geste('Jouer');
+    o.lab.intervalles({noms: ['a', 'b'], lot: [0, 5, 2, 1, -1, 3]}); // « b » n'a pas d'heure
+    o.lab.intervalles({piste: 'gpu', noms: ['ombres'], lot: [0, 5, 2]}); // une autre horloge
+    assert.deepEqual(vus().map(x => x[0]), ['tri', 'Écran : Partie', 'Geste : Jouer', 'a']);
+    assert.equal(onglet({garde}).lab.suivre('après un rechargement', () => 1), 1);
+    for (let k = 0; k < 100_010; k++) o.lab.suivre('x', () => 0);
+    assert.match(o.marqueurs.at(-1)[0], /la suite manque/);
+    assert.ok(o.marqueurs.length <= 100_001, String(o.marqueurs.length));
+    o.marqueurs.length = 0;
+    garde.clear();
+    o.evenement('atboard-lab-marquer');
+    o.lab.suivre('fini', () => 0);
+    assert.deepEqual(o.marqueurs, []);
+    o.lab.marquer(); // à la main, dans la console
+    o.lab.suivre('tri', () => 0);
+    o.lab.marquer(false);
+    assert.deepEqual(vus().map(x => x[0]), ['tri']);
+  },
   async 'sans mesure demandée, elle ne pose qu’une question et ne montre rien'() {
     const o = onglet();
     await dormir(400);
-    assert.deepEqual(o.envois.map(e => e.quoi), ['mission?suite=1&profil=1&session=1&page=%2Fclients%2F42']);
+    assert.deepEqual(o.envois.map(e => e.quoi), ['mission?suite=1&profil=1&page=%2Fclients%2F42']);
     assert.equal(o.bandeau(), '');
     o.lab.mesure('temps_gpu', 3);
     let vue = null;

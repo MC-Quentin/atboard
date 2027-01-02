@@ -66,103 +66,22 @@
 .trace button.vu::after{inset:16px 8px}
 .trace button:focus-visible{outline:2px solid var(--accent);border-radius:8px}
 .axe{display:flex;justify-content:space-between;gap:10px;margin:6px 0 0;color:var(--muted);font-size:12px}
-/* Où part le temps : le classement, puis le graphe. Six teintes, dans le même ordre partout ; au-delà, gris */
-#lab-profil{--f1:#257de0;--f2:#f47230;--f3:#00b894;--f4:#f2a600;--f5:#ee7fac;--f6:#008a17;--plus:#d33f34;--moins:#257de0}
-@media (prefers-color-scheme:dark){#lab-profil{--f1:#338ced;--f2:#e76624;--f3:#00a888;--f4:#d28e05;--f5:#e24d8b;--f6:#0aac23;--plus:#e8604f;--moins:#338ced}}
-#lab-profil select,#lab-cherche{display:block;width:100%;min-height:44px;margin:4px 0 0;padding:0 10px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2);color:var(--text);font-size:16px;font-weight:400}
-#lab-profil #lab-piste{margin:0;font-weight:600}
-#lab-profil #lab-cherche{margin-top:8px}
-.ressources{display:flex;gap:6px;margin:8px 0 10px} /* sur une ligne, même à 360 points : « Carte graphique » en prend deux */
-.ressources button{flex:1 1 auto;min-width:min-content;min-height:44px;padding:0 4px;line-height:1.15;border:0;border-radius:12px;background:var(--surface-2);font-size:13px;font-weight:600;cursor:pointer}
-.ressources button.vide{color:var(--muted);font-weight:500}
-.ressources button[aria-pressed="true"]{background:var(--accent);color:var(--on-accent)}
-.lequel{margin:0;font-size:15px;font-weight:600}
-#lab-tete .note{margin-top:4px}
-#lab-vues{margin-top:10px;scroll-margin:12px}
-.trier{flex-wrap:nowrap;gap:8px;margin-top:8px}
-.trier label{flex:1 1 0;min-width:0}
-#lab-profil .trier select{margin-top:2px;padding:0 6px;text-overflow:ellipsis}
-#lab-plus{margin:0}
-#lab-plus summary span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#lab-plus[open]{padding-bottom:8px}
-#lab-classement>.ecarts{margin-top:10px}
-.voir-suite{display:block;min-height:44px;margin:4px 0 0;padding:0;border:0;background:none;color:var(--accent-ink);font-size:14px;font-weight:600;cursor:pointer} /* le rouge reste à ce qui efface */
-.absente{margin:14px 0 0;font-size:15px}
-.absente small{display:block;margin-top:2px;font-size:14px;line-height:1.4;color:var(--muted)}
-.postes{margin:0;padding:0;list-style:none}
-.postes li+li{border-top:1px solid var(--line)}
-.postes button{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:2px 8px;align-items:start;width:100%;padding:10px 0;border:0;background:none;text-align:left;cursor:pointer}
-.postes .po-n{font-size:13px;line-height:21px;color:var(--muted);font-variant-numeric:tabular-nums}
-.postes b,.postes strong{font-size:15px;font-weight:600}
-.postes b,.postes small{display:block;overflow-wrap:anywhere}
-.postes strong{font-variant-numeric:tabular-nums;white-space:nowrap}
-.postes small{font-size:13px;line-height:1.35;color:var(--muted)}
-.postes .po-part,.postes .dits{grid-column:2/-1}
-.postes .po-part{height:6px;margin:4px 0 2px;border-radius:3px;background:var(--surface-2);overflow:hidden}
-.postes .po-part i{display:block;height:100%;min-width:2px;border-radius:0 3px 3px 0;background:var(--f1)}
-.sans-nom{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 10px;margin:0;padding:10px 0 10px 30px;border-top:1px solid var(--line);font-size:14px;color:var(--muted)}
-.sans-nom b{color:var(--text)}
-.sans-nom small{grid-column:1/-1;font-size:13px}
-.fl-gestes{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
-.fl-gestes [aria-pressed="true"]{background:var(--surface-2)}
-.fl-detail{min-height:104px;padding:10px 12px;border-radius:12px;background:var(--surface-2);font-size:14px} /* sa place est gardée : le graphe ne saute pas sous le doigt */
-.fl-detail b{display:block;font-size:15px;font-weight:600;overflow-wrap:anywhere}
-.fl-detail small{display:block;margin-top:2px;font-size:13px;color:var(--muted);overflow-wrap:anywhere}
-.fl-detail dl{display:flex;flex-wrap:wrap;gap:6px 18px;margin:8px 0 0}
-.fl-detail dt{font-size:12px;color:var(--muted)}
-.fl-detail dd{margin:0;font-weight:600;font-variant-numeric:tabular-nums}
-.fl-detail i{font-style:normal;font-weight:400;color:var(--muted)}
-.fl-tetes{display:grid;gap:2px;margin-top:8px}
-.fl-tete{min-height:32px;padding:0 10px;overflow:hidden;border:0;border-radius:6px;background:var(--surface-2);color:var(--muted);font-size:13px;text-align:left;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}
-.fl-tete.ici{color:var(--text);font-weight:600;background:color-mix(in srgb,var(--accent) 34%,var(--surface))}
-.fl-scene{--h:36px;position:relative;height:calc(var(--n)*var(--h));margin-top:2px;overflow:hidden}
-.fl{--c:var(--grey);position:absolute;top:calc(var(--r)*var(--h));height:calc(var(--h) - 2px);padding:0 6px;overflow:hidden;border:0;border-left:3px solid var(--c);border-radius:4px;background:color-mix(in srgb,var(--c) 34%,var(--surface));background-clip:padding-box;box-shadow:inset -2px 0 0 var(--surface);color:var(--text);font-size:12px;line-height:calc(var(--h) - 2px);text-align:left;text-overflow:ellipsis;white-space:nowrap;cursor:pointer;touch-action:manipulation}
-.fl.f1,.fl-legende .f1{--c:var(--f1)}.fl.f2,.fl-legende .f2{--c:var(--f2)}.fl.f3,.fl-legende .f3{--c:var(--f3)}.fl.f4,.fl-legende .f4{--c:var(--f4)}.fl.f5,.fl-legende .f5{--c:var(--f5)}.fl.f6,.fl-legende .f6{--c:var(--f6)}
-.fl.grossi,.fl-legende .grossi{--c:var(--plus)}.fl.maigri,.fl-legende .maigri{--c:var(--moins)}
-.fl.grossi,.fl.maigri{background:color-mix(in srgb,var(--c) calc(12% + var(--e)*.4),var(--surface))} /* plus l'écart est grand, plus c'est plein */
-.fl.fin{padding:0;border:0;background:repeating-linear-gradient(135deg,var(--line) 0 3px,transparent 3px 6px);cursor:default}
-.fl.rien{border-left-style:dashed;background:none;color:var(--muted);cursor:default}
-.fl.muet{padding:0} /* des marges plus larges que lui le feraient déborder sur le suivant */
-.voir-suite:focus-visible,.fl:focus-visible,.fl-tete:focus-visible,.postes button:focus-visible,.ressources button:focus-visible{outline:2px solid var(--text);outline-offset:-2px}
-.fl-coupe:empty{display:none}
-.fl-legende{display:flex;flex-wrap:wrap;gap:4px 14px;margin:8px 0 0;font-size:13px;color:var(--muted)}
-.fl-legende span{--c:var(--grey);display:inline-flex;align-items:center;gap:6px;overflow-wrap:anywhere}
-.fl-legende span::before{content:"";flex:none;width:12px;height:12px;border-radius:3px;background:var(--c)}
 .importer{position:relative;display:flex;align-items:center;min-height:44px;margin-top:8px;color:var(--accent-ink);font-size:15px;font-weight:600;cursor:pointer}
 .importer input{position:absolute;inset:0;width:100%;opacity:0;cursor:pointer}
 .importer:focus-within{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px}
 .importer.occupe{opacity:.5;pointer-events:none}
-/* Se servir de l'app : la lancer, puis sa ligne de temps. Une seule grandeur par bande, donc une seule teinte */
-.servir{margin:14px 0 0;background:var(--surface-2);box-shadow:none}
-#lab-session .bloc:first-child{margin-top:4px}
-.bande{margin:16px 0 0;font-size:13px;color:var(--muted)}
-.bd-trace{position:relative;height:72px;margin-top:6px;border-bottom:1px solid var(--line)}
-.bd-trace.basse{height:36px}
-.bd-trace svg{display:block;width:100%;height:100%}
-.bd-trace rect{fill:var(--p1)}
-.bd-trace line{stroke:var(--muted);stroke-dasharray:4 4;vector-effect:non-scaling-stroke}
-.bd-trace polyline{fill:none;stroke:var(--p1);stroke-width:2;stroke-linejoin:round;vector-effect:non-scaling-stroke}
-.bd-haut{position:absolute;top:0;left:0;font-size:12px;font-variant-numeric:tabular-nums}
-.bd-trace i{position:absolute;bottom:-5px;height:4px;min-width:6px;border-radius:2px;background:var(--text)}
-#lab-temps{display:block;width:100%;height:44px;margin:0;accent-color:var(--p1)}
-.moment{margin:14px 0 0;background:var(--surface-2);box-shadow:none}
-.moment h4{margin:0;font-size:16px;overflow-wrap:anywhere}
-.moment dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px 14px;margin:10px 0 0}
-.moment dt{font-size:12px;color:var(--muted)}
-.moment dd{margin:0;font-size:15px;font-weight:600;font-variant-numeric:tabular-nums}
-.pourquoi{margin:12px 0 0;font-size:14px;line-height:1.4;overflow-wrap:anywhere}
-.moment .faits{margin:8px 0 0;padding:0;list-style:none;font-size:14px}
-.moment .faits li{display:flex;flex-wrap:wrap;gap:2px 8px;align-items:baseline;padding:4px 0;overflow-wrap:anywhere}
-.moment .faits b{margin-left:auto}
-.moment .faits small{color:var(--muted)}
-.moments{margin:0;padding:0;list-style:none}
-.moments li+li{border-top:1px solid var(--line)}
-.moments button{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:8px;align-items:baseline;width:100%;min-height:48px;padding:8px 0;border:0;background:none;text-align:left;cursor:pointer}
-.moments button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;border-radius:6px}
-.moments .h,.moments small{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
-.moments b,.moments small{display:block;overflow-wrap:anywhere}
-.moments b,.moments strong{font-size:15px;font-weight:600}
-.moments strong{white-space:nowrap;font-variant-numeric:tabular-nums}
-.consignes{margin:0;padding:0 0 0 22px;font-size:15px}
-.consignes li{padding:6px 0}
-.consignes li>span:first-child{margin-right:8px;overflow-wrap:anywhere}
+/* Enregistrer un profil, et ceux qui sont gardés */
+.enregistrer{margin:14px 0 0;background:var(--surface-2);box-shadow:none}
+.pas-a-pas{margin:8px 0 12px;padding:0 0 0 20px;font-size:14px;line-height:1.45}
+.pas-a-pas li{padding:3px 0}
+.btn.importer{justify-content:center;margin:0;color:var(--on-accent)}
+.profil{display:flex;align-items:center;gap:8px}
+.profil .qui{flex:1;min-width:0;min-height:44px;padding:10px 0;color:inherit;text-decoration:none;overflow-wrap:anywhere}
+.profil .qui:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px}
+.profil .retirer{display:inline-flex;align-items:center;width:auto;min-height:44px;margin:0}
+.profil .garder{color:var(--accent-ink)}
+.enregistrer .champs{margin:0 0 12px}
+#lab-rapide{margin-top:20px;border-top:1px solid var(--line)}
+#lab-rapide>summary{min-height:56px;padding:6px 0}
+#lab-rapide>summary b{display:block;color:var(--text);font-size:15px;font-weight:600}
+#lab-rapide>summary small{display:block;margin-top:2px;font-size:13px;line-height:1.4}

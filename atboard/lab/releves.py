@@ -21,6 +21,18 @@ def dossier():
     return ici
 
 
+def place():
+    """{sorte: [combien de fichiers, octets]} de ce que le Lab garde. Pour le savoir seulement : rien ne s'efface d'après ce compte."""
+    vus = {}
+    for ou, _, fichiers in os.walk(dossier()):
+        for nom in fichiers:
+            with contextlib.suppress(FileNotFoundError):
+                case = vus.setdefault(os.path.relpath(ou, dossier()).partition("/")[0], [0, 0])
+                case[1] += os.lstat(f"{ou}/{nom}").st_size
+                case[0] += 1
+    return vus
+
+
 def _chemin(ident):
     return f"{dossier()}/releves/{ident}.json"
 

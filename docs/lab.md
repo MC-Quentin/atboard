@@ -1,8 +1,13 @@
-# Le Lab : mesurer ce que consomme ton logiciel
+# Le Lab : ce que consomme ton logiciel
 
-Le Lab lance de courtes mesures sur le logiciel de ton projet, une page web ou un programme, et dit ce qu'il consomme :
-processeur, mémoire, disque, réseau, fluidité, chargement. Tu gardes un œil dessus, et un agent peut vérifier son travail avant
-et après. Il ne connaît ni ton métier, ni ton framework : ce qui est propre à ton projet s'y ajoute de l'extérieur
+Le Lab répond à deux questions :
+
+- **Où part le temps ?** Un profil entier, enregistré par Chrome et ouvert dans Firefox Profiler : chaque fonction, qui l'appelle, quand, sur quel fil.
+  C'est l'action principale de sa fenêtre, et elle a sa page : [profileur.md](profileur.md).
+- **Cette version est-elle plus lente que main ?** Une mesure courte et répétée, sur n'importe quel appareil, iPhone compris, ou sur un programme de la
+  machine : processeur, mémoire, disque, réseau, fluidité, chargement. C'est « Mesure rapide », repliée dans la même fenêtre, et le reste de cette page.
+
+Un agent se sert des deux, avant et après son travail. Il ne connaît ni ton métier, ni ton framework : ce qui est propre à ton projet s'y ajoute de l'extérieur
 ([modules.md](modules.md), « Le Lab »).
 
 Il est **facultatif et éteint par défaut**. Éteint, il ne montre rien, ne sert aucune adresse, et la page ne charge aucun de ses
@@ -41,51 +46,6 @@ commande = ["python3", "outil/tri.py", "--tout"]
 La page web du projet est une cible toute faite, `app`, dès qu'Atboard la sert (`[apercu] main`). Une page précise en est une
 autre : `genre = "page"`, `chemin = "/recherche"`.
 
-## Se servir de l'app
-
-Une mesure chronomètre quelques secondes ; une **session** suit un vrai usage. « Outils », « Lab », « Ouvrir l'app et enregistrer » : l'app s'ouvre, tu
-t'en sers aussi longtemps que tu veux (30 minutes au plus), et tu touches « Terminer » dans son bandeau, ou depuis le Lab. Il faut la même sonde que
-pour mesurer (plus bas).
-
-Un agent peut te demander des étapes précises. L'app les affiche une par une : « Fait » passe à la suivante, « Passer » la saute, et l'avancement se voit
-dans l'app, dans la page d'Atboard et dans son terminal.
-
-```bash
-atboard lab session --etape "Ouvre la carte" --etape "Zoome deux fois" --attendre 1800   # en tâche de fond ; sans --etape : un usage libre
-```
-
-**Ce qui s'enregistre** est une suite de moments : un geste et ce qui le suit, un changement d'écran, une étape, ou rien. De chacun, la session dit les
-images par seconde, l'image la plus longue et **ce qui l'a occupée**, la réponse au geste, la mémoire, les requêtes, les erreurs, et où est parti le temps.
-
-- **« Ce qui a fait attendre »**, en tête : les moments les plus coûteux, le pire d'abord. Le coût est le retard des images de plus de 25 ms, et ce qu'une
-  réponse prend au-delà de 200 ms. Un moment fluide n'y est jamais, même s'il est le moins fluide de tous.
-- **La ligne de temps** : glisse le doigt dessus, ou passe d'un moment à l'autre. « Où part le temps » ouvre son classement et son graphe en flammes ;
-  « Toute la session » les réunit.
-- **La cause** vient de ce que l'app nomme, sinon des piles (Chrome et Edge, avec l'en-tête), sinon de ce que Chrome dit des images longues
-  ([Long Animation Frames](https://developer.mozilla.org/en-US/docs/Web/API/Performance_API/Long_animation_frame_timing), 123). Sinon, elle est « absente ».
-  Sur iPhone, seul ce que l'app nomme donne une cause.
-- **Changer de page** ne l'arrête pas : la suivante reprend. **Quitter l'app** la met en pause, et la ligne de temps le montre. Après cinq minutes sans
-  nouvelles, elle est finie. Ce qui était enregistré est toujours gardé.
-- **Pas de verdict** : deux usages libres ne sont jamais les mêmes. Pour dire « mieux » ou « moins bien », les passages courts et répétés de « Mesurer ».
-
-Pour que les moments portent des noms qui te parlent, surtout dans un canvas où le navigateur ne voit qu'un doigt :
-[modules.md](modules.md), « Dire ce qu'on fait ».
-
-```text
-atboard lab session [cible] [--etape "…"]… [--etiquette T] [--attendre s] [--main]
-atboard lab session voir [session] [--tout]            ce qui a été fait, les moments coûteux et leurs causes, ce qui est absent
-atboard lab session voir [session] --moment N          ce moment, et où part son temps ; 0 : toute la session. Mêmes options de lecture que `profil`
-atboard lab session liste
-atboard lab session effacer <session>
-```
-
-**Ce qui n'est jamais enregistré** : ce qui s'affiche, ce qui se tape, quelle touche, combien de frappes, où est le doigt. D'un élément touché, seulement
-sa sorte (`button`), l'`id` que ton code lui donne s'il n'est fait que de mots, et `data-atboard-nom`. Un `id` qui a un chiffre ou une lettre seule est
-écarté : il désignerait une fiche, ou une touche. `data-atboard-muet` tait tout un morceau de page. Les adresses perdent leurs numéros et ce qui suit « ? ».
-
-**Dans l'état de l'installation**, `lab/sessions/` : `<session>.json`, la ligne de temps, juste à tout moment, et `<session>.arbres.jsonl`, une ligne par
-moment, l'arbre au format d'un profil ou `null`. Les 20 dernières sont gardées ; 1 500 moments et 12 Mo au plus chacune.
-
 ## Mesurer
 
 Une mesure est courte : une chauffe qui ne compte pas, puis quelques passages de 10 à 60 secondes. Le relevé garde chaque passage,
@@ -108,7 +68,7 @@ scripts :
 <script src="/__vue/lab/sonde.js" defer></script>
 ```
 
-Ensuite, dans la page d'Atboard, touche « Outils », « Lab », choisis l'app et un scénario, « Mesurer », puis « Ouvrir l'app ». L'app
+Ensuite, dans la page d'Atboard, touche « Outils », « Lab », « Mesure rapide », choisis l'app et un scénario, « Mesurer », puis « Ouvrir l'app ». L'app
 montre un petit bandeau ; « Commencer » lance la mesure, « Arrêter » (ou la touche Échap) la coupe à tout moment.
 
 - La sonde ne fait rien sans mesure demandée : une seule question au service quand la page s'ouvre ou redevient visible, aucun
@@ -187,8 +147,10 @@ atboard lab liste [--cible C]
 atboard lab voir <relevé>
 atboard lab reference <relevé>             celui auquel comparer les suivants (même cible, même scénario, même appareil)
 atboard lab arreter
-atboard lab profil <cible> …                où part le temps : voir plus bas
-atboard lab session …                       le propriétaire se sert de l'app pendant que le Lab enregistre : voir plus haut
+atboard lab profil <cible> …                ce que l'app nomme, ou un programme, fonction par fonction : voir plus bas
+atboard lab trace …                         les profils entiers de Chrome (profileur.md)
+atboard lab place                           ce que tout cela occupe sur la machine
+atboard lab session <voir | liste | effacer>  les sessions d'une version d'avant : voir plus bas
 ```
 
 `--json` sur chacune. Les codes de sortie :
@@ -252,28 +214,23 @@ Ces repères se lisent d'ordinaire sur trois quarts des visites réelles ; ici, 
 Un budget l'emporte sur un repère. Il s'écrit `"<mesure>"`, `"<cible>.<mesure>"` ou `"<cible>.<scénario>.<mesure>"` : le plus précis
 gagne. C'est un maximum, ou un minimum pour ce qui est mieux quand c'est haut (la cadence).
 
-## Où part le temps
+## Où part le temps, au terminal
 
-Un relevé dit **combien** ; un **profil** dit **où** : le classement des plus gros postes, puis leur graphe en flammes. « Outils », « Lab », une cible,
-un scénario, « Où part le temps ». Fini, le profil s'ouvre seul ; les 40 derniers sont gardés.
+Pour une page dans Chrome, la réponse est un profil entier : [profileur.md](profileur.md). `atboard lab profil` reste pour ce qu'il ne sait pas faire :
+**un programme de la machine**, **une comparaison d'une version à l'autre**, et **une page sur iPhone**, où seul paraît ce que l'app nomme. Il se demande et se
+lit au terminal ; la page ne le montre plus. Les 40 derniers sont gardés.
 
-- **« Classement » ou « Graphe »** : un choix en haut de la fenêtre. Le profil s'ouvre sur le classement ; toucher un poste le montre dans le graphe,
-  et « Classement » ramène où tu en étais. « Comparer, chercher » se déplie dessous, et dit, replié, ce qui est comparé ou cherché.
 - **Le classement** : dix postes, puis les autres. Par temps propre (ce qu'un poste prend lui-même), temps total (avec ce qu'il appelle), nombre
   d'appels ou coût par image ; regroupé par famille (ce que ton projet nomme), fichier, module (son dossier) ou bibliothèque ; avec une recherche.
-- **Le graphe** : la racine en haut, ce qu'elle appelle dessous, chaque bloc large comme son temps total. Un toucher agrandit un bloc et dit tout de
-  lui ; ceux d'où il vient restent au-dessus. Les flèches du clavier y vont aussi. Un bloc trop étroit pour trois lettres ne montre que sa
-  couleur ; ceux trop fins pour le doigt sont réunis en un bloc hachuré.
 - **« Non attribué »** est toujours montré : le temps écoulé que rien ne nomme. Le temps propre de tous les postes, le repos et le non attribué font
   cent pour cent, à la microseconde près.
 - **Une piste est un seul fil** : le fil principal, un worker, une carte graphique, une mémoire. Deux fils qui travaillent en même temps ne
   s'additionnent pas. Passé douze fils, les autres se réunissent en une piste, qui dit que sa somme n'est pas du temps écoulé.
 - **Ce que l'appareil ne donne pas est « absent »**, avec la raison, jamais zéro. **Ce que l'app déclare** (sa carte graphique, sa mémoire, ses pistes à
   elle) est montré comme déclaré, pas comme mesuré.
-- **Comparer** : choisis un autre profil dans « Comparer, chercher ». Le classement dit ce qui a grossi et maigri, le graphe le montre en couleur. Les
-  règles sont celles de « Comparer » : même cible, scénario, durée, appareil. Les valeurs sont en part du temps écoulé ; un écart compte s'il dépasse
-  le bruit des passages, un cinquième de pour cent du temps et un dixième de ce que le poste prenait (pour la mémoire : 1 Mio et un vingtième).
-  Pour des échantillons, il doit dépasser aussi deux fois la racine de leur nombre, le hasard du comptage.
+- **Comparer** dit ce qui a grossi et maigri. Les règles sont celles de « Comparer » : même cible, scénario, durée, appareil. Les valeurs sont en part du
+  temps écoulé ; un écart compte s'il dépasse le bruit des passages, un cinquième de pour cent du temps et un dixième de ce que le poste prenait (pour la
+  mémoire : 1 Mio et un vingtième). Pour des échantillons, il doit dépasser aussi deux fois la racine de leur nombre, le hasard du comptage.
 
 **Un profil ralentit ce qu'il regarde.** Il dit combien (`cout`), et ses chiffres ne servent pas de mesure de vitesse : pour cela, `mesurer`. Il ne
 se range donc pas avec les relevés, et une version de l'outil qui ne connaît pas les profils ne les voit pas.
@@ -324,7 +281,7 @@ Rien ne s'installe : le Lab se sert de ce qui est là.
 
 ### Un profil enregistré ailleurs
 
-« Importer un profil enregistré ailleurs », dans la fenêtre du Lab (24 Mo au plus), ou `atboard lab profil importer <fichier>`. Compressé (gzip) ou non :
+`atboard lab profil importer <fichier>`, compressé (gzip) ou non. Une trace de Chrome s'y résume ; pour la voir entière, `atboard lab trace importer`.
 
 | Fichier | D'où il vient |
 | --- | --- |
@@ -473,6 +430,11 @@ références. `v` est le numéro du format : un lecteur qui ne le connaît pas n
   `:id`.
 - `poids` : ce qui pèse le plus dans la cible, par nom de programme, jamais ses arguments.
 
+## Les sessions d'une version d'avant
+
+Le Lab n'enregistre plus de session : un profil entier dit mieux ce qui a fait attendre. Celles qui existent restent sur la machine, dans `lab/sessions/`, et rien ne
+les efface. `atboard lab session voir [session]` les relit, avec `--moment N` pour un moment précis ; `liste` les montre, `effacer` en retire une.
+
 ## Ce qui protège
 
 La page mesurée et le code mesuré ne sont pas de confiance. Un fichier importé non plus.
@@ -481,11 +443,9 @@ La page mesurée et le code mesuré ne sont pas de confiance. Un fichier import�
   Aucun texte de la page, aucune adresse avec ses paramètres, aucun compte, aucune position n'y entre. Le reste est écarté.
 - **Un profil, reçu ou importé, est refait de même** : des nombres entiers dans leurs bornes, et des noms nettoyés. Un nom perd ses adresses, ses
   paramètres, ses comptes et ses longs numéros ; un fichier perd son hôte et son dossier personnel. Ils se montrent comme du texte, jamais comme du HTML.
-- **Une session est refaite de même**, morceau par morceau : des sortes de gestes prises dans une liste, des nombres bornés, des noms nettoyés. Elle ne
-  commence seule que dans le navigateur d'où tu l'as ouverte, par un cookie qui ne vaut que pour elle ; ailleurs, l'app demande « Commencer ». Un appareil
-  « prêt à mesurer » n'en ouvre aucune. Tu l'arrêtes de l'app ou de la page, et tu l'effaces quand tu veux.
 - **Un import de la page se lit dans un programme à part**, à la mémoire et au temps bornés : 24 Mo reçus, 64 Mo décompressés, 90 secondes. Rien de ce
   qu'il contient ne s'exécute, et le fichier d'origine n'est pas gardé.
+- **Une trace entière n'est pas refaite** : elle est gardée telle quelle, et lue par l'afficheur seul, enfermé dans sa politique de contenu ([profileur.md](profileur.md)).
 - **La page ne lance jamais une commande** : elle nomme une cible déclarée dans les réglages ou par un module du projet, et rien
   d'autre.
 - **Une mesure, un jeton** : tiré au hasard, donné à l'appareil qui commence, valable le temps de la mesure et pour un seul relevé.

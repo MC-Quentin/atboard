@@ -496,8 +496,12 @@ Ce que le projet ajoute à l'outil : voir [modules.md](modules.md). Ce code tour
 ## `[jumelage]`
 
 Facultatif : relier tes ordinateurs à la page ([jumelage.md](jumelage.md)). Les machines jumelées servent à tous les projets d'une page ; seul
-compte le réglage du projet qui a l'adresse.
+compte, pour `actif`, le réglage du projet qui a l'adresse.
 
+- `adresses` (défaut `[]`) : ce qu'un agent peut ouvrir dans le navigateur d'une machine jumelée ([navigateur.md](navigateur.md)), en plus de l'app
+  qu'Atboard sert. Une origine par ligne, `https://` et un nom, avec un port s'il le faut ; dix au plus, l'app comprise. Mets-y ce que l'app charge
+  d'ailleurs (un CDN, une API), sinon elle s'affichera sans. L'adresse de la page d'Atboard est toujours refusée. Chaque machine garde la
+  liste acceptée chez elle : après un changement, recolle-lui la ligne `compagnon.py navigateur …`.
 - `actif` (défaut `false`) : éteint, aucune adresse n'en est servie et aucune machine ne joint la page. L'éteindre ne retire pas les machines : elles
   reviennent quand tu le rallumes, sauf celles dont la durée est passée.
 
