@@ -7,6 +7,7 @@ import { ICON } from './icones.js';
 import { minutesDites } from './lieux.js';
 import { etatDe } from './livraison.js';
 import { APP, BRANCHE } from './reglages.js';
+import { testerHtml } from './tester.js';
 import { dayMonth, plural } from './textes.js';
 
 function brancheHtml() {
@@ -53,5 +54,6 @@ export function renderAccueil() {
   if (renderAccueil.lien !== lien) $('#branche').innerHTML = renderAccueil.lien = lien;
   let h = productionHtml();
   if (proprio() && minutesDites()) h += `<button class="minutes" data-tests="ouvrir">${minutesDites()} · Remise à zéro le ${dayMonth(D.tests.minutes.remise)}${ICON.suite}</button>`;
+  h += testerHtml();
   if (renderAccueil.html !== h) $('#accueil').innerHTML = renderAccueil.html = h;
 }

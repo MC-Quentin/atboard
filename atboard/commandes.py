@@ -117,6 +117,11 @@
                                   plus lourdes, qui les appelle, sur quel fil et quand ; trace comparer : l'écart entre deux (docs/profileur.md). Le reste mesure vite ce que consomme une
                                   page ou un programme, et compare deux relevés (docs/lab.md). suite --comparer : (agents) la branche principale puis la version de
                                   la tâche, sur l'appareil du propriétaire, une fois le travail fini
+  atboard tester [--main] [--page /x] [--comparer] <geste> + <geste>… | voir | detail [sujet] | etat | arreter
+                                  (agents) se sert de l'app dans un onglet que le propriétaire ouvre en touchant « Tester », ou sur une
+                                  machine jumelée : y toucher, glisser, pincer, saisir, la voir, et rend d'un coup la fluidité de chaque
+                                  geste, ce qui a fait attendre, le plus lourd, le réseau, la mémoire et les erreurs ; --comparer : la
+                                  branche principale, puis ta version ; attend l'accord, à lancer en tâche de fond (docs/tester.md)
   atboard navigateur <ouvrir | agir | voir | profiler | fermer> [--json]
                                   (agents) l'app dans un vrai navigateur, avec sa carte graphique, sur une machine que le propriétaire a
                                   jumelée : l'ouvrir, y toucher, glisser, pincer, défiler, saisir, la voir, et enregistrer un profil
@@ -190,6 +195,7 @@ COMMANDES = {
     "livraison": "versions.livrer:cmd_livraison",
     "lab": "lab.commande:cmd_lab",
     "navigateur": "navigateur.commande:cmd_navigateur",
+    "tester": "tester.commande:cmd_tester",
     "acces": "versions.mot_de_passe:cmd_acces",
     "projet": "outil.projets:cmd_projet",
     "mettre-a-jour": "outil.miseajour:cmd_mettre_a_jour",

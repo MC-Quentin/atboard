@@ -67,6 +67,8 @@ en a été retiré, et ce que chacun fait à sa façon se règle. Ce dépôt a p
   Et de courtes mesures, sur ton téléphone aussi, qui disent si une version est plus lente que l'autre ([docs/lab.md](docs/lab.md)).
 - **Tes machines**, facultatif : jumelle ton Mac ou ton PC ([docs/jumelage.md](docs/jumelage.md)). Si tu l'accordes, un agent y ouvre ton app dans un vrai navigateur, avec sa
   carte graphique, s'en sert et enregistre ce que cela coûte ([docs/navigateur.md](docs/navigateur.md)).
+- **« Tester »**, avec le Lab : d'un toucher, sans rien installer, un agent se sert de sa version dans un onglet de ton navigateur et mesure tout d'un coup
+  ([docs/tester.md](docs/tester.md)).
 - **Discord**, facultatif : ton téléphone sonne quand une PR ou un agent t'attend, ou qu'une livraison échoue ; le reste tient dans deux points par jour.
 
 Le détail de chaque geste : [MODE_EMPLOI.md](MODE_EMPLOI.md).
@@ -328,6 +330,7 @@ qui fait foi est dans `tests/test_architecture.py`.
 | `atboard/lab/` | le Lab, facultatif : mesurer ce que consomme le logiciel du projet, comparer deux versions |
 | `atboard/jumelage/` | les machines jumelées, facultatif : le code, le jeton, leur état, le programme qui y tourne et le navigateur qu'il pilote |
 | `atboard/navigateur/` | la commande des agents pour s'en servir, et la mesure de leurs gestes |
+| `atboard/tester/` | « Tester » : l'accord du propriétaire, et l'onglet de son navigateur où un agent se sert de l'app |
 | `atboard/memoire/` | la mémoire du projet : ses notes Markdown, lues dans git, et changées par un commit que le propriétaire confirme |
 | `atboard/impact/` | ce que touche une PR, et l'explorateur : fichiers, composants, dépendances et tests, lus dans git, en lecture seule |
 | `atboard/jetons/` | ce que consomment les comptes : le prix des modèles, la lecture des journaux, le relevé |

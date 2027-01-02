@@ -283,11 +283,17 @@ def _lab():
     """Le Lab, s'il est allumé : la commande, et quand s'en servir. Rien de plus : le reste, la commande le dit elle-même."""
     if not ajustes.valeur("lab.actif"):
         return ""
-    quand = "Si ton changement peut peser sur la vitesse ou la consommation, mesure-le une fois le travail fini, jamais après chaque retouche : "
     if reglages.APP_MAIN and "apercu" in modules.capacites():
-        return quand + (f"commité et poussé, lance {commande()} lab suite --comparer --attendre 1800 en tâche de fond, dis au propriétaire ce qu'elle te demande de lui dire, "
-                        f"et lis son verdict entre {reglages.BRANCHE} et ta version. Où part le temps, fonction par fonction, dans le dernier profil de Chrome : {commande()} lab trace fonctions ; l'écart entre deux : {commande()} lab trace comparer <avant> <apres>. ")  # fmt: skip
+        return _tester() + (f"Où part le temps, fonction par fonction, dans le dernier profil de Chrome : {commande()} lab trace fonctions ; l'écart entre deux : {commande()} lab trace comparer <avant> <apres>. ")  # fmt: skip
+    quand = "Si ton changement peut peser sur la vitesse ou la consommation, mesure-le une fois le travail fini, jamais après chaque retouche : "
     return quand + f"{commande()} lab cibles dit ce qui se mesure, {commande()} lab mesurer <cible> le mesure, avant et après. "
+
+
+def _tester():
+    """« Tester » (docs/tester.md), en trois phrases : à quoi il sert, comment l'attendre, et quand s'en passer."""
+    return (f"Pour te servir de ta version dans le navigateur du propriétaire, la voir et tout mesurer d'un coup, une fois le travail fini, jamais après chaque retouche : commité et poussé, "
+            f"lance {commande()} tester <gestes> en tâche de fond (`tester -h`), et dis-lui de toucher « Tester ». Si ton changement peut peser sur la vitesse, ajoute --comparer : mêmes gestes, "
+            f"et l'écart entre {reglages.BRANCHE} et ta version. S'il ne touche pas, finis sans. ")  # fmt: skip
 
 
 def _navigateur():

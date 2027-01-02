@@ -15,7 +15,7 @@ from atboard.jetons import releve
 from atboard.outil import fixee, miseajour, nouveaute, projets
 from atboard.socle import ajustes, commun, comptes, connecteurs, reglages, systeme
 from atboard.taches import rc
-from atboard.versions import connexions, echanges, gardees, jumelage, lab, lancer, maj_par_pr, navigateur, quotas
+from atboard.versions import connexions, echanges, gardees, jumelage, lab, lancer, maj_par_pr, navigateur, quotas, tester
 
 COMPTES_MAX = 24
 
@@ -157,6 +157,7 @@ def ajuster(data):
     lab.brancher()
     jumelage.brancher()
     navigateur.brancher()
+    tester.brancher()
     gardees.expire_payload()
     return ajustables()
 
