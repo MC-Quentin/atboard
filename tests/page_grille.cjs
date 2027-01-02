@@ -18,7 +18,7 @@ finir(async () => {
   const { document } = window, tous = (s) => [...document.querySelectorAll(s)], caseDe = (id) => $(`[data-widget="${id}"]`), montrees = () => tous('[data-widget]').filter((w) => !w.hidden && $(`[data-widget="${w.dataset.widget}"] .corps`).firstChild);
   // Chaque case montrée : son widget, sa taille, sa première colonne et sa largeur ; « boîte » si elle défile chez elle.
   const vue = () => montrees().map((w) => [w.dataset.widget, w.dataset.taille, +w.style.getPropertyValue('--col'), +w.style.getPropertyValue('--large'), ...(w.classList.contains('boite') ? ['boîte'] : [])]);
-  const aller = (nom) => clic(`#barre [data-aller="${nom}"]`), parVue = async () => { const out = {}; for (const nom of ['accueil', 'travaux', 'projet', 'versions', 'plus']) { await aller(nom); out[nom] = vue(); } return out; };
+  const aller = (nom) => clic(`#barre [data-aller="${nom}"]`), parVue = async () => { const out = {}; for (const nom of ['travaux', 'projet', 'versions', 'plus']) { await aller(nom); out[nom] = vue(); } return out; };
   const retenu = () => JSON.parse(window.localStorage.getItem(CLE)), recaler = () => window.dispatchEvent(new window.Event('resize'));
   const mesurer = (id, px) => Object.defineProperty($(`[data-widget="${id}"] .corps`), 'offsetHeight', { value: px, configurable: true }), lignes = (id) => +caseDe(id).style.getPropertyValue('--lignes');
   const deroule = () => { const d = $('#deroule'), v = (n) => +d.style.getPropertyValue(n); return [d.previousElementSibling.dataset.widget, v('--col'), v('--large')]; };

@@ -1,7 +1,7 @@
-// Se déplacer dans la page : ses cinq vues, le chemin de fenêtre en fenêtre, « Retour » et les adresses (page_faux.cjs, dont l'historique
+// Se déplacer dans la page : ses quatre vues, le chemin de fenêtre en fenêtre, « Retour » et les adresses (page_faux.cjs, dont l'historique
 // est celui d'un onglet). Lancé par test_page_vues.py : parcours, puis une adresse.
 const path = require('path'), { finir, ouvrir, rendre, souffle } = require('./page_faux.cjs'), projet = require('./page_donnees.cjs');
-const page = path.resolve(process.argv[2]), parcours = process.argv[3], fragment = process.argv[4] || '', { A, B } = projet, RACINE = 'https://dev.example.org/';
+const page = path.resolve(process.argv[2]), parcours = process.argv[3], fragment = process.argv[4] || (['chemin', 'partie', 'archivee'].includes(parcours) ? '#travaux' : ''), { A, B } = projet, RACINE = 'https://dev.example.org/';
 const demandes = projet.demandes(), donnees = parcours === 'attendent' ? demandes.donnees : projet.donnees();
 Object.assign(donnees, projet.ajouts(), { finies: { nombre: 1, pr: {}, commits: {} }, livraison: { attente: 2, prs: 2, titres: ['Tri', 'Export'], production: ['site 1.4.1'] } });
 if (parcours === 'lecteur') donnees.moi = { proprietaire: false };
@@ -54,13 +54,13 @@ finir(async () => {
 
   if (parcours === 'vues') {
     const vu = { depart: ou(), aller: [], titres: [], revient: [] };
-    for (const [i, nom] of ['travaux', 'projet', 'versions', 'plus'].entries()) {
+    for (const [i, nom] of ['projet', 'versions', 'plus', 'travaux'].entries()) {
       window.scrollTo(0, 100 * (i + 1)); // où l'on en était dans celle qu'on quitte
       await aller(nom);
       vu.aller.push([ou(), cases()]);
       vu.titres.push(document.title);
     }
-    await aller('plus'); // déjà là : aucune étape de plus
+    await aller('travaux'); // déjà là : aucune étape de plus
     vu.etapes = history.length;
     for (let i = 0; i < 4; i++) vu.revient.push(await reculer());
     vu.avance = await reculer(1);
@@ -97,10 +97,8 @@ finir(async () => {
     await calme();
     return { revenu: await reculer() };
   }
-  if (parcours === 'etapes') { // la même tâche, dans l'accueil puis sur sa carte
-    const lignes = (cle) => tous(`[data-reponse="${cle}"] .rep`).map((x) => [dit(x.querySelector('b')), dit(x.querySelector('small')), dit(x.querySelector('.mot'))]);
-    const vu = { decision: lignes('decision'), encours: lignes('encours'), essai: lignes('essai'), onglet: onglets()[0][0] };
-    await aller('travaux');
+  if (parcours === 'etapes') {
+    const vu = { onglet: onglets()[0][0], lignes: tous('.ligne-tache').map((x) => [dit(x.querySelector('.title')), dit(x.querySelector('.etat-travail')), dit(x.querySelector('.extrait-demande'))]) };
     vu.titre = dit($('#encours h2'));
     vu.cartes = Object.fromEntries(tous('#encours .card[data-branch]').map((c) => [c.dataset.branch, [...c.querySelectorAll('.parcours > div')].map(dit)]));
     vu.devant = tous('#encours .card.attend').map((c) => c.dataset.branch);

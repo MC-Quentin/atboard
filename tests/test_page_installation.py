@@ -44,6 +44,8 @@ class Installation(unittest.TestCase):
         self.assertEqual((ici["choix"], [u for u in ici["demandes"] if "projet=" in u]), (0, []))  # celui qui a la page ne se nomme pas
         la_bas = self.voir({"projet": "Autre", "prefixe": "autre", "chez": True}, "demandes")
         self.assertEqual((la_bas["marque"][1], la_bas["choix"]), ("DEV.Autre", 0))
+        for vu in (ici, la_bas):
+            self.assertEqual(vu["liens"], [["Voir main", "https://dev.example.org:8443/__vue/main"]])
         self.assertGreater(len(la_bas["demandes"]), 3)
         self.assertEqual([u for u in la_bas["demandes"] if "projet=autre" not in u], [])  # données, relevé, conversation, commandes : toutes
 
@@ -71,7 +73,7 @@ class Installation(unittest.TestCase):
         self.assertEqual((seul["relire"], [c["compte"] for c in seul["cartes"].values()]), ([["solo", "Solo"]], ["Sol", "Sol"]))
 
     def test_sans_app_rien_ne_propose_de_l_ouvrir(self):
-        self.assertEqual(self.voir()["main"], [["Ouvrir", "https://dev.example.org:8443/__vue/main"]])
+        self.assertEqual(self.voir()["main"], [["Voir main", "https://dev.example.org:8443/__vue/main"]])
         for reglage in ({"app": ""}, {"app": "", "modules": {"apercu": True}}):  # un aperçu sans app où le montrer n'en est pas un
             sans = self.voir(reglage)
             self.assertEqual(sans["main"], [])

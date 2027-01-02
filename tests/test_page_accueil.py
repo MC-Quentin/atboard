@@ -1,4 +1,4 @@
-"""L'accueil de la page (page/js/accueil.js) : ta décision, en cours, à essayer, prêt à livrer, en production ; et les tâches finies hors de
+"""L'accueil de la page (page/js/accueil.js) : recherche, décisions et production ; et les tâches finies hors de
 « En cours ». La vraie page, dans Node seul (tests/page_accueil.cjs).
 
     python3 -m unittest tests.test_page_accueil
@@ -18,66 +18,76 @@ class Accueil(unittest.TestCase):
     def jouer(self, parcours):
         vu = node("page_accueil.cjs", PAGE, parcours)
         self.assertFalse(vu["injecte"])  # ce qu'écrit un agent se lit, et ne devient jamais du code de la page
-        return vu, vu["reponses"]
+        return vu
 
-    def test_cinq_reponses_avant_tout_le_reste_et_chaque_ligne_mene_au_geste(self):
-        vu, dit = self.jouer("tout")
-        self.assertEqual((vu["premier"], list(dit)), ("accueil", ["decision", "encours", "essai", "livrer", "production"]))
-        self.assertEqual({k: x["titre"] for k, x in dit.items()}, {"decision": "Ta décision 3", "encours": "En cours 1", "essai": "À essayer 2", "livrer": "Prêt à livrer 1", "production": "En production"})
-        self.assertCountEqual(dit["decision"]["lignes"], [["Question", "Attend ta réponse · <b>Rouge</b> ou bleu", "Répondre"], [TRI, "#43 · Réserves : pas relue, pas essayée", "Fusionner"], ["Poser", "3 commits, sans PR", "Poser"]])
-        self.assertEqual(dit["encours"]["lignes"][0][0], EXPORT)
-        # Un brouillon à essayer : l'essai est ce qu'on propose, il ne se redit pas en réserve.
-        self.assertEqual(dit["essai"]["lignes"], [["Essai", "#45 · Réserves : pas relue", "Essayer"], [TRI, "#43 · Changements visibles, aperçu pas encore ouvert", "Voir"]])
-        self.assertEqual((dit["livrer"]["lignes"], dit["production"]["lignes"][0][0]), ([["2 changements sur main", "Tri · Autre", "Livrer"]], "site 1.4.2"))
+    def test_une_ligne_par_tache_et_chaque_geste_ouvre_sa_fiche(self):
+        vu = self.jouer("tout")
+        self.assertEqual((vu["premier"], vu["branche"]), ("accueil", "Voir main"))
+        self.assertEqual(vu["lignes"], [TRI, "Essai", "Question", "Poser", EXPORT])
+        self.assertEqual(vu["etats"], ["À fusionner", "À essayer", "Question", "À poser", "Travaille"])
+        self.assertEqual(vu["question"], "<b>Rouge</b> ou bleu")
+        self.assertEqual(vu["reserves"], ["Réserves pas relue · pas essayée", "Réserves pas relue"])
+        self.assertEqual(vu["essai"][:2], ["Voir", "Valider"])
+        self.assertIn("site 1.4.2 depuis le", vu["production"])
+        self.assertIn("2 changements de main à livrer", vu["production"])
         self.assertEqual(vu["mene"], {"question": "Question", "fusionner": "Fusionner #43 dans main", "poser": "Poser sur main", "essai": "Valider #45", "encours": EXPORT, "livrer": "Livraison"})
 
-    def test_une_tache_finie_n_est_plus_en_cours(self):
-        vu, dit = self.jouer("tout")
+    def test_recherche_et_decisions_se_combinent_et_survivent_a_la_relecture(self):
+        vu = self.jouer("tout")
+        self.assertEqual((vu["appel"], vu["filtre"]), ("4", [TRI, "Essai", "Question", "Poser"]))
+        self.assertEqual(vu["cherche"], [["Essai"], [TRI], [], "Aucune tâche ne correspond."])
+        self.assertEqual((vu["retrouve"], vu["relu"]), ([EXPORT], [[EXPORT], True]))
+
+    def test_une_tache_finie_quitte_aussi_les_raccourcis(self):
+        vu = self.jouer("tout")
         self.assertEqual((vu["finies"], vu["titres"][-1]), (["Finie"], "Finies 1"))
-        self.assertNotIn("Finie", str(dit))
+        self.assertCountEqual(vu["raccourcis"], vu["lignes"])
 
     def test_une_livraison_faite_n_est_plus_en_cours_et_ses_notes_se_posent_d_un_geste(self):
-        vu, dit = self.jouer("livrees")
+        vu = self.jouer("livrees")
         self.assertEqual(vu["finies"], ["Faite", "Retenue", "Notes"])  # échouée, elle se regarde encore
         self.assertEqual([[x[0].split(" · ")[0], x[1]] for x in vu["dites"]], [["Livraison réussie", "Terminer"], ["Livrée, 1 fichier modifié, pas commité", "Voir"], ["Livrée, notes à poser", "Poser"]])
-        self.assertEqual([x for x in dit["decision"]["lignes"] if "Livrée" in x[1]], [["Retenue", "Livrée, 1 fichier modifié, pas commité", "Voir"], ["Notes", "Livrée, notes à poser", "Poser"]])
-        self.assertEqual((vu["mene"][0], "Notes" in str(dit["encours"])), ("Poser sur main", False))
+        self.assertEqual((vu["mene"], vu["appel"]), ("Poser sur main", "3"))
+        self.assertNotIn("Notes", vu["lignes"])
 
     def test_ce_qui_est_dans_main_est_fini_et_dit_ce_qui_le_retient(self):
-        vu, dit = self.jouer("rangees")
-        self.assertEqual((vu["finies"], [x[0] for x in dit["encours"]["lignes"]]), (["Seule", "Gardee"], [EXPORT]))
+        vu = self.jouer("rangees")
+        self.assertEqual((vu["finies"], vu["lignes"]), (["Seule", "Gardee"], [TRI, EXPORT]))
         self.assertEqual(vu["dites"], [["PR #7 fusionnée · se range seule", "Terminer"], ["tout est déjà sur main · gardée : 1 fichier modifié, pas commité · demande-lui d'y renoncer, ou d'ouvrir une PR", "Voir"]])
         self.assertEqual((vu["fiche"][0], "Son travail est sur main (PR #7 fusionnée)" in vu["fiche"][1]), ("Terminer cette tâche", True))
 
-    def test_rien_a_dire_se_dit(self):
-        _, dit = self.jouer("rien")
-        self.assertEqual({k: x["vide"] for k, x in dit.items()},
-                         {"decision": "Rien ne t'attend.", "encours": "Aucune tâche en route.", "livrer": "Aucune version ni livraison connue.", "production": "Le projet ne dit pas ce qui tourne."})  # fmt: skip
+    def test_rien_a_dire_et_liste_longue(self):
+        vu = self.jouer("rien")
+        self.assertEqual((vu["lignes"], vu["creation"]), ([], True))
+        self.assertIn("Non renseignée", vu["production"])
+        vu = self.jouer("beaucoup")
+        self.assertEqual((vu["titres"], len(vu["lignes"])), (["En cours 5"], 5))
 
-    def test_ce_qui_deborde_se_deroule(self):
-        _, dit = self.jouer("beaucoup")
-        self.assertEqual((dit["encours"]["titre"], len(dit["encours"]["lignes"]), dit["encours"]["plus"]), ("En cours 5", 5, "et 2 de plus"))
+    def test_l_accord_de_livraison_ne_compte_qu_une_fois(self):
+        vu = self.jouer("accord")
+        for mot in ("api", "deux dires", "en attente de ton accord", "pas essayée"):
+            self.assertIn(mot, vu["production"])
+        # Une PR à fusionner et une livraison, que sa conversation demande l'accord ou non.
+        self.assertEqual((vu["appel"], self.jouer("demande")["appel"]), ("2", "2"))
 
-    def test_l_accord_d_une_livraison_avec_ce_que_personne_n_a_verifie(self):
-        _, dit = self.jouer("accord")
-        self.assertEqual(dit["decision"]["lignes"][0], ["Livraison prête", "Attend ton accord · Réserves : pas essayée", "Lire"])
-        self.assertEqual(dit["production"]["lignes"], [["api", "Contenu inconnu : deux dires", None]])
-        _, dit = self.jouer("demande")  # une tâche la mène, et le demande dans sa conversation : une seule ligne
-        self.assertEqual([x for x in dit["decision"]["lignes"] if "accord" in x[1]], [["Maj", "Livraison prête, attend ton accord · Je bascule le site · Réserves : pas essayée", "Répondre"]])
+    def test_publication_et_production_sont_distinctes(self):
+        route = self.jouer("route")["production"]
+        self.assertIn("Échouée", route)
+        self.assertIn("Écart inconnu", route)
+        publie = self.jouer("publie")["production"]
+        self.assertNotIn("Production", publie)
+        for mot in ("Version publiée", "0.1.0", "Tests en échec", "3 changements à publier"):
+            self.assertIn(mot, publie)
 
-    def test_une_livraison_en_route_ou_un_projet_qui_publie_des_versions(self):
-        _, dit = self.jouer("route")
-        self.assertEqual([x[0] for x in dit["livrer"]["lignes"]], ["Livraison : échouée", "Contenu de la production inconnu"])
-        _, dit = self.jouer("publie")
-        self.assertEqual((dit["livrer"]["lignes"], dit["production"]["lignes"]), ([["3 changements depuis la 0.1.0", "Les tests de main échouent", "Publier"]], [["0.1.0", "Dernière version publiée", None]]))
-
-    def test_un_lecteur_n_a_rien_a_decider(self):
-        vu, dit = self.jouer("lecteur")
-        self.assertEqual((dit, vu["premier"] == "accueil"), ({}, False))
+    def test_sans_app_les_fichiers_ou_l_historique_selon_le_compte(self):
+        self.assertEqual(self.jouer("sans")["branche"], "Fichiers de stable")
+        vu = self.jouer("lecteur")
+        self.assertEqual((vu["branche"], vu["premier"]), ("Historique de stable", "encours"))
+        self.assertEqual((vu["production"], vu["raccourcis"], vu["appel"], vu["creation"]), ("", [], "", False))
 
     def test_une_correction_declaree_ne_passe_jamais_pour_verifiee(self):
         """L'étape disait « Corrigée », en vert, sur la seule parole de l'agent."""
-        vu, _ = self.jouer("dites")
+        vu = self.jouer("dites")
         self.assertIn("RelectureÀ revérifier", vu["etapes"])
         self.assertEqual((vu["bilan"], vu["reserves"]), (["1 dit corrigé"], "Réserves 1 correction seulement déclarée · pas essayée"))
         self.assertEqual(vu["fiche"], ["CIréussie sur cette versionRéussi", "Correctionsl'agent dit avoir corrigé 1 remarqueDéclaré", "Ton essaiaucun essai notéPas fait"])

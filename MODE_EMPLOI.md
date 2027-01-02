@@ -15,21 +15,21 @@ La règle qui tient tout : **une tâche = une conversation = un worktree = une b
 [l'agent va jusqu'où le travail le demande](#jusquoù-va-une-tâche).
 
 Avec l'accès par mot de passe, la page demande celui que tu as choisi par `atboard acces`. Une session dure trente
-jours sur cet appareil (`[acces] jours`) ; « Se déconnecter » est au bas de « Plus ».
+jours sur cet appareil (`[acces] jours`) ; « Se déconnecter » est au bas de « Outils ».
 
 ## Se déplacer dans la page
 
-Cinq vues, dans une barre en bas de l'écran sur un téléphone ou une tablette, en haut sur un ordinateur. Chaque chose est dans une seule :
+La page s'ouvre sur « Travaux ». La navigation reste en bas sur téléphone et tablette. Sur ordinateur, elle est à gauche,
+avec les dix conversations les plus récentes des tâches actives et des discussions ouvertes.
 
 | Vue | Ce qui y est |
 | --- | --- |
-| « Accueil » | ce qui t'attend, et l'aperçu ouvert |
-| « Travaux » | les tâches, les chantiers, les discussions |
+| « Travaux » | les tâches, les chantiers, les discussions, les aperçus et la production |
 | « Projet » | l'explorateur et la mémoire |
 | « Versions » | la branche principale, l'historique, les PR, les livraisons |
-| « Plus » | les comptes et la machine, les réglages, la consommation, le Lab, et « Se déconnecter » |
+| « Outils » | les comptes et la machine, les réglages, la consommation, le Lab, et « Se déconnecter » |
 
-- Un nombre sur « Accueil » compte les décisions qui t'attendent ; un point sur « Plus » annonce une machine saturée ou une nouvelle version
+- Un nombre sur « Travaux » compte les décisions qui t'attendent ; un point sur « Outils » annonce une machine saturée ou une nouvelle version
   d'Atboard.
 - **« Retour »**, celui du navigateur ou de ton téléphone, ramène d'où tu viens, à la même hauteur. Une fenêtre ouverte depuis une autre a aussi
   son bouton « Retour » ; la croix, elle, ferme tout.
@@ -38,7 +38,7 @@ Cinq vues, dans une barre en bas de l'écran sur un téléphone ou une tablette,
 
 ## Connecter ses comptes
 
-« Plus », « Réglages » (au propriétaire seul) s'ouvre sur « Comptes » : les tiens, rangés par
+« Outils », « Réglages » (au propriétaire seul) s'ouvre sur « Comptes » : les tiens, rangés par
 connecteur (Claude, ChatGPT, Mistral, Gemini, et ceux que tes réglages déclarent), et GitHub. « Ajouter un compte » en relie un de plus, autant que tu en as par
 connecteur. Un compte a un nom et un **sigle** de trois lettres ou chiffres au plus (« Compte perso 1 », « Cp1 ») : c'est le sigle que
 montrent les carrés, les cartes et les fiches. Le crayon les change, ou retire un compte que la page a ajouté ; son dossier
@@ -63,7 +63,7 @@ réglages de sécurité de ton compte ChatGPT.
 
 ## Lancer une tâche
 
-**Depuis la page.** Le bouton « Tâche », en haut (« + » sur un téléphone), ouvre une fiche :
+**Depuis la page.** Le bouton « Nouvelle tâche », en haut (« + » sur un téléphone), ouvre une fiche :
 
 - le titre est facultatif. Sans lui, la tâche reçoit [son nom](#le-nom-dune-tâche) : d'un petit modèle (Haiku) qui lit la consigne, en
   deux ou trois secondes et pour une fraction de centime, si le compte choisi est chez Claude ; sinon, de la consigne elle-même ;
@@ -90,7 +90,7 @@ répète.
 
 ### Préparer une tâche depuis un lien
 
-`https://dev.example.org/#tache=<texte encodé>` ouvre « + Tâche » avec ce texte : de quoi faire un favori, un raccourci de téléphone ou un
+`https://dev.example.org/#tache=<texte encodé>` ouvre « Nouvelle tâche » avec ce texte : de quoi faire un favori, un raccourci de téléphone ou un
 bouton dans l'app de ton projet. En JavaScript : `'#tache=' + encodeURIComponent(texte)`.
 
 - Rien ne part sans toi : tu relis, puis tu envoies. Le texte vient peut-être de quelqu'un d'autre.
@@ -102,7 +102,7 @@ bouton dans l'app de ton projet. En JavaScript : `'#tache=' + encodeURIComponent
 
 ### Le nom d'une tâche
 
-Il se donne une fois, au lancement, et reste le même jusqu'au bout : sur sa carte, dans la fiche, dans `atboard taches`, et dans le
+Il se donne une fois, au lancement, et reste le même jusqu'au bout : sur sa ligne, dans la fiche, dans `atboard taches`, et dans le
 nom de sa branche, de son worktree et de sa session. L'ouverture d'une PR n'y change rien, et l'agent apprend ce nom pour le
 donner aussi à sa PR, si elle en a une.
 
@@ -133,7 +133,7 @@ mots : `[taches] consignes`.
 | un changement plus gros, ou risqué | une PR, avec sa CI et son aperçu | « Fusionner » |
 | la suite d'une PR déjà ouverte | il rejoint cette PR et y pousse ses commits | « Fusionner », une fois pour tous |
 
-Chaque carte dit lequel de ces parcours suit la tâche, l'étape où elle en est, la suivante, et ce qui est attendu de toi.
+Le suivi déplié dit lequel de ces parcours suit la tâche, l'étape où elle en est, la suivante, et ce qui est attendu de toi.
 
 **« Poser sur main »** est ton geste, comme la fusion. L'outil fait de la branche **un** commit sur la version actuelle de `main` et le
 pousse, sans toucher à ton dossier ; la branche de GitHub part avec. Un seul commit garde son message et son auteur ; plusieurs
@@ -149,7 +149,7 @@ modification ou un commit à elle. Sans ce geste, une question à laquelle il a 
 se règle dans « Réglages », « Projets ». Rien ne se perd : elle se relit dans « Tâches finies », et **un message la rouvre**, avec ses fichiers joints.
 
 **Plusieurs conversations pour une PR.** L'agent lance `atboard rejoindre <N° de PR>` avant de rien changer : son worktree part de la
-tête de cette PR, et il pousse sur sa branche. Sa carte dit « Pour la PR #12 », et celle de la PR combien de conversations y
+tête de cette PR, et il pousse sur sa branche. Sa ligne dépliée dit « Pour la PR #12 », et la ligne de la PR combien de conversations y
 travaillent. Dis-le dans ta consigne en [citant la PR](#lui-écrire) avec « @ ».
 
 ```bash
@@ -160,30 +160,29 @@ atboard rejoindre 12               # par l'agent, dans son worktree neuf
 
 ## La suivre
 
-La page s'ouvre sur l'accueil, qui répond à cinq questions. Toucher une ligne mène au geste, ou à la tâche :
+Dans **Travaux**, les tâches qui attendent une action passent en tête. « À traiter » les isole. Touche à nouveau ce bouton
+pour revoir toute la liste. La recherche porte sur les tâches en cours. Tu peux saisir des mots du titre, une branche, un numéro
+de PR, un compte ou un chantier. Les accents et les majuscules ne comptent pas.
 
-| Réponse | Ce qui y est |
-| --- | --- |
-| « Ta décision » | une question ou une autorisation d'un agent, une PR à fusionner, un petit changement à poser, une livraison qui attend ton accord, ou ce que la carte dit « À toi » |
-| « En cours » | les tâches qui avancent sans toi |
-| « À essayer » | une PR en brouillon à essayer puis à valider ; une PR prête dont tu n'as pas ouvert l'aperçu |
-| « Prêt à livrer » | ce que `main` a de plus que la production, ou que la dernière version publiée ; la livraison en route |
-| « En production » | ce qui tourne, ou la dernière version publiée ; « contenu inconnu » quand rien ne le dit sûrement |
+- **Le titre** ouvre la fiche. La bulle ouvre directement la conversation.
+- **Le chevron** déplie le suivi, avec les étapes, les contrôles et les autres actions. Le suivi reste ouvert quand les données changent.
+- **Voir main** ouvre l'application sur la branche principale. Si le projet ne sert aucune application, le propriétaire peut ouvrir
+  les fichiers de cette branche et un lecteur peut consulter son historique.
+- **Production** indique ce qui tourne pour chaque composant et combien de changements restent à livrer depuis la branche principale.
+  Touche la ligne pour ouvrir la livraison. Un projet qui publie des versions sans déploiement suivi indique « Version publiée ».
+  « Non renseignée » signifie que le projet ne donne aucune information de production.
 
-Une tâche finie quitte « En cours » : elle a sa ligne sous les cartes de « Travaux », « Finies »,
+Une tâche finie quitte « En cours » et rejoint « Finies » sous la liste,
 avec « Terminer » et sa conversation. Lui écrire l'y ramène. **Quand tout son travail est dans `main`, elle se range seule**, quelques minutes après son dernier
 mot, où que sa PR ait été fusionnée, et même si l'agent a changé de branche. Si quelque chose la retient, un fichier pas commité par exemple, rien n'est retiré :
 sa ligne dit quoi, et le geste qui la libère.
 
-« Travaux » montre une carte par tâche en cours. Une carte dit qui la porte, son titre, où en est l'agent et où en est son travail. Celles qui t'attendent passent devant, cernées, et le
-titre de la liste dit combien.
-
-| Ce que dit la carte | Ce que cela veut dire |
+| Ce que dit le suivi | Ce que cela veut dire |
 | --- | --- |
 | « Agent qui démarre » | la session se lance, son worktree se prépare |
 | « Agent au travail » | il travaille |
 | « Attend ses sous-agents », « Attend une commande » | il attend la fin de ce qu'il a lancé |
-| « Attend ta réponse », « Attend ton autorisation » | il t'attend : la carte montre sa demande, et « Répondre » ouvre la conversation |
+| « Attend ta réponse », « Attend ton autorisation » | il t'attend : la ligne montre sa demande, et « Répondre » ouvre la conversation |
 | « Arrêté : seuil atteint » | la tâche a coûté le montant que tu as choisi : « Continuer » accorde la suite (« Les seuils de dépense ») |
 | « Agent disponible » | il a fini son tour : sa session reste ouverte, prête à te lire |
 | « À essayer » | sa PR t'attend en brouillon, [à essayer puis à valider](#la-pr-la-ci-la-fusion) avant sa CI |
@@ -191,7 +190,7 @@ titre de la liste dit combien.
 | « Agent arrêté » | sa session est fermée ; lui écrire la rouvre |
 | « Agent ailleurs » | la branche n'a pas de worktree sur cette machine : elle vient d'ailleurs |
 
-Toucher une carte ouvre sa fiche, avec jusqu'à quatre onglets : « Conversation » (les messages, ce que l'agent a fait
+Toucher le titre ouvre la fiche, avec jusqu'à quatre onglets : « Conversation » (les messages, ce que l'agent a fait
 entre deux, ses sous-agents), « Points » (ce qu'une relecture ou la CI ont relevé), « Images » (si un module du projet
 en prend) et « Détails ». L'historique, dans « Versions », montre les commits, les branches et les fusions ; un champ y cherche.
 
@@ -230,7 +229,7 @@ Une tâche se désigne par son nom, un bout de son nom s'il n'y en a qu'une, sa 
 Dans l'onglet « Conversation », la saisie du bas envoie un message à l'agent.
 
 - Sous le message, des réponses rapides remplissent la saisie, que tu relis avant d'envoyer : « Où en es-tu ? »,
-  « Ouvrir la PR », « Terminer », « Faire le point »… Elles changent selon l'état de la tâche, et ne sont qu'ici : une carte ne
+  « Ouvrir la PR », « Terminer », « Faire le point »… Elles changent selon l'état de la tâche, et ne sont qu'ici : une ligne ne
   porte que ses boutons.
 - « @ » cite un élément du projet : une tâche en cours, une PR (ouverte, fusionnée ou fermée), un commit de `main`. La suite de ce que
   tu tapes choisit : `@12`, `@tri`. Ce qui part est écrit en clair (« PR #12 (« Tri de la liste », fusionnée, branche …) ») :
@@ -295,7 +294,7 @@ Fermer une session arrête aussi ce que l'agent y avait laissé tourner à part 
 conteneur ou un service de systemd qu'il a lancé n'est pas touché.
 
 **La veille.** Une session ouverte garde de 150 à 250 Mo, même quand l'agent n'a plus rien à faire. Après douze heures sans rien,
-elle se ferme seule ; la carte dit « En veille », garde la question qui l'attendait, et un message la rouvre là où elle en était.
+elle se ferme seule ; la ligne dit « En veille », garde la question qui l'attendait, et un message la rouvre là où elle en était.
 D'ici là, elle ne se suit plus dans l'app Claude. Reste ouverte celle qui travaille, attend une réponse à choix ou une autorisation,
 a un brouillon dans sa saisie, ou a laissé tourner un programme. La durée se règle : `[machine] veille`, en heures (`0` : jamais).
 `atboard veille` montre lesquelles se fermeraient maintenant.
@@ -333,7 +332,7 @@ Elle dit aussi ce que l'autre compte sait faire. Sans raison ou sans assez de do
 pas, et rien ne change sans toi. Un compte dont le quota ne se lit pas (Mistral, Gemini, un agent déclaré) n'est jamais proposé.
 
 **Quand un quota arrive au bout**, à 90 %, tu le sais avant l'arrêt. Discord te prévient une fois par limite, si un agent travaille avec ce
-compte. La carte de la tâche le dit, et sa saisie propose « Passer la main à… » : ce bouton choisit l'autre compte et prépare un message, tu
+compte. Le suivi de la tâche le dit, et sa saisie propose « Passer la main à… » : ce bouton choisit l'autre compte et prépare un message, tu
 relis et tu envoies. Un agent qui travaille encore doit d'abord finir son tour, ou être arrêté.
 
 ### La fiche de contexte
@@ -384,7 +383,7 @@ atboard chantier --tache tri-de-la-liste --sortir
 
 ## Discuter sans créer de branche
 
-Pour réfléchir, comprendre le code, préparer une tâche : « Tâche », puis « Discuter ». L'agent lit la branche principale telle qu'elle est sur
+Pour réfléchir, comprendre le code, préparer une tâche : « Nouvelle tâche », puis « Discuter ». L'agent lit la branche principale telle qu'elle est sur
 la machine et te répond ; il n'a ni branche, ni worktree, et ne peut rien écrire. Tu lui écris, l'interromps, le mets en veille et changes d'agent
 comme pour une tâche. Les discussions ouvertes sont sous les tâches en cours. En ligne de commande : `atboard discuter "<question>"`.
 
@@ -446,7 +445,7 @@ réglé à `capacite = 0` n'a pas de serveur : la page ne propose alors rien.
 ## La PR, la CI, la fusion
 
 Quand le travail demande une PR, l'agent pousse sa branche et l'ouvre en brouillon. Quand il a fini, tu l'essaies et tu la valides ; sa CI
-passe alors, puis tu fusionnes. La carte suit les étapes : d'abord Agent et Commits, puis Essai ; une fois la PR prête, CI,
+passe alors, puis tu fusionnes. Le suivi déroule les étapes : d'abord Agent et Commits, puis Essai ; une fois la PR prête, CI,
 Relecture, Fusion (et Aperçu, si un module de ton projet en fournit un).
 
 **La CI.** Nomme le contrôle de ta CI dans `[pr] ci_requise` : tant qu'il n'a pas réussi, la PR n'est pas verte. Sans
@@ -458,7 +457,7 @@ Une CI se paie en temps de calcul : une fois par version d'une PR prête, puis u
 
 **Ailleurs que chez GitHub.** « Réglages », « Tests » fait passer les tests sur cette machine, ou sur une autre que tu ajoutes dans « Machines » par
 son nom ssh, pour tout le projet ; la fiche d'une PR, « Détails », pour elle seule. Il y faut la commande de ton projet, que la page aide à
-écrire. Leur résultat vaut pour un seul commit et tient alors lieu de CI : la carte dit « Tests », jamais « CI », et « Fusionner » redit où, quand
+écrire. Leur résultat vaut pour un seul commit et tient alors lieu de CI : le suivi dit « Tests », jamais « CI », et « Fusionner » redit où, quand
 et avec quelle commande ils ont tourné. Au bas du même volet, les minutes de CI qu'il reste au compte GitHub. Ce que cela isole, et ce que cela n'isole pas : [docs/tests.md](docs/tests.md).
 
 **Essayer avant la CI.** Tu essaies, tu valides, la CI passe une fois, tu fusionnes. Une version que tu fais reprendre ne coûte alors
@@ -466,7 +465,7 @@ aucune CI. C'est l'ordre ordinaire, sans rien régler ; sans CI, ou si la tienne
 aussitôt. Pour t'en passer : `[pr] validation = false` ([docs/reglages.md](docs/reglages.md)) ; l'agent passe alors sa PR prête lui-même
 dès qu'il a fini (`gh pr ready`) et attend sa CI (`atboard pr-attendre`).
 
-1. L'agent laisse sa PR en brouillon et te dit quoi regarder. Quand il a fini son tour, que tout est commité et poussé, la carte dit
+1. L'agent laisse sa PR en brouillon et te dit quoi regarder. Quand il a fini son tour, que tout est commité et poussé, la ligne dit
    « À essayer », passe devant, et Discord sonne une fois pour cette version.
 2. Il manque quelque chose : écris-le. Tu peux aussi demander une relecture dès maintenant, onglet « Points » : ses corrections se feront
    avant la CI.
@@ -479,7 +478,7 @@ Après ta validation :
 
 | Ce qui arrive | Ce que devient la PR |
 | --- | --- |
-| GitHub ne lance pas la CI (plus de minutes, paiement refusé) | la carte dit « CI : Pas lancée » et pourquoi ; ce n'est pas un échec du code, et l'agent n'est pas averti |
+| GitHub ne lance pas la CI (plus de minutes, paiement refusé) | le suivi dit « CI : Pas lancée » et pourquoi ; ce n'est pas un échec du code, et l'agent n'est pas averti |
 | la CI échoue | l'agent en est averti une fois et corrige sur la PR prête ; elle ne revient à toi que si le code du site change |
 | tu demandes un changement | elle revient en brouillon juste avant que l'agent le pousse : aucune CI ne part, et tu l'essaies de nouveau. Si le dépôt garde son propre crochet `pre-push`, elle y revient quelques minutes après |
 | tu poses une question | rien : l'agent répond, la PR reste prête |
@@ -501,7 +500,7 @@ relecture de ces corrections, ton essai, les contrôles à la main que ton proje
 | À refaire | fait sur une version d'avant : le code a changé depuis |
 | En cours | la CI tourne, la relecture est demandée |
 
-La carte et Discord n'en gardent que les manques : « Réserves : pas relue, pas essayée ». Rien ne bloque : tu décides en le sachant.
+Le suivi et Discord n'en gardent que les manques : « Réserves : pas relue, pas essayée ». Rien ne bloque : tu décides en le sachant.
 
 **La fusion est ton geste.** Aucun agent, aucun minuteur ne fusionne. « Fusionner » ouvre une fiche qui redit cette liste
 et le risque, puis revérifie tout sur GitHub à l'instant. Elle refuse si :
@@ -517,7 +516,7 @@ et le risque, puis revérifie tout sur GitHub à l'instant. Elle refuse si :
 reste à livrer ; dans un projet qui publie des versions, si elle est publiée.
 
 **L'aperçu se conseille, il ne s'exige pas.** Quand le code du site change (`[pr] site`) et que tu n'as pas ouvert l'aperçu de cette
-version, la carte dit « Aperçu : Conseillé » et la fiche « Changements visibles : regarde l'aperçu », avec « Voir ». « Valider » et
+version, le suivi dit « Aperçu : Conseillé » et la fiche « Changements visibles : regarde l'aperçu », avec « Voir ». « Valider » et
 « Fusionner » restent à côté, en un toucher. L'agent peut déclarer que rien ne se voit (`atboard se-voit non "<raison>"`) : rien n'est alors
 conseillé, et la fiche montre sa raison.
 
@@ -528,7 +527,7 @@ La fusion écrase la branche en **un** commit sur `main` (`gh pr merge --squash`
 suit `main`, la conversation de la tâche se ferme, et le ménage de la nuit retire son worktree. Pour garder sur `main` les commits de la
 branche : `[pr] fusion`.
 
-**Un conflit avec `main`** se voit sur la carte dès qu'une autre PR le provoque : « Fusionner » n'y est plus, et l'onglet « Points » nomme
+**Un conflit avec `main`** se voit sur la ligne dès qu'une autre PR le provoque : « Fusionner » n'y est plus, et l'onglet « Points » nomme
 les fichiers en cause. S'il n'apparaît qu'au moment de fusionner, rien ne part, et la fiche propose « Faire régler par l'agent » : le
 message part alors, et seulement alors.
 
@@ -678,7 +677,7 @@ Chaque vue est une grille, sur toute la largeur de l'écran : quatre colonnes su
 ordinateur. Ce qu'elle montre y prend une case : grande (G), quatre colonnes ; très grande (XL), huit ; XXL, toute la largeur. Sa hauteur suit
 ce qu'elle montre.
 
-« Plus », « Organiser la page », puis va dans la vue à ranger :
+« Outils », « Organiser la page », puis va dans la vue à ranger :
 
 - toucher G, XL ou XXL change la taille d'une case ; seules celles qui tiennent sur l'écran sont proposées ;
 - tirer sa poignée le déplace, à la souris ou au doigt ; au clavier, les flèches, une fois la poignée atteinte ;
@@ -688,7 +687,7 @@ Le rangement est gardé dans ce navigateur, un par sorte d'écran : celui de l'o
 
 ## La consommation
 
-La bande en tête de « Plus » défile de côté. D'origine, elle montre un carré par compte : la part de la semaine déjà prise, ses sessions ouvertes, sa limite
+La bande en tête de « Outils » défile de côté. D'origine, elle montre un carré par compte : la part de la semaine déjà prise, ses sessions ouvertes, sa limite
 des 5 heures. Le toucher déroule ses limites, ce qu'il a consommé sur 24 heures et sur 7 jours, modèle par modèle,
 et ses tâches en cours. Chaque tâche garde ses propres chiffres.
 
@@ -708,7 +707,7 @@ Trois choses à ne pas confondre :
   en relit donc 30 millions, sans que rien de plus ait été lu. Il fait souvent plus de 90 % du total, mais un jeton relu coûte bien moins
   cher qu'un neuf. Pour en relire moins : une conversation par sujet, et `/compact` quand elle s'allonge.
 
-**Dans le temps** : « Plus », « Consommation ». Un graphe par compte, sur 7, 30 ou 90 jours, et trois parts par jour : les
+**Dans le temps** : « Outils », « Consommation ». Un graphe par compte, sur 7, 30 ou 90 jours, et trois parts par jour : les
 tâches, les relectures et points, et le reste, fait avec ce compte en dehors de l'outil. Toucher un jour en donne le détail ;
 « Chiffres » les donne tous. L'outil garde ces jours quatre cents jours ; avant la première mise en service, il n'a que ce
 que les journaux des programmes portent encore.
@@ -721,7 +720,7 @@ sa consommation des quatorze derniers jours. Pour la machine : son état du mome
 
 ### Les seuils de dépense
 
-Une tâche peut coûter cher avec ses sous-agents sans que tu le voies. « Plus », « Consommation » porte deux seuils, les mêmes
+Une tâche peut coûter cher avec ses sous-agents sans que tu le voies. « Outils », « Consommation » porte deux seuils, les mêmes
 pour chaque tâche, en dollars d'équivalent API. À côté, ce qu'ont coûté tes tâches récentes aide à les choisir.
 
 - L'**alerte** (50 $ au départ) te prévient une fois : la carte, la fiche, et Discord s'il est réglé. L'agent continue.
@@ -800,7 +799,7 @@ Les dossiers qui portent un nom habituel (`docs`, `memory`, `notes`, `wiki`, `ad
 ## Mesurer ce que ton projet consomme
 
 Le Lab est facultatif : « Réglages », « Projets » l'allume, ou `[lab] actif = true` dans les réglages de l'installation, puis le service de
-la page redémarre. « Lab » paraît alors dans « Plus », pour le propriétaire.
+la page redémarre. « Lab » paraît alors dans « Outils », pour le propriétaire.
 
 1. Choisis quoi mesurer (l'app, ou un programme déclaré dans les réglages) et comment : au repos, pendant que tu t'en sers, au chargement.
 2. « Mesurer ». Pour l'app, ouvre-la sur l'appareil à mesurer et touche « Commencer » dans son bandeau ; « Arrêter » coupe à tout moment.
@@ -925,7 +924,7 @@ gardés par le service suivent.
 
 « Réglages », « Version » dit celle d'Atboard qui tourne et l'état de chaque service, et liste toutes les versions publiées, la plus récente
 en tête : touche une ligne pour lire ses nouveautés. « En service » marque la tienne, « Nouvelle » celles qui sont plus récentes. Un point
-sur « Plus », puis sur « Réglages », annonce qu'il y en a une. L'outil demande à GitHub une fois par heure, et à chaque fois que tu ouvres ce volet.
+sur « Outils », puis sur « Réglages », annonce qu'il y en a une. L'outil demande à GitHub une fois par heure, et à chaque fois que tu ouvres ce volet.
 
 **S'y mettre.** « Mettre à jour », sous la plus récente, la télécharge et l'installe avec tes réglages. La page se tait un instant, puis se
 recharge d'elle-même ; ouverte sur un autre appareil, elle propose « Recharger la page ». Les agents continuent leur travail. Si la
@@ -1064,13 +1063,13 @@ journalctl -u atboard-versions.service -n 50
 | « Accès réservé au propriétaire » | accès délégué : ton compte n'a pas le droit d'ouvrir la page (`[acces] role`) |
 | « API injoignable », « Service indisponible » | la session ne se vérifie pas : voir `[acces] routes` |
 | « Page indisponible » | le service de la page ne répond pas : `systemctl status atboard-versions.service` |
-| « GitHub injoignable : PR, CI et relectures inconnues » | « Plus », « Réglages » : GitHub y est-il connecté ? |
+| « GitHub injoignable : PR, CI et relectures inconnues » | « Outils », « Réglages » : GitHub y est-il connecté ? |
 | une tâche ne part pas | la raison est dite sur la page et dans le terminal |
 | « Workspace trust not yet accepted » | ouvre `claude` une fois dans l'arbre principal, avec ce compte, et accepte de faire confiance au dossier |
 | « Vibe n'est pas sur la machine » (ou un autre) | installe ce programme, suis le lien ; la page le voit au chargement suivant |
 | « GitHub ne dit pas quelles versions sont publiées » | GitHub muet, ou un outil posé par un autre installateur, qui n'a pas noté son commit (`[outil] depot`, dans [docs/reglages.md](docs/reglages.md)) |
 | « Mise à jour ratée » | la raison est dite dans le volet ; le détail : `journalctl -u 'atboard-mise-a-jour-*'` |
-| « Your login expires in … » | renouvelle la connexion de ce compte : « Plus », « Réglages », ou `claude` puis `/login` avec ce compte |
+| « Your login expires in … » | renouvelle la connexion de ce compte : « Outils », « Réglages », ou `claude` puis `/login` avec ce compte |
 | la préparation d'un worktree échoue | `/var/lib/atboard-taches/logs/<nom>.preparation.log`, puis `atboard deps` |
 | l'app Claude ne voit plus la machine | « Réglages », « Comptes », « Sessions depuis l'app Claude » : allumé pour ce compte ? Puis `journalctl -u atboard-rc@<compte>.service` |
 | un minuteur ne fait rien | `journalctl -u atboard-suivi-pr.service` (ou `sync-main`, `jetons`, `menage`) |

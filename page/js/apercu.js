@@ -31,8 +31,8 @@ function annoncer(texte, geste = '') { // reste jusqu'à ce qu'on y touche
   el.dataset.dit = el.innerHTML = html;
   el.hidden = !texte;
 }
-function montrer() { // il est dans « Accueil », où que cet écran l'y range
-  allerVue('accueil');
+function montrer() { // il est dans « Travaux », où que cet écran l'y range
+  allerVue('travaux');
   $('[data-widget="apercu"]').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
 export function montrerApercu() {

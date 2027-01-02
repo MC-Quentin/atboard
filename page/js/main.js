@@ -148,7 +148,7 @@ document.addEventListener('click', (e) => {
   if ((el = pick('[data-fiche]'))) { const i = L.rows.findIndex((x) => x.c.s === el.dataset.fiche); return i < 0 ? undefined : openCommit(i); } // la fusion d'une PR dépliée
   if ((el = pick('[data-pli]'))) return unfold(el.dataset.pli);
   if ((el = pick('[data-act="retry"]'))) return voir(AP.sha.slice(0, 12));
-  if (pick('a')) return;
+  if (pick('a, .ligne-tache summary')) return;
   if ((el = pick('.row[data-i],.trait[data-i]'))) return openCommit(+el.dataset.i);
   if ((el = pick('[data-branch]'))) return openBranch(el.dataset.branch);
 });
@@ -158,7 +158,7 @@ document.addEventListener('keydown', (e) => {
   if (row && e.target === row && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); if (row.dataset.mise) mettreEnAvant(row.dataset.mise, row, true); else openCommit(+row.dataset.i); }
 });
 
-// L'en-tête porte le nom du projet ; l'onglet aussi, avec celui de la vue (vues.js). Sortir (le formulaire de « Plus ») ne se propose que si la
+// L'en-tête porte le nom du projet ; l'onglet aussi, avec celui de la vue (vues.js). Sortir (le formulaire de « Outils ») ne se propose que si la
 // page a sa propre porte : aucun écouteur ne s'en mêle, c'est une navigation.
 $('#projet').textContent = PROJET ? `.${PROJET}` : '';
 $('.brand').setAttribute('aria-label', `DEV ${PROJET}`.trim());

@@ -1,4 +1,4 @@
-"""Se déplacer dans la page : ses cinq vues, « Retour », les adresses ; et ce que les feuilles de style promettent au doigt et à l'œil. La
+"""Se déplacer dans la page : ses quatre vues, « Retour », les adresses ; et ce que les feuilles de style promettent au doigt et à l'œil. La
 vraie page, dans Node seul (tests/page_vues.cjs) : ce qui se dessine ne se vérifie que dans un navigateur.
 
     python3 -m unittest tests.test_page_vues
@@ -26,24 +26,25 @@ def ou(adresse, vue, fenetre=None, retour=False, haut=0):
 class Vues(unittest.TestCase):
     def test_chaque_vue_a_ses_cases_son_adresse_et_son_titre(self):
         vu = jouer("vues")
-        self.assertEqual(vu["depart"], ou("", "accueil"))
-        self.assertEqual(vu["aller"], [[ou("#travaux", "travaux"), ["encours"]], [ou("#projet", "projet"), ["portes"]],
-                                       [ou("#versions", "versions"), ["main", "historique"]], [ou("#plus", "plus"), ["bandeau", "menu", "outil"]]])  # fmt: skip
-        self.assertEqual([t.split(" · ")[0] for t in vu["titres"]], ["Travaux", "Projet", "Versions", "Plus"])
-        self.assertEqual((vu["etapes"], vu["ailleurs"]), (5, ["travaux", False]))  # Ctrl et un clic : au navigateur, dans un autre onglet
+        self.assertEqual(vu["depart"], ou("", "travaux"))
+        self.assertEqual(vu["aller"], [[ou("#projet", "projet"), ["portes"]],
+                                       [ou("#versions", "versions"), ["main", "historique"]], [ou("#plus", "plus"), ["bandeau", "menu", "outil"]],
+                                       [ou("#travaux", "travaux"), ["accueil", "encours"]]])  # fmt: skip
+        self.assertEqual([t.split(" · ")[0] for t in vu["titres"]], ["Projet", "Versions", "Outils", "Travaux"])
+        self.assertEqual((vu["etapes"], vu["ailleurs"]), (5, ["projet", False]))  # Ctrl et un clic : au navigateur, dans un autre onglet
 
     def test_retour_rend_chaque_vue_a_sa_hauteur(self):
         vu = jouer("vues")
-        self.assertEqual(vu["revient"], [ou("#versions", "versions", haut=400), ou("#projet", "projet", haut=300), ou("#travaux", "travaux", haut=200), ou("", "accueil", haut=100)])
-        self.assertEqual(vu["avance"], ou("#travaux", "travaux", haut=200))
+        self.assertEqual(vu["revient"], [ou("#plus", "plus", haut=400), ou("#versions", "versions", haut=300), ou("#projet", "projet", haut=200), ou("", "travaux", haut=100)])
+        self.assertEqual(vu["avance"], ou("#projet", "projet", haut=200))
 
     def test_ce_qui_attend_se_dit_sur_l_onglet(self):
         vu = jouer("attendent")
-        self.assertEqual(vu["onglets"], [["Accueil, 3 décisions à prendre", "3", False], ["Travaux", "", True], ["Projet", "", True], ["Versions", "", True], ["Plus, nouvelle version", "", False]])
+        self.assertEqual(vu["onglets"], [["Travaux, 3 décisions à prendre", "3", False], ["Projet", "", True], ["Versions", "", True], ["Outils, nouvelle version", "", False]])
 
     def test_un_autre_compte_n_a_que_ce_qu_il_peut_lire(self):
         vu = jouer("lecteur")
-        self.assertEqual((vu["ici"], [x[0] for x in vu["onglets"]]), (ou("", "travaux"), ["Travaux", "Versions", "Plus"]))
+        self.assertEqual((vu["ici"], [x[0] for x in vu["onglets"]]), (ou("", "travaux"), ["Travaux", "Versions", "Outils"]))
         self.assertEqual((vu["memoire"], vu["conso"], vu["reglages"]), (False, False, False))
 
 
@@ -63,7 +64,7 @@ class Chemin(unittest.TestCase):
 
     def test_une_fenetre_qui_en_remplace_une_garde_le_chemin(self):
         vu = jouer("cherche")
-        self.assertEqual(vu, {"ici": ou(f"#ouvrir={A}", "accueil", AUTRE, True), "revenu": ou("#ouvrir=tri-colonnes", "accueil", TACHE), "etapes": 3})
+        self.assertEqual(vu, {"ici": ou(f"#ouvrir={A}", "travaux", AUTRE, True), "revenu": ou("#ouvrir=tri-colonnes", "travaux", TACHE), "etapes": 3})
 
     def test_ce_qui_n_existe_plus_se_saute(self):
         self.assertEqual(jouer("partie")["revenu"], ou("#travaux", "travaux"))
@@ -72,22 +73,18 @@ class Chemin(unittest.TestCase):
         """Sur un téléphone, l'onglet se recharge en revenant d'une autre app."""
         vu = jouer("recharge")
         self.assertEqual(vu["ici"], ou("#ouvrir=tri-colonnes", "travaux", TACHE, haut=640))
-        self.assertEqual((vu["dessous"], vu["accueil"]), (ou("#travaux", "travaux", haut=640), ou("", "accueil")))
+        self.assertEqual((vu["dessous"], vu["accueil"]), (ou("#travaux", "travaux", haut=640), ou("", "travaux")))
 
 
 @unittest.skipUnless(NODE, "node absent")
 class Ensemble(unittest.TestCase):
     """Le parcours d'une tâche, les archives et les livraisons, chacun dans sa vue."""
 
-    def test_a_toi_se_lit_a_l_accueil_et_sur_la_carte_sans_se_repeter(self):
+    def test_chaque_tache_une_seule_fois_avec_son_action_et_son_parcours(self):
         vu, tri = jouer("etapes"), "tache/tri-colonnes"
-        self.assertEqual({x[0]: x[1:] for x in vu["decision"]}, {"Demande": ["Attend ta réponse · Rouge ou bleu ?", "Répondre"], AUTRE: ["Demande-lui de commiter ce qu'il a changé", "Voir"]})
-        dits = {x[0]: x[1] for x in vu["encours"]}
-        self.assertEqual(set(dits), {TACHE, "Travaille"})  # une tâche, une seule réponse
-        self.assertTrue(dits[TACHE].startswith("#43 · CI · Agent disponible"), dits[TACHE])
-        self.assertTrue(dits["Travaille"].startswith("Agent au travail"), dits["Travaille"])  # l'étape dirait la même chose
-        # Autant de décisions à l'accueil que de tâches qui « t'attendent » dans Travaux.
-        self.assertEqual((vu["onglet"], vu["titre"]), ("Accueil, 2 décisions à prendre", "En cours 4 · 2 t'attendent"))
+        self.assertCountEqual(vu["lignes"], [["Demande", "Question", "Rouge ou bleu ?"], [AUTRE, "À traiter", "Demande-lui de commiter ce qu'il a changé"],
+                                            [TACHE, "CI", None], ["Travaille", "Travaille", None]])
+        self.assertEqual((vu["onglet"], vu["titre"]), ("Travaux, 2 décisions à prendre", "En cours 4 · 2 t'attendent"))
         self.assertEqual(sorted(vu["devant"]), sorted(["tache/demande", f"tache/{A}"]))
         self.assertEqual(vu["cartes"][f"tache/{A}"], ["Petit changement Travail à commiter · ensuite, poser sur main", "À toi demande-lui de commiter ce qu'il a changé"])
         self.assertEqual(vu["cartes"]["tache/demande"], ["Petit changement Travail à commiter · ensuite, poser sur main"])  # sa question est dessous
@@ -120,12 +117,12 @@ class Ensemble(unittest.TestCase):
 @unittest.skipUnless(NODE, "node absent")
 class Adresses(unittest.TestCase):
     def test_une_adresse_ouvre_sa_vue_ou_sa_fenetre_et_reste(self):
-        for adresse, vue, fenetre in (("#travaux", "travaux", None), ("#plus", "plus", None), ("#ouvrir=tri-colonnes", "accueil", TACHE), ("#livraison", "accueil", "Livraison"),
-                                      ("#consommation", "accueil", "Consommation"), ("#reglages=version", "accueil", "Réglages"), ("#ailleurs", "accueil", None)):  # fmt: skip
+        for adresse, vue, fenetre in (("#accueil", "travaux", None), ("#travaux", "travaux", None), ("#plus", "plus", None), ("#ouvrir=tri-colonnes", "travaux", TACHE), ("#livraison", "travaux", "Livraison"),
+                                      ("#consommation", "travaux", "Consommation"), ("#reglages=version", "travaux", "Réglages"), ("#ailleurs", "travaux", None)):  # fmt: skip
             with self.subTest(adresse):
                 vu = jouer("adresse", adresse)
                 del vu["toast"]
-                self.assertEqual(vu, ou(adresse, vue, fenetre))
+                self.assertEqual(vu, ou("" if adresse == "#accueil" else adresse, vue, fenetre))
         vu = jouer("adresse", "#tache=Trier")
         self.assertEqual((vu["adresse"], vu["toast"]), ("", "Texte venu d'un lien : relis-le avant d'envoyer"))  # un texte, lui, n'y reste pas
 
@@ -133,7 +130,7 @@ class Adresses(unittest.TestCase):
         vu = jouer("lien")
         tache, livraison = ou("#ouvrir=tri-colonnes", "versions", TACHE), ou("#livraison", "versions", "Livraison", True)
         self.assertEqual([vu["vue"], vu["fenetre"], vu["dessus"], vu["inconnue"]], [ou("#versions", "versions"), tache, livraison, ou("#ailleurs", "versions")])
-        self.assertEqual(vu["recule"], [livraison, tache, ou("#versions", "versions"), ou("", "accueil", haut=300)])
+        self.assertEqual(vu["recule"], [livraison, tache, ou("#versions", "versions"), ou("", "travaux", haut=300)])
 
 
 # Ce qui garde moins de 44 px dessinés, et ce qui l'explique. Ailleurs, une règle qui en dessine moins agrandit la prise par un `::before`.
@@ -174,7 +171,7 @@ class Lisible(unittest.TestCase):
     def test_la_barre_se_lit_sans_ses_dessins(self):
         nav = re.search(r'<nav id="barre" aria-label="[^"]+" hidden>(.*?)</nav>', lire("page/index.html"), re.S)[1]
         liens = re.findall(r'<a href="#(\w+)" data-aller="(\w+)">(<svg[^>]*aria-hidden="true".*?</svg>)<span>(\w+)</span>', nav)
-        self.assertEqual([(a, b, nom) for a, b, _, nom in liens], [(x, x, x.capitalize()) for x in ("accueil", "travaux", "projet", "versions", "plus")])
+        self.assertEqual([(a, b, nom) for a, b, _, nom in liens], [(x, x, x.capitalize()) for x in ("travaux", "projet", "versions")] + [("plus", "plus", "Outils")])
         self.assertRegex(lire("page/index.html"), r'<button class="icon-btn" id="sheet-retour" data-act="retour" aria-label="Retour" hidden>')
 
     def test_les_couleurs_de_texte_se_detachent_dans_les_deux_themes(self):

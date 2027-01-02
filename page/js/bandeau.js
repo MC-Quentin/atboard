@@ -118,7 +118,7 @@ function bords() { // un bouton de chaque côté où il reste à voir
   apres.hidden = l.scrollLeft + l.clientWidth > l.scrollWidth - 4;
 }
 $('#vues').addEventListener('scroll', bords, { passive: true });
-new ResizeObserver(bords).observe($('#vues')); // la fenêtre change de largeur, ou « Plus » se montre : cachée, la bande ne se mesure pas
+new ResizeObserver(bords).observe($('#vues')); // la fenêtre change de largeur, ou « Outils » se montre : cachée, la bande ne se mesure pas
 
 // ── La fiche du « + » : ce qui s'ajoute, et ce que la bande montre déjà ───────────────────────────────────────────────────────
 const offertes = () => [...COMPTES, undefined].flatMap((c) => Object.keys(VUES).filter((id) => VUES[id].qui === c && (!VUES[id].reservee || proprio()))); // compte par compte, puis la machine

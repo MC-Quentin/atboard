@@ -43,7 +43,7 @@ autre : `genre = "page"`, `chemin = "/recherche"`.
 
 ## Se servir de l'app
 
-Une mesure chronomètre quelques secondes ; une **session** suit un vrai usage. « Plus », « Lab », « Ouvrir l'app et enregistrer » : l'app s'ouvre, tu
+Une mesure chronomètre quelques secondes ; une **session** suit un vrai usage. « Outils », « Lab », « Ouvrir l'app et enregistrer » : l'app s'ouvre, tu
 t'en sers aussi longtemps que tu veux (30 minutes au plus), et tu touches « Terminer » dans son bandeau, ou depuis le Lab. Il faut la même sonde que
 pour mesurer (plus bas).
 
@@ -108,7 +108,7 @@ scripts :
 <script src="/__vue/lab/sonde.js" defer></script>
 ```
 
-Ensuite, dans la page d'Atboard, touche « Plus », « Lab », choisis l'app et un scénario, « Mesurer », puis « Ouvrir l'app ». L'app
+Ensuite, dans la page d'Atboard, touche « Outils », « Lab », choisis l'app et un scénario, « Mesurer », puis « Ouvrir l'app ». L'app
 montre un petit bandeau ; « Commencer » lance la mesure, « Arrêter » (ou la touche Échap) la coupe à tout moment.
 
 - La sonde ne fait rien sans mesure demandée : une seule question au service quand la page s'ouvre ou redevient visible, aucun
@@ -254,7 +254,7 @@ gagne. C'est un maximum, ou un minimum pour ce qui est mieux quand c'est haut (l
 
 ## Où part le temps
 
-Un relevé dit **combien** ; un **profil** dit **où** : le classement des plus gros postes, puis leur graphe en flammes. « Plus », « Lab », une cible,
+Un relevé dit **combien** ; un **profil** dit **où** : le classement des plus gros postes, puis leur graphe en flammes. « Outils », « Lab », une cible,
 un scénario, « Où part le temps ». Fini, le profil s'ouvre seul ; les 40 derniers sont gardés.
 
 - **« Classement » ou « Graphe »** : un choix en haut de la fenêtre. Le profil s'ouvre sur le classement ; toucher un poste le montre dans le graphe,

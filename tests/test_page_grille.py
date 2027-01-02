@@ -14,7 +14,7 @@ from tests.test_page_modules import PAGE, node
 ORDINATEUR, TABLETTE, TELEPHONE = 1440, 800, 390
 # Chaque case d'une vue : le widget, sa taille, sa première colonne, sa largeur en colonnes ; « boîte » : elle défile chez elle.
 D_ORDINATEUR = {
-    "accueil": [["accueil", "t", 1, 12]], "travaux": [["encours", "t", 1, 12]], "projet": [["portes", "t", 1, 12]],
+    "travaux": [["accueil", "t", 1, 12], ["encours", "t", 1, 12]], "projet": [["portes", "t", 1, 12]],
     "versions": [["main", "t", 1, 12], ["historique", "t", 1, 12, "boîte"]], "plus": [["bandeau", "t", 1, 12], ["menu", "x", 1, 8], ["outil", "g", 9, 4]],
 }  # fmt: skip
 
@@ -64,7 +64,7 @@ class Origine(unittest.TestCase):
 
     def test_un_apercu_vient_sous_l_accueil_et_nulle_part_ailleurs(self):
         vues = jouer("apercu", ORDINATEUR)["vues"]
-        self.assertEqual(vues, {**D_ORDINATEUR, "accueil": [*D_ORDINATEUR["accueil"], ["apercu", "t", 1, 12]]})
+        self.assertEqual(vues, {**D_ORDINATEUR, "travaux": [D_ORDINATEUR["travaux"][0], ["apercu", "t", 1, 12], D_ORDINATEUR["travaux"][1]]})
 
 
 @unittest.skipUnless(NODE, "node absent")

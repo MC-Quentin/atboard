@@ -16,6 +16,12 @@ l'étiquette `vX.Y.Z` que pose la publication d'une version ; le fichier `VERSIO
 - **Revenir à la 0.8.1 ne perd rien**, mais elle ne montre ni les sessions ni les machines jumelées. Celles-ci attendent ton retour ; une durée
   continue de courir. Si tu as changé un autre réglage dans la page entre-temps, le jumelage est à rallumer.
 
+**La page**
+
+- « Travaux » devient l’accueil. Cherche une tâche, filtre celles à traiter ou déplie une ligne pour voir toutes ses actions.
+  Les conversations récentes restent accessibles à gauche sur ordinateur. « Plus » devient « Outils ».
+- Le haut de la page donne accès à la branche principale. « Travaux » et « Versions » distinguent les composants en production des versions publiées.
+
 **Le Lab**
 
 - **Se servir de l'app pendant que le Lab enregistre** : un geste l'ouvre, tu t'en sers, tu termines quand tu veux, 30 minutes au plus. La session montre ce qui a fait

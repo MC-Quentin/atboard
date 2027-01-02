@@ -3,7 +3,7 @@ import { L } from './arbre.js';
 import { num } from './base.js';
 import { AP, D } from './etat.js';
 import { ICON } from './icones.js';
-import { APERCU, BRANCHE, GRAVITE, TOUJOURS_PR, VALIDATION } from './reglages.js';
+import { APERCU, BRANCHE, GRAVITE, TOUJOURS_PR } from './reglages.js';
 import { agentAuSeuil, coupe } from './seuils.js';
 import { short } from './textes.js';
 
@@ -70,8 +70,8 @@ export const CONSEIL = "Changements visibles : regarde l'aperçu";
 export const apercuConseille = (b) => !!(APERCU && b.pr && (b.pr.exige || {}).rendu && !b.pr.apercu_ouvert && b.avance && !b.perimee);
 // Le geste que son parcours attend du propriétaire (atboard/taches/parcours.py) : « À toi », sur sa carte.
 export const gesteDe = (b) => (proprio() && b.parcours && b.parcours.geste) || '';
-// Ce qui passe devant et se compte « t'attend » : tout ce qui dit « À toi ». Valider et fusionner n'y sont que dans un projet qui fait valider ses PR.
-export const aLui = (b) => attendMoi(b) || (essayable(b) || decidable(b) ? VALIDATION : !!gesteDe(b));
+// Ce qui passe devant et se compte « t'attend » : tout ce qui dit « À toi ».
+export const aLui = (b) => proprio() && (attendMoi(b) || essayable(b) || decidable(b) || posable(b) || !!gesteDe(b));
 // Les points bloquants d'une relecture de CETTE version, ou de ses corrections sur cette version : fusionner quand même se dit, et ils restent dans les points ouverts.
 export const bloquants = (b) => { const r = b.pr && b.pr.relecture; return r ? num(r.a_jour ? r.bloquantes : r.bloquantes_ici) : 0; };
 

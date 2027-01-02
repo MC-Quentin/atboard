@@ -62,7 +62,7 @@ finir(async () => {
   await jusqua(() => lignes().length && !/lecture/.test(lignes()[0]));
   const controles = () => tous('#sheet-body .controle').map(dit), carte = () => $(`.card[data-branch="${NOM}"]`);
   if (parcours === 'fusionner' || parcours === 'valider') {
-    const surCarte = [...carte().children].map((x) => x.className).filter((x) => ['reserves', 'touche', 'actions'].includes(x)); // l'un sous l'autre, chacun son geste
+    const surCarte = [...carte().querySelectorAll('.reserves, .progression .touche, .actions')].map((x) => x.className); // l'un sous l'autre, chacun son geste
     await clic(parcours === 'valider' ? '.card [data-valider]' : '.card [data-merge]');
     const fenetre = titre(), ligne = dit($('#sheet-body .touche')), verifie = controles();
     await clic('#sheet-body .touche');

@@ -1,4 +1,4 @@
-// L'accueil : cinq réponses en tête de la page, et où mène chaque ligne (page_faux.cjs). Lancé par test_page_accueil.py : parcours.
+// L'accueil : une ligne par tâche, et où mène chaque ligne (page_faux.cjs). Lancé par test_page_accueil.py : parcours.
 const path = require('path'), { finir, ouvrir, rendre, souffle } = require('./page_faux.cjs'), projet = require('./page_donnees.cjs');
 const page = path.resolve(process.argv[2]), parcours = process.argv[3], donnees = projet.donnees(), [a, b] = donnees.branches, T = donnees.genere;
 const repos = (x, plus) => Object.assign(x.tache, { session: true, conversation: { etat: 'attend', joignable: true, question: null, extrait: null, ...plus } });
@@ -38,18 +38,42 @@ if (parcours === 'dites') projet.jugee(b);
 
 finir(async () => {
   const repondre = (url) => (url.endsWith('/donnees') ? rendre(donnees) : url === '/traitements.json' ? rendre(projet.traitements()) : rendre({}));
-  const { window, $, clic } = await ouvrir(page, repondre, { installation: (I) => { I.validation = !['rien', 'sans'].includes(parcours); I.modules.apercu = !['rien', 'sans'].includes(parcours); } });
+  const { window, $, clic } = await ouvrir(page, repondre, { installation: (I) => { if (parcours === 'sans' || parcours === 'lecteur') { I.app = ''; I.branche = 'stable'; } I.validation = !['rien', 'sans'].includes(parcours); I.modules.apercu = !['rien', 'sans'].includes(parcours); } });
   await souffle(20);
   const dit = (el) => (el ? el.textContent.replace(/[\s\u00a0\u202f]+/g, ' ').trim() : null), tous = (s, el = window.document) => [...el.querySelectorAll(s)];
-  const vu = { reponses: Object.fromEntries(tous('[data-reponse]').map((s) => [s.dataset.reponse, { titre: dit(s.querySelector('h2')), lignes: tous('.rep', s).map((r) => [dit(r.querySelector('b')), dit(r.querySelector('small')), dit(r.querySelector('.mot'))]), vide: dit(s.querySelector('.note')), plus: dit(s.querySelector('summary')) }])),
-    injecte: tous('#accueil b b, #accueil i').length > 0, premier: tous('[data-widget]').find((w) => w.querySelector('.corps').firstChild)?.dataset.widget, titres: tous('#encours h2').map(dit), finies: tous('.finie-ici b').map(dit), dites: tous('.finie-ici').map((x) => [dit(x.querySelector('small')), dit(x.querySelector('.btn'))]) };
-  const titre = () => dit($('#sheet-title')), toucher = async (cle, i = 0) => { tous(`[data-reponse="${cle}"] button.rep`)[i].click(); await souffle(20); return [titre(), $('.sheet').dataset.vue || null]; };
+  const lignes = () => tous('#encours .ligne-tache').filter((x) => !x.hidden).map((x) => dit(x.querySelector('.title')));
+  const vu = { lignes: lignes(), etats: tous('.etat-travail').map(dit), production: dit($('#accueil')), branche: dit($('#branche')),
+    appel: dit($('#barre [data-aller="travaux"] i')), raccourcis: tous('#raccourcis button').map(dit), creation: !$('#new-task').hidden,
+    injecte: !!$('#accueil b b, #accueil i, .extrait-demande b'), premier: tous('[data-widget]').find((w) => w.querySelector('.corps').firstChild)?.dataset.widget,
+    titres: tous('#encours h2').map(dit), finies: tous('.finie-ici b').map(dit), dites: tous('.finie-ici').map((x) => [dit(x.querySelector('small')), dit(x.querySelector('.btn'))]) };
+  const titre = () => dit($('#sheet-title')), toucher = async (s) => { await clic(s); await souffle(20); return titre(); };
   if (parcours === 'tout') {
+    vu.essai = tous('.ligne-tache[data-branch="tache/essai"] .actions .btn').map(dit);
+    vu.question = dit($('.extrait-demande'));
+    vu.reserves = tous('.reserves').map(dit);
+    await clic('#a-traiter');
+    vu.filtre = lignes();
+    const chercher = (texte) => {
+      const el = $('#chercher-travail');
+      el.value = texte;
+      el.dispatchEvent(new window.Event('input', { bubbles: true }));
+      return lignes();
+    };
+    vu.cherche = [chercher('#45'), chercher('TRI-COLONNES'), chercher('export'), dit($('#resultats'))];
+    await clic('#a-traiter');
+    vu.retrouve = lignes();
+    $('.progression').open = true;
+    donnees.branches[0].avance++;
+    await clic('#refresh');
+    await souffle(30);
+    vu.relu = [lignes(), $('.progression').open];
+    chercher('');
     vu.mene = {};
-    for (const [quoi, cle, i] of [['question', 'decision', vu.reponses.decision.lignes.findIndex((x) => x[0] === 'Question')], ['fusionner', 'decision', vu.reponses.decision.lignes.findIndex((x) => x[2] === 'Fusionner')],
-      ['poser', 'decision', vu.reponses.decision.lignes.findIndex((x) => x[2] === 'Poser')], ['essai', 'essai', 0], ['encours', 'encours', 0], ['livrer', 'livrer', 0]]) vu.mene[quoi] = (await toucher(cle, i))[0];
+    for (const [quoi, sel] of Object.entries({ question: '[data-onglet="conversation"][data-nom="tache/question"]', fusionner: '[data-merge]', poser: '[data-poser]', essai: '[data-valider]', encours: '[data-branch="tache/export-csv"] .intitule', livrer: '[data-livrer="ouvrir"]' })) {
+      vu.mene[quoi] = await toucher(quoi === 'livrer' ? '#accueil ' + sel : '#encours ' + sel);
+    }
   }
-  if (parcours === 'livrees') vu.mene = await toucher('decision', vu.reponses.decision.lignes.findIndex((x) => x[2] === 'Poser'));
+  if (parcours === 'livrees') vu.mene = await toucher('.finie-ici [data-poser]');
   if (parcours === 'rangees') { await clic('[data-terminer="tache/seule"]'); vu.fiche = [titre(), tous('.msg').map(dit).at(-1)]; }
   if (parcours === 'dites') {
     const carte = $(`.card[data-branch="${b.nom}"]`);

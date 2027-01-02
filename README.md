@@ -32,13 +32,15 @@ en a été retiré, et ce que chacun fait à sa façon se règle. Ce dépôt a p
 
 ## Ce que montre la page
 
-- **Cinq vues** : « Accueil » (ce qui t'attend), « Travaux », « Projet », « Versions » et « Plus », dans une barre sous le pouce sur un
-  téléphone. « Retour » ramène d'où tu viens, à la même hauteur, et chaque vue a son adresse. « Organiser la page » déplace leurs blocs et change
-  leur taille, un rangement par sorte d'écran.
+- **Travaux** réunit les tâches, les chantiers, les discussions et les aperçus. Les décisions passent en tête.
+  Cherche une tâche ou active « À traiter ». Déplie une ligne pour voir les contrôles et toutes les actions.
+- **Projet**, **Versions** et **Outils** restent accessibles en bas sur téléphone et à gauche sur ordinateur.
+  « Retour » ramène à la même hauteur. « Organiser la page » déplace les blocs et change leur taille par type d'écran.
+- **Voir main** ouvre l'application sur la branche principale quand le projet en sert une. La ligne de production
+  indique les versions déployées et ce qui reste à livrer.
 - **Les comptes et la machine, d'un regard** : un carré par compte, avec son sigle (la part de la semaine déjà prise, ses sessions, sa limite des
   5 heures), un pour la machine (calme, chargée ou saturée, et ce qui y tourne), et sa charge sur 24 heures. Le « + », au bout, ajoute
   d'autres graphiques.
-- **Les cartes des tâches en cours** : qui la porte, où en est l'agent, où en est son travail. Celles qui t'attendent passent devant.
 - **« Poser sur main »** : un petit changement part en un commit, sans PR. Et plusieurs conversations peuvent travailler à une même PR.
 - **L'historique** : l'arbre des commits, avec les branches en cours, les PR fusionnées ou fermées, et une recherche.
 - **La conversation avec chaque agent** : ses messages, ce qu'il a fait entre deux, ses sous-agents. Tu lui écris,
@@ -232,7 +234,7 @@ atboard acces
 `atboard verifier` refait la vérification quand tu veux, et regarde aussi les comptes, les services et l'adresse de la page. C'est la
 première chose à lancer quand quelque chose ne va pas.
 
-**Mettre à jour** : quand une version plus récente est publiée, un point paraît sur « Plus », puis sur « Réglages ». Son volet « Version » liste
+**Mettre à jour** : quand une version plus récente est publiée, un point paraît sur « Outils », puis sur « Réglages ». Son volet « Version » liste
 toutes les versions et leurs nouveautés ; « Mettre à jour » installe la dernière et recharge la page dessus. Si elle ne démarre pas, l'ancienne
 reprend ; les
 trois dernières restent sur la machine. À la main : `git pull` dans le clone, puis la même commande `./install.sh`,
