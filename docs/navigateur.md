@@ -32,6 +32,7 @@ atboard navigateur ouvrir                                    la version de ta t�
 atboard navigateur agir toucher '#jouer' + attendre 500      un ou plusieurs gestes, puis ce qu'on voit
 atboard navigateur voir                                      l'image, le texte, ce qui se touche, les erreurs
 atboard navigateur tracer glisser 400,300 700,300 800        les mêmes gestes, mesurés
+atboard navigateur profiler toucher '#jouer'                 les mêmes gestes, chaque fonction enregistrée, à ouvrir dans la page
 atboard navigateur fermer
 ```
 
@@ -59,6 +60,10 @@ Chaque ouverture dit le moteur de rendu, WebGL et `navigator.gpu`, tels que l'ap
 `tracer` fait une session du Lab, la même qu'à la main ([lab.md](lab.md)), et enregistre en même temps la trace du navigateur. Une marque commune met les
 deux à la même heure : chaque geste a son image la plus longue, son temps de carte graphique et celui des workers. La trace est
 aussi rangée dans les profils du Lab. Il faut que le Lab soit allumé et que l'app charge sa sonde. Soixante secondes et 24 Mo au plus.
+
+`profiler` n'ouvre pas de session du Lab et ne recharge rien : Chrome enregistre tout ce que demande son onglet Performances, et le profil s'ouvre dans Firefox
+Profiler ([profileur.md](profileur.md)). Il n'ajoute aucun ordre à la liste du compagnon : les mêmes, avec plus de catégories, écrites là-bas. Ni les cookies
+ni le texte des scripts n'en font partie.
 
 Regarder a un prix : la trace, et le contrôle de chaque requête, ralentissent un peu. Compare deux mesures faites ainsi, pas l'une d'elles à une mesure faite à la main.
 

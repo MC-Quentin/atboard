@@ -13,6 +13,14 @@ l'étiquette `vX.Y.Z` que pose la publication d'une version ; le fichier `VERSIO
 - **Rien n'en a été essayé sur un vrai Mac ni un vrai PC** : les tests parlent à un faux navigateur. Un essai de cinq minutes est écrit dans
   [docs/navigateur.md](docs/navigateur.md).
 
+**Un profil entier dans le Lab, à l'essai**
+
+- **Quelle fonction, appelée par qui, quand, combien de temps, sur quel fil** : une trace enregistrée par Chrome s'importe dans le Lab et s'ouvre dans Firefox Profiler, servi par
+  Atboard. Rien ne part ailleurs ([docs/profileur.md](docs/profileur.md)).
+- **Un agent l'enregistre aussi**, sur une machine jumelée : `atboard navigateur profiler`.
+- **Une page témoin**, dont les réponses sont connues, dit de combien le profil se trompe : `atboard lab trace temoin`.
+- **L'afficheur n'est pas livré avec l'outil** : il se construit une fois. Sans lui, le Lab le dit.
+
 **Le navigateur des agents**
 
 - **Un agent ouvre l'app dans un vrai navigateur**, sur ton Mac ou ton PC jumelé, avec sa carte graphique : `atboard navigateur`. Il touche, glisse, pince, défile, saisit,

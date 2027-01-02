@@ -278,6 +278,9 @@ un scénario, « Où part le temps ». Fini, le profil s'ouvre seul ; les 40 der
 **Un profil ralentit ce qu'il regarde.** Il dit combien (`cout`), et ses chiffres ne servent pas de mesure de vitesse : pour cela, `mesurer`. Il ne
 se range donc pas avec les relevés, et une version de l'outil qui ne connaît pas les profils ne les voit pas.
 
+**Pour savoir quelle fonction, appelée par qui, et quand**, enregistre un profil entier avec Chrome et ouvre-le dans Firefox Profiler :
+[profileur.md](profileur.md).
+
 ### Dans un navigateur
 
 | Piste | Source | Chrome, Edge | Firefox | Safari, iPhone |
@@ -486,6 +489,7 @@ La page mesurée et le code mesuré ne sont pas de confiance. Un fichier import�
   « prêt à mesurer » n'en ouvre aucune. Tu l'arrêtes de l'app ou de la page, et tu l'effaces quand tu veux.
 - **Un import de la page se lit dans un programme à part**, à la mémoire et au temps bornés : 24 Mo reçus, 64 Mo décompressés, 90 secondes. Rien de ce
   qu'il contient ne s'exécute, et le fichier d'origine n'est pas gardé.
+- **Une trace entière n'est pas refaite** : elle est gardée telle quelle, et lue par l'afficheur seul, enfermé dans sa politique de contenu ([profileur.md](profileur.md)).
 - **La page ne lance jamais une commande** : elle nomme une cible déclarée dans les réglages ou par un module du projet, et rien
   d'autre.
 - **Une mesure, un jeton** : tiré au hasard, donné à l'appareil qui commence, valable le temps de la mesure et pour un seul relevé.
