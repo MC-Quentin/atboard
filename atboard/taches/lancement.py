@@ -286,14 +286,17 @@ def _lab():
     quand = "Si ton changement peut peser sur la vitesse ou la consommation, mesure-le une fois le travail fini, jamais après chaque retouche : "
     if reglages.APP_MAIN and "apercu" in modules.capacites():
         return quand + (f"commité et poussé, lance {commande()} lab suite --comparer --attendre 1800 en tâche de fond, dis au propriétaire ce qu'elle te demande de lui dire, "
-                        f"et lis son verdict entre {reglages.BRANCHE} et ta version. Où part le temps, fonction par fonction, dans le dernier profil de Chrome du propriétaire : {commande()} lab trace fonctions. ")  # fmt: skip
+                        f"et lis son verdict entre {reglages.BRANCHE} et ta version. Où part le temps, fonction par fonction, dans le dernier profil de Chrome : {commande()} lab trace fonctions ; l'écart entre deux : {commande()} lab trace comparer <avant> <apres>. ")  # fmt: skip
     return quand + f"{commande()} lab cibles dit ce qui se mesure, {commande()} lab mesurer <cible> le mesure, avant et après. "
 
 
 def _navigateur():
     """Le navigateur d'une machine jumelée, si le propriétaire l'a accordé à l'une d'elles."""
     accorde = any("navigateur" in m["capacites"] for m in jumelees.machines(jumelees.JUMELEE).values())
-    return f"Pour voir l'app dans un vrai navigateur, avec sa carte graphique, et t'en servir : {commande()} navigateur -h. " if accorde else ""
+    if not accorde:
+        return ""
+    ecart = f"Pour savoir quelles fonctions ta version rend plus lourdes que {reglages.BRANCHE}, sans le propriétaire : {commande()} navigateur profiler --comparer <gestes>. " if ajustes.valeur("lab.actif") else ""
+    return f"Pour voir l'app dans un vrai navigateur, avec sa carte graphique, et t'en servir : {commande()} navigateur -h. {ecart}"
 
 
 def accueil(name, account=reglages.COMPTE_DEFAUT, titre=""):

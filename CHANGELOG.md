@@ -25,7 +25,11 @@ l'étiquette `vX.Y.Z` que pose la publication d'une version ; le fichier `VERSIO
 - **« Mesure rapide »** garde la question « cette version est-elle plus lente que main ? », sur tout appareil. La sonde ne pèse plus que 9 Ko tant que rien ne se mesure.
 - **Retirés** : les sessions, leur ligne de temps et leurs causes, le graphe en flammes et le classement dans la page, `atboard navigateur tracer`.
 - **Une page témoin**, dont les réponses sont connues, dit de combien le profil se trompe : `atboard lab trace temoin`.
-- **L'afficheur n'est pas livré avec l'outil** : il se construit une fois. Sans lui, le Lab le dit.
+- **Tu choisis la version à enregistrer** : main, ou celle d'une tâche. Chaque profil dit son commit, sa machine, son navigateur, sa durée et ses gestes.
+- **Deux profils se comparent** : `atboard lab trace comparer`, fonction par fonction, et seulement ce qui sort du bruit ; dans la page, un lien. Un agent mesure main puis
+  sa version d'une seule commande : `atboard navigateur profiler --comparer`.
+- **500 Mo de profils gardés**, les plus anciens s'en vont d'abord ; « Garder » en protège un.
+- **L'afficheur arrive seul** : joint à la version publiée, pris quand le Lab est allumé, et posé seulement si son empreinte est la bonne.
 
 **Le navigateur des agents**
 

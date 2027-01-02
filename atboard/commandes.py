@@ -114,13 +114,13 @@
                                   retire la tâche d'une livraison réussie, si rien ne s'y perdrait
   atboard lab <trace | mesurer | suite | comparer | profil | cibles | liste | voir | reference | arreter> [--json]
                                   si `[lab] actif` : trace fonctions | appels <fonction> | nommes : dans un profil entier de Chrome, les fonctions les
-                                  plus lourdes, qui les appelle, sur quel fil et quand (docs/profileur.md). Le reste mesure vite ce que consomme une
+                                  plus lourdes, qui les appelle, sur quel fil et quand ; trace comparer : l'écart entre deux (docs/profileur.md). Le reste mesure vite ce que consomme une
                                   page ou un programme, et compare deux relevés (docs/lab.md). suite --comparer : (agents) la branche principale puis la version de
                                   la tâche, sur l'appareil du propriétaire, une fois le travail fini
   atboard navigateur <ouvrir | agir | voir | profiler | fermer> [--json]
                                   (agents) l'app dans un vrai navigateur, avec sa carte graphique, sur une machine que le propriétaire a
                                   jumelée : l'ouvrir, y toucher, glisser, pincer, défiler, saisir, la voir, et enregistrer un profil
-                                  entier de ce que cela coûte ;
+                                  entier de ce que cela coûte ; profiler --comparer : sur la branche principale, puis sur ta version, et l'écart ;
                                   `agir -h` dit les gestes, `-h` les codes de sortie (docs/navigateur.md)
   atboard verifier                essaie pour de vrai ce que l'outil demande à cette machine (tmux, systemd, git, GitHub, les
                                   programmes d'agents), puis ses comptes, ses services et sa page ; ne change rien

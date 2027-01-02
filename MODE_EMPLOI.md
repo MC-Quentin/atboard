@@ -804,11 +804,13 @@ la page redémarre. « Lab » paraît alors dans « Plus », pour le propriétai
 
 **« Enregistrer un profil »** est en tête : chaque fonction de ton app, qui l'appelle, quand, sur quel fil.
 
+- **Choisis la version** : main, ou celle d'une tâche en cours. Son aperçu se prépare s'il manque.
 - **Avec un ordinateur jumelé** : l'app s'ouvre dans Chrome sur cette machine. « Commencer », sers-t'en dans cette fenêtre, « Arrêter ».
 - **Sans** : la fenêtre dit les trois gestes à faire dans les outils de Chrome, puis prend le fichier.
 - **Un iPhone ne peut pas en enregistrer.** La mesure rapide, elle, y marche.
 
-Touche un profil de la liste : Firefox Profiler s'ouvre, servi d'ici. Le guide : [docs/profileur.md](docs/profileur.md).
+Touche un profil de la liste : Firefox Profiler s'ouvre, servi d'ici. Chacun dit sa version, sa machine, son navigateur et sa durée. « Garder » l'empêche de s'effacer, et
+« Comparer » en ouvre deux ensemble. Le guide : [docs/profileur.md](docs/profileur.md).
 
 **« Mesure rapide »**, repliée dessous, dit si une version est plus lente que main :
 

@@ -32,6 +32,7 @@ atboard navigateur ouvrir                                    la version de ta t�
 atboard navigateur agir toucher '#jouer' + attendre 500      un ou plusieurs gestes, puis ce qu'on voit
 atboard navigateur voir                                      l'image, le texte, ce qui se touche, les erreurs
 atboard navigateur profiler toucher '#jouer'                 les mêmes gestes, chaque fonction enregistrée : à ouvrir dans la page, ou à lire
+atboard navigateur profiler --comparer toucher '#jouer'      les mêmes, sur la branche principale puis sur ta version, et l'écart
 atboard navigateur fermer
 ```
 
@@ -58,7 +59,7 @@ Chaque ouverture dit le moteur de rendu, WebGL et `navigator.gpu`, tels que l'ap
 
 `profiler` ne recharge rien : Chrome enregistre tout ce que demande son onglet Performances, et le profil s'ouvre dans Firefox Profiler, ou se lit par
 `atboard lab trace fonctions` ([profileur.md](profileur.md)). Ses catégories sont écrites dans le compagnon ; ni les cookies ni le texte des scripts n'en font partie. Il
-faut que le Lab soit allumé. Soixante secondes et 24 Mo au plus. Toi aussi, tu peux t'en servir, depuis la fenêtre du Lab : « Enregistrer un profil ».
+faut que le Lab soit allumé. `--comparer` ouvre et ferme lui-même ([profileur.md](profileur.md), « Un agent, de bout en bout »). Soixante secondes et 24 Mo au plus. Toi aussi, tu peux t'en servir, depuis la fenêtre du Lab : « Enregistrer un profil ».
 
 Regarder a un prix : la trace, et le contrôle de chaque requête, ralentissent un peu. Compare deux mesures faites ainsi, pas l'une d'elles à une mesure faite à la main.
 

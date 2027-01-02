@@ -246,6 +246,9 @@ class Commande(AvecAgent):
         self.assertNotIn("navigateur -h", lancement.accueil("ma-tache"))
         registre.accorder(ident, "navigateur", True)
         self.assertIn("navigateur -h", lancement.accueil("ma-tache"))
+        for allume in (True, False):  # comparer ses fonctions demande le Lab
+            with mock.patch.object(lancement.ajustes, "valeur", side_effect=lambda cle, vrai=lancement.ajustes.valeur, oui=allume: oui if cle == "lab.actif" else vrai(cle)):
+                self.assertEqual("profiler --comparer" in lancement.accueil("ma-tache"), allume)
 
     def test_un_code_par_raison(self):
         codes = lambda: self.atboard("ouvrir")[0]  # noqa: E731

@@ -14,7 +14,7 @@ Sur un ordinateur, avec Chrome :
 1. Ouvre ton app, puis ses outils : Cmd+Option+I sur Mac, F12 ailleurs.
 2. Onglet « Performances » : touche le rond, sers-toi de l'app, touche-le encore. Quelques secondes suffisent.
 3. La flèche vers le bas enregistre le fichier.
-4. Dans la fenêtre du Lab, « Importer le fichier ».
+4. Dans la fenêtre du Lab, dis à quelle version il appartient (la branche principale, une tâche, ou « inconnue »), puis « Importer le fichier ». Atboard ne la devine pas.
 
 Ou `atboard lab trace importer <fichier>`, qui donne l'adresse à ouvrir.
 
@@ -22,7 +22,8 @@ Ou `atboard lab trace importer <fichier>`, qui donne l'adresse à ouvrir.
 
 Si un ordinateur est jumelé et que tu lui as accordé « Navigateur » ([navigateur.md](navigateur.md)) :
 
-1. « Enregistrer un profil » : l'app s'ouvre sur cette machine, dans une fenêtre de Chrome à part, sur la branche principale.
+1. Choisis la version : la branche principale, ou celle d'une tâche en cours. Puis « Enregistrer un profil » : l'app s'ouvre sur cette machine, dans une fenêtre de Chrome à
+   part. Si l'aperçu de cette version n'est pas prêt, il se prépare d'abord, et la fenêtre le dit.
 2. Va à l'endroit à mesurer, puis « Commencer ». L'enregistrement part quand la fenêtre de Chrome est à l'écran.
 3. Sers-toi de l'app **dans cette fenêtre**, toi-même. Une minute au plus.
 4. « Arrêter » : le profil arrive dans la liste.
@@ -37,6 +38,36 @@ atboard navigateur profiler toucher '#jouer' + attendre 500
 ```
 
 Le même enregistrement, sans les mains. L'app n'est pas rechargée, et n'a besoin ni de la sonde ni d'un en-tête.
+
+## Un agent, de bout en bout
+
+1. Commite et pousse : c'est cette version-là qui sera mesurée.
+2. Depuis le dossier de la tâche : `atboard navigateur profiler --comparer --page /carte toucher '#jouer' + attendre 3000`.
+3. L'aperçu de la tâche se prépare s'il manque. Après huit minutes, la commande rend la main : relance-la, elle reprend.
+4. Elle ouvre la branche principale sur la machine, fait ces gestes sous le profileur, puis recommence sur la version de la tâche.
+5. Elle rend la machine, garde les deux profils, et dit l'écart. `--json` se met avant les gestes.
+6. Lis d'abord les « Attention » : des conditions différentes expliquent un écart à elles seules.
+7. Recommence deux fois. Un écart qui ne revient pas n'en est pas un.
+8. `atboard lab trace appels <fonction> <trace>` dit qui appelle une fonction devenue plus lourde.
+9. Après une correction, compare à la trace d'avant : `atboard lab trace comparer <avant> dernier` ; `reference <trace>` l'empêche de s'effacer.
+10. Sans machine jumelée et accordée, la commande dit quoi demander au propriétaire : en jumeler une, ou importer un profil de chaque version.
+
+Personne n'a à être là, mais la machine est allumée, le compagnon lancé, la session ouverte et l'écran ni éteint ni verrouillé : `profiler` refuse une fenêtre cachée.
+
+## Comparer deux profils
+
+```text
+atboard lab trace comparer <avant> <apres>      un identifiant, « dernier » ou « reference » ; --fil, --tri propre|total, --chercher M, --nombre N, --json
+```
+
+Par fil et par fonction, en temps propre et total, **rapporté à la durée** de chaque enregistrement. Une fonction se reconnaît à son nom et à son fichier, pas à sa ligne.
+
+- **Un écart n'est annoncé que s'il sort du bruit d'échantillonnage** (trois écarts types), et s'il passe 0,2 % de la durée et un dixième de sa valeur. Les autres sont comptés, pas montrés.
+- **Ce qui change d'un passage à l'autre n'est pas dans ce bruit** : chaleur, réseau, ramasse-miettes. Un seul passage de chaque côté ne le mesure pas.
+- **En tête, ce qui diffère** : machine, navigateur, carte graphique, gestes, durées très inégales, code réduit contre non réduit, profil incomplet, même commit des deux côtés.
+- **Code réduit** (« minifié ») : un nom raccourci peut désigner une autre fonction d'une version à l'autre. Mesure des constructions non réduites.
+
+Dans la fenêtre, « Comparer » ouvre les deux dans Firefox Profiler, dans sa propre vue de comparaison. Elle ne dit ni le bruit ni les conditions.
 
 ## Ce qu'on y lit
 
@@ -124,25 +155,109 @@ L'afficheur ne lit pas ce format : il faudrait un convertisseur. Ni essayé, ni 
 
 ## L'afficheur
 
-- **Firefox Profiler, sous licence MPL-2.0**, dépôt `firefox-devtools/profiler`, à un commit fixé, plus `atboard/lab/firefox-profiler/atboard.patch`. Cette licence s'attache à ses fichiers, pas à Atboard ;
-  sa source et nos changements sont publics. L'archive pèse 1,7 Mo.
+- **Firefox Profiler, sous licence MPL-2.0**, dépôt `firefox-devtools/profiler`, à un commit fixé, plus `atboard/lab/firefox-profiler/atboard.patch`. Cette licence s'attache à ses fichiers, pas à Atboard.
+  L'archive, 1,8 Mo, porte la licence, le commit d'origine, le correctif entier et les avis des bibliothèques (`LICENCE.txt`, `SOURCE.txt`, `atboard.patch.txt`, `TIERS.txt`).
 - **Ce que le correctif change** dans l'import d'une trace de Chrome : dès qu'un worker tournait, les fonctions du fil principal prenaient le nom de celles du
-  worker ; il ne gardait qu'un échantillon toutes les 0,5 ms ; le réseau n'avait pas de durée. Il retire aussi l'envoi d'un profil et les liens partagés.
+  worker ; il ne gardait qu'un échantillon toutes les 0,5 ms ; le réseau n'avait pas de durée. Dans la comparaison, il choisit le fil principal et garde les durées telles
+  quelles. Il retire aussi l'envoi d'un profil et les liens partagés.
 - **Ce que l'import perd encore** : les flux d'un événement à l'autre, les compteurs, une partie des détails de chaque marqueur.
 - **Pourquoi pas [Perfetto](https://perfetto.dev)** : il lit ces traces, mais ses vues partent de la frise et de requêtes SQL, pas de la fonction et de ses appelants.
 - **Il est enfermé** : sa politique de contenu n'accepte que ses propres scripts, et ne le laisse lire que lui-même et les traces.
-- **L'archive n'est pas dans le dépôt** : `atboard/lab/firefox-profiler/construire.sh <dossier vide>` la fabrique, avec git et Node 24. Sans elle, le Lab le dit.
+
+**D'où il vient.** L'archive est jointe aux versions publiées d'Atboard. Une fois le Lab allumé, le service la prend seul, à son démarrage ou quand la fenêtre s'ouvre, et la
+range dans l'état de l'installation : peu importe l'installateur, et la version d'où l'on vient, 0.9.0 comprise. Il ne pose que celle dont l'empreinte est
+écrite dans le dépôt (`afficheur.sha256`), et la vérifie encore avant de la servir. Si elle manque ou diffère, le reste marche, la fenêtre dit pourquoi, et
+`atboard lab afficheur` réessaie. Dans un clone, elle se construit : `atboard/lab/firefox-profiler/construire.sh <dossier vide>`, avec git et Node 24.
+
+## Publier l'archive
+
+Pour qui publie une version d'Atboard. Le bouton « Publier » ne joint rien : si `afficheur.sha256` a changé depuis la dernière version, publie au terminal.
+
+1. Sur le commit à publier, dans `atboard/lab/firefox-profiler` : `sha256sum -c afficheur.sha256` dit « OK » pour SON archive.
+2. Crée la version avec `gh`, en lui donnant le chemin de l'archive en plus de l'étiquette et du commit. Il la garde en brouillon tant que le fichier n'est pas envoyé :
+   personne ne la voit sans lui.
+3. Relis-la : elle n'est plus en brouillon, et le `digest` de `afficheur.zip` est l'empreinte écrite.
+
+- **Deux constructions n'ont pas les mêmes octets** : si l'archive est perdue, reconstruis-la et commite la nouvelle empreinte.
+- **Si l'archive n'a pas changé**, rien à joindre : les installations la trouvent dans la version qui la porte déjà, à ne pas supprimer.
+- **Oubliée**, elle se joint après coup à la version publiée, par `gh` ou sur sa page GitHub.
 
 ## Ce qui est gardé
 
-Les cinq dernières traces, dans `lab/traces/`, telles que Chrome les a écrites, lisibles du seul compte de l'outil et servies au propriétaire seul. Une trace porte les
-adresses de ton app et les noms de ses fonctions. 24 Mo au plus, compressée ; la page compresse avant d'envoyer.
+Les traces, dans `lab/traces/`, telles que Chrome les a écrites, lisibles du seul compte de l'outil et servies au propriétaire seul. 500 Mo en tout : au-delà, les plus
+anciennes s'en vont. **Une référence ne s'efface jamais seule** (« Garder » dans la liste), et les références tiennent dans la moitié de la place. Une trace porte les
+adresses de ton app et les noms de ses fonctions. 24 Mo au plus chacune, compressée ; la page compresse avant d'envoyer.
+
+Avec chacune : le commit, la branche, la machine, le navigateur, la carte graphique, la durée, les gestes, et si le code était réduit. Ce qui ne se sait pas est dit « inconnu ». Un texte saisi
+n'est jamais noté.
 
 ```text
 atboard lab trace liste
 atboard lab trace voir [trace]          « dernier » si on ne dit rien ; donne l'adresse à ouvrir
-atboard lab trace importer <fichier> [--nom N]
-atboard lab trace fonctions | appels | nommes …    plus haut
+atboard lab trace importer <fichier> [--nom N] [--version main | <tâche> | inconnue]
+atboard lab trace fonctions | appels | nommes | comparer …    plus haut
+atboard lab trace reference <trace> [--retirer]
 atboard lab trace temoin [trace]
 atboard lab trace effacer [trace]
 ```
+
+## Et une application mobile ?
+
+Sur le papier : rien de ceci n'est construit ni essayé. Deux sortes d'application, parce que ce n'est pas le même profileur :
+
+- **Une application web dans une coque** (WebView) : le temps part dans du JavaScript et du WebAssembly, comme dans un navigateur.
+- **Une application au moteur natif**, compilée : il part dans du C++, du Rust, du Swift ou du Kotlin. Un profileur de page n'y voit rien.
+
+| | Qui enregistre | Ce qu'il exporte | L'afficheur le lit ? |
+| --- | --- | --- | --- |
+| Android, coque web | la WebView, par les [outils de Chrome](https://developer.chrome.com/docs/devtools/remote-debugging/webviews) | la trace JSON de Chrome, a priori la même | oui a priori ; à confirmer sur un vrai fichier |
+| Android, natif | [simpleperf](https://android.googlesource.com/platform/system/extras/+/master/simpleperf/doc/README.md) | `perf.data` | oui, une fois converti par ses propres scripts |
+| Android, tout le système | [Perfetto](https://perfetto.dev/docs/getting-started/cpu-profiling) | sa trace, en protobuf | pas telle quelle ; `trace_processor` [convertit vers Firefox Profiler](https://perfetto.dev/docs/quickstart/traceconv) |
+| iPhone, coque web | [l'inspecteur web de Safari](https://webkit.org/blog/13936/enabling-the-inspection-of-web-content-in-apps/) | un enregistrement JSON, format non documenté | non : un convertisseur à écrire (« Sur iPhone », plus haut) |
+| iPhone, natif | Instruments, ou sa commande [`xctrace`](https://keith.github.io/xcode-man-pages/xctrace.1.html) (copie de son manuel) | un dossier `.trace`, et du XML par `xctrace export` | non : un convertisseur à écrire ou à reprendre |
+
+**Android, coque web**
+
+- **À préparer** : l'application appelle `WebView.setWebContentsDebuggingEnabled(true)`, dans une version d'essai seulement. L'attribut `debuggable` du manifeste n'y change rien.
+- **À installer** : `adb`, sur l'ordinateur où le téléphone est branché (Mac, PC ou Linux), et Chrome pour le faire à la main.
+- **Les noms** : les cartes de source de la construction, ou une construction non réduite.
+- **Sans personne** : non établi. Les outils de Chrome passent par `adb`, et le compagnon jumelé devrait pouvoir faire de même sur un port local ; que l'enregistrement
+  y accepte les mêmes catégories reste à essayer.
+
+**Android, natif**
+
+- **À préparer** : `<profileable android:shell="true"/>` dans [le manifeste](https://developer.android.com/guide/topics/manifest/profileable-element), à partir d'Android 10 ; sinon une version `debuggable`, dont les temps ne valent
+  pas ceux d'une version publiée. Pour les piles de Perfetto, sa documentation demande Android 15.
+- **À installer** : `adb`, Python, et simpleperf avec ses scripts, sur Linux, Mac ou Windows.
+- **À convertir** : `gecko_profile_generator.py`, [fourni avec lui](https://android.googlesource.com/platform/system/extras/+/master/simpleperf/doc/scripts_reference.md), ou `simpleperf report-sample --protobuf`. Firefox Profiler ouvre les deux ;
+  Atboard, lui, n'accepte et ne lit au terminal que les traces de Chrome.
+- **Les symboles** : les `.so` non réduits de CETTE construction (ceux de l'application installée n'en ont plus), et le fichier de correspondance si le Kotlin ou le Java est raccourci.
+- **Sans personne** : l'enregistrement est une commande, téléphone branché et autorisé une fois. Les gestes dans l'application sont à rejouer par un autre moyen.
+
+**iPhone, coque web**
+
+- **À préparer** : `isInspectable = true` sur la `WKWebView` (iOS 16.4 ; c'est « non » par défaut), et « Inspecteur web » dans les réglages de Safari du téléphone.
+- **À installer** : rien de plus que Safari, sur un Mac.
+- **Les noms** : comme sur Android.
+- **Sans personne** : non établi. Aucune commande officielle trouvée pour lancer cet enregistrement ou l'exporter.
+
+**iPhone, natif**
+
+- **À préparer** : une application signée pour le développement, et [le mode développeur](https://developer.apple.com/videos/play/wwdc2022/110344/) du téléphone (iOS 16).
+- **À installer** : Xcode, sur un Mac.
+- **À convertir** : `xctrace export --xpath` donne du XML, à transformer en profil. Aucune documentation d'Apple trouvée sur son schéma. Un convertisseur libre existe
+  (`instruments-to-gecko`, qui n'est ni d'Apple ni de Mozilla) : à lire avant d'écrire le nôtre.
+- **Les symboles** : le `.dSYM` de CETTE construction. Il ne vaut que si [son identifiant est celui du binaire](https://developer.apple.com/documentation/xcode/locating-a-missing-debug-symbol-file) ; `xctrace symbolicate --dsym` l'applique.
+- **Sans personne** : en partie, d'après le manuel. `xctrace record` prend le modèle, l'appareil, l'application et une durée (`--template`, `--device`, `--attach`, `--time-limit`), et `--no-prompt` passe
+  les questions. Les gestes dans l'application demandent un autre outil.
+
+**Ce qui vaut pour les quatre** : un téléphone chaud ralentit, et fausse une comparaison ; un simulateur ou un émulateur ne dit pas ce que fera le vrai appareil ; le temps de chaque
+passe de la carte graphique demande d'autres outils encore.
+
+**Dans quel ordre le construire**
+
+1. **Garder les symboles de chaque construction**, rangés par commit. Sans eux, un profil natif est illisible.
+2. **Android, coque web** : l'import et l'afficheur existent, il manque le passage par `adb`. Commencer par un fichier enregistré à la main, importé tel quel.
+3. **Android, natif** : accepter un profil déjà converti, le lire au terminal, puis faire lancer simpleperf par le compagnon.
+4. **iPhone, natif** : `xctrace` sur un Mac jumelé, et le convertisseur. Le plus gros morceau, à commencer par un vrai fichier.
+5. **iPhone, coque web** : en dernier. Format non documenté, et geste à la main.
